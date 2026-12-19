@@ -11,7 +11,15 @@ from fractions import Fraction
 import pytest
 
 from incal import oracle
-from incal.algebra.values import VALUE_RULES, evaluate, pi_multiple, surd_expr, surd_of
+from incal.algebra.values import (
+    VALUE_RULES,
+    evaluate,
+    log_ratio,
+    pi_multiple,
+    prime_exponents,
+    surd_expr,
+    surd_of,
+)
 from incal.core.rules import Context
 from incal.core.steps import VStatus
 from incal.ir.build import add, deriv, frac, mul, num, power, sqrt, sym
@@ -151,3 +159,29 @@ def test_substitute_replaces_free_occurrences_only() -> None:
     assert out == add(power(Int(2), 2), deriv(power(x, 3), x), At(power(x, 2), x, Int(5)))
     assert substitute(e, {}) is e
     assert substitute(Root(x, Int(3)), {Root(x, Int(3)): y}) == y
+
+
+@pytest.mark.parametrize("v", [Fraction(12, 5), Fraction(1), Fraction(1, 1024), Fraction(98, 45)])
+def test_prime_exponents(v: Fraction) -> None:
+    found = prime_exponents(v)
+    assert found is not None
+    product = Fraction(1)
+    for p, e in found.items():
+        product *= Fraction(p) ** e
+    assert product == v  # the defining property, checked exactly
+    assert list(found) == sorted(found) and all(found.values())
+
+
+@pytest.mark.parametrize(
+    ("a", "b"),
+    [(4, 2), (Fraction(1, 8), 4), (27, 9), (6, 2), (2, 1), (Fraction(4, 9), Fraction(8, 27))],
+)
+def test_log_ratio(a: Fraction | int, b: Fraction | int) -> None:
+    a, b = Fraction(a), Fraction(b)
+    r = log_ratio(a, b)
+    if r is None:
+        # no rational r: then a^q = b^p fails for every small p, q
+        assert all(a**q != b**p for p in range(-6, 7) for q in range(1, 7) if b != 1)
+        return
+    # a = b^r, checked exactly as a^q = b^p for r = p/q
+    assert a**r.denominator == b**r.numerator

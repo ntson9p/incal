@@ -134,6 +134,21 @@ int-rewrite-simplify = We simplify the integrand first: { $f } = { $g }.
 int-root-as-power = We write the root as a power, { $rule }; both sides are defined for the same values, where the base is not negative.
     .title = Write the root as a power
 
+int-trig-rational = We write everything in terms of the sine and the cosine, use { $identity } and cancel, so that the integrand becomes a sum of simple powers: { $f } = { $g }.
+    .title = Simplify with trigonometric identities
+
+int-trig-tan-sec = We write the quotient of powers as powers of the tangent and the secant (or the cotangent and the cosecant): { $f } = { $g }.
+    .title = Rewrite with the tangent and the secant
+
+int-double-angle-expand = We write the double angle in terms of the single angle, { $identity }, so that every factor has the same argument: { $f } = { $g }.
+    .title = Expand the double angle
+
+int-exp-combine = Exponentials with the same exponent combine into one, since a^x b^x = (ab)^x and a^x / b^x = (a/b)^x: { $f } = { $g }.
+    .title = Combine the exponentials
+
+int-exp-cancel = Every exponential is a power of the same one, so the fraction cancels like a fraction of polynomials: { $f } = { $g }.
+    .title = Cancel the common factor
+
 int-expand = We multiply out the integrand, so that each term can be integrated on its own: { $f } = { $g }.
     .title = Expand the integrand
 

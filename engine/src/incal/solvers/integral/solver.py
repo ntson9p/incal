@@ -14,12 +14,14 @@ from incal.core.rules import Context
 from incal.core.steps import Derivation
 from incal.ir.nodes import Expr, Integral
 from incal.solvers.integral import (
+    exponential,
     local,
     parts,
     rational,
     rewrite,
     substitution,
     trig,
+    trigrational,
     trigsub,
 )
 from incal.solvers.integral.search import (
@@ -36,11 +38,13 @@ configure(
     list(local.LOCAL_RULES),
     [
         *rewrite.METHODS,
+        *exponential.METHODS,
         *rational.METHODS,
         *trig.METHODS,
         substitution.METHOD,
         *parts.METHODS,
         *trigsub.METHODS,
+        *trigrational.METHODS,
     ],
 )
 

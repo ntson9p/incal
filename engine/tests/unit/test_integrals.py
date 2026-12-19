@@ -6,12 +6,16 @@ one (CLAUDE.md)."""
 
 from __future__ import annotations
 
+import shutil
+
 import pytest
 
 from incal import oracle
 from incal.core.rules import Context
 from incal.core.steps import Derivation, Step, VStatus
 from incal.ir.nodes import Apply, Derivative, Expr, Int, Integral, Sym
+from incal.oracle.engine import Candidate, Task
+from incal.oracle.engines import GiacEngine, MaximaEngine
 from incal.parse import parse_latex
 from incal.pipeline import solve
 from incal.present.messages import load_bundle
@@ -36,6 +40,17 @@ SOLVED = [
     r"\frac{1}{\sqrt{4-x^2}}",
     r"\csc x",
     r"(2x+1)^5",
+    # trigonometric identities, conjugates and multiple angles
+    r"\frac{\sin^2 x}{1-\cos x}",
+    r"\frac{1}{1+\cos 2x}",
+    r"\frac{\cos 2x}{\cos^2 x\sin^2 x}",
+    r"\frac{1}{1+\sin x}",
+    r"\frac{1}{\sin^2 x\cos^2 x}",
+    r"\frac{\sin^2 x}{\cos^4 x}",
+    r"\frac{\sin 2x}{1+\cos^2 x}",
+    # exponentials with several bases
+    r"3^x 2^x",
+    r"\frac{2^x+3^x}{6^x}",
     # roots of powers
     r"\sqrt{x^3}",
     r"\sqrt[4]{x^3}",
@@ -121,6 +136,40 @@ def test_solved_with_verified_steps(integrand: str) -> None:
     # a constant on each interval where f is real).
     found = oracle.integrate(f, x)
     assert any(antiderivative(f, e, x).status != VStatus.FAILED for e in (found, realify(found)))
+
+
+SYMPY_WEAK = [
+    # SymPy 1.14 cannot integrate the first, answers the second with a
+    # RootSum, and answers the third wrongly for real x (2^{4x}/ln 2 + x;
+    # our verifier rejects it). Giac and Maxima are the oracles here, where
+    # installed.
+    r"\frac{\cos 2x}{\cos x-\sin x}",
+    r"\frac{2^{2x}-1}{2^x-1}",
+    r"\frac{2^{x}}{1+4^{x}}",
+]
+
+
+@pytest.mark.parametrize("integrand", SYMPY_WEAK)
+def test_solved_where_sympy_is_weak(integrand: str) -> None:
+    f = parse_latex(integrand).expr
+    d = integrate(Integral(f, x), Context(variable=x))
+    assert d is not None
+    d = verify_derivation(d, oracle.symbolic_equal)
+    assert worst_status(d.steps) != VStatus.FAILED
+    assert antiderivative(f, d.result, x).status != VStatus.FAILED
+    answers: list[Expr] = []
+    for program, engine_type in (("giac", GiacEngine), ("maxima", MaximaEngine)):
+        if shutil.which(program) is None:
+            continue
+        engine = engine_type()
+        try:
+            found = engine.solve(Task("integral.indefinite", f, x), 20.0)
+        finally:
+            engine.close()
+        if isinstance(found, Candidate):
+            answers.append(found.answer)
+    if shutil.which("giac") or shutil.which("maxima"):
+        assert any(antiderivative(f, a, x).status != VStatus.FAILED for a in answers)
 
 
 @pytest.mark.parametrize("integrand", UNCASED)

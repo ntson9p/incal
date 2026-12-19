@@ -54,4 +54,53 @@ def gcd(a: Poly, b: Poly) -> Poly:
     return monic(a)
 
 
-__all__ = ["Poly", "degree", "divide", "gcd", "monic", "trim"]
+def add(a: Poly, b: Poly) -> Poly:
+    """``a + b``."""
+    n = max(len(a), len(b))
+    zero = Fraction(0)
+    return trim([(a[i] if i < len(a) else zero) + (b[i] if i < len(b) else zero) for i in range(n)])
+
+
+def scale(a: Poly, c: Fraction) -> Poly:
+    """``c·a``."""
+    return trim([c * v for v in a])
+
+
+def sub(a: Poly, b: Poly) -> Poly:
+    """``a - b``."""
+    return add(a, scale(b, Fraction(-1)))
+
+
+def mul(a: Poly, b: Poly) -> Poly:
+    """``a·b``."""
+    if not a or not b:
+        return ()
+    out = [Fraction(0)] * (len(a) + len(b) - 1)
+    for i, ai in enumerate(a):
+        if ai:
+            for j, bj in enumerate(b):
+                out[i + j] += ai * bj
+    return trim(out)
+
+
+def power(a: Poly, n: int) -> Poly:
+    """``a^n`` for ``n ≥ 0``."""
+    out: Poly = (Fraction(1),)
+    for _ in range(n):
+        out = mul(out, a)
+    return out
+
+
+__all__ = [
+    "Poly",
+    "add",
+    "degree",
+    "divide",
+    "gcd",
+    "monic",
+    "mul",
+    "power",
+    "scale",
+    "sub",
+    "trim",
+]

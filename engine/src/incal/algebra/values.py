@@ -359,6 +359,33 @@ def _factor(m: int) -> dict[int, int] | None:
 MAX_FACTOR = 10**12
 
 
+def prime_exponents(v: Fraction) -> dict[int, int] | None:
+    """``v > 0`` as ``Π p^{e_p}`` (negative ``e_p`` for the denominator), in
+    increasing order of ``p``; ``None`` when a part is too large to factor."""
+    top, bottom = _factor(v.numerator), _factor(v.denominator)
+    if top is None or bottom is None:
+        return None
+    out = dict(top)
+    for p, e in bottom.items():
+        out[p] = out.get(p, 0) - e
+    return {p: out[p] for p in sorted(out) if out[p]}
+
+
+def log_ratio(a: Fraction, b: Fraction) -> Fraction | None:
+    """``r`` with ``a = b^r`` for positive ``a`` and ``b ≠ 1`` (``4 = 2^2``,
+    ``\\frac{1}{8} = 4^{-3/2}``), or ``None``."""
+    if a <= 0 or b <= 0 or b == 1:
+        return None
+    pa, pb = prime_exponents(a), prime_exponents(b)
+    if pa is None or pb is None:
+        return None
+    first = next(iter(pb))
+    r = Fraction(pa.get(first, 0), pb[first])
+    if set(pa) - set(pb) or any(pa.get(p, 0) != r * e for p, e in pb.items()):
+        return None
+    return r
+
+
 def _exp_log_value(e: Expr) -> Expr | None:
     """``e^{\\ln a} = a`` for a positive number ``a``."""
     if isinstance(e, Pow) and e.base == E and isinstance(e.exp, Apply) and e.exp.fn == "ln":
@@ -464,7 +491,9 @@ and tidy again, while exact values apply."""
 __all__ = [
     "VALUE_RULES",
     "evaluate",
+    "log_ratio",
     "pi_multiple",
+    "prime_exponents",
     "registry",
     "surd_expr",
     "surd_of",

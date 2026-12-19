@@ -23,6 +23,7 @@ from collections.abc import Iterator
 from fractions import Fraction
 
 from incal.algebra.terms import Options, normalize
+from incal.algebra.values import log_ratio
 from incal.core.rules import Context
 from incal.core.steps import Derivation, Level, Step
 from incal.ir.build import E, mul, num, sub
@@ -67,7 +68,7 @@ def candidates(f: Expr, x: Sym) -> list[Expr]:
             offer(n.args[0])
             offer(n)
         elif isinstance(n, Pow):
-            if n.base == E:
+            if n.base == E or (not depends(n.base, x) and depends(n.exp, x)):
                 offer(n)
                 offer(n.exp)
             elif depends(n.base, x):
@@ -104,6 +105,9 @@ def _replace(e: Expr, g: Expr, u: Sym) -> Expr:
             r = _ratio(n.exp, g.exp)
             if r is not None:
                 return Pow(u, num(r))
+        r = _exponential_ratio(n, g)
+        if r is not None:
+            return Pow(u, num(r))
         kids = n.children()
         if not kids:
             return n
@@ -124,6 +128,22 @@ def _exponent(e: Expr) -> Expr | None:
     if isinstance(e, Apply) and e.fn == "exp":
         return e.args[0]
     return None
+
+
+def _exponential_ratio(n: Expr, g: Expr) -> Fraction | None:
+    """``r`` with ``n = g^r`` for exponentials with numeric bases and whole
+    ``r ≠ 0, 1``: ``4^x = (2^x)^2``, ``2^{-x} = (2^x)^{-1}``."""
+    if not (isinstance(n, Pow) and isinstance(g, Pow)):
+        return None
+    a, b = rational(n.base), rational(g.base)
+    if a is None or b is None or rational(n.exp) is not None or rational(g.exp) is not None:
+        return None
+    base = log_ratio(a, b)
+    exps = rational(normalize(Frac(n.exp, g.exp)))
+    if base is None or exps is None:
+        return None
+    r = base * exps
+    return r if r.denominator == 1 and r not in (0, 1) else None
 
 
 def _ratio(m: Expr, n: Expr) -> Fraction | None:
