@@ -1,0 +1,258 @@
+# 02 · System architecture
+
+## 1. The central idea: two engines and a verifier
+
+Every successful commercial solver that has published details (Wolfram|Alpha,
+Photomath, Maple's `ShowSolution`) works the same way, and so does this design
+([research](research/03-step-generation-methods.md)):
+
+- An **answer engine** (a full computer-algebra system, "the oracle") computes
+  *what* the answer is, using whatever algorithm is strongest (Risch
+  integration, Gruntz limits, …). These algorithms are not human-readable.
+- A **step engine** computes *how a human would get there*, using rules and
+  strategies written for teaching (substitution, parts, L'Hôpital, …).
+- A **verifier** checks every step and the final answer numerically and
+  against the oracle. Nothing reaches the user as "verified" unless it passes.
+
+```mermaid
+flowchart LR
+    A[LaTeX + optional task] --> P[Parse & interpret]
+    P -->|Problem IR + assumptions| C[Classify / route]
+    C --> S[Step engine<br/>rules + strategies]
+    C --> O[Answer engine<br/>SymPy · Giac · FriCAS]
+    S -->|step tree| V[Verifier]
+    O -->|reference answer| V
+    V -->|verified step tree| R[Presenter<br/>LaTeX · i18n text · highlights · graphs]
+    R --> J[Solution JSON]
+```
+
+Why this split is the right one:
+
+1. **Coverage and pedagogy are different problems.** The oracle gives breadth
+   on day one; the step engine is grown problem family by problem family.
+2. **Graceful degradation.** If the step engine fails, the user still gets a
+   verified answer plus the steps that did work (requirement F8).
+3. **Correctness without AI.** Two independent derivations that agree (plus
+   numeric checks) is the strongest guarantee available, because exact zero
+   testing is undecidable in general (Richardson's theorem).
+
+## 2. Component view
+
+```mermaid
+flowchart TB
+    subgraph Client["Web client (TypeScript)"]
+      ML[MathLive editor<br/>LaTeX in]
+      KX[KaTeX renderer<br/>+ MathML]
+      FP[function-plot / JSXGraph]
+    end
+
+    subgraph Edge["API service (Python, FastAPI)"]
+      API[/REST JSON API v1/]
+      RL[Rate limit & auth]
+      CQ[(Solution cache<br/>Redis)]
+    end
+
+    subgraph Workers["Solver workers (Python processes, sandboxed)"]
+      direction TB
+      PARSE[incal.parse<br/>LaTeX → AST → IR]
+      ROUTE[incal.router<br/>task inference]
+      SOLV[incal.solvers.*<br/>derivative · integral · limit · …]
+      CORE[incal.core<br/>IR · rules · strategies · search]
+      VER[incal.verify]
+      PRES[incal.present<br/>LaTeX · i18n · highlight]
+      ORA[incal.oracle<br/>adapters]
+    end
+
+    subgraph Sidecars["Oracle sidecars (separate processes)"]
+      SYM[SymPy in-process]
+      GIAC[Giac service]
+      FRI[FriCAS (optional, CI)]
+      RUBI[Rubi provider<br/>(Phase 2 spike)]
+    end
+
+    DB[(PostgreSQL<br/>feedback · unsolved log · analytics)]
+
+    ML --> API --> RL --> CQ
+    CQ -- miss --> Workers
+    PARSE --> ROUTE --> SOLV --> CORE
+    SOLV --> VER --> PRES
+    SOLV --> ORA
+    VER --> ORA
+    ORA --> SYM & GIAC & FRI & RUBI
+    Workers --> DB
+    PRES --> API --> KX
+    API --> FP
+```
+
+### 2.1 Packages (one Python library + thin service)
+
+The math engine is a **pure Python library** (`incal`) with no web
+dependencies. The HTTP service is a thin wrapper. This keeps the engine
+testable, reusable from a CLI and notebooks, and portable to Pyodide or a
+desktop app later (requirement N9).
+
+| Package | Responsibility | Key dependencies |
+|---|---|---|
+| `incal.ir` | Immutable expression tree with **no automatic evaluation**; paths for highlighting; structural hashing; pattern matching. See [03](03-math-core-ir.md). | none (pure Python) |
+| `incal.parse` | LaTeX tokenizer → Pratt parser → raw AST → semantic interpretation → IR + assumption list. See [04](04-latex-input.md). | none |
+| `incal.router` | Decide the task (`integrate`, `limit`, `solve`, …) from the IR and the explicit task, and pick the solver plug-in. | `ir` |
+| `incal.core` | Rule and strategy framework, search, the step-tree model. See [05](05-step-engine.md). | `ir` |
+| `incal.algebra` | The shared "workhorse" rules: simplify, expand, factor, fractions, exponents/logs, trig identities. Used as sub-steps by every solver. | `core` |
+| `incal.solvers.<family>` | One plug-in per problem family (derivative, integral, limit, equation, ODE, series, matrix, …). See [06](06-solvers-by-domain.md). | `core`, `algebra`, `oracle` |
+| `incal.oracle` | Adapters: IR ↔ SymPy conversion; Giac and other back ends behind one interface with timeouts. | SymPy ≥ 1.15, mpmath; Giac client |
+| `incal.verify` | Per-step and final-answer verification. See [07](07-verification-and-quality.md). | mpmath, `oracle` |
+| `incal.present` | Step tree → solution document: LaTeX with highlight markup, localized text from message keys, collapsible levels, graph specs. | Fluent (i18n) |
+| `incal_service` | FastAPI app, request validation, caching, worker pool, limits, logging. | FastAPI, Redis, Postgres |
+| `web/` | Front end. | TypeScript, MathLive, KaTeX, function-plot |
+
+### 2.2 Request lifecycle
+
+```mermaid
+sequenceDiagram
+    participant U as Browser
+    participant A as API
+    participant C as Cache
+    participant W as Worker
+    participant O as Oracle(s)
+    U->>A: POST /v1/solve {latex, task?, locale, options}
+    A->>A: validate size/depth limits
+    A->>W: parse (fast, in API process or worker)
+    W-->>A: Problem IR + assumptions + canonical hash
+    A->>C: GET solution:{hash}:{engine_version}:{locale}
+    alt cache hit
+        C-->>A: solution
+    else miss
+        A->>W: solve(problem) with time/memory budget
+        par
+            W->>W: step engine search
+        and
+            W->>O: reference answer (own timeout)
+        end
+        W->>W: verify steps + compare with reference
+        W->>W: present (LaTeX, text, highlights)
+        W-->>A: solution
+        A->>C: SET (TTL)
+    end
+    A-->>U: 200 Solution JSON
+```
+
+Notes:
+
+- **Parsing is cheap and done first** so the cache key is the canonical
+  *problem* (`\int x^2 dx` and `\int x^{2}\,\mathrm{d}x` share one entry), not
+  the raw string.
+- The step engine and the oracle run **concurrently** within the worker's
+  budget. If the oracle is slow, the step engine's result can still be shown,
+  verified numerically (marked accordingly).
+- **Hard problems run asynchronously**: if solving exceeds ~3 s, the API
+  returns `202 {job_id}` and the client polls or uses Server-Sent Events.
+
+## 3. Deployment view
+
+```mermaid
+flowchart LR
+    CDN[CDN<br/>static web app] --> LB[Load balancer]
+    LB --> API1[API pod] & API2[API pod]
+    API1 & API2 --> R[(Redis<br/>cache + job queue)]
+    R --> W1[Worker pod<br/>N processes] & W2[Worker pod<br/>N processes]
+    W1 & W2 --> G[Giac service pods]
+    API1 & API2 & W1 & W2 --> PG[(PostgreSQL)]
+```
+
+- **Start simple:** a single VM with `docker compose` (API, workers, Redis,
+  Postgres, Giac). Move to Kubernetes only when traffic needs it.
+- **Workers** are long-lived Python processes (SymPy import and rule
+  compilation are paid once). Each job runs in a child process with
+  `RLIMIT_AS` (memory), `RLIMIT_CPU`, a wall-clock kill, no network access,
+  and a recycled process after N jobs (protects against memory growth inside
+  SymPy caches).
+- **Scaling knob:** number of worker processes. Python's GIL is irrelevant
+  because each job is a separate process.
+- **Cache:** solution JSON in Redis (LRU) keyed by
+  `hash(canonical problem) + engine_version + locale + options`. Solver
+  traffic is very heavy-tailed (textbook problems repeat), so the hit rate
+  should be high; popular problems can be pre-computed nightly.
+
+## 4. Technology choices (summary)
+
+| Layer | Choice | Why | Alternatives considered |
+|---|---|---|---|
+| Engine language | **Python 3.13** | Largest permissive CAS ecosystem; fastest path to breadth; easy for mathematicians to contribute rules. ([ADR-0003](adr/0003-python-sympy-core.md)) | Rust/C++ CAS from scratch (years of work); TypeScript + CortexJS (weak at integrals/limits/ODEs) |
+| Main CAS / oracle | **SymPy ≥ 1.15** (BSD) | Risch + heuristics + Meijer-G integration, Gruntz limits, `dsolve` with ~50 hints, factoring, series; `manualintegrate` gives full textbook step trees for 81/81 test integrals ([spike](../research/spikes/README.md)). | — |
+| Second oracle | **Giac** (GPL-3, C++) as a separate service | Fast, strong limits/integration, independent code base for cross-checking; allowed by the open-source decision. ([ADR-0006](adr/0006-open-source-gpl.md)) | Maxima (slower, weaker on integration benchmark) |
+| Heavy integration oracle | **FriCAS** (BSD), CI and offline only | Most complete open Risch implementation (77% on the 106k-integral benchmark vs SymPy 42%). | — |
+| Breadth of integration steps | **Rubi** rules (MIT, ~7,500 rules, 93% on the benchmark) via a provider interface; implementation chosen by a Phase-2 spike. | Rule-based by construction, so every rule application is a step. | Symja `TraceForm` (Java sidecar), `rubi-integrate` (Python, pre-alpha), own rule compiler |
+| Numerics | **mpmath** (BSD), optionally python-flint/Arb (LGPL) for interval checks | High-precision evaluation for verification. | — |
+| LaTeX parsing | **Own Pratt parser** | SymPy's parsers mis-read `e`/`i`, evaluate eagerly and (ANTLR) fail silently ([spike](../research/spikes/README.md)). ([ADR-0005](adr/0005-own-latex-parser.md)) | SymPy Lark backend; CortexJS Compute Engine (TypeScript) |
+| API | **FastAPI** + Pydantic | Typed, OpenAPI schema generated for clients. | Flask, Django |
+| Queue / cache | **Redis** (+ `arq` or RQ) | Simple, enough for both roles. | Celery + RabbitMQ |
+| Storage | **PostgreSQL** | Feedback, unsolved-problem log, analytics. | — |
+| Front end | **TypeScript + React** (or Svelte), **MathLive** editor, **KaTeX** rendering (MathML output on), **function-plot** / **JSXGraph** graphs | All MIT; Symbolab itself uses a MathQuill-style editor and KaTeX. | MathQuill (stale npm), MathJax 4 (slower; offer as accessibility mode) |
+| i18n | **Project Fluent** message files | Handles plurals/gender/grammar better than string formatting. | ICU MessageFormat |
+
+## 5. Cross-cutting concerns
+
+### 5.1 Security
+
+- **Never call `sympify`, `eval` or `parse_expr` on user input** — SymPy's
+  string parsing uses Python `eval`. User input only ever goes through our
+  own parser, which builds IR objects.
+- Input limits before parsing: length (e.g. 4 kB), nesting depth, number of
+  nodes; numeric limits after parsing (exponent towers such as `10^{10^{10}}`,
+  factorials of huge numbers, matrix sizes).
+- Workers run with no network, read-only file system, resource limits, and
+  are recycled regularly.
+
+### 5.2 Determinism and versioning
+
+- Rule order and tie-breaks are stable; random verification points come from
+  a seed derived from the problem hash.
+- `engine_version` (semver of the rule base + pinned SymPy/Giac versions) is
+  part of every solution and of the cache key.
+
+### 5.3 Observability and the improvement loop
+
+- Every request logs: problem hash, family, outcome (`full_steps`,
+  `partial_steps`, `answer_only`, `unsolved`, `timeout`, `verification_failed`),
+  timings per stage, rules used.
+- A dashboard ranks unsolved and partially solved problems by frequency. This
+  ranked list **is** the rule-development backlog: write the missing rules for
+  the most frequent gaps first.
+- Users can flag a step as wrong or confusing; flagged problems become test
+  cases after review.
+
+### 5.4 Licensing layout (open source)
+
+- `incal` itself: GPL-family license (exact choice pending; see
+  [ADR-0006](adr/0006-open-source-gpl.md)).
+- SymPy (BSD), mpmath (BSD), Rubi rules (MIT), MathLive/KaTeX (MIT):
+  compatible.
+- Giac (GPL-3.0-or-later) runs as a separate service, which keeps it
+  replaceable and isolates its crashes; the license would also allow linking.
+
+## 6. Repository layout (proposed)
+
+```
+incal/
+├── engine/                  # pure Python library: pip install incal
+│   ├── src/incal/
+│   │   ├── ir/              # expression tree, printer, matcher
+│   │   ├── parse/           # LaTeX → IR
+│   │   ├── router/
+│   │   ├── core/            # rules, strategies, search, step model
+│   │   ├── algebra/         # shared rewrite rules
+│   │   ├── solvers/         # derivative/, integral/, limit/, …
+│   │   ├── oracle/          # sympy_adapter.py, giac_client.py, …
+│   │   ├── verify/
+│   │   ├── present/         # latex, highlight, i18n
+│   │   └── locales/         # en/*.ftl, …
+│   └── tests/
+│       ├── unit/
+│       ├── golden/          # approved step trees (snapshot tests)
+│       └── corpora/         # runners for Rubi suite, textbook sets
+├── service/                 # FastAPI app, worker pool, Dockerfile
+├── web/                     # TypeScript front end
+├── giac-service/            # small wrapper exposing Giac over HTTP/stdio
+├── docs/                    # this design
+└── research/                # spikes and experiments
+```
