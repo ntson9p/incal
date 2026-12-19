@@ -1,6 +1,6 @@
 # ADR-0012: Oracle portfolio of open-source engines, verified and ranked
 
-**Status:** Proposed (recommended; awaiting product-owner confirmation)
+**Status:** Accepted (product owner, 2026-12-19: the full portfolio of SymPy, Rubi rules, FriCAS, Giac and Maxima, with PARI/GP added in Phase 7)
 
 ## Context
 [ADR-0011](0011-wolfram-alpha-math-parity.md) sets the target: answers

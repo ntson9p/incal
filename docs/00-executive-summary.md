@@ -31,7 +31,7 @@ flowchart LR
 | Input | **LaTeX only** in v1, through an **own parser** with an explicit ambiguity table and reported assumptions | [ADR-0005](adr/0005-own-latex-parser.md), [08](08-input-formats-cost.md) |
 | Correctness | **Two engines + mandatory verification** of every step and answer | [ADR-0008](adr/0008-two-engines-and-verification.md) |
 | Wolfram\|Alpha parity | All of Wolfram\|Alpha's *mathematics*; one solution per query; no plots; LaTeX + `task` field | [ADR-0011](adr/0011-wolfram-alpha-math-parity.md), [13](13-wolfram-alpha-parity.md) |
-| Answer breadth | **Portfolio of open engines** (SymPy, FriCAS, Giac, Maxima, later PARI/GP; Rubi rules compiled into our rules); every candidate verified, the best form chosen | [ADR-0012](adr/0012-oracle-portfolio.md) *(proposed)* |
+| Answer breadth | **Portfolio of open engines** (SymPy, FriCAS, Giac, Maxima, later PARI/GP; Rubi rules compiled into our rules); every candidate verified, the best form chosen | [ADR-0012](adr/0012-oracle-portfolio.md) |
 | License | **AGPL-3.0-or-later**; GPL components allowed → **Giac** as a second oracle | [ADR-0006](adr/0006-open-source-gpl.md) |
 | Order of work | Derivatives → integrals → limits, then equations and optimization, series/sums/ODEs/transforms, linear algebra and complex analysis, number theory and special functions, statistics and K-12 | [ADR-0007](adr/0007-calculus-first.md), [10](10-roadmap.md) |
 | Language of explanations | English first; all text via message keys, so translations need no code change | [ADR-0009](adr/0009-backend-only-scope.md) |

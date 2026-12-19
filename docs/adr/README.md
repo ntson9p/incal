@@ -17,4 +17,4 @@ Short records of the decisions that shape `incal`. Each has a status:
 | [0009](0009-backend-only-scope.md) | Backend core only; no GUI; LaTeX-only input; English first | Accepted |
 | [0010](0010-agent-assisted-development.md) | Solo developer with AI coding agents; LLMs only at development time | Accepted |
 | [0011](0011-wolfram-alpha-math-parity.md) | Wolfram\|Alpha parity in mathematics: scope and non-goals | Accepted |
-| [0012](0012-oracle-portfolio.md) | Oracle portfolio of open-source engines, verified and ranked | Proposed |
+| [0012](0012-oracle-portfolio.md) | Oracle portfolio of open-source engines, verified and ranked | Accepted |
