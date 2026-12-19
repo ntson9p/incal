@@ -282,3 +282,23 @@ def test_quadrature_on_infinite_ranges_and_kinks(problem: str) -> None:
     value = oracle.integrate_definite(goal.expr, goal.var, goal.lower, goal.upper)
     assert equivalent(goal, value).status == VStatus.NUMERIC
     assert equivalent(goal, add(value, Int(1))).status == VStatus.FAILED
+
+
+@pytest.mark.parametrize(
+    ("latex", "edges"),
+    [
+        (r"\frac{(a+bx)^3}{(c+kx)^2}", False),
+        (r"e^{x}\sin x + \tan x + \arctan x", False),
+        (r"\ln|x+1| + x^{-3} + \sqrt[3]{x}", False),  # real wherever defined
+        (r"\sqrt{1-x^2}", True),  # x = ±1 end its real domain
+        (r"\ln(x+1)", True),
+        (r"\arcsin x", True),
+        (r"x^{\frac{1}{2}}", True),
+        (r"x^{n}", True),
+        (r"\int_0^x \sqrt{t}\,dt", True),
+    ],
+)
+def test_where_the_real_domain_may_end(latex: str, edges: bool) -> None:
+    from incal.verify.check import may_have_edges  # noqa: PLC0415
+
+    assert may_have_edges(parse_latex(latex).expr) is edges

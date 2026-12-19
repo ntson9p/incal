@@ -67,6 +67,8 @@ from incal.ir.nodes import (
     Apply,
     At,
     Bounds,
+    Const,
+    ConstKind,
     Derivative,
     Domain,
     Eq,
@@ -81,9 +83,11 @@ from incal.ir.nodes import (
     Lt,
     Mul,
     Neg,
+    Pow,
+    Root,
     Sym,
 )
-from incal.ir.normal import canonical_key
+from incal.ir.normal import canonical_key, rational_value
 from incal.ir.subst import substitute
 from incal.verify.evaluate import KNOWN_FUNCTIONS, Functions, Mpc, exact_value, mp_value
 from incal.verify.limits import structural_check
@@ -555,6 +559,7 @@ def _derivative_check(  # noqa: PLR0917 - one sampling loop
 ) -> tuple[int, str | None]:
     agreed = 0
     real_problem = any(s.domain is not Domain.COMPLEX for s in syms)
+    edges = may_have_edges(da)
     for _ in range(MAX_DRAWS):
         env_q = {s: _draw(rng, s) for s in syms}
         if not _admissible(conditions, env_q):
@@ -563,7 +568,7 @@ def _derivative_check(  # noqa: PLR0917 - one sampling loop
         va = mp_value(da, env)
         if va is None or (real_problem and not _is_real(va)):
             continue  # only where the integrand is real (docs/13 §3.5)
-        if real_problem and _on_boundary(da, env):
+        if real_problem and edges and _on_boundary(da, env):
             continue  # x = -1 for \\sqrt{1 - x^2}: no real neighbourhood to differentiate in
         vb = mp_value(db, env)
         if vb is None:
@@ -609,6 +614,7 @@ def _realness_sweep(
     conditions: tuple[Expr, ...],
 ) -> str | None:
     checked = 0
+    edges = may_have_edges(da)
     for i in range(MAX_DRAWS):
         scale = WIDE_SCALES[i % len(WIDE_SCALES)]
         env_q = {s: _draw(rng, s) * scale for s in syms}
@@ -616,7 +622,7 @@ def _realness_sweep(
             continue
         env = {s: mpmath.mpf(v.numerator) / v.denominator for s, v in env_q.items()}
         va = mp_value(da, env)
-        if va is None or not _is_real(va) or _on_boundary(da, env):
+        if va is None or not _is_real(va) or (edges and _on_boundary(da, env)):
             continue
         for side in sides:
             v = mp_value(side, env)
@@ -630,6 +636,56 @@ def _realness_sweep(
 
 
 _NEIGHBOUR = mpmath.mpf(10) ** -12
+
+
+def _positive_constant(e: Expr) -> bool:
+    """``e``, ``π`` or a positive rational: real to every real power."""
+    if isinstance(e, Const):
+        return e.kind in (ConstKind.E, ConstKind.PI)
+    value = rational_value(e)
+    return value is not None and value > 0
+
+
+def _log_of_abs(n: Apply) -> bool:
+    """``\\ln|u|`` or ``\\log_b|u|`` with a number ``b``."""
+    if n.fn not in ("ln", "log"):
+        return False
+    u = n.args[-1]
+    base_ok = n.fn == "ln" or rational_value(n.args[0]) is not None
+    return base_ok and isinstance(u, Apply) and u.fn == "abs"
+
+
+REAL_WHERE_DEFINED = frozenset(
+    {
+        "sin", "cos", "tan", "cot", "sec", "csc", "arctan", "arccot",
+        "sinh", "cosh", "tanh", "coth", "sech", "csch", "arsinh", "exp", "abs",
+    }
+)  # fmt: skip
+"""Functions that are real at every real point where they are defined."""
+
+
+def may_have_edges(e: Expr) -> bool:
+    """Whether ``e`` may stop being real right next to a real point where it
+    is real (an endpoint of its real domain, as ``x = -1`` for
+    ``\\sqrt{1 - x^2}``). Without even roots, non-integer or symbolic
+    powers, logarithms (but ``\\ln|u|``), other inverse functions,
+    integrals or limits it cannot: it is then real wherever it is defined, and
+    :func:`_on_boundary` (numeric derivatives at every sample point) is
+    skipped."""
+    for _, n in e.walk():
+        if isinstance(n, Apply) and n.fn not in REAL_WHERE_DEFINED and not _log_of_abs(n):
+            return True
+        if isinstance(n, Root):
+            index = rational_value(n.index)
+            if index is None or index.denominator != 1 or index.numerator % 2 == 0:
+                return True
+        if isinstance(n, Pow) and not _positive_constant(n.base):
+            q = rational_value(n.exp)
+            if q is None or q.denominator != 1:
+                return True
+        if isinstance(n, (Integral, Limit, At, Bounds)):
+            return True
+    return False
 
 
 def _on_boundary(e: Expr, env: dict[Sym, mpmath.mpf]) -> bool:
