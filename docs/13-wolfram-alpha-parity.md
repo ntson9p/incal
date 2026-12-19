@@ -220,6 +220,109 @@ would give step-by-step integration with coverage close to Mathematica's
 *answers*. That is the clearest single place where we can beat
 Wolfram|Alpha. The Phase 2 spike decides how we do it.
 
+### 3.8 Portfolio v1 as built (Phase 2)
+
+The first portfolio (`engine/src/incal/oracle/engines/`) has FriCAS, Giac,
+Maxima and SymPy behind the contract of §3.2, for `integral.indefinite`
+and `integral.definite`. Rubi joins in a later work package.
+
+**Engines and output formats.** Every request is printed from IR with
+every compound sub-expression in parentheses (no engine's precedence
+matters) and with the problem's symbols renamed `incal<domain><k>`
+(`incalr0`, `incalp1`): user names never reach an engine, and a
+declaration made for a name is right for every later problem. Answers are
+emitted by a helper defined at start-up as tagged lines of 150 characters
+(`<<incal:NONCE:a0:…:NONCE>>`) between begin and end markers that the
+engine assembles at run time, so echoed input, banners, prompts and line
+wrapping can never be read as an answer.
+
+| | Giac 1.9 | Maxima 5.46 | FriCAS 1.3.10 |
+|---|---|---|---|
+| Output | `string(r)`: linear input syntax | `string(r)` with `display2d: false` | `unparse(r::InputForm)` (Fortran, TeX, MathML and OpenMath were worse to read) |
+| Errors | `try … catch`: status `!error` | `errcatch`; the error text is emitted | preset status strings, fresh variable names per request (a failed assignment leaves no stale value) |
+| Questions | — | `retrieve` (the Lisp function that asks "Is n positive?") signals an error instead: `unsupported` | — |
+| Symbols | real by default; `assume(p > 0)`, `assume(n, integer)` | `declare(…, real)`, `assume(p > 0)`, `declare(n, integer)`, `forget(facts())` first | no assumption mechanism |
+| Definite results | value, `±infinity`, `infinity` (unsigned: divergent) | value, `inf`/`minf`, `infinity` (divergent) | a union: value, list, `"failed"`, `"potentialPole"` (asked again with `"noPole"`) |
+
+**Normalization tables** (`DIALECT` in each adapter; a name in no table is
+`unsupported`, never guessed):
+
+| IR | Giac | Maxima | FriCAS |
+|---|---|---|---|
+| e, π, i | `e`, `exp(1)`, `pi`, `i` | `%e`, `%pi`, `%i` (and `%phi`) | `%e`, `exp(1)`, `%pi`, `pi()`, `%i`, `complex(a, b)` |
+| ln, log₁₀ | `ln`, `log`; `log10` | `log` | `log` |
+| real root ∛a | `surd(a, 3)` (Giac's `a^(1/3)` is the principal root) | `a^(1/3)` (domain real) | `a^(1/3)`, `nthRoot(a, 3)` |
+| `u/|u|` | `sign(u)` | `signum(u)` | — |
+| Ei, Si, Ci, Shi, Chi, li | `Ei`, `Si`, `Ci`, —, —, `Li` | `expintegral_ei/si/ci/shi/chi/li` | `Ei`, `Si`, `Ci`, `Shi`, `Chi`, `li` |
+| erf, erfc, erfi | `erf`, `erfc`, — | `erf`, `erfc`, `erfi` | `erf`, printed `1 − erf`, `erfi` |
+| Γ, Fresnel S/C | `Gamma`, — | `gamma`, `fresnel_s/c` | `Gamma`, `fresnelS/C` |
+| Li₂(z), Liₛ(z) | — | `li[2](z)`, `li[s](z)` | `dilog(1 − z)`, `polylog(s, z)` |
+| ±∞ (whole answer) | `+infinity`, `-infinity` | `inf`, `minf` | `plusInfinity()`, `minusInfinity()` |
+| unevaluated | `integrate(…)`, `undef` | `'integrate(…)` (noun), `und`, `ind` | `integral(…)`, `"failed"` |
+| no IR form yet | `euler_gamma`, `when`/`piecewise`, `Heaviside`, `rootof`, `LambertW`, `Psi`, `Zeta` | `%gamma`, `%catalan`, `gamma_incomplete`, `psi[n]`, `n!`, `rootsof`, `lambert_w` | `rootOf`, `rootSum`, `float`, `polygamma`, Bessel and elliptic functions |
+
+Pitfalls handled: Giac's `[exact, numeric]` pair ("returning both": its
+exact value failed its own check) is an error, not an answer; Maxima's
+"Principal Value" and "defint: integral is divergent." are divergence
+claims; Maxima's indefinite integrals run with `logabs: true`; FriCAS's
+"pole in path of integration" is `unevaluated`; FriCAS's `"noPole"` values
+are kept only if they verify (the §9 `π/√3` is rejected).
+
+**Process model as built.** One warm process per engine by default
+(configurable), started in the background so a cold start that outlasts a
+request still serves the next one. Each process runs in its own session
+under `ulimit -v` (2 GiB) and `ulimit -t` (1200 s over its life), with an
+empty private `HOME` and the C locale; a missed deadline or a cancellation
+kills the whole process group. Processes are recycled after 25 problems
+and after any timeout, cancellation or error. Not done here: a read-only
+filesystem and OS-level network isolation (the engines make no network
+calls; the container provides both).
+
+**Verification as built** (§3.5), in the calling thread:
+
+- *Antiderivatives:* the derivative check of [07](07-verification-and-quality.md).
+  A candidate that fails only because a logarithm is not real (FriCAS and
+  SymPy write `ln x` for `∫dx/x`) is repaired once — `ln u → ln|u|` for
+  each logarithm whose argument is negative somewhere on the real line —
+  and verified again in full. Sample points at an edge of the integrand's
+  real domain (x = ±1 for `√(1−x²)`) are skipped.
+- *Definite integrals:* quadrature must agree on two node sets (the
+  interval split at an irrational point): tanh-sinh returns 10³⁷–10⁷³ with a
+  small error estimate for `∫₀^∞ cos x² dx` and across the pole of
+  `∫₀^π tan x dx`. Where quadrature cannot certify a value, it is accepted
+  only if **two engines agree** and a scan finds no non-integrable
+  singularity in the interval (`|f| ~ |x−c|^{-p}`, p ≥ 0.95): Giac and
+  Maxima both return the principal value 0 for `∫₀^π tan x dx`.
+- *Divergence:* `±∞` answers and "divergent" claims are votes, and so is a
+  singularity found by the scan when there is exactly one claim; two votes
+  and no verified finite value make the integral divergent (`±∞` if all
+  infinite answers agree on the sign).
+
+**Ranking as built** (§3.6): weighted leaf count (Mathematica-style, big
+integers weigh more, the index of `√` is free) plus 20 for `i` in a real
+problem, 15 per special function not in the input when an elementary
+verified answer exists, 6 per nested radical, 8 for `u/|u|` when the input
+has no `|·|`, and 30 for a jump of an antiderivative on [−8, 8] where the
+integrand is finite (Simpson's rule against `ΔF`, bisected to the jump).
+Ties go to the priority FriCAS > Giac > Maxima > SymPy, then to a total
+order on the answer.
+
+**Measured** on the spike's 50 integrals plus three divergent ones
+(`∫₀^π tan x`, `∫₋₁¹ dx/x`, `∫₁^∞ dx/x`), 8 s per engine, warm pools:
+
+| | FriCAS | Giac | Maxima | SymPy | Portfolio |
+|---|---|---|---|---|---|
+| Answered (of 53) | 42 | 45 | 44 | 39 | — |
+| Verified | 40 | 43 | 43 | 38 | 49 chosen + 4 divergent |
+| Rejected | 2 | 2 | 1 | 1 | — |
+| Median time, warm (s) | 0.03 | 0.02 | 0.02 | 0.09 | 0.08 (stop rule), 0.25 (complete) |
+| Median time, cold start + solve (s) | 0.35 | 0.05 | 0.18 | — | — |
+
+All six rejections are right: FriCAS's `π/√3`, SymPy's imaginary part on
+`∫₀¹ ln x/(1+x)`, and the principal value 0 of `∫₀^π tan x` (FriCAS, Giac,
+Maxima) and `∫₋₁¹ dx/x` (Giac). Not solved: `∫₀^π x sin x/(1+cos²x)` (no
+engine) and `∫₀^∞ e^{−x} ln x = −γ` (Euler's constant has no IR form yet).
+
 ## 4. Numerics
 
 Numerics is a Wolfram|Alpha strength that Symbolab lacks.
