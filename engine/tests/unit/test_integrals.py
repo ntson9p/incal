@@ -36,6 +36,11 @@ SOLVED = [
     r"\frac{1}{\sqrt{4-x^2}}",
     r"\csc x",
     r"(2x+1)^5",
+    # roots of powers
+    r"\sqrt{x^3}",
+    r"\sqrt[4]{x^3}",
+    r"\sqrt{x\sqrt{x\sqrt{x}}}",
+    r"\sqrt{(2x+1)^3}",
     r"\sqrt{2x+1}",
     # substitution
     r"x e^{x^2}",
@@ -95,6 +100,8 @@ UNCASED = [
     r"\frac{\sqrt{4x^2-1}}{x}",
     r"\frac{\sqrt{x^2-4}}{x}",
     r"\frac{1}{x^2\sqrt{x^2-4}}",
+    # real odd roots of negative numbers
+    r"\frac{1}{\sqrt[3]{x^2}}",
 ]
 
 

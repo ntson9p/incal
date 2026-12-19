@@ -131,6 +131,9 @@ int-parts-cyclic = The integral { $integral } appears on both sides of the equat
 int-rewrite-simplify = We simplify the integrand first: { $f } = { $g }.
     .title = Simplify the integrand
 
+int-root-as-power = We write the root as a power, { $rule }; both sides are defined for the same values, where the base is not negative.
+    .title = Write the root as a power
+
 int-expand = We multiply out the integrand, so that each term can be integrated on its own: { $f } = { $g }.
     .title = Expand the integrand
 

@@ -17,9 +17,9 @@ from incal.algebra import poly
 from incal.algebra.terms import Options, expand, normalize
 from incal.core.steps import Derivation, Param
 from incal.ir.build import add, mul, num
-from incal.ir.nodes import Add, Expr, Frac, Int, Integral, Neg, Pow, Root, Sym
+from incal.ir.nodes import Add, Eq, Expr, Frac, Int, Integral, Neg, Pow, Root, Sym
 from incal.ir.normal import canonical_key
-from incal.solvers.integral.common import as_poly, depends, rewrite_step, tidy
+from incal.solvers.integral.common import as_poly, depends, rational, rewrite_step, tidy
 from incal.solvers.integral.search import Method, Search
 from incal.solvers.integral.table import sqrt_rational
 
@@ -64,6 +64,55 @@ def _expand(node: Integral, search: Search) -> Iterator[Derivation]:
         d = rewritten(node, g, "int.expand", "int-expand", {}, search, 0.6)
         if d is not None:
             yield d
+
+
+# -- roots as powers ------------------------------------------------------------------------
+def _roots_as_powers(node: Integral, search: Search) -> Iterator[Derivation]:
+    x, f = node.var, node.expr
+    first: list[Eq] = []
+    g = _powers_of_roots(f, x, first)
+    if not first:
+        return
+    rule = first[-1]  # the outermost root
+    d = rewritten(node, g, "int.root_as_power", "int-root-as-power", {"rule": rule}, search, 0.3)
+    if d is not None:
+        yield d
+
+
+def _powers_of_roots(e: Expr, x: Sym, done: list[Eq]) -> Expr:
+    """``e`` with each root of a power ``\\sqrt[k]{u^m}`` written ``u^{m/k}``,
+    innermost first, where that is the same real number: for odd ``m`` under
+    an even root (the radicand is real only for ``u ≥ 0``), or a fractional
+    ``m`` with an even denominator (``u^m`` is real only for ``u ≥ 0``). A
+    radicand that holds a root is simplified first, so that nested roots
+    become one power: ``\\sqrt{x\\sqrt{x}} = \\sqrt{x^{3/2}} = x^{3/4}``."""
+    kids = e.children()
+    if not kids:
+        return e
+    new = tuple(_powers_of_roots(k, x, done) for k in kids)
+    if new != kids:
+        e = e.rebuild(new)
+    if not (isinstance(e, Root) and depends(e, x)):
+        return e
+    rad = e.radicand
+    if any(isinstance(n, Root) or (isinstance(n, Pow) and _fractional(n)) for _, n in rad.walk()):
+        rad = normalize(rad, Options())
+    if not isinstance(rad, Pow):
+        return e
+    k, m = rational(e.index), rational(rad.exp)
+    if k is None or m is None or k.denominator != 1 or k < 2:
+        return e
+    odd_under_even = m.denominator == 1 and m.numerator % 2 == 1 and k.numerator % 2 == 0
+    if not (odd_under_even or m.denominator % 2 == 0):
+        return e
+    power = Pow(rad.base, num(m / k))
+    done.append(Eq(e, power))
+    return power
+
+
+def _fractional(p: Pow) -> bool:
+    m = rational(p.exp)
+    return m is not None and m.denominator != 1
 
 
 # -- completing the square ------------------------------------------------------------------
@@ -147,6 +196,7 @@ def _replace_node(e: Expr, old: Expr, new: Expr) -> Expr:
 
 
 METHODS = [
+    Method("int.root_as_power", 0.3, _roots_as_powers),
     Method("int.rewrite_simplify", 0.4, _simplify),
     Method("int.expand", 0.6, _expand),
     Method("int.complete_square", 0.8, _complete_square),

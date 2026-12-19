@@ -169,25 +169,15 @@ def _power(f: Expr, x: Sym) -> Entry | None:
     if isinstance(f, Pow) and depends(f.base, x) and not depends(f.exp, x):
         return _power_entry(f.base, f.exp, x)
     if isinstance(f, Root) and depends(f.radicand, x):
-        k = rational(f.index)
-        if k is None or k.denominator != 1 or k < 2:
-            return None
-        inner = f.radicand
-        if isinstance(inner, Pow) and k % 2 == 1:
-            # \\sqrt[k]{u^m} = (\\sqrt[k]{u})^m for odd k (real roots)
-            m = rational(inner.exp)
-            if m is not None and m.denominator == 1:
-                return _root_entry(inner.base, int(k), Int(int(m)), x)
-        return _root_entry(inner, int(k), Int(1), x)
+        parts = _radical(f)
+        return None if parts is None else _root_entry(parts[0], parts[1], Int(parts[2]), x)
     if isinstance(f, Frac) and f.num == Int(1) and depends(f.den, x):
         den = f.den
         if isinstance(den, Pow) and not depends(den.exp, x):
             return _power_entry(den.base, _negated(den.exp), x)
         if isinstance(den, Root):
-            k = rational(den.index)
-            if k is not None and k.denominator == 1 and k >= 2:
-                return _root_entry(den.radicand, int(k), Int(-1), x)
-            return None
+            parts = _radical(den)
+            return None if parts is None else _root_entry(parts[0], parts[1], Int(-parts[2]), x)
         if linear_parts(den, x) is not None and not _scaled_variable(den, x):
             return _entry("reciprocal", den, x, ln_abs, lambda v: Frac(Int(1), v))
     return None
@@ -241,7 +231,9 @@ def _root_entry(u: Expr, k: int, m: Expr, x: Sym) -> Entry | None:
             "power",
             u,
             x,
-            lambda v: mul(num(1 / new), Pow(v, num(new))),
+            lambda v: _times(
+                1 / new, Root(v, Int(2)) if new == Fraction(1, 2) else Pow(v, num(new))
+            ),
             lambda v: _root_power(v, k, int(p)),
         )
     # odd k: (\\sqrt[k]{u})^{m+k} · \\frac{k}{m+k}
@@ -249,18 +241,41 @@ def _root_entry(u: Expr, k: int, m: Expr, x: Sym) -> Entry | None:
         "power",
         u,
         x,
-        lambda v: mul(num(1 / new), Pow(Root(v, Int(k)), Int(int(p) + k))),
+        lambda v: _times(1 / new, _root_power(v, k, int(p) + k)),
         lambda v: _root_power(v, k, int(p)),
     )
 
 
+def _times(c: Fraction, e: Expr) -> Expr:
+    """``c·e`` as written in a formula: ``\\frac{3}{4}\\sqrt[3]{x^4}``,
+    ``-\\frac{3}{\\sqrt[3]{x}}``."""
+    if isinstance(e, Frac) and e.num == Int(1):
+        shown: Expr = Frac(num(abs(c)), e.den)
+    else:
+        shown = mul(num(abs(c)), e)
+    return Neg(shown) if c < 0 else shown
+
+
+def _radical(r: Root) -> tuple[Expr, int, int] | None:
+    """``\\sqrt[k]{u^m}`` as ``(u, k, m)``, meaning ``(\\sqrt[k]{u})^m``: a plain
+    root has ``m = 1``; a root of an integer power splits for odd ``k`` (real
+    odd roots are multiplicative: ``\\sqrt[3]{x^2} = (\\sqrt[3]{x})^2``)."""
+    k = rational(r.index)
+    if k is None or k.denominator != 1 or k < 2:
+        return None
+    inner = r.radicand
+    if isinstance(inner, Pow) and k % 2 == 1:
+        m = rational(inner.exp)
+        if m is not None and m.denominator == 1:
+            return inner.base, int(k), int(m)
+    return inner, int(k), 1
+
+
 def _root_power(v: Expr, k: int, m: int) -> Expr:
-    root = Root(v, Int(k))
-    if m == 1:
-        return root
-    if m == -1:
-        return Frac(Int(1), root)
-    return Pow(root, Int(m))
+    """``(\\sqrt[k]{v})^m`` as it is written: ``\\sqrt[k]{v^m}``, or
+    ``\\frac{1}{\\sqrt[k]{v^{-m}}}`` for negative ``m``."""
+    root = Root(v if abs(m) == 1 else Pow(v, Int(abs(m))), Int(k))
+    return root if m > 0 else Frac(Int(1), root)
 
 
 # -- exponentials --------------------------------------------------------------------------------
