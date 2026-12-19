@@ -13,9 +13,10 @@ Read in this order. Start with the executive summary if you only have five minut
 | 06 | [Solvers by domain](06-solvers-by-domain.md) | Derivatives, integrals, limits in detail; later families in outline |
 | 07 | [Verification and quality](07-verification-and-quality.md) | How every step is checked; tests; metrics; release gates |
 | 08 | [Input formats and cost](08-input-formats-cost.md) | MathML, plain text, OCR, …: value, effort, recommendation |
-| 09 | [API and front end](09-api-and-frontend.md) | JSON API, response format, UI behaviour |
+| 09 | [API, CLI and review report](09-api-cli-and-report.md) | JSON API, response format, CLI, static HTML report; future clients |
 | 10 | [Roadmap](10-roadmap.md) | Phases, deliverables, exit criteria, estimates |
 | 11 | [Risks](11-risks.md) | Risk register with mitigations |
+| 12 | [Development workflow](12-development-workflow.md) | How one developer with AI agents builds this safely: work packages, CI gates, review |
 | — | [Decision records](adr/README.md) | One page per architectural decision |
 | — | [Research notes](research/) | Surveys of CAS engines, I/O ecosystem, step-generation methods |
 | — | [Feasibility spikes](../research/spikes/README.md) | Measured experiments behind the key decisions |
