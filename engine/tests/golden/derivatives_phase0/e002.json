@@ -1,0 +1,21 @@
+{
+  "schema": "incal.solution/1",
+  "status": "unsolved",
+  "engine_version": "0.1.0.dev0+rules.2026.12.0",
+  "problem": {
+    "input": "x^2+1",
+    "latex": "",
+    "text": "",
+    "task": "auto",
+    "hash": "a41d9f7440f4481e"
+  },
+  "assumptions": [],
+  "answer": null,
+  "conditions": [],
+  "verification": {
+    "status": "unknown",
+    "method": "not solved"
+  },
+  "steps": [],
+  "error": "Only derivatives are supported so far. Write the problem as a derivative, for example d/dx(x^2), or choose the task \"differentiate\"."
+}

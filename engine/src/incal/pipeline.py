@@ -83,13 +83,15 @@ def solve(
     try:
         parsed = parse_latex(latex)
     except ParseError as err:
-        return _failure(latex, task, "invalid_input", _localized(bundle, err.key, str(err)))
+        # The parser's message names the exact problem ("unknown command
+        # \\foo"); it is English until a second locale needs keyed errors.
+        return _failure(latex, task, "invalid_input", err.message)
     clock.lap("parse")
     assumptions = [
         AssumptionDoc(
             id=a.id,
             message_key=a.message_key,
-            message=_localized(bundle, a.message_key, a.message_key),
+            message=_localized(bundle, a.message_key, a.message_key, dict(a.params)),
             chosen=a.chosen,
         )
         for a in parsed.assumptions
@@ -290,9 +292,11 @@ def _failure(source: str, task: str, status: SolutionStatus, error: str) -> Solu
     )
 
 
-def _localized(bundle: Bundle, key: str, fallback: str) -> str:
+def _localized(
+    bundle: Bundle, key: str, fallback: str, params: dict[str, str] | None = None
+) -> str:
     try:
-        return bundle.format(key, {}) if bundle.has(key) else fallback
+        return bundle.format(key, params or {}) if bundle.has(key) else fallback
     except MessageError:
         return fallback
 

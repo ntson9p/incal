@@ -221,6 +221,8 @@ class _Printer:
                 s = paren(s)
             if prev is not None and _needs_cdot(prev, prev_plain, s_plain):
                 out += " \\cdot "
+            elif _ends_in_control_word(prev_plain) and s_plain[:1].isalpha():
+                out += " "  # \pi x, not \pix
             out += s
             prev, prev_plain = f, s_plain
         return out
@@ -228,6 +230,8 @@ class _Printer:
     def _factor(self, f: Expr, fp: Path, i: int, n: int) -> str:
         if isinstance(f, Apply) and f.is_known and i < n - 1:
             return self._wrap(fp, self._apply(f, fp, force_parens=True))
+        if isinstance(f, Pow) and _is_fn_power(f) and i < n - 1:  # \sin^{2}(x)y
+            return self._wrap(fp, self._pow(f, fp, force_parens=True))
         return self.p(f, fp, PREC_MUL + 1 if i > 0 else PREC_MUL)
 
     def _wrap(self, path: Path, s: str) -> str:
@@ -238,13 +242,18 @@ class _Printer:
             return f"\\htmlClass{{hl-{k}}}{{{s}}}"
         return s
 
-    def _pow(self, e: Pow, path: Path) -> str:
+    def _pow(self, e: Pow, path: Path, *, force_parens: bool = False) -> str:
         exp = self.p(e.exp, (*path, 1), 0)
         if isinstance(e.base, Const) and e.base.kind is ConstKind.E:
             return f"e^{{{exp}}}"
-        if isinstance(e.base, Apply) and e.base.is_known and "fn_power" in e.hints():
+        if isinstance(e.base, Apply) and _is_fn_power(e):
             fn = _fn_name(e.base.fn)
-            arg = self.p(e.base.args[0], (*path, 0, 0), PREC_POW)
+            a = e.base.args[0]
+            arg = self.p(a, (*path, 0, 0), PREC_POW)
+            # A leading bracket would be read as the whole argument:
+            # \sin^{2}((x+1)^{3}), and \sin^{2}(x)y inside a product.
+            if force_parens or (isinstance(a, Pow) and arg.startswith(("(", "\\left("))):
+                arg = paren(self.p(a, (*path, 0, 0), 0))
             return f"{fn}^{{{exp}}} {arg}"
         base = self.p(e.base, (*path, 0), PREC_POW + 1)
         return f"{base}^{{{exp}}}"
@@ -293,12 +302,44 @@ def _symbol(name: str) -> str:
         "nu",
         "kappa",
         "chi",
+        "iota",
+        "upsilon",
+        "varepsilon",
+        "vartheta",
+        "varrho",
+        "varsigma",
+        "varphi",
     }
     if name in greek:
         return f"\\{name}"
     if len(name) == 1:
         return name
     return f"\\mathrm{{{name}}}"
+
+
+def _is_fn_power(e: Pow) -> bool:
+    """``Pow(Apply(f, x), n)`` to be printed as ``\\sin^{n} x`` (one-argument
+    known functions only: ``\\log_b`` has no such form). Never for the
+    exponent -1: ``\\sin^{-1} x`` reads as ``\\arcsin x``."""
+    base = e.base
+    return (
+        isinstance(base, Apply)
+        and base.is_known
+        and len(base.args) == 1
+        and "fn_power" in e.hints()
+        and not _is_minus_one(e.exp)
+    )
+
+
+def _is_minus_one(e: Expr) -> bool:
+    return (isinstance(e, Neg) and e.arg == Int(1)) or e == Int(-1)
+
+
+def _ends_in_control_word(s: str) -> bool:
+    """``s`` ends with a command such as ``\\pi``, which would swallow a
+    following letter (``\\pix``)."""
+    head = s.rstrip("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ")
+    return len(head) < len(s) and head.endswith("\\")
 
 
 def _needs_cdot(prev: Expr, prev_plain: str, nxt_plain: str) -> bool:

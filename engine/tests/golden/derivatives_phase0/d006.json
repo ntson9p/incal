@@ -1,0 +1,119 @@
+{
+  "schema": "incal.solution/1",
+  "status": "full_steps",
+  "engine_version": "0.1.0.dev0+rules.2026.12.0",
+  "problem": {
+    "input": "\\frac{d}{dx}\\sqrt{x}",
+    "latex": "\\frac{d}{dx}\\left(\\sqrt{x}\\right)",
+    "text": "d/dx(sqrt(x))",
+    "task": "differentiate",
+    "hash": "117576f124b106ea"
+  },
+  "assumptions": [],
+  "answer": {
+    "latex": "\\frac{1}{2}x^{-\\frac{1}{2}}",
+    "text": "1/2*x^(-(1/2))",
+    "alt_forms": [
+      {
+        "latex": "\\frac{1}{2\\sqrt{x}}",
+        "text": "1/(2*sqrt(x))"
+      }
+    ]
+  },
+  "conditions": [],
+  "verification": {
+    "status": "passed",
+    "method": "steps; SymPy agrees (50-digit evaluation at 6 points; symbolic check)"
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "rule_id": "diff.root_as_power",
+      "kind": "rewrite",
+      "level": "minor",
+      "title": "Write the root as a power",
+      "title_key": "diff-root-as-power.title",
+      "explanation": "We write the root as a power, \\(\\sqrt{x} = x^{\\frac{1}{2}}\\), so that the power rule applies.",
+      "explanation_key": "diff-root-as-power",
+      "method_note": null,
+      "before": "\\frac{d}{dx}\\left(\\sqrt{x}\\right)",
+      "after": "\\frac{d}{dx}\\left(x^{\\frac{1}{2}}\\right)",
+      "before_text": "d/dx(sqrt(x))",
+      "after_text": "d/dx(x^(1/2))",
+      "bindings": {},
+      "conditions": [],
+      "verification": {
+        "status": "passed",
+        "method": "50-digit evaluation at 6 points; symbolic check"
+      },
+      "children": []
+    },
+    {
+      "id": "s2",
+      "rule_id": "diff.power",
+      "kind": "rewrite",
+      "level": "major",
+      "title": "Apply the power rule",
+      "title_key": "diff-power.title",
+      "explanation": "We use the power rule \\(\\frac{d}{dx}(x^{n}) = nx^{n - 1}\\) with \\(n = \\frac{1}{2}\\).",
+      "explanation_key": "diff-power",
+      "method_note": null,
+      "before": "\\frac{d}{dx}\\left(x^{\\frac{1}{2}}\\right)",
+      "after": "\\frac{1}{2}x^{\\frac{1}{2} - 1}",
+      "before_text": "d/dx(x^(1/2))",
+      "after_text": "1/2*x^(1/2 - 1)",
+      "bindings": {},
+      "conditions": [],
+      "verification": {
+        "status": "passed",
+        "method": "50-digit evaluation at 6 points; symbolic check"
+      },
+      "children": []
+    },
+    {
+      "id": "s3",
+      "rule_id": "group.simplify",
+      "kind": "group",
+      "level": "major",
+      "title": "Simplify",
+      "title_key": "simplify.title",
+      "explanation": "We tidy up the result.",
+      "explanation_key": "simplify",
+      "method_note": null,
+      "before": "\\frac{1}{2}x^{\\frac{1}{2} - 1}",
+      "after": "\\frac{1}{2}x^{-\\frac{1}{2}}",
+      "before_text": "1/2*x^(1/2 - 1)",
+      "after_text": "1/2*x^(-(1/2))",
+      "bindings": {},
+      "conditions": [],
+      "verification": {
+        "status": "passed",
+        "method": "50-digit evaluation at 6 points; symbolic check"
+      },
+      "children": [
+        {
+          "id": "s3.1",
+          "rule_id": "alg.fold_numeric",
+          "kind": "rewrite",
+          "level": "trivial",
+          "title": "Calculate",
+          "title_key": "alg-fold-numeric.title",
+          "explanation": "We work out \\(\\frac{1}{2} - 1\\).",
+          "explanation_key": "alg-fold-numeric",
+          "method_note": null,
+          "before": "\\frac{1}{2}x^{\\htmlClass{hl-1}{\\frac{1}{2} - 1}}",
+          "after": "\\frac{1}{2}x^{\\htmlClass{hl-1}{-\\frac{1}{2}}}",
+          "before_text": "1/2*x^(1/2 - 1)",
+          "after_text": "1/2*x^(-(1/2))",
+          "bindings": {},
+          "conditions": [],
+          "verification": {
+            "status": "passed",
+            "method": "50-digit evaluation at 6 points; symbolic check"
+          },
+          "children": []
+        }
+      ]
+    }
+  ]
+}

@@ -38,3 +38,6 @@ alg-pow-zero = A non-zero base to the power 0 is 1, so we need \({ $base } \neq 
 
 alg-reduce-fraction = We cancel common factors of the numerator and the denominator.
     .title = Reduce the fraction
+
+alg-number-first = We write the number in front of the product, as usual.
+    .title = Number first

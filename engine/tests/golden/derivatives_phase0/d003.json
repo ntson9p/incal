@@ -1,0 +1,92 @@
+{
+  "schema": "incal.solution/1",
+  "status": "full_steps",
+  "engine_version": "0.1.0.dev0+rules.2026.12.0",
+  "problem": {
+    "input": "\\frac{d}{dx}x^5",
+    "latex": "\\frac{d}{dx}(x^{5})",
+    "text": "d/dx(x^5)",
+    "task": "differentiate",
+    "hash": "23f5a0f8a70bf39c"
+  },
+  "assumptions": [],
+  "answer": {
+    "latex": "5x^{4}",
+    "text": "5*x^4",
+    "alt_forms": []
+  },
+  "conditions": [],
+  "verification": {
+    "status": "passed",
+    "method": "steps; SymPy agrees (identical)"
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "rule_id": "diff.power",
+      "kind": "rewrite",
+      "level": "major",
+      "title": "Apply the power rule",
+      "title_key": "diff-power.title",
+      "explanation": "We use the power rule \\(\\frac{d}{dx}(x^{n}) = nx^{n - 1}\\) with \\(n = 5\\).",
+      "explanation_key": "diff-power",
+      "method_note": null,
+      "before": "\\frac{d}{dx}(x^{5})",
+      "after": "5x^{5 - 1}",
+      "before_text": "d/dx(x^5)",
+      "after_text": "5*x^(5 - 1)",
+      "bindings": {},
+      "conditions": [],
+      "verification": {
+        "status": "passed",
+        "method": "50-digit evaluation at 6 points; symbolic check"
+      },
+      "children": []
+    },
+    {
+      "id": "s2",
+      "rule_id": "group.simplify",
+      "kind": "group",
+      "level": "major",
+      "title": "Simplify",
+      "title_key": "simplify.title",
+      "explanation": "We tidy up the result.",
+      "explanation_key": "simplify",
+      "method_note": null,
+      "before": "5x^{5 - 1}",
+      "after": "5x^{4}",
+      "before_text": "5*x^(5 - 1)",
+      "after_text": "5*x^4",
+      "bindings": {},
+      "conditions": [],
+      "verification": {
+        "status": "passed",
+        "method": "exact rational evaluation at 6 points"
+      },
+      "children": [
+        {
+          "id": "s2.1",
+          "rule_id": "alg.fold_numeric",
+          "kind": "rewrite",
+          "level": "trivial",
+          "title": "Calculate",
+          "title_key": "alg-fold-numeric.title",
+          "explanation": "We work out \\(5 - 1\\).",
+          "explanation_key": "alg-fold-numeric",
+          "method_note": null,
+          "before": "5x^{\\htmlClass{hl-1}{5 - 1}}",
+          "after": "5x^{\\htmlClass{hl-1}{4}}",
+          "before_text": "5*x^(5 - 1)",
+          "after_text": "5*x^4",
+          "bindings": {},
+          "conditions": [],
+          "verification": {
+            "status": "passed",
+            "method": "exact rational evaluation at 6 points"
+          },
+          "children": []
+        }
+      ]
+    }
+  ]
+}

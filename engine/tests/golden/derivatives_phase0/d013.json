@@ -1,0 +1,47 @@
+{
+  "schema": "incal.solution/1",
+  "status": "full_steps",
+  "engine_version": "0.1.0.dev0+rules.2026.12.0",
+  "problem": {
+    "input": "\\frac{d}{dx}7",
+    "latex": "\\frac{d}{dx}(7)",
+    "text": "d/dx(7)",
+    "task": "differentiate",
+    "hash": "11792ad062e00a0d"
+  },
+  "assumptions": [],
+  "answer": {
+    "latex": "0",
+    "text": "0",
+    "alt_forms": []
+  },
+  "conditions": [],
+  "verification": {
+    "status": "passed",
+    "method": "steps; SymPy agrees (identical)"
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "rule_id": "diff.constant",
+      "kind": "rewrite",
+      "level": "major",
+      "title": "Derivative of a constant",
+      "title_key": "diff-constant.title",
+      "explanation": "\\(7\\) does not depend on \\(x\\), and the derivative of a constant is zero: \\(\\frac{d}{dx}(c) = 0\\).",
+      "explanation_key": "diff-constant",
+      "method_note": null,
+      "before": "\\frac{d}{dx}(7)",
+      "after": "0",
+      "before_text": "d/dx(7)",
+      "after_text": "0",
+      "bindings": {},
+      "conditions": [],
+      "verification": {
+        "status": "passed",
+        "method": "50-digit evaluation at 6 points; symbolic check"
+      },
+      "children": []
+    }
+  ]
+}

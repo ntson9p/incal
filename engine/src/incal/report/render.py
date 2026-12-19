@@ -284,7 +284,7 @@ def render_solution_body(doc: SolutionDoc, *, marks: Mapping[str, StepMark] | No
         _row(
             "Input",
             f'<code class="src">{esc(problem["input"])}</code>'
-            + tex(problem["input"], display=True),
+            + ("" if doc["status"] == "invalid_input" else tex(problem["input"], display=True)),
         ),
         _row(
             "Parsed",

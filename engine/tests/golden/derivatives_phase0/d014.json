@@ -1,0 +1,47 @@
+{
+  "schema": "incal.solution/1",
+  "status": "full_steps",
+  "engine_version": "0.1.0.dev0+rules.2026.12.0",
+  "problem": {
+    "input": "\\frac{d}{dx}x",
+    "latex": "\\frac{d}{dx}(x)",
+    "text": "d/dx(x)",
+    "task": "differentiate",
+    "hash": "0fd29718eab43ae9"
+  },
+  "assumptions": [],
+  "answer": {
+    "latex": "1",
+    "text": "1",
+    "alt_forms": []
+  },
+  "conditions": [],
+  "verification": {
+    "status": "passed",
+    "method": "steps; SymPy agrees (identical)"
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "rule_id": "diff.identity",
+      "kind": "rewrite",
+      "level": "major",
+      "title": "Derivative of \\(x\\)",
+      "title_key": "diff-identity.title",
+      "explanation": "The derivative of \\(x\\) with respect to itself is 1.",
+      "explanation_key": "diff-identity",
+      "method_note": null,
+      "before": "\\frac{d}{dx}(x)",
+      "after": "1",
+      "before_text": "d/dx(x)",
+      "after_text": "1",
+      "bindings": {},
+      "conditions": [],
+      "verification": {
+        "status": "passed",
+        "method": "50-digit evaluation at 6 points; symbolic check"
+      },
+      "children": []
+    }
+  ]
+}

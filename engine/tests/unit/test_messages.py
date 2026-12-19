@@ -6,6 +6,7 @@ from incal.algebra.rules import registry as algebra_rules
 from incal.core.rules import Context
 from incal.ir.build import add, deriv, frac, mul, power, sqrt, sub, sym
 from incal.ir.nodes import Derivative, Int, Neg, Root
+from incal.parse.interpret import RULES
 from incal.present.document import format_msg, steps_doc
 from incal.present.messages import Bundle, MathValue, MessageError, load_bundle, parse_ftl
 from incal.solvers.derivative import registry as derivative_rules
@@ -94,3 +95,11 @@ def test_every_step_of_a_problem_set_renders() -> None:
                 if s.explanation is not None:
                     assert format_msg(bundle, s.explanation, text=True)
     assert rendered >= len(problems)
+
+
+def test_every_parser_assumption_has_a_message() -> None:
+    bundle = load_bundle("en")
+    sample = {"fn": "sin", "inverse": "arcsin"}
+    for rule in RULES:
+        needed = bundle.messages[rule.message_key].variables()
+        assert bundle.format(rule.message_key, {k: sample[k] for k in needed})

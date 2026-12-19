@@ -44,7 +44,12 @@ class VerificationDoc(TypedDict):
 
 
 class StepDoc(TypedDict):
-    """One step; ``children`` nest (sub-steps, sub-solutions, groups)."""
+    """One step; ``children`` nest (sub-steps, sub-solutions, groups).
+
+    ``before``/``after``, the values of ``bindings`` and the entries of
+    ``conditions`` are LaTeX; ``title``/``explanation`` are localized text
+    with inline math in ``\\(`` ``\\)``; ``method_note`` is a message key.
+    """
 
     id: str
     rule_id: str

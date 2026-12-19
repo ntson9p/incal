@@ -169,7 +169,12 @@ def _problem(
         summary.append(f'<span class="chip ds-{state}">{state}</span>')
     if entry["elapsed_ms"] is not None:
         summary.append(f'<span class="elapsed">{entry["elapsed_ms"]:.1f} ms</span>')
-    problem_tex = tex(problem["latex"] or problem["input"], text=problem["text"])
+    # Input that did not parse is shown as source: typesetting it would fail.
+    problem_tex = (
+        tex(problem["latex"], text=problem["text"])
+        if problem["latex"]
+        else f'<code class="src">{esc(problem["input"])}</code>'
+    )
     summary.append(f'<span class="ptex">{problem_tex}</span>')
 
     if state == "changed" and golden is not None:

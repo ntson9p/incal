@@ -1,0 +1,21 @@
+{
+  "schema": "incal.solution/1",
+  "status": "invalid_input",
+  "engine_version": "0.1.0.dev0+rules.2026.12.0",
+  "problem": {
+    "input": "\\frac{d}{dx}\\left(x^2+",
+    "latex": "",
+    "text": "",
+    "task": "auto",
+    "hash": "813660b146ff95b1"
+  },
+  "assumptions": [],
+  "answer": null,
+  "conditions": [],
+  "verification": {
+    "status": "unknown",
+    "method": "not solved"
+  },
+  "steps": [],
+  "error": "The expression ends after `+`; something is missing after it."
+}

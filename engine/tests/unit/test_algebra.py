@@ -29,6 +29,8 @@ CTX = Context(variable=x)
         (frac(Int(6), Int(4)), "\\frac{3}{2}"),
         (frac(Int(6), Int(1)), "6"),
         (add(x, add(x, Int(1))), "x + x + 1"),
+        (mul(x, Int(3)), "3x"),
+        (mul(sym("a"), Int(2), x), "2ax"),
     ],
 )
 def test_simplify(expr: Expr, expected: str) -> None:

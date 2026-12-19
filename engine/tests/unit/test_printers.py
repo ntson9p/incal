@@ -17,6 +17,7 @@ from incal.ir.nodes import (
     Pow,
     Root,
 )
+from incal.parse import parse_latex
 from incal.present.latex import to_latex
 from incal.present.text import to_text
 
@@ -93,3 +94,9 @@ def test_color_mode() -> None:
 def test_negative_factors_get_parentheses() -> None:
     assert to_latex(mul(Int(3), Neg(x))) == "3(-x)"
     assert to_latex(add(x, Neg(add(x, Int(1))))) == "x - (x + 1)"
+
+
+def test_function_power_minus_one_is_not_inverse_notation() -> None:
+    e = Pow(sin(x), Neg(Int(1)), Meta(hints=("fn_power",)))
+    assert to_latex(e) == "(\\sin x)^{-1}"
+    assert parse_latex(to_latex(e)).expr == e

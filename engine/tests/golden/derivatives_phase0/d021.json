@@ -1,0 +1,24 @@
+{
+  "schema": "incal.solution/1",
+  "status": "answer_only",
+  "engine_version": "0.1.0.dev0+rules.2026.12.0",
+  "problem": {
+    "input": "\\frac{d}{dx}\\left(\\sin x+x^2\\right)",
+    "latex": "\\frac{d}{dx}(\\sin x + x^{2})",
+    "text": "d/dx(sin(x) + x^2)",
+    "task": "differentiate",
+    "hash": "b20de08e2b70911e"
+  },
+  "assumptions": [],
+  "answer": {
+    "latex": "2x + \\cos x",
+    "text": "2*x + cos(x)",
+    "alt_forms": []
+  },
+  "conditions": [],
+  "verification": {
+    "status": "passed",
+    "method": "SymPy answer; 50-digit evaluation at 6 points; symbolic check"
+  },
+  "steps": []
+}

@@ -1,0 +1,154 @@
+"""Lexer: LaTeX source → tokens (docs/04 §1, step 2).
+
+Every token records the ``(start, end)`` offsets of the characters it came
+from in the *original* string; normalization keeps (or widens) those spans,
+so they are the source map used for error positions.
+
+Only ASCII digits and letters form numbers and variables; a handful of
+Unicode math characters (``−``, ``×``, ``·``, ``π``, Greek letters, …) are
+mapped to their LaTeX commands here.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from enum import Enum
+
+from incal.parse.errors import ParseError, Span
+
+
+class Kind(Enum):
+    """Token kinds."""
+
+    NUM = "number"  # ``12``, ``2.50``
+    LETTER = "letter"  # one ASCII letter
+    CMD = "command"  # ``\\frac`` → ``frac``; ``\\,`` → ``,``
+    FN = "function"  # a function name (``\\sin``, ``\\operatorname{arccot}``)
+    CHAR = "character"  # any other single character: ``+ - = ^ _ ( ) [ ] { } |`` …
+    EOF = "end of input"
+
+
+@dataclass(frozen=True, slots=True)
+class Token:
+    """A token and its span in the original string."""
+
+    kind: Kind
+    text: str
+    start: int
+    end: int
+
+    @property
+    def span(self) -> Span:
+        """``(start, end)`` in the original string."""
+        return (self.start, self.end)
+
+    def is_char(self, chars: str) -> bool:
+        """True for a ``CHAR`` token that is one of ``chars``."""
+        return self.kind is Kind.CHAR and self.text in chars
+
+    def is_cmd(self, *names: str) -> bool:
+        """True for a ``CMD`` token named one of ``names``."""
+        return self.kind is Kind.CMD and self.text in names
+
+
+_GREEK_UNICODE = {
+    "α": "alpha",
+    "β": "beta",
+    "γ": "gamma",
+    "δ": "delta",
+    "ε": "epsilon",
+    "ζ": "zeta",
+    "η": "eta",
+    "θ": "theta",
+    "ι": "iota",
+    "κ": "kappa",
+    "λ": "lambda",
+    "μ": "mu",
+    "ν": "nu",
+    "ξ": "xi",
+    "ρ": "rho",
+    "σ": "sigma",
+    "τ": "tau",
+    "υ": "upsilon",
+    "φ": "phi",
+    "χ": "chi",
+    "ψ": "psi",
+    "ω": "omega",
+}
+
+UNICODE: dict[str, tuple[Kind, str]] = {
+    "\u2212": (Kind.CHAR, "-"),  # − minus sign
+    "×": (Kind.CMD, "times"),
+    "·": (Kind.CMD, "cdot"),  # U+00B7 middle dot
+    "⋅": (Kind.CMD, "cdot"),  # U+22C5 dot operator
+    "π": (Kind.CMD, "pi"),
+    "∞": (Kind.CMD, "infty"),
+    "√": (Kind.CMD, "sqrt"),
+    "÷": (Kind.CMD, "div"),
+    "≤": (Kind.CMD, "le"),
+    "≥": (Kind.CMD, "ge"),
+    "≠": (Kind.CMD, "neq"),
+    **{ch: (Kind.CMD, name) for ch, name in _GREEK_UNICODE.items()},
+}
+"""Unicode characters read as LaTeX (docs/04 §1, normalization)."""
+
+
+def is_digit(c: str) -> bool:
+    """ASCII digit (``str.isdigit`` also accepts ``²`` and other scripts)."""
+    return "0" <= c <= "9"
+
+
+def is_letter(c: str) -> bool:
+    """ASCII letter (``str.isalpha`` also accepts ``é``, ``π``, …)."""
+    return "a" <= c <= "z" or "A" <= c <= "Z"
+
+
+def scan(source: str) -> list[Token]:
+    """Split ``source`` into tokens; the list always ends with an ``EOF``."""
+    tokens: list[Token] = []
+    i, n = 0, len(source)
+    while i < n:
+        c = source[i]
+        if c.isspace():
+            i += 1
+        elif is_digit(c):
+            j = _digits_end(source, i)
+            if j + 1 < n and source[j] == "." and is_digit(source[j + 1]):
+                j = _digits_end(source, j + 1)
+            tokens.append(Token(Kind.NUM, source[i:j], i, j))
+            i = j
+        elif is_letter(c):
+            tokens.append(Token(Kind.LETTER, c, i, i + 1))
+            i += 1
+        elif c == "\\":
+            i = _command(source, i, tokens)
+        else:
+            kind, text = UNICODE.get(c, (Kind.CHAR, c))
+            tokens.append(Token(kind, text, i, i + 1))
+            i += 1
+    tokens.append(Token(Kind.EOF, "", n, n))
+    return tokens
+
+
+def _digits_end(source: str, i: int) -> int:
+    while i < len(source) and is_digit(source[i]):
+        i += 1
+    return i
+
+
+def _command(source: str, i: int, tokens: list[Token]) -> int:
+    """Read ``\\name`` (letters) or ``\\c`` (one other character) at ``i``."""
+    j = i + 1
+    if j >= len(source):
+        raise ParseError(
+            "A `\\` must be followed by a command name, as in `\\frac`.",
+            (i, j),
+            "parse-lone-backslash",
+        )
+    if is_letter(source[j]):
+        while j < len(source) and is_letter(source[j]):
+            j += 1
+        tokens.append(Token(Kind.CMD, source[i + 1 : j], i, j))
+        return j
+    tokens.append(Token(Kind.CMD, source[j], i, j + 1))
+    return j + 1

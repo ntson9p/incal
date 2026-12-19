@@ -7,13 +7,13 @@ import pytest
 
 from incal.cli.main import main
 
-CORPUS = """
+CORPUS = r"""
 title = "mini"
 family = "derivative"
 
 [[problem]]
 id = "a"
-latex = '\\\\frac{d}{dx}x^2'
+latex = '\frac{d}{dx}x^2'
 expect_status = "full_steps"
 
 [[problem]]

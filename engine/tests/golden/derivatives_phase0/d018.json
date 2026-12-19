@@ -1,0 +1,942 @@
+{
+  "schema": "incal.solution/1",
+  "status": "full_steps",
+  "engine_version": "0.1.0.dev0+rules.2026.12.0",
+  "problem": {
+    "input": "\\frac{d^3}{dx^3}\\left(x^4-2x\\right)",
+    "latex": "\\frac{d^{3}}{dx^{3}}(x^{4} - 2x)",
+    "text": "d^3/dx^3(x^4 - 2*x)",
+    "task": "differentiate",
+    "hash": "54610ad966ed6a30"
+  },
+  "assumptions": [],
+  "answer": {
+    "latex": "24x",
+    "text": "24*x",
+    "alt_forms": []
+  },
+  "conditions": [],
+  "verification": {
+    "status": "passed",
+    "method": "steps; SymPy agrees (identical)"
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "rule_id": "diff.higher_order",
+      "kind": "goal",
+      "level": "major",
+      "title": "Differentiate one order at a time",
+      "title_key": "diff-higher-order.title",
+      "explanation": "A derivative of order 3 is the derivative of the derivative of order one less: \\(\\frac{d^{3}}{dx^{3}}(x^{4} - 2x) = \\frac{d}{dx}\\left(\\frac{d^{2}}{dx^{2}}(x^{4} - 2x)\\right)\\).",
+      "explanation_key": "diff-higher-order",
+      "method_note": null,
+      "before": "\\frac{d^{3}}{dx^{3}}(x^{4} - 2x)",
+      "after": "\\frac{d}{dx}(12x^{2})",
+      "before_text": "d^3/dx^3(x^4 - 2*x)",
+      "after_text": "d/dx(12*x^2)",
+      "bindings": {},
+      "conditions": [],
+      "verification": {
+        "status": "passed",
+        "method": "50-digit evaluation at 6 points; symbolic check"
+      },
+      "children": [
+        {
+          "id": "s1.1",
+          "rule_id": "diff.higher_order",
+          "kind": "rewrite",
+          "level": "major",
+          "title": "Differentiate one order at a time",
+          "title_key": "diff-higher-order.title",
+          "explanation": "A derivative of order 3 is the derivative of the derivative of order one less: \\(\\frac{d^{3}}{dx^{3}}(x^{4} - 2x) = \\frac{d}{dx}\\left(\\frac{d^{2}}{dx^{2}}(x^{4} - 2x)\\right)\\).",
+          "explanation_key": "diff-higher-order",
+          "method_note": null,
+          "before": "\\frac{d^{3}}{dx^{3}}(x^{4} - 2x)",
+          "after": "\\frac{d}{dx}\\left(\\frac{d^{2}}{dx^{2}}(x^{4} - 2x)\\right)",
+          "before_text": "d^3/dx^3(x^4 - 2*x)",
+          "after_text": "d/dx(d^2/dx^2(x^4 - 2*x))",
+          "bindings": {},
+          "conditions": [],
+          "verification": {
+            "status": "passed",
+            "method": "50-digit evaluation at 6 points; symbolic check"
+          },
+          "children": []
+        },
+        {
+          "id": "s1.2",
+          "rule_id": "core.subproblem",
+          "kind": "subproblem",
+          "level": "minor",
+          "title": "Find \\(\\frac{d^{2}}{dx^{2}}(x^{4} - 2x)\\)",
+          "title_key": "core-subproblem.title",
+          "explanation": "We work out \\(\\frac{d^{2}}{dx^{2}}(x^{4} - 2x)\\) on its own; it equals \\(12x^{2}\\).",
+          "explanation_key": "core-subproblem",
+          "method_note": null,
+          "before": "\\frac{d^{2}}{dx^{2}}(x^{4} - 2x)",
+          "after": "12x^{2}",
+          "before_text": "d^2/dx^2(x^4 - 2*x)",
+          "after_text": "12*x^2",
+          "bindings": {},
+          "conditions": [],
+          "verification": {
+            "status": "passed",
+            "method": "50-digit evaluation at 6 points; symbolic check"
+          },
+          "children": [
+            {
+              "id": "s1.2.1",
+              "rule_id": "diff.higher_order",
+              "kind": "goal",
+              "level": "major",
+              "title": "Differentiate one order at a time",
+              "title_key": "diff-higher-order.title",
+              "explanation": "A derivative of order 2 is the derivative of the derivative of order one less: \\(\\frac{d^{2}}{dx^{2}}(x^{4} - 2x) = \\frac{d}{dx}\\left(\\frac{d}{dx}(x^{4} - 2x)\\right)\\).",
+              "explanation_key": "diff-higher-order",
+              "method_note": null,
+              "before": "\\frac{d^{2}}{dx^{2}}(x^{4} - 2x)",
+              "after": "\\frac{d}{dx}(4x^{3} - 2)",
+              "before_text": "d^2/dx^2(x^4 - 2*x)",
+              "after_text": "d/dx(4*x^3 - 2)",
+              "bindings": {},
+              "conditions": [],
+              "verification": {
+                "status": "passed",
+                "method": "50-digit evaluation at 6 points; symbolic check"
+              },
+              "children": [
+                {
+                  "id": "s1.2.1.1",
+                  "rule_id": "diff.higher_order",
+                  "kind": "rewrite",
+                  "level": "major",
+                  "title": "Differentiate one order at a time",
+                  "title_key": "diff-higher-order.title",
+                  "explanation": "A derivative of order 2 is the derivative of the derivative of order one less: \\(\\frac{d^{2}}{dx^{2}}(x^{4} - 2x) = \\frac{d}{dx}\\left(\\frac{d}{dx}(x^{4} - 2x)\\right)\\).",
+                  "explanation_key": "diff-higher-order",
+                  "method_note": null,
+                  "before": "\\frac{d^{2}}{dx^{2}}(x^{4} - 2x)",
+                  "after": "\\frac{d}{dx}\\left(\\frac{d}{dx}(x^{4} - 2x)\\right)",
+                  "before_text": "d^2/dx^2(x^4 - 2*x)",
+                  "after_text": "d/dx(d/dx(x^4 - 2*x))",
+                  "bindings": {},
+                  "conditions": [],
+                  "verification": {
+                    "status": "passed",
+                    "method": "50-digit evaluation at 6 points; symbolic check"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "s1.2.1.2",
+                  "rule_id": "core.subproblem",
+                  "kind": "subproblem",
+                  "level": "minor",
+                  "title": "Find \\(\\frac{d}{dx}(x^{4} - 2x)\\)",
+                  "title_key": "core-subproblem.title",
+                  "explanation": "We work out \\(\\frac{d}{dx}(x^{4} - 2x)\\) on its own; it equals \\(4x^{3} - 2\\).",
+                  "explanation_key": "core-subproblem",
+                  "method_note": null,
+                  "before": "\\frac{d}{dx}(x^{4} - 2x)",
+                  "after": "4x^{3} - 2",
+                  "before_text": "d/dx(x^4 - 2*x)",
+                  "after_text": "4*x^3 - 2",
+                  "bindings": {},
+                  "conditions": [],
+                  "verification": {
+                    "status": "passed",
+                    "method": "50-digit evaluation at 6 points; symbolic check"
+                  },
+                  "children": [
+                    {
+                      "id": "s1.2.1.2.1",
+                      "rule_id": "diff.sum",
+                      "kind": "goal",
+                      "level": "major",
+                      "title": "Apply the sum rule",
+                      "title_key": "diff-sum.title",
+                      "explanation": "The derivative of a sum or difference is the sum or difference of the derivatives: \\(\\frac{d}{dx}(f(x) + g(x)) = \\frac{d}{dx}(f(x)) + \\frac{d}{dx}(g(x))\\).",
+                      "explanation_key": "diff-sum",
+                      "method_note": null,
+                      "before": "\\frac{d}{dx}(x^{4} - 2x)",
+                      "after": "4x^{3} - 2",
+                      "before_text": "d/dx(x^4 - 2*x)",
+                      "after_text": "4*x^3 - 2",
+                      "bindings": {},
+                      "conditions": [],
+                      "verification": {
+                        "status": "passed",
+                        "method": "50-digit evaluation at 6 points; symbolic check"
+                      },
+                      "children": [
+                        {
+                          "id": "s1.2.1.2.1.1",
+                          "rule_id": "diff.sum",
+                          "kind": "rewrite",
+                          "level": "major",
+                          "title": "Apply the sum rule",
+                          "title_key": "diff-sum.title",
+                          "explanation": "The derivative of a sum or difference is the sum or difference of the derivatives: \\(\\frac{d}{dx}(f(x) + g(x)) = \\frac{d}{dx}(f(x)) + \\frac{d}{dx}(g(x))\\).",
+                          "explanation_key": "diff-sum",
+                          "method_note": null,
+                          "before": "\\frac{d}{dx}(x^{4} - 2x)",
+                          "after": "\\frac{d}{dx}(x^{4}) - \\frac{d}{dx}(2x)",
+                          "before_text": "d/dx(x^4 - 2*x)",
+                          "after_text": "d/dx(x^4) - d/dx(2*x)",
+                          "bindings": {},
+                          "conditions": [],
+                          "verification": {
+                            "status": "passed",
+                            "method": "50-digit evaluation at 6 points; symbolic check"
+                          },
+                          "children": []
+                        },
+                        {
+                          "id": "s1.2.1.2.1.2",
+                          "rule_id": "core.subproblem",
+                          "kind": "subproblem",
+                          "level": "minor",
+                          "title": "Find \\(\\frac{d}{dx}(x^{4})\\)",
+                          "title_key": "core-subproblem.title",
+                          "explanation": "We work out \\(\\frac{d}{dx}(x^{4})\\) on its own; it equals \\(4x^{3}\\).",
+                          "explanation_key": "core-subproblem",
+                          "method_note": null,
+                          "before": "\\frac{d}{dx}(x^{4})",
+                          "after": "4x^{3}",
+                          "before_text": "d/dx(x^4)",
+                          "after_text": "4*x^3",
+                          "bindings": {},
+                          "conditions": [],
+                          "verification": {
+                            "status": "passed",
+                            "method": "50-digit evaluation at 6 points; symbolic check"
+                          },
+                          "children": [
+                            {
+                              "id": "s1.2.1.2.1.2.1",
+                              "rule_id": "diff.power",
+                              "kind": "rewrite",
+                              "level": "major",
+                              "title": "Apply the power rule",
+                              "title_key": "diff-power.title",
+                              "explanation": "We use the power rule \\(\\frac{d}{dx}(x^{n}) = nx^{n - 1}\\) with \\(n = 4\\).",
+                              "explanation_key": "diff-power",
+                              "method_note": null,
+                              "before": "\\frac{d}{dx}(x^{4})",
+                              "after": "4x^{4 - 1}",
+                              "before_text": "d/dx(x^4)",
+                              "after_text": "4*x^(4 - 1)",
+                              "bindings": {},
+                              "conditions": [],
+                              "verification": {
+                                "status": "passed",
+                                "method": "50-digit evaluation at 6 points; symbolic check"
+                              },
+                              "children": []
+                            },
+                            {
+                              "id": "s1.2.1.2.1.2.2",
+                              "rule_id": "group.simplify",
+                              "kind": "group",
+                              "level": "major",
+                              "title": "Simplify",
+                              "title_key": "simplify.title",
+                              "explanation": "We tidy up the result.",
+                              "explanation_key": "simplify",
+                              "method_note": null,
+                              "before": "4x^{4 - 1}",
+                              "after": "4x^{3}",
+                              "before_text": "4*x^(4 - 1)",
+                              "after_text": "4*x^3",
+                              "bindings": {},
+                              "conditions": [],
+                              "verification": {
+                                "status": "passed",
+                                "method": "exact rational evaluation at 6 points"
+                              },
+                              "children": [
+                                {
+                                  "id": "s1.2.1.2.1.2.2.1",
+                                  "rule_id": "alg.fold_numeric",
+                                  "kind": "rewrite",
+                                  "level": "trivial",
+                                  "title": "Calculate",
+                                  "title_key": "alg-fold-numeric.title",
+                                  "explanation": "We work out \\(4 - 1\\).",
+                                  "explanation_key": "alg-fold-numeric",
+                                  "method_note": null,
+                                  "before": "4x^{\\htmlClass{hl-1}{4 - 1}}",
+                                  "after": "4x^{\\htmlClass{hl-1}{3}}",
+                                  "before_text": "4*x^(4 - 1)",
+                                  "after_text": "4*x^3",
+                                  "bindings": {},
+                                  "conditions": [],
+                                  "verification": {
+                                    "status": "passed",
+                                    "method": "exact rational evaluation at 6 points"
+                                  },
+                                  "children": []
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "id": "s1.2.1.2.1.3",
+                          "rule_id": "core.subproblem",
+                          "kind": "subproblem",
+                          "level": "minor",
+                          "title": "Find \\(\\frac{d}{dx}(2x)\\)",
+                          "title_key": "core-subproblem.title",
+                          "explanation": "We work out \\(\\frac{d}{dx}(2x)\\) on its own; it equals \\(2\\).",
+                          "explanation_key": "core-subproblem",
+                          "method_note": null,
+                          "before": "\\frac{d}{dx}(2x)",
+                          "after": "2",
+                          "before_text": "d/dx(2*x)",
+                          "after_text": "2",
+                          "bindings": {},
+                          "conditions": [],
+                          "verification": {
+                            "status": "passed",
+                            "method": "50-digit evaluation at 6 points; symbolic check"
+                          },
+                          "children": [
+                            {
+                              "id": "s1.2.1.2.1.3.1",
+                              "rule_id": "diff.constant_multiple",
+                              "kind": "rewrite",
+                              "level": "major",
+                              "title": "Take the constant \\(2\\) out",
+                              "title_key": "diff-constant-multiple.title",
+                              "explanation": "A constant factor can be taken out of the derivative: \\(\\frac{d}{dx}(cf(x)) = c\\frac{d}{dx}(f(x))\\).",
+                              "explanation_key": "diff-constant-multiple",
+                              "method_note": null,
+                              "before": "\\frac{d}{dx}(2x)",
+                              "after": "2 \\cdot \\frac{d}{dx}(x)",
+                              "before_text": "d/dx(2*x)",
+                              "after_text": "2*d/dx(x)",
+                              "bindings": {},
+                              "conditions": [],
+                              "verification": {
+                                "status": "passed",
+                                "method": "50-digit evaluation at 6 points; symbolic check"
+                              },
+                              "children": []
+                            },
+                            {
+                              "id": "s1.2.1.2.1.3.2",
+                              "rule_id": "diff.identity",
+                              "kind": "rewrite",
+                              "level": "major",
+                              "title": "Derivative of \\(x\\)",
+                              "title_key": "diff-identity.title",
+                              "explanation": "The derivative of \\(x\\) with respect to itself is 1.",
+                              "explanation_key": "diff-identity",
+                              "method_note": null,
+                              "before": "2 \\cdot \\htmlClass{hl-1}{\\frac{d}{dx}(x)}",
+                              "after": "2 \\cdot \\htmlClass{hl-1}{1}",
+                              "before_text": "2*d/dx(x)",
+                              "after_text": "2*1",
+                              "bindings": {},
+                              "conditions": [],
+                              "verification": {
+                                "status": "passed",
+                                "method": "50-digit evaluation at 6 points; symbolic check"
+                              },
+                              "children": []
+                            },
+                            {
+                              "id": "s1.2.1.2.1.3.3",
+                              "rule_id": "group.simplify",
+                              "kind": "group",
+                              "level": "major",
+                              "title": "Simplify",
+                              "title_key": "simplify.title",
+                              "explanation": "We tidy up the result.",
+                              "explanation_key": "simplify",
+                              "method_note": null,
+                              "before": "2 \\cdot 1",
+                              "after": "2",
+                              "before_text": "2*1",
+                              "after_text": "2",
+                              "bindings": {},
+                              "conditions": [],
+                              "verification": {
+                                "status": "passed",
+                                "method": "exact rational evaluation at 6 points"
+                              },
+                              "children": [
+                                {
+                                  "id": "s1.2.1.2.1.3.3.1",
+                                  "rule_id": "alg.fold_numeric",
+                                  "kind": "rewrite",
+                                  "level": "trivial",
+                                  "title": "Calculate",
+                                  "title_key": "alg-fold-numeric.title",
+                                  "explanation": "We work out \\(2 \\cdot 1\\).",
+                                  "explanation_key": "alg-fold-numeric",
+                                  "method_note": null,
+                                  "before": "2 \\cdot 1",
+                                  "after": "2",
+                                  "before_text": "2*1",
+                                  "after_text": "2",
+                                  "bindings": {},
+                                  "conditions": [],
+                                  "verification": {
+                                    "status": "passed",
+                                    "method": "exact rational evaluation at 6 points"
+                                  },
+                                  "children": []
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "id": "s1.2.1.2.1.4",
+                          "rule_id": "core.combine",
+                          "kind": "rewrite",
+                          "level": "minor",
+                          "title": "Combine the results",
+                          "title_key": "core-combine.title",
+                          "explanation": "We put the results of the parts back together.",
+                          "explanation_key": "core-combine",
+                          "method_note": null,
+                          "before": "\\frac{d}{dx}(x^{4}) - \\frac{d}{dx}(2x)",
+                          "after": "4x^{3} - 2",
+                          "before_text": "d/dx(x^4) - d/dx(2*x)",
+                          "after_text": "4*x^3 - 2",
+                          "bindings": {},
+                          "conditions": [],
+                          "verification": {
+                            "status": "passed",
+                            "method": "50-digit evaluation at 6 points; symbolic check"
+                          },
+                          "children": []
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "s1.2.1.3",
+                  "rule_id": "core.combine",
+                  "kind": "rewrite",
+                  "level": "minor",
+                  "title": "Combine the results",
+                  "title_key": "core-combine.title",
+                  "explanation": "We put the results of the parts back together.",
+                  "explanation_key": "core-combine",
+                  "method_note": null,
+                  "before": "\\frac{d}{dx}\\left(\\frac{d}{dx}(x^{4} - 2x)\\right)",
+                  "after": "\\frac{d}{dx}(4x^{3} - 2)",
+                  "before_text": "d/dx(d/dx(x^4 - 2*x))",
+                  "after_text": "d/dx(4*x^3 - 2)",
+                  "bindings": {},
+                  "conditions": [],
+                  "verification": {
+                    "status": "passed",
+                    "method": "50-digit evaluation at 6 points; symbolic check"
+                  },
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "s1.2.2",
+              "rule_id": "diff.sum",
+              "kind": "goal",
+              "level": "major",
+              "title": "Apply the sum rule",
+              "title_key": "diff-sum.title",
+              "explanation": "The derivative of a sum or difference is the sum or difference of the derivatives: \\(\\frac{d}{dx}(f(x) + g(x)) = \\frac{d}{dx}(f(x)) + \\frac{d}{dx}(g(x))\\).",
+              "explanation_key": "diff-sum",
+              "method_note": null,
+              "before": "\\frac{d}{dx}(4x^{3} - 2)",
+              "after": "12x^{2} - 0",
+              "before_text": "d/dx(4*x^3 - 2)",
+              "after_text": "12*x^2 - 0",
+              "bindings": {},
+              "conditions": [],
+              "verification": {
+                "status": "passed",
+                "method": "50-digit evaluation at 6 points; symbolic check"
+              },
+              "children": [
+                {
+                  "id": "s1.2.2.1",
+                  "rule_id": "diff.sum",
+                  "kind": "rewrite",
+                  "level": "major",
+                  "title": "Apply the sum rule",
+                  "title_key": "diff-sum.title",
+                  "explanation": "The derivative of a sum or difference is the sum or difference of the derivatives: \\(\\frac{d}{dx}(f(x) + g(x)) = \\frac{d}{dx}(f(x)) + \\frac{d}{dx}(g(x))\\).",
+                  "explanation_key": "diff-sum",
+                  "method_note": null,
+                  "before": "\\frac{d}{dx}(4x^{3} - 2)",
+                  "after": "\\frac{d}{dx}(4x^{3}) - \\frac{d}{dx}(2)",
+                  "before_text": "d/dx(4*x^3 - 2)",
+                  "after_text": "d/dx(4*x^3) - d/dx(2)",
+                  "bindings": {},
+                  "conditions": [],
+                  "verification": {
+                    "status": "passed",
+                    "method": "50-digit evaluation at 6 points; symbolic check"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "s1.2.2.2",
+                  "rule_id": "core.subproblem",
+                  "kind": "subproblem",
+                  "level": "minor",
+                  "title": "Find \\(\\frac{d}{dx}(4x^{3})\\)",
+                  "title_key": "core-subproblem.title",
+                  "explanation": "We work out \\(\\frac{d}{dx}(4x^{3})\\) on its own; it equals \\(12x^{2}\\).",
+                  "explanation_key": "core-subproblem",
+                  "method_note": null,
+                  "before": "\\frac{d}{dx}(4x^{3})",
+                  "after": "12x^{2}",
+                  "before_text": "d/dx(4*x^3)",
+                  "after_text": "12*x^2",
+                  "bindings": {},
+                  "conditions": [],
+                  "verification": {
+                    "status": "passed",
+                    "method": "50-digit evaluation at 6 points; symbolic check"
+                  },
+                  "children": [
+                    {
+                      "id": "s1.2.2.2.1",
+                      "rule_id": "diff.constant_multiple",
+                      "kind": "rewrite",
+                      "level": "major",
+                      "title": "Take the constant \\(4\\) out",
+                      "title_key": "diff-constant-multiple.title",
+                      "explanation": "A constant factor can be taken out of the derivative: \\(\\frac{d}{dx}(cf(x)) = c\\frac{d}{dx}(f(x))\\).",
+                      "explanation_key": "diff-constant-multiple",
+                      "method_note": null,
+                      "before": "\\frac{d}{dx}(4x^{3})",
+                      "after": "4 \\cdot \\frac{d}{dx}(x^{3})",
+                      "before_text": "d/dx(4*x^3)",
+                      "after_text": "4*d/dx(x^3)",
+                      "bindings": {},
+                      "conditions": [],
+                      "verification": {
+                        "status": "passed",
+                        "method": "50-digit evaluation at 6 points; symbolic check"
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "s1.2.2.2.2",
+                      "rule_id": "diff.power",
+                      "kind": "rewrite",
+                      "level": "major",
+                      "title": "Apply the power rule",
+                      "title_key": "diff-power.title",
+                      "explanation": "We use the power rule \\(\\frac{d}{dx}(x^{n}) = nx^{n - 1}\\) with \\(n = 3\\).",
+                      "explanation_key": "diff-power",
+                      "method_note": null,
+                      "before": "4 \\cdot \\htmlClass{hl-1}{\\frac{d}{dx}(x^{3})}",
+                      "after": "4(\\htmlClass{hl-1}{3x^{3 - 1}})",
+                      "before_text": "4*d/dx(x^3)",
+                      "after_text": "4*(3*x^(3 - 1))",
+                      "bindings": {},
+                      "conditions": [],
+                      "verification": {
+                        "status": "passed",
+                        "method": "50-digit evaluation at 6 points; symbolic check"
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "s1.2.2.2.3",
+                      "rule_id": "group.simplify",
+                      "kind": "group",
+                      "level": "major",
+                      "title": "Simplify",
+                      "title_key": "simplify.title",
+                      "explanation": "We tidy up the result.",
+                      "explanation_key": "simplify",
+                      "method_note": null,
+                      "before": "4(3x^{3 - 1})",
+                      "after": "12x^{2}",
+                      "before_text": "4*(3*x^(3 - 1))",
+                      "after_text": "12*x^2",
+                      "bindings": {},
+                      "conditions": [],
+                      "verification": {
+                        "status": "passed",
+                        "method": "exact rational evaluation at 6 points"
+                      },
+                      "children": [
+                        {
+                          "id": "s1.2.2.2.3.1",
+                          "rule_id": "alg.flatten_mul",
+                          "kind": "rewrite",
+                          "level": "trivial",
+                          "title": "Remove brackets",
+                          "title_key": "alg-flatten-mul.title",
+                          "explanation": "A product of products is one product, so we drop the inner brackets.",
+                          "explanation_key": "alg-flatten-mul",
+                          "method_note": null,
+                          "before": "4(3x^{3 - 1})",
+                          "after": "4 \\cdot 3x^{3 - 1}",
+                          "before_text": "4*(3*x^(3 - 1))",
+                          "after_text": "4*3*x^(3 - 1)",
+                          "bindings": {},
+                          "conditions": [],
+                          "verification": {
+                            "status": "passed",
+                            "method": "exact rational evaluation at 6 points"
+                          },
+                          "children": []
+                        },
+                        {
+                          "id": "s1.2.2.2.3.2",
+                          "rule_id": "alg.mul_numbers",
+                          "kind": "rewrite",
+                          "level": "minor",
+                          "title": "Multiply the numbers",
+                          "title_key": "alg-mul-numbers.title",
+                          "explanation": "We multiply the numbers.",
+                          "explanation_key": "alg-mul-numbers",
+                          "method_note": null,
+                          "before": "4 \\cdot 3x^{3 - 1}",
+                          "after": "12x^{3 - 1}",
+                          "before_text": "4*3*x^(3 - 1)",
+                          "after_text": "12*x^(3 - 1)",
+                          "bindings": {},
+                          "conditions": [],
+                          "verification": {
+                            "status": "passed",
+                            "method": "exact rational evaluation at 6 points"
+                          },
+                          "children": []
+                        },
+                        {
+                          "id": "s1.2.2.2.3.3",
+                          "rule_id": "alg.fold_numeric",
+                          "kind": "rewrite",
+                          "level": "trivial",
+                          "title": "Calculate",
+                          "title_key": "alg-fold-numeric.title",
+                          "explanation": "We work out \\(3 - 1\\).",
+                          "explanation_key": "alg-fold-numeric",
+                          "method_note": null,
+                          "before": "12x^{\\htmlClass{hl-1}{3 - 1}}",
+                          "after": "12x^{\\htmlClass{hl-1}{2}}",
+                          "before_text": "12*x^(3 - 1)",
+                          "after_text": "12*x^2",
+                          "bindings": {},
+                          "conditions": [],
+                          "verification": {
+                            "status": "passed",
+                            "method": "exact rational evaluation at 6 points"
+                          },
+                          "children": []
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "s1.2.2.3",
+                  "rule_id": "core.subproblem",
+                  "kind": "subproblem",
+                  "level": "minor",
+                  "title": "Find \\(\\frac{d}{dx}(2)\\)",
+                  "title_key": "core-subproblem.title",
+                  "explanation": "We work out \\(\\frac{d}{dx}(2)\\) on its own; it equals \\(0\\).",
+                  "explanation_key": "core-subproblem",
+                  "method_note": null,
+                  "before": "\\frac{d}{dx}(2)",
+                  "after": "0",
+                  "before_text": "d/dx(2)",
+                  "after_text": "0",
+                  "bindings": {},
+                  "conditions": [],
+                  "verification": {
+                    "status": "passed",
+                    "method": "50-digit evaluation at 6 points; symbolic check"
+                  },
+                  "children": [
+                    {
+                      "id": "s1.2.2.3.1",
+                      "rule_id": "diff.constant",
+                      "kind": "rewrite",
+                      "level": "major",
+                      "title": "Derivative of a constant",
+                      "title_key": "diff-constant.title",
+                      "explanation": "\\(2\\) does not depend on \\(x\\), and the derivative of a constant is zero: \\(\\frac{d}{dx}(c) = 0\\).",
+                      "explanation_key": "diff-constant",
+                      "method_note": null,
+                      "before": "\\frac{d}{dx}(2)",
+                      "after": "0",
+                      "before_text": "d/dx(2)",
+                      "after_text": "0",
+                      "bindings": {},
+                      "conditions": [],
+                      "verification": {
+                        "status": "passed",
+                        "method": "50-digit evaluation at 6 points; symbolic check"
+                      },
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "id": "s1.2.2.4",
+                  "rule_id": "core.combine",
+                  "kind": "rewrite",
+                  "level": "minor",
+                  "title": "Combine the results",
+                  "title_key": "core-combine.title",
+                  "explanation": "We put the results of the parts back together.",
+                  "explanation_key": "core-combine",
+                  "method_note": null,
+                  "before": "\\frac{d}{dx}(4x^{3}) - \\frac{d}{dx}(2)",
+                  "after": "12x^{2} - 0",
+                  "before_text": "d/dx(4*x^3) - d/dx(2)",
+                  "after_text": "12*x^2 - 0",
+                  "bindings": {},
+                  "conditions": [],
+                  "verification": {
+                    "status": "passed",
+                    "method": "50-digit evaluation at 6 points; symbolic check"
+                  },
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "s1.2.3",
+              "rule_id": "group.simplify",
+              "kind": "group",
+              "level": "major",
+              "title": "Simplify",
+              "title_key": "simplify.title",
+              "explanation": "We tidy up the result.",
+              "explanation_key": "simplify",
+              "method_note": null,
+              "before": "12x^{2} - 0",
+              "after": "12x^{2}",
+              "before_text": "12*x^2 - 0",
+              "after_text": "12*x^2",
+              "bindings": {},
+              "conditions": [],
+              "verification": {
+                "status": "passed",
+                "method": "exact rational evaluation at 6 points"
+              },
+              "children": [
+                {
+                  "id": "s1.2.3.1",
+                  "rule_id": "alg.add_zero",
+                  "kind": "rewrite",
+                  "level": "trivial",
+                  "title": "Drop the zero",
+                  "title_key": "alg-add-zero.title",
+                  "explanation": "Adding or subtracting 0 changes nothing.",
+                  "explanation_key": "alg-add-zero",
+                  "method_note": null,
+                  "before": "12x^{2} - 0",
+                  "after": "12x^{2}",
+                  "before_text": "12*x^2 - 0",
+                  "after_text": "12*x^2",
+                  "bindings": {},
+                  "conditions": [],
+                  "verification": {
+                    "status": "passed",
+                    "method": "exact rational evaluation at 6 points"
+                  },
+                  "children": []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "s1.3",
+          "rule_id": "core.combine",
+          "kind": "rewrite",
+          "level": "minor",
+          "title": "Combine the results",
+          "title_key": "core-combine.title",
+          "explanation": "We put the results of the parts back together.",
+          "explanation_key": "core-combine",
+          "method_note": null,
+          "before": "\\frac{d}{dx}\\left(\\frac{d^{2}}{dx^{2}}(x^{4} - 2x)\\right)",
+          "after": "\\frac{d}{dx}(12x^{2})",
+          "before_text": "d/dx(d^2/dx^2(x^4 - 2*x))",
+          "after_text": "d/dx(12*x^2)",
+          "bindings": {},
+          "conditions": [],
+          "verification": {
+            "status": "passed",
+            "method": "50-digit evaluation at 6 points; symbolic check"
+          },
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "rule_id": "diff.constant_multiple",
+      "kind": "rewrite",
+      "level": "major",
+      "title": "Take the constant \\(12\\) out",
+      "title_key": "diff-constant-multiple.title",
+      "explanation": "A constant factor can be taken out of the derivative: \\(\\frac{d}{dx}(cf(x)) = c\\frac{d}{dx}(f(x))\\).",
+      "explanation_key": "diff-constant-multiple",
+      "method_note": null,
+      "before": "\\frac{d}{dx}(12x^{2})",
+      "after": "12 \\cdot \\frac{d}{dx}(x^{2})",
+      "before_text": "d/dx(12*x^2)",
+      "after_text": "12*d/dx(x^2)",
+      "bindings": {},
+      "conditions": [],
+      "verification": {
+        "status": "passed",
+        "method": "50-digit evaluation at 6 points; symbolic check"
+      },
+      "children": []
+    },
+    {
+      "id": "s3",
+      "rule_id": "diff.power",
+      "kind": "rewrite",
+      "level": "major",
+      "title": "Apply the power rule",
+      "title_key": "diff-power.title",
+      "explanation": "We use the power rule \\(\\frac{d}{dx}(x^{n}) = nx^{n - 1}\\) with \\(n = 2\\).",
+      "explanation_key": "diff-power",
+      "method_note": null,
+      "before": "12 \\cdot \\htmlClass{hl-1}{\\frac{d}{dx}(x^{2})}",
+      "after": "12(\\htmlClass{hl-1}{2x^{2 - 1}})",
+      "before_text": "12*d/dx(x^2)",
+      "after_text": "12*(2*x^(2 - 1))",
+      "bindings": {},
+      "conditions": [],
+      "verification": {
+        "status": "passed",
+        "method": "50-digit evaluation at 6 points; symbolic check"
+      },
+      "children": []
+    },
+    {
+      "id": "s4",
+      "rule_id": "group.simplify",
+      "kind": "group",
+      "level": "major",
+      "title": "Simplify",
+      "title_key": "simplify.title",
+      "explanation": "We tidy up the result.",
+      "explanation_key": "simplify",
+      "method_note": null,
+      "before": "12(2x^{2 - 1})",
+      "after": "24x",
+      "before_text": "12*(2*x^(2 - 1))",
+      "after_text": "24*x",
+      "bindings": {},
+      "conditions": [],
+      "verification": {
+        "status": "passed",
+        "method": "exact rational evaluation at 6 points"
+      },
+      "children": [
+        {
+          "id": "s4.1",
+          "rule_id": "alg.flatten_mul",
+          "kind": "rewrite",
+          "level": "trivial",
+          "title": "Remove brackets",
+          "title_key": "alg-flatten-mul.title",
+          "explanation": "A product of products is one product, so we drop the inner brackets.",
+          "explanation_key": "alg-flatten-mul",
+          "method_note": null,
+          "before": "12(2x^{2 - 1})",
+          "after": "12 \\cdot 2x^{2 - 1}",
+          "before_text": "12*(2*x^(2 - 1))",
+          "after_text": "12*2*x^(2 - 1)",
+          "bindings": {},
+          "conditions": [],
+          "verification": {
+            "status": "passed",
+            "method": "exact rational evaluation at 6 points"
+          },
+          "children": []
+        },
+        {
+          "id": "s4.2",
+          "rule_id": "alg.mul_numbers",
+          "kind": "rewrite",
+          "level": "minor",
+          "title": "Multiply the numbers",
+          "title_key": "alg-mul-numbers.title",
+          "explanation": "We multiply the numbers.",
+          "explanation_key": "alg-mul-numbers",
+          "method_note": null,
+          "before": "12 \\cdot 2x^{2 - 1}",
+          "after": "24x^{2 - 1}",
+          "before_text": "12*2*x^(2 - 1)",
+          "after_text": "24*x^(2 - 1)",
+          "bindings": {},
+          "conditions": [],
+          "verification": {
+            "status": "passed",
+            "method": "exact rational evaluation at 6 points"
+          },
+          "children": []
+        },
+        {
+          "id": "s4.3",
+          "rule_id": "alg.fold_numeric",
+          "kind": "rewrite",
+          "level": "trivial",
+          "title": "Calculate",
+          "title_key": "alg-fold-numeric.title",
+          "explanation": "We work out \\(2 - 1\\).",
+          "explanation_key": "alg-fold-numeric",
+          "method_note": null,
+          "before": "24x^{\\htmlClass{hl-1}{2 - 1}}",
+          "after": "24x^{\\htmlClass{hl-1}{1}}",
+          "before_text": "24*x^(2 - 1)",
+          "after_text": "24*x^1",
+          "bindings": {},
+          "conditions": [],
+          "verification": {
+            "status": "passed",
+            "method": "exact rational evaluation at 6 points"
+          },
+          "children": []
+        },
+        {
+          "id": "s4.4",
+          "rule_id": "alg.pow_one",
+          "kind": "rewrite",
+          "level": "trivial",
+          "title": "Exponent one",
+          "title_key": "alg-pow-one.title",
+          "explanation": "A power with exponent 1 is just its base.",
+          "explanation_key": "alg-pow-one",
+          "method_note": null,
+          "before": "24\\htmlClass{hl-1}{x^{1}}",
+          "after": "24\\htmlClass{hl-1}{x}",
+          "before_text": "24*x^1",
+          "after_text": "24*x",
+          "bindings": {},
+          "conditions": [],
+          "verification": {
+            "status": "passed",
+            "method": "exact rational evaluation at 6 points"
+          },
+          "children": []
+        }
+      ]
+    }
+  ]
+}

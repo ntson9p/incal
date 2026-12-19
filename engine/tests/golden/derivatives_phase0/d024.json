@@ -1,0 +1,24 @@
+{
+  "schema": "incal.solution/1",
+  "status": "answer_only",
+  "engine_version": "0.1.0.dev0+rules.2026.12.0",
+  "problem": {
+    "input": "\\frac{d}{dx}\\left(x^2\\sin x\\right)",
+    "latex": "\\frac{d}{dx}(x^{2}\\sin x)",
+    "text": "d/dx(x^2*sin(x))",
+    "task": "differentiate",
+    "hash": "4d014ec758902685"
+  },
+  "assumptions": [],
+  "answer": {
+    "latex": "x^{2}\\cos x + 2x\\sin x",
+    "text": "x^2*cos(x) + 2*x*sin(x)",
+    "alt_forms": []
+  },
+  "conditions": [],
+  "verification": {
+    "status": "passed",
+    "method": "SymPy answer; 50-digit evaluation at 6 points; symbolic check"
+  },
+  "steps": []
+}

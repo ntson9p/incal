@@ -13,8 +13,11 @@ Symbolab **and Wolfram|Alpha** in mathematics, or better. It is
 
 ## Status
 
-**Design phase.** Architecture, research and feasibility experiments are
-complete; implementation starts with Phase 0 of the [roadmap](docs/10-roadmap.md).
+**Phase 0 (contracts and foundations) implemented**; see the
+[roadmap](docs/10-roadmap.md). The engine in [`engine/`](engine/README.md)
+solves derivatives with the Phase 0 rule set (power, sum, constant multiple)
+end to end: LaTeX → steps → every step verified → Solution JSON and HTML
+review report. Golden step trees await the developer's review.
 
 - Start here: [executive summary](docs/00-executive-summary.md)
 - All design documents: [docs/](docs/README.md)

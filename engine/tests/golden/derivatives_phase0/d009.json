@@ -1,0 +1,180 @@
+{
+  "schema": "incal.solution/1",
+  "status": "full_steps",
+  "engine_version": "0.1.0.dev0+rules.2026.12.0",
+  "problem": {
+    "input": "\\frac{d}{dx}\\frac{x^2}{2}",
+    "latex": "\\frac{d}{dx}\\left(\\frac{x^{2}}{2}\\right)",
+    "text": "d/dx(x^2/2)",
+    "task": "differentiate",
+    "hash": "f3a8a2a391424eae"
+  },
+  "assumptions": [],
+  "answer": {
+    "latex": "x",
+    "text": "x",
+    "alt_forms": []
+  },
+  "conditions": [],
+  "verification": {
+    "status": "passed",
+    "method": "steps; SymPy agrees (identical)"
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "rule_id": "diff.constant_divisor",
+      "kind": "rewrite",
+      "level": "major",
+      "title": "Take the constant divisor out",
+      "title_key": "diff-constant-divisor.title",
+      "explanation": "Dividing by a constant is multiplying by its reciprocal, which can be taken out of the derivative: \\(\\frac{d}{dx}\\left(\\frac{f(x)}{c}\\right) = \\frac{1}{c}\\frac{d}{dx}(f(x))\\).",
+      "explanation_key": "diff-constant-divisor",
+      "method_note": null,
+      "before": "\\frac{d}{dx}\\left(\\frac{x^{2}}{2}\\right)",
+      "after": "\\frac{1}{2}\\frac{d}{dx}(x^{2})",
+      "before_text": "d/dx(x^2/2)",
+      "after_text": "1/2*d/dx(x^2)",
+      "bindings": {},
+      "conditions": [],
+      "verification": {
+        "status": "passed",
+        "method": "50-digit evaluation at 6 points; symbolic check"
+      },
+      "children": []
+    },
+    {
+      "id": "s2",
+      "rule_id": "diff.power",
+      "kind": "rewrite",
+      "level": "major",
+      "title": "Apply the power rule",
+      "title_key": "diff-power.title",
+      "explanation": "We use the power rule \\(\\frac{d}{dx}(x^{n}) = nx^{n - 1}\\) with \\(n = 2\\).",
+      "explanation_key": "diff-power",
+      "method_note": null,
+      "before": "\\frac{1}{2}\\htmlClass{hl-1}{\\frac{d}{dx}(x^{2})}",
+      "after": "\\frac{1}{2}(\\htmlClass{hl-1}{2x^{2 - 1}})",
+      "before_text": "1/2*d/dx(x^2)",
+      "after_text": "1/2*(2*x^(2 - 1))",
+      "bindings": {},
+      "conditions": [],
+      "verification": {
+        "status": "passed",
+        "method": "50-digit evaluation at 6 points; symbolic check"
+      },
+      "children": []
+    },
+    {
+      "id": "s3",
+      "rule_id": "group.simplify",
+      "kind": "group",
+      "level": "major",
+      "title": "Simplify",
+      "title_key": "simplify.title",
+      "explanation": "We tidy up the result.",
+      "explanation_key": "simplify",
+      "method_note": null,
+      "before": "\\frac{1}{2}(2x^{2 - 1})",
+      "after": "x",
+      "before_text": "1/2*(2*x^(2 - 1))",
+      "after_text": "x",
+      "bindings": {},
+      "conditions": [],
+      "verification": {
+        "status": "passed",
+        "method": "exact rational evaluation at 6 points"
+      },
+      "children": [
+        {
+          "id": "s3.1",
+          "rule_id": "alg.flatten_mul",
+          "kind": "rewrite",
+          "level": "trivial",
+          "title": "Remove brackets",
+          "title_key": "alg-flatten-mul.title",
+          "explanation": "A product of products is one product, so we drop the inner brackets.",
+          "explanation_key": "alg-flatten-mul",
+          "method_note": null,
+          "before": "\\frac{1}{2}(2x^{2 - 1})",
+          "after": "\\frac{1}{2} \\cdot 2x^{2 - 1}",
+          "before_text": "1/2*(2*x^(2 - 1))",
+          "after_text": "1/2*2*x^(2 - 1)",
+          "bindings": {},
+          "conditions": [],
+          "verification": {
+            "status": "passed",
+            "method": "exact rational evaluation at 6 points"
+          },
+          "children": []
+        },
+        {
+          "id": "s3.2",
+          "rule_id": "alg.mul_numbers",
+          "kind": "rewrite",
+          "level": "minor",
+          "title": "Multiply the numbers",
+          "title_key": "alg-mul-numbers.title",
+          "explanation": "We multiply the numbers.",
+          "explanation_key": "alg-mul-numbers",
+          "method_note": null,
+          "before": "\\frac{1}{2} \\cdot 2x^{2 - 1}",
+          "after": "x^{2 - 1}",
+          "before_text": "1/2*2*x^(2 - 1)",
+          "after_text": "x^(2 - 1)",
+          "bindings": {},
+          "conditions": [],
+          "verification": {
+            "status": "passed",
+            "method": "exact rational evaluation at 6 points"
+          },
+          "children": []
+        },
+        {
+          "id": "s3.3",
+          "rule_id": "alg.fold_numeric",
+          "kind": "rewrite",
+          "level": "trivial",
+          "title": "Calculate",
+          "title_key": "alg-fold-numeric.title",
+          "explanation": "We work out \\(2 - 1\\).",
+          "explanation_key": "alg-fold-numeric",
+          "method_note": null,
+          "before": "x^{\\htmlClass{hl-1}{2 - 1}}",
+          "after": "x^{\\htmlClass{hl-1}{1}}",
+          "before_text": "x^(2 - 1)",
+          "after_text": "x^1",
+          "bindings": {},
+          "conditions": [],
+          "verification": {
+            "status": "passed",
+            "method": "exact rational evaluation at 6 points"
+          },
+          "children": []
+        },
+        {
+          "id": "s3.4",
+          "rule_id": "alg.pow_one",
+          "kind": "rewrite",
+          "level": "trivial",
+          "title": "Exponent one",
+          "title_key": "alg-pow-one.title",
+          "explanation": "A power with exponent 1 is just its base.",
+          "explanation_key": "alg-pow-one",
+          "method_note": null,
+          "before": "x^{1}",
+          "after": "x",
+          "before_text": "x^1",
+          "after_text": "x",
+          "bindings": {},
+          "conditions": [],
+          "verification": {
+            "status": "passed",
+            "method": "exact rational evaluation at 6 points"
+          },
+          "children": []
+        }
+      ]
+    }
+  ]
+}

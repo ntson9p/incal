@@ -149,6 +149,31 @@ MUL_NEG = registry.add(
     )
 )
 
+
+def _number_first(b: Bindings, _ctx: Context) -> Expr | None:
+    factors = get_seq(b, "rest")
+    numbers = [f for f in factors if is_rational_literal(f)]
+    others = [f for f in factors if not is_rational_literal(f)]
+    return mul(*numbers, *others)
+
+
+NUMBER_FIRST = registry.add(
+    RewriteRule(
+        id="alg.number_first",
+        pattern=Mul((_rest,)),
+        guard=lambda b, _c: (
+            any(is_rational_literal(f) for f in get_seq(b, "rest")[1:])
+            and not is_rational_literal(get_seq(b, "rest")[0])
+        ),
+        build=_number_first,
+        message="alg-number-first",
+        cost=0.05,
+        level=Level.TRIVIAL,
+        curriculum="pre-algebra",
+    )
+)
+
+
 MUL_ZERO = registry.add(
     RewriteRule(
         id="alg.mul_zero",
@@ -279,6 +304,7 @@ CLEANUP_RULES = (
     MUL_NUMBERS,
     MUL_NEG,
     MUL_ONE,
+    NUMBER_FIRST,
     POW_ONE,
     POW_ZERO,
     REDUCE_FRACTION,
