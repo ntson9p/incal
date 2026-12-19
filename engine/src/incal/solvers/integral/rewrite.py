@@ -8,7 +8,10 @@
 * ``int.complete_square``: ``x^2 + 2x + 5 = (x + 1)^2 + 4`` in a denominator
   or under a square root, for the arctangent, arcsine and logarithm entries;
   the linear coefficient may be a surd (``x^2 + \\sqrt{2}x + 1``), and a
-  product under a root is multiplied out first (``\\sqrt{x(4 - x)}``).
+  product under a root is multiplied out first (``\\sqrt{x(4 - x)}``);
+* ``int.conjugate``: a denominator ``\\sqrt{x + 1} + \\sqrt{x}`` whose
+  conjugate turns it into a number: ``\\frac{1}{\\sqrt{x + 1} + \\sqrt{x}}
+  = \\sqrt{x + 1} - \\sqrt{x}``.
 """
 
 from __future__ import annotations
@@ -275,10 +278,57 @@ def _replace_node(e: Expr, old: Expr, new: Expr) -> Expr:
     return replace(e)
 
 
+# -- multiplying by the conjugate ------------------------------------------------------------
+def _conjugate(node: Integral, search: Search) -> Iterator[Derivation]:
+    """``\\frac{N}{t_1 + t_2} = \\frac{N(t_1 - t_2)}{t_1^2 - t_2^2}`` where each
+    ``t`` is a square root (times a constant) or a polynomial, one of them
+    a root in ``x``, and ``t_1^2 - t_2^2`` is a nonzero number ``D``. The
+    roots then sit in the numerator. No guard is needed: where the
+    integrand is real, ``(t_1 + t_2)(t_1 - t_2) = D \\ne 0``, so the conjugate
+    is never zero."""
+    x, f = node.var, node.expr
+    if not isinstance(f, Frac) or not isinstance(f.den, Add) or len(f.den.terms) != 2:
+        return
+    t1, t2 = f.den.terms
+    squares = (_square(t1, x), _square(t2, x))
+    if squares[0] is None or squares[1] is None:
+        return
+    if not any(isinstance(n, Root) and depends(n, x) for t in (t1, t2) for _, n in t.walk()):
+        return
+    d = rational(normalize(add(squares[0], Neg(squares[1])), CLEAN))
+    if d is None or d == 0:
+        return
+    conjugate = add(t1, t2.arg if isinstance(t2, Neg) else Neg(t2))
+    top = conjugate if f.num == Int(1) else mul(bracketed(f.num), bracketed(conjugate))
+    g = tidy(top if d == 1 else Frac(top, num(d)))
+    params: dict[str, Param] = {"conjugate": conjugate, "product": num(d)}
+    found = rewritten(node, g, "int.conjugate", "int-conjugate", params, search, 0.5)
+    if found is not None:
+        yield found
+
+
+def _square(t: Expr, x: Sym) -> Expr | None:
+    """``t^2`` for a square root times a constant (``c\\sqrt{A} → c^2 A``) or a
+    polynomial in ``x``; ``None`` for anything else."""
+    if isinstance(t, Neg):
+        return _square(t.arg, x)
+    factors = t.factors if isinstance(t, Mul) else (t,)
+    roots = [r for r in factors if isinstance(r, Root) and r.index == Int(2)]
+    if len(roots) == 1:
+        rest = [c for c in factors if c is not roots[0]]
+        if any(depends(c, x) for c in rest):
+            return None
+        return expand(mul(*(Pow(bracketed(c), Int(2)) for c in rest), roots[0].radicand))
+    if any(isinstance(n, Root) for _, n in t.walk()) or as_poly(t, x) is None:
+        return None
+    return expand(Pow(bracketed(t), Int(2)))
+
+
 METHODS = [
     Method("int.root_as_power", 0.3, _roots_as_powers),
     Method("int.exp_log", 0.4, _exp_logs),
     Method("int.rewrite_simplify", 0.4, _simplify),
     Method("int.expand", 0.6, _expand),
     Method("int.complete_square", 0.8, _complete_square),
+    Method("int.conjugate", 0.5, _conjugate),
 ]

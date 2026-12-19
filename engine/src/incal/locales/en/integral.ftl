@@ -223,6 +223,9 @@ int-expand = We multiply out the integrand, so that each term can be integrated 
 int-complete-square = We complete the square, { $q } = { $square }, to get a form from the table of integrals.
     .title = Complete the square
 
+int-conjugate = We multiply the numerator and the denominator by the conjugate { $conjugate }. Since (a + b)(a − b) = a² − b², the denominator becomes { $product }, and the roots move to the numerator: { $f } = { $g }.
+    .title = Multiply by the conjugate
+
 int-divide = The degree of the numerator is not less than the degree of the denominator, so we divide the polynomials first: the quotient is { $q } and the remainder is { $r }.
     .title = Divide the polynomials
 

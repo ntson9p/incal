@@ -19,7 +19,7 @@ from incal import oracle
 from incal.core.rules import Context
 from incal.core.steps import Derivation, Step, VStatus
 from incal.ir.build import add, mul
-from incal.ir.nodes import Apply, Expr, Int, Integral, Lt, Ne, Sym
+from incal.ir.nodes import Apply, Expr, Frac, Int, Integral, Lt, Ne, Sym
 from incal.ir.subst import substitute
 from incal.oracle.engine import Candidate, Task
 from incal.oracle.engines import GiacEngine, MaximaEngine
@@ -65,6 +65,11 @@ SYMPY_AGREES = [
     r"\frac{1}{\sqrt{x(4-x)}}",
     # clearing negative powers of e^x
     r"\frac{1}{e^x-e^{-x}}",
+    # multiplying by the conjugate
+    r"\frac{1}{\sqrt{x+1}+\sqrt{x}}",
+    r"\frac{1}{\sqrt{x+2}-\sqrt{x-1}}",
+    r"\frac{x}{\sqrt{x^2+1}+x}",
+    r"\frac{3}{\sqrt{2x+1}+\sqrt{2x-1}}",
 ]
 
 SYMPY_WEAK = [
@@ -129,6 +134,27 @@ def test_solved_and_giac_or_maxima_agrees(integrand: str) -> None:
             answers.append(found.answer)
     if shutil.which("giac") or shutil.which("maxima"):
         assert any(antiderivative(f, e, x).status != VStatus.FAILED for e in answers)
+
+
+@pytest.mark.parametrize(
+    ("integrand", "conjugate"),
+    [
+        (r"\frac{1}{\sqrt{x+1}+\sqrt{x}}", True),
+        (r"\frac{1}{\sqrt{x+2}-\sqrt{x-1}}", True),
+        (r"\frac{x}{\sqrt{x^2+1}+x}", True),
+        # the conjugate leaves a denominator in x (1 - x): substitution does better
+        (r"\frac{1}{1+\sqrt{x}}", False),
+    ],
+)
+def test_the_conjugate_when_it_turns_the_denominator_into_a_number(
+    integrand: str, conjugate: bool
+) -> None:
+    _, d = _solved(integrand)
+    assert ("int.conjugate" in _rules(d)) is conjugate
+    if conjugate:
+        assert d.steps[0].rule_id == "int.conjugate"
+        after = d.steps[0].after.walk()
+        assert not any(isinstance(n, Frac) and not n.den.free_of(x) for _, n in after)
 
 
 def test_weierstrass_states_its_interval() -> None:
