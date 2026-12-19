@@ -66,8 +66,11 @@
 
 ## 6. Problem catalog (target coverage)
 
-Goal: match the breadth of Symbolab's calculators over time. "Phase" refers to
-the [roadmap](10-roadmap.md). "Steps source" says where the step-by-step logic
+Goal: match the breadth of Symbolab's calculators **and of Wolfram|Alpha's
+mathematics** over time ([ADR-0011](adr/0011-wolfram-alpha-math-parity.md)).
+§6.1–6.4 cover the Symbolab-style families; §6.5 adds what Wolfram|Alpha covers
+beyond them ([gap analysis](research/04-wolfram-alpha-math-gap.md)). "Phase"
+refers to the [roadmap](10-roadmap.md). "Steps source" says where the step-by-step logic
 comes from; "Oracle" is the independent engine used to compute or check the
 answer (see the two-engine design in [02](02-architecture.md)).
 
@@ -93,7 +96,7 @@ Difficulty: ★ easy to give human-like steps, ★★ medium, ★★★ hard.
 | One-sided limits, limits at infinity, non-existence | `\lim_{x\to 0}\frac{\|x\|}{x}` | own limit strategy | SymPy, numeric | ★★ | 3 |
 | Squeeze theorem cases | `\lim_{x\to0}x\sin\frac1x` | own limit strategy | SymPy | ★★★ | 3 |
 | Critical points, extrema, monotonicity, concavity, inflection | `f(x)=x^3-3x` | composite: derivative + solve + sign chart | SymPy | ★★ | 4 |
-| Taylor / Maclaurin series | `\sum` or `\text{taylor}` task | own rules (derivatives at a point) | SymPy `series` | ★★ | 5 |
+| Taylor / Maclaurin series | `taylor` task | own rules (derivatives at a point, known-series composition) | SymPy `series`, Maxima `taylor` | ★★ | 3 |
 | Series convergence tests | `\sum_{n=1}^\infty \frac{1}{n^2}` | own test strategy (divergence, p, ratio, root, comparison, integral, alternating) | SymPy `is_convergent`, numeric | ★★★ | 5 |
 | Finite/infinite sums | `\sum_{k=1}^{n}k^2` | own rules (telescoping, geometric, formulas) | SymPy `summation` | ★★ | 5 |
 | First-order ODEs (separable, linear, exact, Bernoulli, homogeneous) | `\frac{dy}{dx}=xy` | `classify_ode` hint → own templates | SymPy `dsolve`, residual check | ★★ | 5 |
@@ -102,7 +105,7 @@ Difficulty: ★ easy to give human-like steps, ★★ medium, ★★★ hard.
 | Double / triple integrals (iterated) | `\int_0^1\int_0^x xy\,dy\,dx` | repeated single-integral steps | SymPy | ★★ | 6 |
 | Gradient, divergence, curl, directional derivative | `\nabla f` | own rules | SymPy | ★ | 6 |
 | Multivariable limits | `\lim_{(x,y)\to(0,0)}` | path tests + polar | SymPy, numeric | ★★★ | 6 |
-| Fourier series | task | coefficient integrals | SymPy | ★★★ | 7 |
+| Fourier series | task | coefficient integrals | SymPy | ★★★ | 5 |
 
 ### 6.2 Algebra and pre-calculus (sub-steps for calculus first, standalone later)
 
@@ -136,10 +139,43 @@ Difficulty: ★ easy to give human-like steps, ★★ medium, ★★★ hard.
 
 Fractions, decimals, order of operations, percent, GCD/LCM, prime
 factorization, mean/median/mode/standard deviation. All ★ and fully rule-based;
-scheduled in Phase 7 because they matter for the K-12 audience but are not on
-the calculus path.
+scheduled in Phases 7–8 because they matter for the K-12 audience but are not
+on the calculus path.
+
+### 6.5 Wolfram|Alpha-level breadth
+
+What Wolfram|Alpha's mathematics covers beyond the Symbolab-style families.
+Engines: see the oracle portfolio in [13](13-wolfram-alpha-parity.md).
+
+| Area | Typical tasks | Steps source | Oracles | Phase |
+|---|---|---|---|---|
+| Series and asymptotics | Laurent, Puiseux and asymptotic expansions at any point and order | own rules (known-series composition) | SymPy `series`, Maxima, Giac | 3 / 5 |
+| Sums and products | closed forms (Gosper, Zeilberger), infinite sums to constants (ζ, Catalan), infinite products, convergence | own rules (telescoping, known series, partial fractions) + convergence tests | SymPy `summation`, Maxima `simplify_sum`, Giac, FriCAS | 5 |
+| Recurrences | linear recurrences (characteristic equation), generating functions | own rules | SymPy `rsolve`, Maxima `solve_rec` | 5 |
+| Integral transforms | Laplace, Fourier, Mellin, Z-transform and inverses | table + properties + partial fractions | SymPy, Maxima | 5 |
+| Optimization | extrema of one/several variables, constrained (Lagrange multipliers), linear programming | own rules (critical points, Hessian test, Lagrange system) | SymPy, Giac | 4 |
+| Named numerical methods | Newton, bisection, secant, trapezoid, Simpson, Euler, Runge–Kutta — with iteration tables | own implementations (mpmath), every iteration a step | mpmath | 4 / 5 |
+| Complex analysis | poles, residues, Laurent series, residue-theorem integrals, harmonic conjugates | own rules | SymPy, Maxima | 6 |
+| Vector analysis | gradient, divergence, curl, line and surface integrals | own rules | SymPy | 6 |
+| Numbers | arbitrary precision (π to 1000 digits), repeating decimals, base conversion, continued fractions, closed-form recognition of decimals (PSLQ) | algorithmic steps (long division, Euclid) | mpmath, python-flint (Arb), PARI/GP | 7 |
+| Number theory | factorization, primality, nth prime, divisors, totient, modular inverses, CRT, linear and Pell Diophantine equations | own rules (Euclid, extended Euclid, CRT) | PARI/GP, SymPy `ntheory` | 7 |
+| Special functions | evaluation, identities, derivatives and integrals of Γ, ζ, Bessel, erf, elliptic, hypergeometric, polylog, Lambert W | rule tables | mpmath, SymPy, Maxima, FriCAS | 7 |
+| Discrete math | binomials, permutations, partitions, Stirling numbers, Frobenius number, sequence identification (finite differences, linear-recurrence guessing) | own rules | SymPy, PARI/GP, FriCAS `guess` | 7 |
+| Logic and sets | truth tables, CNF/DNF, Boolean simplification, set algebra | own rules (De Morgan, distributivity, …) | SymPy `logic`, `sets` | 7 |
+| Proof-style steps | verify a trig identity, induction for sum formulas, convergence proofs | own templates | SymPy | 4 / 5 |
+| Statistics | descriptive statistics, regression fits, confidence intervals, hypothesis tests | own formulas, every computation a step | exact arithmetic, mpmath | 8 |
+| Probability | distributions, expectations of random variables (`X\sim\mathrm{Poisson}(7.3)`, `E[3X^4-7]`), dice/coins/birthday problems | own rules | SymPy `stats` | 8 |
+| Abstract algebra (low priority) | permutations, finite groups, finite fields, quaternions | own rules | SymPy, PARI/GP | 8+ |
+| Analytic geometry (no plots) | distances, conic identification, triangle solving (laws of sines/cosines) | own rules | SymPy | 8 |
 
 ## 7. Out of scope (for now)
+
+- Wolfram|Alpha features excluded by [ADR-0011](adr/0011-wolfram-alpha-math-parity.md):
+  result panels ("pods"), plots of any kind, typed English queries, and
+  non-math knowledge (units, science, finance, "famous problems",
+  definitions).
+- Fractional calculus, knot theory, tilings and other niche Wolfram|Alpha
+  topics — reconsidered after Phase 8.
 
 - Word problems in natural language (would need NLP; conflicts with C1 unless
   done with templates).
