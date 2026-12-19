@@ -13,7 +13,7 @@ non-math questions from curated data.
 ## Decision
 | Aspect | Decision |
 |---|---|
-| Domain | **All of Wolfram|Alpha's mathematics** (algebra, calculus and analysis, special functions, number theory, discrete math and combinatorics, linear algebra, complex analysis, differential equations, sums and recurrences, transforms, optimization, logic and sets, statistics, probability, numerics). No units, science, finance or general knowledge. |
+| Domain | **All of Wolfram\|Alpha's mathematics** (algebra, calculus and analysis, special functions, number theory, discrete math and combinatorics, linear algebra, complex analysis, differential equations, sums and recurrences, transforms, optimization, logic and sets, statistics, probability, numerics). No units, science, finance or general knowledge. |
 | Result model | **One solution per query** (the requested task, with steps, answer, alternate forms of the answer and a decimal value where meaningful). No Wolfram-style result panels. |
 | Plots | **None.** |
 | Input | **LaTeX plus an explicit `task` field.** No typed-query language. |

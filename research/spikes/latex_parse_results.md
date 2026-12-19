@@ -35,9 +35,7 @@ SymPy 1.14.0
 | 31 | `a(b+c)` | a*(b+c) | `a(b + c)` | `Tree('_ambig', [a(b + c), a*(b + c)])` |
 | 32 | `\|x-1\|+\|x+1\|` | Abs(x-1)+Abs(x+1) | `Abs(x - 1) + Abs(x + 1)` | `Abs(x - 1) + Abs(x + 1)` |
 | 33 | `\sum_{n=1}^{\infty}\frac{1}{n^2}` | Sum(1/n**2, (n,1,oo)) | `Sum(1/(n**2), (n, 1, oo))` | `Sum(n**(-2), (n, 1, oo))` |
-| 34 | `\begin{pmatrix}1&2\\3&4\end{pmatrix}^{-1}` | Matrix inverse | **error** LaTeXParsingError: I don't understand this | `Matrix([
-[1, 2],
-[3, 4]])**(-1)` |
+| 34 | `\begin{pmatrix}1&2\\3&4\end{pmatrix}^{-1}` | Matrix inverse | **error** LaTeXParsingError: I don't understand this | `Matrix([[1, 2], [3, 4]])**(-1)` |
 | 35 | `\det\begin{bmatrix}1&2\\3&4\end{bmatrix}` | det of matrix | **error** LaTeXParsingError: I don't understand this | `-2` |
 | 36 | `2\frac{1}{2}` | mixed number 5/2 (K-12) or 2*(1/2) | `2/2` | `1` |
 | 37 | `x^2y` | x**2*y | `x**2*y` | **error** UnexpectedCharacters: No terminal matches 'y' in the current parser context, at line 1 col 4 |

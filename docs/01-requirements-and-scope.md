@@ -42,7 +42,7 @@
 | F3 | Reject malformed input with a precise, friendly error that points at the position. Never silently drop part of the input. |
 | F4 | Return the final answer in LaTeX, a plain-text form, and (where meaningful) a decimal value. |
 | F5 | Return a **step tree**: ordered steps, each with before/after expressions, the changed sub-expression highlighted, a rule name, an explanation, and collapsible sub-steps. |
-| F6 | Show conditions and assumptions introduced by steps (`x ≠ 0`, `+ C`, `ln|x|`, extraneous roots, domain of validity, cases). |
+| F6 | Show conditions and assumptions introduced by steps (`x ≠ 0`, `+ C`, `ln\|x\|`, extraneous roots, domain of validity, cases). |
 | F7 | Offer alternative methods when several exist (for example substitution vs. parts). |
 | F8 | When full steps are not available, show the steps that worked, mark the gap honestly, and still give a verified answer if the answer engine has one. |
 | F9 | Every displayed answer is **verified** independently of the method that produced it (see [07](07-verification-and-quality.md)). |
@@ -90,7 +90,7 @@ Difficulty: ★ easy to give human-like steps, ★★ medium, ★★★ hard.
 | Area between curves, volume of revolution, arc length | `\int_0^1 (x-x^2)dx` (generated) | set-up template + integral steps | SymPy | ★★ | 4 |
 | Limit (substitution, factor/cancel, rationalize, standard limits) | `\lim_{x\to 2}\frac{x^2-4}{x-2}` | own limit strategy | SymPy `gruntz`, Giac | ★★ | 3 |
 | Limit (L'Hôpital, indeterminate powers, series) | `\lim_{x\to 0^+}x^x` | own limit strategy | SymPy, Giac, numeric | ★★★ | 3 |
-| One-sided limits, limits at infinity, non-existence | `\lim_{x\to 0}\frac{|x|}{x}` | own limit strategy | SymPy, numeric | ★★ | 3 |
+| One-sided limits, limits at infinity, non-existence | `\lim_{x\to 0}\frac{\|x\|}{x}` | own limit strategy | SymPy, numeric | ★★ | 3 |
 | Squeeze theorem cases | `\lim_{x\to0}x\sin\frac1x` | own limit strategy | SymPy | ★★★ | 3 |
 | Critical points, extrema, monotonicity, concavity, inflection | `f(x)=x^3-3x` | composite: derivative + solve + sign chart | SymPy | ★★ | 4 |
 | Taylor / Maclaurin series | `\sum` or `\text{taylor}` task | own rules (derivatives at a point) | SymPy `series` | ★★ | 5 |

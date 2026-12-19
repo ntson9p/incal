@@ -69,7 +69,7 @@ flowchart LR
 | `\frac{d}{dx}`, `\frac{d^n}{dx^n}`, `\frac{dy}{dx}`, `\frac{\partial}{\partial x}` | derivative operators (applied to the following factor, or to `y` for `\frac{dy}{dx}`) | no |
 | `f'(x)`, `y''`, `(x^3+2x)'` | derivative (with respect to the main variable) | `y'` makes `y` a function of `x` (ODE context) |
 | `\lim_{x\to a^+}`, `x\rightarrow a`, `x\to\infty`, `(x,y)\to(0,0)` | limit with side and point | no |
-| `|a|b|c|` | bars matched by context: a bar where an operand is expected opens, where an operator is expected closes | yes when two readings parse |
+| `\|a\|b\|c\|` | bars matched by context: a bar where an operand is expected opens, where an operator is expected closes | yes when two readings parse |
 | `2\frac{1}{2}` | product `2·\frac12` in calculus mode; mixed number `5/2` in arithmetic/K-12 mode | yes / swap |
 | `1,5` | decimal 1.5 in comma-decimal locales, a list otherwise | yes |
 | `\begin{vmatrix}…\end{vmatrix}` | determinant | no |

@@ -39,7 +39,7 @@ sub-goals for inner derivatives, which become collapsible sub-steps.
 | `e^x`, `a^x`, `\ln x`, `\log_a x` | `d.exp`, `d.ln`, … | |
 | trig, inverse trig, hyperbolic | `d.sin` … `d.arctanh` | table-driven |
 | `f^g` (variable base and exponent) | `d.log_diff` | logarithmic differentiation |
-| `|f|` | `d.abs` | `\frac{f}{|f|}f'`, condition `f ≠ 0` |
+| `\|f\|` | `d.abs` | `\frac{f}{\|f\|}f'`, condition `f ≠ 0` |
 
 Then a **"Simplify"** group turns the raw result into a readable form (factor
 out common factors, combine fractions), targeting the oracle's `factor` /
@@ -157,6 +157,6 @@ Details:
 | **Series** | Taylor/Maclaurin from derivative table → general term; convergence: divergence test → geometric / p-series → comparison / limit comparison → ratio (factorials, exponentials) → root (n-th powers) → integral test → alternating series test; sums: telescoping, geometric, power-sum formulas | limits, derivatives, integrals | SymPy `series`, `summation`, `is_convergent`; numeric partial sums |
 | **ODEs** | `classify_ode` picks the method; one template per hint: separable, linear (integrating factor), exact, Bernoulli, homogeneous, 2nd-order constant coefficients (characteristic equation: distinct/repeated/complex roots), undetermined coefficients, variation of parameters (Wronskian), Cauchy–Euler; IVPs apply conditions | integrals, equations, linear algebra | SymPy `dsolve`, residual check `checkodesol` |
 | **Laplace transforms** | linearity + table + shifting theorems; inverse via partial fractions + table; solving ODEs by Laplace | partial fractions | SymPy `laplace_transform` |
-| **Linear algebra** | row operations recorded as named steps (`R_2 ← R_2 − 3R_1`); determinant by cofactor (≤ 3×3) or row reduction; inverse by `[A|I]`; rank/RREF; eigenvalues via `\det(A−λI)` → characteristic polynomial → roots → null spaces | equations | SymPy `Matrix` |
+| **Linear algebra** | row operations recorded as named steps (`R_2 ← R_2 − 3R_1`); determinant by cofactor (≤ 3×3) or row reduction; inverse by `[A\|I]`; rank/RREF; eigenvalues via `\det(A−λI)` → characteristic polynomial → roots → null spaces | equations | SymPy `Matrix` |
 | **Multivariable** | partial derivatives, gradient, directional derivative, iterated double/triple integrals (inner first, each a sub-solution), polar/cylindrical/spherical changes with Jacobian | derivatives, integrals | SymPy |
 | **Pre-algebra / statistics** | fraction and decimal arithmetic, order of operations, GCD/LCM, prime factorization, percent; mean/median/mode/variance | — | Python exact arithmetic |

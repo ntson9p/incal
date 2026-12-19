@@ -79,7 +79,7 @@ def run(backend, latex):
 
 
 def cell(status, out):
-    out = out.replace("|", "\\|")
+    out = " ".join(out.split()).replace("|", "\\|")
     if status == "ok":
         return f"`{out}`"
     return f"**{status}** {out}"
