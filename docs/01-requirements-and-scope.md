@@ -26,13 +26,18 @@
 | Licensing | The project is open source; GPL components are acceptable. | [ADR-0006](adr/0006-open-source-gpl.md) |
 | Order of work | Calculus slice first (derivatives → integrals → limits) with the algebra sub-steps they need. | [ADR-0007](adr/0007-calculus-first.md) |
 | Core language | Python, with SymPy as the main computer-algebra library. | [ADR-0003](adr/0003-python-sympy-core.md) |
+| Project license | AGPL-3.0-or-later. | [ADR-0006](adr/0006-open-source-gpl.md) |
+| Product surface | **Backend core only**: library, CLI, HTTP API, static HTML report for reviewing steps. No GUI or visual math input. | [ADR-0009](adr/0009-backend-only-scope.md) |
+| Input formats in v1 | **LaTeX only.** | [ADR-0009](adr/0009-backend-only-scope.md), [08](08-input-formats-cost.md) |
+| Explanation language | **English** first; all text through message keys so languages can be added later. | [ADR-0009](adr/0009-backend-only-scope.md) |
+| Team | One developer with AI coding agents; LLMs used only at development time, never at runtime. | [ADR-0010](adr/0010-agent-assisted-development.md) |
 
 ## 4. Functional requirements
 
 | ID | Requirement |
 |---|---|
 | F1 | Accept a LaTeX string plus an optional explicit task (`integrate`, `limit`, `solve`, `simplify`, …). Infer the task from the LaTeX when it is not given (`\int` → integrate, `\lim` → limit, `=` → solve). |
-| F2 | Report what the parser assumed (for example "`e` is Euler's number", "`f(x)` is a function call", "`\log` is base 10") and let the user switch to another reading. |
+| F2 | Report what the parser assumed (for example "`e` is Euler's number", "`f(x)` is a function call", "`\log` is base 10") and let the caller switch to another reading (API `overrides`). |
 | F3 | Reject malformed input with a precise, friendly error that points at the position. Never silently drop part of the input. |
 | F4 | Return the final answer in LaTeX, a plain-text form, and (where meaningful) a decimal value. |
 | F5 | Return a **step tree**: ordered steps, each with before/after expressions, the changed sub-expression highlighted, a rule name, an explanation, and collapsible sub-steps. |
@@ -40,9 +45,9 @@
 | F7 | Offer alternative methods when several exist (for example substitution vs. parts). |
 | F8 | When full steps are not available, show the steps that worked, mark the gap honestly, and still give a verified answer if the answer engine has one. |
 | F9 | Every displayed answer is **verified** independently of the method that produced it (see [07](07-verification-and-quality.md)). |
-| F10 | Explanations are localizable (message keys plus parameters); English first. |
-| F11 | Graphs for functions, areas under curves, tangent lines, and limits where useful. |
-| F12 | A public, versioned JSON API so web, mobile and third parties share one engine. |
+| F10 | Explanations are localizable (message keys plus parameters); English only in v1. |
+| F11 | Graph *specifications* (function, domain, shaded area, tangent line) in the JSON where useful; drawing them is a client concern. |
+| F12 | A public, versioned JSON API and a CLI on the same engine; a static HTML report for human review of steps. |
 
 ## 5. Non-functional requirements
 
@@ -54,7 +59,7 @@
 | N4 | Robustness | Hostile input cannot hang or crash the service: size and depth limits, per-request CPU/memory/time limits, process isolation, no `eval`. |
 | N5 | Scalability | Stateless solver workers scale horizontally; solutions cached by canonical problem hash. |
 | N6 | Extensibility | A new problem family is a new plug-in with its own rules, templates and tests; no change to the core. |
-| N7 | Accessibility | Math rendered with MathML for screen readers; steps navigable by keyboard. |
+| N7 | Client-friendly output | Every expression is returned as LaTeX and as plain text, so any client can render accessible math (e.g. KaTeX's MathML output). |
 | N8 | Observability | Every unsolved / unverified / timed-out problem is logged (anonymized) and feeds the rule-development backlog. |
 | N9 | Portability | The math engine is a pure Python library with no web dependencies, so it can later run in the browser (Pyodide) or in a desktop app without a rewrite. |
 

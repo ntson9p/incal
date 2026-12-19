@@ -40,19 +40,16 @@ Why this split is the right one:
 
 ```mermaid
 flowchart TB
-    subgraph Client["Web client (TypeScript)"]
-      ML[MathLive editor<br/>LaTeX in]
-      KX[KaTeX renderer<br/>+ MathML]
-      FP[function-plot / JSXGraph]
+    subgraph Entry["Entry points (v1: no GUI, ADR-0009)"]
+      CLI[CLI<br/>incal solve · incal explain]
+      API[/HTTP JSON API v1<br/>FastAPI/]
+      LIB[Python library<br/>import incal]
     end
 
-    subgraph Edge["API service (Python, FastAPI)"]
-      API[/REST JSON API v1/]
-      RL[Rate limit & auth]
-      CQ[(Solution cache<br/>Redis)]
-    end
+    CQ[(Solution cache<br/>in-process LRU + SQLite)]
+    REP[Static HTML report<br/>KaTeX, for step review]
 
-    subgraph Workers["Solver workers (Python processes, sandboxed)"]
+    subgraph Workers["Solver worker processes (sandboxed)"]
       direction TB
       PARSE[incal.parse<br/>LaTeX → AST → IR]
       ROUTE[incal.router<br/>task inference]
@@ -63,33 +60,34 @@ flowchart TB
       ORA[incal.oracle<br/>adapters]
     end
 
-    subgraph Sidecars["Oracle sidecars (separate processes)"]
+    subgraph Sidecars["Oracles"]
       SYM[SymPy in-process]
-      GIAC[Giac service]
+      GIAC[Giac process]
       FRI["FriCAS (optional, CI)"]
       RUBI["Rubi provider<br/>(Phase 2 spike)"]
     end
 
-    DB[(PostgreSQL<br/>feedback · unsolved log · analytics)]
+    LOG[(SQLite<br/>unsolved log · feedback · stats)]
 
-    ML --> API --> RL --> CQ
+    CLI & API & LIB --> CQ
     CQ -- miss --> Workers
     PARSE --> ROUTE --> SOLV --> CORE
     SOLV --> VER --> PRES
     SOLV --> ORA
     VER --> ORA
     ORA --> SYM & GIAC & FRI & RUBI
-    Workers --> DB
-    PRES --> API --> KX
-    API --> FP
+    Workers --> LOG
+    PRES --> REP
 ```
 
 ### 2.1 Packages (one Python library + thin service)
 
 The math engine is a **pure Python library** (`incal`) with no web
-dependencies. The HTTP service is a thin wrapper. This keeps the engine
-testable, reusable from a CLI and notebooks, and portable to Pyodide or a
-desktop app later (requirement N9).
+dependencies. The CLI and the HTTP service are thin wrappers. This keeps the
+engine testable, reusable from notebooks, and portable to Pyodide or a desktop
+app later (requirement N9). There is no graphical front end in v1
+([ADR-0009](adr/0009-backend-only-scope.md)); the API's output is designed so a
+future client needs no engine change.
 
 | Package | Responsibility | Key dependencies |
 |---|---|---|
@@ -102,14 +100,15 @@ desktop app later (requirement N9).
 | `incal.oracle` | Adapters: IR ↔ SymPy conversion; Giac and other back ends behind one interface with timeouts. | SymPy ≥ 1.15, mpmath; Giac client |
 | `incal.verify` | Per-step and final-answer verification. See [07](07-verification-and-quality.md). | mpmath, `oracle` |
 | `incal.present` | Step tree → solution document: LaTeX with highlight markup, localized text from message keys, collapsible levels, graph specs. | Fluent (i18n) |
-| `incal_service` | FastAPI app, request validation, caching, worker pool, limits, logging. | FastAPI, Redis, Postgres |
-| `web/` | Front end. | TypeScript, MathLive, KaTeX, function-plot |
+| `incal.report` | Static, self-contained HTML rendering of solutions and corpus runs (KaTeX), for reviewing step quality. | KaTeX (bundled) |
+| `incal.cli` | `incal solve`, `incal explain`, `incal corpus`, `incal stats`. | — |
+| `incal_service` | FastAPI app, request validation, caching, worker pool, limits, logging. | FastAPI, SQLite |
 
 ### 2.2 Request lifecycle
 
 ```mermaid
 sequenceDiagram
-    participant U as Browser
+    participant U as Client (CLI / HTTP)
     participant A as API
     participant C as Cache
     participant W as Worker
@@ -151,16 +150,20 @@ Notes:
 
 ```mermaid
 flowchart LR
-    CDN[CDN<br/>static web app] --> LB[Load balancer]
-    LB --> API1[API pod] & API2[API pod]
-    API1 & API2 --> R[(Redis<br/>cache + job queue)]
-    R --> W1[Worker pod<br/>N processes] & W2[Worker pod<br/>N processes]
-    W1 & W2 --> G[Giac service pods]
-    API1 & API2 & W1 & W2 --> PG[(PostgreSQL)]
+    subgraph C1["v1: one container (or one VM)"]
+      API[FastAPI<br/>uvicorn] --> POOL[Worker pool<br/>N sandboxed processes]
+      POOL --> G[Giac process]
+      API & POOL --> DB[(SQLite file:<br/>cache · unsolved log)]
+    end
+    U[Clients] --> API
 ```
 
-- **Start simple:** a single VM with `docker compose` (API, workers, Redis,
-  Postgres, Giac). Move to Kubernetes only when traffic needs it.
+Later, only if traffic requires it: several API/worker containers behind a load
+balancer, Redis for a shared cache and job queue, PostgreSQL for the logs.
+
+- **Start simple:** one Docker image (API + worker pool + Giac) and a SQLite
+  file. This is enough for development, corpus runs and a public API with
+  modest traffic, and it is operable by one person.
 - **Workers** are long-lived Python processes (SymPy import and rule
   compilation are paid once). Each job runs in a child process with
   `RLIMIT_AS` (memory), `RLIMIT_CPU`, a wall-clock kill, no network access,
@@ -168,7 +171,7 @@ flowchart LR
   SymPy caches).
 - **Scaling knob:** number of worker processes. Python's GIL is irrelevant
   because each job is a separate process.
-- **Cache:** solution JSON in Redis (LRU) keyed by
+- **Cache:** solution JSON in an in-process LRU backed by SQLite, keyed by
   `hash(canonical problem) + engine_version + locale + options`. Solver
   traffic is very heavy-tailed (textbook problems repeat), so the hit rate
   should be high; popular problems can be pre-computed nightly.
@@ -185,9 +188,9 @@ flowchart LR
 | Numerics | **mpmath** (BSD), optionally python-flint/Arb (LGPL) for interval checks | High-precision evaluation for verification. | — |
 | LaTeX parsing | **Own Pratt parser** | SymPy's parsers mis-read `e`/`i`, evaluate eagerly and (ANTLR) fail silently ([spike](../research/spikes/README.md)). ([ADR-0005](adr/0005-own-latex-parser.md)) | SymPy Lark backend; CortexJS Compute Engine (TypeScript) |
 | API | **FastAPI** + Pydantic | Typed, OpenAPI schema generated for clients. | Flask, Django |
-| Queue / cache | **Redis** (+ `arq` or RQ) | Simple, enough for both roles. | Celery + RabbitMQ |
-| Storage | **PostgreSQL** | Feedback, unsolved-problem log, analytics. | — |
-| Front end | **TypeScript + React** (or Svelte), **MathLive** editor, **KaTeX** rendering (MathML output on), **function-plot** / **JSXGraph** graphs | All MIT; Symbolab itself uses a MathQuill-style editor and KaTeX. | MathQuill (stale npm), MathJax 4 (slower; offer as accessibility mode) |
+| Worker pool | `concurrent.futures.ProcessPoolExecutor`-style pool with per-job child processes and resource limits | No extra infrastructure. | Redis + `arq`/RQ (later, for multi-machine) |
+| Cache / storage | **SQLite** (cache, unsolved log, feedback, stats) | Zero operations for a solo developer. | Redis + PostgreSQL (later) |
+| Front end | **None in v1** ([ADR-0009](adr/0009-backend-only-scope.md)). A static HTML report rendered with **KaTeX** for reviewing steps. | Effort goes into the engine. | A future client can use MathLive (input) + KaTeX (rendering) + function-plot (graphs), all MIT |
 | i18n | **Project Fluent** message files | Handles plurals/gender/grammar better than string formatting. | ICU MessageFormat |
 
 ## 5. Cross-cutting concerns
@@ -202,6 +205,8 @@ flowchart LR
   factorials of huge numbers, matrix sizes).
 - Workers run with no network, read-only file system, resource limits, and
   are recycled regularly.
+- The API has rate limiting and an optional API key, since it is the only
+  public surface.
 
 ### 5.2 Determinism and versioning
 
@@ -215,18 +220,17 @@ flowchart LR
 - Every request logs: problem hash, family, outcome (`full_steps`,
   `partial_steps`, `answer_only`, `unsolved`, `timeout`, `verification_failed`),
   timings per stage, rules used.
-- A dashboard ranks unsolved and partially solved problems by frequency. This
+- `incal stats` ranks unsolved and partially solved problems by frequency. This
   ranked list **is** the rule-development backlog: write the missing rules for
   the most frequent gaps first.
-- Users can flag a step as wrong or confusing; flagged problems become test
-  cases after review.
+- API clients can flag a step as wrong or confusing (`POST /v1/feedback`);
+  flagged problems become test cases after review.
 
 ### 5.4 Licensing layout (open source)
 
-- `incal` itself: GPL-family license (exact choice pending; see
-  [ADR-0006](adr/0006-open-source-gpl.md)).
-- SymPy (BSD), mpmath (BSD), Rubi rules (MIT), MathLive/KaTeX (MIT):
-  compatible.
+- `incal` itself: **AGPL-3.0-or-later** ([ADR-0006](adr/0006-open-source-gpl.md)); the
+  running service links to its source code, as AGPL §13 requires.
+- SymPy (BSD), mpmath (BSD), Rubi rules (MIT), KaTeX (MIT): compatible.
 - Giac (GPL-3.0-or-later) runs as a separate service, which keeps it
   replaceable and isolates its crashes; the license would also allow linking.
 
@@ -245,14 +249,15 @@ incal/
 │   │   ├── oracle/          # sympy_adapter.py, giac_client.py, …
 │   │   ├── verify/
 │   │   ├── present/         # latex, highlight, i18n
-│   │   └── locales/         # en/*.ftl, …
+│   │   ├── report/          # static HTML report (KaTeX)
+│   │   ├── cli/
+│   │   └── locales/         # en/*.ftl (more languages later)
 │   └── tests/
 │       ├── unit/
 │       ├── golden/          # approved step trees (snapshot tests)
 │       └── corpora/         # runners for Rubi suite, textbook sets
 ├── service/                 # FastAPI app, worker pool, Dockerfile
-├── web/                     # TypeScript front end
-├── giac-service/            # small wrapper exposing Giac over HTTP/stdio
+├── giac-bridge/             # small wrapper driving Giac over stdio
 ├── docs/                    # this design
 └── research/                # spikes and experiments
 ```

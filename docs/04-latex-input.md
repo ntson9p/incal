@@ -96,9 +96,10 @@ Every rule above has unit tests; the table is the specification.
 }
 ```
 
-The front end shows "Interpreting `f(x+1)` as the function *f* applied to
-`x+1`. *Use multiplication instead*", and re-submits with the `override`
-(the Wolfram|Alpha "Assuming … / Use … instead" pattern).
+A client can show "Interpreting `f(x+1)` as the function *f* applied to
+`x+1`. *Use multiplication instead*" and re-submit with the `override`
+(the Wolfram|Alpha "Assuming … / Use … instead" pattern). The CLI prints the
+assumptions and accepts `--override fn-call-f=product`.
 
 ## 4. Task inference (router)
 
@@ -118,7 +119,7 @@ The parser yields an IR; the router decides **what to do** with it.
 | Matrix expression | evaluate | det, inverse, RREF, eigenvalues |
 
 An explicit `task` in the API request overrides the default; that is how the
-UI's calculator pages ("Factor", "Partial fractions", "Taylor series") work.
+callers ask for a specific operation ("Factor", "Partial fractions", "Taylor series").
 The **main variable** is chosen as: the bound variable (`dx`, `x\to`), else
 `x`, else the only free symbol, else the alphabetically first one — recorded
 as an assumption when there was a choice.
@@ -143,7 +144,8 @@ expected, and suggest a fix.
 - **Differential testing**: compare our reading with SymPy's Lark parser and
   CortexJS Compute Engine on a corpus; every disagreement is reviewed once and
   then frozen as a test.
-- **Editor corpus**: LaTeX exactly as MathLive emits it for common keypad
-  sequences (MathLive is the main producer of our input).
+- **Real-world corpus**: LaTeX as people actually write it (hand-typed,
+  copied from papers and Q&A sites) and as common editors emit it (MathLive,
+  MathQuill), so a future client with a visual editor works unchanged.
 - **Fuzzing**: grammar-based and byte-level fuzzing must never crash, hang, or
   exceed limits.

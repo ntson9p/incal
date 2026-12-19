@@ -130,7 +130,8 @@ is displayed in the step and carried into the final answer when relevant.
   wrote it.
 - Emits highlight markup for changed paths:
   `\htmlClass{hl-1}{…}` (KaTeX with `trust` limited to `\htmlClass`), so the
-  front end can colour, animate or link a highlighted part to its explanation.
+  HTML report (and any future client) can colour or link a highlighted part to
+  its explanation.
   A plain `\color{…}` fallback is available for static exports.
 - Long expressions: emits `aligned` environments with break points, because
   KaTeX does not line-break display math on narrow (mobile) screens.

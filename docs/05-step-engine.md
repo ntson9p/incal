@@ -240,7 +240,7 @@ To get breadth quickly without giving up control:
    usage analytics (§ observability in [02](02-architecture.md)) decide the
    order.
 
-The step tree format is the same either way, so the front end and the
+The step tree format is the same either way, so API clients and the
 verifier never know the difference.
 
 ## 9. Developer tooling
