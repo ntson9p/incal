@@ -1,0 +1,149 @@
+# 04 · LaTeX input: parsing and interpretation
+
+LaTeX describes how math **looks**, not what it **means**. `f(x)` may be a
+function call or a product; `dx` may be a differential or `d·x`; `e` may be
+Euler's number or a variable. A solver that guesses silently will solve the
+wrong problem. This document specifies a parser that resolves these cases with
+explicit, reportable rules.
+
+Decision: **write our own parser** ([ADR-0005](adr/0005-own-latex-parser.md)).
+The spike showed that SymPy's ANTLR backend silently drops input and that both
+SymPy backends read `e^{i\pi}` as a product of free symbols and evaluate
+eagerly (`\log_2 8 → 3`) ([spike](../research/spikes/README.md)).
+Estimated effort: 6–8 engineer-weeks for a robust first version.
+
+## 1. Pipeline
+
+```mermaid
+flowchart LR
+    L[LaTeX string] --> N[1 Normalize<br/>macros, spacing, Unicode]
+    N --> T[2 Tokenize]
+    T --> P[3 Pratt parse<br/>raw presentation AST]
+    P --> I[4 Interpret<br/>disambiguation rules + context]
+    I --> V[5 Validate<br/>arity, limits, sizes]
+    V --> O[IR + assumptions + alternatives]
+```
+
+1. **Normalize.** Expand or drop presentation-only macros:
+   `\dfrac/\tfrac → \frac`, `\left`/`\right`/`\big…` → plain brackets,
+   spacing (`\,`, `\;`, `\!`, `\quad`), `\displaystyle`, `\limits`, colour and
+   font macros (`\color`, `\mathbf`, `\boldsymbol`); `\mathrm{d}`,
+   `\operatorname{d}` and MathLive's `\differentialD` → differential marker;
+   `\exponentialE`, `\imaginaryI` → constants; Unicode (`×`, `÷`, `π`, `√`,
+   `−`, `≤`, `∞`) → LaTeX equivalents. Keep a source map so error positions
+   refer to the original string.
+2. **Tokenize** into numbers (respecting the locale's decimal separator),
+   letters, commands, operators, brackets, `^`, `_`, `&`, `\\`, `'`.
+3. **Pratt parse** into a *raw* tree that keeps juxtaposition explicit
+   (`Juxt(a, b)`) instead of deciding "product" or "function call". Big
+   operators (`\int`, `\sum`, `\prod`, `\lim`) and `\frac`, `\sqrt`, environments
+   (`pmatrix`, `bmatrix`, `vmatrix`, `cases`, `aligned`) are parsed here.
+4. **Interpret.** A rule-based pass turns the raw tree into IR, deciding each
+   ambiguity with the table in §2 and recording an `Assumption` for every
+   non-obvious choice.
+5. **Validate.** Arity and type checks (a limit needs a variable and a point),
+   resource limits (depth, node count, exponent sizes), and friendly errors.
+
+## 2. Ambiguity rules
+
+| Situation | Default reading | Recorded as assumption? / alternative offered |
+|---|---|---|
+| `e` | Euler's number, unless it is bound (`\int … de`, `\sum_{e=…}`) or declared a variable | yes / "use `e` as a variable" |
+| `i` | imaginary unit, unless it is a summation/product index or declared | yes / "use `i` as a variable" |
+| `\pi` | the constant π | no |
+| `xy`, `abc` | product of single letters, unless the run is a known name (`sin`, `ln`, `max`) or a declared multi-letter variable | only for runs of ≥ 3 letters |
+| `x(x+1)` | product | no |
+| `f(x+1)`, `g(t)` | function call when the letter is `f`, `g`, `h`, `F`, `G` or was defined (`f(x)=…`), product otherwise | yes / swap reading |
+| `a(b+c)` | product | yes when `a` was used as a function elsewhere |
+| `\sin 2x`, `\sin 2x^2` | argument = the following product of factors: `\sin(2x)`, `\sin(2x^2)` | no |
+| `\sin x\cos x` | a new function name ends the argument: `\sin(x)\cos(x)` | no |
+| `\sin x + 1` | `+`/`-`/relation ends the argument: `\sin(x)+1` | no |
+| `\sin x y` | `\sin(xy)` (Symbolab/Wolfram convention) | yes / `y\sin x` |
+| `\sin^2 x`, `\sin^{n} x` | `(\sin x)^2` | no |
+| `\sin^{-1} x` | `\arcsin x` | yes / `\frac{1}{\sin x}` |
+| `f^2(x)`, `f^{-1}(x)` | `(f(x))^2`; `f^{-1}` = inverse function | yes |
+| `\log x` | base 10 (school convention; Symbolab does the same) — configurable per locale/setting | yes / natural log |
+| `\ln x`, `\log_b x`, `\lg x` | natural, base *b*, base 10 | no |
+| `\int … dx`, `\int \frac{dx}{x}`, `\int f\,\mathrm{d}x` | the **last** differential matching an open integral closes it; `d` followed by a letter at the end of an integrand is a differential | only if `d` is also used as a variable |
+| `\int\int f\,dy\,dx`, `\iint_D` | iterated integral, innermost differential first; region integrals need region info → error with hint | — |
+| `\frac{d}{dx}`, `\frac{d^n}{dx^n}`, `\frac{dy}{dx}`, `\frac{\partial}{\partial x}` | derivative operators (applied to the following factor, or to `y` for `\frac{dy}{dx}`) | no |
+| `f'(x)`, `y''`, `(x^3+2x)'` | derivative (with respect to the main variable) | `y'` makes `y` a function of `x` (ODE context) |
+| `\lim_{x\to a^+}`, `x\rightarrow a`, `x\to\infty`, `(x,y)\to(0,0)` | limit with side and point | no |
+| `|a|b|c|` | bars matched by context: a bar where an operand is expected opens, where an operator is expected closes | yes when two readings parse |
+| `2\frac{1}{2}` | product `2·\frac12` in calculus mode; mixed number `5/2` in arithmetic/K-12 mode | yes / swap |
+| `1,5` | decimal 1.5 in comma-decimal locales, a list otherwise | yes |
+| `\begin{vmatrix}…\end{vmatrix}` | determinant | no |
+| `\begin{cases}…\end{cases}` with relations | system of equations | no |
+| `x^2y` | `x^2·y` | no |
+
+Every rule above has unit tests; the table is the specification.
+
+## 3. Assumptions in the output
+
+```json
+{
+  "assumptions": [
+    {
+      "id": "fn-call-f",
+      "span": [0, 6],
+      "message_key": "assume-function-call",
+      "chosen": "f(x+1)",
+      "alternatives": [
+        { "id": "product", "latex": "f\\cdot(x+1)", "override": {"fn-call-f": "product"} }
+      ]
+    }
+  ]
+}
+```
+
+The front end shows "Interpreting `f(x+1)` as the function *f* applied to
+`x+1`. *Use multiplication instead*", and re-submits with the `override`
+(the Wolfram|Alpha "Assuming … / Use … instead" pattern).
+
+## 4. Task inference (router)
+
+The parser yields an IR; the router decides **what to do** with it.
+
+| IR shape | Default task | Other actions offered |
+|---|---|---|
+| `Integral(…)` | integrate | numeric value (definite) |
+| `Derivative(…)` / prime notation | differentiate | evaluate at a point |
+| `Limit(…)` | limit | — |
+| `Sum` / `Product` | evaluate / convergence test (infinite) | partial sums |
+| Equation with one unknown | solve | graph both sides |
+| Equation containing `y'`, `\frac{dy}{dx}` | solve ODE | classify |
+| Inequality | solve | graph |
+| Set of equations (`cases`) | solve system | — |
+| Plain expression without relations | simplify | factor, expand, derivative, integral, graph, (for polynomials) roots |
+| Matrix expression | evaluate | det, inverse, RREF, eigenvalues |
+
+An explicit `task` in the API request overrides the default; that is how the
+UI's calculator pages ("Factor", "Partial fractions", "Taylor series") work.
+The **main variable** is chosen as: the bound variable (`dx`, `x\to`), else
+`x`, else the only free symbol, else the alphabetically first one — recorded
+as an assumption when there was a choice.
+
+## 5. Errors
+
+Errors are part of the user experience: point at the position, say what was
+expected, and suggest a fix.
+
+| Input | Message |
+|---|---|
+| `x -` | "The expression ends after `−`; something is missing after it." |
+| `\frac{1}{` | "`\frac` needs two groups `{…}{…}`; the second one is not closed." |
+| `\int x^2` | "This integral has no differential. Did you mean `\int x^2\,dx`?" |
+| `\lim \frac{1}{x}` | "Which variable and point? For example `\lim_{x\to 0}`." |
+| `\iint_D xy\,dA` | "Region integrals need the region. Write the iterated integral, for example `\int_0^1\int_0^x xy\,dy\,dx`." |
+
+## 6. Testing
+
+- **Specification tests**: every row of §2 and §4.
+- **Round trip**: random IR → our LaTeX printer → parser → same IR.
+- **Differential testing**: compare our reading with SymPy's Lark parser and
+  CortexJS Compute Engine on a corpus; every disagreement is reviewed once and
+  then frozen as a test.
+- **Editor corpus**: LaTeX exactly as MathLive emits it for common keypad
+  sequences (MathLive is the main producer of our input).
+- **Fuzzing**: grammar-based and byte-level fuzzing must never crash, hang, or
+  exceed limits.
