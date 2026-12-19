@@ -106,8 +106,27 @@ def _draw(rng: random.Random, sym: Sym) -> Fraction:
 
 
 def _symbols(a: Expr, b: Expr) -> tuple[Sym, ...]:
-    found = {s for e in (a, b) for s in e.free_symbols()}
+    found = {s for e in (a, b) for s in _sampled_symbols(e)}
     return tuple(sorted(found, key=lambda s: (s.name, s.domain.value)))
+
+
+def _sampled_symbols(e: Expr) -> set[Sym]:
+    """The symbols to draw values for: the variable of a definite integral
+    is bound (its value does not change the integral), so it is not drawn
+    unless it also occurs outside the integral."""
+    if isinstance(e, Integral) and e.lower is not None and e.upper is not None:
+        inner = _sampled_symbols(e.expr) - {e.var}
+        return inner | _sampled_symbols(e.lower) | _sampled_symbols(e.upper)
+    if isinstance(e, Sym):
+        return {e}
+    out: set[Sym] = set()
+    for child in e.children():
+        out |= _sampled_symbols(child)
+    return out
+
+
+def _has_definite_integral(e: Expr) -> bool:
+    return any(isinstance(n, Integral) and n.lower is not None for _, n in e.walk())
 
 
 def equivalent(
@@ -298,6 +317,8 @@ def _exact_check(
     rng: random.Random,
     conditions: tuple[Expr, ...] = (),
 ) -> Verification | None:
+    if _has_definite_integral(a) or _has_definite_integral(b):
+        return None  # an integral has no exact value: quadrature decides
     points = 0
     for _ in range(MAX_DRAWS):
         env = {s: _draw(rng, s) for s in syms}
@@ -342,23 +363,36 @@ def _numeric_check(  # noqa: PLR0917 - one sampling loop
 ) -> tuple[int, str | None]:
     agreed = 0
     real_problem = any(s.domain is not Domain.COMPLEX for s in syms)
+    constant: tuple[Mpc | None, Mpc | None] | None = None
+    # a quadrature value is certified to its tolerance already; repeating it
+    # with more digits costs seconds and cannot turn a difference around
+    recheck = not (_has_definite_integral(a) or _has_definite_integral(b))
     for _ in range(MAX_DRAWS):
         env_q = {s: _draw(rng, s) for s in syms}
         if not _admissible(conditions, env_q):
             continue
         env = {s: mpmath.mpf(v.numerator) / v.denominator for s, v in env_q.items()}
-        va, vb = mp_value(a, env, functions), mp_value(b, env, functions)
+        if syms or constant is None:
+            va, vb = mp_value(a, env, functions), mp_value(b, env, functions)
+            if not syms:
+                constant = (va, vb)  # no symbols: every draw is the same point
+        else:
+            va, vb = constant
         if va is None or vb is None:
+            if not syms:
+                break
             continue
-        pt = ", ".join(f"{s.name}={env_q[s]}" for s in syms)
+        pt = " at " + ", ".join(f"{s.name}={env_q[s]}" for s in syms) if syms else ""
         if real_problem and _is_real(va) != _is_real(vb):
             # On a real problem a side that is real where the other is not
             # describes a different function there (docs/07 §1.4:
             # ln(x^2) is not 2 ln x for x < 0). Steps that restrict the
             # domain must state it as a condition.
-            return agreed, f"one side is real and the other is not at {pt}"
-        if not _close(va, vb) and not _close_at_higher_precision(a, b, env_q, functions):
-            return agreed, (f"values differ at {pt}: {mpmath.nstr(va, 15)} ≠ {mpmath.nstr(vb, 15)}")
+            return agreed, f"one side is real and the other is not{pt}"
+        if not _close(va, vb) and not (
+            recheck and _close_at_higher_precision(a, b, env_q, functions)
+        ):
+            return agreed, (f"values differ{pt}: {mpmath.nstr(va, 15)} ≠ {mpmath.nstr(vb, 15)}")
         agreed += 1
         if agreed == SAMPLES:
             break

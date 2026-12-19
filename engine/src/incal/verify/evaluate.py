@@ -251,16 +251,52 @@ def _definite(e: Integral, env: Mapping[Sym, Mpc], fns: Functions) -> Mpc | None
         return v
 
     dps = mpmath.mp.dps
+    tolerance = mpmath.mpf(10) ** (QUAD_GUARD_DIGITS - dps)
+    values: list[Mpc] = []
     try:
         with mpmath.workdps(dps + QUAD_GUARD_DIGITS):
-            points = [a, *_kinks(e, env, fns, a, b), b]
-            value, error = mpmath.quad(f, points, error=True)
+            kinks = _kinks(e, env, fns, a, b)
     except (ValueError, ZeroDivisionError, OverflowError, TypeError):
         return None
-    tolerance = mpmath.mpf(10) ** (QUAD_GUARD_DIGITS - dps)
-    if not mpmath.isfinite(value) or error > tolerance * max(mpmath.mpf(1), abs(value)):
-        return None
-    return +value  # rounded to the caller's precision
+    split = sorted([*kinks, _split_point(a, b)], reverse=a > b)
+    for points in ([a, *kinks, b], [a, *split, b]):
+        try:
+            with mpmath.workdps(dps + QUAD_GUARD_DIGITS):
+                value, error = mpmath.quad(f, points, error=True)
+        except (ValueError, ZeroDivisionError, OverflowError, TypeError):
+            return None
+        if not mpmath.isfinite(value) or error > tolerance * max(mpmath.mpf(1), abs(value)):
+            return None
+        values.append(value)
+    first, second = values
+    if abs(first - second) > tolerance * max(mpmath.mpf(1), abs(first)):
+        return None  # the two node sets disagree: the estimate is not to be trusted
+    return +first  # rounded to the caller's precision
+
+
+_GOLDEN = (mpmath.sqrt(5) - 1) / 2
+
+
+def _split_point(a: Mpc, b: Mpc) -> Mpc:
+    """An interior point for the second quadrature (an irrational fraction
+    of the way, away from the points where integrands are special).
+
+    Tanh-sinh quadrature of a slowly decaying oscillating integrand over an
+    infinite interval (``∫_0^∞ cos x² dx``, ``∫_0^∞ sin x/√x dx``)
+    or across a pole (``∫_0^π tan x dx``) can return a huge value with a
+    small error estimate: its two levels share the same dominant nodes. A
+    second node set, split at this point, does not reproduce such a value,
+    so the integral is reported as not evaluable instead of wrong."""
+    if mpmath.isinf(a) and mpmath.isinf(b):
+        return _GOLDEN
+    if mpmath.isinf(b):
+        return a + 1 + _GOLDEN
+    if mpmath.isinf(a):
+        return b - 1 - _GOLDEN
+    return a + (b - a) * _GOLDEN
+
+
+_INFINITIES = (ConstKind.INF, ConstKind.NEG_INF)
 
 
 KINK_SAMPLES = 256
@@ -305,11 +341,12 @@ def _bounds(e: Bounds, env: Mapping[Sym, Mpc], fns: Functions) -> Mpc | None:
 
 
 def _bound(e: Expr, env: Mapping[Sym, Mpc], fns: Functions) -> Mpc | None:
-    """A bound of a definite integral: a number or ±∞."""
-    if isinstance(e, Const) and e.kind in (ConstKind.INF, ConstKind.NEG_INF):
+    """A bound of a definite integral: a number or ±∞ (``-∞`` may be
+    written ``Neg(∞)``, as the parser reads ``-\\infty``)."""
+    if isinstance(e, Neg) and isinstance(e.arg, Const) and e.arg.kind in _INFINITIES:
+        return -mpmath.inf if e.arg.kind is ConstKind.INF else mpmath.inf
+    if isinstance(e, Const) and e.kind in _INFINITIES:
         return mpmath.inf if e.kind is ConstKind.INF else -mpmath.inf
-    if isinstance(e, Neg) and isinstance(e.arg, Const) and e.arg.kind is ConstKind.INF:
-        return -mpmath.inf  # -\\infty as written
     v = _mp(e, env, fns)
     if v is None or mpmath.im(v) != 0:
         return None
