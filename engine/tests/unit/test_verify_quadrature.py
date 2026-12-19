@@ -14,7 +14,7 @@ import pytest
 
 from incal import oracle
 from incal.core.steps import VStatus
-from incal.ir.build import INF, sym
+from incal.ir.build import INF, add, sym
 from incal.ir.nodes import Expr, Int, Integral, Mul, Neg
 from incal.parse import parse_latex
 from incal.verify import antiderivative, equivalent
@@ -85,3 +85,38 @@ def test_bound_variable_of_a_definite_integral_is_not_sampled() -> None:
     assert v.status in OK and time.monotonic() - start < 5
     v = equivalent(Integral(f, x, Int(1), Int(2)), Mul((Int(2), value)))
     assert v.status is VStatus.FAILED and " at " not in v.method
+
+
+@pytest.mark.parametrize(
+    "problem",
+    [
+        # undefined at a single point inside (a node of the quadrature unless
+        # it is split there), defined and bounded around it
+        r"\int_0^2 \frac{x^2-1}{x-1}\,dx",
+        r"\int_{0}^{4}\frac{x-2}{\sqrt{x}-\sqrt{2}}\,dx",
+        # an integrable infinite discontinuity
+        r"\int_{-1}^{8}\frac{dx}{\sqrt[3]{x}}",
+    ],
+)
+def test_quadrature_splits_where_a_denominator_is_zero(problem: str) -> None:
+    goal = p(problem)
+    assert isinstance(goal, Integral)
+    assert goal.lower is not None and goal.upper is not None
+    value = oracle.integrate_definite(goal.expr, goal.var, goal.lower, goal.upper)
+    assert equivalent(goal, value).status in OK
+    assert equivalent(goal, add(value, Int(1))).status is VStatus.FAILED
+
+
+@pytest.mark.parametrize(
+    "problem",
+    [
+        r"\int_0^2\frac{dx}{x-1}",
+        r"\int_{-1}^{1}\frac{dx}{x}",  # the two halves cancel: still no value
+        r"\int_{-1}^{1}\frac{dx}{x^2}",
+        r"\int_{-1}^{1}x^{-2}\,dx",
+        r"\int_0^3\frac{dx}{(x-1)^2}",
+    ],
+)
+def test_split_at_a_pole_is_still_not_a_value(problem: str) -> None:
+    v = equivalent(p(problem), Int(0))
+    assert v.status is VStatus.UNKNOWN, v.method

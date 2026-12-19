@@ -300,35 +300,77 @@ _INFINITIES = (ConstKind.INF, ConstKind.NEG_INF)
 
 
 KINK_SAMPLES = 256
-"""Samples of each ``|u|`` argument when looking for its sign changes."""
+"""Samples of each ``|u|`` argument and denominator when looking for its
+sign changes and zeros."""
+SCAN_DIGITS = 20
+"""Precision of those samples (the roots are found with full precision)."""
 
 
 def _kinks(e: Integral, env: Mapping[Sym, Mpc], fns: Functions, a: Mpc, b: Mpc) -> list[Mpc]:
     """Points inside a finite ``[a, b]`` where the argument of an absolute
-    value changes sign: quadrature converges fast on each smooth piece
-    (``\\int_{-2}^{2}|x|\\,dx`` is split at 0)."""
+    value changes sign or a denominator is zero, so that quadrature works on
+    smooth pieces: it converges fast on each (``\\int_{-2}^{2}|x|\\,dx`` is
+    split at 0), and never evaluates the integrand where it is undefined
+    (``\\int_0^2 \\frac{x^2 - 1}{x - 1}\\,dx`` is split at 1, where the
+    integrand has a removable singularity; at a pole the pieces do not
+    converge and the integral has no value, as before)."""
     if not (mpmath.isfinite(a) and mpmath.isfinite(b)):
         return []
     lo, hi = (a, b) if a <= b else (b, a)
     found: list[Mpc] = []
     for _, n in e.expr.walk():
-        if not (isinstance(n, Apply) and n.fn == "abs" and e.var in n.args[0].free_symbols()):
+        u = _breaking(n, e.var)
+        if u is None:
             continue
-        u = n.args[0]
 
         def g(t: Mpc, u: Expr = u) -> Mpc:
             v = _mp(u, {**env, e.var: t}, fns)
             return mpmath.nan if v is None else mpmath.re(v)
 
         grid = [lo + (hi - lo) * mpmath.mpf(i) / KINK_SAMPLES for i in range(KINK_SAMPLES + 1)]
-        values = [g(t) for t in grid]
+        with mpmath.workdps(SCAN_DIGITS):  # signs only: roots are refined below
+            values = [g(t) for t in grid]
         for (t0, v0), (t1, v1) in pairwise(zip(grid, values, strict=True)):
             if v0 == 0 and lo < t0:
                 found.append(t0)
             elif v0 * v1 < 0:
-                found.append(mpmath.findroot(g, (t0, t1), solver="anderson"))
+                found.append(_sign_change(g, t0, t1, v0))
     inner = sorted({t for t in found if lo < t < hi})
     return inner if a <= b else inner[::-1]
+
+
+def _breaking(n: Expr, x: Sym) -> Expr | None:
+    """The argument of an absolute value or a denominator (also the base of a
+    negative power) when it depends on ``x``."""
+    if isinstance(n, Apply) and n.fn == "abs" and x in n.args[0].free_symbols():
+        return n.args[0]
+    if isinstance(n, Frac) and x in n.den.free_symbols():
+        return n.den
+    if isinstance(n, Pow) and x in n.base.free_symbols() and x not in n.exp.free_symbols():
+        k = exact_value(n.exp, {})
+        if k is not None and k < 0:
+            return n.base
+    return None
+
+
+def _sign_change(g: Callable[[Mpc], Mpc], t0: Mpc, t1: Mpc, v0: Mpc) -> Mpc:
+    """Where ``g`` changes sign between ``t0`` and ``t1`` (``g(t0) = v0``):
+    the secant-type solver, or bisection where it does not converge (at the
+    infinite slope of ``\\sqrt[3]{x}``, at a pole of ``g``)."""
+    try:
+        return mpmath.findroot(g, (t0, t1), solver="anderson")
+    except (ValueError, ZeroDivisionError):
+        pass
+    for _ in range(mpmath.mp.prec + 8):
+        middle = (t0 + t1) / 2
+        v = g(middle)
+        if v == 0 or not mpmath.isfinite(v):
+            return middle
+        if (v < 0) == (v0 < 0):
+            t0, v0 = middle, v
+        else:
+            t1 = middle
+    return (t0 + t1) / 2
 
 
 def _bounds(e: Bounds, env: Mapping[Sym, Mpc], fns: Functions) -> Mpc | None:
