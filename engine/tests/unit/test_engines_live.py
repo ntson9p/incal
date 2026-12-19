@@ -1,0 +1,292 @@
+"""The answer engines, live (docs/13 §3; skipped where an engine is not
+installed). CI installs Giac, Maxima and FriCAS for these.
+
+Expected answers are never written here: every engine answer is checked
+by our verifier (derivative or quadrature), by the SymPy oracle, or both,
+and the spike's known wrong answers must be rejected (docs/13 §9).
+"""
+
+from __future__ import annotations
+
+import shutil
+from collections.abc import Iterator
+
+import pytest
+
+from incal import oracle
+from incal.core.steps import VStatus
+from incal.ir.build import INF, E, sym
+from incal.ir.nodes import Add, Const, ConstKind, Domain, Expr, Frac, Int, Integral, Mul, Neg, Pow
+from incal.oracle.engine import Candidate, NoAnswer, Task
+from incal.oracle.engines import FricasEngine, GiacEngine, MaximaEngine, Portfolio, SympyEngine
+from incal.oracle.engines.base import ProcessEngine
+from incal.oracle.engines.checks import abs_logs
+from incal.parse import parse_latex
+from incal.verify import antiderivative, equivalent
+
+x = sym("x")
+OK = (VStatus.PASSED, VStatus.NUMERIC)
+SECONDS = 20.0
+
+ENGINES: dict[str, type[ProcessEngine]] = {
+    "giac": GiacEngine,
+    "maxima": MaximaEngine,
+    "fricas": FricasEngine,
+}
+
+
+def p(latex: str) -> Expr:
+    return parse_latex(latex).expr
+
+
+@pytest.fixture(scope="module")
+def giac() -> Iterator[ProcessEngine]:
+    if shutil.which("giac") is None:
+        pytest.skip("giac is not installed")
+    e = GiacEngine()
+    yield e
+    e.close()
+
+
+@pytest.fixture(scope="module")
+def maxima() -> Iterator[ProcessEngine]:
+    if shutil.which("maxima") is None:
+        pytest.skip("maxima is not installed")
+    e = MaximaEngine()
+    yield e
+    e.close()
+
+
+@pytest.fixture(scope="module")
+def fricas() -> Iterator[ProcessEngine]:
+    if shutil.which("fricas") is None:
+        pytest.skip("fricas is not installed")
+    e = FricasEngine()
+    yield e
+    e.close()
+
+
+@pytest.fixture(params=sorted(ENGINES))
+def engine(request: pytest.FixtureRequest) -> ProcessEngine:
+    e: ProcessEngine = request.getfixturevalue(request.param)
+    return e
+
+
+def indefinite(latex: str) -> Task:
+    return Task("integral.indefinite", p(latex), x)
+
+
+def definite(latex: str, lo: str, hi: str) -> Task:
+    return Task("integral.definite", p(latex), x, p(lo), p(hi))
+
+
+def verified_antiderivative(task: Task, out: Candidate | NoAnswer) -> bool:
+    assert isinstance(out, Candidate), out
+    v = antiderivative(task.expr, out.answer, task.var)
+    if v.status not in OK and "not real" in v.method:
+        v = antiderivative(task.expr, abs_logs(out.answer, task.var), task.var)
+    return v.status in OK
+
+
+# -- every engine ------------------------------------------------------------------------------
+def test_version(engine: ProcessEngine) -> None:
+    version = engine.version()
+    assert version is not None and version.startswith(engine.name + " ")
+
+
+@pytest.mark.parametrize(
+    "integrand",
+    [
+        r"x e^{x}",
+        r"\frac{1}{x^4+1}",
+        r"\sqrt{\tan x}",
+        r"x^3\sqrt{1-x^2}",
+        r"\frac{1}{x\sqrt{x^2-1}}",
+        r"\sqrt[3]{x}",
+        r"\frac{1}{x}",
+        r"\frac{1}{(\cos x)^5}",
+    ],
+)
+def test_antiderivatives_verify(engine: ProcessEngine, integrand: str) -> None:
+    task = indefinite(integrand)
+    assert verified_antiderivative(task, engine.solve(task, SECONDS))
+
+
+@pytest.mark.parametrize(
+    ("integrand", "lo", "hi"),
+    [
+        ("x^2", "0", "1"),
+        (r"\frac{1}{1+x^2}", r"-\infty", r"\infty"),
+        (r"\frac{\ln x}{1+x}", "0", "1"),
+        (r"\sqrt{x}e^{-x}", "0", r"\infty"),
+    ],
+)
+def test_definite_values_verify_by_quadrature(
+    engine: ProcessEngine, integrand: str, lo: str, hi: str
+) -> None:
+    # (SymPy 1.14 is no reference here: it answers -π²/12 + 2πi ln 2 for
+    # the third integral, which the portfolio rejects)
+    task = definite(integrand, lo, hi)
+    out = engine.solve(task, SECONDS)
+    if isinstance(out, NoAnswer):
+        assert out.reason == "unevaluated"  # allowed; a wrong value is not
+        return
+    assert task.lower is not None and task.upper is not None
+    integral = Integral(task.expr, x, task.lower, task.upper)
+    assert equivalent(integral, out.answer).status in OK
+
+
+def test_positive_parameters_are_declared(engine: ProcessEngine) -> None:
+    a = sym("a", Domain.POSITIVE)
+    task = Task("integral.definite", Pow(E, Neg(Mul((a, x)))), x, Int(0), INF)
+    out = engine.solve(task, SECONDS)
+    if engine.name == "fricas":  # FriCAS has no assumptions: it cannot use a > 0
+        assert isinstance(out, NoAnswer) and out.reason == "unevaluated"
+        return
+    assert isinstance(out, Candidate), out
+    assert equivalent(out.answer, Frac(Int(1), a)).status in OK  # ∫_0^∞ e^{-ax}dx = 1/a
+
+
+def test_unevaluated(engine: ProcessEngine) -> None:
+    out = engine.solve(indefinite("x^x"), SECONDS)
+    assert isinstance(out, NoAnswer) and out.reason == "unevaluated"
+
+
+def test_processes_are_recycled() -> None:
+    names = [n for n in sorted(ENGINES) if shutil.which(n) is not None]
+    if not names:
+        pytest.skip("no engine is installed")
+    for name in names:
+        e = ENGINES[name](max_problems=2)
+        try:
+            for k in range(1, 6):
+                task = indefinite(f"x^{k}")
+                assert verified_antiderivative(task, e.solve(task, SECONDS))
+        finally:
+            e.close()
+
+
+# -- normalization tables, live: special-function answers verify -------------------------------
+SPECIAL: list[tuple[str, str]] = [
+    ("giac", r"\frac{e^x}{x}"),  # Ei
+    ("giac", r"\frac{\sin x}{x}"),  # Si
+    ("giac", r"\frac{1}{\ln x}"),  # Li = li
+    ("giac", r"e^{-x^2}"),  # erf
+    ("maxima", r"e^{x^2}"),  # erfi
+    ("maxima", r"\frac{\sinh x}{x}"),  # expintegral_shi
+    ("maxima", r"\frac{\cos x}{x}"),  # expintegral_ci
+    ("maxima", r"\sin\left(\frac{\pi x^2}{2}\right)"),  # fresnel_s
+    ("maxima", r"\frac{\ln(1-x)}{x}"),  # li[2]
+    ("maxima", r"\frac{1}{\ln x}"),  # expintegral_li or gamma_incomplete
+    ("fricas", r"\frac{e^x}{x}"),  # Ei
+    ("fricas", r"\frac{\ln(1-x)}{x}"),  # dilog(z) = Li2(1 - z)
+    ("fricas", r"\sin\left(\frac{\pi x^2}{2}\right)"),  # fresnelS
+    ("fricas", r"\cos\left(\frac{\pi x^2}{2}\right)"),  # fresnelC
+    ("fricas", r"e^{x^2}"),  # erfi
+    ("fricas", r"\frac{\sinh x}{x}"),  # Shi
+    ("fricas", r"\frac{\cosh x}{x}"),  # Chi
+    ("fricas", r"\frac{1}{\ln x}"),  # li
+]
+
+
+@pytest.mark.parametrize(("name", "integrand"), SPECIAL)
+def test_special_function_answers_verify(
+    request: pytest.FixtureRequest, name: str, integrand: str
+) -> None:
+    e: ProcessEngine = request.getfixturevalue(name)
+    task = indefinite(integrand)
+    out = e.solve(task, SECONDS)
+    if isinstance(out, NoAnswer):
+        # a name without an IR form is refused, never guessed
+        assert out.reason in ("unsupported", "unevaluated"), out
+        return
+    assert verified_antiderivative(task, out), out
+
+
+# -- pitfalls -----------------------------------------------------------------------------------
+def test_giac_pair_is_no_answer(giac: ProcessEngine) -> None:
+    # the spike's ∫_0^1 dx/√(x(1-x)): Giac 1.9 answers [π/16+π/16, 3.14158…]
+    f = Pow(Mul((x, Add((Int(1), Neg(x))))), Neg(Frac(Int(1), Int(2))))
+    task = Task("integral.definite", f, x, Int(0), Int(1))
+    out = giac.solve(task, SECONDS)
+    if isinstance(out, Candidate):  # a later Giac: its value must then be right
+        assert equivalent(Integral(f, x, Int(0), Int(1)), out.answer).status in OK
+    else:
+        assert out.reason == "error" and "own numeric check" in out.detail
+
+
+def test_maxima_questions_and_principal_values(maxima: ProcessEngine) -> None:
+    k = sym("k")
+    out = maxima.solve(Task("integral.indefinite", Pow(x, k), x), SECONDS)
+    assert isinstance(out, NoAnswer) and out.reason == "unsupported"  # "Is k equal to -1?"
+    task = indefinite("x^2")
+    assert verified_antiderivative(task, maxima.solve(task, SECONDS))  # the next one works
+    out = maxima.solve(definite(r"\frac{1}{x}", "-1", "1"), SECONDS)
+    assert isinstance(out, NoAnswer) and out.reason == "divergent"  # "Principal Value"
+    out = maxima.solve(definite(r"\frac{1}{x^2}", "-1", "1"), SECONDS)
+    assert isinstance(out, NoAnswer) and out.reason == "divergent"
+    out = maxima.solve(indefinite(r"\frac{1}{x}"), SECONDS)
+    assert isinstance(out, Candidate) and out.answer == p(r"\ln|x|")  # logabs: true
+
+
+def test_fricas_poles(fricas: ProcessEngine) -> None:
+    out = fricas.solve(definite(r"\frac{1}{x^2}", "-1", "1"), SECONDS)
+    assert isinstance(out, NoAnswer) and out.reason == "unevaluated"
+    out = fricas.solve(definite(r"\frac{1}{x}", "1", r"\infty"), SECONDS)
+    assert isinstance(out, Candidate) and out.answer == Const(ConstKind.INF)
+
+
+def portfolio(*names: str) -> Portfolio:
+    engines = [ENGINES[n]() for n in names if shutil.which(n) is not None]
+    if len(engines) < len(names):
+        pytest.skip("needs " + ", ".join(names))
+    return Portfolio([*engines, SympyEngine()], seconds=SECONDS)
+
+
+@pytest.mark.slow
+def test_spike_wrong_fricas_value_is_rejected() -> None:
+    pf = portfolio("fricas", "giac")
+    try:
+        task = definite(r"\frac{1}{\cos x+2}", "0", r"2\pi")
+        r = pf.run(task, complete=True)
+        assert "fricas" in [j.engine for j in r.rejected]  # π/√3 (with "noPole")
+        assert r.chosen is not None
+        reference = oracle.integrate_definite(task.expr, x, Int(0), p(r"2\pi"))
+        assert equivalent(r.chosen.answer, reference).status in OK
+    finally:
+        pf.close()
+
+
+@pytest.mark.slow
+def test_principal_values_are_not_answers() -> None:
+    pf = portfolio("giac", "maxima", "fricas")
+    try:
+        for task in (definite(r"\tan x", "0", r"\pi"), definite(r"\frac{1}{x}", "-1", "1")):
+            r = pf.run(task, complete=True)
+            assert r.chosen is None and r.divergent, r
+        r = pf.run(definite(r"\frac{1}{x}", "1", r"\infty"), complete=True)
+        assert r.divergent and r.chosen is not None and r.chosen.answer == INF
+    finally:
+        pf.close()
+
+
+@pytest.mark.slow
+def test_complete_mode_is_deterministic() -> None:
+    pf = portfolio("giac", "maxima", "fricas")
+    try:
+        tasks = [
+            indefinite(r"\frac{1}{x\sqrt{x^2-1}}"),
+            indefinite(r"\frac{1}{2+\sin x}"),
+            definite(r"\frac{\sin x}{x}", "0", r"\infty"),
+        ]
+        first = [pf.run(t, complete=True) for t in tasks]
+        second = [pf.run(t, complete=True) for t in tasks]
+        for a, b in zip(first, second, strict=True):
+            assert a.chosen is not None and b.chosen is not None
+            assert repr(a.chosen.answer) == repr(b.chosen.answer)
+            assert [v.engine for v in a.verified] == [v.engine for v in b.verified]
+        # every answer to ∫dx/(x√(x²−1)) shown is real and right for x < −1 too
+        assert first[0].chosen is not None
+        assert antiderivative(tasks[0].expr, first[0].chosen.answer, x).status in OK
+    finally:
+        pf.close()

@@ -1,0 +1,724 @@
+"""Readers and printers of the subprocess engines (docs/13 §3.2): our own
+grammar for Giac, Maxima and FriCAS output, the normalization tables, the
+IR → engine printers, and the adapters' interpretation of transcripts.
+
+No engine is run here. The transcripts are recorded engine output (Giac
+1.9.0, Maxima 5.46.0, FriCAS 1.3.10; the random marker nonce replaced by
+``N``), including every pitfall the adapters handle. Where a reading is
+checked by value, the reference is mpmath (an independent numeric oracle).
+"""
+
+from __future__ import annotations
+
+import mpmath
+import pytest
+
+from incal.ir.build import PI, E, I, sym
+from incal.ir.nodes import (
+    Add,
+    Apply,
+    Const,
+    ConstKind,
+    Dec,
+    Derivative,
+    Domain,
+    Expr,
+    Frac,
+    Int,
+    Mul,
+    Neg,
+    Pow,
+    Rat,
+    Root,
+    Sym,
+)
+from incal.oracle.engine import Candidate, NoAnswer, Task
+from incal.oracle.engines import FricasEngine, GiacEngine, MaximaEngine
+from incal.oracle.engines import fricas as fricas_mod
+from incal.oracle.engines import giac as giac_mod
+from incal.oracle.engines import maxima as maxima_mod
+from incal.oracle.engines.base import (
+    Outcome,
+    Printer,
+    PrintError,
+    ProcessEngine,
+    engine_names,
+    task_symbols,
+)
+from incal.oracle.engines.process import CHUNK, Markers, payload, tagged
+from incal.oracle.engines.syntax import (
+    MAX_DEPTH,
+    MAX_TEXT,
+    Binary,
+    Call,
+    Index,
+    ListNode,
+    Name,
+    Num,
+    Postfix,
+    Reader,
+    ReadError,
+    Str,
+    Unary,
+    parse,
+    tokenize,
+)
+from incal.parse import parse_latex
+from incal.verify.evaluate import mp_value
+
+x = sym("x")
+a = sym("a", Domain.POSITIVE)
+n = sym("n", Domain.INTEGER)
+z = sym("z", Domain.COMPLEX)
+N = Markers("N")
+
+
+def p(latex: str) -> Expr:
+    return parse_latex(latex).expr
+
+
+def reader(module: object, symbols: dict[str, Sym] | None = None) -> Reader:
+    dialect = module.DIALECT  # type: ignore[attr-defined]
+    return Reader(dialect, symbols if symbols is not None else {"incalr0": x})
+
+
+def value(e: Expr, at: float = 0.3) -> complex:
+    with mpmath.workdps(30):
+        v = mp_value(e, {x: mpmath.mpf(at)})
+    assert v is not None, e
+    return complex(v)
+
+
+def close(e: Expr, expected: complex, at: float = 0.3) -> bool:
+    got = value(e, at)
+    return abs(got - expected) <= 1e-12 * max(1.0, abs(expected))
+
+
+# -- tokenizer and parser -----------------------------------------------------------------------
+def test_tokens() -> None:
+    kinds = [(t.kind, t.text) for t in tokenize('x**2 >= "s" :: 1.5e-3 !! %pi')]
+    assert kinds == [
+        ("name", "x"),
+        ("op", "^"),
+        ("num", "2"),
+        ("op", ">="),
+        ("str", '"s"'),
+        ("op", "::"),
+        ("num", "1.5e-3"),
+        ("op", "!!"),
+        ("name", "%pi"),
+        ("end", ""),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("text", "tree"),
+    [
+        # Maxima's precedences: -x^2 = -(x^2), -x*y = (-x)*y, a^-b*c = (a^(-b))*c
+        ("-x^2", Unary("-", Binary("^", Name("x"), Num("2")))),
+        ("-x*y", Binary("*", Unary("-", Name("x")), Name("y"))),
+        ("a^-b*c", Binary("*", Binary("^", Name("a"), Unary("-", Name("b"))), Name("c"))),
+        ("2^3^2", Binary("^", Num("2"), Binary("^", Num("3"), Num("2")))),
+        ("a-b-c", Binary("-", Binary("-", Name("a"), Name("b")), Name("c"))),
+        ("a/b/c", Binary("/", Binary("/", Name("a"), Name("b")), Name("c"))),
+        ("n!^2", Binary("^", Postfix("!", Name("n")), Num("2"))),
+        ("li[2](x)", Call("li", (Name("x"),), (Num("2"),))),
+        ("a[1]", Index("a", (Num("1"),))),
+        ("'integrate(x,x)", Unary("'", Call("integrate", (Name("x"), Name("x"))))),
+        ("f()", Call("f", ())),
+        ("[1, x]", ListNode((Num("1"), Name("x")))),
+        ("[]", ListNode(())),
+        ('"failed"', Str("failed")),
+        ("x::Symbol", Binary("::", Name("x"), Name("Symbol"))),
+        ("x = 1", Binary("=", Name("x"), Num("1"))),
+        ("+x", Unary("+", Name("x"))),
+    ],
+)
+def test_parse(text: str, tree: object) -> None:
+    assert parse(text) == tree
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["", "   ", "x +", "(x", "f(x,", "x y", "x $ y", "x)", "*x", "[1, 2"],
+)
+def test_parse_errors_are_unreadable(text: str) -> None:
+    with pytest.raises(ReadError) as err:
+        parse(text)
+    assert err.value.reason == "unreadable"
+
+
+def test_parse_limits() -> None:
+    with pytest.raises(ReadError, match="too long"):
+        parse("x+" * (MAX_TEXT // 2) + "x")
+    with pytest.raises(ReadError, match="nested too deeply"):
+        parse("(" * (MAX_DEPTH + 5) + "x" + ")" * (MAX_DEPTH + 5))
+
+
+# -- reading: what every dialect shares ---------------------------------------------------------
+def test_sums_and_products_are_flat() -> None:
+    r = reader(maxima_mod)
+    assert r.read("1+incalr0-2+3") == Add((Int(1), x, Neg(Int(2)), Int(3)))
+    assert r.read("2*incalr0*3") == Mul((Int(2), x, Int(3)))
+    # FriCAS writes a minus sign as a leading (-1)*
+    assert r.read("(-1)*incalr0") == Neg(x)
+    assert r.read("(-1)*2*incalr0") == Neg(Mul((Int(2), x)))
+    assert r.read("-incalr0") == Neg(x)
+    assert r.read("+incalr0") == x
+    assert r.read("incalr0/2") == Frac(x, Int(2))
+
+
+def test_rational_exponents() -> None:
+    giac, maxima = reader(giac_mod), reader(maxima_mod)
+    assert giac.read("incalr0^(1/2)") == Root(x, Int(2))
+    assert giac.read("incalr0^(3/2)") == Pow(Root(x, Int(2)), Int(3))
+    assert giac.read("incalr0^(-1/2)") == Pow(Root(x, Int(2)), Neg(Int(1)))
+    assert giac.read("incalr0^((-1)/2)") == Pow(Root(x, Int(2)), Neg(Int(1)))
+    # Giac's x^(1/3) is the principal root; Maxima's (domain: real) the real one
+    assert giac.read("incalr0^(1/3)") == Pow(x, Frac(Int(1), Int(3)))
+    assert maxima.read("incalr0^(1/3)") == Root(x, Int(3))
+    assert maxima.read("incalr0^(4/3)") == Pow(Root(x, Int(3)), Int(4))
+    # not a small ratio: an ordinary power
+    assert maxima.read("incalr0^(1/incalr0)") == Pow(x, Frac(Int(1), x))
+    assert maxima.read("incalr0^(0/3)") == Pow(x, Frac(Int(0), Int(3)))
+
+
+@pytest.mark.parametrize(
+    ("module", "text", "reason", "detail"),
+    [
+        (giac_mod, "3.14159", "unsupported", "inexact number"),
+        (giac_mod, "foo(incalr0)", "unsupported", "unknown giac function foo"),
+        (giac_mod, "y+1", "unsupported", "unknown name 'y'"),
+        (giac_mod, "integrate(incalr0^incalr0,incalr0)", "unevaluated", "integrate"),
+        (giac_mod, "euler_gamma", "unsupported", "Euler"),
+        (giac_mod, "when(incalr0>0,1,0)", "unsupported", "piecewise"),
+        (giac_mod, "[1,2]", "unsupported", "list"),
+        (giac_mod, "incalr0=1", "unsupported", "relation"),
+        (maxima_mod, "'integrate(incalr0^incalr0,incalr0)", "unevaluated", "noun form"),
+        (maxima_mod, "-gamma_incomplete(0,-incalr0)", "unsupported", "incomplete gamma"),
+        (maxima_mod, "%gamma", "unsupported", "Euler"),
+        (maxima_mod, "incalr0!", "unsupported", "factorial"),
+        (maxima_mod, "psi[0](incalr0)", "unsupported", "psi"),
+        (maxima_mod, "foo[2](incalr0)", "unsupported", "foo[…]"),
+        (maxima_mod, "a[1]", "unsupported", "subscripted"),
+        (maxima_mod, "sin(incalr0,incalr0)", "unsupported", "2 argument"),
+        (maxima_mod, '"x"', "unevaluated", "answered"),
+        (fricas_mod, "integral(incalr0^incalr0,incalr0::Symbol)", "unevaluated", "integral"),
+        (fricas_mod, "incalr0::Symbol", "unevaluated", "typed"),
+        (fricas_mod, "rootOf(incalr0^5+incalr0+1)", "unsupported", "rootOf"),
+        (fricas_mod, "nthRoot(incalr0,incalr0)", "unsupported", "index"),
+        (fricas_mod, "nthRoot(incalr0)", "unsupported", "argument"),
+        (fricas_mod, "pi(1)", "unsupported", "argument"),
+    ],
+)
+def test_unreadable_answers_say_why(module: object, text: str, reason: str, detail: str) -> None:
+    with pytest.raises(ReadError) as err:
+        reader(module).read(text)
+    assert err.value.reason == reason
+    assert detail in err.value.detail
+
+
+# -- normalization tables, checked by value (mpmath is the reference) -------------------------
+T = 0.3
+
+
+@pytest.mark.parametrize(
+    ("module", "text", "expected"),
+    [
+        # Giac
+        (giac_mod, "ln(abs(incalr0))", complex(mpmath.log(T))),
+        (giac_mod, "log(incalr0)", complex(mpmath.log(T))),
+        (giac_mod, "log10(incalr0)", complex(mpmath.log10(T))),
+        (giac_mod, "exp(1)+e+pi", complex(2 * mpmath.e + mpmath.pi)),
+        (giac_mod, "i*i", -1),
+        (giac_mod, "3*incalr0*surd(incalr0,3)/4", complex(3 * T * mpmath.cbrt(T) / 4)),
+        (giac_mod, "surd(-incalr0,3)", complex(-mpmath.cbrt(T))),
+        (giac_mod, "sign(incalr0-1)", -1),
+        (giac_mod, "Li(incalr0+2)", complex(mpmath.li(T + 2))),
+        (giac_mod, "Ei(incalr0)", complex(mpmath.ei(T))),
+        (giac_mod, "Si(incalr0)+Ci(incalr0)", complex(mpmath.si(T) + mpmath.ci(T))),
+        (giac_mod, "Gamma(incalr0)", complex(mpmath.gamma(T))),
+        (giac_mod, "atan(incalr0)+asinh(incalr0)", complex(mpmath.atan(T) + mpmath.asinh(T))),
+        (giac_mod, "acoth(incalr0+2)", complex(mpmath.acoth(T + 2))),
+        (giac_mod, "asech(incalr0)", complex(mpmath.asech(T))),
+        (giac_mod, "acsch(incalr0)", complex(mpmath.acsch(T))),
+        (giac_mod, "acot(incalr0)+asec(incalr0+2)", complex(mpmath.acot(T) + mpmath.asec(T + 2))),
+        (giac_mod, "erf(incalr0)+erfc(incalr0)", 1),
+        # Maxima
+        (maxima_mod, "log(abs(incalr0))", complex(mpmath.log(T))),
+        (maxima_mod, "%e^incalr0+%pi", complex(mpmath.exp(T) + mpmath.pi)),
+        (maxima_mod, "%i^2", -1),
+        (maxima_mod, "%phi", complex(mpmath.phi)),
+        (maxima_mod, "(-8)^(1/3)", -2),  # domain: real
+        (maxima_mod, "signum(incalr0)", 1),
+        (maxima_mod, "li[2](incalr0)", complex(mpmath.polylog(2, T))),
+        (maxima_mod, "li[3](incalr0)", complex(mpmath.polylog(3, T))),
+        (
+            maxima_mod,
+            "log(1-incalr0)*log(incalr0)+li[2](1-incalr0)",
+            complex(mpmath.log(1 - T) * mpmath.log(T) + mpmath.polylog(2, 1 - T)),
+        ),
+        (maxima_mod, "erfi(incalr0)", complex(mpmath.erfi(T))),
+        (maxima_mod, "expintegral_ei(incalr0)", complex(mpmath.ei(T))),
+        (maxima_mod, "expintegral_li(incalr0+2)", complex(mpmath.li(T + 2))),
+        (
+            maxima_mod,
+            "expintegral_si(incalr0)+expintegral_ci(incalr0)",
+            complex(mpmath.si(T) + mpmath.ci(T)),
+        ),
+        (
+            maxima_mod,
+            "expintegral_shi(incalr0)+expintegral_chi(incalr0)",
+            complex(mpmath.shi(T) + mpmath.chi(T)),
+        ),
+        (maxima_mod, "gamma(incalr0)", complex(mpmath.gamma(T))),
+        (maxima_mod, "fresnel_s(incalr0)", complex(mpmath.fresnels(T))),
+        (maxima_mod, "fresnel_c(incalr0)", complex(mpmath.fresnelc(T))),
+        # FriCAS
+        (fricas_mod, "log(incalr0)", complex(mpmath.log(T))),
+        (fricas_mod, "pi()/(3^(1/2))", complex(mpmath.pi / mpmath.sqrt(3))),
+        (
+            fricas_mod,
+            "(erf(incalr0)*pi()^(1/2))/2",
+            complex(mpmath.erf(T) * mpmath.sqrt(mpmath.pi) / 2),
+        ),
+        (fricas_mod, "exp(1)+(-1)", complex(mpmath.e - 1)),
+        (fricas_mod, "%e^incalr0", complex(mpmath.exp(T))),
+        (fricas_mod, "complex(1,2)", 1 + 2j),
+        (fricas_mod, "complex(0,2)", 2j),
+        (fricas_mod, "complex(0,1)", 1j),
+        (fricas_mod, "complex(3,0)", 3),
+        (fricas_mod, "%i*%pi", complex(0, mpmath.pi)),
+        (fricas_mod, "nthRoot(incalr0,3)", complex(mpmath.cbrt(T))),
+        (fricas_mod, "(-8)^(1/3)", -2),  # FriCAS's algebraic roots: the real branch
+        # FriCAS's dilog(z) is Li2(1 - z)
+        (fricas_mod, "(-1)*dilog((-1)*incalr0+1)", complex(-mpmath.polylog(2, T))),
+        (fricas_mod, "polylog(3,incalr0)", complex(mpmath.polylog(3, T))),
+        (
+            fricas_mod,
+            "fresnelS(incalr0)+fresnelC(incalr0)",
+            complex(mpmath.fresnels(T) + mpmath.fresnelc(T)),
+        ),
+        (fricas_mod, "Shi(incalr0)+Chi(incalr0)", complex(mpmath.shi(T) + mpmath.chi(T))),
+        (fricas_mod, "li(incalr0+2)+Ei(incalr0)", complex(mpmath.li(T + 2) + mpmath.ei(T))),
+        (fricas_mod, "Gamma(incalr0)+erfi(incalr0)", complex(mpmath.gamma(T) + mpmath.erfi(T))),
+    ],
+)
+def test_normalization_tables_by_value(module: object, text: str, expected: complex) -> None:
+    e = reader(module).read(text)
+    assert close(e, expected, T), (text, e, value(e, T))
+
+
+def test_symbols_are_read_back_by_engine_name() -> None:
+    task = Task("integral.indefinite", p(r"a x + n"), x)
+    names = engine_names(task)
+    r = Reader(maxima_mod.DIALECT, {v: k for k, v in names.items()})
+    text = "+".join(names[s] for s in sorted(names, key=lambda s: s.name))
+    assert r.read(text) == Add(tuple(sorted(names, key=lambda s: s.name)))
+
+
+# -- symbol names ---------------------------------------------------------------------------------
+def test_engine_names_encode_domain_and_position() -> None:
+    task = Task("integral.definite", Mul((a, x, n, z)), x, Int(0), a)
+    assert task_symbols(task) == (a, n, x, z)
+    assert engine_names(task) == {a: "incalp0", n: "incali1", x: "incalr2", z: "incalc3"}
+    m = sym("m", Domain.NATURAL)
+    assert engine_names(Task("integral.indefinite", m, x)) == {m: "incaln0", x: "incalr1"}
+
+
+# -- printers -------------------------------------------------------------------------------------
+PRINTERS: list[tuple[type[Printer], object]] = [
+    (giac_mod.GiacPrinter, giac_mod),
+    (maxima_mod.MaximaPrinter, maxima_mod),
+    (fricas_mod.FricasPrinter, fricas_mod),
+]
+
+ROUND_TRIP = [
+    r"\frac{1}{x^4+1}",
+    r"x^2 e^x \sin x",
+    r"\frac{\arctan x}{x^2}",
+    r"\sqrt{1-x^2}",
+    r"\sqrt[3]{x^2+1}",
+    r"\ln|x| + \log_2 x",
+    r"\frac{e^x}{1+e^{2x}}",
+    r"\arcsin x + \arccos x + \operatorname{arsinh}(x)",
+    r"\sinh x \cosh x \tanh x",
+    r"\sec x + \csc x + \cot x",
+    r"-x^{-2} + 2.5 x",
+    r"\frac{3}{4} x - \pi",
+    r"\operatorname{erf}(x)",
+    r"\Gamma(x+1)",
+]
+
+
+@pytest.mark.parametrize(("printer", "module"), PRINTERS)
+@pytest.mark.parametrize("latex", ROUND_TRIP)
+def test_printers_round_trip_through_readers(
+    printer: type[Printer], module: object, latex: str
+) -> None:
+    e = p(latex)
+    task = Task("integral.indefinite", e, x)
+    names = engine_names(task)
+    text = printer(names).print(e)
+    back = Reader(module.DIALECT, {v: k for k, v in names.items()}).read(text)  # type: ignore[attr-defined]
+    for t in (0.3, 1.7):
+        assert close(back, value(e, t), t), (text, back)
+
+
+@pytest.mark.parametrize(
+    ("e", "giac", "maxima", "fricas"),
+    [
+        (Int(-3), "(-3)", "(-3)", "(-3)"),
+        (Rat(-3, 4), "(-3/4)", "(-3/4)", "(-3/4)"),
+        (Dec("2.50"), "(5/2)", "(5/2)", "(5/2)"),
+        (E, "exp(1)", "%e", "%e"),
+        (Pow(E, x), "exp(incalr0)", "exp(incalr0)", "exp(incalr0)"),
+        (I, "i", "%i", "%i"),
+        (Const(ConstKind.INF), "+infinity", "inf", "%plusInfinity"),
+        (Neg(Const(ConstKind.INF)), "-infinity", "minf", "%minusInfinity"),
+        (Neg(Const(ConstKind.NEG_INF)), "+infinity", "inf", "%plusInfinity"),
+        (Root(x, Int(3)), "surd(incalr0,3)", "(incalr0^(1/3))", "(incalr0^(1/3))"),
+        (Root(x, Int(4)), "(incalr0^(1/4))", "(incalr0^(1/4))", "(incalr0^(1/4))"),
+        (
+            Apply("log", (Int(2), x)),
+            "(ln(incalr0)/ln(2))",
+            "(log(incalr0)/log(2))",
+            "(log(incalr0)/log(2))",
+        ),
+        (Apply("li", (x,)), "Li(incalr0)", "expintegral_li(incalr0)", "li(incalr0)"),
+        (Apply("erfc", (x,)), "erfc(incalr0)", "erfc(incalr0)", "(1-erf(incalr0))"),
+    ],
+)
+def test_printed_forms(e: Expr, giac: str, maxima: str, fricas: str) -> None:
+    names = {x: "incalr0"}
+    assert giac_mod.GiacPrinter(names).print(e) == giac
+    assert maxima_mod.MaximaPrinter(names).print(e) == maxima
+    assert fricas_mod.FricasPrinter(names).print(e) == fricas
+
+
+def test_polylog_printing() -> None:
+    names = {x: "incalr0"}
+    li2 = Apply("polylog", (Int(2), x))
+    assert maxima_mod.MaximaPrinter(names).print(li2) == "li[2](incalr0)"
+    assert fricas_mod.FricasPrinter(names).print(li2) == "dilog((1-incalr0))"
+    assert fricas_mod.FricasPrinter(names).print(Apply("polylog", (Int(3), x))) == (
+        "polylog(3,incalr0)"
+    )
+    with pytest.raises(PrintError):
+        giac_mod.GiacPrinter(names).print(li2)
+    with pytest.raises(PrintError):
+        maxima_mod.MaximaPrinter(names).print(Apply("polylog", (Frac(Int(1), Int(2)), x)))
+
+
+@pytest.mark.parametrize(
+    ("printer", "e"),
+    [
+        (giac_mod.GiacPrinter, Apply("erfi", (x,))),
+        (giac_mod.GiacPrinter, Apply("FresnelS", (x,))),
+        (giac_mod.GiacPrinter, Root(x, sym("k"))),
+        (maxima_mod.MaximaPrinter, Root(x, sym("k"))),
+        (fricas_mod.FricasPrinter, Root(x, sym("k"))),
+        (fricas_mod.FricasPrinter, Apply("f", (x,))),
+        (maxima_mod.MaximaPrinter, Derivative(x, x)),
+        (maxima_mod.MaximaPrinter, sym("y")),
+        (maxima_mod.MaximaPrinter, Const(ConstKind.UNDEFINED)),
+    ],
+)
+def test_what_an_engine_cannot_take_is_a_print_error(printer: type[Printer], e: Expr) -> None:
+    with pytest.raises(PrintError):
+        printer({x: "incalr0"}).print(e)
+
+
+@pytest.mark.parametrize("engine", [GiacEngine, MaximaEngine, FricasEngine])
+def test_unprintable_problem_is_unsupported_without_a_process(engine: type[ProcessEngine]) -> None:
+    e = engine(argv=("incal-no-such-engine",))
+    task = Task("integral.indefinite", Apply("f", (x,)), x)
+    out = e.solve(task, 1.0)
+    assert isinstance(out, NoAnswer) and out.reason == "unsupported"
+    out = e.solve(Task("integral.indefinite", x, x), 1.0)
+    assert isinstance(out, NoAnswer) and out.reason == "unavailable"
+    assert e.version() is None
+    e.close()
+
+
+# -- request scripts ------------------------------------------------------------------------------
+def script(engine: ProcessEngine, task: Task) -> str:
+    return engine.request(task, engine_names(task))(N)
+
+
+def test_giac_request_declares_and_catches() -> None:
+    task = Task("integral.definite", Mul((a, x)), x, Int(0), Neg(Const(ConstKind.INF)))
+    text = script(GiacEngine(), task)
+    assert "assume(incalp0>0):;" in text
+    assert "integrate((incalp0*incalr1),incalr1,0,-infinity)" in text
+    assert "try {" in text and 'incalsN:="!error"' in text
+    assert "<<incal:N:" not in text  # markers are assembled by the engine
+    task = Task("integral.indefinite", Mul((n, x)), x)
+    assert "assume(incali0,integer):;" in script(GiacEngine(), task)
+
+
+def test_maxima_request_declares_and_sets_logabs() -> None:
+    m = sym("m", Domain.NATURAL)
+    task = Task("integral.indefinite", Mul((a, m, n, x, z)), x)
+    text = script(MaximaEngine(), task)
+    assert "forget(facts())$" in text
+    assert "declare(incalp0,real)$" in text and "assume(incalp0>0)$" in text
+    assert "declare(incaln1,integer)$" in text and "assume(incaln1>0)$" in text
+    assert "declare(incali2,integer)$" in text
+    assert "declare(incalr3,real)$" in text
+    assert "incalc4" not in text.split("logabs")[0]  # complex symbols: no declaration
+    assert "logabs:true$" in text
+    task = Task("integral.definite", x, x, Int(0), Int(1))
+    assert "logabs:false$" in script(MaximaEngine(), task)
+    assert "integrate(incalr0,incalr0,0,1)" in script(MaximaEngine(), task)
+
+
+def test_fricas_request_retries_potential_poles() -> None:
+    task = Task("integral.definite", p(r"\frac{1}{\cos x+2}"), x, Int(0), p(r"2\pi"))
+    text = script(FricasEngine(), task)
+    assert "integrate((1/(cos(incalr0)+2)), incalr0 = 0..(2*%pi))" in text
+    assert '"noPole"' in text
+    text = script(FricasEngine(), Task("integral.indefinite", x, x))
+    assert "unparse(incalRN::InputForm)" in text
+
+
+def test_init_scripts_frame_with_split_markers() -> None:
+    for engine in (GiacEngine(), MaximaEngine(), FricasEngine()):
+        text = engine.init_script(N)
+        assert "<<incal:N:begin>>" not in text and "<<incal:N:end>>" not in text
+        assert "N:begin>>" in text and "N:end>>" in text
+    assert MaximaEngine().init_script(N).startswith(":lisp (defun retrieve")
+
+
+def test_versions_from_startup_transcripts() -> None:
+    giac = "\n<<incal:N:version:giac 1.9.0, (c) B. Parisse and R. De Graeve, Institut Fourier:N>>\n"
+    assert GiacEngine().read_version(giac, N) == "giac 1.9.0"
+    assert GiacEngine().read_version("", N) is None
+    assert MaximaEngine().read_version("<<incal:N:version:5.46.0:N>>", N) == "maxima 5.46.0"
+    assert MaximaEngine().read_version("", N) is None
+    fricas = "FriCAS 1.3.10 compiled at Mon Apr  1 11:26:17 UTC 2024"
+    assert FricasEngine().read_version(fricas, N) == "fricas 1.3.10"
+    assert FricasEngine().read_version("", N) is None
+
+
+# -- framing ---------------------------------------------------------------------------------------
+def test_markers() -> None:
+    a_, b_ = Markers.fresh(), Markers.fresh()
+    assert a_ != b_ and len(a_.nonce) == 16
+    assert N.begin == N.head + N.tail("begin") == "<<incal:N:begin>>"
+    assert N.end == "<<incal:N:end>>"
+    assert N.line("a0", "x+1") == "<<incal:N:a0:x+1:N>>"
+
+
+def test_tagged_and_payload_reassembly() -> None:
+    text = "\n".join(
+        [
+            "echo <<incal:N:a0:not a line of ours",  # incomplete: ignored
+            N.line("version", "1.0"),
+            "   " + N.line("alen", "5") + "  ",
+            N.line("a0", "x+1+y"),
+            Markers("OTHER").line("b0", "stale"),
+        ]
+    )
+    assert tagged(N, text) == {"version": "1.0", "alen": "5", "a0": "x+1+y"}
+    assert payload(N, text, "a") == "x+1+y"
+    assert payload(N, text, "b") is None
+
+
+def test_payload_in_chunks() -> None:
+    answer = "".join(chr(ord("a") + k % 26) for k in range(2 * CHUNK + 7))
+    lines = [N.line("alen", str(len(answer)))]
+    lines += [N.line(f"a{k}", answer[k : k + CHUNK]) for k in range(0, len(answer), CHUNK)]
+    assert payload(N, "\n".join(lines), "a") == answer
+    assert payload(N, "\n".join(lines[:-1]), "a") is None  # a chunk is missing
+    wrong = [N.line("alen", str(len(answer) + 1)), *lines[1:]]
+    assert payload(N, "\n".join(wrong), "a") is None  # the length does not match
+    assert payload(N, N.line("alen", "x"), "a") is None
+
+
+# -- interpreting recorded transcripts -------------------------------------------------------------
+def interpret(engine: ProcessEngine, task: Task, transcript: str) -> Outcome:
+    names = engine_names(task)
+    r = Reader(engine.dialect(), {v: k for k, v in names.items()})
+    return engine.interpret(task, N, transcript, r)
+
+
+def indefinite(latex: str) -> Task:
+    return Task("integral.indefinite", p(latex), x)
+
+
+def definite(latex: str, lo: str, hi: str) -> Task:
+    return Task("integral.definite", p(latex), x, p(lo), p(hi))
+
+
+def giac_transcript(answer: str, message: str = "") -> str:
+    """The shape of a Giac transcript: echoed input after prompts, then
+    the tagged payload."""
+    lines = ["", '"Done"', "// Time 0", '6>> \r<5a068:="!error"; print(incaleN); }:;']
+    if message:
+        lines.append(message)
+    lines += ['"Done"', "// Time 0.01", '7>> \r<":N>>","a",incalsN):;']
+    lines += [N.line("alen", str(len(answer))), N.line("a0", answer)]
+    lines += ['"Done"', "// Time 0", '8>> print("<<incal:"+"N:end>>"):;', ""]
+    return "\n".join(lines)
+
+
+def test_giac_recorded_transcripts() -> None:
+    g = GiacEngine()
+    out = interpret(g, indefinite(r"\frac{1}{x}"), giac_transcript("ln(abs(incalr0))"))
+    assert out.answer == Apply("ln", (Apply("abs", (x,)),))
+    out = interpret(g, definite(r"\frac{1}{x^2}", "-1", "1"), giac_transcript("+infinity"))
+    assert out.answer == Const(ConstKind.INF)
+    out = interpret(g, definite(r"-\frac{1}{x^2}", "-1", "1"), giac_transcript("-infinity"))
+    assert out.answer == Const(ConstKind.NEG_INF)
+    out = interpret(g, definite(r"\frac{1}{x}", "-1", "1"), giac_transcript("infinity"))
+    assert out.answer is None and out.reason == "divergent"
+    # the spike's pitfall: an [exact, numeric] pair after a failed self-check
+    pair = giac_transcript(
+        "[pi/16+pi/16,3.14158679947]",
+        "Error while checking exact value with approximate value, returning both!",
+    )
+    out = interpret(g, definite(r"\frac{1}{\sqrt{x(1-x)}}", "0", "1"), pair)
+    assert out.answer is None and out.reason == "error"
+    assert "own numeric check" in out.detail
+    # a warning is not an answer and does not stop one
+    warned = giac_transcript(
+        "+infinity",
+        "No checks were made for singular points of antiderivative ln(incalr0) "
+        "for definite integration in [1,+infinity]",
+    )
+    assert interpret(g, definite(r"\frac{1}{x}", "1", r"\infty"), warned).answer == Const(
+        ConstKind.INF
+    )
+    out = interpret(
+        g,
+        indefinite("x^x"),
+        giac_transcript("integrate(exp(ln(incalr0)*incalr0+ln(incalr0))/incalr0,incalr0)"),
+    )
+    assert out.answer is None and out.reason == "unevaluated"
+    out = interpret(g, indefinite(r"\sqrt[3]{x}"), giac_transcript("3*incalr0*surd(incalr0,3)/4"))
+    assert out.answer == Frac(Mul((Int(3), x, Root(x, Int(3)))), Int(4))
+    errored = giac_transcript("!error", "Bad Argument Type")
+    out = interpret(g, indefinite("x"), errored)
+    assert out.answer is None and out.reason == "error" and "Bad Argument Type" in out.detail
+    out = interpret(g, indefinite("x"), '8>> print("<<incal:"+"N:end>>"):;')
+    assert out.answer is None and out.reason == "error"
+    out = interpret(g, indefinite("x"), giac_transcript("euler_gamma*incalr0"))
+    assert out.answer is None and out.reason == "unsupported"
+
+
+def maxima_transcript(name: str, text: str, message: str = "") -> str:
+    lines = [" "]
+    if message:
+        lines.append(message)
+    lines += [N.line(f"{name}len", str(len(text))) + " ", N.line(f"{name}0", text) + " ", ""]
+    return "\n".join(lines)
+
+
+def test_maxima_recorded_transcripts() -> None:
+    m = MaximaEngine()
+    out = interpret(m, indefinite(r"\frac{1}{x}"), maxima_transcript("a", "log(abs(incalr0))"))
+    assert out.answer == Apply("ln", (Apply("abs", (x,)),))
+    divergent = maxima_transcript(
+        "e", '["defint: integral is divergent."]', "defint: integral is divergent."
+    )
+    out = interpret(m, definite(r"\frac{1}{x^2}", "-1", "1"), divergent)
+    assert out.answer is None and out.reason == "divergent" and out.recycle
+    # the Cauchy principal value of a divergent integral is not its value
+    pv = maxima_transcript("a", "0", "Principal Value")
+    out = interpret(m, definite(r"\frac{1}{x}", "-1", "1"), pv)
+    assert out.answer is None and out.reason == "divergent"
+    question = maxima_transcript(
+        "e", '["incal: Maxima asks a question"]', "incal: Maxima asks a question"
+    )
+    out = interpret(m, Task("integral.indefinite", Pow(x, sym("k")), x), question)
+    assert out.answer is None and out.reason == "unsupported" and out.recycle
+    other = maxima_transcript("e", '["expt: undefined: 0 to a negative exponent."]')
+    out = interpret(m, indefinite("x"), other)
+    assert out.answer is None and out.reason == "error" and out.recycle
+    noun = maxima_transcript("a", "'integrate(incalr0^incalr0,incalr0)")
+    out = interpret(m, indefinite("x^x"), noun)
+    assert out.answer is None and out.reason == "unevaluated"
+    gamma = maxima_transcript("a", "-gamma_incomplete(0,-incalr0)")
+    out = interpret(m, indefinite(r"\frac{e^x}{x}"), gamma)
+    assert out.answer is None and out.reason == "unsupported"
+    for text, kind in (("inf", ConstKind.INF), ("minf", ConstKind.NEG_INF)):
+        out = interpret(m, definite("e^x", "0", r"\infty"), maxima_transcript("a", text))
+        assert out.answer == Const(kind)
+    out = interpret(m, definite("x", "0", "1"), maxima_transcript("a", "infinity"))
+    assert out.answer is None and out.reason == "divergent"
+    out = interpret(m, definite("x", "0", "1"), maxima_transcript("a", "und"))
+    assert out.answer is None and out.reason == "unevaluated"
+    out = interpret(m, indefinite(r"\sqrt[3]{x}"), maxima_transcript("a", "(3*incalr0^(4/3))/4"))
+    assert out.answer == Frac(Mul((Int(3), Pow(Root(x, Int(3)), Int(4)))), Int(4))
+    out = interpret(m, indefinite("x"), " \n")
+    assert out.answer is None and out.reason == "error"
+
+
+def fricas_transcript(name: str, text: str, before: str = "") -> str:
+    lines = ["", "(7) -> ", "(8) -> "]
+    if before:
+        lines.append(before)
+    lines += [
+        "(10) ->    " + N.line(f"{name}len", str(len(text))),
+        "   " + N.line(f"{name}0", text),
+        "(11) ->    ",
+    ]
+    return "\n".join(lines)
+
+
+POLE_ERROR = (
+    "   >> Error detected within library code:\n   integrate: pole in path of integration\n\n"
+    "(8) ->  \n   case is only used for Unions and the object on the left-hand side "
+    "does not belong to a union."
+)
+
+
+def test_fricas_recorded_transcripts() -> None:
+    f = FricasEngine()
+    out = interpret(f, indefinite(r"\frac{1}{x}"), fricas_transcript("a", "log(incalr0)"))
+    assert out.answer == Apply("ln", (x,))
+    # the spike's pitfall: "noPole" gives a wrong value; it is read (and the
+    # portfolio's verifier rejects it)
+    cos2 = definite(r"\frac{1}{\cos x+2}", "0", r"2\pi")
+    out = interpret(f, cos2, fricas_transcript("s", "nopole:value:pi()/(3^(1/2))"))
+    assert out.answer == Frac(PI, Root(Int(3), Int(2)))
+    out = interpret(f, cos2, fricas_transcript("s", "nopole:failed"))
+    assert out.answer is None and out.reason == "unevaluated"
+    out = interpret(f, cos2, fricas_transcript("s", "pole"))
+    assert out.answer is None and out.reason == "unevaluated" and "pole" in out.detail
+    pole = fricas_transcript("s", "error", POLE_ERROR)
+    out = interpret(f, definite(r"\frac{1}{x^2}", "-1", "1"), pole)
+    assert out.answer is None and out.reason == "unevaluated"
+    assert out.detail == "fricas: pole in path of integration"
+    out = interpret(f, cos2, fricas_transcript("s", "error", "   >> System error: boom"))
+    assert out.answer is None and out.reason == "error" and "boom" in out.detail
+    out = interpret(f, cos2, fricas_transcript("s", "value:plusInfinity()"))
+    assert out.answer == Const(ConstKind.INF)
+    out = interpret(f, cos2, fricas_transcript("s", "value:minusInfinity()"))
+    assert out.answer == Const(ConstKind.NEG_INF)
+    out = interpret(f, cos2, fricas_transcript("s", "failed"))
+    assert out.answer is None and out.reason == "unevaluated"
+    out = interpret(f, cos2, fricas_transcript("s", "list"))
+    assert out.answer is None and out.reason == "unsupported"
+    out = interpret(f, cos2, fricas_transcript("s", "value:rootOf(incalr0^5+1)"))
+    assert out.answer is None and out.reason == "unsupported"
+    noeval = fricas_transcript("a", "integral(incalr0^incalr0,incalr0::Symbol)")
+    out = interpret(f, indefinite("x^x"), noeval)
+    assert out.answer is None and out.reason == "unevaluated"
+    dilog = fricas_transcript("a", "(-1)*dilog((-1)*incalr0+1)")
+    out = interpret(f, indefinite(r"\frac{\ln(1-x)}{x}"), dilog)
+    assert out.answer is not None and close(out.answer, complex(-mpmath.polylog(2, 0.3)))
+    cases = fricas_transcript("a", "[incalr0, incalr0^2]")
+    out = interpret(f, indefinite("x"), cases)
+    assert out.answer is None and out.reason == "unsupported"
+    out = interpret(f, indefinite("x"), fricas_transcript("a", "!error", "   >> Error: boom"))
+    assert out.answer is None and out.reason == "error"
+    for task in (indefinite("x"), cos2):
+        out = interpret(f, task, "(9) -> ")
+        assert out.answer is None and out.reason == "error"
+
+
+def test_candidates_carry_the_engine_and_raw_text() -> None:
+    c = Candidate("giac", x, raw="incalr0")
+    assert c.engine == "giac" and c.raw == "incalr0"

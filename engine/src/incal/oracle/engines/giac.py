@@ -1,0 +1,251 @@
+"""Giac (GPL-3+, the ``giac`` command of Xcas) as an answer engine.
+
+**Output format.** ``string(r)``: Giac's linear input syntax, which our
+grammar (:mod:`.syntax`) reads. It is emitted in tagged chunks by a helper
+defined at start-up (``incalemit``), so no line can be split or confused
+with Giac's echo of the input (Giac echoes every line it reads, after a
+``n>>`` prompt). Errors are caught with ``try … catch`` and reported as a
+status, so a failed integration never leaves a stale value behind.
+
+**Normalization table** (:data:`DIALECT`): ``pi``, ``e``, ``i``; ``ln`` and
+``log`` are the natural log, ``log10`` the base-10 log; ``exp(1)`` is e;
+``sqrt``/``surd(a, n)`` are roots (``surd`` is the real root, ``a^(1/3)``
+the principal one, as in Giac); ``Li`` is the logarithmic integral;
+``sign(u) = u/|u|``; ``acoth``/``asech``/``acsch`` through reciprocals;
+``+infinity``/``-infinity`` (a whole definite answer) are ±∞, ``infinity``
+(unsigned) and ``undef`` are no value; ``integrate``/``int``/``limit``/
+``sum`` mean unevaluated; ``when``/``piecewise``/``Heaviside``,
+``euler_gamma``, ``Psi``, ``Zeta``, ``rootof``, … have no IR form.
+
+**Pitfalls handled.** For some definite integrals Giac prints "Error while
+checking exact value with approximate value, returning both!" and answers
+``[exact, numeric]``: its exact value failed its own numeric check (the
+spike's ``∫_0^1 dx/√(x(1−x))`` gave ``[π/16+π/16, 3.14158…]``). That is a
+:class:`~incal.oracle.engine.NoAnswer` (``error``), never an answer.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable, Mapping
+
+from incal.ir.build import PI, E, I
+from incal.ir.nodes import Apply, Const, ConstKind, Domain, Int, Root, Sym
+from incal.oracle.engine import Task
+from incal.oracle.engines.base import Outcome, Printer, PrintError, ProcessEngine, odd_index
+from incal.oracle.engines.process import CHUNK, Markers, payload, tagged
+from incal.oracle.engines.syntax import (
+    COMMON_CALLS,
+    Dialect,
+    Reader,
+    ReadError,
+    root_handler,
+    sign_handler,
+    unary,
+    via,
+)
+
+
+class GiacPrinter(Printer):
+    """IR → Giac input."""
+
+    constants: Mapping[ConstKind, str] = {
+        ConstKind.E: "exp(1)",
+        ConstKind.PI: "pi",
+        ConstKind.I: "i",
+        ConstKind.INF: "+infinity",
+        ConstKind.NEG_INF: "-infinity",
+    }
+    functions: Mapping[str, str] = {
+        **{f: f for f in ("sin", "cos", "tan", "cot", "sec", "csc")},
+        **{f: f for f in ("sinh", "cosh", "tanh", "coth", "sech", "csch")},
+        "arcsin": "asin",
+        "arccos": "acos",
+        "arctan": "atan",
+        "arccot": "acot",
+        "arcsec": "asec",
+        "arccsc": "acsc",
+        "arsinh": "asinh",
+        "arcosh": "acosh",
+        "artanh": "atanh",
+        "exp": "exp",
+        "ln": "ln",
+        "abs": "abs",
+        "erf": "erf",
+        "erfc": "erfc",
+        "Si": "Si",
+        "Ci": "Ci",
+        "Ei": "Ei",
+        "li": "Li",
+        "Gamma": "Gamma",
+    }
+    """Giac 1.9 has no ``erfi``, ``Shi``, ``Chi``, Fresnel integrals or
+    ``polylog`` with a value: those problems are not given to it."""
+
+    def odd_root(self, e: Root) -> str:
+        n = odd_index(e)
+        if n is None:
+            if isinstance(e.index, Int) and e.index.value > 0:
+                return f"({self.print(e.radicand)}^(1/{e.index.value}))"  # principal
+            raise PrintError("a root with a symbolic index")
+        return f"surd({self.print(e.radicand)},{n})"
+
+
+DIALECT = Dialect(
+    engine="giac",
+    constants={"pi": PI, "e": E, "i": I},
+    calls={
+        **COMMON_CALLS,
+        "ln": unary("ln"),
+        "log": unary("ln"),
+        "log10": via(lambda u: Apply("log", (Int(10), u)), 1, "log10"),
+        "surd": root_handler("surd"),
+        "sign": sign_handler,
+        "Si": unary("Si"),
+        "Ci": unary("Ci"),
+        "Ei": unary("Ei"),
+        "Li": unary("li"),
+        "Gamma": unary("Gamma"),
+    },
+    unevaluated=frozenset({"integrate", "int", "Int", "limit", "sum", "undef"}),
+    unsupported={
+        "infinity": "an infinite value inside an expression",
+        "euler_gamma": "Euler's constant has no IR form yet",
+        "when": "piecewise answers have no IR form",
+        "piecewise": "piecewise answers have no IR form",
+        "ifte": "piecewise answers have no IR form",
+        "Heaviside": "the step function has no IR form",
+        "Dirac": "the delta function has no IR form",
+        "Psi": "the digamma function has no IR form",
+        "Zeta": "the zeta function has no IR form",
+        "Beta": "the beta function has no IR form",
+        "rootof": "an implicit algebraic number",
+        "LambertW": "the Lambert W function has no IR form",
+        "atan2": "atan2 has no IR form",
+        "floor": "floor has no IR form",
+        "ceil": "ceil has no IR form",
+        "re": "real parts have no IR form",
+        "im": "imaginary parts have no IR form",
+        "conj": "conjugates have no IR form",
+        "arg": "arguments have no IR form",
+    },
+    real_odd_roots=False,
+)
+
+_PAIR_WARNING = "returning both"
+
+
+def _version(startup: str, markers: Markers) -> str | None:
+    text = tagged(markers, startup).get("version")
+    if text is None:
+        return None
+    m = re.match(r"\s*giac\s+([0-9][0-9.]*)", text)
+    return f"giac {m.group(1)}" if m else text.split(",")[0].strip() or None
+
+
+class GiacEngine(ProcessEngine):
+    """Giac behind a warm process pool."""
+
+    name = "giac"
+
+    def default_argv(self) -> tuple[str, ...]:
+        return ("giac",)
+
+    def dialect(self) -> Dialect:
+        return DIALECT
+
+    def init_script(self, markers: Markers) -> str:
+        head, n = markers.head, markers.nonce
+        return "\n".join(
+            [
+                "threads:=1:;",
+                f'print("{head}"+"{n}:begin>>"):;',
+                # incalemit(prefix, suffix, name, text): the text in tagged chunks
+                "incalemit(pre,suf,name,s):={ local k,len; len:=size(s); "
+                'print(pre+name+"len:"+string(len)+suf); '
+                f"for (k:=0;k<len;k:=k+{CHUNK}) "
+                f'{{ print(pre+name+string(k)+":"+mid(s,k,{CHUNK})+suf); }}; return 0; }}:;',
+                f'print("{head}"+"{n}:version:"+version()+":{n}>>"):;',
+                f'print("{head}"+"{n}:end>>"):;',
+                "",
+            ]
+        )
+
+    def read_version(self, startup: str, markers: Markers) -> str | None:
+        return _version(startup, markers)
+
+    def request(self, task: Task, names: Mapping[Sym, str]) -> Callable[[Markers], str]:
+        printer = GiacPrinter(names)
+        f, v = printer.print(task.expr), printer.print(task.var)
+        if task.id == "integral.definite":
+            assert task.lower is not None and task.upper is not None
+            call = f"integrate({f},{v},{printer.print(task.lower)},{printer.print(task.upper)})"
+        else:
+            call = f"integrate({f},{v})"
+        assumptions = [
+            f"assume({name}>0):;" if s.domain is Domain.POSITIVE else f"assume({name},integer):;"
+            for s, name in sorted(names.items(), key=lambda kv: kv[1])
+            if s.domain in (Domain.POSITIVE, Domain.INTEGER, Domain.NATURAL)
+        ]
+
+        def script(m: Markers) -> str:
+            head, n = m.head, m.nonce
+            pre, suf = f'"{head}"+"{n}:"', f'":{n}>>"'
+            return "\n".join(
+                [
+                    f'print("{head}"+"{n}:begin>>"):;',
+                    *assumptions,
+                    f"try {{ incalq{n}:={call}; incals{n}:=string(incalq{n}); }} "
+                    f'catch(incale{n}) {{ incals{n}:="!error"; print(incale{n}); }}:;',
+                    f'incalemit({pre},{suf},"a",incals{n}):;',
+                    f'print("{head}"+"{n}:end>>"):;',
+                    "",
+                ]
+            )
+
+        return script
+
+    def interpret(self, task: Task, markers: Markers, text: str, reader: Reader) -> Outcome:
+        answer = payload(markers, text, "a")
+        messages = _messages(markers, text)
+        if answer is None:
+            return Outcome(reason="error", detail=f"giac gave no answer: {messages}", raw=text)
+        if answer == "!error":
+            return Outcome(reason="error", detail=f"giac: {messages}", raw=messages)
+        raw = answer
+        if task.id == "integral.definite":
+            whole = answer.strip()
+            if whole in ("+infinity", "-infinity"):
+                inf = ConstKind.INF if whole[0] == "+" else ConstKind.NEG_INF
+                return Outcome(answer=Const(inf), raw=raw)
+            if whole == "infinity":
+                return Outcome(reason="divergent", detail="giac: unsigned infinity", raw=raw)
+            if whole.startswith("[") and _PAIR_WARNING in messages:
+                return Outcome(
+                    reason="error",
+                    detail="giac's exact value failed its own numeric check "
+                    f"(it answered [exact, numeric]: {whole})",
+                    raw=raw,
+                )
+        try:
+            expr = reader.read(answer)
+        except ReadError as err:
+            return Outcome(reason=err.reason, detail=f"giac: {err.detail}", raw=raw)
+        return Outcome(answer=expr, raw=raw)
+
+
+def _messages(markers: Markers, text: str) -> str:
+    """The engine's own messages in a transcript (echoes, prompts and our
+    tagged lines removed), for the log."""
+    keep: list[str] = []
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or markers.nonce in line or re.match(r"^\d+>>", line):
+            continue
+        if line.startswith("//") or line in ('"Done"', "0", "Done"):
+            continue
+        keep.append(line)
+    return " ".join(keep)[:2000]
+
+
+__all__ = ["DIALECT", "GiacEngine", "GiacPrinter"]

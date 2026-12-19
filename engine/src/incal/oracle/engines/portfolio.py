@@ -1,0 +1,686 @@
+"""The oracle portfolio: run a task on every capable engine, verify every
+candidate, rank the verified ones and choose (docs/13 §3.4–3.6, ADR-0012).
+
+**Scheduling.** Subprocess engines (FriCAS, Giac, Maxima) run in parallel
+threads, each within the budget; SymPy runs in the calling thread (its time
+limit needs ``SIGALRM``). SymPy starts after a short grace period
+(:data:`SYMPY_GRACE`) so that, most of the time, a top-priority engine
+has already answered and SymPy is not needed. **Stop rule:** the portfolio
+stops when the highest-priority engine that can still answer has a
+verified answer, when every engine has finished, or when the budget is
+spent; engines still running are cancelled (their processes killed). With
+``complete=True`` it waits for every engine (the corpus and CI use it: the
+result is then a function of the engines' answers alone, byte-identical
+between runs).
+
+**Verification** (:mod:`incal.verify`), in the calling thread:
+
+* antiderivatives: :func:`~incal.verify.antiderivative` (derivatives agree
+  where the integrand is real, and the candidate is real there). A
+  candidate that fails only because a logarithm is not real gets one
+  repair, ``ln u → ln|u|`` for logarithms that occur linearly
+  (:func:`.checks.abs_logs`), and is verified again in full;
+* definite integrals: :func:`~incal.verify.equivalent` against the
+  integral by quadrature. Where quadrature cannot certify a value
+  (``UNKNOWN``: oscillating tails, singular points), a value is accepted
+  only if **two engines agree** on it exactly or numerically, and only if
+  the integrand has no non-integrable singularity in the interval
+  (:func:`.checks.nonintegrable_singularity`: Giac and Maxima both return
+  the principal value 0 for the divergent ``∫_0^π tan x dx``);
+* divergence: an engine's ``±∞`` or "divergent" is a vote, and so is a
+  non-integrable singularity found by the scan. With no verified finite
+  value and at least two votes the integral is divergent; ``±∞`` is the
+  answer when every infinite answer has the same sign.
+
+**Ranking** (docs/13 §3.6): ``score = weighted leaf count + penalties`` for
+``i`` in a real problem, special functions that the input does not have
+when another verified answer does without them, nested radicals, jumps of
+an antiderivative on the real line where the integrand is continuous, and
+``u/|u|`` (a piecewise sign) where the input has no absolute value. Ties go
+to the engine priority (integrals: Rubi > FriCAS > Giac > Maxima > SymPy),
+then to the engine name and the answer's canonical key (a total order).
+"""
+
+from __future__ import annotations
+
+import atexit
+import os
+import queue
+import threading
+import time
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+
+from incal.core.steps import Verification, VStatus
+from incal.ir.nodes import (
+    SPECIAL_FUNCTIONS,
+    Apply,
+    Const,
+    ConstKind,
+    Domain,
+    Expr,
+    Frac,
+    Int,
+    Integral,
+    Pow,
+    Rat,
+    Root,
+)
+from incal.ir.normal import canonical_key
+from incal.oracle.engine import Candidate, Engine, NoAnswer, Task, TaskId
+from incal.oracle.engines.base import ProcessEngine
+from incal.oracle.engines.checks import abs_logs, jump, nonintegrable_singularity
+from incal.oracle.engines.fricas import FricasEngine
+from incal.oracle.engines.giac import GiacEngine
+from incal.oracle.engines.maxima import MaximaEngine
+from incal.oracle.engines.sympy_engine import SympyEngine
+from incal.verify import antiderivative, equivalent
+from incal.verify.check import SymbolicCheck
+
+PRIORITY: dict[TaskId, tuple[str, ...]] = {
+    "integral.indefinite": ("rubi", "fricas", "giac", "maxima", "sympy"),
+    "integral.definite": ("rubi", "fricas", "giac", "maxima", "sympy"),
+}
+"""Engine priority per task (docs/13 §3.6); engines not listed come last,
+by name."""
+
+DEFAULT_SECONDS = 8.0
+"""Per-engine budget (docs/13 §5: integrals 8 s synchronous)."""
+SYMPY_GRACE = 0.5
+"""Seconds the subprocess engines get before SymPy starts (non-complete mode)."""
+STRAGGLER_SECONDS = 2.0
+"""Extra wait after the budget for engines to report their timeouts."""
+
+PENALTY_COMPLEX = 20
+PENALTY_SPECIAL = 15
+PENALTY_NESTED_RADICAL = 6
+PENALTY_DISCONTINUOUS = 30
+PENALTY_PIECEWISE = 8
+
+_OK = (VStatus.PASSED, VStatus.NUMERIC)
+_INFINITE = (ConstKind.INF, ConstKind.NEG_INF)
+
+
+@dataclass(frozen=True)
+class Verified:
+    """A verified answer with its score."""
+
+    candidate: Candidate
+    answer: Expr
+    """The verified form (the candidate's answer, or its ``ln|·|`` repair)."""
+    verification: Verification
+    score: int = 0
+    leaf_count: int = 0
+    penalties: tuple[tuple[str, int], ...] = ()
+    repairs: tuple[str, ...] = ()
+
+    @property
+    def engine(self) -> str:
+        """The engine that gave the answer."""
+        return self.candidate.engine
+
+
+@dataclass(frozen=True)
+class Rejected:
+    """A candidate that failed verification or could not be verified."""
+
+    candidate: Candidate
+    reason: str
+    verification: Verification | None = None
+
+    @property
+    def engine(self) -> str:
+        """The engine that gave the answer."""
+        return self.candidate.engine
+
+
+@dataclass(frozen=True)
+class PortfolioResult:
+    """The outcome of one portfolio run."""
+
+    task: Task
+    chosen: Verified | None
+    verified: tuple[Verified, ...]
+    """Every verified answer, best first (the rest are alternate forms)."""
+    rejected: tuple[Rejected, ...]
+    no_answers: tuple[NoAnswer, ...]
+    engines_answered: tuple[str, ...]
+    """Engines whose candidate was considered, in priority order."""
+    versions: tuple[tuple[str, str], ...]
+    """``(engine, version)`` of every engine that was asked."""
+    divergent: bool = False
+    """A definite integral the portfolio found divergent (see the module
+    docstring); ``chosen`` is ±∞ when the sign is agreed, else None."""
+    complete: bool = False
+    seconds: float = 0.0
+
+    def alternates(self, n: int = 3) -> tuple[Verified, ...]:
+        """Up to ``n`` other verified forms, different from the chosen one."""
+        seen = {canonical_key(self.chosen.answer)} if self.chosen else set()
+        out: list[Verified] = []
+        for v in self.verified[1:] if self.chosen else self.verified:
+            key = canonical_key(v.answer)
+            if key not in seen:
+                seen.add(key)
+                out.append(v)
+            if len(out) == n:
+                break
+        return tuple(out)
+
+
+Outcome = Candidate | NoAnswer
+
+
+class Portfolio:
+    """A set of engines asked together."""
+
+    def __init__(
+        self,
+        engines: Sequence[Engine],
+        *,
+        seconds: float = DEFAULT_SECONDS,
+        symbolic: SymbolicCheck | None = None,
+        sympy_grace: float = SYMPY_GRACE,
+    ) -> None:
+        names = [e.name for e in engines]
+        if len(set(names)) != len(names):
+            raise ValueError("engine names must be unique")
+        self.engines = tuple(engines)
+        self.seconds = seconds
+        self.symbolic = symbolic
+        self.sympy_grace = sympy_grace
+
+    def ordered(self, task_id: TaskId) -> tuple[Engine, ...]:
+        """The engines in priority order for ``task_id``."""
+        return tuple(sorted(self.engines, key=lambda e: _rank(task_id, e.name)))
+
+    def available(self, task_id: TaskId) -> tuple[Engine, ...]:
+        """The installed engines that take ``task_id``, in priority order."""
+        return tuple(
+            e for e in self.ordered(task_id) if task_id in e.capabilities() and _installed(e)
+        )
+
+    def warm(self) -> None:
+        """Start the subprocess engines' processes in the background."""
+        for e in self.engines:
+            if isinstance(e, ProcessEngine) and e.spec.executable() is not None:
+                e.pool.warm()
+
+    def run(
+        self, task: Task, *, seconds: float | None = None, complete: bool = False
+    ) -> PortfolioResult:
+        """Ask every capable engine, verify, rank and choose. Runs are
+        serialized process-wide: verification uses mpmath's global
+        precision, and SymPy's time limit needs the main thread."""
+        with _RUN_LOCK:
+            return self._run(task, seconds, complete)
+
+    def _run(self, task: Task, seconds: float | None, complete: bool) -> PortfolioResult:
+        start = time.monotonic()
+        budget = self.seconds if seconds is None else seconds
+        asked = self.available(task.id)
+        threaded = [e for e in asked if isinstance(e, ProcessEngine)]
+        inline: list[Engine] = [e for e in asked if not isinstance(e, ProcessEngine)]
+        cancel = threading.Event()
+        results: queue.Queue[tuple[str, Outcome]] = queue.Queue()
+        for p in threaded:
+            threading.Thread(
+                target=_work,
+                args=(p, task, budget, cancel, results),
+                name=f"incal-portfolio-{p.name}",
+                daemon=True,
+            ).start()
+        state = _State(task, tuple(e.name for e in asked), self.symbolic)
+        waiting = {p.name for p in threaded}
+
+        def drain(until: float) -> None:
+            while waiting and (complete or not state.stop()):
+                timeout = until - time.monotonic()
+                if timeout <= 0:
+                    return
+                try:
+                    name, outcome = results.get(timeout=timeout)
+                except queue.Empty:
+                    return
+                waiting.discard(name)
+                state.add(outcome)
+
+        drain(start + (0.0 if complete else min(self.sympy_grace, budget)))
+        for e in inline:
+            if not complete and state.stop():
+                break
+            remaining = max(0.05, start + budget - time.monotonic())
+            state.add(_solve(e, task, remaining))
+        drain(start + budget + STRAGGLER_SECONDS)
+        cancel.set()
+        for name in sorted(waiting):
+            state.add(NoAnswer(name, "timeout", "not waited for: the portfolio had stopped"))
+        for e in inline:
+            if e.name not in state.outcomes:
+                state.add(NoAnswer(e.name, "timeout", "not asked: the portfolio had stopped"))
+        versions = tuple((e.name, _version(e)) for e in asked)
+        return state.result(versions, complete, time.monotonic() - start)
+
+    def close(self) -> None:
+        """Stop every engine's processes."""
+        for e in self.engines:
+            e.close()
+
+
+_RUN_LOCK = threading.Lock()
+
+
+def _rank(task_id: TaskId, name: str) -> tuple[int, str]:
+    order = PRIORITY.get(task_id, ())
+    return (order.index(name) if name in order else len(order), name)
+
+
+def _version(e: Engine) -> str:
+    """The version for the result, without waiting for a process to start."""
+    known = e.known_version() if isinstance(e, ProcessEngine) else e.version()
+    return known or ""
+
+
+def _installed(e: Engine) -> bool:
+    if isinstance(e, ProcessEngine):
+        return e.spec.executable() is not None
+    return e.version() is not None
+
+
+def _work(
+    e: ProcessEngine,
+    task: Task,
+    seconds: float,
+    cancel: threading.Event,
+    results: queue.Queue[tuple[str, Outcome]],
+) -> None:
+    try:
+        outcome: Outcome = e.solve_cancellable(task, seconds, cancel)
+    except Exception as err:  # an adapter bug must not hang the portfolio
+        outcome = NoAnswer(e.name, "error", f"adapter error: {type(err).__name__}: {err}")
+    results.put((e.name, outcome))
+
+
+def _solve(e: Engine, task: Task, seconds: float) -> Outcome:
+    try:
+        return e.solve(task, seconds)
+    except Exception as err:  # the contract says never raise; be safe anyway
+        return NoAnswer(e.name, "error", f"adapter error: {type(err).__name__}: {err}")
+
+
+# -- verification state ------------------------------------------------------------------------
+@dataclass
+class _Check:
+    candidate: Candidate
+    answer: Expr
+    verification: Verification
+    repairs: tuple[str, ...] = ()
+
+
+@dataclass
+class _Settled:
+    verified: list[_Check] = field(default_factory=list)
+    rejected: list[Rejected] = field(default_factory=list)
+    divergent: bool = False
+
+
+class _State:
+    """Outcomes so far, and what they verify to. Everything derived is a
+    function of the *set* of outcomes (computed in priority order)."""
+
+    def __init__(self, task: Task, order: tuple[str, ...], symbolic: SymbolicCheck | None) -> None:
+        self.task = task
+        self.order = order
+        self.symbolic = symbolic
+        self.outcomes: dict[str, Outcome] = {}
+        self._checks: dict[str, _Check] = {}
+        self._by_answer: dict[Expr, _Check] = {}  # identical answers verify alike
+        self._agree: dict[tuple[str, str], bool] = {}
+        self._singular: str | bool | None = False  # False: not scanned yet
+        self._settled: _Settled | None = None
+
+    def add(self, outcome: Outcome) -> None:
+        self.outcomes[outcome.engine] = outcome
+        self._settled = None
+        if isinstance(outcome, Candidate):
+            same = self._by_answer.get(outcome.answer)
+            if same is None:
+                check = self._by_answer[outcome.answer] = self._check(outcome)
+            else:
+                check = _Check(outcome, same.answer, same.verification, same.repairs)
+            self._checks[outcome.engine] = check
+
+    # -- per-candidate checks --------------------------------------------------------
+    def _check(self, c: Candidate) -> _Check:
+        task = self.task
+        if task.id == "integral.definite":
+            if _infinite(c.answer):
+                return _Check(c, c.answer, Verification(VStatus.UNKNOWN, "an infinite value"))
+            if _has_const(c.answer, (*_INFINITE, ConstKind.UNDEFINED)):
+                return _Check(c, c.answer, Verification(VStatus.FAILED, "not a number"))
+            assert task.lower is not None and task.upper is not None
+            integral = Integral(task.expr, task.var, task.lower, task.upper)
+            return _Check(c, c.answer, equivalent(integral, c.answer, self.symbolic))
+        if _has_const(c.answer, (*_INFINITE, ConstKind.UNDEFINED)):
+            return _Check(c, c.answer, Verification(VStatus.FAILED, "not a function"))
+        v = antiderivative(task.expr, c.answer, task.var, self.symbolic)
+        if v.status is VStatus.FAILED and "not real" in v.method:
+            repaired = abs_logs(c.answer, task.var)
+            if repaired != c.answer:
+                w = antiderivative(task.expr, repaired, task.var, self.symbolic)
+                if w.status in _OK:
+                    method = f"{w.method}; after ln u → ln|u| ({v.method})"
+                    return _Check(c, repaired, Verification(w.status, method), ("ln-abs",))
+        return _Check(c, c.answer, v)
+
+    def _agrees(self, a: _Check, b: _Check) -> bool:
+        key = (a.candidate.engine, b.candidate.engine)
+        if key not in self._agree:
+            v = equivalent(a.answer, b.answer, self.symbolic)
+            self._agree[key] = v.status in _OK
+        return self._agree[key]
+
+    def _singularity(self) -> str | None:
+        if self._singular is False:
+            task = self.task
+            assert task.lower is not None and task.upper is not None
+            self._singular = nonintegrable_singularity(task.expr, task.var, task.lower, task.upper)
+        assert not isinstance(self._singular, bool)
+        return self._singular
+
+    # -- settling ------------------------------------------------------------------------
+    def settle(self) -> _Settled:
+        if self._settled is None:
+            if self.task.id == "integral.definite":
+                self._settled = self._settle_definite()
+            else:
+                self._settled = self._settle_indefinite()
+        return self._settled
+
+    def _in_order(self) -> list[_Check]:
+        return [self._checks[n] for n in self._names() if n in self._checks]
+
+    def _names(self) -> list[str]:
+        extra = sorted(n for n in self.outcomes if n not in self.order)
+        return [*self.order, *extra]
+
+    def _settle_indefinite(self) -> _Settled:
+        out = _Settled()
+        for check in self._in_order():
+            if check.verification.status in _OK:
+                out.verified.append(check)
+            else:
+                out.rejected.append(_rejected(check, "failed verification"))
+        return out
+
+    def _settle_definite(self) -> _Settled:
+        out = _Settled()
+        checks = self._in_order()
+        finite = [c for c in checks if not _infinite(c.answer)]
+        infinite = [c for c in checks if _infinite(c.answer)]
+        unknown = [c for c in finite if c.verification.status is VStatus.UNKNOWN]
+        for c in finite:
+            if c.verification.status in _OK:
+                out.verified.append(c)
+            elif c.verification.status is VStatus.FAILED:
+                out.rejected.append(_rejected(c, "failed verification"))
+        if len(unknown) >= 2 and self._singularity() is None:
+            partners: dict[str, list[str]] = {c.candidate.engine: [] for c in unknown}
+            for i, a in enumerate(unknown):
+                for b in unknown[i + 1 :]:
+                    if self._agrees(a, b):
+                        partners[a.candidate.engine].append(b.candidate.engine)
+                        partners[b.candidate.engine].append(a.candidate.engine)
+            still: list[_Check] = []
+            for c in unknown:
+                names = partners[c.candidate.engine]
+                if not names:
+                    still.append(c)
+                    continue
+                method = "quadrature could not certify it; agrees with " + ", ".join(names)
+                out.verified.append(
+                    _Check(c.candidate, c.answer, Verification(VStatus.NUMERIC, method))
+                )
+            unknown = still
+        for c in unknown:
+            out.rejected.append(
+                _rejected(c, "unverified: quadrature could not certify it, no engine agrees")
+            )
+        if out.verified:
+            for c in infinite:
+                out.rejected.append(_rejected(c, "a finite value is verified"))
+            return out
+        votes = [c.candidate.engine for c in infinite]
+        votes += [
+            n.engine
+            for name in self._names()
+            if isinstance(n := self.outcomes.get(name), NoAnswer) and n.reason == "divergent"
+        ]
+        if len(votes) == 1:
+            singular = self._singularity()
+            if singular is not None:
+                votes.append(f"verifier: integrand not integrable at {singular}")
+        if len(votes) >= 2:
+            out.divergent = True
+            signs = {c.answer for c in infinite}
+            method = "divergent: " + ", ".join(votes)
+            for c in infinite:
+                if len(signs) == 1:
+                    out.verified.append(
+                        _Check(c.candidate, c.answer, Verification(VStatus.NUMERIC, method))
+                    )
+                else:
+                    out.rejected.append(_rejected(c, "engines disagree on the sign of ∞"))
+        else:
+            for c in infinite:
+                out.rejected.append(_rejected(c, "unverified: no other evidence of divergence"))
+        return out
+
+    def stop(self) -> bool:
+        """The stop rule: the highest-priority engine that can still answer
+        has a verified answer (or every engine has finished)."""
+        settled = self.settle()
+        good = {c.candidate.engine for c in settled.verified}
+        for name in self.order:
+            if name not in self.outcomes:
+                return False
+            if name in good:
+                return True
+        return True
+
+    # -- the result ------------------------------------------------------------------------
+    def result(
+        self, versions: tuple[tuple[str, str], ...], complete: bool, seconds: float
+    ) -> PortfolioResult:
+        settled = self.settle()
+        ranked = _rank_all(self.task, settled.verified, self._names())
+        no_answers = tuple(
+            o for name in self._names() if isinstance(o := self.outcomes.get(name), NoAnswer)
+        )
+        answered = tuple(
+            name for name in self._names() if isinstance(self.outcomes.get(name), Candidate)
+        )
+        return PortfolioResult(
+            task=self.task,
+            chosen=ranked[0] if ranked else None,
+            verified=ranked,
+            rejected=tuple(settled.rejected),
+            no_answers=no_answers,
+            engines_answered=answered,
+            versions=versions,
+            divergent=settled.divergent,
+            complete=complete,
+            seconds=seconds,
+        )
+
+
+def _rejected(c: _Check, why: str) -> Rejected:
+    return Rejected(c.candidate, f"{why}: {c.verification.method}", c.verification)
+
+
+def _infinite(e: Expr) -> bool:
+    return isinstance(e, Const) and e.kind in _INFINITE
+
+
+def _has_const(e: Expr, kinds: tuple[ConstKind, ...]) -> bool:
+    return any(isinstance(n, Const) and n.kind in kinds for _, n in e.walk())
+
+
+# -- ranking --------------------------------------------------------------------------------------
+def leaf_count(e: Expr) -> int:
+    """Weighted leaf count: every node counts 1 (function and operator
+    heads too, as in Mathematica's ``LeafCount``); integers with more than
+    three digits count more; the index 2 of a square root is free."""
+    if isinstance(e, Int):
+        return 1 + max(0, len(str(abs(e.value))) - 3) // 3
+    if isinstance(e, Rat):
+        return 1 + leaf_count(Int(e.p)) + leaf_count(Int(e.q))
+    if isinstance(e, Root) and e.index == Int(2):
+        return 1 + leaf_count(e.radicand)
+    return 1 + sum(leaf_count(c) for c in e.children())
+
+
+def _rank_all(task: Task, checks: list[_Check], names: list[str]) -> tuple[Verified, ...]:
+    if not checks:
+        return ()
+    input_special = _special(task.expr)
+    elementary = [c for c in checks if not (_special(c.answer) - input_special)]
+    real = _real_problem(task)
+    scored: list[Verified] = []
+    for c in checks:
+        penalties: list[tuple[str, int]] = []
+        if real and _has_const(c.answer, (ConstKind.I,)):
+            penalties.append(("complex", PENALTY_COMPLEX))
+        extra = sorted(_special(c.answer) - input_special)
+        if extra and elementary:
+            penalties.append(
+                ("special functions: " + ", ".join(extra), PENALTY_SPECIAL * len(extra))
+            )
+        nested = _nested_radicals(c.answer)
+        if nested:
+            penalties.append(("nested radicals", PENALTY_NESTED_RADICAL * nested))
+        if _sign_pieces(c.answer) and not _has_abs(task.expr):
+            penalties.append(("piecewise sign", PENALTY_PIECEWISE))
+        if task.id == "integral.indefinite" and real and len(checks) > 1:
+            where = jump(task.expr, c.answer, task.var)
+            if where is not None:
+                penalties.append((f"jumps at {where}", PENALTY_DISCONTINUOUS))
+        leaves = leaf_count(c.answer)
+        scored.append(
+            Verified(
+                candidate=c.candidate,
+                answer=c.answer,
+                verification=c.verification,
+                score=leaves + sum(p for _, p in penalties),
+                leaf_count=leaves,
+                penalties=tuple(penalties),
+                repairs=c.repairs,
+            )
+        )
+    order = {name: i for i, name in enumerate(names)}
+    scored.sort(
+        key=lambda v: (
+            v.score,
+            order.get(v.engine, len(order)),
+            v.engine,
+            canonical_key(v.answer),
+        )
+    )
+    return tuple(scored)
+
+
+def _special(e: Expr) -> set[str]:
+    return {n.fn for _, n in e.walk() if isinstance(n, Apply) and n.fn in SPECIAL_FUNCTIONS}
+
+
+def _real_problem(task: Task) -> bool:
+    parts = [p for p in (task.expr, task.lower, task.upper) if p is not None]
+    if any(_has_const(p, (ConstKind.I,)) for p in parts):
+        return False
+    return all(s.domain is not Domain.COMPLEX for p in parts for s in p.free_symbols())
+
+
+def _is_radical(e: Expr) -> bool:
+    if isinstance(e, Root):
+        return True
+    return isinstance(e, Pow) and isinstance(e.exp, (Frac, Rat)) and not isinstance(e.base, Root)
+
+
+def _nested_radicals(e: Expr) -> int:
+    count = 0
+    for _, n in e.walk():
+        if _is_radical(n):
+            inner = n.radicand if isinstance(n, Root) else n.children()[0]
+            if any(_is_radical(m) for _, m in inner.walk()):
+                count += 1
+    return count
+
+
+def _sign_pieces(e: Expr) -> bool:
+    """``u/|u|`` somewhere (how ``sign``/``signum`` answers are read)."""
+    return any(isinstance(n, Frac) and n.den == Apply("abs", (n.num,)) for _, n in e.walk())
+
+
+def _has_abs(e: Expr) -> bool:
+    return any(isinstance(n, Apply) and n.fn == "abs" for _, n in e.walk())
+
+
+# -- the default portfolio -------------------------------------------------------------------------
+class _Default:
+    """The process-wide portfolio (one slot, guarded by a lock)."""
+
+    portfolio: Portfolio | None = None
+    lock = threading.Lock()
+
+
+ENGINES_ENV = "INCAL_ORACLE_ENGINES"
+"""Comma-separated engine names to use (default: all installed)."""
+
+
+def default_engines() -> tuple[Engine, ...]:
+    """FriCAS, Giac, Maxima and SymPy (filtered by :data:`ENGINES_ENV`)."""
+    engines: tuple[Engine, ...] = (FricasEngine(), GiacEngine(), MaximaEngine(), SympyEngine())
+    wanted = os.environ.get(ENGINES_ENV, "").strip()
+    if wanted:
+        names = {w.strip() for w in wanted.split(",") if w.strip()}
+        engines = tuple(e for e in engines if e.name in names)
+    return engines
+
+
+def default_portfolio() -> Portfolio:
+    """The process-wide portfolio (created on first use; its processes are
+    started in the background and stopped at exit)."""
+    with _Default.lock:
+        if _Default.portfolio is None:
+            _Default.portfolio = Portfolio(default_engines())
+            _Default.portfolio.warm()
+            atexit.register(close)
+        return _Default.portfolio
+
+
+def close() -> None:
+    """Stop the default portfolio's processes."""
+    with _Default.lock:
+        portfolio, _Default.portfolio = _Default.portfolio, None
+    if portfolio is not None:
+        portfolio.close()
+
+
+def solve(task: Task, *, seconds: float | None = None, complete: bool = False) -> PortfolioResult:
+    """Run ``task`` on the default portfolio."""
+    return default_portfolio().run(task, seconds=seconds, complete=complete)
+
+
+__all__ = [
+    "DEFAULT_SECONDS",
+    "PRIORITY",
+    "Portfolio",
+    "PortfolioResult",
+    "Rejected",
+    "Verified",
+    "close",
+    "default_engines",
+    "default_portfolio",
+    "leaf_count",
+    "solve",
+]

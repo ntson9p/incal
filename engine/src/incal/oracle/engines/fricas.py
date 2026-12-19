@@ -1,0 +1,340 @@
+"""FriCAS (BSD-3) as an answer engine.
+
+**Output format.** ``unparse(r::InputForm)``: FriCAS's own linear input
+syntax as a string, read by our grammar (:mod:`.syntax`). The algebra
+(2-D) output is switched off; strings are printed by ``output`` in tagged
+chunks of 150 characters (``)set output length 245``), because FriCAS
+wraps long lines anywhere, even inside a token. The alternatives were
+worse: Fortran output wraps at 72 columns with continuation marks and
+upper-cases names; TeX and MathML need a much larger grammar; OpenMath is
+verbose and incomplete for special functions.
+
+**Definite integrals.** FriCAS answers a union: a value, a list of values,
+``"failed"`` or ``"potentialPole"``. A helper (``incalStatus``) turns it
+into a status string. On ``potentialPole`` the adapter asks again with
+``"noPole"`` (FriCAS then assumes the antiderivative is continuous on the
+interval); such answers are often wrong (the spike's
+``∫_0^{2π} dx/(cos x + 2) = π/√3``) and are only kept if the portfolio
+verifies them.
+
+**State.** Every request uses fresh variable names (``incalR<nonce>``), so
+a failed assignment never leaves an earlier value behind; the workspace
+grows, so processes are recycled after a few dozen problems.
+
+**Normalization table** (:data:`DIALECT`): ``pi()`` and ``%pi``, ``exp(1)``
+and ``%e``, ``%i`` and ``complex(a, b) = a + b i``; ``log`` is the natural
+log; ``a^(p/q)`` with odd ``q`` is the real root (FriCAS's roots are
+algebraic: the real branch is the one that makes a real antiderivative);
+``nthRoot(a, n)``; ``dilog(z) = Li₂(1 − z)`` (FriCAS's convention);
+``fresnelS``/``fresnelC`` are ``∫_0^x sin(πt²/2)dt``/``cos``;
+``plusInfinity()``/``minusInfinity()`` (a whole definite answer) are ±∞;
+``integral(…)`` is unevaluated; ``rootOf``/``rootSum`` (``%%U0``
+symbols), ``float(…)`` and functions without an IR form are unsupported.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable, Mapping
+
+from incal.ir.build import PI, E, I
+from incal.ir.nodes import Add, Apply, Const, ConstKind, Expr, Int, Mul, Neg, Root, Sym
+from incal.oracle.engine import Task
+from incal.oracle.engines.base import Outcome, Printer, PrintError, ProcessEngine
+from incal.oracle.engines.process import CHUNK, Markers, payload
+from incal.oracle.engines.syntax import (
+    COMMON_CALLS,
+    Dialect,
+    Node,
+    Reader,
+    ReadError,
+    root_handler,
+    unary,
+)
+
+
+class FricasPrinter(Printer):
+    """IR → FriCAS input."""
+
+    constants: Mapping[ConstKind, str] = {
+        ConstKind.E: "%e",
+        ConstKind.PI: "%pi",
+        ConstKind.I: "%i",
+        ConstKind.INF: "%plusInfinity",
+        ConstKind.NEG_INF: "%minusInfinity",
+    }
+    functions: Mapping[str, str] = {
+        **{f: f for f in ("sin", "cos", "tan", "cot", "sec", "csc")},
+        **{f: f for f in ("sinh", "cosh", "tanh", "coth", "sech", "csch")},
+        "arcsin": "asin",
+        "arccos": "acos",
+        "arctan": "atan",
+        "arccot": "acot",
+        "arcsec": "asec",
+        "arccsc": "acsc",
+        "arsinh": "asinh",
+        "arcosh": "acosh",
+        "artanh": "atanh",
+        "exp": "exp",
+        "ln": "log",
+        "abs": "abs",
+        "erf": "erf",
+        "erfi": "erfi",
+        "Si": "Si",
+        "Ci": "Ci",
+        "Shi": "Shi",
+        "Chi": "Chi",
+        "Ei": "Ei",
+        "li": "li",
+        "Gamma": "Gamma",
+        "FresnelS": "fresnelS",
+        "FresnelC": "fresnelC",
+    }
+
+    def apply(self, e: Apply) -> str:
+        if e.fn == "erfc" and len(e.args) == 1:  # FriCAS 1.3 has no erfc
+            return f"(1-erf({self.print(e.args[0])}))"
+        return super().apply(e)
+
+    def odd_root(self, e: Root) -> str:
+        if isinstance(e.index, Int) and e.index.value > 0:
+            return f"({self.print(e.radicand)}^(1/{e.index.value}))"
+        raise PrintError("a root with a symbolic index")
+
+    def polylog(self, s: Expr, z: Expr) -> str:
+        if s == Int(2):
+            return f"dilog((1-{self.print(z)}))"  # FriCAS: dilog(w) = Li2(1 - w)
+        return f"polylog({self.print(s)},{self.print(z)})"
+
+
+def _pi(r: Reader, nodes: tuple[Node, ...]) -> Expr:
+    r.args(nodes, 0, "pi")
+    return PI
+
+
+def _complex(r: Reader, nodes: tuple[Node, ...]) -> Expr:
+    re_part, im_part = r.args(nodes, 2, "complex")
+    zero = Int(0)
+    if im_part == zero:
+        return re_part
+    imag: Expr = I if im_part == Int(1) else Mul((im_part, I))
+    return imag if re_part == zero else Add((re_part, imag))
+
+
+def _dilog(r: Reader, nodes: tuple[Node, ...]) -> Expr:
+    (z,) = r.args(nodes, 1, "dilog")
+    return Apply("polylog", (Int(2), Add((Int(1), Neg(z)))))
+
+
+def _polylog(r: Reader, nodes: tuple[Node, ...]) -> Expr:
+    s, z = r.args(nodes, 2, "polylog")
+    return Apply("polylog", (s, z))
+
+
+def _gamma(r: Reader, nodes: tuple[Node, ...]) -> Expr:
+    (u,) = r.args(nodes, 1, "Gamma")
+    return Apply("Gamma", (u,))
+
+
+DIALECT = Dialect(
+    engine="fricas",
+    constants={"%pi": PI, "%e": E, "%i": I},
+    calls={
+        **COMMON_CALLS,
+        "pi": _pi,
+        "log": unary("ln"),
+        "nthRoot": root_handler("nthRoot"),
+        "complex": _complex,
+        "erfi": unary("erfi"),
+        "Si": unary("Si"),
+        "Ci": unary("Ci"),
+        "Shi": unary("Shi"),
+        "Chi": unary("Chi"),
+        "Ei": unary("Ei"),
+        "li": unary("li"),
+        "Gamma": _gamma,
+        "fresnelS": unary("FresnelS"),
+        "fresnelC": unary("FresnelC"),
+        "dilog": _dilog,
+        "polylog": _polylog,
+    },
+    unevaluated=frozenset({"integral", "limit", "summation", "sum", "failed"}),
+    unsupported={
+        "plusInfinity": "an infinite value inside an expression",
+        "minusInfinity": "an infinite value inside an expression",
+        "infinity": "complex infinity",
+        "%plusInfinity": "an infinite value inside an expression",
+        "%minusInfinity": "an infinite value inside an expression",
+        "rootOf": "an implicit algebraic number",
+        "rootSum": "a sum over roots of a polynomial",
+        "float": "an inexact number",
+        "atan2": "atan2 has no IR form",
+        "sign": "sign has no IR form in FriCAS output",
+        "polygamma": "the polygamma functions have no IR form",
+        "digamma": "the digamma function has no IR form",
+        "Beta": "the beta function has no IR form",
+        "besselJ": "Bessel functions have no IR form",
+        "besselY": "Bessel functions have no IR form",
+        "besselI": "Bessel functions have no IR form",
+        "besselK": "Bessel functions have no IR form",
+        "ellipticE": "elliptic integrals have no IR form",
+        "ellipticF": "elliptic integrals have no IR form",
+        "ellipticK": "elliptic integrals have no IR form",
+        "ellipticPi": "elliptic integrals have no IR form",
+        "lambertW": "the Lambert W function has no IR form",
+    },
+    real_odd_roots=True,
+)
+
+_STATUS_FN = (
+    'incalStatus(r) == (r case f1 => concat("value:", unparse((r.f1)::InputForm));'
+    ' r case f2 => "list"; r case fail => "failed"; "pole")'
+)
+
+
+class FricasEngine(ProcessEngine):
+    """FriCAS behind a warm process pool."""
+
+    name = "fricas"
+
+    def default_argv(self) -> tuple[str, ...]:
+        return ("fricas", "-nosman")
+
+    def dialect(self) -> Dialect:
+        return DIALECT
+
+    def init_script(self, markers: Markers) -> str:
+        head, n = markers.head, markers.nonce
+        return "\n".join(
+            [
+                ")set output algebra off",
+                ")set messages type off",
+                ")set output length 245",
+                ")set history off",
+                # incalEmit(prefix, suffix, name, text): the text in tagged chunks
+                "incalEmit(pre, suf, name, s) == (n := #s;"
+                ' output(concat [pre, name, "len:", string n, suf]);'
+                f" for k in 0..(n-1) by {CHUNK} repeat"
+                f' output(concat [pre, name, string k, ":", s((k+1)..min(n, k+{CHUNK})), suf]))',
+                _STATUS_FN,
+                # compile both helpers now, not during the first request
+                'incalEmit("", "", "warm", "")',
+                "incalStatus(integrate(incalw, incalw = 0..1))",
+                f'output(concat ["{head}", "{n}:begin>>"])',
+                ")version",
+                f'output(concat ["{head}", "{n}:end>>"])',
+                "",
+            ]
+        )
+
+    def read_version(self, startup: str, markers: Markers) -> str | None:
+        m = re.search(r"FriCAS\s+([0-9][0-9.]*)", startup)
+        return f"fricas {m.group(1)}" if m else None
+
+    def request(self, task: Task, names: Mapping[Sym, str]) -> Callable[[Markers], str]:
+        printer = FricasPrinter(names)
+        f, v = printer.print(task.expr), printer.print(task.var)
+        definite = task.id == "integral.definite"
+        if definite:
+            assert task.lower is not None and task.upper is not None
+            rng = f"{v} = {printer.print(task.lower)}..{printer.print(task.upper)}"
+
+        def script(m: Markers) -> str:
+            head, n = m.head, m.nonce
+            emit = f'incalEmit(concat ["{head}", "{n}:"], ":{n}>>", '
+            lines = [f'output(concat ["{head}", "{n}:begin>>"])']
+            if definite:
+                lines += [
+                    f'incalS{n} := "error"',
+                    f"incalR{n} := integrate({f}, {rng})",
+                    f"incalS{n} := incalStatus(incalR{n})",
+                    f"incalP{n} := incalS{n}",
+                    f'if incalP{n} = "pole" then incalQ{n} := integrate({f}, {rng}, "noPole")',
+                    f'if incalP{n} = "pole" then incalS{n} := '
+                    f'concat("nopole:", incalStatus(incalQ{n}))',
+                    f'{emit}"s", incalS{n})',
+                ]
+            else:
+                lines += [
+                    f'incalA{n} := "!error"',
+                    f"incalR{n} := integrate({f}, {v})",
+                    f"incalA{n} := unparse(incalR{n}::InputForm)",
+                    f'{emit}"a", incalA{n})',
+                ]
+            lines += [f'output(concat ["{head}", "{n}:end>>"])', ""]
+            return "\n".join(lines)
+
+        return script
+
+    def interpret(self, task: Task, markers: Markers, text: str, reader: Reader) -> Outcome:
+        messages = _messages(markers, text)
+        if task.id == "integral.definite":
+            status = payload(markers, text, "s")
+            if status is None:
+                return Outcome(
+                    reason="error", detail=f"fricas gave no status: {messages}", raw=text
+                )
+            return self._definite(status, messages, reader)
+        answer = payload(markers, text, "a")
+        if answer is None:
+            return Outcome(reason="error", detail=f"fricas gave no answer: {messages}", raw=text)
+        if answer == "!error":
+            return Outcome(reason="error", detail=f"fricas: {messages}", raw=messages)
+        if answer.startswith("["):
+            return Outcome(
+                reason="unsupported",
+                detail="fricas answered with several antiderivatives (cases on the parameters)",
+                raw=answer,
+            )
+        return _read(reader, answer)
+
+    def _definite(self, status: str, messages: str, reader: Reader) -> Outcome:
+        nopole = status.startswith("nopole:")
+        body = status.removeprefix("nopole:")
+        if body.startswith("value:"):
+            value = body.removeprefix("value:").strip()
+            if value in ("plusInfinity()", "minusInfinity()"):
+                kind = ConstKind.INF if value.startswith("plus") else ConstKind.NEG_INF
+                return Outcome(answer=Const(kind), raw=status)
+            return _read(reader, value, raw=status)
+        if body == "failed":
+            return Outcome(reason="unevaluated", detail="fricas: failed", raw=status)
+        if body == "list":
+            return Outcome(
+                reason="unsupported", detail="fricas answered with several values", raw=status
+            )
+        if body == "pole" or nopole:
+            return Outcome(
+                reason="unevaluated",
+                detail="fricas: potential pole in the interval",
+                raw=f"{status} {messages}".strip(),
+            )
+        if "pole in path of integration" in messages:
+            return Outcome(
+                reason="unevaluated",
+                detail="fricas: pole in path of integration",
+                raw=messages,
+            )
+        return Outcome(reason="error", detail=f"fricas: {messages}", raw=messages)
+
+
+def _read(reader: Reader, text: str, raw: str | None = None) -> Outcome:
+    try:
+        expr = reader.read(text)
+    except ReadError as err:
+        return Outcome(reason=err.reason, detail=f"fricas: {err.detail}", raw=raw or text)
+    return Outcome(answer=expr, raw=raw or text)
+
+
+def _messages(markers: Markers, text: str) -> str:
+    """FriCAS's own messages in a transcript (prompts and tagged lines
+    removed), for the log."""
+    keep: list[str] = []
+    for raw in text.splitlines():
+        line = re.sub(r"^(\(\d+\) ->\s*)+", "", raw.strip()).strip()
+        if line and markers.nonce not in line:
+            keep.append(line)
+    return " ".join(keep)[:2000]
+
+
+__all__ = ["DIALECT", "FricasEngine", "FricasPrinter"]
