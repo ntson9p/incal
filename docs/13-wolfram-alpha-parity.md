@@ -214,11 +214,26 @@ verified answer comes with steps**, at one of four levels:
 | L0 | answer only | not allowed for tasks in the registry |
 
 Rubi deserves emphasis. Its ~7,400 rules are a step-by-step integration
-system by construction (Rubi's own `ShowSteps` prints them). Compiling them
-into `incal` rules ([06](06-solvers-by-domain.md), [05](05-step-engine.md))
-would give step-by-step integration with coverage close to Mathematica's
-*answers*. That is the clearest single place where we can beat
-Wolfram|Alpha. The Phase 2 spike decides how we do it.
+system by construction (Rubi's own `ShowSteps` prints them). The Phase 2
+spike ([research/spikes/rubi](../research/spikes/rubi/README.md)) measured
+what that is worth in incal:
+
+- **Steps are not free.** A rule application is a verifiable step (944 of
+  948 verified in the compiler prototype), but 38% of the steps are
+  bookkeeping, coefficients need simplifying, and each of ~150–250 rule
+  families needs an explanation text.
+- **Rubi's answers need real forms.** 431 of the 879 optimal answers incal
+  can read are not real for some parameter signs (`ArcTanh` beyond ±1,
+  `Log` without absolute value). Each needs a verified rewrite or a case
+  split on a sign, whichever provider gives them.
+- **No candidate is cheap.** Symja verifies 33.5% (JVM sidecar, LGPL, step
+  traces only through one release's internals); `rubi-integrate` 23% (half
+  the sample times out); our own compiler 195–390 person-days, mostly
+  spent emulating Mathematica rather than translating rules.
+- **Answers are not the gap.** On the problems each candidate ran, it adds
+  2–3% verified answers over the portfolio. The gap is steps on the ~40% of
+  the sample that has an engine's answer and an L1 check, and special
+  functions in the IR (63% of the failures).
 
 **L1 as built (Phase 2, indefinite integrals).** Every antiderivative an
 engine supplies is shown as a `gap` step that names the engine. Under that
@@ -422,7 +437,7 @@ knowledge.
 
 | Suite | Content | Licence / status | Compare against |
 |---|---|---|---|
-| Rubi test suite | tens of thousands of integrals **with optimal antiderivatives** (90,745 of Abbasi's 106,812 come from it) | Rubi is MIT; confirm the test-suite repository's licence | Rubi's optimal forms (grading); Abbasi's published Mathematica results |
+| Rubi test suite | tens of thousands of integrals **with optimal antiderivatives** (90,745 of Abbasi's 106,812 come from it) | MIT (the `MathematicaSyntaxTestSuite` repository; notice kept next to the sample) | Rubi's optimal forms (grading); Abbasi's published Mathematica results |
 | Abbasi integration database (Summer 2024) | 106,812 integrals, per-system results and grades | licence unknown — **ask the author before using or redistributing** | Mathematica per-problem pass/grade |
 | Abbasi ODE database (2026) | 28,076 ODEs | licence unknown — ask | Mathematica, Maple per-problem pass |
 | Wester problem set; Gruntz thesis examples | limits, simplification | check each source | published results |
@@ -438,9 +453,22 @@ Rules:
   permitted "testing". Its outputs must never be committed or published.
 - Mathematica comparisons use **published** per-problem results (Abbasi's
   reports) and only as pass/fail and grade numbers.
-- The parity dashboard is `incal corpus --suite <name> --compare published`.
-  It gives, per task, the verified-solve rate, the optimal-form rate, step
-  levels L0–L3 and p95 latency, next to the published figures.
+- The parity dashboard is `incal parity run <sample>` (Phase 2: the
+  integral sample of the Rubi suite). It gives, per engine, for the
+  portfolio, for the native rules and for what a user gets, the
+  verified-solve rate, the optimal-form rate (grades A/B/C against Rubi's
+  optimal answer) and the time, per chapter. A comparison with
+  Mathematica's published per-problem results is to come.
+
+**Dashboard v1** ([research/parity/rubi_sample_v1.md](../research/parity/rubi_sample_v1.md),
+1,200 problems, 2026-12-19): incal verifies **691 (57.6%)**, 662 of them
+in grade A or B; the native rules give full steps on 198 (16.5%). FriCAS
+verifies 625, Giac 511, Maxima 358, SymPy 143. Of the 509 failures, 319
+are problems whose Rubi answer has no form in incal's IR (elliptic
+integrals, ₂F₁, AppellF1), 125 have a Rubi answer that is not real for
+some parameter signs, and 65 have a real one that incal misses. On the
+741 rows of the first, interrupted run, grade A or B went from 46% to 59%
+with no row lost.
 
 ## 7. Where we can beat Wolfram|Alpha
 

@@ -184,3 +184,17 @@ problem. Full table: [`portfolio_results.md`](portfolio/portfolio_results.md).
 strengths and weaknesses. It is evidence for the design, not a benchmark of
 record. Phase 2 measures the portfolio on thousands of problems
 ([13 §6](../../docs/13-wolfram-alpha-parity.md#6-measuring-parity-within-licence-terms)).
+
+## Spike 4: which Rubi provider? (Phase 2)
+
+Three candidates, each built by an agent and measured on the same
+1,200-problem sample of Rubi's test suite: a Symja sidecar, the
+`rubi-integrate` Python port, and our own compiler of Rubi's rule files.
+Comparison and the shared ceiling: [`rubi/README.md`](rubi/README.md);
+each candidate's report is next to it. In short, no candidate is cheap,
+and each adds only 2–3% verified answers over the oracle portfolio
+([parity dashboard v1](../parity/rubi_sample_v1.md)); Rubi's value for
+incal is steps.
+
+Also measured in Phase 2: SymPy's `manualintegrate` as a step source on
+the rows the native rules miss ([`manualintegrate/RESULTS.md`](manualintegrate/RESULTS.md)).

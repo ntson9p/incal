@@ -400,7 +400,7 @@ def _pct(x: float) -> str:
 def to_markdown(rows: Sequence[Row], meta: dict[str, Any]) -> str:
     cols = columns(rows)
     out = [
-        f"# Parity dashboard: {meta.get('title', 'Rubi sample')}",
+        f"# {meta.get('title', 'Parity dashboard')}",
         "",
         f"{len(rows)} problems; engines: {meta.get('engines', '')}; "
         f"{meta.get('seconds', '')} s per engine, complete mode. "
