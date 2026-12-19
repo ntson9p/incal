@@ -47,9 +47,14 @@ TIDY_ROUNDS = 3
 WORK_BUDGET = 400
 """Integrals solved (or attempted) per problem."""
 
-ALGEBRA_BUDGET: int | None = None
+ALGEBRA_BUDGET: int | None = 100_000
 """Algebra work units (:mod:`incal.core.work`) the search may spend per
-problem; ``None``: no limit."""
+problem; ``None``: no limit. Calibrated on the 1,009-problem textbook
+corpus: the native solver's whole solution (search, simplification and
+presentation) costs at most 66,318 units there (``rat038``), 22,210 at the
+99th percentile. So no textbook solution comes near the limit, while a
+search lost in symbolic expansion (``(a + bx)^6/(c + kx)^4``: 36 s
+without a result) stops after a few seconds and the engines answer."""
 
 
 @dataclass
