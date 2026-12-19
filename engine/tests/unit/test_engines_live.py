@@ -221,12 +221,31 @@ def test_maxima_questions_and_principal_values(maxima: ProcessEngine) -> None:
     assert isinstance(out, NoAnswer) and out.reason == "unsupported"  # "Is k equal to -1?"
     task = indefinite("x^2")
     assert verified_antiderivative(task, maxima.solve(task, SECONDS))  # the next one works
-    out = maxima.solve(definite(r"\frac{1}{x}", "-1", "1"), SECONDS)
+    out = maxima.solve(definite(r"\frac{1}{x-1}", "0", "3"), SECONDS)
     assert isinstance(out, NoAnswer) and out.reason == "divergent"  # "Principal Value"
     out = maxima.solve(definite(r"\frac{1}{x^2}", "-1", "1"), SECONDS)
     assert isinstance(out, NoAnswer) and out.reason == "divergent"
     out = maxima.solve(indefinite(r"\frac{1}{x}"), SECONDS)
     assert isinstance(out, Candidate) and out.answer == p(r"\ln|x|")  # logabs: true
+
+
+@pytest.mark.parametrize(
+    ("f", "lower", "upper"), [(r"\frac{1}{x}", "-1", "1"), (r"\tan x", "0", r"\pi")]
+)
+def test_silent_principal_values_are_never_accepted(f: str, lower: str, upper: str) -> None:
+    # Maxima 5.46 announces "Principal Value" here; 5.49 answers 0 and iπ silently.
+    # Both integrals diverge: no finite value may be chosen, Maxima's least of all.
+    pf = portfolio("maxima")
+    try:
+        r = pf.run(definite(f, lower, upper), complete=True)
+        assert r.chosen is None or _infinite(r.chosen.answer), r
+        assert all(v.engine != "maxima" or _infinite(v.answer) for v in r.verified), r
+    finally:
+        pf.close()
+
+
+def _infinite(e: Expr) -> bool:
+    return e in (Const(ConstKind.INF), Const(ConstKind.NEG_INF))
 
 
 def test_fricas_poles(fricas: ProcessEngine) -> None:

@@ -28,9 +28,16 @@ postfix ``n!``, ``lsum``/``rootsof``, … have no IR form.
 
 **Pitfalls handled.** "defint: integral is divergent." is a divergence
 claim, not an answer; "Principal Value" means Maxima returned a Cauchy
-principal value of a divergent integral (``∫_{-1}^1 dx/x = 0``), which is
-also a divergence claim; indefinite integrals run with ``logabs: true`` so
-``∫dx/x = log(abs(x))``.
+principal value of a divergent integral (``∫_0^3 dx/(x-1) = ln 2``), which
+is also a divergence claim; indefinite integrals run with ``logabs: true``
+so ``∫dx/x = log(abs(x))``.
+
+**Not caught here.** Maxima 5.49 returns some principal values without the
+notice: ``0`` for an odd integrand on a symmetric interval across a pole
+(``∫_{-1}^1 dx/x``), and ``%i*%pi`` for ``∫_0^π tan x dx``. Such a value
+reaches the portfolio as an ordinary candidate, where quadrature cannot
+certify it and the singularity scan bars it from agreement
+(:mod:`.portfolio`), so it is never accepted.
 """
 
 from __future__ import annotations
