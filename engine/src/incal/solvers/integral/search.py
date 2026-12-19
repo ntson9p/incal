@@ -326,7 +326,12 @@ def spread_numbers(e: Expr) -> Expr:
     if isinstance(e, Neg) and isinstance(e.arg, Add):  # -(a - b) → -a + b
         return Add(tuple(mul(num(-1), spread_numbers(u)) for u in e.arg.terms))
     if not isinstance(e, Add):
-        return e
+        whole = _number_times_sum(e)
+        if whole is None or not _nested_fraction(whole[1]):
+            return e
+        # \frac{x - \frac{\sin 2x}{2}}{2} → \frac{x}{2} - \frac{\sin 2x}{4}
+        c, inner = whole
+        return Add(tuple(mul(num(c), spread_numbers(u)) for u in inner.terms))
     terms: list[Expr] = []
     for t in e.terms:
         parts = _number_times_sum(t)
@@ -336,6 +341,10 @@ def spread_numbers(e: Expr) -> Expr:
         c, inner = parts
         terms.extend(mul(num(c), spread_numbers(u)) for u in inner.terms)
     return Add(tuple(terms))
+
+
+def _nested_fraction(s: Add) -> bool:
+    return any(isinstance(t.arg if isinstance(t, Neg) else t, Frac) for t in s.terms)
 
 
 def _number_times_sum(t: Expr) -> tuple[Fraction, Add] | None:

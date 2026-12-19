@@ -62,6 +62,12 @@ int-table-tanh = We use the integral of the hyperbolic tangent: { $formula }.
 int-table-coth = We use the integral of the hyperbolic cotangent: { $formula }.
     .title = Integral of the hyperbolic cotangent
 
+int-table-sech = We use the integral of the hyperbolic secant: { $formula }. Differentiating the right side gives back the integrand, because \(1 + \sinh^2 x = \cosh^2 x\).
+    .title = Integral of the hyperbolic secant
+
+int-table-csch = We use the integral of the hyperbolic cosecant: { $formula }.
+    .title = Integral of the hyperbolic cosecant
+
 int-table-sec2 = The secant squared is the derivative of the tangent: { $formula }.
     .title = Integral of the secant squared
 
@@ -183,6 +189,18 @@ int-trig-rational = We write everything in terms of the sine and the cosine, use
 
 int-trig-tan-sec = We write the quotient of powers as powers of the tangent and the secant (or the cotangent and the cosecant): { $f } = { $g }.
     .title = Rewrite with the tangent and the secant
+
+int-hyperbolic-rational = We write everything in terms of the hyperbolic sine and cosine, use { $identity } and cancel, so that the integrand becomes a sum of simple powers: { $f } = { $g }.
+    .title = Simplify with hyperbolic identities
+
+int-hyperbolic-tan-sec = We write the quotient of powers as powers of the hyperbolic tangent and secant (or cotangent and cosecant): { $f } = { $g }.
+    .title = Rewrite with the hyperbolic tangent and secant
+
+int-hyperbolic-exp = We write the hyperbolic function with exponentials, { $identity }, and multiply out, so that the powers of \(e\) combine: { $f } = { $g }.
+    .title = Write with exponentials
+
+int-hyperbolic-exp-log = We write the hyperbolic function with exponentials, { $identity }. An exponential of a logarithm is a power, so only powers are left: { $f } = { $g }.
+    .title = Write with exponentials
 
 int-double-angle-expand = We write the double angle in terms of the single angle, { $identity }, so that every factor has the same argument: { $f } = { $g }.
     .title = Expand the double angle

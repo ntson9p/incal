@@ -1,4 +1,5 @@
-"""Rational functions of the sine and cosine (docs/06 §2.6).
+"""Rational functions of the sine and cosine, or of the hyperbolic sine and
+cosine (docs/06 §2.6).
 
 ``int.trig_rational`` reads an integrand built from the six trigonometric
 functions of whole multiples of one angle ``u`` as a rational function of
@@ -13,6 +14,10 @@ functions of whole multiples of one angle ``u`` as a rational function of
    ``a\\sin^i u\\cos^j u`` (``i``, ``j`` whole numbers, maybe negative) by
    partial fractions over ``s`` and ``1 - s^2 = c^2``.
 
+The hyperbolic functions work the same way with ``c^2 = 1 + s^2``
+(``\\cosh^2 u - \\sinh^2 u = 1``); ``1 + s^2`` has no linear factors, so only
+powers of ``s`` and of ``1 + s^2 = c^2`` are left in the denominator.
+
 Every step is an identity of rational functions, so the result equals the
 integrand wherever both are defined (the verifier checks it at sample
 points). The method applies only when the integrand needs it — a multiple
@@ -25,6 +30,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Iterator
+from dataclasses import dataclass
 from fractions import Fraction
 
 from incal.algebra import poly
@@ -46,7 +52,6 @@ from incal.solvers.integral.common import (
 from incal.solvers.integral.rewrite import rewritten
 from incal.solvers.integral.search import Method, Search
 
-TRIG = ("sin", "cos", "tan", "cot", "sec", "csc")
 MAX_MULTIPLE = 6
 """The largest multiple ``k`` of the angle in ``\\sin ku``, ``\\cos ku``."""
 MAX_DEGREE = 24
@@ -59,25 +64,58 @@ DOUBLE_ANGLE_COST = 0.8
 
 Elem = tuple[Poly, Poly]
 """``A(s) + c·B(s)``, the remainder of a polynomial in ``s`` and ``c`` on
-division by ``s^2 + c^2 - 1``."""
+division by ``c^2 - Q(s)``."""
 Rat = tuple[Elem, Elem]
 """A quotient of two elements."""
 
 _ONE: Poly = (Fraction(1),)
 _S: Poly = (Fraction(0), Fraction(1))
-_Q: Poly = (Fraction(1), Fraction(0), Fraction(-1))
-"""``1 - s^2``, that is ``c^2``."""
-_MINUS_S: Poly = (Fraction(1), Fraction(-1))
-"""``1 - s``."""
-_PLUS_S: Poly = (Fraction(1), Fraction(1))
-"""``1 + s``."""
 
 
-# -- the ring Q(s)[c] / (s^2 + c^2 - 1) ----------------------------------------------------
-def _emul(a: Elem, b: Elem) -> Elem:
+@dataclass(frozen=True)
+class Family:
+    """The circular or the hyperbolic functions."""
+
+    names: tuple[str, str, str, str, str, str]
+    """The sine, cosine, tangent, cotangent, secant and cosecant."""
+    q: Poly
+    """``c^2`` as a polynomial in ``s``."""
+    sign: int
+    """``\\cos(a + b) = \\cos a\\cos b + sign·\\sin a\\sin b``."""
+    factors: tuple[Poly, ...]
+    """The irreducible factors of ``q``."""
+
+    @property
+    def sin(self) -> str:
+        return self.names[0]
+
+    @property
+    def cos(self) -> str:
+        return self.names[1]
+
+
+CIRCULAR = Family(
+    ("sin", "cos", "tan", "cot", "sec", "csc"),
+    (Fraction(1), Fraction(0), Fraction(-1)),
+    -1,
+    ((Fraction(1), Fraction(-1)), (Fraction(1), Fraction(1))),
+)
+"""``c^2 = 1 - s^2 = (1 - s)(1 + s)``."""
+HYPERBOLIC = Family(
+    ("sinh", "cosh", "tanh", "coth", "sech", "csch"),
+    (Fraction(1), Fraction(0), Fraction(1)),
+    1,
+    ((Fraction(1), Fraction(0), Fraction(1)),),
+)
+"""``c^2 = 1 + s^2``."""
+FAMILIES = (CIRCULAR, HYPERBOLIC)
+
+
+# -- the ring Q(s)[c] / (c^2 - Q(s)) --------------------------------------------------------
+def _emul(a: Elem, b: Elem, q: Poly) -> Elem:
     (a1, b1), (a2, b2) = a, b
     return (
-        poly.add(poly.mul(a1, a2), poly.mul(_Q, poly.mul(b1, b2))),
+        poly.add(poly.mul(a1, a2), poly.mul(q, poly.mul(b1, b2))),
         poly.add(poly.mul(a1, b2), poly.mul(a2, b1)),
     )
 
@@ -94,13 +132,13 @@ def _const(v: Fraction) -> Rat:
     return (poly.trim([v]), ()), (_ONE, ())
 
 
-def _radd(a: Rat, b: Rat) -> Rat:
+def _radd(a: Rat, b: Rat, q: Poly) -> Rat:
     (n1, d1), (n2, d2) = a, b
-    return _eadd(_emul(n1, d2), _emul(n2, d1)), _emul(d1, d2)
+    return _eadd(_emul(n1, d2, q), _emul(n2, d1, q)), _emul(d1, d2, q)
 
 
-def _rmul(a: Rat, b: Rat) -> Rat:
-    return _emul(a[0], b[0]), _emul(a[1], b[1])
+def _rmul(a: Rat, b: Rat, q: Poly) -> Rat:
+    return _emul(a[0], b[0], q), _emul(a[1], b[1], q)
 
 
 def _rinv(a: Rat) -> Rat | None:
@@ -110,7 +148,7 @@ def _rinv(a: Rat) -> Rat | None:
     return d, n
 
 
-def _rpow(a: Rat, n: int) -> Rat | None:
+def _rpow(a: Rat, n: int, q: Poly) -> Rat | None:
     if n < 0:
         inv = _rinv(a)
         if inv is None:
@@ -118,7 +156,7 @@ def _rpow(a: Rat, n: int) -> Rat | None:
         a, n = inv, -n
     out = _const(Fraction(1))
     for _ in range(n):
-        out = _rmul(out, a)
+        out = _rmul(out, a, q)
     return out
 
 
@@ -126,15 +164,16 @@ def _too_big(a: Rat) -> bool:
     return any(poly.degree(p) > MAX_DEGREE for e in a for p in e)
 
 
-def _angle(k: int) -> tuple[Elem, Elem]:
+def _angle(k: int, family: Family) -> tuple[Elem, Elem]:
     """``\\cos ku`` and ``\\sin ku`` as elements."""
     c: Elem = ((), _ONE)
     s: Elem = (_S, ())
+    q = family.q
     cos_k, sin_k = c, s
     for _ in range(abs(k) - 1):
         cos_k, sin_k = (
-            _eadd(_emul(cos_k, c), _escale(_emul(sin_k, s), Fraction(-1))),
-            _eadd(_emul(sin_k, c), _emul(cos_k, s)),
+            _eadd(_emul(cos_k, c, q), _escale(_emul(sin_k, s, q), Fraction(family.sign))),
+            _eadd(_emul(sin_k, c, q), _emul(cos_k, s, q)),
         )
     if k < 0:
         sin_k = _escale(sin_k, Fraction(-1))
@@ -143,9 +182,11 @@ def _angle(k: int) -> tuple[Elem, Elem]:
 
 # -- reading the integrand -------------------------------------------------------------------
 class _Reader:
-    def __init__(self, x: Sym, multiples: dict[str, int]) -> None:
+    def __init__(self, x: Sym, multiples: dict[str, int], family: Family) -> None:
         self.x = x
         self.multiples = multiples
+        self.family = family
+        self.q = family.q
 
     def read(self, e: Expr) -> Rat | None:
         x = self.x
@@ -161,15 +202,15 @@ class _Reader:
             out = self._fold(e.factors, add=False)
         elif isinstance(e, Neg):
             inner = self.read(e.arg)
-            out = None if inner is None else _rmul(_const(Fraction(-1)), inner)
+            out = None if inner is None else _rmul(_const(Fraction(-1)), inner, self.q)
         elif isinstance(e, Frac):
             top, bottom = self.read(e.num), self.read(e.den)
             inv = None if bottom is None else _rinv(bottom)
-            out = None if top is None or inv is None else _rmul(top, inv)
+            out = None if top is None or inv is None else _rmul(top, inv, self.q)
         elif isinstance(e, Pow):
             n = rational(e.exp)
             base = self.read(e.base) if n is not None and n.denominator == 1 else None
-            out = None if base is None or n is None else _rpow(base, int(n))
+            out = None if base is None or n is None else _rpow(base, int(n), self.q)
         else:
             return None
         return None if out is None or _too_big(out) else out
@@ -180,44 +221,46 @@ class _Reader:
             r = self.read(p)
             if r is None:
                 return None
-            acc = _radd(acc, r) if add else _rmul(acc, r)
+            acc = _radd(acc, r, self.q) if add else _rmul(acc, r, self.q)
         return acc
 
     def _function(self, e: Apply) -> Rat | None:
-        if e.fn not in TRIG or len(e.args) != 1:
+        names = self.family.names
+        if e.fn not in names or len(e.args) != 1:
             return None
         k = self.multiples.get(canonical_key(e.args[0]))
         if k is None:
             return None
-        cos_k, sin_k = _angle(k)
+        cos_k, sin_k = _angle(k, self.family)
         one: Elem = (_ONE, ())
-        return {
-            "sin": (sin_k, one),
-            "cos": (cos_k, one),
-            "tan": (sin_k, cos_k),
-            "cot": (cos_k, sin_k),
-            "sec": (one, cos_k),
-            "csc": (one, sin_k),
-        }[e.fn]
+        quotients = (
+            (sin_k, one),
+            (cos_k, one),
+            (sin_k, cos_k),
+            (cos_k, sin_k),
+            (one, cos_k),
+            (one, sin_k),
+        )
+        return quotients[names.index(e.fn)]
 
 
-def _arguments(e: Expr, x: Sym, out: dict[str, Expr]) -> bool:
-    """Collect the arguments of the trigonometric functions in ``e``; false if
+def _arguments(e: Expr, x: Sym, out: dict[str, Expr], names: tuple[str, ...]) -> bool:
+    """Collect the arguments of the functions ``names`` in ``e``; false if
     ``x`` appears anywhere else."""
-    if isinstance(e, Apply) and e.fn in TRIG and len(e.args) == 1 and depends(e, x):
+    if isinstance(e, Apply) and e.fn in names and len(e.args) == 1 and depends(e, x):
         out.setdefault(canonical_key(e.args[0]), e.args[0])
         return True
     if e == x:
         return False
     if isinstance(e, Apply) and depends(e, x):
         return False
-    return all(_arguments(k, x, out) for k in e.children())
+    return all(_arguments(k, x, out, names) for k in e.children())
 
 
-def base_angle(f: Expr, x: Sym) -> tuple[Expr, dict[str, int]] | None:
+def base_angle(f: Expr, x: Sym, family: Family) -> tuple[Expr, dict[str, int]] | None:
     """The angle ``u`` and each argument's multiple ``k`` (argument ``ku``)."""
     args: dict[str, Expr] = {}
-    if not _arguments(f, x, args) or not args:
+    if not _arguments(f, x, args, family.names) or not args:
         return None
     if len(args) == 1:
         ((key, arg),) = args.items()
@@ -276,24 +319,30 @@ def _put(out: Terms, key: tuple[int, int], v: Fraction) -> None:
             del out[key]
 
 
-def _laurent(p: Poly, r: Poly) -> Terms | None:
+def _laurent(p: Poly, r: Poly, family: Family) -> Terms | None:
     """``p / r`` as terms ``a s^i c^{2j}``, or ``None`` when ``r`` has a factor
-    other than ``s``, ``1 - s`` and ``1 + s``."""
+    other than ``s`` and the factors of ``c^2`` (``1 - s`` and ``1 + s``, or
+    ``1 + s^2``)."""
     out: Terms = {}
     if not p:
         return out
+    q = family.q
     g = poly.gcd(p, r)
     p, r = poly.divide(p, g)[0], poly.divide(r, g)[0]
     k = next(i for i, v in enumerate(r) if v)
     r = poly.trim(r[k:])
-    r, minus = _strip(r, _MINUS_S)
-    r, plus = _strip(r, _PLUS_S)
+    counts: list[int] = []
+    for factor in family.factors:
+        r, n = _strip(r, factor)
+        counts.append(n)
     if poly.degree(r) != 0:
         return None
-    m = max(minus, plus)
-    complete = poly.mul(poly.power(_MINUS_S, m - minus), poly.power(_PLUS_S, m - plus))
+    m = max(counts)
+    complete = _ONE
+    for factor, n in zip(family.factors, counts, strict=True):
+        complete = poly.mul(complete, poly.power(factor, m - n))
     p = poly.scale(poly.mul(p, complete), 1 / r[0])
-    qm = poly.power(_Q, m)
+    qm = poly.power(q, m)
     b = p
     if k:
         a = poly.trim(list(poly.mul(p, _series_inverse(qm, k))[:k]))
@@ -306,20 +355,20 @@ def _laurent(p: Poly, r: Poly) -> Terms | None:
         _put(out, (i, 0), v)
     j = 0
     while low:
-        low, part = poly.divide(low, _Q)
+        low, part = poly.divide(low, q)
         for i, v in enumerate(part):
             _put(out, (i, 2 * (j - m)), v)
         j += 1
     return out
 
 
-def _decompose(f: Rat) -> Terms | None:
+def _decompose(f: Rat, family: Family) -> Terms | None:
     (n, (c, e)) = f
-    r = poly.sub(poly.mul(c, c), poly.mul(_Q, poly.mul(e, e)))
+    r = poly.sub(poly.mul(c, c), poly.mul(family.q, poly.mul(e, e)))
     if not r:
         return None
-    p, q = _emul(n, (c, poly.scale(e, Fraction(-1))))
-    even, odd = _laurent(p, r), _laurent(q, r)
+    p, q = _emul(n, (c, poly.scale(e, Fraction(-1))), family.q)
+    even, odd = _laurent(p, r, family), _laurent(q, r, family)
     if even is None or odd is None:
         return None
     for (i, j), v in odd.items():
@@ -333,17 +382,11 @@ def _factor(name: str, u: Expr, n: int) -> Expr:
     return f if n == 1 else power(f, Int(n))
 
 
-def _monomial(i: int, j: int, u: Expr) -> Expr:
-    top = [_factor(name, u, n) for name, n in (("sin", i), ("cos", j)) if n > 0]
-    bottom = [_factor(name, u, -n) for name, n in (("sin", i), ("cos", j)) if n < 0]
-    t: Expr = mul(*top) if top else Int(1)
-    return Frac(t, mul(*bottom)) if bottom else t
-
-
-def _term(v: Fraction, i: int, j: int, u: Expr) -> Expr:
+def _term(v: Fraction, i: int, j: int, u: Expr, family: Family) -> Expr:
     """``v \\sin^i u \\cos^j u`` as a fraction: ``\\frac{2\\cos u}{3\\sin^2 u}``."""
-    top = [_factor(name, u, n) for name, n in (("sin", i), ("cos", j)) if n > 0]
-    bottom = [_factor(name, u, -n) for name, n in (("sin", i), ("cos", j)) if n < 0]
+    pairs = ((family.sin, i), (family.cos, j))
+    top = [_factor(name, u, n) for name, n in pairs if n > 0]
+    bottom = [_factor(name, u, -n) for name, n in pairs if n < 0]
     size = abs(v)
     if size.numerator != 1:
         top.insert(0, num(Fraction(size.numerator)))
@@ -354,22 +397,16 @@ def _term(v: Fraction, i: int, j: int, u: Expr) -> Expr:
     return Neg(m) if v < 0 else m
 
 
-def render(terms: Terms, u: Expr) -> Expr:
+def render(terms: Terms, u: Expr, family: Family) -> Expr:
     """``Σ a \\sin^i u \\cos^j u`` in the order of ``(i, j)``."""
     if not terms:
         return Int(0)
-    return add(*(_term(v, i, j, u) for (i, j), v in sorted(terms.items())))
+    return add(*(_term(v, i, j, u, family) for (i, j), v in sorted(terms.items())))
 
 
 # -- when the method is wanted ---------------------------------------------------------------
-_EXPONENTS = {
-    "sin": (1, 0),
-    "cos": (0, 1),
-    "tan": (1, -1),
-    "cot": (-1, 1),
-    "sec": (0, -1),
-    "csc": (-1, 0),
-}
+_EXPONENTS = ((1, 0), (0, 1), (1, -1), (-1, 1), (0, -1), (-1, 0))
+"""The powers of ``s`` and ``c`` in each of the six functions."""
 
 
 def _sum_below(e: Expr, x: Sym) -> bool:
@@ -387,7 +424,7 @@ def _sum_below(e: Expr, x: Sym) -> bool:
     return False
 
 
-def _awkward_product(f: Expr) -> bool:
+def _awkward_product(f: Expr, family: Family) -> bool:
     """``\\sin^i u\\cos^j u`` with negative powers of both, or a negative
     power of one and a power of at least 2 of the other."""
     terms = read_sum(f, TIDY)
@@ -395,90 +432,104 @@ def _awkward_product(f: Expr) -> bool:
         return False
     i = j = 0
     for base, exp in terms[0].factors:
-        if not (isinstance(base, Apply) and base.fn in _EXPONENTS):
+        if not (isinstance(base, Apply) and base.fn in family.names):
             return False
         if not (isinstance(exp, Fraction) and exp.denominator == 1):
             return False
-        di, dj = _EXPONENTS[base.fn]
+        di, dj = _EXPONENTS[family.names.index(base.fn)]
         i, j = i + di * int(exp), j + dj * int(exp)
     return (i < 0 and j < 0) or (i < 0 and j >= 2) or (j < 0 and i >= 2)
 
 
-def _wanted(f: Expr, x: Sym, multiples: dict[str, int]) -> bool:
+def _wanted(f: Expr, x: Sym, multiples: dict[str, int], family: Family) -> bool:
     if any(k != 1 for k in multiples.values()):
         return True
-    return _sum_below(f, x) or _awkward_product(f)
+    return _sum_below(f, x) or _awkward_product(f, family)
 
 
 # -- the method ------------------------------------------------------------------------------
 Angles = dict[str, int]
 
 
-def _angles(f: Expr, x: Sym) -> list[tuple[Expr, Angles]]:
-    """The angles to try: the natural one, and for a single argument ``2ax``
-    also ``ax`` (so that ``1 + \\cos 2x = 2\\cos^2 x``)."""
-    angle = base_angle(f, x)
+def _angles(f: Expr, x: Sym, family: Family) -> list[tuple[Expr, Angles, bool]]:
+    """The angles to try, each with whether only a single term is welcome:
+    the natural one; for a single argument ``2ax`` also ``ax`` (so that
+    ``1 + \\cos 2x = 2\\cos^2 x``); for any other single argument ``ax``
+    also ``\\frac{a}{2}x`` when the result is one term
+    (``\\frac{1}{1 + \\cos x} = \\frac{1}{2\\cos^2 \\frac{x}{2}}``)."""
+    angle = base_angle(f, x, family)
     if angle is None:
         return []
-    out = [angle]
     u, multiples = angle
+    out = [(u, multiples, False)]
     if len(multiples) == 1:
         parts = linear_parts(u, x)
         a = None if parts is None else rational(parts[0])
-        if parts is not None and a is not None and rational(parts[1]) == 0 and a.numerator == 2:
+        if parts is not None and a is not None and rational(parts[1]) == 0:
             half = x if a == 2 else tidy(mul(num(a / 2), x))
-            out.append((half, {key: 2 for key in multiples}))
+            out.append((half, {key: 2 for key in multiples}, a.numerator != 2))
     return out
 
 
-def trig_rational(f: Expr, x: Sym) -> list[tuple[Expr, Expr, Angles]]:
+def trig_rational(f: Expr, x: Sym) -> list[tuple[Expr, Expr, Angles, Family]]:
     """``f`` as short sums ``Σ a \\sin^i u \\cos^j u``, one for each angle ``u``
-    that works: the sum, ``u`` and the multiples."""
-    out: list[tuple[Expr, Expr, Angles]] = []
-    for u, multiples in _angles(f, x):
-        if not _wanted(f, x, multiples):
-            continue
-        read = _Reader(x, multiples).read(f)
-        terms = None if read is None else _decompose(read)
-        if terms is not None and len(terms) <= MAX_TERMS:
-            out.append((render(terms, u), u, multiples))
+    that works: the sum, ``u``, the multiples and the family."""
+    out: list[tuple[Expr, Expr, Angles, Family]] = []
+    for family in FAMILIES:
+        for u, multiples, single in _angles(f, x, family):
+            if not single and not _wanted(f, x, multiples, family):
+                continue
+            read = _Reader(x, multiples, family).read(f)
+            terms = None if read is None else _decompose(read, family)
+            if terms is not None and len(terms) <= (1 if single else MAX_TERMS):
+                out.append((render(terms, u, family), u, multiples, family))
     return out
 
 
-def _double(fn: str, u: Expr, form: str) -> Expr:
-    """``\\sin 2u`` or ``\\cos 2u`` in terms of ``u``."""
-    s, c = Apply("sin", (u,)), Apply("cos", (u,))
-    if fn == "sin":
+def _double(fn: str, u: Expr, form: str, family: Family) -> Expr:
+    """``\\sin 2u`` or ``\\cos 2u`` in terms of ``u`` (or the hyperbolic twins)."""
+    s, c = Apply(family.sin, (u,)), Apply(family.cos, (u,))
+    if fn == family.sin:
         return mul(Int(2), s, c)
+    s2, c2 = power(s, Int(2)), power(c, Int(2))
+    if family is HYPERBOLIC:
+        if form == "cos":
+            return add(mul(Int(2), c2), Neg(Int(1)))
+        if form == "sin":
+            return add(Int(1), mul(Int(2), s2))
+        return add(c2, s2)
     if form == "cos":
-        return add(mul(Int(2), power(c, Int(2))), Neg(Int(1)))
+        return add(mul(Int(2), c2), Neg(Int(1)))
     if form == "sin":
-        return add(Int(1), Neg(mul(Int(2), power(s, Int(2)))))
-    return add(power(c, Int(2)), Neg(power(s, Int(2))))
+        return add(Int(1), Neg(mul(Int(2), s2)))
+    return add(c2, Neg(s2))
 
 
-def _doubled(e: Expr, multiples: Angles) -> bool:
-    """``e`` is ``\\sin 2u`` or ``\\cos 2u``."""
+def _doubled(e: Expr, multiples: Angles, family: Family) -> bool:
+    """``e`` is ``\\sin 2u`` or ``\\cos 2u`` (or a hyperbolic twin)."""
     return (
         isinstance(e, Apply)
-        and e.fn in ("sin", "cos")
+        and e.fn in (family.sin, family.cos)
         and len(e.args) == 1
         and multiples.get(canonical_key(e.args[0])) == 2
     )
 
 
-def _identity(f: Expr, u: Expr, multiples: Angles) -> Eq:
+def _identity(f: Expr, u: Expr, multiples: Angles, family: Family) -> Eq:
     """The identity to quote: a double angle when there is one, else the
     Pythagorean identity."""
     for _, n in f.walk():
-        if _doubled(n, multiples):
+        if _doubled(n, multiples, family):
             assert isinstance(n, Apply)
-            return Eq(n, _double(n.fn, u, _cos_form(f, multiples)))
-    s, c = Apply("sin", (u,)), Apply("cos", (u,))
-    return Eq(add(power(s, Int(2)), power(c, Int(2))), Int(1))
+            return Eq(n, _double(n.fn, u, _cos_form(f, multiples, family), family))
+    s2 = power(Apply(family.sin, (u,)), Int(2))
+    c2 = power(Apply(family.cos, (u,)), Int(2))
+    if family is HYPERBOLIC:
+        return Eq(add(c2, Neg(s2)), Int(1))
+    return Eq(add(s2, c2), Int(1))
 
 
-def _cos_form(f: Expr, multiples: Angles) -> str:
+def _cos_form(f: Expr, multiples: Angles, family: Family) -> str:
     """Which form of ``\\cos 2u`` suits ``f``: ``cos`` when the other factors
     hold only cosines (``2\\cos^2 u - 1``), ``sin`` when only sines, else
     ``both``."""
@@ -487,44 +538,51 @@ def _cos_form(f: Expr, multiples: Angles) -> str:
         for _, n in f.walk()
         if isinstance(n, Apply) and n.args and multiples.get(canonical_key(n.args[0])) == 1
     }
-    if names and names <= {"cos", "sec"}:
+    sin, cos, _tan, _cot, sec, csc = family.names
+    if names and names <= {cos, sec}:
         return "cos"
-    if names and names <= {"sin", "csc"}:
+    if names and names <= {sin, csc}:
         return "sin"
     return "both"
+
+
+def _expand(  # noqa: PLR0917 - the walk's fixed context
+    e: Expr, u: Expr, multiples: Angles, family: Family, form: str, used: list[Eq]
+) -> Expr:
+    """``e`` with each double angle in terms of ``u``; the identities go to ``used``."""
+    if _doubled(e, multiples, family):
+        assert isinstance(e, Apply)
+        new = _double(e.fn, u, form, family)
+        used.append(Eq(e, new))
+        return bracketed(new)
+    kids = e.children()
+    if not kids:
+        return e
+    out = tuple(_expand(k, u, multiples, family, form, used) for k in kids)
+    return e if out == kids else e.rebuild(out)
 
 
 def expand_double_angles(f: Expr, x: Sym) -> tuple[Expr, Eq] | None:
     """``f`` with ``\\sin 2u`` and ``\\cos 2u`` written in terms of ``u`` when
     ``f`` also holds functions of ``u``; the result and one identity used."""
-    angles = base_angle(f, x)
-    if angles is None:
-        return None
-    u, multiples = angles
-    if 1 not in multiples.values() or 2 not in multiples.values():
-        return None
-    form = _cos_form(f, multiples)
-    first: list[Eq] = []
-
-    def walk(e: Expr) -> Expr:
-        if _doubled(e, multiples):
-            assert isinstance(e, Apply)
-            new = _double(e.fn, u, form)
-            first.append(Eq(e, new))
-            return bracketed(new)
-        kids = e.children()
-        if not kids:
-            return e
-        out = tuple(walk(k) for k in kids)
-        return e if out == kids else e.rebuild(out)
-
-    g = walk(f)
-    return (g, first[0]) if first else None
+    for family in FAMILIES:
+        angles = base_angle(f, x, family)
+        if angles is None:
+            continue
+        u, multiples = angles
+        if 1 not in multiples.values() or 2 not in multiples.values():
+            continue
+        used: list[Eq] = []
+        g = _expand(f, u, multiples, family, _cos_form(f, multiples, family), used)
+        if used:
+            return g, used[0]
+    return None
 
 
-def _tan_sec(f: Expr, x: Sym) -> Expr | None:
+def _tan_sec(f: Expr, x: Sym) -> tuple[Expr, Family] | None:
     """``\\frac{\\sin^i u}{\\cos^{i+k} u} = \\tan^i u\\sec^k u`` (and the cotangent
-    and cosecant twin), ready for ``t = \\tan u`` or the secant methods."""
+    and cosecant twin, and the hyperbolic ones), ready for ``t = \\tan u`` or
+    the secant methods."""
     terms = read_sum(f, TIDY)
     if len(terms) != 1:
         return None
@@ -532,7 +590,9 @@ def _tan_sec(f: Expr, x: Sym) -> Expr | None:
     powers: dict[str, int] = {}
     u: Expr | None = None
     for base, exp in t.factors:
-        if not (isinstance(base, Apply) and base.fn in ("sin", "cos") and len(base.args) == 1):
+        if not (isinstance(base, Apply) and len(base.args) == 1):
+            return None
+        if base.fn not in ("sin", "cos", "sinh", "cosh"):
             return None
         if not (isinstance(exp, Fraction) and exp.denominator == 1):
             return None
@@ -542,30 +602,40 @@ def _tan_sec(f: Expr, x: Sym) -> Expr | None:
         powers[base.fn] = int(exp)
     if u is None or linear_parts(u, x) is None:
         return None
-    i, j = powers.get("sin", 0), powers.get("cos", 0)
+    family = HYPERBOLIC if set(powers) <= {"sinh", "cosh"} else CIRCULAR
+    if not set(powers) <= {family.sin, family.cos}:
+        return None
+    sin, cos, tan, cot, sec, csc = family.names
+    i, j = powers.get(sin, 0), powers.get(cos, 0)
     if i >= 2 and j < 0 and i + j <= 0:
-        pair = (("tan", i), ("sec", -(i + j)))
+        pair = ((tan, i), (sec, -(i + j)))
     elif j >= 2 and i < 0 and i + j <= 0:
-        pair = (("cot", j), ("csc", -(i + j)))
+        pair = ((cot, j), (csc, -(i + j)))
     else:
         return None
     factors = [_factor(name, u, n) for name, n in pair if n > 0]
-    return tidy(mul(num(t.coef), *factors)) if t.coef != 1 else mul(*factors)
+    return (tidy(mul(num(t.coef), *factors)) if t.coef != 1 else mul(*factors)), family
 
 
 def _trig_rational(node: Integral, search: Search) -> Iterator[Derivation]:
     x, f = node.var, node.expr
     same = canonical_key(tidy(f))
-    for g, u, multiples in trig_rational(f, x):
+    for g, u, multiples, family in trig_rational(f, x):
         if canonical_key(tidy(g)) == same:
             continue
-        params: dict[str, Param] = {"identity": _identity(f, u, multiples)}
-        d = rewritten(node, g, "int.trig_rational", "int-trig-rational", params, search, COST)
+        params: dict[str, Param] = {"identity": _identity(f, u, multiples, family)}
+        rule = "int.trig_rational" if family is CIRCULAR else "int.hyperbolic_rational"
+        message = "int-trig-rational" if family is CIRCULAR else "int-hyperbolic-rational"
+        d = rewritten(node, g, rule, message, params, search, COST)
         if d is not None:
             yield d
-    g2 = _tan_sec(f, x)
-    if g2 is not None:
-        d = rewritten(node, g2, "int.trig_tan_sec", "int-trig-tan-sec", {}, search, TAN_SEC_COST)
+    quotient = _tan_sec(f, x)
+    if quotient is not None:
+        g2, family = quotient
+        circular = family is CIRCULAR
+        rule = "int.trig_tan_sec" if circular else "int.hyperbolic_tan_sec"
+        message = "int-trig-tan-sec" if circular else "int-hyperbolic-tan-sec"
+        d = rewritten(node, g2, rule, message, {}, search, TAN_SEC_COST)
         if d is not None:
             yield d
     expanded = expand_double_angles(f, x)

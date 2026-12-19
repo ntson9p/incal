@@ -9,14 +9,16 @@ shared by every factor.
   ready for ``t = \\cos u``. Hyperbolic functions likewise with
   ``\\sinh^2 = \\cosh^2 - 1``.
 * ``int.trig_power_reduce``: even powers only: ``\\sin^2 u = \\frac{1 - \\cos 2u}{2}``,
-  ``\\cos^2 u = \\frac{1 + \\cos 2u}{2}``.
+  ``\\cos^2 u = \\frac{1 + \\cos 2u}{2}``; hyperbolic:
+  ``\\sinh^2 u = \\frac{\\cosh 2u - 1}{2}``, ``\\cosh^2 u = \\frac{\\cosh 2u + 1}{2}``.
 * ``int.tan_power``: ``\\tan^n u = \\tan^{n-2} u(\\sec^2 u - 1)`` (and the cotangent).
 * ``int.sec_even``: ``\\sec^{2k} u = (1 + \\tan^2 u)^{k-1}\\sec^2 u``, ready for
   ``t = \\tan u``.
 * ``int.tan_odd_sec``: an odd power of the tangent times a secant:
   ``\\tan^{2k+1} u = (\\sec^2 u - 1)^k \\tan u``, ready for ``t = \\sec u``.
 * ``int.product_to_sum``: ``\\sin A \\cos B``, ``\\sin A \\sin B``, ``\\cos A \\cos B``
-  with different arguments as sums.
+  with different arguments as sums (and the hyperbolic twins, where
+  ``\\sinh A \\sinh B = \\frac{\\cosh(A + B) - \\cosh(A - B)}{2}``).
 """
 
 from __future__ import annotations
@@ -31,6 +33,7 @@ from incal.ir.build import add, mul, num, sub
 from incal.ir.nodes import Apply, Eq, Expr, Frac, Int, Integral, Neg, Root, Sym
 from incal.ir.normal import canonical_key
 from incal.solvers.integral.common import (
+    EXPANDED,
     TIDY,
     depends,
     linear_parts,
@@ -170,20 +173,29 @@ def _odd_power(node: Integral, search: Search) -> Iterator[Derivation]:
 # -- even powers: power reduction ---------------------------------------------------------------
 def _power_reduce(node: Integral, search: Search) -> Iterator[Derivation]:
     m = _monomial(node.expr, node.var)
-    if m is None or not set(m.powers) <= {"sin", "cos"}:
+    if m is None or not m.powers:
         return
-    if any(n < 0 or n % 2 for n in m.powers.values()) or not m.powers:
+    if set(m.powers) <= {"sin", "cos"}:
+        sin, cos = "sin", "cos"
+    elif set(m.powers) <= {"sinh", "cosh"}:
+        sin, cos = "sinh", "cosh"
+    else:
+        return
+    if any(n < 0 or n % 2 for n in m.powers.values()):
         return
     double = tidy(mul(Int(2), m.u))
-    cos2 = _fn("cos", double)
+    cos2 = _fn(cos, double)
+    # \sin^2 u = \frac{1 - \cos 2u}{2}, but \sinh^2 u = \frac{\cosh 2u - 1}{2}
+    sin_half = Frac(sub(_ONE, cos2) if sin == "sin" else sub(cos2, _ONE), Int(2))
+    cos_half = Frac(add(_ONE, cos2) if sin == "sin" else add(cos2, _ONE), Int(2))
     factors: list[Expr] = []
     for name, n in m.powers.items():
-        half = Frac(sub(_ONE, cos2) if name == "sin" else add(_ONE, cos2), Int(2))
+        half = sin_half if name == sin else cos_half
         factors.append(half if n == 2 else power(half, Int(n // 2)))
     g = _product(m, factors)
     params: dict[str, Param] = {
-        "sin2": Eq(power(_fn("sin", m.u), Int(2)), Frac(sub(_ONE, cos2), Int(2))),
-        "cos2": Eq(power(_fn("cos", m.u), Int(2)), Frac(add(_ONE, cos2), Int(2))),
+        "sin2": Eq(power(_fn(sin, m.u), Int(2)), sin_half),
+        "cos2": Eq(power(_fn(cos, m.u), Int(2)), cos_half),
     }
     out = rewritten(node, g, "int.trig_power_reduce", "int-trig-power-reduce", params, search, 1.2)
     if out is not None:
@@ -260,26 +272,40 @@ def _product_to_sum(node: Integral, search: Search) -> Iterator[Derivation]:
     (b1, e1), (b2, e2) = t.factors
     if e1 != 1 or e2 != 1 or not isinstance(b1, Apply) or not isinstance(b2, Apply):
         return
-    if {b1.fn, b2.fn} - {"sin", "cos"}:
+    hyperbolic = not {b1.fn, b2.fn} - {"sinh", "cosh"}
+    if {b1.fn, b2.fn} - {"sin", "cos"} and not hyperbolic:
         return
+    sin, cos = ("sinh", "cosh") if hyperbolic else ("sin", "cos")
     a, b = b1.args[0], b2.args[0]
     if linear_parts(a, x) is None or linear_parts(b, x) is None:
         return
     if canonical_key(a) == canonical_key(b) or not depends(a, x):
         return
-    if b1.fn == "cos" and b2.fn == "sin":
+    if b1.fn == cos and b2.fn == sin:
         b1, b2, a, b = b2, b1, b, a
-    diff, total = tidy(sub(a, b)), tidy(add(a, b))
-    if b1.fn == "sin" and b2.fn == "cos":  # sin A cos B = (sin(A+B) + sin(A-B))/2
-        inner = add(_fn("sin", total), _fn("sin", diff))
-    elif b1.fn == "sin":  # sin A sin B = (cos(A-B) - cos(A+B))/2
-        inner = sub(_fn("cos", diff), _fn("cos", total))
-    else:  # cos A cos B = (cos(A-B) + cos(A+B))/2
-        inner = add(_fn("cos", diff), _fn("cos", total))
+    total, diff = normalize(add(a, b), EXPANDED), normalize(sub(a, b), EXPANDED)
+    flip = _negative_slope(diff, x)  # sin(A - B) = -sin(B - A), cos(A - B) = cos(B - A)
+    if flip:
+        diff = normalize(sub(b, a), EXPANDED)
+    if b1.fn == sin and b2.fn == cos:  # sin A cos B = (sin(A+B) + sin(A-B))/2, sinh too
+        both = (_fn(sin, total), _fn(sin, diff))
+        inner = sub(*both) if flip else add(*both)
+    elif b1.fn == sin and hyperbolic:  # sinh A sinh B = (cosh(A+B) - cosh(A-B))/2
+        inner = sub(_fn(cos, total), _fn(cos, diff))
+    elif b1.fn == sin:  # sin A sin B = (cos(A-B) - cos(A+B))/2
+        inner = sub(_fn(cos, diff), _fn(cos, total))
+    else:  # cos A cos B = (cos(A-B) + cos(A+B))/2, cosh too
+        inner = add(_fn(cos, diff), _fn(cos, total))
     g = tidy(mul(num(t.coef / 2), inner)) if t.coef != 2 else inner
     out = rewritten(node, g, "int.product_to_sum", "int-product-to-sum", {}, search, 1.0)
     if out is not None:
         yield out
+
+
+def _negative_slope(u: Expr, x: Sym) -> bool:
+    parts = linear_parts(u, x)
+    slope = None if parts is None else rational(parts[0])
+    return slope is not None and slope < 0
 
 
 # -- reciprocals and sines/cosines -------------------------------------------------------------

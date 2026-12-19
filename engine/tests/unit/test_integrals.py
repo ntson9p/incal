@@ -112,6 +112,24 @@ SOLVED = [
     r"\frac{x^2}{\sqrt{x^2-4}}",
     # algebraic substitution u = \sqrt{x^2 + c}
     r"\frac{x^3}{\sqrt{x^2+1}}",
+    # hyperbolic functions: identities, the table, exponentials
+    r"\sinh^2 x",
+    r"\cosh^2(3x)",
+    r"\sinh^2 x\cosh^2 x",
+    r"\tanh^2 x",
+    r"\coth^2 x",
+    r"\tanh^3 x",
+    r"\frac{1}{1+\cosh x}",
+    r"\frac{\sinh^2 x}{\cosh^4 x}",
+    r"\operatorname{sech} x",
+    r"\operatorname{csch}(2x)",
+    r"\sinh x\sinh 3x",
+    r"\sinh 2x\cosh x",
+    r"e^{x}\sinh x",
+    r"e^{-x}\cosh x",
+    r"e^{2x}\cosh x",
+    r"\cosh x\cos x",
+    r"\sin x\cos 3x",
 ]
 
 UNCASED = [
@@ -156,6 +174,7 @@ SYMPY_WEAK = [
     # SymPy answers with cases, or gives up
     r"\frac{x}{\sqrt{1-x^4}}",
     r"\frac{\cos^3 x}{\sqrt{\sin x}}",
+    r"\sinh(\ln x)",
 ]
 
 

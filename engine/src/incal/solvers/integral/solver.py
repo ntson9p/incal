@@ -15,6 +15,7 @@ from incal.core.steps import Derivation
 from incal.ir.nodes import Expr, Integral
 from incal.solvers.integral import (
     exponential,
+    hyperbolic,
     local,
     parts,
     rational,
@@ -40,6 +41,7 @@ configure(
     [
         *rewrite.METHODS,
         *exponential.METHODS,
+        *hyperbolic.METHODS,
         *special.METHODS,
         *rational.METHODS,
         *trig.METHODS,

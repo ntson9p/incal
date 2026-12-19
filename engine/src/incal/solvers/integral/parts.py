@@ -26,7 +26,7 @@ from fractions import Fraction
 from incal.algebra.terms import Exponent, Term, normalize, read_sum, write_sum
 from incal.core.steps import Derivation, Level, Step
 from incal.ir.build import E, add, mul, num, sub
-from incal.ir.nodes import Apply, Derivative, Expr, Frac, Integral, Sym
+from incal.ir.nodes import Apply, Derivative, Expr, Frac, Integral, Neg, Sym
 from incal.solvers.integral.common import (
     FULL,
     TIDY,
@@ -230,16 +230,18 @@ def parts(node: Integral, search: Search) -> Iterator[Derivation]:
 
 
 def cyclic(node: Integral, search: Search) -> Iterator[Derivation]:
-    """``e^{ax}\\sin bx`` and friends: parts twice, then solve for ``I``."""
+    """``e^{ax}\\sin bx`` and friends: parts twice, then solve for ``I``.
+    A hyperbolic sine or cosine can take the exponential's part
+    (``\\cosh x\\cos x``): ``u`` is then the sine or cosine both times."""
     x, f = node.var, node.expr
-    splits = _splits(f, x, (TRIG,))
-    if not splits or not any(liate(b, e, x) == EXP for b, e in _factors(f)):
+    splits = _cyclic_splits(f, x)
+    if not splits:
         return
     first = _once(node, splits[0], search)
     if first is None or rational(first.r) == 0:
         return
     inner_node = Integral(first.r, x)
-    inner_splits = _splits(first.r, x, (TRIG,))
+    inner_splits = _cyclic_splits(first.r, x)
     if not inner_splits:
         return
     second = _once(inner_node, inner_splits[0], search)
@@ -249,6 +251,23 @@ def cyclic(node: Integral, search: Search) -> Iterator[Derivation]:
     if depends(k, x) or rational(k) == 1:
         return
     yield _solve_for_integral(node, first, second, k, search)
+
+
+def _cyclic_splits(f: Expr, x: Sym) -> list[_Split]:
+    """The splits for the cyclic method: ``u`` the trigonometric factor of
+    an exponential times a sine or cosine, or the sine or cosine of a
+    hyperbolic times a circular function."""
+    splits = _splits(f, x, (TRIG,))
+    factors = _factors(f)
+    if any(liate(b, e, x) == EXP for b, e in factors):
+        return splits
+    names = [b.fn for b, e in factors if isinstance(b, Apply) and e == 1]
+    if len(factors) != 2 or len(names) != 2:
+        return []
+    circular = [n for n in names if n in ("sin", "cos")]
+    if len(circular) != 1 or not set(names) - set(circular) <= {"sinh", "cosh"}:
+        return []
+    return [s for s in splits if isinstance(s.u, Apply) and s.u.fn in ("sin", "cos")]
 
 
 def _factors(f: Expr) -> list[tuple[Expr, object]]:
@@ -263,7 +282,7 @@ def _solve_for_integral(
     s1 = first.step
     s2 = second.step.lifted(s1.after, _integral_path(s1.after))
     rest = tidy(sub(first.uv, second.uv))
-    with_i = add(rest, mul(k, node))
+    with_i = add(rest, Neg(node) if rational(k) == -1 else mul(k, node))
     collect = rewrite_step(
         "int.parts_collect",
         "int-parts-collect",

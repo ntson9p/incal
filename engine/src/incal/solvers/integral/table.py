@@ -100,6 +100,8 @@ _FUNCTIONS: dict[str, Builder] = {
     "cosh": lambda u: fn("sinh", u),
     "tanh": lambda u: fn("ln", fn("cosh", u)),
     "coth": lambda u: ln_abs(fn("sinh", u)),
+    "sech": lambda u: fn("arctan", fn("sinh", u)),
+    "csch": lambda u: ln_abs(fn("tanh", tidy(Frac(u, Int(2))))),
     "exp": lambda u: Pow(E, u),
 }
 """``∫ F(u) du`` for single functions."""
