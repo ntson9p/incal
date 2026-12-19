@@ -343,6 +343,24 @@ int-removable-cancel = The numerator and the denominator have the common factor 
 int-removable-conjugate = We multiply the numerator and the denominator by the conjugate { $conjugate }: { $product }, and cancelling the common factor gives { $result } for { $points }. Only single points are affected, and they do not change the integral.
     .title = Multiply by the conjugate
 
+int-improper-infinite = The interval is unbounded, so the integral is defined as a limit: we integrate over a bounded interval, with \({ $t }\) in place of { $point }, then take the limit as \({ $t }\) tends to { $point }.
+    .title = Write the improper integral as a limit
+
+int-improper-endpoint = The integrand is not defined at \({ $x } = { $point }\), so the integral is improper there. It is defined as a limit: we integrate with \({ $t }\) in place of { $point }, inside the interval, then let \({ $t }\) approach { $point }.
+    .title = Write the improper integral as a limit
+
+int-improper-split = The integral is improper at { $improper }. We split it at { $points }, so that each part is improper at one end only; the integral converges only if every part does.
+    .title = Split the improper integral
+
+int-improper-diverges = The limit is { $value }, not a finite number, so the integral diverges.
+    .title = The integral diverges
+
+int-improper-parts-diverge = A part diverges to { $value } and no part diverges the other way, so the whole integral diverges to { $value }.
+    .title = The integral diverges
+
+int-improper-no-value = One part diverges to { $plus } and another to { $minus }. So the integral diverges, and it has no value: a sum of { $plus } and { $minus } is not defined.
+    .title = The integral diverges
+
 ## Finishing
 
 int-constant-of-integration = Every antiderivative differs from this one by a constant, so we add an arbitrary constant { $c }.

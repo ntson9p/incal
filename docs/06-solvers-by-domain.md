@@ -116,6 +116,16 @@ shifted exponent, `\sin u\cos u = \frac12\sin 2u`), substitution (also
    factor (after multiplying by a conjugate for `\sqrt{x} − \sqrt{2}`) when the
    result is continuous on `[a, b]` and the integrand is undefined only at
    finitely many exactly located points.
+   **Improper integrals** (`incal.solvers.integral.improper`): the points
+   where the integrand is not defined are the exact zeros of its danger
+   functions (denominators, logarithm arguments, …); the integral is split
+   there (`int.improper_split`) and a part improper at both ends once more
+   at a simple point, so that each part is improper at one end. Each part
+   follows the definition: `\int_a^\infty f = \lim_{t\to\infty}\int_a^t f`
+   (`int.improper_infinite`, `int.improper_endpoint` from inside at a
+   singular bound), FTC on `[a, t]`, the values, then the limit solver (§3).
+   An infinite limit means divergence (`int.improper_diverges`); parts that
+   diverge with opposite signs give no value ("diverges").
 5. Verification: compare with `mpmath.quad` (high precision) and the oracle.
 6. If no antiderivative exists in closed form: numeric value, labelled as
    approximate, plus special-function form when the oracle has one.
@@ -125,6 +135,16 @@ shifted exponent, `\sin u\cos u = \frac12\sin 2u`), substitution (also
 No open-source library provides limit steps, so this solver is fully native.
 The answer oracle is SymPy's Gruntz algorithm, cross-checked by Giac and by
 numeric evaluation.
+
+**In place now** (`incal.solvers.limit`, used by improper integrals): an
+exact bottom-up analysis gives each part a fact (limit, side of approach,
+growth order `e^{aT}T^b(\ln T)^c`) from continuity, rational functions by
+dominant terms or cancelled factors, standard limits (`e^u`, `\ln u`,
+`\arctan u`, `\operatorname{erf} u`, `\operatorname{Si} u`, …), the limit
+laws when no indeterminate form arises, growth comparison for `0·∞`, and the
+squeeze theorem for a bounded factor. Steps: substitution, the limits of the
+parts (`lim.combine`) with their facts as sub-steps, then arithmetic. `∞ − ∞`
+and exact ties of growth orders are left to the full solver below.
 
 ```mermaid
 flowchart TD

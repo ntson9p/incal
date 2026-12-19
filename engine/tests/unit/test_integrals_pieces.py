@@ -162,10 +162,13 @@ def test_removable_singularity_is_cancelled(problem: str) -> None:
     ],
 )
 def test_no_cancelling_across_a_pole(problem: str) -> None:
+    """The integral is improper: the fundamental theorem is used only on
+    the bounded intervals inside its definition as a limit."""
     doc = solve(problem)
-    rules = {s["rule_id"] for s in _steps(doc["steps"])}
-    assert "int.removable_singularity" not in rules
-    assert "int.ftc" not in rules
+    steps = _steps(doc["steps"])
+    assert "int.removable_singularity" not in {s["rule_id"] for s in steps}
+    assert all(s["before"].startswith("\\lim") for s in steps if s["rule_id"] == "int.ftc")
+    assert doc["steps"][0]["rule_id"] == "int.improper_split"
     assert doc["verification"]["status"] != "failed"
 
 

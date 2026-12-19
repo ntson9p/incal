@@ -427,6 +427,22 @@ def _abs_value(e: Expr) -> Expr | None:
     return None if k is None else _pi_times(abs(k))
 
 
+_SPECIAL_AT_ZERO: dict[str, Expr] = {
+    "erf": Int(0),
+    "erfi": Int(0),
+    "Si": Int(0),
+    "Shi": Int(0),
+}
+
+
+def _special_value(e: Expr) -> Expr | None:
+    """``\\operatorname{erf} 0 = 0``, ``\\operatorname{Si} 0 = 0``, …: the
+    special functions defined by an integral from 0 to the argument."""
+    if isinstance(e, Apply) and len(e.args) == 1 and e.fn in _SPECIAL_AT_ZERO:
+        return _SPECIAL_AT_ZERO[e.fn] if rational_value(e.args[0]) == 0 else None
+    return None
+
+
 # -- rules --------------------------------------------------------------------------
 def _value_rule(
     rule_id: str, message: str, value: Callable[[Expr], Expr | None], cost: float = 0.5
@@ -464,6 +480,7 @@ LOG_NUMBER = _value_rule("val.log_number", "val-log-number", _log_number)
 EXP_LOG = _value_rule("val.exp_log", "val-exp-log", _exp_log_value)
 HYPERBOLIC = _value_rule("val.hyperbolic", "val-hyperbolic", _hyperbolic_value)
 ABS = _value_rule("val.abs", "val-abs", _abs_value)
+SPECIAL = _value_rule("val.special", "val-special", _special_value)
 
 VALUE_RULES: tuple[RewriteRule, ...] = (
     TRIG,
@@ -473,6 +490,7 @@ VALUE_RULES: tuple[RewriteRule, ...] = (
     EXP_LOG,
     HYPERBOLIC,
     ABS,
+    SPECIAL,
 )
 
 _some_value = somewhere(first_rule(*VALUE_RULES))

@@ -1,0 +1,1135 @@
+r"""What a limit rests on: the behaviour of each part of an expression as the
+variable approaches the limit point (docs/06 §3).
+
+:func:`analyze` reads an expression bottom up and returns a :class:`Fact`
+for it: the limit (a finite exact value, ``∞`` or ``-∞``), from which side a
+finite limit is approached, how fast a part tends to 0 or ``∞``, and the
+rule that gives it. Facts are exact and deterministic: there is no guessing
+and no sampling, and a part this module cannot read makes the whole
+analysis give up (``None``); the caller then shows no limit steps. Every
+step built from a fact is checked by the verifier, which evaluates the
+limit numerically on its own.
+
+The rules, cheapest first:
+
+* **continuity**: constants, the variable at a finite point, sums,
+  products, quotients with a nonzero denominator, powers and the
+  elementary functions where they are continuous: the limit is the value
+  (``\lim_{s\to 0^+} (2 - 2\sqrt{s}) = 2``; ``\sqrt{u}`` at ``u = 0`` needs
+  ``u ≥ 0`` on the side of the approach);
+* **rational functions** at ``±∞`` by their dominant terms, and at a
+  finite point by the multiplicity of the zeros of the numerator and the
+  denominator (``\frac{1}{(t-1)^2} → ∞``);
+* **standard limits** of the elementary functions: ``e^u → ∞`` and ``→ 0``,
+  ``\ln u → ∞`` (``u → ∞``) and ``→ -∞`` (``u → 0^+``),
+  ``\arctan u → ±\frac{\pi}{2}``, ``\operatorname{erf} u → ±1``,
+  ``\operatorname{Si} u → ±\frac{\pi}{2}``, ``\tanh u → ±1``; ``\sin u`` and
+  ``\cos u`` have no limit as ``u → ±∞`` but stay bounded;
+* **limit laws** for sums, products and quotients whose parts have limits
+  that do not form an indeterminate expression: ``c + ∞ = ∞``,
+  ``c · ∞ = ±∞`` (``c ≠ 0``), ``\frac{c}{0^±} = ±∞``, ``\frac{c}{∞} = 0``;
+* **growth**: in a product of the form ``0 · ∞`` (or a quotient
+  ``\frac{∞}{∞}``, ``\frac{0}{0}``) every part that tends to 0 or ``∞``
+  behaves like ``e^{aT} T^b (\ln T)^c`` (:class:`Order`, ``T = |t|`` at
+  ``±∞`` and ``T = \frac{1}{|t - p|}`` at ``p``), and the orders add up:
+  exponentials dominate powers, which dominate logarithms
+  (``t^2 e^{-t} → 0``, ``\frac{\ln t}{t} → 0``, ``s \ln s → 0``);
+* **squeeze**: a bounded part (``2\sin t + \cos t``, ``|…| ≤ 3``) times a part
+  that tends to 0 tends to 0.
+
+``∞ - ∞`` and growth orders that cancel exactly are not resolved here
+(Phase 3 adds common denominators, conjugates and L'Hôpital's rule).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass, field, replace
+from fractions import Fraction
+
+import mpmath
+
+from incal.algebra import poly
+from incal.algebra.terms import normalize
+from incal.algebra.values import evaluate
+from incal.core.rules import Context
+from incal.core.search import best
+from incal.core.steps import Param
+from incal.ir.build import PI, mul, num
+from incal.ir.nodes import (
+    Add,
+    Apply,
+    Const,
+    ConstKind,
+    Expr,
+    Frac,
+    Int,
+    Mul,
+    Neg,
+    Pow,
+    Root,
+    Sym,
+)
+from incal.ir.subst import substitute
+from incal.solvers.integral.common import FULL, as_poly, depends, rational
+from incal.verify.evaluate import mp_value
+from incal.verify.limits import infinity_sign
+
+INF = Const(ConstKind.INF)
+NEG_INF = Const(ConstKind.NEG_INF)
+E = Const(ConstKind.E)
+
+DIGITS = 40
+TINY = mpmath.mpf(10) ** (10 - DIGITS)
+
+
+# -- where the variable goes ----------------------------------------------------------------------
+@dataclass(frozen=True)
+class Approach:
+    """``var → point``: ``direction`` is ``+1`` from above (``t → p^+``) or
+    towards ``+∞``, ``-1`` from below or towards ``-∞``."""
+
+    var: Sym
+    point: Expr
+    direction: int
+
+    @property
+    def infinite(self) -> bool:
+        """True for ``±∞``."""
+        return infinity_sign(self.point) != 0
+
+
+@dataclass(frozen=True, order=True)
+class Order:
+    """``|g| ≈ C e^{aT} T^b (\\ln T)^c`` as ``T → ∞`` (compared
+    lexicographically: exponentials, then powers, then logarithms)."""
+
+    a: Fraction = Fraction(0)
+    b: Fraction = Fraction(0)
+    c: Fraction = Fraction(0)
+
+    def plus(self, other: Order) -> Order:
+        """The order of a product."""
+        return Order(self.a + other.a, self.b + other.b, self.c + other.c)
+
+    def times(self, k: Fraction) -> Order:
+        """The order of a power."""
+        return Order(self.a * k, self.b * k, self.c * k)
+
+    def sign(self) -> int:
+        """``-1``: tends to 0; ``1``: to ``∞``; ``0``: neither decides."""
+        for part in (self.a, self.b, self.c):
+            if part:
+                return 1 if part > 0 else -1
+        return 0
+
+
+FLAT = Order()
+"""The order of a part with a finite nonzero limit."""
+
+
+@dataclass(frozen=True)
+class Fact:
+    """What is known about ``expr`` near the point."""
+
+    expr: Expr
+    value: Expr | None
+    """The limit: a finite exact value, ``∞`` or ``-∞``; ``None`` for a
+    bounded part without a limit (``\\sin t`` as ``t → ∞``)."""
+    combo: Expr | None = None
+    """For a part whose limit follows from the limits of its own parts by
+    the limit laws (``skeleton``): the expression with each part replaced by
+    its limit (``1 - 0``); shown before it is worked out."""
+    side: int = 0
+    """A finite limit is approached from above (``1``), from below
+    (``-1``), or this is not known or the part is constant (``0``)."""
+    order: Order | None = None
+    """For the limits 0 and ``±∞``: how fast (``None``: not known)."""
+    bound: Fraction | None = None
+    """For a part without a limit: ``|expr| ≤ bound`` near the point."""
+    continuous: bool = False
+    """The limit is the value at the (finite) point, by continuity."""
+    skeleton: bool = False
+    rule: str = ""
+    message: str = ""
+    params: tuple[tuple[str, Param], ...] = ()
+    parts: tuple[Fact, ...] = ()
+    """The facts this one rests on, to be shown as sub-steps."""
+    shown: bool = True
+    """False for facts too plain to show on their own (constants, the
+    variable, linear expressions)."""
+    constant: bool = False
+
+    @property
+    def infinite(self) -> int:
+        """``1``/``-1`` for ``±∞``, else 0."""
+        return 0 if self.value is None else infinity_sign(self.value)
+
+    @property
+    def finite(self) -> bool:
+        """A finite limit."""
+        return self.value is not None and not self.infinite
+
+
+# -- entry point -------------------------------------------------------------------------------
+def analyze(g: Expr, at: Approach) -> Fact | None:
+    """The fact for ``g`` as ``at.var`` approaches ``at.point``, or ``None``
+    when the rules here cannot tell."""
+    return _Analyzer(at).fact(g)
+
+
+@dataclass
+class _Analyzer:
+    at: Approach
+    memo: dict[Expr, Fact | None] = field(default_factory=dict)
+
+    def fact(self, g: Expr) -> Fact | None:
+        if g in self.memo:
+            return self.memo[g]
+        found = self._fact(g)
+        self.memo[g] = found
+        return found
+
+    # -- dispatch --------------------------------------------------------------------------------
+    def _fact(self, g: Expr) -> Fact | None:
+        t = self.at.var
+        if not depends(g, t):
+            return Fact(g, g, combo=g, continuous=True, skeleton=True, shown=False, constant=True)
+        if g == t:
+            return self._variable()
+        found = self._rational(g)
+        if found is not None:
+            return found
+        if isinstance(g, Neg):
+            return self._negation(g)
+        if isinstance(g, Add):
+            return self._sum(g)
+        if isinstance(g, (Mul, Frac)):
+            return self._product(g)
+        if isinstance(g, Pow):
+            if g.base == E and depends(g.exp, t):
+                return self._exponential(g, g.exp)
+            k = rational(g.exp)
+            if k is None or depends(g.base, t) is False:
+                return None
+            return self._power(g, g.base, k, odd_root=False)
+        if isinstance(g, Root):
+            k = rational(g.index)
+            if k is None or k.denominator != 1 or k < 2:
+                return None
+            return self._power(g, g.radicand, Fraction(1, int(k)), odd_root=k % 2 == 1)
+        if isinstance(g, Apply) and len(g.args) == 1:
+            if g.fn == "exp":
+                return self._exponential(g, g.args[0])
+            return self._function(g)
+        return None
+
+    # -- leaves ------------------------------------------------------------------------------------
+    def _variable(self) -> Fact:
+        at, t = self.at, self.at.var
+        if at.infinite:
+            value = INF if at.direction > 0 else NEG_INF
+            return Fact(
+                t,
+                value,
+                order=Order(b=Fraction(1)),
+                rule="lim.variable",
+                message="lim-variable",
+                params=_params({"t": t, "value": value}),
+                shown=False,
+            )
+        zero = rational(at.point) == 0
+        return Fact(
+            t,
+            at.point,
+            combo=at.point,
+            side=at.direction,
+            order=Order(b=Fraction(-1)) if zero else FLAT,
+            continuous=True,
+            skeleton=True,
+            shown=False,
+        )
+
+    def _rational(self, g: Expr) -> Fact | None:
+        """A rational function of the variable with rational coefficients."""
+        t, at = self.at.var, self.at
+        top, bottom = (g.num, g.den) if isinstance(g, Frac) else (g, Int(1))
+        p, q = as_poly(top, t), as_poly(bottom, t)
+        if p is None or q is None or not q or (poly.degree(p) < 1 and poly.degree(q) < 1):
+            return None
+        if not p:
+            return None  # the zero polynomial: a constant (handled elsewhere)
+        linear = poly.degree(q) == 0 and poly.degree(p) == 1
+        if at.infinite:
+            return self._rational_at_infinity(g, p, q, linear=linear)
+        point = rational(at.point)
+        if point is None:
+            return None
+        return self._rational_at_point(g, p, q, point, linear=linear)
+
+    def _rational_at_infinity(self, g: Expr, p: poly.Poly, q: poly.Poly, *, linear: bool) -> Fact:
+        t, d = self.at.var, self.at.direction
+        dp, dq = poly.degree(p), poly.degree(q)
+        lead = p[-1] / q[-1]
+        excess = dp - dq
+        lead_expr = (
+            _monomial(lead, dp, t)
+            if dq == 0
+            else Frac(_monomial(p[-1], dp, t), _monomial(q[-1], dq, t))
+        )
+        params: dict[str, Param] = {"f": g, "lead": lead_expr, "t": t}
+        if excess > 0:
+            sign = (1 if lead > 0 else -1) * d**excess
+            value: Expr = INF if sign > 0 else NEG_INF
+            order = Order(b=Fraction(excess))
+            side = 0
+        elif excess == 0:
+            value = num(lead)
+            order = FLAT
+            rest = poly.sub(p, poly.scale(q, lead))
+            if rest:
+                gap = poly.degree(rest) - dq
+                side = (1 if rest[-1] / q[-1] > 0 else -1) * d ** abs(gap)
+            else:
+                side = 0
+        else:
+            value = Int(0)
+            order = Order(b=Fraction(excess))
+            side = (1 if lead > 0 else -1) * d ** abs(excess)
+        params["value"] = value
+        return Fact(
+            g,
+            value,
+            side=side,
+            order=order,
+            rule="lim.rational_infinity",
+            message="lim-rational-infinity",
+            params=_params(params),
+            shown=not linear,
+        )
+
+    def _rational_at_point(
+        self, g: Expr, p: poly.Poly, q: poly.Poly, point: Fraction, *, linear: bool
+    ) -> Fact | None:
+        t, d = self.at.var, self.at.direction
+        m, p1 = _divide_out(p, point)
+        n, q1 = _divide_out(q, point)
+        c = _at(p1, point) / _at(q1, point)
+        excess = m - n
+        params: dict[str, Param] = {"f": g, "t": t, "p": self.at.point}
+        if excess == 0:
+            value = num(c)
+            rest = poly.sub(p1, poly.scale(q1, c))
+            if rest:
+                k, r1 = _divide_out(rest, point)
+                lead = _at(r1, point) / _at(q1, point)
+                side = (1 if lead > 0 else -1) * d**k
+            else:
+                side = 0
+            if n == 0:  # continuous at the point
+                return Fact(
+                    g,
+                    value,
+                    combo=substitute(g, {t: self.at.point}),
+                    side=side,
+                    order=FLAT if c else None,
+                    continuous=True,
+                    skeleton=True,
+                    shown=False,
+                )
+            params["value"] = value
+            params["factor"] = _power_of(t, point, n)
+            return Fact(
+                g,
+                value,
+                side=side,
+                order=FLAT,
+                rule="lim.rational_cancel",
+                message="lim-rational-cancel",
+                params=_params(params),
+            )
+        sign = (1 if c > 0 else -1) * d ** abs(excess)
+        if excess > 0:
+            continuous = n == 0
+            fact = Fact(
+                g,
+                Int(0),
+                combo=substitute(g, {t: self.at.point}) if continuous else None,
+                side=sign,
+                order=Order(b=Fraction(-excess)),
+                continuous=continuous,
+                skeleton=continuous,
+                rule="" if continuous else "lim.rational_cancel",
+                message="" if continuous else "lim-rational-cancel",
+                shown=not (continuous or linear),
+            )
+            if not continuous:
+                params["value"] = Int(0)
+                params["factor"] = _power_of(t, point, n)
+                fact = replace(fact, params=_params(params))
+            return fact
+        value = INF if sign > 0 else NEG_INF
+        params["value"] = value
+        params["denominator"] = poly_value_expr(g)
+        return Fact(
+            g,
+            value,
+            order=Order(b=Fraction(-excess)),
+            rule="lim.rational_pole",
+            message="lim-rational-pole",
+            params=_params(params),
+        )
+
+    # -- sums -------------------------------------------------------------------------------------
+    def _negation(self, g: Neg) -> Fact | None:
+        inner = self.fact(g.arg)
+        if inner is None:
+            return None
+        if inner.value is None:
+            return replace(inner, expr=g, parts=(inner,) if inner.shown else inner.parts)
+        if inner.infinite:
+            value = NEG_INF if inner.infinite > 0 else INF
+            return Fact(
+                g,
+                value,
+                order=inner.order,
+                rule="lim.negation",
+                message="lim-negation",
+                params=_params({"u": g.arg, "value": inner.value, "result": value}),
+                parts=_shown(inner),
+            )
+        return Fact(
+            g,
+            _exact(Neg(inner.value)),
+            combo=Neg(_combo(inner)),
+            side=-inner.side,
+            order=inner.order,
+            continuous=inner.continuous,
+            skeleton=True,
+            parts=_parts_of(inner),
+            shown=False,
+        )
+
+    def _sum(self, g: Add) -> Fact | None:
+        facts = [self.fact(term) for term in g.terms]
+        if any(f is None for f in facts):
+            return None
+        terms = [f for f in facts if f is not None]
+        signs = {f.infinite for f in terms if f.infinite}
+        if signs == {1, -1}:
+            return None  # ∞ - ∞
+        if signs:
+            (sign,) = signs
+            infinite = [f for f in terms if f.infinite]
+            value: Expr = INF if sign > 0 else NEG_INF
+            return Fact(
+                g,
+                value,
+                order=_largest([f.order for f in infinite]),
+                rule="lim.sum_infinite",
+                message="lim-sum-infinite",
+                params=_params({"u": _listed([f.expr for f in infinite]), "value": value}),
+                parts=tuple(p for f in infinite for p in _shown(f)),
+            )
+        if any(f.value is None for f in terms):
+            bound = Fraction(0)
+            for f in terms:
+                c = rational(f.expr) if f.constant else None
+                if f.value is None and f.bound is not None:
+                    bound += f.bound
+                elif c is not None:
+                    bound += abs(c)
+                else:
+                    return None
+            return Fact(g, None, bound=bound, rule="lim.bounded", parts=())
+        combo = Add(tuple(_combo(f) for f in terms))
+        value = _exact(combo)
+        moving = [f for f in terms if not f.constant]
+        sides = {f.side for f in moving}
+        side = sides.pop() if len(sides) == 1 else 0
+        order: Order | None = None
+        if rational(value) == 0:
+            order = (
+                _largest([f.order for f in moving])
+                if all(rational(f.value or INF) == 0 for f in moving)
+                else None
+            )
+        elif value != INF:
+            order = FLAT
+        return Fact(
+            g,
+            value,
+            combo=combo,
+            side=side,
+            order=order,
+            continuous=all(f.continuous for f in terms),
+            skeleton=True,
+            parts=tuple(p for f in terms for p in _parts_of(f)),
+            shown=False,
+        )
+
+    # -- products and quotients ----------------------------------------------------------------
+    def _product(self, g: Expr) -> Fact | None:
+        t = self.at.var
+        factors: list[tuple[Expr, int]] = []
+        if not _factors(g, 1, factors):
+            return None
+        constants = [f for f, k in factors if not depends(f, t)]
+        if any(k < 0 for f, k in factors if f in constants and rational(f) == 0):
+            return None
+        sign = 1
+        for f, _k in factors:
+            if not depends(f, t):
+                s = _sign(f)
+                if s is None or s == 0:
+                    return None if s is None else self._zero_product(g)
+                sign *= s
+        moving: list[tuple[Fact, int]] = []
+        for f, k in factors:
+            if depends(f, t):
+                fact = self.fact(f)
+                if fact is None:
+                    return None
+                moving.append((fact, k))
+        if not moving:
+            return None
+        kinds = [_kind(fact, k) for fact, k in moving]
+        if any(kind is None for kind in kinds):
+            return None
+        bounded = [
+            fact for (fact, _k), kind in zip(moving, kinds, strict=True) if kind == "bounded"
+        ]
+        zeros = [i for i, kind in enumerate(kinds) if kind == "zero"]
+        infinities = [i for i, kind in enumerate(kinds) if kind == "inf"]
+        if not infinities and not bounded and all(moving[i][1] > 0 for i in zeros):
+            return self._finite_product(g, moving, sign)
+        if bounded and not zeros and not infinities:
+            return self._bounded_product(g, factors, bounded, kinds)
+        orders: list[Order | None] = []
+        signs: list[int] = []
+        for (fact, k), kind in zip(moving, kinds, strict=True):
+            if kind == "bounded":
+                continue
+            orders.append(None if fact.order is None else fact.order.times(Fraction(k)))
+            signs.append(_near_sign(fact))
+        if bounded:
+            return self._squeeze(g, moving, kinds, orders, bounded)
+        total_sign = sign
+        for s in signs:
+            total_sign *= s
+        if zeros and infinities:
+            return self._growth(g, moving, kinds, orders, total_sign)
+        known = [o for o in orders if o is not None]
+        total = _sum_orders(known) if len(known) == len(orders) else None
+        parts = tuple(p for (fact, _k) in moving for p in _shown(fact))
+        if zeros:
+            denominator = any(k < 0 for (_f, k), kind in zip(moving, kinds, strict=True))
+            value: Expr = Int(0)
+            return Fact(
+                g,
+                value,
+                side=total_sign,
+                order=total,
+                rule="lim.quotient_zero" if denominator else "lim.product_zero",
+                message="lim-quotient-zero" if denominator else "lim-product-zero",
+                params=_params({"f": g, "value": value}),
+                parts=parts,
+            )
+        if total_sign == 0:
+            return None  # the sign of ±∞ is not known
+        value = INF if total_sign > 0 else NEG_INF
+        pole = any(fact.finite for fact, k in moving if k < 0)
+        return Fact(
+            g,
+            value,
+            order=total,
+            rule="lim.pole" if pole else "lim.product_infinite",
+            message="lim-pole" if pole else "lim-product-infinite",
+            params=_params({"f": g, "value": value}),
+            parts=parts,
+        )
+
+    def _bounded_product(
+        self,
+        g: Expr,
+        factors: list[tuple[Expr, int]],
+        bounded: list[Fact],
+        kinds: list[str | None],
+    ) -> Fact | None:
+        """Constants times bounded parts without a limit (``2\\sin t``)."""
+        if any(kind != "bounded" for kind in kinds):
+            return None
+        bound = Fraction(1)
+        for f, k in factors:
+            if not depends(f, self.at.var):
+                c = rational(f)
+                if c is None:
+                    return None
+                bound *= abs(c) ** k
+        for fact in bounded:
+            bound *= fact.bound or Fraction(0)
+        return Fact(g, None, bound=bound, rule="lim.bounded")
+
+    def _zero_product(self, g: Expr) -> Fact:
+        return Fact(g, Int(0), combo=Int(0), continuous=True, skeleton=True, shown=False)
+
+    def _finite_product(self, g: Expr, moving: list[tuple[Fact, int]], sign: int) -> Fact | None:
+        """Factors with finite limits (nonzero in a denominator): the limit
+        law for products and quotients."""
+        mapping = {fact.expr: _combo(fact) for fact, _k in moving}
+        combo = substitute(g, mapping)
+        value = _exact(combo)
+        side = 0
+        order: Order | None = FLAT
+        if _sign(value) == 0:
+            # the factors that tend to 0 decide the side and the speed
+            side = sign
+            orders: list[Order] = []
+            for fact, _k in moving:
+                near = _near_sign(fact)
+                side *= near
+                if _sign(fact.value or Int(1)) == 0:
+                    if fact.order is None:
+                        order = None
+                    else:
+                        orders.append(fact.order)
+            if order is not None:
+                order = _sum_orders(orders)
+        elif len(moving) == 1:
+            fact, k = moving[0]
+            side = sign * fact.side * (1 if k > 0 else -1)
+        return Fact(
+            g,
+            value,
+            combo=combo,
+            side=side,
+            order=order,
+            continuous=all(fact.continuous for fact, _k in moving),
+            skeleton=True,
+            parts=tuple(p for fact, _k in moving for p in _parts_of(fact)),
+            shown=False,
+        )
+
+    def _squeeze(
+        self,
+        g: Expr,
+        moving: list[tuple[Fact, int]],
+        kinds: list[str | None],
+        orders: list[Order | None],
+        bounded: list[Fact],
+    ) -> Fact | None:
+        """A bounded part times parts whose product tends to 0."""
+        if any(kind == "inf" for kind in kinds) or not any(kind == "zero" for kind in kinds):
+            return None
+        if any(o is None for o in orders) or any(f.bound is None for f in bounded):
+            return None
+        if _sum_orders([o for o in orders if o is not None]).sign() >= 0:
+            return None
+        bound = Fraction(1)
+        for f in bounded:
+            bound *= f.bound or Fraction(0)
+        others = [fact for (fact, _k), kind in zip(moving, kinds, strict=True) if kind != "bounded"]
+        return Fact(
+            g,
+            Int(0),
+            rule="lim.squeeze",
+            message="lim-squeeze",
+            params=_params(
+                {
+                    "f": g,
+                    "u": _listed([f.expr for f in bounded]),
+                    "bound": num(bound),
+                    "v": _listed([f.expr for f in others]),
+                }
+            ),
+            parts=tuple(p for f in others for p in _shown(f)),
+        )
+
+    def _growth(
+        self,
+        g: Expr,
+        moving: list[tuple[Fact, int]],
+        kinds: list[str | None],
+        orders: list[Order | None],
+        total_sign: int,
+    ) -> Fact | None:
+        """``0 · ∞`` decided by the orders of growth."""
+        if any(o is None for o in orders):
+            return None
+        known = [o for o in orders if o is not None]
+        total = _sum_orders(known)
+        decided = total.sign()
+        if decided == 0:
+            return None
+        if decided > 0:
+            if total_sign == 0:
+                return None
+            value: Expr = INF if total_sign > 0 else NEG_INF
+        else:
+            value = Int(0)
+        if total.a and any(o.a for o in known):
+            rule = "exp"
+        elif total.b and any(o.c for o in known):
+            rule = "log"
+        else:
+            rule = "power"
+        zero = [fact.expr for (fact, _k), kind in zip(moving, kinds, strict=True) if kind == "zero"]
+        big = [fact.expr for (fact, _k), kind in zip(moving, kinds, strict=True) if kind == "inf"]
+        return Fact(
+            g,
+            value,
+            side=total_sign if decided < 0 else 0,
+            order=total,
+            rule=f"lim.growth_{rule}",
+            message=f"lim-growth-{rule}",
+            params=_params(
+                {"f": g, "value": value, "t": self.at.var, "u": _listed(zero), "v": _listed(big)}
+            ),
+            parts=tuple(p for fact, _k in moving for p in _shown(fact)),
+        )
+
+    # -- powers and exponentials ---------------------------------------------------------------
+    def _power(self, g: Expr, base: Expr, k: Fraction, *, odd_root: bool) -> Fact | None:
+        inner = self.fact(base)
+        if inner is None or inner.value is None:
+            return None
+        even = k.denominator % 2 == 0 and not odd_root
+        if inner.infinite:
+            if inner.infinite < 0 and even:
+                return None
+            negative = inner.infinite < 0 and k.numerator % 2 == 1
+            order = None if inner.order is None else inner.order.times(k)
+            if k > 0:
+                value: Expr = NEG_INF if negative else INF
+                side = 0
+            else:
+                value, side = Int(0), (-1 if negative else 1)
+            return Fact(
+                g,
+                value,
+                side=side,
+                order=order,
+                rule="lim.power_infinity",
+                message="lim-power-infinity",
+                params=_params({"u": base, "f": g, "value": value, "inner": inner.value}),
+                parts=_shown(inner),
+            )
+        assert inner.value is not None
+        v_sign = _sign(inner.value)
+        if v_sign is None:
+            return None
+        if v_sign < 0 and even:
+            return None
+        rebuilt = _rebuild_power(g, _combo(inner))
+        if v_sign == 0:
+            near = inner.side
+            if even and near != 1:
+                return None
+            if k < 0:
+                if near == 0:
+                    return None
+                sign = near if k.numerator % 2 == 1 else 1
+                value = INF if sign > 0 else NEG_INF
+                return Fact(
+                    g,
+                    value,
+                    order=None if inner.order is None else inner.order.times(k),
+                    rule="lim.power_pole",
+                    message="lim-power-pole",
+                    params=_params({"u": base, "f": g, "value": value}),
+                    parts=_shown(inner),
+                )
+            side = 1 if (k.numerator % 2 == 0 and near) else near
+            return Fact(
+                g,
+                Int(0),
+                combo=rebuilt,
+                side=side,
+                order=None if inner.order is None else inner.order.times(k),
+                continuous=inner.continuous,
+                skeleton=True,
+                parts=_parts_of(inner),
+                shown=False,
+            )
+        side = inner.side if k > 0 else -inner.side
+        if v_sign < 0 and k.numerator % 2 == 0:
+            side = -side
+        return Fact(
+            g,
+            _exact(rebuilt),
+            combo=rebuilt,
+            side=side,
+            order=FLAT,
+            continuous=inner.continuous,
+            skeleton=True,
+            parts=_parts_of(inner),
+            shown=False,
+        )
+
+    def _exponential(self, g: Expr, u: Expr) -> Fact | None:
+        inner = self.fact(u)
+        if inner is None or inner.value is None:
+            return None
+        if inner.finite:
+            rebuilt = substitute(g, {u: _combo(inner)}) if g != u else g
+            return Fact(
+                g,
+                _exact(rebuilt),
+                combo=rebuilt,
+                side=inner.side,
+                order=FLAT,
+                continuous=inner.continuous,
+                skeleton=True,
+                parts=_parts_of(inner),
+                shown=False,
+            )
+        order: Order | None = None
+        line = as_poly(u, self.at.var) if self.at.infinite else None
+        if line is not None and poly.degree(line) == 1:
+            order = Order(a=line[1] * self.at.direction)
+        if inner.infinite > 0:
+            value: Expr = INF
+            side = 0
+        else:
+            value, side = Int(0), 1
+        return Fact(
+            g,
+            value,
+            side=side,
+            order=order,
+            rule="lim.exp_infinity" if inner.infinite > 0 else "lim.exp_minus_infinity",
+            message="lim-exp-infinity" if inner.infinite > 0 else "lim-exp-minus-infinity",
+            params=_params({"u": u, "f": g, "value": value, "inner": inner.value}),
+            parts=_shown(inner),
+        )
+
+    # -- functions -----------------------------------------------------------------------------
+    def _function(self, g: Apply) -> Fact | None:
+        (u,) = g.args
+        inner = self.fact(u)
+        if inner is None:
+            return None
+        if inner.value is None:
+            if g.fn in ("abs",) and inner.bound is not None:
+                return replace(inner, expr=g)
+            return None
+        if inner.infinite:
+            return self._function_at_infinity(g, inner)
+        return self._continuous_function(g, inner)
+
+    def _function_at_infinity(self, g: Apply, inner: Fact) -> Fact | None:
+        sign = inner.infinite
+        params: dict[str, Param] = {"u": g.args[0], "f": g, "inner": inner.value or INF}
+        value: Expr | None
+        side = 0
+        order: Order | None = None
+        if g.fn == "ln":
+            if sign < 0:
+                return None
+            value, order = INF, _log_order(inner.order)
+        elif g.fn == "abs":
+            value, order = INF, inner.order
+        elif g.fn == "arctan":
+            value, side = _half_pi(sign), -sign
+        elif g.fn in ("erf", "tanh"):
+            value, side = (Int(1) if sign > 0 else Neg(Int(1))), -sign
+        elif g.fn == "Si":
+            value = _half_pi(sign)
+        elif g.fn in ("sin", "cos"):
+            bound = Fact(g, None, bound=Fraction(1), rule="lim.bounded", parts=_shown(inner))
+            return bound
+        else:
+            return None
+        params["value"] = value
+        return Fact(
+            g,
+            value,
+            side=side,
+            order=order,
+            rule=f"lim.{g.fn.lower()}_infinity",
+            message=f"lim-{g.fn.lower()}-infinity",
+            params=_params(params),
+            parts=_shown(inner),
+        )
+
+    def _continuous_function(self, g: Apply, inner: Fact) -> Fact | None:
+        assert inner.value is not None
+        L = inner.value
+        s = _sign(L)
+        if s is None:
+            return None
+        rebuilt = Apply(g.fn, (_combo(inner),))
+        base: Fact | None = None
+        if g.fn == "ln":
+            if s > 0:
+                base = Fact(g, _exact(rebuilt), side=inner.side, order=_flat_or_none(rebuilt))
+            elif s == 0 and inner.side > 0:
+                return Fact(
+                    g,
+                    NEG_INF,
+                    order=_log_order(inner.order),
+                    rule="lim.ln_zero",
+                    message="lim-ln-zero",
+                    params=_params({"u": g.args[0], "f": g, "value": NEG_INF}),
+                    parts=_shown(inner),
+                )
+            else:
+                return None
+        elif g.fn == "abs":
+            if s != 0:
+                base = Fact(g, _exact(rebuilt), side=s * inner.side, order=FLAT)
+            else:
+                base = Fact(g, Int(0), side=1 if inner.side else 0, order=inner.order)
+        elif g.fn in ("arctan", "erf", "Si", "tanh", "sinh", "arsinh", "erfi"):
+            zero_at_zero = s == 0
+            base = Fact(
+                g,
+                _exact(rebuilt),
+                side=inner.side,
+                order=inner.order if zero_at_zero else FLAT,
+            )
+        elif g.fn in ("sin", "cos", "cosh", "Ci"):
+            if g.fn == "Ci" and s <= 0:
+                return None
+            value = _exact(rebuilt)
+            slope = _slope(g.fn, L)
+            vs = _sign(value)
+            order = inner.order if (s == 0 and vs == 0 and g.fn == "sin") else None
+            base = Fact(
+                g,
+                value,
+                side=0 if slope is None else slope * inner.side,
+                order=FLAT if vs else order,
+            )
+        elif g.fn in ("arcsin", "arccos"):
+            limit = _compare_one(L)
+            if limit is None:
+                return None
+            if limit == 0 or (limit > 0 and inner.side < 0) or (limit < 0 and inner.side > 0):
+                value = _exact(rebuilt)
+                direction = 1 if g.fn == "arcsin" else -1
+                vs = _sign(value)
+                base = Fact(g, value, side=direction * inner.side, order=FLAT if vs else None)
+            else:
+                return None
+        if base is None:
+            return None
+        return replace(
+            base,
+            combo=rebuilt,
+            continuous=inner.continuous,
+            skeleton=True,
+            parts=_parts_of(inner),
+            shown=False,
+        )
+
+
+# -- helpers ---------------------------------------------------------------------------------------
+def _params(params: dict[str, Param]) -> tuple[tuple[str, Param], ...]:
+    return tuple(sorted(params.items()))
+
+
+def _shown(f: Fact) -> tuple[Fact, ...]:
+    """``f`` as a sub-step, or the sub-steps it rests on when it is too
+    plain to show."""
+    if f.constant:
+        return ()
+    return (f,) if f.shown else f.parts
+
+
+def _parts_of(f: Fact) -> tuple[Fact, ...]:
+    """The sub-steps a part of a combination contributes."""
+    if f.skeleton:
+        return f.parts
+    return _shown(f)
+
+
+def _combo(f: Fact) -> Expr:
+    if f.skeleton and f.combo is not None:
+        return f.combo
+    assert f.value is not None
+    return f.value
+
+
+def _listed(items: list[Expr]) -> Expr:
+    from incal.ir.nodes import Meta, Tuple  # noqa: PLC0415 - only for messages
+
+    return items[0] if len(items) == 1 else Tuple(tuple(items), Meta(hints=("bare",)))
+
+
+def _exact(e: Expr) -> Expr:
+    """The exact value, worked out (``\\arctan 1 → \\frac{\\pi}{4}``)."""
+    d = best(evaluate, e, Context())
+    return d.result if d is not None else normalize(e, FULL)
+
+
+def _sign(e: Expr) -> int | None:
+    """The sign of a number (``None`` when it is not a real number or too
+    close to 0 to tell)."""
+    v = rational(e)
+    if v is not None:
+        return (v > 0) - (v < 0)
+    if infinity_sign(e):
+        return infinity_sign(e)
+    with mpmath.workdps(DIGITS):
+        x = mp_value(e, {})
+        if x is None or not mpmath.isfinite(x) or mpmath.im(x) != 0:
+            return None
+        x = mpmath.re(x)
+        if abs(x) <= TINY:
+            return 0 if normalize(e, FULL) == Int(0) else None
+        return 1 if x > 0 else -1
+
+
+def _compare_one(e: Expr) -> int | None:
+    """``|e| < 1`` (0), ``e = 1`` (1), ``e = -1`` (-1); ``None`` otherwise."""
+    v = rational(e)
+    if v is not None:
+        if abs(v) < 1:
+            return 0
+        if abs(v) == 1:
+            return 1 if v > 0 else -1
+        return None
+    with mpmath.workdps(DIGITS):
+        x = mp_value(e, {})
+        if x is None or mpmath.im(x) != 0 or abs(abs(mpmath.re(x)) - 1) <= TINY:
+            return None
+        return 0 if abs(mpmath.re(x)) < 1 else None
+
+
+def _slope(fn: str, at: Expr) -> int | None:
+    """The sign of the derivative of ``fn`` at the number ``at`` (``None``
+    at a turning point)."""
+    derivative: dict[str, Callable[[Expr], Expr]] = {
+        "sin": lambda u: Apply("cos", (u,)),
+        "cos": lambda u: Neg(Apply("sin", (u,))),
+        "cosh": lambda u: Apply("sinh", (u,)),
+        "Ci": lambda u: Frac(Apply("cos", (u,)), u),
+    }
+    s = _sign(derivative[fn](at))
+    return s or None
+
+
+def _near_sign(f: Fact) -> int:
+    """The sign of a part near the point (0 when not known)."""
+    if f.infinite:
+        return f.infinite
+    assert f.value is not None
+    s = _sign(f.value)
+    if s is None:
+        return 0
+    return s if s else f.side
+
+
+def _kind(f: Fact, k: int) -> str | None:
+    """How a factor ``f^k`` behaves: ``finite`` (nonzero limit), ``zero``,
+    ``inf`` or ``bounded``."""
+    if f.value is None:
+        return "bounded" if k > 0 and f.bound is not None else None
+    if f.infinite:
+        return "inf" if k > 0 else "zero"
+    s = _sign(f.value)
+    if s is None:
+        return None
+    if s == 0:
+        return "zero" if k > 0 else "inf"
+    return "finite"
+
+
+def _factors(e: Expr, k: int, out: list[tuple[Expr, int]]) -> bool:
+    """``e`` as a product of factors with exponents ``±1``."""
+    if isinstance(e, Mul):
+        return all(_factors(f, k, out) for f in e.factors)
+    if isinstance(e, Frac):
+        return _factors(e.num, k, out) and _factors(e.den, -k, out)
+    if isinstance(e, Neg):
+        out.append((Neg(Int(1)), 1))
+        return _factors(e.arg, k, out)
+    out.append((e, k))
+    return True
+
+
+def _sum_orders(orders: list[Order]) -> Order:
+    total = FLAT
+    for o in orders:
+        total = total.plus(o)
+    return total
+
+
+def _largest(orders: list[Order | None]) -> Order | None:
+    """The largest order when it is known and attained once (else ``None``)."""
+    if not orders or any(o is None for o in orders):
+        return None
+    known = [o for o in orders if o is not None]
+    top = max(known)
+    return top if known.count(top) == 1 else None
+
+
+def _log_order(order: Order | None) -> Order | None:
+    """The order of ``\\ln u`` when ``u`` tends to 0 or ``∞`` with ``order``."""
+    if order is None:
+        return None
+    if order.a:
+        return Order(b=Fraction(1))
+    if order.b:
+        return Order(c=Fraction(1))
+    return None
+
+
+def _flat_or_none(e: Expr) -> Order | None:
+    s = _sign(_exact(e))
+    return FLAT if s else None
+
+
+def _half_pi(sign: int) -> Expr:
+    half = Frac(PI, Int(2))
+    return half if sign > 0 else Neg(half)
+
+
+def _monomial(c: Fraction, degree: int, t: Sym) -> Expr:
+    power: Expr = Int(1) if degree == 0 else (t if degree == 1 else Pow(t, Int(degree)))
+    if degree == 0:
+        return num(c)
+    if c == 1:
+        return power
+    if c == -1:
+        return Neg(power)
+    return mul(num(c), power) if c > 0 else Neg(mul(num(-c), power))
+
+
+def _divide_out(p: poly.Poly, point: Fraction) -> tuple[int, poly.Poly]:
+    """``p = (t - point)^m p_1`` with ``p_1(point) ≠ 0``: ``(m, p_1)``."""
+    m = 0
+    factor = (-point, Fraction(1))
+    while p and _at(p, point) == 0:
+        p, rest = poly.divide(p, factor)
+        assert not rest
+        m += 1
+    return m, p
+
+
+def _at(p: poly.Poly, x: Fraction) -> Fraction:
+    total = Fraction(0)
+    for c in reversed(p):
+        total = total * x + c
+    return total
+
+
+def _power_of(t: Sym, point: Fraction, n: int) -> Expr:
+    base: Expr = t if point == 0 else Add((t, num(-point)))
+    return base if n == 1 else Pow(base, Int(n))
+
+
+def poly_value_expr(g: Expr) -> Expr:
+    """The denominator of a quotient (for messages)."""
+    return g.den if isinstance(g, Frac) else Int(1)
+
+
+def _rebuild_power(g: Expr, inner: Expr) -> Expr:
+    if isinstance(g, Pow):
+        return Pow(inner, g.exp)
+    assert isinstance(g, Root)
+    return Root(inner, g.index)
+
+
+__all__ = ["FLAT", "Approach", "Fact", "Order", "analyze"]

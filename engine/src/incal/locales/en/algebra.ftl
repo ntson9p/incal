@@ -82,5 +82,8 @@ val-hyperbolic = We use the exact value { $formula }.
 val-abs = The absolute value of a number is its distance from zero: { $formula }.
     .title = Evaluate the absolute value
 
+val-special = This function is an integral from 0 to its argument, so it is 0 at 0: { $formula }.
+    .title = Value of a special function at 0
+
 trig-identities = We simplify with the Pythagorean identities, such as { $formula }, and the quotient identities, such as { $quotient }.
     .title = Use trigonometric identities

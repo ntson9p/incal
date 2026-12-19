@@ -17,7 +17,8 @@ stage, not just a test suite.
 | Goal step (decomposition) | the combination of sub-results satisfies the goal (e.g. for `∫f = F`: `F' ≡ f`) |
 | Antiderivative | `\frac{d}{dx}F − f ≡ 0` — *not* `F = G` (antiderivatives can differ by a constant, and by different constants on different intervals) |
 | Derivative | equals the oracle's derivative |
-| Limit | equals the oracle's value; numeric approach along `a ± 10^{-k}` agrees |
+| Limit | equals the oracle's value; numeric approach along `a ± 10^{-2^k}` (or `±10^{2^k}`), each stage with more digits, settled or extrapolated to `10^{-30}`, or a sequence that keeps growing (`±∞`); a limit whose numerical value does not settle has none (`incal.verify.evaluate`) |
+| Improper integral | `\int_a^\infty f = \lim_{t\to\infty}\int_a^t f` (and at a singular bound): same integrand and other bound, inward side, and the inner integral has a value by quadrature at points of the approach; `\lim A = \lim B`: `A ≡ B` at points of the approach (`t = 64/s^2`, `p ± s^2/64`); splitting at interior points: additivity with the points in order; `∞ + (-∞)`: no value (`incal.verify.limits`) |
 | Definite integral | equals high-precision numeric quadrature (`mpmath.quad`) — catches FTC-across-a-singularity bugs |
 | Equation solving | every root satisfies the original equation (exact or numeric); solution set equals the oracle's; extraneous roots removed with a visible step |
 | ODE | residual of the solution is 0 (SymPy `checkodesol` + numeric); initial conditions hold |

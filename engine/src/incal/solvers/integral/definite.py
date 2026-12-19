@@ -5,17 +5,22 @@ antiderivative of ``f`` that is continuous on ``[a, b]``. The naive formula is
 wrong otherwise: ``\\int_{-1}^{1}\\frac{dx}{x^2}`` diverges (it would give
 ``-2``), and an antiderivative with a jump gives a wrong value. So before the
 formula is used, :func:`continuous_on` certifies that ``f`` and ``F`` are
-defined, real and continuous on the whole closed interval; when it cannot,
-no steps are given here (the pipeline falls back to the oracle's answer;
-improper integrals get their limit steps with the limit solver, Phase 3).
+defined, real and continuous on the whole closed interval. When it cannot,
+the integral may be improper (an infinite bound, or an integrand that is
+not defined at some point of the interval): :mod:`.improper` writes it as
+a limit by its definition. Otherwise no steps are given here (the pipeline
+falls back to the oracle's answer).
 
 The certificate is conservative. Every place where an expression can stop
 being defined (a denominator, the argument of a logarithm, the radicand of
 an even root, the argument of ``\\tan``, …) gives a *danger function* with a
 required sign. Polynomial danger functions have their real roots located;
 the others are sampled on a fine grid, and a sign change or a value near
-zero rejects the interval. Rejecting loses steps, never correctness; the
-answer is also compared with numerical quadrature (``mpmath.quad``).
+zero rejects the interval, and so does a zero located exactly
+(:mod:`.zeros`: ``\\sqrt[3]{(x - 1)^2}`` at ``x = 1``, ``\\cos x`` at a bound
+``\\frac{\\pi}{2}``), which the grid can miss. Rejecting loses steps, never
+correctness; the answer is also compared with numerical quadrature
+(``mpmath.quad``).
 
 Shortcut: an odd integrand on a symmetric interval integrates to 0.
 
@@ -86,7 +91,7 @@ from incal.solvers.integral.common import (
     subproblem,
     tidy,
 )
-from incal.solvers.integral.zeros import compare, zeros_on
+from incal.solvers.integral.zeros import compare, number, zeros, zeros_on
 from incal.verify.evaluate import mp_value
 
 Sign = Literal["nonzero", "positive", "nonnegative"]
@@ -115,7 +120,7 @@ def solve_definite(
     assert goal.lower is not None and goal.upper is not None
     f, x, a, b = goal.expr, goal.var, goal.lower, goal.upper
     if _infinite(a) or _infinite(b):
-        return Derivation.identity(goal)
+        return _improper(goal, ctx, antiderivative)
     odd = _odd_symmetry(goal)
     if odd is not None:
         return odd
@@ -124,7 +129,7 @@ def solve_definite(
         return pieces
     if not continuous_on((f,), x, a, b):
         removed = _removable_singularity(goal, ctx, antiderivative)
-        return removed if removed is not None else Derivation.identity(goal)
+        return removed if removed is not None else _improper(goal, ctx, antiderivative)
     indefinite = antiderivative(Integral(f, x))
     big_f = indefinite.result
     if has_integral(big_f) or not continuous_on((f, big_f), x, a, b):
@@ -152,6 +157,17 @@ def solve_definite(
     d = Derivation(goal, values, (ftc, put_in), ftc.cost + put_in.cost)
     worked = best(evaluate, values, ctx)
     return d.then(worked) if worked is not None and worked.steps else d
+
+
+def _improper(
+    goal: Integral, ctx: Context, antiderivative: Callable[[Integral], Derivation]
+) -> Derivation:
+    """The steps for an improper integral (:mod:`.improper`: the definition
+    as a limit), or no steps."""
+    from incal.solvers.integral.improper import solve_improper  # noqa: PLC0415 - cycle
+
+    found = solve_improper(goal, ctx, antiderivative)
+    return found if found is not None else Derivation.identity(goal)
 
 
 def _infinite(e: Expr) -> bool:
@@ -364,6 +380,15 @@ _POLES = {"tan": "cos", "sec": "cos", "cot": "sin", "csc": "sin", "coth": "sinh"
 _SMOOTH = frozenset(
     {"sin", "cos", "exp", "arctan", "arccot", "sinh", "cosh", "tanh", "sech", "arsinh", "abs"}
 )
+_ENTIRE = frozenset({"erf", "erfc", "erfi", "Si", "Shi", "FresnelS", "FresnelC"})
+"""Special functions defined and continuous for every real argument."""
+
+
+def dangers(e: Expr, x: Sym) -> list[tuple[Expr, Sign]] | None:
+    """The danger functions of ``e`` with their required signs, or ``None``
+    for an expression this check does not understand."""
+    found = _dangers(e, x)
+    return None if found is None else [(d.g, d.sign) for d in found]
 
 
 def _dangers(e: Expr, x: Sym) -> list[_Danger] | None:
@@ -403,7 +428,7 @@ def _dangers(e: Expr, x: Sym) -> list[_Danger] | None:
 
 
 def _function_danger(n: Apply) -> list[_Danger] | None:
-    if n.fn in _SMOOTH:
+    if n.fn in _SMOOTH or n.fn in _ENTIRE:
         return []
     if n.fn == "log":
         return [_Danger(n.args[1], "positive")]
@@ -417,6 +442,12 @@ def _function_danger(n: Apply) -> list[_Danger] | None:
         return [_Danger(u, "positive")]
     if n.fn in _POLES:
         return [_Danger(Apply(_POLES[n.fn], (u,)), "nonzero")]
+    if n.fn in ("Ci", "Chi"):  # -∞ at 0, not real below
+        return [_Danger(u, "positive")]
+    if n.fn == "Ei":  # -∞ at 0
+        return [_Danger(u, "nonzero")]
+    if n.fn == "li":  # -∞ at 1, not real below 0
+        return [_Danger(u, "positive"), _Danger(Apply("ln", (u,)), "nonzero")]
     if n.fn in ("arcsin", "arccos"):
         return [_Danger(sub(one, Pow(u, Int(2))), "nonnegative")]
     if n.fn in ("arcsec", "arccsc"):
@@ -448,6 +479,8 @@ def _safe(d: _Danger, x: Sym, lo: mpmath.mpf, hi: mpmath.mpf, grid: list[mpmath.
         return False
     if any(v == 0 for v in vs) or any(p * q < 0 for p, q in pairwise(vs)):
         return False
+    if min(abs(vs[0]), abs(vs[-1])) < NEAR_ZERO * scale:
+        return False  # a zero at a bound (\cos x at x = \frac{\pi}{2})
     return _no_dip(vs, scale, allow_zero=False)
 
 
@@ -463,9 +496,21 @@ def _no_dip(vs: list[mpmath.mpf], scale: mpmath.mpf, *, allow_zero: bool) -> boo
 
 
 def _root_inside(g: Expr, x: Sym, lo: mpmath.mpf, hi: mpmath.mpf) -> bool:
-    """A real root of a polynomial ``g`` in ``[lo, hi]`` (exactly located)."""
+    """A real root of ``g`` in ``[lo, hi]``: of a polynomial, or one located
+    exactly by :func:`.zeros.zeros` (``\\sqrt[3]{(x - 1)^2}`` at ``x = 1``,
+    which the grid misses)."""
     p = as_poly(g, x)
-    if p is None or len(p) < 2:
+    if p is None:
+        found = zeros(g, x, lo, hi)
+        if not found:
+            return False
+        tolerance = mpmath.mpf(10) ** (10 - DIGITS)
+        for z in found:
+            v = number(z)
+            if v is None or lo - tolerance <= v <= hi + tolerance:
+                return True
+        return False
+    if len(p) < 2:
         return False
     coefficients = [mpmath.mpf(c.numerator) / c.denominator for c in reversed(p)]
     try:

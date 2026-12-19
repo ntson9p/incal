@@ -1,0 +1,82 @@
+# Limit rules (incal.solvers.limit).
+
+lim-substitute = The expression { $f } is continuous at \({ $t } = { $p }\), so its limit there is its value: we put in \({ $t } = { $p }\).
+    .title = Put in the limit point
+
+lim-combine = Each part has a limit, and together they do not form an indeterminate expression, so we take the limit of each part on its own (limit laws).
+    .title = Take the limits of the parts
+
+lim-variable = The variable { $t } itself tends to { $value }.
+    .title = Limit of the variable
+
+lim-rational-infinity = For large \(|{ $t }|\) only the leading terms matter: { $f } behaves like { $lead }, which tends to { $value }.
+    .title = Compare the leading terms
+
+lim-rational-cancel = We cancel the common factor { $factor } of the numerator and the denominator; what is left tends to { $value }.
+    .title = Cancel the common factor
+
+lim-rational-pole = The denominator { $denominator } tends to 0 while the numerator does not, and the quotient keeps one sign near \({ $t } = { $p }\), so it tends to { $value }.
+    .title = Limit at a pole
+
+lim-negation = { $u } tends to { $value }, so its negative tends to { $result }.
+    .title = Limit of the negative
+
+lim-sum-infinite = { $u } tends to { $value } and every other term has a finite limit or tends to { $value } too, so the sum tends to { $value }.
+    .title = A sum with a term that grows without bound
+
+lim-product-zero = One factor tends to 0 and the others have finite limits, so { $f } tends to 0.
+    .title = Limit of a product
+
+lim-quotient-zero = The denominator grows without bound while the numerator has a finite limit, so { $f } tends to 0.
+    .title = Limit of a quotient
+
+lim-pole = The denominator tends to 0 from one side while the numerator has a nonzero limit, so { $f } tends to { $value }.
+    .title = Division by a quantity that tends to 0
+
+lim-product-infinite = One factor grows without bound and the others have nonzero limits or grow too, so { $f } tends to { $value }.
+    .title = Limit of a product
+
+lim-squeeze = { $u } has no limit but stays between \(-{ $bound }\) and { $bound }, while { $v } tends to 0. A bounded factor times one that tends to 0 tends to 0 (squeeze theorem).
+    .title = Squeeze a bounded factor
+
+lim-growth-exp = { $u } tends to 0 while { $v } grows without bound. An exponential grows faster than any power of { $t } (and any logarithm), so the exponential decides: { $f } tends to { $value }.
+    .title = Exponentials beat powers
+
+lim-growth-log = { $u } tends to 0 while { $v } grows without bound. A power of { $t } beats any power of a logarithm, so the power decides: { $f } tends to { $value }.
+    .title = Powers beat logarithms
+
+lim-growth-power = { $u } tends to 0 while { $v } grows without bound. We compare the powers of { $t }: the larger one decides, so { $f } tends to { $value }.
+    .title = Compare the powers
+
+lim-power-infinity = The base { $u } tends to { $inner }, so the power { $f } tends to { $value }.
+    .title = Limit of a power
+
+lim-power-pole = The base { $u } tends to 0 and the exponent is negative, so { $f } tends to { $value }.
+    .title = A negative power of a quantity that tends to 0
+
+lim-exp-infinity = The exponent { $u } tends to { $inner }, so { $f } tends to { $value }.
+    .title = Limit of the exponential
+
+lim-exp-minus-infinity = The exponent { $u } tends to { $inner }, so { $f } tends to { $value }.
+    .title = Limit of the exponential
+
+lim-ln-infinity = { $u } tends to { $inner }, and the logarithm grows without bound (slowly), so { $f } tends to { $value }.
+    .title = Limit of the logarithm
+
+lim-ln-zero = { $u } tends to 0 from above, and the logarithm of a small positive number is a large negative number, so { $f } tends to { $value }.
+    .title = Limit of the logarithm at 0
+
+lim-abs-infinity = { $u } tends to { $inner }, so its absolute value { $f } tends to { $value }.
+    .title = Limit of the absolute value
+
+lim-arctan-infinity = { $u } tends to { $inner }, and the arctangent approaches its horizontal asymptote: { $f } tends to { $value }.
+    .title = Limit of the arctangent
+
+lim-erf-infinity = { $u } tends to { $inner }, and the error function approaches its horizontal asymptote: { $f } tends to { $value }.
+    .title = Limit of the error function
+
+lim-tanh-infinity = { $u } tends to { $inner }, and the hyperbolic tangent approaches its horizontal asymptote: { $f } tends to { $value }.
+    .title = Limit of the hyperbolic tangent
+
+lim-si-infinity = { $u } tends to { $inner }, and the sine integral approaches { $value } (the Dirichlet integral): { $f } tends to { $value }.
+    .title = Limit of the sine integral

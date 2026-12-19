@@ -31,6 +31,16 @@ a new variable (``u = x^2`` in a substitution) is checked with ``u``
 replaced by its value; an indefinite integral in ``u`` becomes the
 antiderivative evaluated at ``u = x^2`` (differentiated by the chain rule).
 
+**Limits and improper integrals**: a limit is evaluated numerically along
+a sequence towards its point (:mod:`incal.verify.evaluate`); ``∞`` equals
+only ``∞``. Where values cannot decide (a divergent improper integral has
+none), :func:`incal.verify.limits.structural_check` compares the sides
+place by place: the same limit of two bodies (the bodies are compared near
+the limit point), the definition of an improper integral as a limit,
+additivity over intervals. A step whose own check is inconclusive holds
+when its sub-steps lead from its left side to its right side and are all
+verified (equality is transitive).
+
 **Unknown functions** (a dependent ``y(x)``): where only ``y`` and its
 derivatives ``\frac{dy}{dx}`` occur, they are independent symbols (at one
 point ``y`` and ``y'`` can take any values, so this checks the identity for
@@ -46,6 +56,7 @@ import random
 from collections.abc import Callable
 from dataclasses import replace
 from fractions import Fraction
+from itertools import pairwise
 
 import mpmath
 
@@ -66,6 +77,7 @@ from incal.ir.nodes import (
     Int,
     Integral,
     Le,
+    Limit,
     Lt,
     Mul,
     Neg,
@@ -74,6 +86,7 @@ from incal.ir.nodes import (
 from incal.ir.normal import canonical_key
 from incal.ir.subst import substitute
 from incal.verify.evaluate import KNOWN_FUNCTIONS, Functions, Mpc, exact_value, mp_value
+from incal.verify.limits import structural_check
 
 SAMPLES = 6
 MAX_DRAWS = 80
@@ -117,6 +130,8 @@ def _sampled_symbols(e: Expr) -> set[Sym]:
     if isinstance(e, Integral) and e.lower is not None and e.upper is not None:
         inner = _sampled_symbols(e.expr) - {e.var}
         return inner | _sampled_symbols(e.lower) | _sampled_symbols(e.upper)
+    if isinstance(e, Limit):
+        return (_sampled_symbols(e.expr) - {e.var}) | _sampled_symbols(e.point)
     if isinstance(e, Sym):
         return {e}
     out: set[Sym] = set()
@@ -144,7 +159,17 @@ def equivalent(
         return _equations(a, b, symbolic, conditions)
     if isinstance(a, Eq) or isinstance(b, Eq):
         return Verification(VStatus.FAILED, "an equation cannot equal an expression")
-    return _expressions(a, b, symbolic, conditions)
+    found = _expressions(a, b, symbolic, conditions)
+    if found.status is VStatus.UNKNOWN:
+        # Values cannot decide (a limit without a numerical value, a
+        # divergent integral): compare place by place.
+        def compare(x: Expr, y: Expr) -> Verification:
+            return _expressions(x, y, symbolic, conditions)
+
+        structural = structural_check(a, b, compare)
+        if structural is not None and structural.status is not VStatus.UNKNOWN:
+            return structural
+    return found
 
 
 def _expressions(
@@ -400,6 +425,8 @@ def _numeric_check(  # noqa: PLR0917 - one sampling loop
 
 
 def _close(va: Mpc, vb: Mpc) -> bool:
+    if mpmath.isinf(va) or mpmath.isinf(vb):
+        return bool(va == vb)  # ∞ equals only ∞ (limits, divergent sums)
     scale = max(mpmath.mpf(1), abs(va), abs(vb))
     return bool(abs(va - vb) <= REL_TOL * scale)
 
@@ -670,7 +697,34 @@ def verify_step(
     checking only where ``conditions`` hold."""
     children = tuple(verify_step(c, symbolic, conditions) for c in step.children)
     v = step_equivalence(step, symbolic, conditions)
+    if v.status is VStatus.UNKNOWN:
+        v = _by_its_steps(step, children) or v
     return replace(step, children=children, verification=v)
+
+
+def _by_its_steps(step: Step, children: tuple[Step, ...]) -> Verification | None:
+    """The step holds when its sub-steps lead from its left side to its
+    right side (where the step is shown inside a larger expression: from
+    the part it changes) and every one of them is verified."""
+    if not children:
+        return None
+    ends = [(step.before, step.after)]
+    if len(step.focus_before) == 1 and step.focus_before == step.focus_after:
+        (path,) = step.focus_before
+        try:
+            local = (step.before.at(path), step.after.at(path))
+        except IndexError:
+            local = None
+        if local is not None and step.before.replace_at(path, local[1]) == step.after:
+            ends.append(local)
+    chained = all(c.after == d.before for c, d in pairwise(children))
+    if not chained or (children[0].before, children[-1].after) not in ends:
+        return None
+    statuses = [c.verification.status if c.verification else VStatus.UNKNOWN for c in children]
+    if any(st not in (VStatus.PASSED, VStatus.NUMERIC) for st in statuses):
+        return None
+    worst = min(statuses, key=_ORDER.index)
+    return Verification(worst, "follows from its steps, each verified")
 
 
 def verify_derivation(d: Derivation, symbolic: SymbolicCheck | None = None) -> Derivation:

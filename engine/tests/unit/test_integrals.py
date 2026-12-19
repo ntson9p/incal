@@ -352,10 +352,14 @@ NO_FTC = [
 
 @pytest.mark.parametrize("problem", NO_FTC)
 def test_no_naive_ftc(problem: str) -> None:
+    """``F(b) - F(a)`` is never applied to the whole integral (improper
+    integrals start with their definition as a limit, :mod:`.improper`)."""
     doc = solve(problem)
-    rules = {s["rule_id"] for s in doc["steps"]}
-    assert "int.ftc" not in rules
+    if doc["steps"]:
+        assert doc["steps"][0]["rule_id"] != "int.ftc"
     assert doc["verification"]["status"] != "failed"
+    answer = parse_latex(doc["answer"]["latex"]).expr
+    assert equivalent(answer, _value(problem)).status != VStatus.FAILED
 
 
 @pytest.mark.parametrize(

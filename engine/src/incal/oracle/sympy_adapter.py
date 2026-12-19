@@ -311,6 +311,27 @@ def integrate_definite(
     return from_sympy(result)
 
 
+def limit(
+    expr: Expr, var: Sym, point: Expr, side: str | None = None, seconds: float = INTEGRATE_SECONDS
+) -> Expr:
+    """The value of ``\\lim_{var \\to point} expr`` from the ``side``
+    ``"+"`` or ``"-"`` (both sides for ``None``; towards ``±∞`` from inside):
+    a number, ``∞`` or ``-∞``. Raises :class:`OracleError` when there is no
+    limit or SymPy cannot find it."""
+    f, x, p = to_sympy(expr), _symbol(var), to_sympy(point)
+    if p is sympy.oo or p is -sympy.oo:
+        direction = "-" if p is sympy.oo else "+"
+    else:
+        direction = "+-" if side is None else side
+    with time_limit(seconds):
+        result = sympy.limit(f, x, p, dir=direction)
+    if result.has(sympy.Limit) or result.has(sympy.AccumBounds):
+        raise OracleError("SymPy finds no limit")
+    if result is sympy.nan or result is sympy.zoo:
+        raise OracleError("the limit has no value")
+    return from_sympy(result)
+
+
 def evaluate_task(expr: Expr) -> Expr:
     """Evaluate unevaluated task nodes (derivatives) with SymPy."""
     return from_sympy(to_sympy(expr).doit())

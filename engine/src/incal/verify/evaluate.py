@@ -18,6 +18,20 @@ Unknown functions (a dependent ``y(x)``, a user's ``f``) have no value unless
 :func:`mp_value` is given concrete ``functions`` for them: the verifier
 checks steps such as ``\frac{d}{dx}y^2 = 2y\frac{dy}{dx}`` with seeded
 random test functions in their place.
+
+**Infinity and limits.** ``∞`` and ``-∞`` have the values ``±mpmath.inf``;
+an expression without a value there (``∞ - ∞``, ``0 · ∞``) has none. A
+``Limit`` is evaluated numerically (:func:`_limit`): its body is evaluated
+along a sequence that approaches the limit point, ``t = p ± 10^{-2^k}`` or
+``t = ±10^{2^k}`` for ``k = 1, …, 7``, each with enough digits that
+cancellation (``\\sqrt{t^2 + t} - t``) cannot hide the value. The limit is
+the last value when the sequence has settled, else its Richardson
+extrapolation in ``2^{-k}`` (which is exact for ``\\frac{1}{\\ln t}``-type
+convergence), accepted only when the estimated error is far below the
+comparison tolerance; a sequence that grows without settling, with
+increments that do not shrink, has the limit ``±∞``. Anything else
+(oscillation, convergence slower than ``\\frac{1}{\\ln t}``) has no value,
+and the check cannot use it.
 """
 
 from __future__ import annotations
@@ -42,6 +56,7 @@ from incal.ir.nodes import (
     Frac,
     Int,
     Integral,
+    Limit,
     Mul,
     Neg,
     Pow,
@@ -163,9 +178,10 @@ def mp_value(
     number (possibly complex), or ``None`` where undefined/unsupported.
     ``functions`` gives values to unknown functions by name."""
     try:
-        return _mp(expr, env, functions)
+        v = _mp(expr, env, functions)
     except (ZeroDivisionError, ValueError, OverflowError):
         return None
+    return None if v is None or mpmath.isnan(v) else v
 
 
 def _mp(e: Expr, env: Mapping[Sym, Mpc], fns: Functions = _NO_FUNCTIONS) -> Mpc | None:
@@ -182,6 +198,8 @@ def _mp(e: Expr, env: Mapping[Sym, Mpc], fns: Functions = _NO_FUNCTIONS) -> Mpc 
             ConstKind.E: mpmath.e,
             ConstKind.PI: mpmath.pi,
             ConstKind.I: mpmath.mpc(0, 1),
+            ConstKind.INF: mpmath.inf,
+            ConstKind.NEG_INF: -mpmath.inf,
         }.get(e.kind)
     if isinstance(e, Neg):
         v = _mp(e.arg, env, fns)
@@ -228,6 +246,8 @@ def _mp(e: Expr, env: Mapping[Sym, Mpc], fns: Functions = _NO_FUNCTIONS) -> Mpc 
         return _bounds(e, env, fns)
     if isinstance(e, Integral) and e.lower is not None and e.upper is not None:
         return _definite(e, env, fns)
+    if isinstance(e, Limit):
+        return _limit(e, env, fns)
     return None
 
 
@@ -429,3 +449,150 @@ def _derivative(e: Derivative, env: Mapping[Sym, Mpc], fns: Functions) -> Mpc | 
         return v
 
     return mpmath.diff(f, at, e.order)
+
+
+# -- limits --------------------------------------------------------------------------------
+LIMIT_STAGES = 7
+"""The body of a limit is evaluated at ``t = p ± 10^{-2^k}`` (or
+``t = ±10^{2^k}``) for ``k = 1, …, LIMIT_STAGES``: up to ``10^{128}``."""
+LIMIT_EXTRA_STAGES = 1
+"""Stages added when the sequence has not settled yet (``2\\sqrt{t}\\ln t``
+as ``t → 0^+`` is still about ``10^{-30}`` at ``t = 10^{-64}``)."""
+LIMIT_TAIL = 4
+"""The last stages that must all have a value."""
+LIMIT_GUARD_DIGITS = 20
+"""Extra digits for every stage, as for quadrature."""
+CANCELLATION_DIGITS = 3
+"""Extra digits per digit of ``10^{2^k}``: enough for the cancellation in
+sums such as ``\\sqrt{t^2 + t} - t`` or ``\\ln(t + 1) - \\ln t``, which lose
+up to that many digits per digit of ``t``."""
+GROWTH_RATIO = mpmath.mpf("0.9")
+"""A sequence diverges to ``±∞`` when its increments keep (at least) this
+fraction of their size from one stage to the next: ``\\ln\\ln t`` grows by
+``\\ln 2`` per stage, a convergent ``c - 2^{-k}`` by half as much each time."""
+
+
+def _limit(e: Limit, env: Mapping[Sym, Mpc], fns: Functions) -> Mpc | None:
+    """The numerical value of a limit (see the module docstring); ``±∞``
+    for a limit that is infinite, ``None`` when it cannot be told."""
+    if any(isinstance(n, (Integral, Derivative, Limit)) for _, n in e.expr.walk()):
+        return None  # quadrature at every stage would cost seconds
+    infinite = _infinity(e.point)
+    if infinite:
+        return _one_sided(e, env, fns, infinite)
+    if e.side is not None:
+        return _one_sided(e, env, fns, 1 if e.side == "+" else -1)
+    above, below = _one_sided(e, env, fns, 1), _one_sided(e, env, fns, -1)
+    if above is None or below is None:
+        return None
+    if mpmath.isinf(above) or mpmath.isinf(below):
+        return above if above == below else None
+    scale = max(mpmath.mpf(1), abs(above))
+    return above if abs(above - below) <= _limit_tolerance(mpmath.mp.dps) * scale else None
+
+
+def _infinity(e: Expr) -> int:
+    """``1`` for ``∞``, ``-1`` for ``-∞`` (also written ``-(∞)``), else 0."""
+    if isinstance(e, Neg):
+        return -_infinity(e.arg)
+    if isinstance(e, Const) and e.kind in _INFINITIES:
+        return 1 if e.kind is ConstKind.INF else -1
+    return 0
+
+
+def _limit_tolerance(dps: int) -> Mpc:
+    """The accuracy a limit must have at the caller's precision ``dps``
+    (as for quadrature)."""
+    return mpmath.mpf(10) ** (QUAD_GUARD_DIGITS - dps)
+
+
+def _one_sided(e: Limit, env: Mapping[Sym, Mpc], fns: Functions, direction: int) -> Mpc | None:
+    """The limit along ``t = p + direction · 10^{-2^k}`` (finite ``p``) or
+    ``t = direction · 10^{2^k}`` (``p = ±∞``)."""
+    dps = mpmath.mp.dps
+    infinite = bool(_infinity(e.point))
+    values: list[Mpc | None] = []
+    for k in range(1, LIMIT_STAGES + LIMIT_EXTRA_STAGES + 1):
+        digits = 2**k
+        with mpmath.workdps(dps + LIMIT_GUARD_DIGITS + CANCELLATION_DIGITS * digits):
+            step = mpmath.mpf(10) ** digits
+            if infinite:
+                t = direction * step
+            else:
+                p = _mp(e.point, env, fns)
+                if p is None or mpmath.im(p) != 0:
+                    return None
+                t = mpmath.re(p) + direction / step
+            try:
+                v = _mp(e.expr, {**env, e.var: t}, fns)
+            except (ZeroDivisionError, ValueError, OverflowError):
+                v = None
+            if v is not None and not mpmath.isfinite(v):
+                v = None
+        values.append(v)
+        if k < LIMIT_STAGES:
+            continue
+        tail = values[-LIMIT_TAIL:]
+        if any(v is None for v in tail):
+            return None
+        defined: list[Mpc] = []
+        for v in reversed(values):
+            if v is None:
+                break
+            defined.insert(0, v)
+        with mpmath.workdps(dps + LIMIT_GUARD_DIGITS):
+            found = _settle(defined, _limit_tolerance(dps))
+        if found is not None:
+            return found
+    return None
+
+
+def _settle(values: list[Mpc], tolerance: Mpc) -> Mpc | None:
+    """The limit of a sequence (at least :data:`LIMIT_TAIL` values), to
+    within ``tolerance`` (relative)."""
+    if all(abs(mpmath.im(v)) <= tolerance * max(1, abs(v)) for v in values):
+        reals = [mpmath.re(v) for v in values]
+        grows = _divergence(reals[-LIMIT_TAIL:])
+        if grows:
+            return grows * mpmath.inf
+        values = reals
+    last, before = values[-1], values[-2]
+    if abs(last - before) <= tolerance * max(1, abs(last)):
+        return +last
+    # Richardson extrapolation: values = L + c_1 2^{-k} + c_2 4^{-k} + …
+    table = [list(values)]
+    for j in range(1, len(values)):
+        previous = table[-1]
+        factor = mpmath.mpf(2) ** j
+        table.append(
+            [
+                previous[i] + (previous[i] - previous[i - 1]) / (factor - 1)
+                for i in range(1, len(previous))
+            ]
+        )
+    best, error = None, mpmath.inf
+    for j in range(1, len(table)):
+        row = table[j]
+        if len(row) < 2:
+            break
+        change = abs(row[-1] - row[-2])
+        if change < error:
+            best, error = row[-1], change
+    if best is None or error > tolerance * max(1, abs(best)):
+        return None
+    return +best
+
+
+def _divergence(values: list[Mpc]) -> int:
+    """``±1`` when the real ``values`` move away from 0 with one sign and
+    increments that do not shrink (see :data:`GROWTH_RATIO`), else 0."""
+    sign = 1 if values[-1] > 0 else -1
+    if any(v * sign <= 0 for v in values) or abs(values[-1]) < 1:
+        return 0
+    sizes = [abs(v) for v in values]
+    steps = [b - a for a, b in pairwise(sizes)]
+    if any(s <= 0 for s in steps):
+        return 0
+    if any(b < GROWTH_RATIO * a for a, b in pairwise(steps)):
+        return 0
+    return sign

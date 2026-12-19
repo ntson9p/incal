@@ -58,6 +58,7 @@ from incal.solvers.derivative import has_derivative, solve_derivative_partial
 from incal.solvers.derivative.variants import solve_implicit, solve_line, solve_point
 from incal.solvers.integral import integrate_partial, realify
 from incal.solvers.integral.definite import solve_definite
+from incal.solvers.integral.improper import is_divergent
 from incal.verify import (
     equivalent,
     equivalent_up_to_constant,
@@ -159,6 +160,9 @@ def _solve_problem(
     # only cost time.
     integral = problem.kind in ("integral", "definite")
     native = integral and _finished(derivation.result) and not _has_gap(derivation)
+    # A divergent integral has no value to check by quadrature: the oracle's
+    # answer (``∞``) is the independent check.
+    native = native and not is_divergent(derivation.result)
     oracle_answer = _oracle_answer(problem, complete) if use_oracle and not native else None
     symbolic = _symbolic_check(integral) if use_oracle else None
     clock.lap("oracle")
@@ -167,6 +171,18 @@ def _solve_problem(
     outcome = _decide(
         _goal_value(problem), derivation, oracle_answer, symbolic, _comparator(problem, symbolic)
     )
+    if native and use_oracle and outcome.verification["status"] == VStatus.UNKNOWN.value:
+        # Quadrature could not check the answer (an oscillating or slowly
+        # decaying improper integral): compare with the oracle after all.
+        oracle_answer = _oracle_answer(problem, complete)
+        if oracle_answer is not None:
+            outcome = _decide(
+                _goal_value(problem),
+                derivation,
+                oracle_answer,
+                symbolic,
+                _comparator(problem, symbolic),
+            )
     if problem.kind == "integral":
         outcome = _with_constant(problem, outcome, symbolic)
     clock.lap("verify")
