@@ -26,8 +26,10 @@ its own condition holds, and FriCAS does not print the conditions, so
 verification, which samples the parameters, decides.
 
 **State.** Every request uses fresh variable names (``incalR<nonce>``), so
-a failed assignment never leaves an earlier value behind; the workspace
-grows, so processes are recycled after a few dozen problems.
+a failed assignment never leaves an earlier value behind (the answer is
+then the bare name, read as FriCAS's error; "implementation incomplete"
+means it cannot integrate); the workspace grows, so processes are
+recycled after a few dozen problems.
 
 **Normalization table** (:data:`DIALECT`): ``pi()`` and ``%pi``, ``exp(1)``
 and ``%e``, ``%i`` and ``complex(a, b) = a + b i``; ``log`` is the natural
@@ -288,7 +290,11 @@ class FricasEngine(ProcessEngine):
         answer = payload(markers, text, "a")
         if answer is None:
             return Outcome(reason="error", detail=f"fricas gave no answer: {messages}", raw=text)
-        if answer == "!error":
+        if answer in ("!error", f"incalR{markers.nonce}"):
+            # an error inside integrate leaves incalR unassigned, and unparse
+            # then prints the bare name
+            if "implementation incomplete" in messages:
+                return Outcome(reason="unevaluated", detail=f"fricas: {messages}", raw=messages)
             return Outcome(reason="error", detail=f"fricas: {messages}", raw=messages)
         if answer.startswith("["):
             return _cases(reader, answer)

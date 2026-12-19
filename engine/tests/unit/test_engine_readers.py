@@ -713,6 +713,16 @@ def test_fricas_recorded_transcripts() -> None:
     out = interpret(f, definite(r"\frac{1}{x^2}", "-1", "1"), pole)
     assert out.answer is None and out.reason == "unevaluated"
     assert out.detail == "fricas: pole in path of integration"
+    # integrate failed, so incalR was never assigned and unparse printed its name
+    incomplete = fricas_transcript(
+        "a",
+        "incalRN",
+        "   >> Error detected within library code:\n"
+        "   integrate: implementation incomplete (constant residues)",
+    )
+    out = interpret(f, indefinite(r"\frac{\sqrt{\ln x}}{x^3}"), incomplete)
+    assert out.answer is None and out.reason == "unevaluated"
+    assert "implementation incomplete" in out.detail
     out = interpret(f, cos2, fricas_transcript("s", "error", "   >> System error: boom"))
     assert out.answer is None and out.reason == "error" and "boom" in out.detail
     out = interpret(f, cos2, fricas_transcript("s", "value:plusInfinity()"))
