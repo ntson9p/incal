@@ -56,6 +56,11 @@ class Candidate:
     seconds: float = 0.0
     raw: str = ""
     """The engine's output as received: kept for the log, never shown."""
+    alternatives: tuple[Expr, ...] = ()
+    """Other answers the engine gave to the same problem, in its order
+    (FriCAS: one antiderivative per case on the parameters, ``answer``
+    being the first). The portfolio verifies them in order when
+    ``answer`` fails."""
 
 
 NoAnswerReason = Literal[

@@ -22,6 +22,7 @@ from incal.ir.nodes import (
     Domain,
     Expr,
     Frac,
+    Gt,
     Int,
     Mul,
     Neg,
@@ -32,7 +33,12 @@ from incal.oracle import errors
 from incal.oracle.engine import TASK_IDS, Candidate, NoAnswer, NoAnswerReason, Task, TaskId
 from incal.oracle.engines import portfolio as pf
 from incal.oracle.engines import sympy_engine
-from incal.oracle.engines.checks import abs_logs, jump, nonintegrable_singularity
+from incal.oracle.engines.checks import (
+    abs_logs,
+    jump,
+    nonintegrable_singularity,
+    parameter_conditions,
+)
 from incal.oracle.engines.portfolio import Portfolio, PortfolioResult, leaf_count
 from incal.oracle.engines.sympy_engine import SympyEngine
 from incal.parse import parse_latex
@@ -45,15 +51,27 @@ def p(latex: str) -> Expr:
     return parse_latex(latex).expr
 
 
+def gt(latex: str) -> Expr:
+    """``latex > 0`` (the parser does not read inequalities yet)."""
+    return Gt(p(latex), Int(0))
+
+
 Answer = Expr | tuple[NoAnswerReason, str] | Exception
 
 
 class Fixed:
     """A fake in-process engine with a fixed answer."""
 
-    def __init__(self, name: str, answer: Answer, version: str | None = "1.0") -> None:
+    def __init__(
+        self,
+        name: str,
+        answer: Answer,
+        version: str | None = "1.0",
+        alternatives: tuple[Expr, ...] = (),
+    ) -> None:
         self.name = name
         self.answer = answer
+        self.alternatives = alternatives
         self._version = version
         self.calls = 0
         self.closed = False
@@ -71,7 +89,13 @@ class Fixed:
         if isinstance(self.answer, tuple):
             reason, detail = self.answer
             return NoAnswer(self.name, reason, detail)
-        return Candidate(self.name, self.answer, seconds=0.01, raw=str(self.answer))
+        return Candidate(
+            self.name,
+            self.answer,
+            seconds=0.01,
+            raw=str(self.answer),
+            alternatives=self.alternatives,
+        )
 
     def close(self) -> None:
         self.closed = True
@@ -115,6 +139,40 @@ def test_every_candidate_is_verified_and_logs_are_repaired() -> None:
     assert r.versions == (("fricas", "1.0"), ("giac", "1.0"), ("maxima", "1.0"), ("sympy", "1.0"))
     assert r.complete and not r.divergent
     assert r.alternates() == ()  # the same form twice is one answer
+
+
+# FriCAS's two cases of ∫dx/(a + b x²) (recorded; see test_engine_readers.CASES)
+LOG_CASE = r"\frac{\ln\left(\frac{(bx^2-a)\sqrt{-ab}+2abx}{bx^2+a}\right)}{2\sqrt{-ab}}"
+ATAN_CASE = r"\frac{\arctan\left(\frac{x\sqrt{ab}}{a}\right)}{\sqrt{ab}}"
+
+
+def test_an_answer_real_for_some_parameters_holds_where_it_is_real() -> None:
+    r = run(indefinite(r"\frac{1}{a+bx^2}"), Fixed("giac", p(ATAN_CASE)))
+    assert r.chosen is not None and r.chosen.answer == p(ATAN_CASE)
+    assert r.chosen.conditions == (gt("ab"),)
+    assert "where a*b > 0" in r.chosen.verification.method
+    assert ("conditions on the parameters", pf.PENALTY_CONDITION) in r.chosen.penalties
+    # under the same condition a wrong answer is still wrong
+    r = run(indefinite(r"\frac{1}{a+bx^2}"), Fixed("giac", p("2" + ATAN_CASE)))
+    assert r.chosen is None and names(r.rejected) == ["giac"]
+
+
+def test_cases_on_the_parameters() -> None:
+    # each case is real for one sign of ab; the one for positive parameters wins
+    fricas = Fixed("fricas", p(LOG_CASE), alternatives=(p(ATAN_CASE),))
+    r = run(indefinite(r"\frac{1}{a+bx^2}"), fricas)
+    assert r.chosen is not None and r.chosen.answer == p(ATAN_CASE)
+    assert r.chosen.conditions == (gt("ab"),) and r.chosen.repairs == ("case-2",)
+    assert "case 2 of 2" in r.chosen.verification.method
+    # the log case alone: verified for ab < 0 with ln|·| (its argument changes sign)
+    r = run(indefinite(r"\frac{1}{a+bx^2}"), Fixed("fricas", p(LOG_CASE)))
+    assert r.chosen is not None and r.chosen.conditions == (gt("-ab"),)
+    assert r.chosen.repairs == ("ln-abs",)
+    assert ("not for positive parameters", pf.PENALTY_UNUSUAL_CASE) in r.chosen.penalties
+    # no case verifies: rejected, with the first case's reason
+    wrong = Fixed("fricas", p("2" + LOG_CASE), alternatives=(p("2" + ATAN_CASE),))
+    r = run(indefinite(r"\frac{1}{a+bx^2}"), wrong)
+    assert r.chosen is None and "none of the 2 cases verifies" in r.rejected[0].reason
 
 
 def test_identical_answers_are_verified_once() -> None:
@@ -358,6 +416,28 @@ def test_default_portfolio(monkeypatch: pytest.MonkeyPatch) -> None:
 )
 def test_abs_logs(before: str, after: str) -> None:
     assert abs_logs(p(before), x) == p(after)
+
+
+def test_abs_logs_in_every_sign_pattern_of_the_parameters() -> None:
+    e = p(r"\ln(a+bx^2)")
+    assert abs_logs(e, x) == p(r"\ln|a+bx^2|")  # negative somewhere when a, b < 0
+    assert abs_logs(e, x, (gt("a"), gt("b"))) == e  # never, where a, b > 0
+
+
+@pytest.mark.parametrize(
+    ("answer", "conditions"),
+    [
+        (ATAN_CASE, ["ab"]),
+        (r"\sqrt{x+a}", []),  # depends on x: where the integrand is real is the verifier's
+        (r"x\sqrt[3]{a}", []),  # an odd root is real
+        (r"x\ln a + a^{\frac{3}{2}}", ["a"]),  # once
+        (r"x\sqrt{2} + \log_{b}(x)", []),
+        (r"\frac{\ln|x|}{\sqrt{c}} + \sqrt{-a}", ["-a", "c"]),
+    ],
+)
+def test_parameter_conditions(answer: str, conditions: list[str]) -> None:
+    found = parameter_conditions(p(answer), x)
+    assert sorted(found, key=str) == sorted((gt(c) for c in conditions), key=str)
 
 
 def test_abs_logs_with_a_parameter_and_a_base() -> None:

@@ -168,7 +168,7 @@ correct numeric one. Every one was caught (§9).
 
 | Task | Primary check | Secondary check |
 |---|---|---|
-| Antiderivative | d/dx F − f = 0 at random exact rational and high-precision points over the **whole** real domain (both signs), with a real-valued variable | symbolic zero test; continuity of F on the intervals where it is used |
+| Antiderivative | d/dx F − f = 0 at random exact rational and high-precision points over the **whole** real domain (both signs), with a real-valued variable; an answer real only for some parameter values is checked, and shown, under conditions derived from it ([ADR-0015](adr/0015-answers-under-parameter-conditions.md)) | symbolic zero test; continuity of F on the intervals where it is used |
 | Definite / improper integral | rigorous numeric integration (`acb.integral`) or two independent mpmath methods | singularity scan of the interval; divergence detection |
 | Limit | numeric sequence towards the point at increasing precision, with extrapolation | two engines agree |
 | Infinite sum or product | `nsum`/`nprod` with acceleration | two engines agree; a convergence test |

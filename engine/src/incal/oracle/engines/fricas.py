@@ -17,6 +17,14 @@ interval); such answers are often wrong (the spike's
 ``∫_0^{2π} dx/(cos x + 2) = π/√3``) and are only kept if the portfolio
 verifies them.
 
+**Cases on the parameters.** An antiderivative may come as a list, one
+per case on the signs of the parameters (``∫dx/(a + b x²)``: a ``log``
+form for ``ab < 0`` and an ``atan`` form for ``ab > 0``). Every case is
+read; the first is the answer and the rest are alternatives, which the
+portfolio verifies in order until one passes. A case is right only where
+its own condition holds, and FriCAS does not print the conditions, so
+verification, which samples the parameters, decides.
+
 **State.** Every request uses fresh variable names (``incalR<nonce>``), so
 a failed assignment never leaves an earlier value behind; the workspace
 grows, so processes are recycled after a few dozen problems.
@@ -45,9 +53,11 @@ from incal.oracle.engines.process import CHUNK, Markers, payload
 from incal.oracle.engines.syntax import (
     COMMON_CALLS,
     Dialect,
+    ListNode,
     Node,
     Reader,
     ReadError,
+    parse,
     root_handler,
     unary,
 )
@@ -281,11 +291,7 @@ class FricasEngine(ProcessEngine):
         if answer == "!error":
             return Outcome(reason="error", detail=f"fricas: {messages}", raw=messages)
         if answer.startswith("["):
-            return Outcome(
-                reason="unsupported",
-                detail="fricas answered with several antiderivatives (cases on the parameters)",
-                raw=answer,
-            )
+            return _cases(reader, answer)
         return _read(reader, answer)
 
     def _definite(self, status: str, messages: str, reader: Reader) -> Outcome:
@@ -324,6 +330,29 @@ def _read(reader: Reader, text: str, raw: str | None = None) -> Outcome:
     except ReadError as err:
         return Outcome(reason=err.reason, detail=f"fricas: {err.detail}", raw=raw or text)
     return Outcome(answer=expr, raw=raw or text)
+
+
+def _cases(reader: Reader, text: str) -> Outcome:
+    """A list of antiderivatives, one per case on the parameters: every case
+    that reads, the first as the answer."""
+    try:
+        tree = parse(text)
+    except ReadError as err:
+        return Outcome(reason=err.reason, detail=f"fricas: {err.detail}", raw=text)
+    if not isinstance(tree, ListNode) or not tree.items:
+        return Outcome(reason="unsupported", detail="fricas: an unexpected list", raw=text)
+    read: list[Expr] = []
+    first_error: ReadError | None = None
+    for item in tree.items:
+        try:
+            read.append(reader.convert(item))
+        except ReadError as err:
+            first_error = first_error or err
+    if not read:
+        assert first_error is not None
+        detail = f"fricas: no case of {len(tree.items)} reads: {first_error.detail}"
+        return Outcome(reason=first_error.reason, detail=detail, raw=text)
+    return Outcome(answer=read[0], alternatives=tuple(read[1:]), raw=text)
 
 
 def _messages(markers: Markers, text: str) -> str:

@@ -44,6 +44,9 @@ class OracleAnswer:
     """Display names of the engines whose answers were considered."""
     divergent: bool = False
     """A definite integral found divergent; ``value`` is ``±∞``."""
+    conditions: tuple[Expr, ...] = ()
+    """Conditions on the parameters under which the answer was verified
+    (``a b > 0``); the answer is shown with them."""
 
 
 def antiderivative(expr: Expr, var: Sym, *, complete: bool = False) -> OracleAnswer | None:
@@ -72,7 +75,8 @@ def _ask(task: Task, complete: bool) -> OracleAnswer | None:
     divergent = result.divergent or (
         isinstance(value, Const) and value.kind in (ConstKind.INF, ConstKind.NEG_INF)
     )
-    return OracleAnswer(value, display_name(result.chosen.engine), engines, divergent)
+    engine = display_name(result.chosen.engine)
+    return OracleAnswer(value, engine, engines, divergent, result.chosen.conditions)
 
 
 __all__ = [

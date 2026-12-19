@@ -53,7 +53,7 @@ from __future__ import annotations
 
 import hashlib
 import random
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import replace
 from fractions import Fraction
 from itertools import pairwise
@@ -759,6 +759,12 @@ def _relevant(conditions: tuple[Expr, ...], syms: tuple[Sym, ...]) -> tuple[Expr
         and not _unknown_functions(c)
         and not any(isinstance(n, (Derivative, Integral, At, Bounds)) for _, n in c.walk())
     )
+
+
+def conditions_hold(conditions: tuple[Expr, ...], point: Mapping[Sym, Fraction]) -> bool:
+    """True if every inequality among ``conditions`` holds strictly at the
+    exact ``point`` (a condition that cannot be evaluated there fails)."""
+    return _admissible(tuple(conditions), dict(point))
 
 
 def _admissible(conditions: tuple[Expr, ...], env_q: dict[Sym, Fraction]) -> bool:

@@ -46,6 +46,7 @@ from incal.present.schema import (
     SCHEMA_ID,
     AnswerDoc,
     AssumptionDoc,
+    MathDoc,
     ProblemDoc,
     SolutionDoc,
     SolutionStatus,
@@ -66,7 +67,7 @@ from incal.verify import (
     verify_step,
     worst_status,
 )
-from incal.verify.check import SymbolicCheck, algebraic_view
+from incal.verify.check import SymbolicCheck, algebraic_view, derivation_conditions
 
 ORACLE_NAME = "SymPy"
 
@@ -201,7 +202,7 @@ def _solve_problem(
         problem=_problem_doc(source, problem),
         assumptions=[],
         answer=answer,
-        conditions=collect_conditions(outcome.steps),
+        conditions=_conditions_doc(outcome),
         verification=outcome.verification,
         steps=steps,
     )
@@ -213,6 +214,8 @@ class _Found:
 
     value: Expr
     engine: str
+    conditions: tuple[Expr, ...] = ()
+    """Conditions on the parameters under which the answer holds."""
 
 
 @dataclass(frozen=True)
@@ -222,6 +225,8 @@ class _Outcome:
     answer: Expr | None
     alt: Expr | None
     verification: VerificationDoc
+    conditions: tuple[Expr, ...] = ()
+    """Conditions the answer holds under that no step states (an oracle's)."""
 
 
 def _steps(problem: Problem, ctx: Context) -> Derivation:
@@ -264,28 +269,42 @@ def _integral_steps(goal: Expr, ctx: Context) -> Derivation:
     return d.then(tidy_up) if tidy_up is not None and tidy_up.steps else d
 
 
-def _comparator(
-    problem: Problem, symbolic: SymbolicCheck | None
-) -> Callable[[Expr, Expr], Verification]:
+Compare = Callable[[Expr, Expr, tuple[Expr, ...]], Verification]
+"""``compare(a, b, conditions)``: are ``a`` and ``b`` the same where the
+``conditions`` hold?"""
+
+
+def _comparator(problem: Problem, symbolic: SymbolicCheck | None) -> Compare:
     """How the answer is compared: up to a constant for antiderivatives."""
     if problem.kind == "integral" and problem.variable is not None:
         x, goal = problem.variable, problem.goal
 
-        def up_to_constant(a: Expr, b: Expr) -> Verification:
+        def up_to_constant(a: Expr, b: Expr, where: tuple[Expr, ...]) -> Verification:
             if not _finished(a):
-                return equivalent_up_to_constant(a, b, x, symbolic)
+                return equivalent_up_to_constant(a, b, x, symbolic, where)
             # Two antiderivatives agree when each one is an antiderivative of
             # the integrand (on the intervals where the integrand is real).
-            first = equivalent_up_to_constant(goal, a, x, symbolic)
+            first = equivalent_up_to_constant(goal, a, x, symbolic, where)
             if first.status == VStatus.FAILED:
                 return first
-            second = equivalent_up_to_constant(goal, b, x, symbolic)
+            second = equivalent_up_to_constant(goal, b, x, symbolic, where)
             if second.status == VStatus.FAILED:
                 return second
             return Verification(_weakest(first.status, second.status), second.method)
 
         return up_to_constant
-    return lambda a, b: equivalent(a, b, symbolic)
+    return lambda a, b, where: equivalent(a, b, symbolic, where)
+
+
+def _conditions_doc(outcome: _Outcome) -> list[MathDoc]:
+    """The conditions the steps state, then the oracle's, each once."""
+    out = collect_conditions(outcome.steps)
+    stated = {canonical_key(c) for c in derivation_conditions(outcome.steps)}
+    for c in outcome.conditions:
+        if canonical_key(c) not in stated:
+            stated.add(canonical_key(c))
+            out.append(math_doc(c))
+    return out
 
 
 def _constant_name(problem: Problem) -> Sym:
@@ -352,13 +371,16 @@ def _decide(
     d: Derivation,
     found: _Found | None,
     symbolic: SymbolicCheck | None,
-    compare: Callable[[Expr, Expr], Verification] | None = None,
+    compare: Compare | None = None,
 ) -> _Outcome:
     if compare is None:
 
-        def compare(a: Expr, b: Expr) -> Verification:
-            return equivalent(a, b, symbolic)
+        def compare(a: Expr, b: Expr, where: tuple[Expr, ...]) -> Verification:
+            return equivalent(a, b, symbolic, where)
 
+    stated = derivation_conditions(d.steps)
+    extra = () if found is None else tuple(c for c in found.conditions if c not in stated)
+    where = (*stated, *extra)
     step_status = worst_status(d.steps) if d.steps else None
     steps_ok = step_status is not None and step_status != VStatus.FAILED
     # A part closed by the oracle (a gap step inside a sub-problem) makes the
@@ -370,7 +392,7 @@ def _decide(
 
     if steps_ok and _finished(d.result):
         if oracle_answer is None and goal is not None:
-            whole = compare(goal, d.result)
+            whole = compare(goal, d.result, where)
             if whole.status != VStatus.FAILED:
                 return _Outcome(
                     status,
@@ -380,8 +402,18 @@ def _decide(
                     _vdoc(_weakest(step_status, whole.status), f"steps; {whole.method}{gap_note}"),
                 )
         elif found is not None and oracle_answer is not None:
-            agree = compare(d.result, oracle_answer)
-            if agree.status != VStatus.FAILED:
+            agree = compare(d.result, oracle_answer, where)
+            if extra and agree.status == VStatus.UNKNOWN and goal is not None:
+                # The oracle's conditions leave too little room next to the
+                # steps' own (``ab > 0`` against ``-ab > 0``): judge the
+                # steps on their own.
+                whole = compare(goal, d.result, stated)
+                if whole.status != VStatus.FAILED:
+                    doc = _vdoc(
+                        _weakest(step_status, whole.status), f"steps; {whole.method}{gap_note}"
+                    )
+                    return _Outcome(status, d.steps, d.result, None, doc)
+            elif agree.status != VStatus.FAILED:
                 shown = tidy(oracle_answer)
                 alt = shown if to_latex(shown) != to_latex(d.result) else None
                 return _Outcome(
@@ -393,13 +425,15 @@ def _decide(
                         _weakest(step_status, agree.status),
                         f"steps; {found.engine} agrees ({agree.method}){gap_note}",
                     ),
+                    extra,
                 )
         # Steps and oracle disagree: show no steps (docs/07 §1).
 
     if oracle_answer is not None:
         oracle_answer = simplified(oracle_answer)  # shown on its own: tidy it fully
     if steps_ok and found is not None and oracle_answer is not None and not _finished(d.result):
-        gap = verify_step(_gap_step(d.result, oracle_answer, found.engine), symbolic)
+        gap_step = _gap_step(d.result, oracle_answer, found.engine, found.conditions)
+        gap = verify_step(gap_step, symbolic, where)
         if gap.verification is not None and gap.verification.status != VStatus.FAILED:
             steps = (*d.steps, gap)
             return _Outcome(
@@ -411,7 +445,7 @@ def _decide(
             )
 
     if found is not None and oracle_answer is not None and goal is not None:
-        check = compare(goal, oracle_answer)
+        check = compare(goal, oracle_answer, found.conditions)
         if check.status != VStatus.FAILED:
             return _Outcome(
                 "answer_only",
@@ -419,6 +453,7 @@ def _decide(
                 oracle_answer,
                 None,
                 _vdoc(check.status, f"{found.engine} answer; {check.method}"),
+                found.conditions,
             )
     return _Outcome("unsolved", (), None, None, _vdoc(VStatus.UNKNOWN, "no verified answer"))
 
@@ -442,9 +477,8 @@ def _oracle_gap(expr: Expr, complete: bool) -> Derivation | None:
         found = _oracle_antiderivative(expr, complete)
         if found is None:
             return None
-        return Derivation(
-            expr, found.value, (_gap_step(expr, found.value, found.engine),), GAP_COST
-        )
+        step = _gap_step(expr, found.value, found.engine, found.conditions)
+        return Derivation(expr, found.value, (step,), GAP_COST)
     try:
         answer = oracle.evaluate_task(expr)
     except (oracle.OracleError, TypeError, ValueError, NotImplementedError):
@@ -455,7 +489,7 @@ def _oracle_gap(expr: Expr, complete: bool) -> Derivation | None:
     return Derivation(expr, answer, (_gap_step(expr, answer, ORACLE_NAME),), GAP_COST)
 
 
-def _gap_step(before: Expr, after: Expr, engine: str) -> Step:
+def _gap_step(before: Expr, after: Expr, engine: str, conditions: tuple[Expr, ...] = ()) -> Step:
     return Step(
         rule_id="core.gap",
         kind=StepKind.GAP,
@@ -464,6 +498,7 @@ def _gap_step(before: Expr, after: Expr, engine: str) -> Step:
         explanation=Msg.of("core-gap", {"engine": engine}),
         before=before,
         after=after,
+        conditions_added=conditions,
     )
 
 
@@ -504,7 +539,9 @@ def _oracle_answer(problem: Problem, complete: bool) -> _Found | None:
         definite = answers.definite_integral(
             goal.expr, goal.var, goal.lower, goal.upper, complete=complete
         )
-        return None if definite is None else _Found(definite.value, definite.engine)
+        if definite is None:
+            return None
+        return _Found(definite.value, definite.engine, definite.conditions)
     try:
         if problem.kind == "line" and problem.line is not None:
             ln = problem.line
@@ -535,17 +572,19 @@ def _oracle_integrals(goal: Expr, complete: bool) -> _Found | None:
     antiderivative."""
     out = goal
     engines: dict[str, None] = {}
+    conditions: dict[Expr, None] = {}
     while True:
         at = next(
             ((p, n) for p, n in out.walk() if isinstance(n, Integral) and n.lower is None), None
         )
         if at is None:
-            return _Found(out, ", ".join(engines) or ORACLE_NAME)
+            return _Found(out, ", ".join(engines) or ORACLE_NAME, tuple(conditions))
         path, node = at
         found = _oracle_antiderivative(node, complete)
         if found is None:
             return None
         engines[found.engine] = None
+        conditions.update(dict.fromkeys(found.conditions))
         out = out.replace_at(path, found.value)
 
 
@@ -557,9 +596,11 @@ def _oracle_antiderivative(node: Integral, complete: bool) -> _Found | None:
     found = answers.antiderivative(node.expr, node.var, complete=complete)
     if found is None:
         return None
+    where = found.conditions
     for candidate in dict.fromkeys((found.value, realify(found.value))):
-        if equivalent_up_to_constant(node, candidate, node.var).status != VStatus.FAILED:
-            return _Found(candidate, found.engine)
+        check = equivalent_up_to_constant(node, candidate, node.var, None, where)
+        if check.status != VStatus.FAILED:
+            return _Found(candidate, found.engine, where)
     return None
 
 

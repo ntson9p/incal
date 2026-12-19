@@ -199,6 +199,8 @@ class Outcome:
     raw: str = ""
     recycle: bool = False
     """Restart the process before the next problem (state may have leaked)."""
+    alternatives: tuple[Expr, ...] = ()
+    """Other answers to the same problem (see :attr:`Candidate.alternatives`)."""
 
 
 class ProcessEngine(ABC):
@@ -345,6 +347,7 @@ class ProcessEngine(ABC):
             answer=outcome.answer,
             seconds=time.monotonic() - start,
             raw=outcome.raw,
+            alternatives=outcome.alternatives,
         )
 
     def close(self) -> None:

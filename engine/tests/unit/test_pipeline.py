@@ -183,6 +183,33 @@ def test_an_integral_gap_is_closed_by_the_portfolio() -> None:
     assert doc["answer"] is not None
 
 
+@pytest.mark.usefixtures("no_integral_rules")
+def test_an_answer_for_some_parameters_states_its_conditions(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from incal.ir.nodes import Gt, Int  # noqa: PLC0415
+    from incal.oracle import answers  # noqa: PLC0415
+    from incal.parse import parse_latex  # noqa: PLC0415
+
+    # FriCAS's arctan case of ∫dx/(a + b x²) (recorded): real where ab > 0
+    atan = parse_latex(r"\frac{\arctan\left(\frac{x\sqrt{ab}}{a}\right)}{\sqrt{ab}}").expr
+    where = (Gt(parse_latex("ab").expr, Int(0)),)
+
+    def antiderivative(expr: object, var: object, *, complete: bool = False) -> object:
+        return answers.OracleAnswer(atan, "FriCAS", ("FriCAS",), conditions=where)
+
+    monkeypatch.setattr(answers, "antiderivative", antiderivative)
+    doc = solve(r"\int \frac{1}{a+bx^2}\,dx")
+    assert doc["status"] == "partial_steps"
+    assert doc["steps"][0]["rule_id"] == "core.gap"
+    assert doc["steps"][0]["verification"]["status"] in ("passed", "numeric")
+    assert [c["text"] for c in doc["conditions"]] == ["a*b > 0"]
+    # without the condition the same answer is not real everywhere: not shown
+    unconditional = answers.OracleAnswer(atan, "FriCAS")
+    monkeypatch.setattr(answers, "antiderivative", lambda e, v, *, complete=False: unconditional)
+    assert solve(r"\int \frac{1}{a+bx^2}\,dx")["status"] == "unsolved"
+
+
 def test_portfolio_answer_names_its_engine() -> None:
     from incal.ir.nodes import Sym  # noqa: PLC0415
     from incal.oracle import answers  # noqa: PLC0415

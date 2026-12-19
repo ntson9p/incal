@@ -9,6 +9,10 @@ randomness) and run in the calling thread (mpmath's precision is global).
 * :func:`jump` — sampling an antiderivative along the real line for jumps
   where the integrand is continuous (Weierstrass-substitution answers jump
   at ``x = π``; docs/13 §3.6 penalty).
+* :func:`parameter_conditions` — where an answer with parameters is real:
+  ``\frac{1}{\\sqrt{ab}}\arctan\frac{\\sqrt{ab}\\,x}{a}`` only for ``ab > 0``.
+  An answer that is not real for every value of the parameters may be
+  verified under these conditions, and is then shown with them.
 * :func:`nonintegrable_singularity` — the guard of the "two engines agree"
   path for definite integrals: Giac and Maxima both return the Cauchy
   principal value ``0`` for ``∫_0^π tan x dx``, which diverges. Where the
@@ -23,27 +27,31 @@ from fractions import Fraction
 
 import mpmath
 
-from incal.ir.nodes import Apply, Const, ConstKind, Expr, Neg, Sym
+from incal.ir.nodes import Apply, Const, ConstKind, Expr, Gt, Int, Neg, Pow, Root, Sym
+from incal.ir.normal import canonical_key, rational_value
+from incal.verify import conditions_hold
 from incal.verify.evaluate import Mpc, mp_value
 
 # -- the ln|u| repair -----------------------------------------------------------------------
 
 
-def abs_logs(e: Expr, x: Sym) -> Expr:
+def abs_logs(e: Expr, x: Sym, conditions: tuple[Expr, ...] = ()) -> Expr:
     """``e`` with ``ln u → ln|u|`` for every logarithm whose argument
     depends on ``x`` and takes negative values on the real line (sampled
-    on a fixed grid, other symbols at 3/2). Where ``u < 0``, ``ln u = ln|u|
-    + iπ``: an engine's complex constant on part of the line. The result is
-    only a proposal: the portfolio verifies it in full like any other
-    candidate (the repair is right when the coefficient of ``ln u`` is
-    constant, which the verifier confirms)."""
-    env = _fixed(tuple(s for s in e.free_symbols() if s != x))
+    on a fixed grid, the other symbols at fixed values of every sign
+    pattern the ``conditions`` on them allow: ``ln(a + b x²)`` is negative
+    somewhere only when ``a, b < 0``). Where ``u < 0``, ``ln u = ln|u| + iπ``:
+    an engine's complex constant on part of the line. The result is only a
+    proposal: the portfolio verifies it in full like any other candidate
+    (the repair is right when the coefficient of ``ln u`` is constant,
+    which the verifier confirms)."""
+    envs = _sign_patterns(tuple(s for s in e.free_symbols() if s != x), conditions)
     memo: dict[Expr, bool] = {}
 
     def negative_somewhere(u: Expr) -> bool:
         if u not in memo:
             with mpmath.workdps(20):
-                values = (_real(mp_value(u, {**env, x: t})) for t in _LOG_GRID)
+                values = (_real(mp_value(u, {**env, x: t})) for env in envs for t in _LOG_GRID)
                 memo[u] = any(v is not None and v < 0 for v in values)
         return memo[u]
 
@@ -74,6 +82,28 @@ _LOG_GRID = tuple(mpmath.mpf(k) / 4 + mpmath.mpf(1) / 97 for k in range(-32, 33)
 def _fixed(params: tuple[Sym, ...]) -> dict[Sym, Mpc]:
     """Parameters other than the variable get one generic value (3/2)."""
     return {s: mpmath.mpf(3) / 2 for s in params}
+
+
+def _sign_patterns(params: tuple[Sym, ...], conditions: tuple[Expr, ...]) -> list[dict[Sym, Mpc]]:
+    """Fixed points for the parameters: ``±(2k+3)/(k+2)`` for the ``k``-th
+    by name, in every sign pattern where the ``conditions`` hold (all
+    positive first); just the generic point (3/2) when there are too many
+    parameters or no pattern satisfies the conditions."""
+    if not params or len(params) > MAX_SIGN_PATTERN_PARAMS:
+        return [_fixed(params)]
+    names = sorted(params, key=lambda s: s.name)
+    sizes = [Fraction(2 * k + 3, k + 2) for k in range(len(names))]
+    pairs = tuple(enumerate(zip(names, sizes, strict=True)))
+    out: list[dict[Sym, Mpc]] = []
+    for mask in range(2 ** len(names)):
+        point = {s: -v if mask >> k & 1 else v for k, (s, v) in pairs}
+        if conditions_hold(conditions, point):
+            out.append({s: mpmath.mpf(v.numerator) / v.denominator for s, v in point.items()})
+    return out or [_fixed(params)]
+
+
+MAX_SIGN_PATTERN_PARAMS = 6
+"""At most ``2^6 = 64`` points (each on a grid of 65 values of ``x``)."""
 
 
 def _real(v: Mpc | None) -> Mpc | None:
@@ -185,6 +215,40 @@ class _Cells:
 SCAN_CELLS = 256
 SCAN_WINDOW = 64
 _P_MIN = mpmath.mpf("0.95")
+
+
+# -- conditions on the parameters -------------------------------------------------------
+
+
+def parameter_conditions(e: Expr, x: Sym) -> tuple[Expr, ...]:
+    r"""``u > 0`` for every radicand ``u`` of an even root (``\sqrt{u}``,
+    ``u^{p/q}`` with even ``q``) and every logarithm's argument ``u`` in
+    ``e`` that has parameters but not ``x``: where the answer can be real
+    for every ``x``. The conditions are necessary, not sufficient; the
+    verifier decides under them. Sorted by canonical key (deterministic)."""
+    found: dict[str, Expr] = {}
+    for _, n in e.walk():
+        u = _guarded(n)
+        if u is None:
+            continue
+        symbols = u.free_symbols()
+        if symbols and x not in symbols:
+            found.setdefault(canonical_key(u), Gt(u, Int(0)))
+    return tuple(found[k] for k in sorted(found))
+
+
+def _guarded(n: Expr) -> Expr | None:
+    """The sub-expression of ``n`` that must be positive for ``n`` to be real."""
+    if isinstance(n, Root):
+        return n.radicand if isinstance(n.index, Int) and n.index.value % 2 == 0 else None
+    if isinstance(n, Pow):
+        q = rational_value(n.exp)
+        return n.base if q is not None and q.denominator % 2 == 0 else None
+    if isinstance(n, Apply) and n.fn == "ln":
+        return n.args[0]
+    if isinstance(n, Apply) and n.fn == "log":
+        return n.args[1]
+    return None
 
 
 def nonintegrable_singularity(f: Expr, x: Sym, lower: Expr, upper: Expr) -> str | None:
@@ -307,4 +371,4 @@ def _grows(fn: Fn, c: Mpc, side: int, w: Mpc) -> bool:
     return bool(p >= _P_MIN)
 
 
-__all__ = ["abs_logs", "jump", "nonintegrable_singularity"]
+__all__ = ["abs_logs", "jump", "nonintegrable_singularity", "parameter_conditions"]

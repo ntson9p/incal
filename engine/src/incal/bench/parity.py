@@ -361,6 +361,34 @@ def to_json(rows: Sequence[Row], meta: dict[str, Any]) -> str:
     return json.dumps(payload, indent=1, ensure_ascii=False) + "\n"
 
 
+def from_json(text: str) -> tuple[list[Row], dict[str, Any]]:
+    """The rows and meta data of a :func:`to_json` file."""
+    data = json.loads(text)
+    rows = [
+        Row(
+            id=r["id"],
+            stratum=r["stratum"],
+            rubi_steps=r["rubi_steps"],
+            optimal_leaf_count=r["optimal_leaf_count"],
+            cells={name: Cell(**cell) for name, cell in r["cells"].items()},
+        )
+        for r in data["rows"]
+    ]
+    return rows, dict(data["meta"])
+
+
+def timed_out(row: Row) -> bool:
+    """Whether any column of ``row`` ran out of time (worth a re-run on a
+    quiet machine: the time limits are wall-clock)."""
+    return any(c.status == "timeout" for c in row.cells.values())
+
+
+def merged(old: Sequence[Row], new: Sequence[Row]) -> list[Row]:
+    """``old`` with the rows of ``new`` in place of those with the same id."""
+    fresh = {r.id: r for r in new}
+    return [fresh.get(r.id, r) for r in old]
+
+
 def _pct(x: float) -> str:
     return f"{100 * x:.1f}%"
 

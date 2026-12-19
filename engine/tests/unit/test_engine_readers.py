@@ -659,12 +659,34 @@ def fricas_transcript(name: str, text: str, before: str = "") -> str:
     lines = ["", "(7) -> ", "(8) -> "]
     if before:
         lines.append(before)
-    lines += [
-        "(10) ->    " + N.line(f"{name}len", str(len(text))),
-        "   " + N.line(f"{name}0", text),
-        "(11) ->    ",
-    ]
+    lines.append("(10) ->    " + N.line(f"{name}len", str(len(text))))
+    lines += ["   " + N.line(f"{name}{k}", text[k : k + CHUNK]) for k in range(0, len(text), CHUNK)]
+    lines.append("(11) ->    ")
     return "\n".join(lines)
+
+
+# FriCAS 1.3.10 on ∫dx/(a + b x²) (a = incalr0, b = incalr1, x = incalr2):
+# a log form, real for ab < 0, and an atan form, real for ab > 0.
+CASES = (
+    "[log(((incalr1*incalr2^2+(-1)*incalr0)*((-1)*incalr0*incalr1)^(1/2)"
+    "+2*incalr0*incalr1*incalr2)/(incalr1*incalr2^2+incalr0))"
+    "/(2*((-1)*incalr0*incalr1)^(1/2)),"
+    "atan((incalr2*(incalr0*incalr1)^(1/2))/incalr0)/((incalr0*incalr1)^(1/2))]"
+)
+
+
+def test_fricas_cases_on_the_parameters() -> None:
+    f = FricasEngine()
+    task = indefinite(r"\frac{1}{a+bx^2}")
+    out = interpret(f, task, fricas_transcript("a", CASES))
+    assert out.answer is not None and len(out.alternatives) == 1
+    assert {n.fn for _, n in out.answer.walk() if isinstance(n, Apply)} == {"ln"}
+    assert {n.fn for _, n in out.alternatives[0].walk() if isinstance(n, Apply)} == {"arctan"}
+    # a case without an IR form is left out; with none left there is no answer
+    out = interpret(f, task, fricas_transcript("a", "[rootOf(incalr2^5+1),log(incalr2)]"))
+    assert out.answer == Apply("ln", (x,)) and out.alternatives == ()
+    out = interpret(f, task, fricas_transcript("a", "[rootOf(incalr2^5+1)]"))
+    assert out.answer is None and out.reason == "unsupported" and "no case of 1" in out.detail
 
 
 POLE_ERROR = (
@@ -710,8 +732,8 @@ def test_fricas_recorded_transcripts() -> None:
     out = interpret(f, indefinite(r"\frac{\ln(1-x)}{x}"), dilog)
     assert out.answer is not None and close(out.answer, complex(-mpmath.polylog(2, 0.3)))
     cases = fricas_transcript("a", "[incalr0, incalr0^2]")
-    out = interpret(f, indefinite("x"), cases)
-    assert out.answer is None and out.reason == "unsupported"
+    out = interpret(f, indefinite("x"), cases)  # every case is read (and verified later)
+    assert out.answer == x and out.alternatives == (Pow(x, Int(2)),)
     out = interpret(f, indefinite("x"), fricas_transcript("a", "!error", "   >> Error: boom"))
     assert out.answer is None and out.reason == "error"
     for task in (indefinite("x"), cos2):

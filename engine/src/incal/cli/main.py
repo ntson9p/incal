@@ -82,6 +82,18 @@ def _parser() -> argparse.ArgumentParser:
     prun.add_argument("--json", type=Path, help="write every result as JSON")
     prun.add_argument("--html", type=Path, help="write the dashboard page")
     prun.add_argument("--markdown", type=Path, help="write the summary tables")
+    prun.add_argument(
+        "--merge",
+        type=Path,
+        metavar="JSON",
+        help="start from an earlier run's JSON and re-run only the selected rows",
+    )
+    prun.add_argument("--only", metavar="IDS", help="only these problem ids (comma-separated)")
+    prun.add_argument(
+        "--retry-timeouts",
+        action="store_true",
+        help="with --merge: re-run the rows where a column ran out of time",
+    )
     prun.set_defaults(handler=_cmd_parity_run)
     return p
 
@@ -168,13 +180,33 @@ def _cmd_parity_run(args: argparse.Namespace) -> int:
     problems = parity.load_sample(args.file)
     if args.limit:
         problems = problems[:: args.limit]
+    old: list[parity.Row] = []
+    meta: dict[str, object] = {}
+    if args.merge is not None:
+        old, meta = parity.from_json(args.merge.read_text("utf-8"))
+    wanted: set[str] | None = None
+    if args.only:
+        wanted = {i.strip() for i in args.only.split(",") if i.strip()}
+    if args.retry_timeouts:
+        if not old:
+            print("--retry-timeouts needs --merge", file=sys.stderr)
+            return 2
+        wanted = (wanted or set()) | {r.id for r in old if parity.timed_out(r)}
+    if wanted is not None:
+        problems = [p for p in problems if p.id in wanted]
 
     def progress(done: int, total: int, row: parity.Row) -> None:
         best = row.cells.get("incal", parity.Cell())
         print(f"[{done}/{total}] {row.id}: {best.grade} ({best.status})", file=sys.stderr)
 
     rows = parity.run(problems, jobs=args.jobs, progress=progress)
-    meta = {"title": f"Parity dashboard: {args.file.stem}", **parity.environment()}
+    if old:
+        rows = parity.merged(old, rows)
+        previous = meta.get("reruns")
+        reruns = previous if isinstance(previous, list) else []
+        meta = {**meta, "reruns": [*reruns, {"rows": len(problems), **parity.environment()}]}
+    else:
+        meta = {"title": f"Parity dashboard: {args.file.stem}", **parity.environment()}
     if args.json is not None:
         args.json.write_text(parity.to_json(rows, meta), "utf-8")
     if args.html is not None:

@@ -61,6 +61,9 @@ Verification status per step: `passed` (exact or symbolic), `numeric`
 - **Results valid on part of the domain** (the 1.14 bug above): if most sample
   points of the integrand's real domain give `nan` for the answer, fail.
 - **Piecewise answers and parameters** (`n = −1` cases): sample each branch.
+  An answer real only for some parameter values (`arctan(x√(ab)/a)/√(ab)`
+  for `ab > 0`) is verified under conditions derived from it and shown
+  with them ([ADR-0015](adr/0015-answers-under-parameter-conditions.md)).
 - **Numerical cancellation** and points on special sets: use enough precision
   and several points. **Sample points must be exact rationals** handed to
   the evaluator. In the portfolio spike, 15-digit floats near poles of

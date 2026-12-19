@@ -19,7 +19,12 @@ between runs).
   where the integrand is real, and the candidate is real there). A
   candidate that fails only because a logarithm is not real gets one
   repair, ``ln u → ln|u|`` for logarithms that occur linearly
-  (:func:`.checks.abs_logs`), and is verified again in full;
+  (:func:`.checks.abs_logs`), and is verified again in full. One that is
+  real only for some values of the parameters (``arctan(x√(ab)/a)/√(ab)``)
+  is verified under the conditions where it can be (``ab > 0``,
+  :func:`.checks.parameter_conditions`) and carries them (ADR-0015). An
+  engine's cases on the parameters (FriCAS) are each verified, and the
+  best verified case is kept;
 * definite integrals: :func:`~incal.verify.equivalent` against the
   integral by quadrature. Where quadrature cannot certify a value
   (``UNKNOWN``: oscillating tails, singular points), a value is accepted
@@ -49,7 +54,8 @@ import queue
 import threading
 import time
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from fractions import Fraction
 
 from incal.core.steps import Verification, VStatus
 from incal.ir.nodes import (
@@ -69,12 +75,18 @@ from incal.ir.nodes import (
 from incal.ir.normal import canonical_key
 from incal.oracle.engine import Candidate, Engine, NoAnswer, Task, TaskId
 from incal.oracle.engines.base import ProcessEngine
-from incal.oracle.engines.checks import abs_logs, jump, nonintegrable_singularity
+from incal.oracle.engines.checks import (
+    abs_logs,
+    jump,
+    nonintegrable_singularity,
+    parameter_conditions,
+)
 from incal.oracle.engines.fricas import FricasEngine
 from incal.oracle.engines.giac import GiacEngine
 from incal.oracle.engines.maxima import MaximaEngine
 from incal.oracle.engines.sympy_engine import SympyEngine
-from incal.verify import antiderivative, equivalent
+from incal.present.text import to_text
+from incal.verify import antiderivative, conditions_hold, equivalent
 from incal.verify.check import SymbolicCheck
 
 PRIORITY: dict[TaskId, tuple[str, ...]] = {
@@ -96,6 +108,12 @@ PENALTY_SPECIAL = 15
 PENALTY_NESTED_RADICAL = 6
 PENALTY_DISCONTINUOUS = 30
 PENALTY_PIECEWISE = 8
+PENALTY_CONDITION = 4
+"""Per condition on the parameters the answer needs (an answer that holds
+for all values beats one that holds for some)."""
+PENALTY_UNUSUAL_CASE = 20
+"""Conditions that fail when every parameter is positive: of the cases of
+``∫dx/(a + b x²)``, the ``arctan`` form (``ab > 0``) comes first."""
 
 _OK = (VStatus.PASSED, VStatus.NUMERIC)
 _INFINITE = (ConstKind.INF, ConstKind.NEG_INF)
@@ -113,6 +131,9 @@ class Verified:
     leaf_count: int = 0
     penalties: tuple[tuple[str, int], ...] = ()
     repairs: tuple[str, ...] = ()
+    conditions: tuple[Expr, ...] = ()
+    """Conditions on the parameters under which the answer was verified
+    (``a b > 0``), to be shown with it; empty when it holds for all."""
 
     @property
     def engine(self) -> str:
@@ -315,6 +336,7 @@ class _Check:
     answer: Expr
     verification: Verification
     repairs: tuple[str, ...] = ()
+    conditions: tuple[Expr, ...] = ()
 
 
 @dataclass
@@ -347,7 +369,7 @@ class _State:
             if same is None:
                 check = self._by_answer[outcome.answer] = self._check(outcome)
             else:
-                check = _Check(outcome, same.answer, same.verification, same.repairs)
+                check = replace(same, candidate=outcome)
             self._checks[outcome.engine] = check
 
     # -- per-candidate checks --------------------------------------------------------
@@ -361,17 +383,46 @@ class _State:
             assert task.lower is not None and task.upper is not None
             integral = Integral(task.expr, task.var, task.lower, task.upper)
             return _Check(c, c.answer, equivalent(integral, c.answer, self.symbolic))
-        if _has_const(c.answer, (*_INFINITE, ConstKind.UNDEFINED)):
-            return _Check(c, c.answer, Verification(VStatus.FAILED, "not a function"))
-        v = antiderivative(task.expr, c.answer, task.var, self.symbolic)
-        if v.status is VStatus.FAILED and "not real" in v.method:
-            repaired = abs_logs(c.answer, task.var)
-            if repaired != c.answer:
-                w = antiderivative(task.expr, repaired, task.var, self.symbolic)
+        first = self._antiderivative(c, c.answer)
+        if not c.alternatives or (first.verification.status in _OK and not first.conditions):
+            return first
+        cases = [first, *(self._antiderivative(c, a) for a in c.alternatives)]
+        verified = [(k, ch) for k, ch in enumerate(cases, 1) if ch.verification.status in _OK]
+        if not verified:
+            method = f"{first.verification.method}; none of the {len(cases)} cases verifies"
+            return replace(first, verification=Verification(first.verification.status, method))
+        k, best = min(verified, key=lambda kc: (_case_rank(kc[1]), kc[0]))
+        v = best.verification
+        method = f"{v.method}; case {k} of {len(cases)}"
+        repairs = (*best.repairs, f"case-{k}")
+        return replace(best, verification=Verification(v.status, method), repairs=repairs)
+
+    def _antiderivative(self, c: Candidate, answer: Expr) -> _Check:
+        task = self.task
+        if _has_const(answer, (*_INFINITE, ConstKind.UNDEFINED)):
+            return _Check(c, answer, Verification(VStatus.FAILED, "not a function"))
+        v = antiderivative(task.expr, answer, task.var, self.symbolic)
+        if v.status is not VStatus.FAILED or "not real" not in v.method:
+            return _Check(c, answer, v)
+        repaired = abs_logs(answer, task.var)
+        if repaired != answer:
+            w = antiderivative(task.expr, repaired, task.var, self.symbolic)
+            if w.status in _OK:
+                method = f"{w.method}; after ln u → ln|u| ({v.method})"
+                return _Check(c, repaired, Verification(w.status, method), ("ln-abs",))
+        # real only for some values of the parameters: verified where it is
+        conditions = parameter_conditions(answer, task.var)
+        if conditions:
+            fixed = abs_logs(answer, task.var, conditions)
+            for form, repairs in ((answer, ()), (fixed, ("ln-abs",))):
+                if repairs and fixed == answer:
+                    continue
+                w = antiderivative(task.expr, form, task.var, self.symbolic, conditions)
                 if w.status in _OK:
-                    method = f"{w.method}; after ln u → ln|u| ({v.method})"
-                    return _Check(c, repaired, Verification(w.status, method), ("ln-abs",))
-        return _Check(c, c.answer, v)
+                    where = ", ".join(to_text(cond) for cond in conditions)
+                    method = f"{w.method}, where {where} ({v.method} otherwise)"
+                    return _Check(c, form, Verification(w.status, method), repairs, conditions)
+        return _Check(c, answer, v)
 
     def _agrees(self, a: _Check, b: _Check) -> bool:
         key = (a.candidate.engine, b.candidate.engine)
@@ -565,6 +616,12 @@ def _rank_all(task: Task, checks: list[_Check], names: list[str]) -> tuple[Verif
             where = jump(task.expr, c.answer, task.var)
             if where is not None:
                 penalties.append((f"jumps at {where}", PENALTY_DISCONTINUOUS))
+        if c.conditions:
+            penalties.append(
+                ("conditions on the parameters", PENALTY_CONDITION * len(c.conditions))
+            )
+            if not _hold_for_positive(c.conditions):
+                penalties.append(("not for positive parameters", PENALTY_UNUSUAL_CASE))
         leaves = leaf_count(c.answer)
         scored.append(
             Verified(
@@ -575,6 +632,7 @@ def _rank_all(task: Task, checks: list[_Check], names: list[str]) -> tuple[Verif
                 leaf_count=leaves,
                 penalties=tuple(penalties),
                 repairs=c.repairs,
+                conditions=c.conditions,
             )
         )
     order = {name: i for i, name in enumerate(names)}
@@ -587,6 +645,25 @@ def _rank_all(task: Task, checks: list[_Check], names: list[str]) -> tuple[Verif
         )
     )
     return tuple(scored)
+
+
+def _case_rank(c: _Check) -> tuple[int, int, int]:
+    """Of an engine's verified cases: one that holds for all values of the
+    parameters, then one that holds when they are positive, then the
+    fewest conditions and leaves."""
+    usual = not c.conditions or _hold_for_positive(c.conditions)
+    return (0 if not c.conditions else 1 if usual else 2, len(c.conditions), leaf_count(c.answer))
+
+
+def _hold_for_positive(conditions: tuple[Expr, ...]) -> bool:
+    """Whether the conditions hold at one point where every parameter is
+    positive (the primes 2, 3, 5, … in the order of the names)."""
+    names = sorted({s for c in conditions for s in c.free_symbols()}, key=lambda s: s.name)
+    point = {s: Fraction(p) for s, p in zip(names, _PRIMES, strict=False)}
+    return len(names) <= len(_PRIMES) and conditions_hold(conditions, point)
+
+
+_PRIMES = (2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37)
 
 
 def _special(e: Expr) -> set[str]:

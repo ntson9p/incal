@@ -96,3 +96,15 @@ def test_grades() -> None:
     assert parity.grade(ir("x^3/3 + I - I"), ir("x^2"), optimal) == "C"
     assert parity.grade(ir("Erf[x] - Erf[x] + x^3/3"), ir("x^2"), optimal) == "C"
     assert parity.grade(ir("x^3/3"), ir("x^2"), None) == "V"
+
+
+def test_parity_json_round_trip_and_merge() -> None:
+    from incal.bench.parity import Cell, Row, from_json, merged, timed_out, to_json  # noqa: PLC0415
+
+    slow = Row("p1", "1 Algebraic", 3, 10, {"giac": Cell("F", "timeout", seconds=8.0)})
+    done = Row("p2", "2 Exponentials", 1, 5, {"giac": Cell("A", "verified", 6, 0.1)})
+    rows, meta = from_json(to_json([slow, done], {"title": "t"}))
+    assert rows == [slow, done] and meta == {"title": "t"}
+    assert [r.id for r in rows if timed_out(r)] == ["p1"]
+    again = Row("p1", "1 Algebraic", 3, 10, {"giac": Cell("A", "verified", 9, 2.0)})
+    assert merged(rows, [again]) == [again, done]
