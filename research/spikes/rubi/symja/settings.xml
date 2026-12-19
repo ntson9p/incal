@@ -1,0 +1,13 @@
+<!-- Maven settings for the spike build: repo1.maven.org answered HTTP 429
+     from the sandbox, so Maven Central is read through Google's mirror.
+     Use with: mvn -s settings.xml -Dmaven.repo.local=$SCRATCH/m2 -Dspike.out=$SCRATCH/target package -->
+<settings>
+  <mirrors>
+    <mirror>
+      <id>google-central</id>
+      <name>Google mirror of Maven Central</name>
+      <url>https://maven-central.storage-download.googleapis.com/maven2</url>
+      <mirrorOf>central</mirrorOf>
+    </mirror>
+  </mirrors>
+</settings>

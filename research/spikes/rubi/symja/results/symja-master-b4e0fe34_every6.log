@@ -1,0 +1,202 @@
+[sidecar] ready in 32.0s @@READY millis=31309 process_cpu_millis=12660 warmup=ok symja=3.3.0-SNAPSHOT
+    6 rubi-0-bronstein-0001                    ok             1653 ok           NUMERIC  A
+[sidecar] ready in 35.4s @@READY millis=34721 process_cpu_millis=12700 warmup=ok symja=3.3.0-SNAPSHOT
+    0 rubi-0-apostol-0040                      ok             1863 ok           NUMERIC  A
+   12 rubi-0-hearn-0013                        ok            10459 ok           NUMERIC  A
+   24 rubi-0-stewart-0108                      ok             1178 ok           NUMERIC  A
+   36 rubi-0-timofeev-0560                     ok             1413 ok           NUMERIC  A
+   48 rubi-1.1.1.2-1763                        ok             5467 unreadable:           
+   18 rubi-0-jeffrey-0004                      ok            22007 ok           FAILED   
+   60 rubi-1.1.1.2-0049                        ok              280 ok           NUMERIC  A
+   72 rubi-1.1.1.3-0906                        ok             6378 ok           NUMERIC  A
+   84 rubi-1.1.1.3-2327                        ok              415 unreadable:           
+   30 rubi-0-timofeev-0493                     ok             8115 ok           NUMERIC  A
+   42 rubi-0-wester-0006                       ok              689 ok           NUMERIC  B
+   54 rubi-1.1.1.2-1125                        ok              388 unreadable:           
+   96 rubi-1.1.1.3-2779                        ok             5035 unreadable:           
+   66 rubi-1.1.1.3-1773                        ok            47900 ok           FAILED   
+  108 rubi-1.1.1.5-0006                        ok            49423 ok           FAILED   
+   78 rubi-1.1.1.3-0668                        ok             8592 ok           FAILED   
+   90 rubi-1.1.1.3-2977                        ok             8356 unreadable:           
+  102 rubi-1.1.1.3-1999                        ok              111 ok           NUMERIC  A
+  114 rubi-1.1.2.2-1028                        ok              739 unreadable:           
+  120 rubi-1.1.2.2-0288                        ok            15484 ok           FAILED   
+  132 rubi-1.1.2.3-0301                        ok             1247 ok           FAILED   
+  126 rubi-1.1.2.2-0317                        ok             4251 ok           NUMERIC  A
+  138 rubi-1.1.2.4-0147                        ok             1083 ok           NUMERIC  A
+  144 rubi-1.1.2.4-0885                        ok             2447 unreadable:           
+  156 rubi-1.1.2.8-0006                        ok             1092 ok           FAILED   
+  168 rubi-1.1.3.2-2195                        ok             1313 ok           FAILED   
+  180 rubi-1.1.3.2-0458                        ok               47 ok           NUMERIC  A
+  192 rubi-1.1.3.2-2064                        ok             1303 unreadable:           
+  204 rubi-1.1.3.4-0258                        ok             2208 unreadable:           
+  150 rubi-1.1.2.5-0060                        ok             6735 ok           FAILED   
+  162 rubi-1.1.3.2-1755                        ok              972 ok           FAILED   
+  174 rubi-1.1.3.2-2318                        ok             1024 ok           NUMERIC  A
+  186 rubi-1.1.3.2-0097                        ok               14 ok           NUMERIC  A
+  198 rubi-1.1.3.3-0121                        ok             2293 unreadable:           
+  210 rubi-1.1.3.4-0507                        ok             1742 ok           FAILED   
+  222 rubi-1.1.3.8-0300                        ok            33383 ok           FAILED   
+  234 rubi-1.1.4.3-0036                        ok             2326 ok           NUMERIC  A
+  246 rubi-1.2.1.2-2049                        ok             1040 ok           NUMERIC  A
+  216 rubi-1.1.3.8-0472                        timeout       41709                       
+  228 rubi-1.1.4.2-0004                        ok              109 ok           NUMERIC  A
+  258 rubi-1.2.1.2-1730                        ok            16276 ok           FAILED   
+  240 rubi-1.2.1.2-1493                        ok             5445 ok           NUMERIC  A
+  252 rubi-1.2.1.2-0972                        ok             1185 unreadable:           
+  264 rubi-1.2.1.2-1742                        ok             1120 unreadable:           
+  276 rubi-1.2.1.3-2295                        ok              939 ok           NUMERIC  A
+  288 rubi-1.2.1.3-0802                        ok             2946 ok           NUMERIC  A
+  270 rubi-1.2.1.3-1562                        ok            11749 ok           FAILED   
+  300 rubi-1.2.1.4-0074                        ok             4547 ok           NUMERIC  A
+  312 rubi-1.2.1.4-0481                        ok             1973 ok           NUMERIC  A
+  282 rubi-1.2.1.3-1226                        ok            10300 ok           NUMERIC  A
+  294 rubi-1.2.1.3-2194                        ok            15015 ok           NUMERIC  A
+  306 rubi-1.2.1.4-0174                        ok             1072 ok           NUMERIC  A
+  324 rubi-1.2.1.9-0190                        ok            30965 ok           FAILED   
+  336 rubi-1.2.2.2-1020                        ok              396 ok           NUMERIC  A
+  318 rubi-1.2.1.6-0067                        ok             8876 ok           FAILED   
+  330 rubi-1.2.2.2-0234                        ok              963 ok           FAILED   
+  342 rubi-1.2.2.3-0408                        ok             3333 ok           NUMERIC  A
+  354 rubi-1.2.2.5-0073                        ok               11 ok           NUMERIC  A
+  366 rubi-1.2.3.2-0614                        ok             2465 ok           FAILED   
+  348 rubi-1.2.2.4-0250                        ok            10921 ok           FAILED   
+  378 rubi-1.2.3.4-0147                        ok             5213 unreadable:           
+  390 rubi-1.3.1-0055                          ok               31 unreadable:           
+  402 rubi-1.3.2-0341                          ok              771 unreadable:           
+  414 rubi-2.3-0224                            ok             8745 ok           NUMERIC  A
+  426 rubi-3.1.4-0260                          ok            21471 unreadable:           
+  360 rubi-1.2.2.6-0061                        timeout       29469                       
+  372 rubi-1.2.3.2-0379                        ok             8636 ok           NUMERIC  A
+  438 rubi-3.2.1-0056                          timeout       11468                       
+  384 rubi-1.2.4.2-0103                        ok             9359 ok           FAILED   
+  396 rubi-1.3.2-0293                          ok             1908 ok           FAILED   
+  450 rubi-3.2.3-0025                          ok             5587 ok           NUMERIC  A
+  408 rubi-2.1-0041                            ok             5803 ok           FAILED   
+  420 rubi-2.3-0700                            ok              403 ok           NUMERIC  A
+  462 rubi-3.4-0358                            ok             6711 ok           FAILED   
+  474 rubi-4.1.0-0477                          ok             5658 unreadable:           
+  432 rubi-3.1.4-0225                          ok             9372 ok           FAILED   
+  444 rubi-3.2.2-0081                          ok             4922 ok           NUMERIC  A
+  456 rubi-3.3-0357                            ok            17232 ok           FAILED   
+  468 rubi-3.5-0136                            ok              564 ok           NUMERIC  A
+  480 rubi-4.1.0-0384                          ok             3073 unreadable:           
+  492 rubi-4.1.1.2-0625                        ok             1773 unreadable:           
+  504 rubi-4.1.11-0090                         ok             7185 ok           FAILED   
+  516 rubi-4.1.2.1-0768                        ok              898 unreadable:           
+  486 rubi-4.1.1.2-0467                        timeout       24468                       
+  528 rubi-4.1.2.2-0152                        ok             4805 unreadable:           
+  540 rubi-4.1.2.2-0558                        ok             1988 ok           NUMERIC  A
+  552 rubi-4.1.3.1-0315                        ok             8568 ok           NUMERIC  A
+  498 rubi-4.1.10-0300                         ok            17253 ok           FAILED   
+  564 rubi-4.1.7-0447                          ok             5129 ok           FAILED   
+  510 rubi-4.1.12-0090                         ok             3571 ok           FAILED   
+  576 rubi-4.2.1.1-0041                        ok             6131 ok           NUMERIC  A
+  588 rubi-4.2.12-0088                         unevaluated     743                       
+  600 rubi-4.2.2.1-0779                        ok             4308 ok           NUMERIC  A
+  522 rubi-4.1.2.1-0381                        ok            11679 ok           NUMERIC  A
+  534 rubi-4.1.2.2-1217                        ok             3787 ok           NUMERIC  A
+  546 rubi-4.1.2.3-0044                        ok             2307 unreadable:           
+  612 rubi-4.2.3.1-0205                        ok             8331 ok           FAILED   
+  624 rubi-4.2.4.2-0747                        timeout       29198                       
+  558 rubi-4.1.7-0217                          timeout       29991                       
+  570 rubi-4.2.0-0088                          ok             2227 unreadable:           
+  582 rubi-4.2.10-0126                         ok            16277 ok           FAILED   
+  636 rubi-4.2.4.2-0364                        ok            20200 ok           NUMERIC  A
+  594 rubi-4.2.2.1-0513                        ok             2545 unreadable:           
+  648 rubi-4.3.0-0151                          ok             1901 unreadable:           
+  660 rubi-4.3.1.2-0555                        ok             4230 ok           NUMERIC  A
+  606 rubi-4.2.3.1-0190                        ok            17327 ok           NUMERIC  A
+  672 rubi-4.3.2.1-0857                        ok            17408 ok           FAILED   
+  618 rubi-4.2.4.1-0254                        ok            11020 unreadable:           
+  684 rubi-4.3.2.1-0825                        ok            22894 ok           FAILED   
+  630 rubi-4.2.4.2-1338                        ok            25067 ok           FAILED   
+  642 rubi-4.2.7-0027                          ok              408 ok           NUMERIC  A
+  696 rubi-4.3.3.1-0085                        ok            14476 ok           UNKNOWN  
+  654 rubi-4.3.1.2-0165                        ok             6764 ok           UNKNOWN  
+  708 rubi-4.3.7-0063                          ok             1864 unreadable:           
+  720 rubi-4.4.1.3-0010                        ok             1607 ok           UNKNOWN  
+  732 rubi-4.5.0-0081                          ok             1936 unreadable:           
+  666 rubi-4.3.10-0021                         ok             9706 ok           UNKNOWN  
+  678 rubi-4.3.2.1-0396                        ok             9197 ok           FAILED   
+  744 rubi-4.5.1.2-0287                        ok            16969 unreadable:           
+  756 rubi-4.5.1.4-0116                        ok            13106 unreadable:           
+  768 rubi-4.5.2.1-0173                        ok            13987 unreadable:           
+  690 rubi-4.3.3.1-0289                        timeout       23987                       
+  702 rubi-4.3.4.2-0007                        ok            10760 ok           NUMERIC  A
+  714 rubi-4.4.0-0041                          ok              834 unreadable:           
+  780 rubi-4.5.3.1-0450                        timeout       19995                       
+  792 rubi-4.5.4.2-0658                        ok            11285 ok           NUMERIC  A
+  804 rubi-4.5.7-0329                          ok             1496 ok           NUMERIC  A
+  816 rubi-4.6.1.2-0040                        ok             3737 ok           FAILED   
+  828 rubi-4.6.7-0016                          ok              143 unreadable:           
+  726 rubi-4.4.2.1-0080                        timeout       19864                       
+  738 rubi-4.5.1.2-0799                        ok             2658 unreadable:           
+  840 rubi-4.7.3-0323                          ok             8236 ok           FAILED   
+  750 rubi-4.5.1.3-0023                        ok             2906 ok           NUMERIC  A
+  762 rubi-4.5.11-0017                         unevaluated     994                       
+  852 rubi-4.7.6-0131                          unevaluated    5477                       
+  774 rubi-4.5.2.3-0239                        ok            10839 ok           FAILED   
+  786 rubi-4.5.4.1-0061                        ok             6945 ok           NUMERIC  A
+  864 rubi-4.7.7-0517                          ok            19481 ok           NUMERIC  A
+  876 rubi-5-514a-0220                         ok             5065 ok           NUMERIC  A
+  888 rubi-5.1.5-0003                          ok             2038 ok           NUMERIC  A
+  798 rubi-4.5.4.2-0350                        ok            13114 ok           NUMERIC  A
+  810 rubi-4.5.7-0263                          ok             3377 ok           FAILED   
+  822 rubi-4.6.11-0050                         unevaluated    1803                       
+  900 rubi-5.3.2-0069                          ok             7566 ok           NUMERIC  A
+  834 rubi-4.7.2-0101                          ok             8491 ok           NUMERIC  A
+  846 rubi-4.7.4-0005                          ok             2548 ok           NUMERIC  A
+  912 rubi-5.3.4-0332                          ok            10286 ok           FAILED   
+  858 rubi-4.7.7-0282                          ok              840 ok           NUMERIC  A
+  870 rubi-5.1.2-0093                          ok             1907 ok           NUMERIC  A
+  924 rubi-5.3.6-0328                          ok             2776 ok           UNKNOWN  
+  936 rubi-5.4.1-0015                          ok             4646 ok           FAILED   
+  948 rubi-5.6.1-0122                          ok             3474 unreadable:           
+  960 rubi-6.1.1-0171                          ok             7250 ok           FAILED   
+  972 rubi-6.1.5-0018                          ok              282 unreadable:           
+  984 rubi-6.2.1-0082                          ok             1631 unreadable:           
+  996 rubi-6.2.5-0316                          unevaluated    1315                       
+ 1008 rubi-6.3.2-0127                          ok              666 ok           NUMERIC  C
+ 1020 rubi-6.4.2-0116                          ok             1520 ok           NUMERIC  A
+ 1032 rubi-6.5.3-0183                          ok             1343 unreadable:           
+ 1044 rubi-6.6.3-0033                          ok              278 ok           NUMERIC  A
+ 1056 rubi-6.7.1-0219                          ok              815 ok           NUMERIC  A
+ 1068 rubi-7-714a-0064                         ok             2698 ok           NUMERIC  A
+ 1080 rubi-7.1.5-0339                          ok             1723 ok           UNKNOWN  
+ 1092 rubi-7-724a-0231                         ok             3273 ok           FAILED   
+  882 rubi-5-514b-0089                         timeout       19114                       
+ 1104 rubi-7.3.2-0152                          ok             5651 ok           FAILED   
+  894 rubi-5.2.2-0219                          unevaluated    5656                       
+  906 rubi-5.3.4-0399                          ok             3614 ok           NUMERIC  A
+  918 rubi-5.3.4-0861                          unevaluated    1412                       
+ 1116 rubi-7.3.4-0157                          ok             8907 ok           FAILED   
+ 1128 rubi-7.3.6-1160                          ok             1527 ok           NUMERIC  A
+  930 rubi-5.3.7-0049                          ok             7566 ok           FAILED   
+ 1140 rubi-7.3.7-0032                          ok             4316 ok           FAILED   
+ 1152 rubi-7.4.2-0081                          ok             1288 ok           NUMERIC  A
+  942 rubi-5.5.1-0135                          ok             2284 unreadable:           
+  954 rubi-5.6.2-0017                          ok             5842 ok           NUMERIC  A
+  966 rubi-6.1.4-0024                          ok             3526 ok           NUMERIC  A
+  978 rubi-6.1.7-0304                          ok            10239 ok           NUMERIC  A
+  990 rubi-6.2.3-0057                          unevaluated     484                       
+ 1002 rubi-6.2.7-0020                          ok             1159 ok           FAILED   
+ 1014 rubi-6.3.7-0080                          ok             4230 ok           FAILED   
+ 1026 rubi-6.5.1-0001                          ok             1325 ok           NUMERIC  A
+ 1038 rubi-6.6.1-0001                          ok             1670 ok           FAILED   
+ 1050 rubi-6.7.1-0955                          ok              397 ok           NUMERIC  A
+ 1062 rubi-6.7.1-0885                          ok              771 ok           NUMERIC  A
+ 1074 rubi-7-714a-0467                         ok              431 ok           NUMERIC  A
+ 1086 rubi-7.2.2-0044                          ok              573 ok           NUMERIC  A
+ 1164 rubi-7.5.1-0165                          timeout       20748                       
+ 1176 rubi-8.1-0042                            ok             2164 ok           FAILED   
+ 1098 rubi-7.2.5-0008                          ok             5596 ok           NUMERIC  A
+ 1110 rubi-7.3.3-0008                          ok             3526 ok           NUMERIC  V
+ 1188 rubi-8.4-0105                            ok             5972 ok           NUMERIC  A
+ 1122 rubi-7.3.6-0346                          ok             3324 ok           NUMERIC  A
+ 1134 rubi-7.3.6-0953                          ok              861 ok           NUMERIC  A
+ 1146 rubi-7.4.1-0106                          ok             1725 ok           NUMERIC  V
+ 1158 rubi-7.4.2-0456                          ok             2536 ok           FAILED   
+ 1170 rubi-7.6.1-0010                          ok              977 ok           NUMERIC  B
+ 1182 rubi-8.2-0165                            ok             5478 ok           NUMERIC  A
+ 1194 rubi-8.6-0212                            ok              949 unreadable:           

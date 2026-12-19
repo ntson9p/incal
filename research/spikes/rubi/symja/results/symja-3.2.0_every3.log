@@ -1,0 +1,426 @@
+[sidecar] ready in 22.4s @@READY millis=21544 process_cpu_millis=6890 warmup=ok symja=3.2.0
+[sidecar] ready in 25.6s @@READY millis=24756 process_cpu_millis=6680 warmup=ok symja=3.2.0
+    0 rubi-0-apostol-0040                      ok             4519 ok           NUMERIC  A
+    3 rubi-0-apostol-0100                      ok             1735 ok           NUMERIC  A
+    6 rubi-0-bronstein-0001                    ok             5391 ok           FAILED   
+    9 rubi-0-charlwood-0009                    unevaluated    6307                       
+   12 rubi-0-hearn-0013                        ok             3671 ok           NUMERIC  A
+   15 rubi-0-hebisch-0002                      ok             9390 ok           NUMERIC  A
+   18 rubi-0-jeffrey-0004                      ok             7403 ok           FAILED   
+   21 rubi-0-moses-0008                        ok              401 ok           NUMERIC  A
+   24 rubi-0-stewart-0108                      ok              706 ok           NUMERIC  A
+   27 rubi-0-stewart-0364                      ok              806 ok           NUMERIC  A
+   33 rubi-0-timofeev-0251                     ok              601 ok           NUMERIC  A
+   30 rubi-0-timofeev-0493                     ok             4218 ok           NUMERIC  A
+   36 rubi-0-timofeev-0560                     ok              169 ok           NUMERIC  A
+   42 rubi-0-wester-0006                       ok              370 ok           NUMERIC  B
+   48 rubi-1.1.1.2-1763                        ok             3611 unreadable:           
+   54 rubi-1.1.1.2-1125                        ok              420 unreadable:           
+   60 rubi-1.1.1.2-0049                        ok              171 ok           NUMERIC  A
+   39 rubi-0-welz-0066                         ok            40955 ok           NUMERIC  A
+   45 rubi-1.1.1.2-1273                        ok            12790 ok           NUMERIC  B
+   51 rubi-1.1.1.2-1234                        ok              306 unreadable:           
+   57 rubi-1.1.1.2-1221                        ok              988 unreadable:           
+   63 rubi-1.1.1.2-1800                        ok              191 ok           NUMERIC  A
+   69 rubi-1.1.1.3-2792                        ok             4973 unreadable:           
+   66 rubi-1.1.1.3-1773                        timeout       53279                       
+   75 rubi-1.1.1.3-2624                        ok             1126 unreadable:           
+   81 rubi-1.1.1.3-0197                        ok             8321 ok           NUMERIC  A
+   87 rubi-1.1.1.3-2772                        ok            11032 unreadable:           
+[sidecar] ready in 21.7s @@READY millis=21303 process_cpu_millis=6950 warmup=ok symja=3.2.0
+   72 rubi-1.1.1.3-0906                        ok            10249 ok           NUMERIC  A
+   78 rubi-1.1.1.3-0668                        ok             6363 ok           FAILED   
+   84 rubi-1.1.1.3-2327                        ok             1043 unreadable:           
+   90 rubi-1.1.1.3-2977                        ok             8999 unreadable:           
+   96 rubi-1.1.1.3-2779                        ok             2238 unreadable:           
+  102 rubi-1.1.1.3-1999                        ok              773 ok           NUMERIC  A
+  108 rubi-1.1.1.5-0006                        unevaluated   31773                       
+  114 rubi-1.1.2.2-1028                        ok              359 unreadable:           
+  120 rubi-1.1.2.2-0288                        ok              248 unreadable:           
+  126 rubi-1.1.2.2-0317                        ok               49 unreadable:           
+  132 rubi-1.1.2.3-0301                        unevaluated     578                       
+   93 rubi-1.1.1.3-1023                        timeout       50427                       
+  138 rubi-1.1.2.4-0147                        ok             1833 ok           NUMERIC  A
+  144 rubi-1.1.2.4-0885                        ok             5419 unreadable:           
+  150 rubi-1.1.2.5-0060                        ok             2899 ok           FAILED   
+  156 rubi-1.1.2.8-0006                        ok             2020 ok           FAILED   
+  162 rubi-1.1.3.2-1755                        ok              551 ok           FAILED   
+  168 rubi-1.1.3.2-2195                        ok             4657 ok           FAILED   
+   99 rubi-1.1.1.3-0600                        ok            17642 ok           FAILED   
+  174 rubi-1.1.3.2-2318                        ok             4065 ok           NUMERIC  A
+  105 rubi-1.1.1.4-0115                        ok             4093 unreadable:           
+  180 rubi-1.1.3.2-0458                        ok              781 ok           NUMERIC  A
+  186 rubi-1.1.3.2-0097                        ok              144 ok           NUMERIC  A
+  192 rubi-1.1.3.2-2064                        ok             1046 unreadable:           
+  198 rubi-1.1.3.3-0121                        ok             2017 unreadable:           
+  204 rubi-1.1.3.4-0258                        ok             1293 unreadable:           
+  210 rubi-1.1.3.4-0507                        ok             1527 ok           FAILED   
+  216 rubi-1.1.3.8-0472                        timeout       47929                       
+  111 rubi-1.1.1.6-0068                        timeout       64029                       
+  117 rubi-1.1.2.2-0463                        ok             1580 ok           NUMERIC  A
+  123 rubi-1.1.2.2-1068                        ok             1118 unreadable:           
+  129 rubi-1.1.2.3-0153                        unevaluated    2110                       
+  135 rubi-1.1.2.4-0993                        ok             1308 unreadable:           
+  141 rubi-1.1.2.4-0242                        ok              491 unreadable:           
+  147 rubi-1.1.2.4-0790                        ok             1369 unreadable:           
+  222 rubi-1.1.3.8-0300                        timeout       32778                       
+[sidecar] ready in 17.6s @@READY millis=16295 process_cpu_millis=7720 warmup=ok symja=3.2.0
+  228 rubi-1.1.4.2-0004                        ok              463 ok           NUMERIC  A
+  234 rubi-1.1.4.3-0036                        ok            14227 ok           NUMERIC  A
+  153 rubi-1.1.2.6-0043                        timeout       36245                       
+  159 rubi-1.1.3.2-1664                        ok              913 ok           FAILED   
+  165 rubi-1.1.3.2-0917                        ok               78 ok           NUMERIC  A
+  240 rubi-1.2.1.2-1493                        ok            14807 ok           NUMERIC  A
+  246 rubi-1.2.1.2-2049                        ok             5869 ok           NUMERIC  A
+  252 rubi-1.2.1.2-0972                        ok             3031 unreadable:           
+  258 rubi-1.2.1.2-1730                        ok             3361 unreadable:           
+  264 rubi-1.2.1.2-1742                        ok             7131 unreadable:           
+  270 rubi-1.2.1.3-1562                        unevaluated    6289                       
+  276 rubi-1.2.1.3-2295                        ok             6066 ok           NUMERIC  A
+  171 rubi-1.1.3.2-2125                        timeout       35626                       
+  177 rubi-1.1.3.2-2136                        ok             1372 ok           NUMERIC  A
+  183 rubi-1.1.3.2-0750                        ok              307 unreadable:           
+  189 rubi-1.1.3.2-0693                        ok             4598 ok           NUMERIC  A
+  195 rubi-1.1.3.3-0226                        ok              324 unreadable:           
+  282 rubi-1.2.1.3-1226                        timeout       37108                       
+  288 rubi-1.2.1.3-0802                        ok             7123 ok           NUMERIC  A
+  201 rubi-1.1.3.4-0347                        timeout       32406                       
+  207 rubi-1.1.3.4-0804                        ok             2355 unreadable:           
+  294 rubi-1.2.1.3-2194                        ok            25856 ok           NUMERIC  A
+  213 rubi-1.1.3.6-0006                        timeout       43282                       
+[sidecar] ready in 12.7s @@READY millis=12383 process_cpu_millis=7460 warmup=ok symja=3.2.0
+  300 rubi-1.2.1.4-0074                        timeout       28332                       
+  219 rubi-1.1.3.8-0121                        ok             7806 ok           FAILED   
+  225 rubi-1.1.4.2-0093                        ok              823 ok           FAILED   
+  306 rubi-1.2.1.4-0174                        ok             1388 ok           NUMERIC  A
+  312 rubi-1.2.1.4-0481                        ok             7165 ok           NUMERIC  A
+  318 rubi-1.2.1.6-0067                        ok            10149 ok           FAILED   
+  324 rubi-1.2.1.9-0190                        unevaluated    6971                       
+  330 rubi-1.2.2.2-0234                        ok              270 ok           FAILED   
+  336 rubi-1.2.2.2-1020                        ok              268 ok           NUMERIC  A
+  342 rubi-1.2.2.3-0408                        ok             3053 ok           NUMERIC  A
+  231 rubi-1.1.4.3-0293                        timeout       42715                       
+  237 rubi-1.2.1.1-0100                        ok             1143 ok           FAILED   
+  348 rubi-1.2.2.4-0250                        timeout       22374                       
+  354 rubi-1.2.2.5-0073                        ok              283 ok           NUMERIC  A
+  360 rubi-1.2.2.6-0061                        unevaluated     862                       
+  366 rubi-1.2.3.2-0614                        ok             2143 ok           FAILED   
+  372 rubi-1.2.3.2-0379                        ok             8619 ok           NUMERIC  A
+  378 rubi-1.2.3.4-0147                        ok             2188 unreadable:           
+  243 rubi-1.2.1.2-2162                        timeout       19629                       
+  249 rubi-1.2.1.2-1243                        ok              860 ok           NUMERIC  A
+  255 rubi-1.2.1.2-2055                        ok            10606 ok           FAILED   
+  261 rubi-1.2.1.2-0806                        ok              889 ok           NUMERIC  A
+  267 rubi-1.2.1.2-0430                        ok              555 unreadable:           
+  384 rubi-1.2.4.2-0103                        timeout       16047                       
+  390 rubi-1.3.1-0055                          ok            10956 ok           FAILED   
+  396 rubi-1.3.2-0293                          ok             1120 ok           FAILED   
+  402 rubi-1.3.2-0341                          ok             2553 unreadable:           
+  273 rubi-1.2.1.3-0897                        timeout       43530                       
+  408 rubi-2.1-0041                            ok            23676 ok           FAILED   
+  414 rubi-2.3-0224                            ok            23734 ok           NUMERIC  A
+[sidecar] ready in 25.4s @@READY millis=24564 process_cpu_millis=9480 warmup=ok symja=3.2.0
+  420 rubi-2.3-0700                            ok             1207 ok           NUMERIC  A
+  279 rubi-1.2.1.3-0585                        ok            43385 ok           NUMERIC  A
+  285 rubi-1.2.1.3-0205                        ok            12383 ok           NUMERIC  A
+  291 rubi-1.2.1.3-0711                        ok             8117 ok           NUMERIC  A
+  297 rubi-1.2.1.3-0673                        ok             5334 ok           NUMERIC  A
+  426 rubi-3.1.4-0260                          timeout       61882                       
+  432 rubi-3.1.4-0225                          ok            13371 ok           FAILED   
+  438 rubi-3.2.1-0056                          unevaluated   16638                       
+  303 rubi-1.2.1.4-0590                        timeout       35016                       
+  444 rubi-3.2.2-0081                          timeout       18567                       
+  309 rubi-1.2.1.4-0859                        timeout       36799                       
+  450 rubi-3.2.3-0025                          ok            33942 ok           NUMERIC  A
+[sidecar] ready in 23.3s @@READY millis=22577 process_cpu_millis=7630 warmup=ok symja=3.2.0
+  456 rubi-3.3-0357                            unevaluated    4952                       
+  462 rubi-3.4-0358                            ok            12127 ok           FAILED   
+  468 rubi-3.5-0136                            ok              651 ok           NUMERIC  A
+  474 rubi-4.1.0-0477                          ok             9964 unreadable:           
+  480 rubi-4.1.0-0384                          ok             2681 unreadable:           
+  315 rubi-1.2.1.5-0123                        timeout       41083                       
+  486 rubi-4.1.1.2-0467                        timeout       32135                       
+[sidecar] ready in 21.3s @@READY millis=20575 process_cpu_millis=6700 warmup=ok symja=3.2.0
+  492 rubi-4.1.1.2-0625                        ok             9205 unreadable:           
+  498 rubi-4.1.10-0300                         ok            16241 ok           FAILED   
+  504 rubi-4.1.11-0090                         ok             6067 ok           FAILED   
+  510 rubi-4.1.12-0090                         ok             3125 ok           FAILED   
+  516 rubi-4.1.2.1-0768                        ok             1907 unreadable:           
+  321 rubi-1.2.1.9-0218                        timeout       47897                       
+  522 rubi-4.1.2.1-0381                        ok             5102 ok           NUMERIC  A
+  528 rubi-4.1.2.2-0152                        ok             5980 unreadable:           
+  534 rubi-4.1.2.2-1217                        ok             5727 ok           NUMERIC  A
+  540 rubi-4.1.2.2-0558                        ok             5759 ok           NUMERIC  A
+  546 rubi-4.1.2.3-0044                        ok             2047 unreadable:           
+  552 rubi-4.1.3.1-0315                        ok             6310 ok           NUMERIC  A
+  327 rubi-1.2.2.2-0920                        timeout       29172                       
+  333 rubi-1.2.2.2-0086                        ok              295 unreadable:           
+  339 rubi-1.2.2.2-0570                        ok             1467 ok           NUMERIC  A
+  345 rubi-1.2.2.3-0311                        ok              664 unreadable:           
+  558 rubi-4.1.7-0217                          timeout       23080                       
+[sidecar] ready in 7.2s @@READY millis=6993 process_cpu_millis=6400 warmup=ok symja=3.2.0
+  351 rubi-1.2.2.4-0393                        timeout       20874                       
+  564 rubi-4.1.7-0447                          ok             8571 ok           FAILED   
+  570 rubi-4.2.0-0088                          ok             1907 unreadable:           
+  576 rubi-4.2.1.1-0041                        ok             3072 ok           NUMERIC  A
+[sidecar] ready in 9.8s @@READY millis=9402 process_cpu_millis=6900 warmup=ok symja=3.2.0
+  357 rubi-1.2.2.6-0017                        ok            13488 ok           NUMERIC  A
+  363 rubi-1.2.2.8-0002                        unevaluated    4197                       
+  369 rubi-1.2.3.2-0299                        ok              140 unreadable:           
+  375 rubi-1.2.3.3-0064                        ok             5174 unreadable:           
+  582 rubi-4.2.10-0126                         timeout       31552                       
+  588 rubi-4.2.12-0088                         unevaluated     102                       
+  594 rubi-4.2.2.1-0513                        ok              651 unreadable:           
+  600 rubi-4.2.2.1-0779                        ok             1231 ok           NUMERIC  A
+  381 rubi-1.2.3.5-0001                        timeout       24623                       
+  606 rubi-4.2.3.1-0190                        ok             8433 ok           NUMERIC  A
+[sidecar] ready in 7.7s @@READY millis=7488 process_cpu_millis=8250 warmup=ok symja=3.2.0
+  612 rubi-4.2.3.1-0205                        ok             4771 ok           FAILED   
+  387 rubi-1.3.1-0356                          ok             6474 ok           NUMERIC  A
+  618 rubi-4.2.4.1-0254                        ok             4444 unreadable:           
+  624 rubi-4.2.4.2-0747                        timeout       20733                       
+  393 rubi-1.3.1-0033                          timeout       22613                       
+[sidecar] ready in 7.0s @@READY millis=6812 process_cpu_millis=7170 warmup=ok symja=3.2.0
+[sidecar] ready in 8.1s @@READY millis=7907 process_cpu_millis=7670 warmup=ok symja=3.2.0
+  399 rubi-1.3.2-0769                          ok             2452 ok           NUMERIC  A
+  405 rubi-1.3.2-0119                          ok             9665 unreadable:           
+  411 rubi-2.2-0004                            ok              569 ok           FAILED   
+  417 rubi-2.3-0185                            ok              427 ok           FAILED   
+  423 rubi-3.1.2-0049                          ok              279 ok           NUMERIC  A
+  429 rubi-3.1.4-0054                          ok             6115 ok           FAILED   
+  435 rubi-3.1.5-0180                          ok             3587 unreadable:           
+  630 rubi-4.2.4.2-1338                        timeout       17978                       
+  636 rubi-4.2.4.2-0364                        ok             8619 ok           NUMERIC  A
+  642 rubi-4.2.7-0027                          ok              258 ok           NUMERIC  A
+  648 rubi-4.3.0-0151                          ok              792 unreadable:           
+  441 rubi-3.2.1-0123                          timeout       18596                       
+  654 rubi-4.3.1.2-0165                        ok             3059 ok           UNKNOWN  
+  660 rubi-4.3.1.2-0555                        ok             2397 ok           NUMERIC  A
+[sidecar] ready in 7.8s @@READY millis=7595 process_cpu_millis=7220 warmup=ok symja=3.2.0
+  666 rubi-4.3.10-0021                         timeout       17386                       
+  447 rubi-3.2.2-0036                          timeout       15468                       
+  453 rubi-3.3-0022                            ok             1851 ok           NUMERIC  A
+  459 rubi-3.4-0394                            ok             1887 unreadable:           
+  465 rubi-3.4-0316                            ok             1707 ok           FAILED   
+  471 rubi-3.5-0195                            ok             1585 ok           FAILED   
+  477 rubi-4.1.0-0122                          ok              457 ok           NUMERIC  A
+  483 rubi-4.1.1.1-0057                        ok             7692 unreadable:           
+  489 rubi-4.1.1.2-0261                        ok              949 unreadable:           
+  672 rubi-4.3.2.1-0857                        timeout       13104                       
+  678 rubi-4.3.2.1-0396                        ok             1720 ok           FAILED   
+  495 rubi-4.1.1.3-0189                        timeout       20156                       
+  684 rubi-4.3.2.1-0825                        ok             8363 ok           FAILED   
+[sidecar] ready in 6.8s @@READY millis=6614 process_cpu_millis=7690 warmup=ok symja=3.2.0
+  690 rubi-4.3.3.1-0289                        timeout       13560                       
+  696 rubi-4.3.3.1-0085                        ok             3238 ok           UNKNOWN  
+  702 rubi-4.3.4.2-0007                        ok             1339 ok           NUMERIC  A
+  708 rubi-4.3.7-0063                          ok              388 unreadable:           
+  714 rubi-4.4.0-0041                          ok              404 unreadable:           
+  720 rubi-4.4.1.3-0010                        ok              316 ok           UNKNOWN  
+  501 rubi-4.1.10-0155                         timeout       17916                       
+  507 rubi-4.1.12-0124                         ok              199 ok           NUMERIC  A
+  513 rubi-4.1.13-0004                         unevaluated     211                       
+  519 rubi-4.1.2.1-0318                        ok             5175 ok           NUMERIC  A
+  525 rubi-4.1.2.2-0411                        ok             2075 ok           NUMERIC  A
+  726 rubi-4.4.2.1-0080                        timeout       24826                       
+[sidecar] ready in 12.2s @@READY millis=11791 process_cpu_millis=7270 warmup=ok symja=3.2.0
+  732 rubi-4.5.0-0081                          ok             4208 unreadable:           
+  738 rubi-4.5.1.2-0799                        ok             1811 unreadable:           
+  531 rubi-4.1.2.2-1511                        timeout       27748                       
+  537 rubi-4.1.2.2-0919                        ok             4655 ok           NUMERIC  A
+  543 rubi-4.1.2.2-0414                        ok             2105 ok           NUMERIC  A
+  549 rubi-4.1.3.1-0177                        ok             3080 ok           NUMERIC  A
+  555 rubi-4.1.4.2-0005                        ok             5840 unreadable:           
+  561 rubi-4.1.7-0349                          ok              800 unreadable:           
+  567 rubi-4.1.9-0015                          ok              300 ok           NUMERIC  A
+  573 rubi-4.2.0-0178                          ok              145 ok           NUMERIC  A
+  579 rubi-4.2.1.2-0051                        ok             3671 unreadable:           
+  585 rubi-4.2.10-0181                         ok             1708 ok           FAILED   
+  591 rubi-4.2.2.1-0911                        ok              977 unreadable:           
+  597 rubi-4.2.2.1-0246                        ok             2792 ok           FAILED   
+  744 rubi-4.5.1.2-0287                        timeout       25213                       
+  750 rubi-4.5.1.3-0023                        ok             1463 ok           NUMERIC  A
+  756 rubi-4.5.1.4-0116                        ok             6008 unreadable:           
+  762 rubi-4.5.11-0017                         unevaluated     347                       
+  603 rubi-4.2.2.2-0003                        ok            12917 unreadable:           
+  768 rubi-4.5.2.1-0173                        ok            10129 ok           FAILED   
+  774 rubi-4.5.2.3-0239                        ok             9985 ok           FAILED   
+  609 rubi-4.2.3.1-0359                        ok            16876 unreadable:           
+  615 rubi-4.2.4.1-0060                        ok             2053 unreadable:           
+  621 rubi-4.2.4.2-1430                        timeout       26650                       
+  780 rubi-4.5.3.1-0450                        timeout       17968                       
+  786 rubi-4.5.4.1-0061                        ok             1849 ok           NUMERIC  A
+[sidecar] ready in 10.2s @@READY millis=9939 process_cpu_millis=7500 warmup=ok symja=3.2.0
+  792 rubi-4.5.4.2-0658                        ok            17510 ok           NUMERIC  A
+  627 rubi-4.2.4.2-0276                        ok            23107 ok           NUMERIC  A
+  798 rubi-4.5.4.2-0350                        ok            10073 ok           NUMERIC  A
+  804 rubi-4.5.7-0329                          ok             2393 ok           NUMERIC  A
+  810 rubi-4.5.7-0263                          ok             2015 ok           FAILED   
+  633 rubi-4.2.4.2-1456                        ok             8332 unreadable:           
+  816 rubi-4.6.1.2-0040                        ok             6771 ok           FAILED   
+  822 rubi-4.6.11-0050                         unevaluated     299                       
+  828 rubi-4.6.7-0016                          ok             1038 unreadable:           
+  834 rubi-4.7.2-0101                          ok             5867 ok           NUMERIC  A
+  840 rubi-4.7.3-0323                          ok            10619 ok           FAILED   
+  846 rubi-4.7.4-0005                          ok              707 ok           NUMERIC  A
+  639 rubi-4.2.4.2-1387                        timeout       21455                       
+  852 rubi-4.7.6-0131                          timeout       20506                       
+[sidecar] ready in 17.4s @@READY millis=16764 process_cpu_millis=9320 warmup=ok symja=3.2.0
+  858 rubi-4.7.7-0282                          ok             4940 ok           NUMERIC  A
+  645 rubi-4.2.9-0018                          timeout       34920                       
+  651 rubi-4.3.0-0062                          ok             2393 unreadable:           
+  657 rubi-4.3.1.2-0251                        ok             2992 unreadable:           
+  864 rubi-4.7.7-0517                          timeout       31885                       
+  663 rubi-4.3.1.3-0042                        ok             9010 ok           NUMERIC  A
+  669 rubi-4.3.11-0050                         unevaluated    2637                       
+  675 rubi-4.3.2.1-0012                        ok             5176 ok           UNKNOWN  
+  681 rubi-4.3.2.1-0684                        unevaluated    8932                       
+[sidecar] ready in 20.5s @@READY millis=19865 process_cpu_millis=8800 warmup=ok symja=3.2.0
+  687 rubi-4.3.2.1-0071                        ok             2424 ok           UNKNOWN  
+  870 rubi-5.1.2-0093                          ok             7137 ok           NUMERIC  A
+  693 rubi-4.3.3.1-0278                        ok             6040 ok           NUMERIC  A
+  876 rubi-5-514a-0220                         ok            12510 ok           NUMERIC  A
+  882 rubi-5-514b-0089                         unevaluated     519                       
+  699 rubi-4.3.3.1-0226                        timeout       37493                       
+[sidecar] ready in 7.3s @@READY millis=7052 process_cpu_millis=7870 warmup=ok symja=3.2.0
+  705 rubi-4.3.7-0248                          ok             2513 unreadable:           
+  888 rubi-5.1.5-0003                          timeout       34528                       
+  894 rubi-5.2.2-0219                          unevaluated     952                       
+  900 rubi-5.3.2-0069                          ok             1651 ok           NUMERIC  A
+  906 rubi-5.3.4-0399                          ok             1545 ok           NUMERIC  A
+  711 rubi-4.3.9-0025                          timeout       20293                       
+  912 rubi-5.3.4-0332                          ok             3559 ok           FAILED   
+  918 rubi-5.3.4-0861                          unevaluated    2160                       
+  924 rubi-5.3.6-0328                          ok             2046 ok           UNKNOWN  
+[sidecar] ready in 8.4s @@READY millis=8009 process_cpu_millis=9590 warmup=ok symja=3.2.0
+  717 rubi-4.4.1.2-0010                        ok             1553 ok           UNKNOWN  
+  723 rubi-4.4.10-0005                         unevaluated    1652                       
+  930 rubi-5.3.7-0049                          ok             8336 ok           FAILED   
+  729 rubi-4.4.7-0015                          ok             4335 ok           NUMERIC  A
+  735 rubi-4.5.0-0073                          ok              537 unreadable:           
+  936 rubi-5.4.1-0015                          ok             1824 ok           FAILED   
+  741 rubi-4.5.1.2-0204                        ok              570 unreadable:           
+  747 rubi-4.5.1.2-0095                        ok              763 ok           FAILED   
+  942 rubi-5.5.1-0135                          ok             1139 unreadable:           
+  948 rubi-5.6.1-0122                          ok             1843 unreadable:           
+  753 rubi-4.5.1.3-0031                        ok             3388 ok           NUMERIC  A
+  954 rubi-5.6.2-0017                          ok             4054 ok           NUMERIC  A
+  960 rubi-6.1.1-0171                          ok             5718 ok           FAILED   
+  966 rubi-6.1.4-0024                          ok             1227 ok           NUMERIC  A
+  972 rubi-6.1.5-0018                          ok              291 unreadable:           
+  978 rubi-6.1.7-0304                          ok             4203 unreadable:           
+  984 rubi-6.2.1-0082                          ok              705 unreadable:           
+  990 rubi-6.2.3-0057                          unevaluated     627                       
+  996 rubi-6.2.5-0316                          ok             4989 ok           FAILED   
+ 1002 rubi-6.2.7-0020                          ok              917 ok           FAILED   
+ 1008 rubi-6.3.2-0127                          ok              363 ok           NUMERIC  C
+  759 rubi-4.5.1.4-0348                        timeout       23764                       
+ 1014 rubi-6.3.7-0080                          ok             3126 ok           FAILED   
+[sidecar] ready in 7.5s @@READY millis=7269 process_cpu_millis=9170 warmup=ok symja=3.2.0
+  765 rubi-4.5.2.1-0041                        ok             8646 ok           NUMERIC  A
+ 1020 rubi-6.4.2-0116                          timeout       23309                       
+[sidecar] ready in 7.2s @@READY millis=7027 process_cpu_millis=7150 warmup=ok symja=3.2.0
+ 1026 rubi-6.5.1-0001                          ok             6725 ok           NUMERIC  A
+ 1032 rubi-6.5.3-0183                          ok             2538 unreadable:           
+  771 rubi-4.5.2.3-0224                        timeout       25703                       
+ 1038 rubi-6.6.1-0001                          ok             2659 ok           FAILED   
+ 1044 rubi-6.6.3-0033                          ok              364 ok           NUMERIC  A
+[sidecar] ready in 10.3s @@READY millis=10023 process_cpu_millis=9400 warmup=ok symja=3.2.0
+ 1050 rubi-6.7.1-0955                          ok             9410 ok           NUMERIC  A
+ 1056 rubi-6.7.1-0219                          ok             2364 ok           NUMERIC  A
+ 1062 rubi-6.7.1-0885                          ok             2205 ok           NUMERIC  A
+  777 rubi-4.5.3.1-0120                        ok             8005 ok           NUMERIC  A
+ 1068 rubi-7-714a-0064                         ok             4610 ok           NUMERIC  A
+ 1074 rubi-7-714a-0467                         ok              362 ok           NUMERIC  A
+ 1080 rubi-7.1.5-0339                          ok             4644 ok           UNKNOWN  
+ 1086 rubi-7.2.2-0044                          ok              927 ok           NUMERIC  A
+  783 rubi-4.5.3.1-0178                        ok            12046 ok           FAILED   
+ 1092 rubi-7-724a-0231                         ok             4127 ok           FAILED   
+  789 rubi-4.5.4.2-1094                        ok             7191 unreadable:           
+  795 rubi-4.5.4.2-1181                        ok             1189 unreadable:           
+  801 rubi-4.5.4.2-0033                        ok             5398 unreadable:           
+  807 rubi-4.5.7-0067                          ok             1063 ok           FAILED   
+  813 rubi-4.6.0-0011                          ok              144 unreadable:           
+  819 rubi-4.6.1.4-0013                        unevaluated    5455                       
+  825 rubi-4.6.3.1-0020                        ok              875 ok           NUMERIC  A
+  831 rubi-4.7.1-0031                          ok              435 ok           NUMERIC  A
+  837 rubi-4.7.2-0070                          ok             2048 ok           NUMERIC  A
+ 1098 rubi-7.2.5-0008                          timeout       12878                       
+  843 rubi-4.7.3-0310                          timeout       11311                       
+  849 rubi-4.7.5-0030                          ok                5 ok           NUMERIC  A
+  855 rubi-4.7.6-0051                          ok             1446 unreadable:           
+  861 rubi-4.7.7-0823                          ok               82 ok           NUMERIC  A
+  867 rubi-4.7.7-0307                          ok              120 ok           NUMERIC  A
+ 1104 rubi-7.3.2-0152                          timeout        9985                       
+  873 rubi-5-514a-0584                         timeout       10524                       
+  879 rubi-5-514a-0009                         ok              934 ok           NUMERIC  A
+  885 rubi-5.1.5-0295                          ok             1170 unreadable:           
+ 1110 rubi-7.3.3-0008                          timeout       10386                       
+  891 rubi-5.2.2-0104                          ok              258 ok           NUMERIC  A
+ 1116 rubi-7.3.4-0157                          ok             6512 ok           FAILED   
+  897 rubi-5.2.5-0076                          ok             9277 ok           NUMERIC  A
+ 1122 rubi-7.3.6-0346                          ok             3949 ok           FAILED   
+ 1128 rubi-7.3.6-1160                          ok             1207 ok           NUMERIC  A
+ 1134 rubi-7.3.6-0953                          ok             1007 ok           NUMERIC  A
+  903 rubi-5.3.3-0001                          ok             3812 ok           NUMERIC  A
+  909 rubi-5.3.4-0003                          ok             1395 ok           UNKNOWN  
+ 1140 rubi-7.3.7-0032                          ok             3328 ok           FAILED   
+ 1146 rubi-7.4.1-0106                          ok             2052 ok           NUMERIC  V
+ 1152 rubi-7.4.2-0081                          ok             1064 ok           FAILED   
+ 1158 rubi-7.4.2-0456                          ok             2524 unreadable:           
+  915 rubi-5.3.4-0376                          ok            12454 ok           NUMERIC  A
+  921 rubi-5.3.5-0056                          timeout       27519                       
+ 1164 rubi-7.5.1-0165                          timeout       20097                       
+ 1170 rubi-7.6.1-0010                          ok             3915 ok           NUMERIC  B
+[sidecar] ready in 16.8s @@READY millis=16446 process_cpu_millis=8620 warmup=ok symja=3.2.0
+ 1176 rubi-8.1-0042                            ok            19460 ok           FAILED   
+  927 rubi-5.3.6-0195                          ok            14628 ok           UNKNOWN  
+  933 rubi-5.3.7-0148                          ok            12094 ok           NUMERIC  A
+  939 rubi-5.4.2-0008                          ok             7441 unreadable:           
+  945 rubi-5.5.2-0039                          ok             4831 ok           NUMERIC  A
+  951 rubi-5.6.1-0117                          unevaluated    3524                       
+ 1182 rubi-8.2-0165                            timeout       46567                       
+[sidecar] ready in 20.3s @@READY millis=19694 process_cpu_millis=9480 warmup=ok symja=3.2.0
+  957 rubi-6.1.1-0333                          timeout       31119                       
+ 1188 rubi-8.4-0105                            ok            15200 ok           NUMERIC  A
+  963 rubi-6.1.3-0006                          ok             2235 ok           NUMERIC  A
+ 1194 rubi-8.6-0212                            ok             4496 unreadable:           
+  969 rubi-6.1.5-0079                          ok            11256 ok           FAILED   
+  975 rubi-6.1.7-0036                          ok             1384 ok           FAILED   
+  981 rubi-6.1.7-0042                          ok              844 unreadable:           
+  987 rubi-6.2.2-0029                          timeout       12880                       
+  993 rubi-6.2.4-0024                          ok             1769 ok           NUMERIC  A
+  999 rubi-6.2.5-0023                          ok              751 unreadable:           
+ 1005 rubi-6.3.1-0061                          timeout       16165                       
+ 1011 rubi-6.3.7-0199                          timeout       12924                       
+ 1017 rubi-6.4.1-0052                          ok             5167 ok           FAILED   
+ 1023 rubi-6.4.7-0022                          ok             1501 unreadable:           
+ 1029 rubi-6.5.2-0030                          unevaluated     220                       
+ 1035 rubi-6.5.7-0102                          ok              759 ok           NUMERIC  A
+ 1041 rubi-6.6.2-0058                          ok              881 ok           FAILED   
+ 1047 rubi-6.6.7-0014                          ok             1818 unreadable:           
+ 1053 rubi-6.7.1-0295                          ok             1735 ok           FAILED   
+ 1059 rubi-6.7.1-0003                          ok              416 ok           NUMERIC  A
+ 1065 rubi-7.1.2-0046                          ok              803 ok           NUMERIC  A
+ 1071 rubi-7-714a-0186                         timeout       15452                       
+ 1077 rubi-7-714b-0006                         ok             8709 ok           FAILED   
+ 1083 rubi-7.1.5-0346                          unevaluated     326                       
+ 1089 rubi-7-724a-0268                         timeout       12090                       
+ 1095 rubi-7-724b-0049                         timeout       11100                       
+ 1101 rubi-7.2.5-0088                          ok             1747 ok           NUMERIC  A
+ 1107 rubi-7.3.2-0066                          timeout       11026                       
+ 1113 rubi-7.3.4-0202                          ok             1131 unreadable:           
+ 1119 rubi-7.3.5-0009                          ok              774 ok           NUMERIC  A
+ 1125 rubi-7.3.6-1310                          ok             1008 unreadable:           
+ 1131 rubi-7.3.6-0588                          ok             1829 ok           FAILED   
+ 1137 rubi-7.3.6-1110                          ok              946 ok           FAILED   
+ 1143 rubi-7.3.7-0064                          ok              252 ok           NUMERIC  A
+ 1149 rubi-7.4.1-0245                          ok              894 ok           UNKNOWN  
+ 1155 rubi-7.4.2-0577                          ok              211 ok           NUMERIC  A
+ 1161 rubi-7.4.2-0805                          ok             4248 ok           FAILED   
+ 1167 rubi-7.5.2-0050                          ok              209 unreadable:           
+ 1173 rubi-7.6.2-0032                          ok              311 ok           FAILED   
+ 1179 rubi-8.1-0182                            unevaluated     940                       
+ 1185 rubi-8.3-0188                            ok             1651 ok           NUMERIC  A
+ 1191 rubi-8.5-0026                            timeout       12566                       
+ 1197 rubi-8.8-0061                            ok              739 ok           NUMERIC  A

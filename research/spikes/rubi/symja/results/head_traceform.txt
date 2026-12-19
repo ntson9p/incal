@@ -1,0 +1,117 @@
+=== TraceForm(Integrate(Sin(x)^5,x),Infinity)   [9845 ms]
+-Cos(x)+2/3*Cos(x)^3-Cos(x)^5/5
+Rubi integration rule 3126. If IGtQ[(n-1)/(2),0], rewrite Integrate(Sin(c+d*x)^n,x) as (-1/d)*subst(Integrate(Expand((1-x^2)^(1/2*(n-1)),x),x),x,Cos(c+d*x)).
+Integrate(Sin(x)^5,x) -> -Integrate(1-2*u^2+u^4,u)
+  Substituting u = Cos(x).
+  Integrate the polynomial term by term, each $x^n$ giving $\frac{x^{n+1}}{n+1}$.
+  Integrate(u^4-2*u^2+1,u) -> u-2/3*u^3+u^5/5
+=== TraceForm(Integrate(x^5/Sqrt(5+x^2),x),Infinity)   [787 ms]
+25*Sqrt(5+x^2)-10/3*(5+x^2)^(3/2)+(5+x^2)^(5/2)/5
+The derivative of $a \cdot x^n$ is $n \cdot a \cdot x^{(n-1)}$.
+D(Sqrt(-5+cheb$t^2),cheb$t) -> D(-5+cheb$t^2,cheb$t)/(2*Sqrt(-5+cheb$t^2))
+  Apply the sum/difference rule $(f \pm g)' =  f' \pm g'$.
+  D(-5+cheb$t^2,cheb$t) -> D(-5,cheb$t)+D(cheb$t^2,cheb$t)
+    The derivative of $a \cdot x^n$ is $n \cdot a \cdot x^{(n-1)}$.
+    D(cheb$t^2,cheb$t) -> 2*cheb$t^1*D(cheb$t,cheb$t)
+      Apply the identity rule $\frac{d}{dx} x = 1$ - expression D(cheb$t,cheb$t) is rewritten as 1.
+      D(cheb$t,cheb$t) -> 1
+Rubi integration rule 210. If IGtQ[p,0], rewrite Integrate((a+b*x^2)^p,x) as Integrate(expandintegrand((a+b*x^2)^p,x),x).
+Integrate((5-cheb$t^2)^2,cheb$t) -> Integrate(25-10*cheb$t^2+cheb$t^4,cheb$t)
+  Integrate the polynomial term by term, each $x^n$ giving $\frac{x^{n+1}}{n+1}$.
+  Integrate(cheb$t^4-10*cheb$t^2+25,cheb$t) -> 25*cheb$t-10/3*cheb$t^3+cheb$t^5/
+5
+Apply the sum/difference rule $(f \pm g)' =  f' \pm g'$.
+D(25*Sqrt(5+x^2)-10/3*(5+x^2)^(3/2)+(5+x^2)^(5/2)/5,x) -> D(25*Sqrt(5+x^2),x)+D(-
+10/3*(5+x^2)^(3/2),x)+D((5+x^2)^(5/2)/5,x)
+  Apply the product rule $(f \cdot g)' =  f' \cdot g + f \cdot g'$ - expression D(25*Sqrt(5+x^2),x) is rewritten as D(25,x)*Sqrt(5+x^2)+25*D(Sqrt(5+x^2),x).
+  D(25*Sqrt(5+x^2),x) -> D(25,x)*Sqrt(5+x^2)+25*D(Sqrt(5+x^2),x)
+    The derivative of $a \cdot x^n$ is $n \cdot a \cdot x^{(n-1)}$.
+    D(Sqrt(5+x^2),x) -> D(5+x^2,x)/(2*Sqrt(5+x^2))
+      Apply the sum/difference rule $(f \pm g)' =  f' \pm g'$.
+      D(5+x^2,x) -> D(5,x)+D(x^2,x)
+        The derivative of $a \cdot x^n$ is $n \cdot a \cdot x^{(n-1)}$.
+        D(x^2,x) -> 2*x^1*D(x,x)
+          Apply the identity rule $\frac{d}{dx} x = 1$ - expression D(x,x) is rewritten as 1.
+          D(x,x) -> 1
+  Apply the product rule $(f \cdot g)' =  f' \cdot g + f \cdot g'$ - expression D(-10/3*(5+x^2)^(3/2),x) is rewritten as D(-10/3,x)*(5+x^2)^(3/2)-10/3*D((5+x^2)^(3/2),x).
+  D(-10/3*(5+x^2)^(3/2),x) -> D(-10/3,x)*(5+x^2)^(3/2)-10/3*D((5+x^2)^(3/2),x)
+    The derivative of $a \cdot x^n$ is $n \cdot a \cdot x^{(n-1)}$.
+    D((5+x^2)^(3/2),x) -> 3/2*Sqrt(5+x^2)*D(5+x^2,x)
+      Apply the sum/difference rule $(f \pm g)' =  f' \pm g'$.
+      D(5+x^2,x) -> D(5,x)+D(x^2,x)
+        The derivative of $a \cdot x^n$ is $n \cdot a \cdot x^{(n-1)}$.
+        D(x^2,x) -> 2*x^1*D(x,x)
+          Apply the identity rule $\frac{d}{dx} x = 1$ - expression D(x,x) is rewritten as 1.
+          D(x,x) -> 1
+  Apply the product rule $(f \cdot g)' =  f' \cdot g + f \cdot g'$ - expression D((5+x^2)^(5/2)/5,x) is rewritten as D(1/5,x)*(5+x^2)^(5/2)+D((5+x^2)^(5/2),x)/5.
+  D((5+x^2)^(5/2)/5,x) -> D(1/5,x)*(5+x^2)^(5/2)+D((5+x^2)^(5/2),x)/5
+    The derivative of $a \cdot x^n$ is $n \cdot a \cdot x^{(n-1)}$.
+    D((5+x^2)^(5/2),x) -> 5/2*(5+x^2)^(3/2)*D(5+x^2,x)
+      Apply the sum/difference rule $(f \pm g)' =  f' \pm g'$.
+      D(5+x^2,x) -> D(5,x)+D(x^2,x)
+        The derivative of $a \cdot x^n$ is $n \cdot a \cdot x^{(n-1)}$.
+        D(x^2,x) -> 2*x^1*D(x,x)
+          Apply the identity rule $\frac{d}{dx} x = 1$ - expression D(x,x) is rewritten as 1.
+          D(x,x) -> 1
+Integrate by the Chebyshev method for binomial differentials - Integrate(x^5/Sqrt(5+x^2),x) becomes 25*Sqrt(5+x^2)-10/3*(5+x^2)^(3/2)+(5+x^2)^(5/2)/5.
+Integrate(x^5/Sqrt(5+x^2),x) -> 25*Sqrt(5+x^2)-10/3*(5+x^2)^(3/2)+(5+x^2)^(5/2)/
+5
+=== TraceForm(Integrate(Cos(x)/(-6+Sin(x)+Sin(x)^2),x),Infinity)   [5080 ms]
+Log(2-Sin(x))/5-Log(3+Sin(x))/5
+Rubi integration rule 3752. If EqQ[n2,2 n]&&IntegerQ[(m-1)/(2)] let g=FreeFactors[Sin[d+e x],x], then, rewrite Integrate(Cos(d+e*x)^m*(a+b*(f*Sin(d+e*x))^n+c*(f*Sin(d+e*x))^n2)^p,x) as (g/e)*subst(Integrate((1-g^2*x^2)^(1/2*(m-1))*(a+b*(f*g*x)^n+c*(f*g*x)^(2*n))^p,x),x,Sin(d+e*x)/g).
+Integrate(Cos(x)/(-6+Sin(x)+Sin(x)^2),x) -> Integrate(1/(-6+g$287*u+g$287^2*u^2),u)
+  Substituting u = Sin(x)/g$287.
+Factor the square-free denominator over the rationals - x^2+x-6 becomes (x-2)*(x+3).
+x^2+x-6 -> (x-2)*(x+3)
+The factor x+3 of the denominator contributes the logarithm -Log(x+3)/5.
+x+3 -> -Log(x+3)/5
+The factor -x+2 of the denominator contributes the logarithm Log(-x+2)/5.
+-x+2 -> Log(-x+2)/5
+=== TraceForm(Integrate((a+b*x)^2/x^2,x),Infinity)   [2496 ms]
+-a^2/x+b^2*x+2*a*b*Log(x)
+Rubi integration rule 49. If IGtQ[m,0]&&IGtQ[m+n+2,0], rewrite Integrate((a+b*x)^m*(c+d*x)^n,x) as Integrate(expandintegrand((a+b*x)^m*(c+d*x)^n,x),x).
+Integrate((a+b*x)^2/x^2,x) -> Integrate(b^2+a^2/x^2+(2*a*b)/x,x)
+Rubi integration rule 49. If IGtQ[m,0]&&IGtQ[m+n+2,0], rewrite Integrate((a+b*x)^m*(c+d*x)^n,x) as Integrate(expandintegrand((a+b*x)^m*(c+d*x)^n,x),x).
+Integrate((a+b*x)^2/x^2,x) -> Integrate(b^2+a^2/x^2+(2*a*b)/x,x)
+  Rubi integration rule 2009 rewrites Int[a*u + b*v + ?,x] as a*Integrate[u,x] + b*Integrate[v,x] + ?.
+  Integrate(b^2+a^2/x^2+(2*a*b)/x,x) -> -a^2/x+b^2*x+2*a*b*Log(x)
+=== TraceForm(Integrate(x^2*E^(2*x),x),Infinity)   [1694 ms]
+E^(2*x)/4-1/2*E^(2*x)*x+1/2*E^(2*x)*x^2
+Apply the product rule $(f \cdot g)' =  f' \cdot g + f \cdot g'$ - expression D(2*x,x) is rewritten as D(2,x)*x+2*D(x,x).
+D(2*x,x) -> D(2,x)*x+2*D(x,x)
+  Apply the identity rule $\frac{d}{dx} x = 1$ - expression D(x,x) is rewritten as 1.
+  D(x,x) -> 1
+Apply the product rule $(f \cdot g)' =  f' \cdot g + f \cdot g'$ - expression D(2*x,x) is rewritten as D(2,x)*x+2*D(x,x).
+D(2*x,x) -> D(2,x)*x+2*D(x,x)
+  Apply the identity rule $\frac{d}{dx} x = 1$ - expression D(x,x) is rewritten as 1.
+  D(x,x) -> 1
+Rubi integration rule 2607. If GtQ[m,0]&&IntegerQ[2 m]&&!TrueQ[$UseGamma], rewrite Integrate((b*F^(g*(e+f*x)))^n*(c+d*x)^m,x) as (c+d*x)^m*((b*F^(g*(e+f*x)))^n/(f*g*n*Log(F)))-d*(m/(f*g*n*Log(F)))*Integrate((c+d*x)^(m-
+1)*(b*F^(g*(e+f*x)))^n,x).
+Integrate(E^(2*x)*x^2,x) -> 1/2*E^(2*x)*x^2-Integrate(E^(2*x)*x,x)
+  Apply the product rule $(f \cdot g)' =  f' \cdot g + f \cdot g'$ - expression D(2*x,x) is rewritten as D(2,x)*x+2*D(x,x).
+  D(2*x,x) -> D(2,x)*x+2*D(x,x)
+    Apply the identity rule $\frac{d}{dx} x = 1$ - expression D(x,x) is rewritten as 1.
+    D(x,x) -> 1
+  Apply the product rule $(f \cdot g)' =  f' \cdot g + f \cdot g'$ - expression D(2*x,x) is rewritten as D(2,x)*x+2*D(x,x).
+  D(2*x,x) -> D(2,x)*x+2*D(x,x)
+    Apply the identity rule $\frac{d}{dx} x = 1$ - expression D(x,x) is rewritten as 1.
+    D(x,x) -> 1
+  Rubi integration rule 2607. If GtQ[m,0]&&IntegerQ[2 m]&&!TrueQ[$UseGamma], rewrite Integrate((b*F^(g*(e+f*x)))^n*(c+d*x)^m,x) as (c+d*x)^m*((b*F^(g*(e+f*x)))^n/(f*g*n*Log(F)))-d*(m/(f*g*n*Log(F)))*Integrate((c+d*x)^(m-
+1)*(b*F^(g*(e+f*x)))^n,x).
+  Integrate(E^(2*x)*x,x) -> 1/2*E^(2*x)*x-Integrate(E^(2*x),x)/2
+    Apply the product rule $(f \cdot g)' =  f' \cdot g + f \cdot g'$ - expression D(2*x,x) is rewritten as D(2,x)*x+2*D(x,x).
+    D(2*x,x) -> D(2,x)*x+2*D(x,x)
+      Apply the identity rule $\frac{d}{dx} x = 1$ - expression D(x,x) is rewritten as 1.
+      D(x,x) -> 1
+    Apply the product rule $(f \cdot g)' =  f' \cdot g + f \cdot g'$ - expression D(2*x,x) is rewritten as D(2,x)*x+2*D(x,x).
+    D(2*x,x) -> D(2,x)*x+2*D(x,x)
+      Apply the identity rule $\frac{d}{dx} x = 1$ - expression D(x,x) is rewritten as 1.
+      D(x,x) -> 1
+    Rubi integration rule 2624. If LinearQ[v,x], rewrite Integrate((F^v)^n,x) as (F^v)^n/(n*Log(F)*D(v,x)).
+    Integrate(E^(2*x),x) -> E^(2*x)/2
+      Apply the product rule $(f \cdot g)' =  f' \cdot g + f \cdot g'$ - expression D(2*x,x) is rewritten as D(2,x)*x+2*D(x,x).
+      D(2*x,x) -> D(2,x)*x+2*D(x,x)
+        Apply the identity rule $\frac{d}{dx} x = 1$ - expression D(x,x) is rewritten as 1.
+        D(x,x) -> 1
+=== Integrate(1/(a+b*Sqrt(c+d*x)),x)   [2068 ms]
+2*(Sqrt(c+d*x)/(b*d)+(-a*Log(a+b*Sqrt(c+d*x)))/(b^2*d))

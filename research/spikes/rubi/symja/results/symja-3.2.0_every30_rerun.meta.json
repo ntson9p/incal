@@ -1,0 +1,41 @@
+{
+  "sample": "engine/tests/corpora/rubi_sample_v1.toml",
+  "every": 30,
+  "offset": 0,
+  "limit": 0,
+  "problems": 40,
+  "workers": 1,
+  "seconds": 8.0,
+  "jvm_opts": [
+    "-Xss8m",
+    "-Xmx1500m",
+    "-XX:+UseSerialGC"
+  ],
+  "wall_s": 279.4,
+  "workers_stats": [
+    {
+      "starts": [
+        {
+          "wall_s": 11.413,
+          "millis": "10991",
+          "process_cpu_millis": "9650",
+          "warmup": "ok",
+          "symja": "3.2.0"
+        },
+        {
+          "wall_s": 4.945,
+          "millis": "4762",
+          "process_cpu_millis": "7700",
+          "warmup": "ok",
+          "symja": "3.2.0"
+        }
+      ],
+      "peak_rss_kb": 344552
+    }
+  ],
+  "loadavg_end": [
+    10.21875,
+    9.3154296875,
+    9.71044921875
+  ]
+}
