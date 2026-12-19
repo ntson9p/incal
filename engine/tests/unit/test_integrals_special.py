@@ -10,6 +10,7 @@ on the integrand's whole real domain, and every step is verified on its own
 from __future__ import annotations
 
 import tomllib
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -22,9 +23,12 @@ from incal.ir.nodes import Apply, Expr, Integral, Sym
 from incal.parse import parse_latex
 from incal.pipeline import solve
 from incal.present.messages import load_bundle
-from incal.solvers.integral import integrate, realify
+from incal.solvers.integral import integrate
 from incal.solvers.integral.special import SPECIAL_KINDS
 from incal.verify import antiderivative, equivalent_up_to_constant, verify_derivation, worst_status
+
+Reference = Callable[[Expr, Sym], list[Expr]]
+"""The ``reference`` fixture (tests/conftest.py): antiderivatives from the oracles."""
 
 x = Sym("x")
 
@@ -96,11 +100,13 @@ def test_corpus_problem_full_steps(problem: dict[str, Any]) -> None:
 
 
 @pytest.mark.parametrize("integrand", SOLVED)
-def test_solved_like_the_oracle(integrand: str) -> None:
+def test_solved_like_the_oracle(integrand: str, reference: Reference) -> None:
     f = parse_latex(integrand).expr
     d = _solved(f)
-    found = oracle.integrate(f, x)
-    expected = next(e for e in (found, realify(found)) if _is_antiderivative(f, e))
+    answers = reference(f, x)
+    if not answers:
+        pytest.skip("no reference oracle answered")
+    expected = next(e for e in answers if _is_antiderivative(f, e))
     same = equivalent_up_to_constant(d.result, expected, x)
     assert same.status != VStatus.FAILED, same.method
 

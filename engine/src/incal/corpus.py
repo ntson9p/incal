@@ -22,6 +22,7 @@ import math
 import time
 import tomllib
 from collections.abc import Iterable, Sequence
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
@@ -80,14 +81,56 @@ def load_corpus(path: Path) -> Corpus:
     return Corpus(title, tuple(problems))
 
 
-def run_corpus(problems: Iterable[CorpusProblem], *, timings: bool = False) -> list[CorpusEntry]:
-    """Solve every problem, in file order."""
-    out: list[CorpusEntry] = []
-    for p in problems:
-        t0 = time.perf_counter()
-        doc = solve(p.latex, p.task, timings=timings)
-        elapsed = round((time.perf_counter() - t0) * 1000, 1) if timings else None
-        out.append(CorpusEntry(id=p.id, family=p.family, solution=doc, elapsed_ms=elapsed))
+def run_corpus(
+    problems: Iterable[CorpusProblem], *, timings: bool = False, jobs: int = 1
+) -> list[CorpusEntry]:
+    """Solve every problem; the entries are in file order. With ``jobs > 1``
+    the problems are shared among that many worker processes (each problem
+    is solved on its own, so the solutions are the same; the timings include
+    whatever the processes cost each other)."""
+    items = [(p, timings) for p in problems]
+    if jobs <= 1:
+        return [_solve_one(item) for item in items]
+    with ProcessPoolExecutor(max_workers=jobs) as pool:
+        return list(pool.map(_solve_one, items, chunksize=4))
+
+
+def _solve_one(item: tuple[CorpusProblem, bool]) -> CorpusEntry:
+    p, timings = item
+    t0 = time.perf_counter()
+    doc = solve(p.latex, p.task, timings=timings)
+    elapsed = round((time.perf_counter() - t0) * 1000, 1) if timings else None
+    return CorpusEntry(id=p.id, family=p.family, solution=doc, elapsed_ms=elapsed)
+
+
+def fingerprint(entries: Sequence[CorpusEntry]) -> list[dict[str, object]]:
+    """What the native solver decided, for determinism checks: the status,
+    and for full step-by-step solutions the answer and the rule of every
+    step. Other statuses are written as ``other``: an answer from an oracle
+    can depend on how long the oracle was given."""
+    out: list[dict[str, object]] = []
+    for e in entries:
+        doc = e["solution"]
+        if doc["status"] != "full_steps":
+            out.append({"id": e["id"], "status": "other"})
+            continue
+        answer = doc["answer"]
+        out.append(
+            {
+                "id": e["id"],
+                "status": doc["status"],
+                "answer": None if answer is None else answer["latex"],
+                "rules": _rules(doc["steps"]),
+            }
+        )
+    return out
+
+
+def _rules(steps: Sequence[StepDoc]) -> list[str]:
+    out: list[str] = []
+    for s in steps:
+        out.append(s["rule_id"])
+        out.extend(_rules(s["children"]))
     return out
 
 

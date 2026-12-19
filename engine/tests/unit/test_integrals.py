@@ -7,6 +7,7 @@ one (CLAUDE.md)."""
 from __future__ import annotations
 
 import shutil
+from collections.abc import Callable
 
 import pytest
 
@@ -24,6 +25,9 @@ from incal.solvers.integral import integrate, realify
 from incal.solvers.integral.definite import continuous_on
 from incal.solvers.integral.table import TABLE_KINDS
 from incal.verify import antiderivative, equivalent, verify_derivation, worst_status
+
+Reference = Callable[[Expr, Sym], list[Expr]]
+"""The ``reference`` fixture (tests/conftest.py): antiderivatives from the oracles."""
 
 x = Sym("x")
 
@@ -156,7 +160,7 @@ def _walk(d: Derivation) -> list[Step]:
 
 
 @pytest.mark.parametrize("integrand", SOLVED)
-def test_solved_with_verified_steps(integrand: str) -> None:
+def test_solved_with_verified_steps(integrand: str, reference: Reference) -> None:
     f = parse_latex(integrand).expr
     d = integrate(Integral(f, x), Context(variable=x))
     assert d is not None
@@ -165,8 +169,10 @@ def test_solved_with_verified_steps(integrand: str) -> None:
     assert antiderivative(f, d.result, x).status != VStatus.FAILED
     # The oracle can integrate it too (two antiderivatives of f agree up to
     # a constant on each interval where f is real).
-    found = oracle.integrate(f, x)
-    assert any(antiderivative(f, e, x).status != VStatus.FAILED for e in (found, realify(found)))
+    answers = reference(f, x)
+    if not answers:
+        pytest.skip("no reference oracle answered")
+    assert any(antiderivative(f, e, x).status != VStatus.FAILED for e in answers)
 
 
 SYMPY_WEAK = [

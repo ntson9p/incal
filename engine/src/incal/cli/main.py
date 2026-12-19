@@ -58,6 +58,12 @@ def _parser() -> argparse.ArgumentParser:
         help="fail if any solution differs from its golden file",
     )
     run.add_argument("--json", type=Path, help="write all solutions as one JSON file")
+    run.add_argument(
+        "--fingerprint",
+        type=Path,
+        help="write the statuses, answers and rules of the full solutions (determinism checks)",
+    )
+    run.add_argument("--jobs", type=int, default=1, metavar="N", help="solve in N worker processes")
     run.add_argument("--timings", action="store_true", help="record timings")
     run.add_argument(
         "--p95-ms",
@@ -139,6 +145,7 @@ def _cmd_explain(args: argparse.Namespace) -> int:
 def _cmd_corpus_run(args: argparse.Namespace) -> int:
     from incal.corpus import (  # noqa: PLC0415
         dump_solution,
+        fingerprint,
         load_corpus,
         load_golden,
         percentile,
@@ -152,7 +159,8 @@ def _cmd_corpus_run(args: argparse.Namespace) -> int:
         print("--diff, --check-golden and --update-golden need --golden DIR", file=sys.stderr)
         return 2
     corpus = load_corpus(args.file)
-    entries = run_corpus(corpus.problems, timings=args.timings or args.p95_ms is not None)
+    timings = args.timings or args.p95_ms is not None
+    entries = run_corpus(corpus.problems, timings=timings, jobs=args.jobs)
     golden = load_golden(args.golden) if args.golden is not None else None
 
     if args.html is not None:
@@ -162,6 +170,9 @@ def _cmd_corpus_run(args: argparse.Namespace) -> int:
     if args.json is not None:
         payload = [json.loads(dump_solution(e["solution"])) for e in entries]
         args.json.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", "utf-8")
+    if args.fingerprint is not None:
+        prints = json.dumps(fingerprint(entries), indent=1, ensure_ascii=False)
+        args.fingerprint.write_text(prints + "\n", "utf-8")
 
     counts: dict[str, int] = {}
     for e in entries:

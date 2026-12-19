@@ -11,6 +11,7 @@ steps are verified one by one (CLAUDE.md)."""
 from __future__ import annotations
 
 import shutil
+from collections.abc import Callable
 
 import pytest
 
@@ -25,10 +26,13 @@ from incal.oracle.engines import GiacEngine, MaximaEngine
 from incal.parse import parse_latex
 from incal.pipeline import solve
 from incal.present.messages import load_bundle
-from incal.solvers.integral import integrate, realify
+from incal.solvers.integral import integrate
 from incal.solvers.integral.rational import cover_up
 from incal.verify import antiderivative, verify_derivation, worst_status
 from incal.verify.check import derivation_conditions
+
+Reference = Callable[[Expr, Sym], list[Expr]]
+"""The ``reference`` fixture (tests/conftest.py): antiderivatives from the oracles."""
 
 x = Sym("x")
 a, b = Sym("a"), Sym("b")
@@ -101,10 +105,12 @@ def _rules(d: Derivation) -> set[str]:
 
 
 @pytest.mark.parametrize("integrand", SYMPY_AGREES)
-def test_solved_and_sympy_agrees(integrand: str) -> None:
+def test_solved_and_sympy_agrees(integrand: str, reference: Reference) -> None:
     f, _ = _solved(integrand)
-    found = oracle.integrate(f, x)
-    assert any(antiderivative(f, e, x).status != VStatus.FAILED for e in (found, realify(found)))
+    answers = reference(f, x)
+    if not answers:
+        pytest.skip("no reference oracle answered")
+    assert any(antiderivative(f, e, x).status != VStatus.FAILED for e in answers)
 
 
 @pytest.mark.parametrize("integrand", SYMPY_WEAK)

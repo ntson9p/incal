@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 from incal.corpus import (
+    fingerprint,
     load_corpus,
     load_golden,
     problems_with_issues,
@@ -49,3 +50,12 @@ def test_output_is_byte_identical_across_hash_seeds(tmp_path: Path) -> None:
     a = _run_with_seed("0", tmp_path / "a.json")
     b = _run_with_seed("12345", tmp_path / "b.json")
     assert a == b
+
+
+def test_worker_processes_give_the_same_solutions() -> None:
+    problems = load_corpus(CORPUS).problems[:8]
+    serial = fingerprint(run_corpus(problems))
+    parallel = fingerprint(run_corpus(problems, jobs=2))
+    assert parallel == serial
+    assert [f["id"] for f in serial] == [p.id for p in problems]
+    assert all(f["status"] == "full_steps" and f["rules"] for f in serial)
