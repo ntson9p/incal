@@ -101,6 +101,50 @@ int-table-ln_quotient = We use the table integral { $formula }, which comes from
 int-table-ln_quotient_minus = We use the table integral { $formula }, which comes from splitting the fraction into two simple fractions.
     .title = Use the logarithm formula for a difference of squares
 
+## Special functions (integrals without an elementary antiderivative)
+
+int-special-erf = This integral has no elementary antiderivative. It defines the error function { $definition }, so { $formula }.
+    .title = Use the error function
+
+int-special-erfi = This integral has no elementary antiderivative. It defines the imaginary error function { $definition }, so { $formula }.
+    .title = Use the imaginary error function
+
+int-special-ei = This integral has no elementary antiderivative. It defines the exponential integral { $definition } (a principal value for \({ $x } > 0\)), so { $formula }.
+    .title = Use the exponential integral
+
+int-special-si = This integral has no elementary antiderivative. It defines the sine integral { $definition }, so { $formula }.
+    .title = Use the sine integral
+
+int-special-ci = This integral has no elementary antiderivative. It defines the cosine integral { $definition } for \({ $x } > 0\). The cosine integral is not real for negative arguments, so we take the absolute value; because the cosine is even, the formula then holds for negative \({ $x }\) too: { $formula }.
+    .title = Use the cosine integral
+
+int-special-shi = This integral has no elementary antiderivative. It defines the hyperbolic sine integral { $definition }, so { $formula }.
+    .title = Use the hyperbolic sine integral
+
+int-special-chi = This integral has no elementary antiderivative. It is written with the hyperbolic cosine integral { $definition } for \({ $x } > 0\). That function is not real for negative arguments, so we take the absolute value; because the hyperbolic cosine is even, the formula then holds for negative \({ $x }\) too: { $formula }.
+    .title = Use the hyperbolic cosine integral
+
+int-special-li = This integral has no elementary antiderivative. It defines the logarithmic integral { $definition } (a principal value for \({ $x } > 1\)), so { $formula }.
+    .title = Use the logarithmic integral
+
+int-special-linear = The argument \({ $u }\) is linear, so we use { $formula } with \({ $x }\) replaced by \({ $u }\), and divide by the coefficient \({ $a }\) of \({ $x }\). The integral has no elementary antiderivative; it is written with the special function { $definition }.
+    .title = Use a special function with a linear argument
+
+int-special-shifted = The argument \({ $u }\) differs from \({ $x }\) by a constant, so we use { $formula } with \({ $x }\) replaced by \({ $u }\). The integral has no elementary antiderivative; it is written with the special function { $definition }.
+    .title = Use a special function with a shifted argument
+
+int-exp-square = We write the exponent as a square, \({ $q } = { $square }\), so that the integrand matches a table entry with a linear argument.
+    .title = Write the exponent as a square
+
+int-exp-complete-square = We complete the square in the exponent, \({ $q } = { $square }\). The constant part of the exponent gives the constant factor { $c }, which we take out of the integral.
+    .title = Complete the square in the exponent
+
+int-exp-shift = We write \({ $old } = { $new }\), so that the exponent matches the denominator, and take the constant { $c } out of the integral.
+    .title = Match the exponent to the denominator
+
+int-double-angle-product = We use the double angle formula { $identity } to turn the product into a single sine.
+    .title = Use the double angle formula
+
 ## Substitution
 
 int-substitution = We substitute \({ $u } = { $g }\), integrate in \({ $u }\) and substitute back.

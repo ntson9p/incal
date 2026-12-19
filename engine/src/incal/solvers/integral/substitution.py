@@ -7,9 +7,10 @@ a denominator of the integrand) we look for ``h`` with
 * **directly**: ``f / g'`` written in terms of ``g`` alone (every ``x``
   inside an occurrence of ``g``, or of a power ``g^k`` such as
   ``e^{2x} = (e^x)^2``);
-* **by inverting** ``g`` when it is linear or a root of a linear
-  expression: ``u = \\sqrt{x + 1}`` gives ``x = u^2 - 1`` and
-  ``dx = 2u\\,du``.
+* **by inverting** ``g`` when it is linear, a root of a linear
+  expression or the logarithm of one: ``u = \\sqrt{x + 1}`` gives
+  ``x = u^2 - 1`` and ``dx = 2u\\,du``; ``u = \\ln x`` gives ``x = e^u`` and
+  ``dx = e^u\\,du`` (``\\int \\frac{x}{\\ln x}\\,dx = \\int \\frac{e^{2u}}{u}\\,du``).
 
 The steps are kept inside one goal step, because the steps of the new
 integral are about ``u`` (each is verified on its own): the substitution
@@ -201,8 +202,10 @@ def _even_powers(e: Expr, g: Expr, x: Sym, u: Sym) -> Expr | None:
 
 
 def _inverse(g: Expr, x: Sym, u: Sym) -> tuple[Expr, Expr] | None:
-    """``x = φ(u)`` and ``φ'(u)`` for ``u = g(x)``, when ``g`` is linear or a
-    root of a linear expression."""
+    """``x = φ(u)`` and ``φ'(u)`` for ``u = g(x)``, when ``g`` is linear, a
+    root of a linear expression or the logarithm of one."""
+    if isinstance(g, Apply) and g.fn == "ln" and len(g.args) == 1:
+        return _log_inverse(g.args[0], x, u)
     inner, k = g, 1
     if isinstance(g, Root):
         index = rational(g.index)
@@ -218,6 +221,21 @@ def _inverse(g: Expr, x: Sym, u: Sym) -> tuple[Expr, Expr] | None:
     phi = tidy(shifted if rational(a) == 1 else Frac(shifted, a))
     slope = Int(1) if k == 1 else mul(Int(k), Pow(u, Int(k - 1)))
     dphi = tidy(slope if rational(a) == 1 else Frac(slope, a))
+    return phi, dphi
+
+
+def _log_inverse(inner: Expr, x: Sym, u: Sym) -> tuple[Expr, Expr] | None:
+    """``u = \\ln(ax + b)``: ``x = \\frac{e^u - b}{a}``, ``dx = \\frac{e^u}{a}\\,du``.
+    The map is one-to-one from ``ax + b > 0``, where ``\\ln(ax + b)`` (and so
+    the integrand) is real, onto all real ``u``."""
+    parts = linear_parts(inner, x)
+    if parts is None:
+        return None
+    a, b = parts
+    eu = Pow(E, u)
+    shifted = eu if rational(b) == 0 else sub(eu, b)
+    phi = tidy(shifted if rational(a) == 1 else Frac(shifted, a))
+    dphi = tidy(eu if rational(a) == 1 else Frac(eu, a))
     return phi, dphi
 
 

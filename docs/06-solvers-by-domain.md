@@ -84,6 +84,17 @@ implementation can change later.
 piecewise conditions, smallest size (Rubi's "optimal antiderivative" is a
 useful size reference). Add `+ C` once at the end.
 
+**Special functions.** Integrals that *define* a special function are table
+entries too, with a linear argument: `e^{-u^2}` (erf), `e^{u^2}` (erfi),
+`\frac{e^u}{u}` (Ei), `\frac{\sin u}{u}` (Si), `\frac{\cos u}{u}` (Ci),
+`\frac{\sinh u}{u}` (Shi), `\frac{\cosh u}{u}` (Chi), `\frac{1}{\ln u}` (li); the
+step states the function's definition. Answers stay real wherever the
+integrand is: `\operatorname{Ci}(|u|)` and `\operatorname{Chi}(|u|)`, since
+`\operatorname{Ci}(u)` is not real for `u < 0` (conventions in
+`incal.solvers.integral.special`). Rewrites (a square in the exponent, a
+shifted exponent, `\sin u\cos u = \frac12\sin 2u`), substitution (also
+`u = \ln x`) and parts (`dv = x^{-n}dx`, `dv = x e^{cx^2}dx`) reach them.
+
 ### 2.2 Definite and improper integrals
 
 1. Find the antiderivative `F` (steps from §2.1, as a sub-solution).

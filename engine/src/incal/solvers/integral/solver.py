@@ -19,6 +19,7 @@ from incal.solvers.integral import (
     parts,
     rational,
     rewrite,
+    special,
     substitution,
     trig,
     trigrational,
@@ -35,10 +36,11 @@ from incal.solvers.integral.search import (
 )
 
 configure(
-    list(local.LOCAL_RULES),
+    [*local.LOCAL_RULES, special.special],
     [
         *rewrite.METHODS,
         *exponential.METHODS,
+        *special.METHODS,
         *rational.METHODS,
         *trig.METHODS,
         substitution.METHOD,

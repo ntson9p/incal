@@ -256,7 +256,7 @@ def test_pipeline_full_steps_and_constant() -> None:
 
 
 def test_pipeline_gap_for_nonelementary_part() -> None:
-    doc = solve(r"\int \left(x + e^{x^2}\right)dx")
+    doc = solve(r"\int \left(x + \sin(x^2)\right)dx")  # a Fresnel integral
     assert doc["status"] == "partial_steps"
     rules = [s["rule_id"] for s in doc["steps"]]
     assert "core.gap" in rules

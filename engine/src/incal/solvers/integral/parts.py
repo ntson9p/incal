@@ -7,6 +7,11 @@ is integrated as ``u`` with ``dv = dx``. Repeated integration by parts
 (``x^2 e^x``) happens by itself: the new integral is solved by the same
 search.
 
+Two choices outside LIATE lead to special functions (:mod:`.special`):
+``dv = x^{-n}\\,dx`` for ``\\frac{e^x}{x^n}`` (and sines, cosines), down to
+``\\operatorname{Ei}``, and ``dv = x e^{cx^2}\\,dx`` for ``x^n e^{cx^2}``, down to
+``\\operatorname{erf}`` or ``\\operatorname{erfi}``.
+
 **Cyclic integrals** (``e^{ax}\\sin bx``): integrating by parts twice brings
 back a multiple ``k`` of the original integral ``I``, so
 ``I = A - B + kI`` and ``I = \\frac{A - B}{1 - k}``.
@@ -18,7 +23,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from fractions import Fraction
 
-from incal.algebra.terms import Term, normalize, read_sum, write_sum
+from incal.algebra.terms import Exponent, Term, normalize, read_sum, write_sum
 from incal.core.steps import Derivation, Level, Step
 from incal.ir.build import E, add, mul, num, sub
 from incal.ir.nodes import Apply, Derivative, Expr, Frac, Integral, Sym
@@ -30,6 +35,7 @@ from incal.solvers.integral.common import (
     depends,
     derivative,
     goal_step,
+    linear_parts,
     rational,
     rewrite_step,
     subproblem,
@@ -121,6 +127,58 @@ def _moving_exponent(e: object, x: Sym) -> bool:
     return isinstance(e, Expr) and depends(e, x)
 
 
+def _special_splits(f: Expr, x: Sym) -> list[_Split]:
+    """Choices LIATE misses, for integrands whose antiderivative needs a
+    special function (:mod:`.special`):
+
+    * a reciprocal power ``(ax + b)^{-n}`` (``n ≥ 2``) times an exponential,
+      sine or cosine: ``dv = (ax + b)^{-n}\\,dx`` lowers the power until
+      ``\\int \\frac{e^x}{x}\\,dx = \\operatorname{Ei}(x)`` is left
+      (``u = e^x``);
+    * ``x^n e^{cx^2 + k}`` (``n ≥ 2``): ``dv = x e^{cx^2 + k}\\,dx``, whose
+      integral is elementary, and ``u = x^{n-1}``; this lowers the power by
+      2 until ``\\int e^{cx^2 + k}\\,dx`` (an error function) is left.
+    """
+    terms = read_sum(f, TIDY)
+    if len(terms) != 1:
+        return []
+    t = terms[0]
+    moving = [(b, e) for b, e in t.factors if depends(b, x) or _moving_exponent(e, x)]
+    fixed = [(b, e) for b, e in t.factors if (b, e) not in moving]
+    if len(moving) != 2:
+        return []
+    out: list[_Split] = []
+    for (b, e), other in (moving, moving[::-1]):
+        if not isinstance(e, Fraction) or e.denominator != 1 or linear_parts(b, x) is None:
+            continue
+        kind = liate(*other, x)
+        u: tuple[Expr, Exponent]
+        dv: list[tuple[Expr, Exponent]]
+        if e <= -2 and kind in (EXP, TRIG):
+            u, dv = other, [(b, e)]
+        elif e >= 2 and b == x and kind == EXP and _gaussian_exponent(other, x):
+            u, dv = (b, e - 1), [(b, Fraction(1)), other]
+        else:
+            continue
+        out.append(
+            _Split(
+                write_sum([Term(Fraction(1), (u,))], TIDY),
+                write_sum([Term(t.coef, (*fixed, *dv))], TIDY),
+                kind,
+            )
+        )
+    return out
+
+
+def _gaussian_exponent(factor: tuple[Expr, object], x: Sym) -> bool:
+    """``e^{cx^2 + k}``: the exponent is quadratic without a linear term."""
+    base, exp = factor
+    if base != E or not isinstance(exp, Expr):
+        return False
+    p = as_poly(exp, x)
+    return p is not None and len(p) == 3 and p[1] == 0
+
+
 @dataclass(frozen=True)
 class _Once:
     """``\\int f\\,dx = uv - \\int r\\,dx``, with its step."""
@@ -160,7 +218,7 @@ def _once(node: Integral, split: _Split, search: Search) -> _Once | None:
 
 def parts(node: Integral, search: Search) -> Iterator[Derivation]:
     """Integration by parts with each good choice of ``u``."""
-    for split in _splits(node.expr, node.var):
+    for split in (*_splits(node.expr, node.var), *_special_splits(node.expr, node.var)):
         once = _once(node, split, search)
         if once is None:
             continue
