@@ -11,14 +11,15 @@ import pytest
 from incal import oracle
 from incal.core.rules import Context
 from incal.core.steps import Derivation, Step, VStatus
-from incal.ir.nodes import Apply, Derivative, Integral, Sym
+from incal.ir.nodes import Apply, Derivative, Expr, Int, Integral, Sym
 from incal.parse import parse_latex
 from incal.pipeline import solve
 from incal.present.messages import load_bundle
 from incal.router import route
 from incal.solvers.integral import integrate, realify
+from incal.solvers.integral.definite import continuous_on
 from incal.solvers.integral.table import TABLE_KINDS
-from incal.verify import antiderivative, verify_derivation, worst_status
+from incal.verify import antiderivative, equivalent, verify_derivation, worst_status
 
 x = Sym("x")
 
@@ -196,12 +197,74 @@ def test_pipeline_gap_for_nonelementary_part() -> None:
     assert "int.table" in rules
 
 
-def test_pipeline_integrate_task_and_definite() -> None:
+def test_pipeline_integrate_task() -> None:
     doc = solve("x^2", task="integrate")
     assert doc["status"] == "full_steps"
-    definite = solve(r"\int_0^1 x^2\,dx")
-    assert definite["status"] in ("answer_only", "full_steps")
-    assert definite["verification"]["status"] != "failed"
+
+
+DEFINITE = [
+    r"\int_0^1 x^2\,dx",
+    r"\int_0^{\pi} \sin x\,dx",
+    r"\int_1^e \ln x\,dx",
+    r"\int_0^{\pi/4} \tan x\,dx",
+    r"\int_0^1 x e^x\,dx",
+    r"\int_0^1 \frac{1}{1+x^2}\,dx",
+    r"\int_0^2 \sqrt{4-x^2}\,dx",
+    r"\int_2^3 \frac{1}{x^2-1}\,dx",
+    r"\int_0^{\pi/2} \sin^2 x\,dx",
+    r"\int_1^2 \frac{x+1}{x}\,dx",
+    r"\int_{-\pi}^{\pi} x^2\sin x\,dx",
+    r"\int_{-1}^{1} x^3\,dx",
+    r"\int_1^8 \frac{1}{x}\,dx",
+    r"\int_{-2}^{-1} \frac{1}{x}\,dx",
+]
+
+
+def _value(problem: str) -> Expr:
+    goal = parse_latex(problem).expr
+    assert isinstance(goal, Integral)
+    assert goal.lower is not None and goal.upper is not None
+    return oracle.integrate_definite(goal.expr, goal.var, goal.lower, goal.upper)
+
+
+@pytest.mark.parametrize("problem", DEFINITE)
+def test_definite_full_steps(problem: str) -> None:
+    doc = solve(problem)
+    assert doc["status"] == "full_steps"
+    assert doc["verification"]["status"] in ("passed", "numeric")
+    answer = parse_latex(doc["answer"]["latex"]).expr
+    assert equivalent(answer, _value(problem)).status != VStatus.FAILED
+
+
+NO_FTC = [
+    # f is not continuous on the interval: the integral is improper and
+    # F(b) - F(a) would be wrong (-2 here)
+    r"\int_{-1}^{1} \frac{1}{x^2}\,dx",
+    r"\int_0^1 \frac{1}{\sqrt{x}}\,dx",
+    r"\int_1^{\infty} \frac{1}{x^2}\,dx",
+    # an antiderivative with a jump inside the interval (naive FTC gives 0)
+    r"\int_0^{2\pi} \frac{1}{2+\cos x}\,dx",
+]
+
+
+@pytest.mark.parametrize("problem", NO_FTC)
+def test_no_naive_ftc(problem: str) -> None:
+    doc = solve(problem)
+    rules = {s["rule_id"] for s in doc["steps"]}
+    assert "int.ftc" not in rules
+    assert doc["verification"]["status"] != "failed"
+
+
+def test_continuity_certificate() -> None:
+    f = parse_latex(r"\frac{1}{(x-1)^2}").expr
+    assert not continuous_on((f,), x, Int(0), Int(2))  # a double pole, no sign change
+    assert continuous_on((f,), x, Int(2), Int(3))
+    root = parse_latex(r"\sqrt{1-x^2}").expr
+    assert continuous_on((root,), x, Int(-1), Int(1))  # zero radicand at the ends is fine
+    assert not continuous_on((root,), x, Int(0), Int(2))
+    assert not continuous_on((parse_latex(r"\tan x").expr,), x, Int(1), Int(2))
+    assert continuous_on((parse_latex(r"x^2").expr,), x, Int(0), Sym("a"))
+    assert not continuous_on((parse_latex(r"\frac{1}{x}").expr,), x, Int(1), Sym("a"))
 
 
 def test_deterministic() -> None:

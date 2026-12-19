@@ -70,6 +70,9 @@ val-inverse-trig = We use the exact value { $formula }.
 val-log = A logarithm of a power of its base is the exponent: { $formula }.
     .title = Evaluate the logarithm
 
+val-log-number = We write the number as a power and use \(\ln a^k = k\ln a\): { $formula }.
+    .title = Simplify the logarithm
+
 val-exp-log = The exponential and the natural logarithm undo each other: { $formula }.
     .title = Evaluate the exponential
 

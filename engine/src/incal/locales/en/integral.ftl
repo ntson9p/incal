@@ -207,6 +207,17 @@ int-trig-sub-back-tan = From { $ratio } we draw a right triangle and read off th
 int-trig-sub-back-sec = From { $ratio } we draw a right triangle and read off the other trigonometric functions of \({ $t }\) in terms of \({ $x }\). For \({ $t }\) itself we use { $theta }; on the negative branch the two differ by \(\pi\), a constant that the constant of integration absorbs.
     .title = Substitute back
 
+## Definite integrals
+
+int-ftc = We find an antiderivative \(F({ $x }) = { $F }\) of the integrand. It is continuous on the whole interval from \({ $a }\) to \({ $b }\), so by the fundamental theorem of calculus the integral is \(F({ $b }) - F({ $a })\).
+    .title = Apply the fundamental theorem of calculus
+
+int-evaluate-bounds = We put in the upper bound \({ $x } = { $b }\) and subtract the value at the lower bound \({ $x } = { $a }\).
+    .title = Substitute the bounds
+
+int-odd-symmetry = The integrand is odd, { $formula }, and the interval is symmetric about 0. The parts on the two sides of 0 cancel, so the integral is 0.
+    .title = Use symmetry: the integrand is odd
+
 ## Finishing
 
 int-constant-of-integration = Every antiderivative differs from this one by a constant, so we add an arbitrary constant { $c }.

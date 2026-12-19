@@ -32,6 +32,7 @@ from incal.ir.nodes import (
     Add,
     Apply,
     At,
+    Bounds,
     Const,
     ConstKind,
     Dec,
@@ -100,6 +101,13 @@ def exact_value(expr: Expr, env: Mapping[Sym, Fraction]) -> Fraction | None:
     if isinstance(expr, At):
         point = exact_value(expr.point, env)
         return None if point is None else exact_value(expr.expr, {**env, expr.var: point})
+    if isinstance(expr, Bounds):
+        lo, hi = exact_value(expr.lower, env), exact_value(expr.upper, env)
+        if lo is None or hi is None:
+            return None
+        top = exact_value(expr.expr, {**env, expr.var: hi})
+        bottom = exact_value(expr.expr, {**env, expr.var: lo})
+        return None if top is None or bottom is None else top - bottom
     return None
 
 
@@ -215,6 +223,8 @@ def _mp(e: Expr, env: Mapping[Sym, Mpc], fns: Functions = _NO_FUNCTIONS) -> Mpc 
     if isinstance(e, At):
         point = _mp(e.point, env, fns)
         return None if point is None else _mp(e.expr, {**env, e.var: point}, fns)
+    if isinstance(e, Bounds):
+        return _bounds(e, env, fns)
     if isinstance(e, Integral) and e.lower is not None and e.upper is not None:
         return _definite(e, env, fns)
     return None
@@ -249,6 +259,15 @@ def _definite(e: Integral, env: Mapping[Sym, Mpc], fns: Functions) -> Mpc | None
     if not mpmath.isfinite(value) or error > tolerance * max(mpmath.mpf(1), abs(value)):
         return None
     return +value  # rounded to the caller's precision
+
+
+def _bounds(e: Bounds, env: Mapping[Sym, Mpc], fns: Functions) -> Mpc | None:
+    """``F(b) - F(a)`` for finite bounds."""
+    a, b = _mp(e.lower, env, fns), _mp(e.upper, env, fns)
+    if a is None or b is None:
+        return None
+    top, bottom = _mp(e.expr, {**env, e.var: b}, fns), _mp(e.expr, {**env, e.var: a}, fns)
+    return None if top is None or bottom is None else top - bottom
 
 
 def _bound(e: Expr, env: Mapping[Sym, Mpc], fns: Functions) -> Mpc | None:

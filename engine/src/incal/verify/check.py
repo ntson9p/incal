@@ -55,6 +55,7 @@ from incal.ir.nodes import (
     Add,
     Apply,
     At,
+    Bounds,
     Derivative,
     Domain,
     Eq,
@@ -661,7 +662,7 @@ def _relevant(conditions: tuple[Expr, ...], syms: tuple[Sym, ...]) -> tuple[Expr
         and c.free_symbols()
         and set(c.free_symbols()) <= names
         and not _unknown_functions(c)
-        and not any(isinstance(n, (Derivative, Integral, At)) for _, n in c.walk())
+        and not any(isinstance(n, (Derivative, Integral, At, Bounds)) for _, n in c.walk())
     )
 
 

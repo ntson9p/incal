@@ -22,6 +22,7 @@ from incal.ir.nodes import (
     Add,
     Apply,
     At,
+    Bounds,
     Const,
     ConstKind,
     Dec,
@@ -151,6 +152,9 @@ def to_sympy(e: Expr) -> SympyExpr:
         return sympy.Derivative(to_sympy(e.expr), (_symbol(e.var), e.order))
     if isinstance(e, At):
         return sympy.Subs(to_sympy(e.expr), _symbol(e.var), to_sympy(e.point))
+    if isinstance(e, Bounds):
+        body, var = to_sympy(e.expr), _symbol(e.var)
+        return sympy.Subs(body, var, to_sympy(e.upper)) - sympy.Subs(body, var, to_sympy(e.lower))
     if isinstance(e, Integral):
         f, x = to_sympy(e.expr), _symbol(e.var)
         if e.lower is None or e.upper is None:

@@ -18,6 +18,7 @@ from incal.ir.nodes import (
     Add,
     Apply,
     At,
+    Bounds,
     Const,
     ConstKind,
     Dec,
@@ -104,6 +105,8 @@ def precedence(expr: Expr) -> int:
         return PREC_MUL
     if isinstance(expr, (Derivative, At)):  # (\left. … \right|_{x=1})^{2}
         return PREC_APPLY
+    if isinstance(expr, Bounds):  # \left[ … \right]_{0}^{1} is bracketed already
+        return PREC_ATOM
     if isinstance(expr, Apply):
         return PREC_ATOM if expr.fn == "abs" or not expr.is_known else PREC_APPLY
     if isinstance(expr, Pow):
@@ -191,6 +194,11 @@ class _Printer:
             var = self.p(e.var, (*path, 1), PREC_ATOM)
             point = self.p(e.point, (*path, 2), 0)
             return f"\\left. {body} \\right|_{{{var}={point}}}"
+        if isinstance(e, Bounds):
+            body = self.p(e.expr, (*path, 0), 0)
+            lo = self.p(e.lower, (*path, 2), 0)
+            hi = self.p(e.upper, (*path, 3), 0)
+            return f"\\left[ {body} \\right]_{{{lo}}}^{{{hi}}}"
         if isinstance(e, Tuple):
             items = [self.p(t, (*path, i), PREC_REL) for i, t in enumerate(e.items)]
             if "bare" in e.hints():

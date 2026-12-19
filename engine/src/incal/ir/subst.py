@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from incal.ir.nodes import At, Derivative, Expr, Integral, Limit, Sym
+from incal.ir.nodes import At, Bounds, Derivative, Expr, Integral, Limit, Sym
 
 
 def substitute(expr: Expr, mapping: Mapping[Expr, Expr]) -> Expr:
@@ -36,7 +36,7 @@ def _sub(e: Expr, mapping: Mapping[Expr, Expr]) -> Expr:
 
 
 def _bound_variable(e: Expr) -> Sym | None:
-    if isinstance(e, (Derivative, At, Integral, Limit)):
+    if isinstance(e, (Derivative, At, Bounds, Integral, Limit)):
         var = e.var
         return var if isinstance(var, Sym) else None
     return None

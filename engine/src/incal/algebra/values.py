@@ -19,6 +19,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from fractions import Fraction
+from math import gcd
 
 from incal.algebra.simplify import simplify
 from incal.algebra.terms import read_sum
@@ -299,6 +300,65 @@ def _integer_log(b: Fraction | None, a: Fraction | None) -> int | None:
     return None
 
 
+def _log_number(e: Expr) -> Expr | None:
+    """``\\ln c = k\\ln r`` for a positive number ``c = r^k`` with ``r > 1``
+    as small as possible: ``\\ln\\frac{1}{2} = -\\ln 2``, ``\\ln 8 = 3\\ln 2``,
+    ``\\ln\\frac{\\sqrt{2}}{2} = -\\frac{1}{2}\\ln 2``, ``\\ln\\frac{2}{3} = -\\ln\\frac{3}{2}``."""
+    if not (isinstance(e, Apply) and e.fn == "ln" and len(e.args) == 1):
+        return None
+    s = surd_of(e.args[0])
+    if s is None or s[0] <= 0:
+        return None
+    c, n = s
+    exponents: dict[int, Fraction] = {}
+    for m, sign in ((c.numerator, 1), (c.denominator, -1)):
+        found = _factor(m)
+        if found is None:
+            return None
+        for p, k in found.items():
+            exponents[p] = exponents.get(p, Fraction(0)) + sign * k
+    for p, k in (_factor(n) or {}).items():
+        exponents[p] = exponents.get(p, Fraction(0)) + Fraction(k, 2)
+    exponents = {p: k for p, k in exponents.items() if k != 0}
+    if not exponents:
+        return None
+    g = Fraction(0)  # the gcd of the exponents
+    for e_p in exponents.values():
+        g = Fraction(
+            gcd(g.numerator * e_p.denominator, e_p.numerator * g.denominator),
+            g.denominator * e_p.denominator,
+        )
+    r = Fraction(1)
+    for prime, e_p in exponents.items():
+        r *= Fraction(prime) ** int(e_p / g)
+    if r < 1:
+        r, g = 1 / r, -g
+    if g == 1 and n == 1:
+        return None  # \\ln c with c > 1 is already simplest
+    log_r = Apply("ln", (num(r),))
+    magnitude = log_r if abs(g) == 1 else mul(num(abs(g)), log_r)
+    return Neg(magnitude) if g < 0 else magnitude
+
+
+def _factor(m: int) -> dict[int, int] | None:
+    """The prime factorization of ``m ≥ 1`` (``None`` when too large)."""
+    if m > MAX_FACTOR:
+        return None
+    out: dict[int, int] = {}
+    p = 2
+    while p * p <= m:
+        while m % p == 0:
+            out[p] = out.get(p, 0) + 1
+            m //= p
+        p += 1
+    if m > 1:
+        out[m] = out.get(m, 0) + 1
+    return out
+
+
+MAX_FACTOR = 10**12
+
+
 def _exp_log_value(e: Expr) -> Expr | None:
     """``e^{\\ln a} = a`` for a positive number ``a``."""
     if isinstance(e, Pow) and e.base == E and isinstance(e.exp, Apply) and e.exp.fn == "ln":
@@ -373,11 +433,20 @@ def _value_rule(
 TRIG = _value_rule("val.trig", "val-trig", _trig_value)
 INVERSE_TRIG = _value_rule("val.inverse_trig", "val-inverse-trig", _inverse_trig_value)
 LOG = _value_rule("val.log", "val-log", _log_value)
+LOG_NUMBER = _value_rule("val.log_number", "val-log-number", _log_number)
 EXP_LOG = _value_rule("val.exp_log", "val-exp-log", _exp_log_value)
 HYPERBOLIC = _value_rule("val.hyperbolic", "val-hyperbolic", _hyperbolic_value)
 ABS = _value_rule("val.abs", "val-abs", _abs_value)
 
-VALUE_RULES: tuple[RewriteRule, ...] = (TRIG, INVERSE_TRIG, LOG, EXP_LOG, HYPERBOLIC, ABS)
+VALUE_RULES: tuple[RewriteRule, ...] = (
+    TRIG,
+    INVERSE_TRIG,
+    LOG,
+    LOG_NUMBER,
+    EXP_LOG,
+    HYPERBOLIC,
+    ABS,
+)
 
 _some_value = somewhere(first_rule(*VALUE_RULES))
 

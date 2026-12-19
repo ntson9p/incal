@@ -527,6 +527,28 @@ class At(Expr):
 
 
 @dataclass(frozen=True, slots=True)
+class Bounds(Expr):
+    """``expr`` evaluated between two bounds: ``\\left[ expr \\right]_{lower}^{upper}``,
+    the number ``expr(upper) - expr(lower)`` (the fundamental theorem of
+    calculus). ``var`` is bound inside ``expr``."""
+
+    expr: Expr
+    var: Sym
+    lower: Expr
+    upper: Expr
+    meta: Meta | None = field(default=_NO_META, compare=False, hash=False, repr=False)
+
+    def children(self) -> tuple[Expr, ...]:
+        return (self.expr, self.var, self.lower, self.upper)
+
+    def rebuild(self, children: tuple[Expr, ...]) -> Expr:
+        expr, var, lower, upper = children
+        if not isinstance(var, Sym):
+            raise TypeError("the variable of Bounds must be a Sym")
+        return Bounds(expr, var, lower, upper, self.meta)
+
+
+@dataclass(frozen=True, slots=True)
 class Tuple(Expr):
     """An ordered list: a point ``(1, 2)`` or a problem with parameters
     (``x^2, x=1``). Has no numeric value."""

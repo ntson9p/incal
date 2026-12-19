@@ -27,7 +27,7 @@ from incal.core.rules import Context
 from incal.core.search import best
 from incal.core.steps import Derivation, Level, Msg, Step, StepKind, Verification, VStatus
 from incal.ir.build import add, sub
-from incal.ir.nodes import At, Derivative, Eq, Expr, Frac, Integral, Neg, Sym
+from incal.ir.nodes import At, Bounds, Derivative, Eq, Expr, Frac, Integral, Neg, Sym
 from incal.ir.normal import canonical_key
 from incal.ir.subst import substitute
 from incal.present.document import (
@@ -53,6 +53,7 @@ from incal.router import Problem, RouteError, route
 from incal.solvers.derivative import has_derivative, solve_derivative_partial
 from incal.solvers.derivative.variants import solve_implicit, solve_line, solve_point
 from incal.solvers.integral import integrate_partial, realify
+from incal.solvers.integral.definite import solve_definite
 from incal.verify import (
     equivalent,
     equivalent_up_to_constant,
@@ -184,8 +185,8 @@ def _steps(problem: Problem, ctx: Context) -> Derivation:
     goal = problem.goal
     if problem.kind == "integral":
         return _integral_steps(goal, ctx)
-    if problem.kind == "definite":
-        return Derivation.identity(goal)  # steps for definite integrals: P2.4
+    if problem.kind == "definite" and isinstance(goal, Integral):
+        return solve_definite(goal, ctx, lambda node: _integral_steps(node, ctx))
     if problem.kind == "point":
         return solve_point(goal, ctx)
     if problem.kind == "line" and problem.line is not None:
@@ -298,7 +299,8 @@ def _labelled(problem: Problem, answer: Expr) -> Expr:
 
 def _finished(e: Expr) -> bool:
     """No derivative, evaluation or integral left to work out."""
-    return not has_derivative(e) and not any(isinstance(n, (At, Integral)) for _, n in e.walk())
+    unfinished = (At, Bounds, Integral)
+    return not has_derivative(e) and not any(isinstance(n, unfinished) for _, n in e.walk())
 
 
 def _decide(

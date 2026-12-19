@@ -10,6 +10,7 @@ from incal.ir.nodes import (
     Add,
     Apply,
     At,
+    Bounds,
     Const,
     ConstKind,
     Dec,
@@ -120,6 +121,8 @@ def _node(e: Expr) -> str:
         return f"{d}{order}/{d}{e.var.name}{order}({_p(e.expr, 0)})"
     if isinstance(e, At):
         return f"at({_p(e.expr, 0)}, {e.var.name} = {_p(e.point, 0)})"
+    if isinstance(e, Bounds):
+        return f"bounds({_p(e.expr, 0)}, {e.var.name}, {_p(e.lower, 0)}, {_p(e.upper, 0)})"
     if isinstance(e, Tuple):
         inner = ", ".join(_p(t, 0) for t in e.items)
         return inner if "bare" in e.hints() else f"({inner})"
