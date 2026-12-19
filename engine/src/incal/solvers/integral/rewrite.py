@@ -14,12 +14,19 @@ from __future__ import annotations
 from collections.abc import Iterator
 
 from incal.algebra import poly
-from incal.algebra.terms import Options, expand, normalize
+from incal.algebra.terms import Options, expand, normalize, read_sum, write_sum
 from incal.core.steps import Derivation, Param
-from incal.ir.build import add, mul, num
-from incal.ir.nodes import Add, Eq, Expr, Frac, Int, Integral, Neg, Pow, Root, Sym
+from incal.ir.build import E, add, mul, num
+from incal.ir.nodes import Add, Apply, Eq, Expr, Frac, Int, Integral, Neg, Pow, Root, Sym
 from incal.ir.normal import canonical_key
-from incal.solvers.integral.common import as_poly, depends, rational, rewrite_step, tidy
+from incal.solvers.integral.common import (
+    as_poly,
+    bracketed,
+    depends,
+    rational,
+    rewrite_step,
+    tidy,
+)
 from incal.solvers.integral.search import Method, Search
 from incal.solvers.integral.table import sqrt_rational
 
@@ -64,6 +71,49 @@ def _expand(node: Integral, search: Search) -> Iterator[Derivation]:
         d = rewritten(node, g, "int.expand", "int-expand", {}, search, 0.6)
         if d is not None:
             yield d
+
+
+# -- exponentials of logarithms -------------------------------------------------------------
+def _exp_logs(node: Integral, search: Search) -> Iterator[Derivation]:
+    """``e^{x + 2\\ln x} = e^x e^{2\\ln x} = x^2 e^x``: an exponent that is a sum
+    with logarithms is split, and each ``e^{k\\ln w}`` becomes ``w^k`` (the
+    same number where ``\\ln w`` is real, ``w > 0``)."""
+    first: list[Eq] = []
+    g = _split_exp_logs(node.expr, first)
+    if not first:
+        return
+    g = tidy(g)
+    params: dict[str, Param] = {"rule": first[0]}
+    d = rewritten(node, g, "int.exp_log", "int-exp-log", params, search, 0.4)
+    if d is not None:
+        yield d
+
+
+def _split_exp_logs(e: Expr, done: list[Eq]) -> Expr:
+    if isinstance(e, Pow) and e.base == E and isinstance(e.exp, Add):
+        logs: list[Expr] = []
+        rest: list[Expr] = []
+        for t in read_sum(e.exp, Options()):
+            factors = t.factors
+            if len(factors) == 1 and factors[0][1] == 1 and _is_log(factors[0][0]):
+                (w,) = factors[0][0].children()
+                k = num(t.coef)
+                logs.append(w if t.coef == 1 else Pow(bracketed(w), k))
+                done.append(Eq(Pow(E, write_sum([t])), logs[-1]))
+            else:
+                rest.append(write_sum([t]))
+        if logs and rest:
+            return mul(Pow(E, add(*rest) if len(rest) > 1 else rest[0]), *logs)
+        return e
+    kids = e.children()
+    if not kids:
+        return e
+    out = tuple(_split_exp_logs(k, done) for k in kids)
+    return e if out == kids else e.rebuild(out)
+
+
+def _is_log(e: Expr) -> bool:
+    return isinstance(e, Apply) and e.fn == "ln" and len(e.args) == 1
 
 
 # -- roots as powers ------------------------------------------------------------------------
@@ -197,6 +247,7 @@ def _replace_node(e: Expr, old: Expr, new: Expr) -> Expr:
 
 METHODS = [
     Method("int.root_as_power", 0.3, _roots_as_powers),
+    Method("int.exp_log", 0.4, _exp_logs),
     Method("int.rewrite_simplify", 0.4, _simplify),
     Method("int.expand", 0.6, _expand),
     Method("int.complete_square", 0.8, _complete_square),

@@ -264,23 +264,50 @@ def _tan_odd_sec(node: Integral, search: Search) -> Iterator[Derivation]:
 
 # -- products with different arguments ---------------------------------------------------------
 def _product_to_sum(node: Integral, search: Search) -> Iterator[Derivation]:
+    """Two factors become a sum; with a third factor (``\\cos x\\cos 2x\\cos 3x``)
+    the first pair with different arguments becomes a sum and the third
+    factor is multiplied in, leaving products of two."""
     x, f = node.var, node.expr
     terms = read_sum(f, TIDY)
-    if len(terms) != 1 or len(terms[0].factors) != 2:
+    if len(terms) != 1 or len(terms[0].factors) not in (2, 3):
         return
     t = terms[0]
-    (b1, e1), (b2, e2) = t.factors
-    if e1 != 1 or e2 != 1 or not isinstance(b1, Apply) or not isinstance(b2, Apply):
+    funcs: list[Apply] = []
+    for base, exp in t.factors:
+        if exp != 1 or not isinstance(base, Apply) or len(base.args) != 1:
+            return
+        if linear_parts(base.args[0], x) is None or not depends(base, x):
+            return
+        funcs.append(base)
+    names = {b.fn for b in funcs}
+    hyperbolic = names <= {"sinh", "cosh"}
+    if not hyperbolic and not names <= {"sin", "cos"}:
         return
-    hyperbolic = not {b1.fn, b2.fn} - {"sinh", "cosh"}
-    if {b1.fn, b2.fn} - {"sin", "cos"} and not hyperbolic:
+    pairs = [
+        (i, j)
+        for i in range(len(funcs))
+        for j in range(i + 1, len(funcs))
+        if canonical_key(funcs[i].args[0]) != canonical_key(funcs[j].args[0])
+    ]
+    if not pairs:
         return
+    i, j = pairs[0]
+    inner = _pair_sum(funcs[i], funcs[j], x, hyperbolic)
+    rest = [b for k, b in enumerate(funcs) if k not in (i, j)]
+    if rest:
+        g = add(*(tidy(mul(num(t.coef / 2 * sign), term, *rest)) for sign, term in inner))
+    else:
+        both = add(*(term if sign > 0 else Neg(term) for sign, term in inner))
+        g = tidy(mul(num(t.coef / 2), both)) if t.coef != 2 else both
+    out = rewritten(node, g, "int.product_to_sum", "int-product-to-sum", {}, search, 1.0)
+    if out is not None:
+        yield out
+
+
+def _pair_sum(b1: Apply, b2: Apply, x: Sym, hyperbolic: bool) -> list[tuple[int, Expr]]:
+    """``2·b1·b2`` as signed terms: ``2\\sin A\\cos B = \\sin(A + B) + \\sin(A - B)``."""
     sin, cos = ("sinh", "cosh") if hyperbolic else ("sin", "cos")
     a, b = b1.args[0], b2.args[0]
-    if linear_parts(a, x) is None or linear_parts(b, x) is None:
-        return
-    if canonical_key(a) == canonical_key(b) or not depends(a, x):
-        return
     if b1.fn == cos and b2.fn == sin:
         b1, b2, a, b = b2, b1, b, a
     total, diff = normalize(add(a, b), EXPANDED), normalize(sub(a, b), EXPANDED)
@@ -288,18 +315,12 @@ def _product_to_sum(node: Integral, search: Search) -> Iterator[Derivation]:
     if flip:
         diff = normalize(sub(b, a), EXPANDED)
     if b1.fn == sin and b2.fn == cos:  # sin A cos B = (sin(A+B) + sin(A-B))/2, sinh too
-        both = (_fn(sin, total), _fn(sin, diff))
-        inner = sub(*both) if flip else add(*both)
-    elif b1.fn == sin and hyperbolic:  # sinh A sinh B = (cosh(A+B) - cosh(A-B))/2
-        inner = sub(_fn(cos, total), _fn(cos, diff))
-    elif b1.fn == sin:  # sin A sin B = (cos(A-B) - cos(A+B))/2
-        inner = sub(_fn(cos, diff), _fn(cos, total))
-    else:  # cos A cos B = (cos(A-B) + cos(A+B))/2, cosh too
-        inner = add(_fn(cos, diff), _fn(cos, total))
-    g = tidy(mul(num(t.coef / 2), inner)) if t.coef != 2 else inner
-    out = rewritten(node, g, "int.product_to_sum", "int-product-to-sum", {}, search, 1.0)
-    if out is not None:
-        yield out
+        return [(1, _fn(sin, total)), (-1 if flip else 1, _fn(sin, diff))]
+    if b1.fn == sin and hyperbolic:  # sinh A sinh B = (cosh(A+B) - cosh(A-B))/2
+        return [(1, _fn(cos, total)), (-1, _fn(cos, diff))]
+    if b1.fn == sin:  # sin A sin B = (cos(A-B) - cos(A+B))/2
+        return [(1, _fn(cos, diff)), (-1, _fn(cos, total))]
+    return [(1, _fn(cos, diff)), (1, _fn(cos, total))]  # cos A cos B, cosh too
 
 
 def _negative_slope(u: Expr, x: Sym) -> bool:

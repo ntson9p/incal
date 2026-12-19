@@ -181,6 +181,9 @@ int-parts-cyclic = The integral { $integral } appears on both sides of the equat
 int-rewrite-simplify = We simplify the integrand first: { $f } = { $g }.
     .title = Simplify the integrand
 
+int-exp-log = We split the exponent and write each exponential of a logarithm as a power, { $rule }, which holds wherever the logarithm is defined: { $f } = { $g }.
+    .title = Exponentials of logarithms
+
 int-root-as-power = We write the root as a power, { $rule }; both sides are defined for the same values, where the base is not negative.
     .title = Write the root as a power
 

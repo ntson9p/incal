@@ -23,15 +23,17 @@ from __future__ import annotations
 from collections.abc import Iterator
 from fractions import Fraction
 
-from incal.algebra.terms import Options, normalize
+from incal.algebra.terms import Options, Term, normalize, read_sum, write_sum
 from incal.algebra.values import log_ratio
 from incal.core.rules import Context
 from incal.core.steps import Derivation, Level, Step
 from incal.ir.build import E, mul, num, sub
-from incal.ir.nodes import Apply, Expr, Frac, Int, Integral, Pow, Root, Sym
+from incal.ir.nodes import Add, Apply, Expr, Frac, Int, Integral, Neg, Pow, Root, Sym
 from incal.ir.normal import canonical_key
 from incal.ir.subst import substitute
 from incal.solvers.integral.common import (
+    EXPANDED,
+    TIDY,
     as_poly,
     bracketed,
     depends,
@@ -46,6 +48,7 @@ from incal.solvers.integral.common import (
 from incal.solvers.integral.search import Method, Search, tidied
 
 QUOTIENT = Options(combine=True, cancel=True)
+COMBINE = Options(combine=True)
 """How ``f / g'`` is simplified before ``g`` is looked for in it."""
 
 MAX_CANDIDATES = 10
@@ -160,6 +163,36 @@ def _ratio(m: Expr, n: Expr) -> Fraction | None:
 
 
 def _direct(f: Expr, g: Expr, dg: Expr, x: Sym, u: Sym) -> Expr | None:
+    h = _quotient(f, g, dg, x, u)
+    if h is None:
+        together = _together(dg)
+        if together is not None:
+            h = _quotient(f, g, together, x, u)
+    return h
+
+
+def _together(e: Expr) -> Expr | None:
+    """A sum of fractions over one denominator, or ``None`` when ``e`` is no
+    such sum: ``\\frac{\\sqrt{x + 1}}{2\\sqrt{x - 1}} + \\frac{\\sqrt{x - 1}}{2\\sqrt{x + 1}}
+    = \\frac{x}{\\sqrt{x - 1}\\sqrt{x + 1}}`` (``(\\sqrt{w})^2 = w``)."""
+    terms = read_sum(e, TIDY)
+    if len(terms) < 2:
+        return None
+    below: dict[str, tuple[Expr, Fraction]] = {}
+    for t in terms:
+        for base, k in t.factors:
+            if isinstance(k, Fraction) and k < 0:
+                key = canonical_key(base)
+                if key not in below or k < below[key][1]:
+                    below[key] = (base, k)
+    if not below:
+        return None
+    den = tuple((base, -k) for base, k in below.values())
+    top = normalize(write_sum([Term(t.coef, (*t.factors, *den)) for t in terms]), EXPANDED)
+    return normalize(Frac(top, write_sum([Term(Fraction(1), den)])), QUOTIENT)
+
+
+def _quotient(f: Expr, g: Expr, dg: Expr, x: Sym, u: Sym) -> Expr | None:
     q = normalize(Frac(f, dg), QUOTIENT)
     h: Expr | None = _replace(q, normalize(g, QUOTIENT), u)
     if h is not None and depends(h, x):
@@ -173,7 +206,8 @@ def _direct(f: Expr, g: Expr, dg: Expr, x: Sym, u: Sym) -> Expr | None:
 
 def _even_powers(e: Expr, g: Expr, x: Sym, u: Sym) -> Expr | None:
     """For ``u = \\sqrt{Ax^2 + c}``, ``e`` with each ``x^{2k}`` written as
-    ``((u^2 - c)/A)^k``: ``x^2 = u^2 + 4`` for ``u = \\sqrt{x^2 - 4}``."""
+    ``((u^2 - c)/A)^k``: ``x^2 = u^2 + 4`` for ``u = \\sqrt{x^2 - 4}``; and
+    ``|x| = \\sqrt{x^2}`` the same way."""
     radicand: Expr | None = None
     if isinstance(g, Root) and rational(g.index) == 2:
         radicand = g.radicand
@@ -192,6 +226,8 @@ def _even_powers(e: Expr, g: Expr, x: Sym, u: Sym) -> Expr | None:
             if k is not None and k.denominator == 1 and k % 2 == 0:
                 half = int(k) // 2
                 return bracketed(value) if half == 1 else Pow(bracketed(value), Int(half))
+        if isinstance(n, Apply) and n.fn == "abs" and n.args == (x,):
+            return Root(value, Int(2))  # |x| = \sqrt{x^2}
         kids = n.children()
         if not kids:
             return n
@@ -203,9 +239,11 @@ def _even_powers(e: Expr, g: Expr, x: Sym, u: Sym) -> Expr | None:
 
 def _inverse(g: Expr, x: Sym, u: Sym) -> tuple[Expr, Expr] | None:
     """``x = φ(u)`` and ``φ'(u)`` for ``u = g(x)``, when ``g`` is linear, a
-    root of a linear expression or the logarithm of one."""
+    root of a linear expression, the logarithm of one or its reciprocal."""
     if isinstance(g, Apply) and g.fn == "ln" and len(g.args) == 1:
         return _log_inverse(g.args[0], x, u)
+    if isinstance(g, Frac) and g.num == Int(1):
+        return _reciprocal_inverse(g.den, x, u)
     inner, k = g, 1
     if isinstance(g, Root):
         index = rational(g.index)
@@ -236,6 +274,21 @@ def _log_inverse(inner: Expr, x: Sym, u: Sym) -> tuple[Expr, Expr] | None:
     shifted = eu if rational(b) == 0 else sub(eu, b)
     phi = tidy(shifted if rational(a) == 1 else Frac(shifted, a))
     dphi = tidy(eu if rational(a) == 1 else Frac(eu, a))
+    return phi, dphi
+
+
+def _reciprocal_inverse(inner: Expr, x: Sym, u: Sym) -> tuple[Expr, Expr] | None:
+    """``u = \\frac{1}{ax + b}``: ``x = \\frac{u^{-1} - b}{a}``,
+    ``dx = -\\frac{1}{au^2}\\,du``; one-to-one on each side of ``x = -b/a``."""
+    parts = linear_parts(inner, x)
+    if parts is None:
+        return None
+    a, b = parts
+    inv: Expr = Frac(Int(1), u)
+    shifted = inv if rational(b) == 0 else sub(inv, b)
+    phi = tidy(shifted if rational(a) == 1 else Frac(shifted, a))
+    square = Pow(u, Int(2))
+    dphi = tidy(Neg(Frac(Int(1), square if rational(a) == 1 else mul(a, square))))
     return phi, dphi
 
 
@@ -274,6 +327,29 @@ def _replace_root_powers(e: Expr, g: Root, u: Sym) -> Expr:
     return go(e)
 
 
+def _settle_roots(e: Expr) -> Expr:
+    """Like terms under a root combined, and ``\\sqrt{w^2} = |w|``, after
+    substituting back: ``\\sqrt{u^2 + 1}`` with ``u = \\sqrt{x^2 - 1}`` is
+    ``\\sqrt{x^2 - 1 + 1} = |x|``."""
+    kids = e.children()
+    if not kids:
+        return e
+    new = tuple(_settle_roots(k) for k in kids)
+    out = e if new == kids else e.rebuild(new)
+    if isinstance(out, Root) and isinstance(out.radicand, Add):
+        radicand = normalize(out.radicand, COMBINE)
+        if radicand != out.radicand:
+            out = Root(radicand, out.index)
+    if (
+        isinstance(out, Root)
+        and rational(out.index) == 2
+        and isinstance(out.radicand, Pow)
+        and rational(out.radicand.exp) == 2
+    ):
+        return Apply("abs", (out.radicand.base,))
+    return out
+
+
 def substitution(node: Integral, search: Search) -> Iterator[Derivation]:
     """``u = g(x)`` for each candidate ``g`` that works."""
     x, f = node.var, node.expr
@@ -291,8 +367,8 @@ def substitution(node: Integral, search: Search) -> Iterator[Derivation]:
                 continue
             h, phi, dphi = found
             inverse = (phi, dphi)
-        if not depends(h, u):
-            continue
+        if not depends(h, u) and (rational(h) is None or rational(h) == 0):
+            continue  # a constant h is fine: ∫ x^x(1 + ln x) dx = ∫ du
         inner_node = Integral(h, u)
         inner = search.integral(inner_node)
         if inner is None:
@@ -322,7 +398,7 @@ def _derivation(  # noqa: PLR0917 - the parts of one substitution
     into = rewrite_step(
         "int.substitution_rewrite", message, node, inner_node, params, cost=0.5, bindings=binding
     )
-    back_value = tidy(substitute(inner.result, {u: g}))
+    back_value = _settle_roots(tidy(substitute(inner.result, {u: g})))
     back = rewrite_step(
         "int.substitution_back",
         "int-sub-back",

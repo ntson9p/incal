@@ -130,6 +130,12 @@ SOLVED = [
     r"e^{2x}\cosh x",
     r"\cosh x\cos x",
     r"\sin x\cos 3x",
+    r"\cos x\cos 2x\cos 3x",
+    # substitution u = 1/x, u = x^x; exponentials of logarithms
+    r"\frac{e^{1/x}}{x^3}",
+    r"\frac{1}{x^2}\sin\frac{1}{x}",
+    r"x^{x}(1+\ln x)",
+    r"e^{2\ln x+x}",
 ]
 
 UNCASED = [
@@ -175,6 +181,12 @@ SYMPY_WEAK = [
     r"\frac{x}{\sqrt{1-x^4}}",
     r"\frac{\cos^3 x}{\sqrt{\sin x}}",
     r"\sinh(\ln x)",
+    # SymPy answers with cases; parts, then u = \sqrt{x^2 - 1} with |x| = \sqrt{u^2 + 1}
+    r"\operatorname{arcsec} x",
+    r"\operatorname{arccsc} x",
+    r"\cosh^{-1} x",
+    # SymPy answers with a Meijer G function; u = \sqrt{x - 1}\sqrt{x + 1}
+    r"\frac{x}{\sqrt{x-1}\sqrt{x+1}}",
 ]
 
 
