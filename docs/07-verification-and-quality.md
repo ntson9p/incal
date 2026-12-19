@@ -61,7 +61,18 @@ Verification status per step: `passed` (exact or symbolic), `numeric`
   points of the integrand's real domain give `nan` for the answer, fail.
 - **Piecewise answers and parameters** (`n = −1` cases): sample each branch.
 - **Numerical cancellation** and points on special sets: use enough precision
-  and several points.
+  and several points. **Sample points must be exact rationals** handed to
+  the evaluator. In the portfolio spike, 15-digit floats near poles of
+  `sec⁵x` made correct antiderivatives look wrong.
+- **Sample both signs and every component of the real domain.** SymPy's
+  `∫ dx/(x√(x²−1))` is correct for x > 1 and wrong for x < −1.
+- **Use real-valued variables for real problems.** For a complex symbol,
+  `d/dx |x|` is not defined and the check errors out.
+- **Engine refusals are not answers.** "Integral is divergent" and "pole in
+  path of integration" are outcomes the adapters must recognise
+  ([13 §3.2](13-wolfram-alpha-parity.md#32-adapter-contract)).
+- **Engines' own mixed output.** Giac can return `[exact, numeric]` pairs
+  whose exact part is wrong. Never take the first element blindly.
 
 ### 1.5 Policy
 

@@ -12,6 +12,14 @@ python -m venv .venv && .venv/bin/pip install "sympy==1.15.0rc3" lark "antlr4-py
 Results were produced on 2026-12-19 with SymPy 1.14.0 (latest stable) and
 SymPy 1.15.0rc3 (release candidate, 2026-11-17).
 
+Spike 3 also needs the engines (Ubuntu 24.04 packages) and the Rubi port:
+
+```bash
+sudo apt-get install maxima maxima-share fricas xcas pari-gp
+.venv/bin/pip install "rubi-integrate==0.0.3"
+.venv/bin/python portfolio/portfolio_spike.py > portfolio/portfolio_results.md
+```
+
 ## Spike 1: can SymPy's `manualintegrate` give textbook integration steps?
 
 Script: [`integral_steps_spike.py`](integral_steps_spike.py). Corpus: 81
@@ -83,3 +91,96 @@ Full tables: [1.14](latex_parse_results.md), [1.15rc3](latex_parse_results_sympy
    disambiguation pass) that outputs our own unevaluated AST and an explicit
    list of assumptions. Keep both SymPy backends (and CortexJS Compute Engine)
    as *differential-testing oracles* in CI.
+
+## Spike 3: multi-engine portfolio
+
+Can several open engines together give Wolfram|Alpha-level answers, and how
+often do they return wrong answers?
+
+Script: [`portfolio/portfolio_spike.py`](portfolio/portfolio_spike.py).
+
+**Setup**
+- **Problems:** 88, in five groups: 32 hard antiderivatives, 18 definite and
+  improper integrals (one divergent), 13 infinite sums, 5 finite symbolic
+  sums and 20 limits.
+- **Engines:** SymPy 1.15.0rc3, `rubi-integrate` 0.0.3 (antiderivatives
+  only), Maxima 5.46 with `maxima-share`, Giac 1.9 and FriCAS 1.3.10.
+- **Time limit:** 30 s per problem per engine.
+- **Checking:**
+  - Antiderivatives: differentiated, then compared at exact rational points of
+    both signs, at 50 digits.
+  - Sums with a variable upper limit: compared exactly for several *n*.
+  - Everything else: compared with a reference value.
+  - Every reference value first passed an independent mpmath check (quad,
+    quadosc, nsum, point probes).
+
+| Problems | SymPy | Rubi | Maxima | Giac | FriCAS | **Portfolio (union)** |
+|---|---|---|---|---|---|---|
+| Antiderivatives (32) | 30 | **32** | 31 | 31 | 32 | **32** |
+| Definite and improper integrals (18) | 12 | — | 16 | 11 | 8 | **17** |
+| Infinite sums (13) | 13 | — | 13 | 12 | 5 | **13** |
+| Finite symbolic sums (5) | 4 | — | 5 | 4 | 4 | **5** |
+| Limits (20) | 20 | — | 20 | 20 | 19 | **20** |
+| **Total (88)** | 79 | 32/32 | 85 | 78 | 68 | **87** |
+| Wrong answers returned | 2 | 0 | 0 | 0 | 1 | caught by verification |
+| Median time per solved problem | 0.03 s | 0.45 s | 0.23 s | 0.04 s | 0.09 s | |
+
+The Maxima, Giac and FriCAS times include starting the process for every
+problem. Full table: [`portfolio_results.md`](portfolio/portfolio_results.md).
+
+**Findings**
+
+1. **The portfolio beats every single engine.**
+   - The union solved 87 of 88. SymPy alone solved 79.
+   - SymPy alone failed on `∫√(tan x) dx` and on 6 of the 18 definite
+     integrals: one wrong answer, four with no answer, one timeout. Two of
+     them were `∫₀^∞ x³/(eˣ−1) dx = π⁴/15` (only Giac solved it) and
+     `∫₀¹ ln(1+x)/(1+x²) dx = (π/8) ln 2` (only Maxima).
+   - Nothing solved `∫₀^π x sin x/(1+cos²x) dx = π²/4`, which needs the
+     x → π − x symmetry trick. It is a case for our own rules.
+   - No engine is best everywhere. FriCAS is strong on antiderivatives but
+     has no infinite symbolic sums. Maxima is strongest on definite integrals
+     and sums. Giac is the fastest.
+2. **Engines return wrong answers, so verification is required.**
+
+   | Engine | Problem | Returned | Correct |
+   |---|---|---|---|
+   | SymPy | `∫ 1/(x√(x²−1)) dx` | a `Piecewise` that is a correct antiderivative only for x > 1 | an antiderivative also valid for x < −1 |
+   | SymPy | `∫₀¹ ln x/(1+x) dx` | −π²/12 + 2iπ ln 2 (spurious imaginary part) | −π²/12 |
+   | FriCAS | `∫₀^{2π} dx/(cos x + 2)` | π/√3 (a discontinuous antiderivative was used) | 2π/√3 |
+   | Giac | `∫₀¹ dx/√(x(1−x))` | `[π/16+π/16, 3.14158…]`: a wrong exact part next to a correct numeric part | π |
+
+   Giac's answer is counted as "not parsed", not as wrong. Every one of these
+   was caught.
+3. **Most "wrong answers" in the first run were bugs in our harness.** The
+   first run reported 10 wrong answers, and 7 of them came from the harness:
+   - floating-point sample points near poles lost digits to cancellation;
+   - engines' refusals (Maxima: "integral is divergent"; FriCAS: "pole in
+     path of integration") were read as answers;
+   - the derivative of `|x|` was taken with a complex variable.
+
+   Other harness problems made engines look weaker than they are:
+   - Maxima's `simplify_sum` was missing (it is in `maxima-share`);
+   - FriCAS has no infinite symbolic sums (fixed with a partial sum plus a
+     limit);
+   - Maxima prints factorials postfix (`n!`).
+
+   These are now requirements for the adapters and the verifier
+   ([13 §3.2, §3.5](../../docs/13-wolfram-alpha-parity.md)): exact rational
+   sample points, high precision, engine-specific readers and normalization.
+4. **Rubi outside Mathematica already works on hard textbook integrals.**
+   `rubi-integrate` (pre-alpha) solved all 32 antiderivatives, with no wrong
+   answers. It is slower (median 0.45 s) and only covers integration. This
+   supports the Rubi route for integration with steps, still to be decided by
+   the Phase 2 spike on a large stratified sample.
+5. **Use PARI/GP for number theory.**
+
+   | Number | SymPy `factorint` | PARI/GP `factor` |
+   |---|---|---|
+   | 2¹²⁸+1 | 3.32 s | 0.03 s |
+   | 50-digit semiprime | 31.59 s | 0.47 s |
+
+**Caveat.** This is a small, hand-picked set, chosen to probe known
+strengths and weaknesses. It is evidence for the design, not a benchmark of
+record. Phase 2 measures the portfolio on thousands of problems
+([13 §6](../../docs/13-wolfram-alpha-parity.md#6-measuring-parity-within-licence-terms)).
