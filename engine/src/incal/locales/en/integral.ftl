@@ -361,6 +361,9 @@ int-improper-parts-diverge = A part diverges to { $value } and no part diverges 
 int-improper-no-value = One part diverges to { $plus } and another to { $minus }. So the integral diverges, and it has no value: a sum of { $plus } and { $minus } is not defined.
     .title = The integral diverges
 
+int-improper-part-no-value = One part of the integral diverges and has no value, so the whole integral has none.
+    .title = The integral diverges
+
 ## Finishing
 
 int-constant-of-integration = Every antiderivative differs from this one by a constant, so we add an arbitrary constant { $c }.

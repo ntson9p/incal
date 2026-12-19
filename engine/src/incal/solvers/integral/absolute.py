@@ -169,6 +169,11 @@ def _split(
         current = current.replace_at((i,), d.result)
         cost += d.cost
     done = Derivation(goal, current, tuple(steps), cost)
+    from incal.solvers.integral.improper import divergent_sum  # noqa: PLC0415 - cycle
+
+    diverging = divergent_sum(current, [d.result for d in parts])
+    if diverging is not None:
+        return done.then(diverging)  # an improper part diverges
     total = best(evaluate, current, ctx)
     if total is None or not total.steps:
         return done

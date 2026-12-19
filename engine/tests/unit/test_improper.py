@@ -162,6 +162,22 @@ def test_divergent_with_no_value() -> None:
     assert "failed" not in _statuses(doc["steps"])  # type: ignore[arg-type]
 
 
+def test_divergent_parts_of_an_absolute_value_split() -> None:
+    """``\\int_{-1}^{2}\\frac{x}{|x|^3}dx``: splitting at the zero of ``|x|``
+    leaves parts that diverge to ``-∞`` and ``∞``, so we never add them as
+    numbers; the oracle finds no value either."""
+    problem = r"\int_{-1}^{2}\frac{x}{|x|^{3}}\,dx"
+    with pytest.raises(oracle.OracleError):
+        _value(problem)
+    doc = solve(problem)
+    assert doc["answer"]["latex"] == r"\text{diverges}"
+    assert doc["steps"][0]["rule_id"] == "int.abs_split"
+    last = doc["steps"][-1]
+    assert last["rule_id"] == "int.improper_no_value"
+    assert last["verification"]["status"] == "passed"
+    assert "failed" not in _statuses(doc["steps"])  # type: ignore[arg-type]
+
+
 def test_continuity_certificate_finds_exact_zeros() -> None:
     """Zeros the sampling grid misses: an odd root inside the interval and
     ``\\cos x`` at a bound."""

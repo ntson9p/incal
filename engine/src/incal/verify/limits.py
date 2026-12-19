@@ -258,9 +258,12 @@ def _additivity(i: Integral, total: Add) -> Verification | None:
 
 # -- no value ----------------------------------------------------------------------------------
 def _no_value(e: Expr) -> Verification | None:
-    """``e`` is a sum of numbers among which are both ``∞`` and ``-∞``."""
+    """``e`` is a sum of numbers among which are both ``∞`` and ``-∞``, or
+    one without a value."""
     if not isinstance(e, Add):
         return None
+    if any(isinstance(t, Const) and t.kind is ConstKind.UNDEFINED for t in e.terms):
+        return Verification(VStatus.PASSED, "a sum with a term that has no value has none")
     signs: set[int] = set()
     with mpmath.workdps(DIGITS):
         for term in e.terms:

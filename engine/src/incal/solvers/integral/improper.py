@@ -512,10 +512,9 @@ def _combine(
         current = current.replace_at((i,), d.result)
     cost = sum(s.cost for s in steps)
     done = Derivation(goal, current, tuple(steps), cost)
-    values = [d.result for d in solved]
-    signs = {infinity_sign(v) for v in values} - {0}
-    if signs:
-        return done.then(_divergent_sum(current, signs))
+    diverging = divergent_sum(current, [d.result for d in solved])
+    if diverging is not None:
+        return done.then(diverging)
     total = best(evaluate, current, ctx)
     if total is None or not total.steps:
         return done
@@ -536,9 +535,24 @@ def _combine(
     return done.then(Derivation(total.start, total.result, (adding,), total.cost))
 
 
-def _divergent_sum(total: Expr, signs: set[int]) -> Derivation:
-    """At least one part diverges, so the integral diverges: to ``±∞`` when
-    no part diverges the other way, else it has no value."""
+def divergent_sum(total: Expr, values: list[Expr]) -> Derivation | None:
+    """``total``, the sum of the values of the parts of an integral, when
+    at least one part diverges: then the integral diverges, to ``±∞`` when
+    no part diverges the other way, else it has no value. ``None`` when
+    every part converges."""
+    if any(isinstance(v, Const) and v.kind is ConstKind.UNDEFINED for v in values):
+        step = rewrite_step(
+            "int.improper_no_value",
+            "int-improper-part-no-value",
+            total,
+            DIVERGES,
+            {},
+            cost=0.2,
+        )
+        return Derivation(total, DIVERGES, (step,), step.cost)
+    signs = {infinity_sign(v) for v in values} - {0}
+    if not signs:
+        return None
     if len(signs) == 1:
         (sign,) = signs
         value: Expr = INF if sign > 0 else NEG_INF
@@ -572,4 +586,4 @@ def is_divergent(e: Expr) -> bool:
     return bool(infinity_sign(e)) or (isinstance(e, Const) and e.kind is ConstKind.UNDEFINED)
 
 
-__all__ = ["DIVERGES", "is_divergent", "solve_improper"]
+__all__ = ["DIVERGES", "divergent_sum", "is_divergent", "solve_improper"]
