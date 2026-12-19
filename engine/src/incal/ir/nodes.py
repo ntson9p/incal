@@ -548,6 +548,70 @@ class Ne(Expr):
         return Ne(lhs, rhs, self.meta)
 
 
+@dataclass(frozen=True, slots=True)
+class Lt(Expr):
+    """A condition ``lhs < rhs``."""
+
+    lhs: Expr
+    rhs: Expr
+    meta: Meta | None = field(default=_NO_META, compare=False, hash=False, repr=False)
+
+    def children(self) -> tuple[Expr, ...]:
+        return (self.lhs, self.rhs)
+
+    def rebuild(self, children: tuple[Expr, ...]) -> Expr:
+        lhs, rhs = children
+        return Lt(lhs, rhs, self.meta)
+
+
+@dataclass(frozen=True, slots=True)
+class Le(Expr):
+    """A condition ``lhs ≤ rhs``."""
+
+    lhs: Expr
+    rhs: Expr
+    meta: Meta | None = field(default=_NO_META, compare=False, hash=False, repr=False)
+
+    def children(self) -> tuple[Expr, ...]:
+        return (self.lhs, self.rhs)
+
+    def rebuild(self, children: tuple[Expr, ...]) -> Expr:
+        lhs, rhs = children
+        return Le(lhs, rhs, self.meta)
+
+
+@dataclass(frozen=True, slots=True)
+class Gt(Expr):
+    """A condition ``lhs > rhs`` (e.g. ``x > 0`` for ``\\ln x``)."""
+
+    lhs: Expr
+    rhs: Expr
+    meta: Meta | None = field(default=_NO_META, compare=False, hash=False, repr=False)
+
+    def children(self) -> tuple[Expr, ...]:
+        return (self.lhs, self.rhs)
+
+    def rebuild(self, children: tuple[Expr, ...]) -> Expr:
+        lhs, rhs = children
+        return Gt(lhs, rhs, self.meta)
+
+
+@dataclass(frozen=True, slots=True)
+class Ge(Expr):
+    """A condition ``lhs ≥ rhs``."""
+
+    lhs: Expr
+    rhs: Expr
+    meta: Meta | None = field(default=_NO_META, compare=False, hash=False, repr=False)
+
+    def children(self) -> tuple[Expr, ...]:
+        return (self.lhs, self.rhs)
+
+    def rebuild(self, children: tuple[Expr, ...]) -> Expr:
+        lhs, rhs = children
+        return Ge(lhs, rhs, self.meta)
+
+
 # ---------------------------------------------------------------------------
 # Pattern wildcards (only ever appear in rule patterns)
 # ---------------------------------------------------------------------------

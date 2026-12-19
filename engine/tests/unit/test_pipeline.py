@@ -7,8 +7,11 @@ import json
 import pytest
 
 from incal import engine_version
+from incal.algebra.simplify import simplify
+from incal.core.strategy import attempt, first, first_rule, repeat, seq, somewhere
 from incal.pipeline import problem_hash, solve
 from incal.present.schema import SCHEMA_ID, StepDoc
+from incal.solvers.derivative import rules, solver
 
 
 def _all_steps(steps: list[StepDoc]) -> list[StepDoc]:
@@ -55,13 +58,33 @@ def test_highlights_mark_the_changed_part() -> None:
 
 
 def test_alt_form_from_oracle() -> None:
-    doc = solve(r"\frac{d}{dx}\left(x^{-3}\right)")
+    doc = solve(r"\frac{d}{dx}\left(e^{x}\sin x\right)")
     assert doc["status"] == "full_steps"
     assert doc["answer"] is not None
-    assert doc["answer"]["latex"] == "-3x^{-4}"
-    assert [a["latex"] for a in doc["answer"]["alt_forms"]] == [r"-\frac{3}{x^{4}}"]
+    assert doc["answer"]["latex"] == r"e^{x}(\sin x + \cos x)"
+    assert [a["latex"] for a in doc["answer"]["alt_forms"]] == [r"e^{x}\sin x + e^{x}\cos x"]
 
 
+def test_negative_powers_are_written_as_fractions() -> None:
+    doc = solve(r"\frac{d}{dx}\left(x^{-3}\right)")
+    assert doc["answer"] is not None
+    assert doc["answer"]["latex"] == r"-\frac{3}{x^{4}}"
+    assert doc["answer"]["alt_forms"] == []
+
+
+@pytest.fixture
+def no_sine_rule(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The derivative solver without the rule for sin x, to exercise the
+    statuses for problems the rules cannot finish."""
+    local = tuple(r for r in rules.LOCAL_RULES if r.id != "diff.sin")
+    restricted = seq(
+        repeat(somewhere(first(first_rule(*local), first_rule(*rules.GOAL_RULES)))),
+        attempt(simplify),
+    )
+    monkeypatch.setattr(solver, "differentiate", restricted)
+
+
+@pytest.mark.usefixtures("no_sine_rule")
 def test_partial_steps_close_the_gap() -> None:
     doc = solve(r"\frac{d}{dx}\left(3\sin x\right)")
     assert doc["status"] == "partial_steps"
@@ -71,8 +94,21 @@ def test_partial_steps_close_the_gap() -> None:
     assert doc["answer"] is not None and doc["answer"]["latex"] == r"3\cos x"
 
 
+@pytest.mark.usefixtures("no_sine_rule")
+def test_a_gap_inside_a_part_keeps_the_other_steps() -> None:
+    doc = solve(r"\frac{d}{dx}\left(x^2+\sin x\right)")
+    assert doc["status"] == "partial_steps"
+    steps = _all_steps(doc["steps"])
+    assert steps[0]["rule_id"] == "diff.sum"
+    assert "diff.power" in [s["rule_id"] for s in steps]
+    gaps = [s for s in steps if s["kind"] == "gap"]
+    assert len(gaps) == 1 and gaps[0]["verification"]["status"] != "failed"
+    assert doc["answer"] is not None and doc["answer"]["latex"] == r"2x + \cos x"
+
+
+@pytest.mark.usefixtures("no_sine_rule")
 def test_answer_only_when_no_rule_applies() -> None:
-    doc = solve(r"\frac{d}{dx}\left(x^2\sin x\right)")
+    doc = solve(r"\frac{d}{dx}\sin x")
     assert doc["status"] == "answer_only"
     assert doc["steps"] == []
     assert doc["answer"] is not None
@@ -83,8 +119,12 @@ def test_without_oracle_steps_still_verify() -> None:
     doc = solve(r"\frac{d}{dx}\left(x^3-4x^2\right)", use_oracle=False)
     assert doc["status"] == "full_steps"
     assert doc["answer"] is not None and doc["answer"]["latex"] == "3x^{2} - 8x"
-    doc2 = solve(r"\frac{d}{dx}\left(3\sin x\right)", use_oracle=False)
-    assert doc2["status"] == "unsolved"
+
+
+@pytest.mark.usefixtures("no_sine_rule")
+def test_without_oracle_an_unfinished_problem_is_unsolved() -> None:
+    doc = solve(r"\frac{d}{dx}\left(3\sin x\right)", use_oracle=False)
+    assert doc["status"] == "unsolved"
 
 
 def test_task_differentiate_wraps_the_expression() -> None:

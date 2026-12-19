@@ -42,7 +42,7 @@ CASES: list[tuple[Expr, str, str]] = [
     (Neg(power(x, 2)), "-x^{2}", "-x^2"),
     (add(x, Int(-3)), "x - 3", "x - 3"),
     (Pow(sin(x), Int(2)), "(\\sin x)^{2}", "sin(x)^2"),
-    (Neg(Frac(Int(1), Int(2))), "-\\frac{1}{2}", "-(1/2)"),
+    (Neg(Frac(Int(1), Int(2))), "-\\frac{1}{2}", "-1/2"),
 ]
 
 

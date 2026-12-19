@@ -102,12 +102,19 @@ def test_alt_and_best_pick_cheapest() -> None:
 
 
 def test_when_and_label() -> None:
-    s = when(lambda e, _c: e.contains(Int(0)), label("cleanup", rule(ZERO_PLUS), Level.MINOR))
-    (d,) = list(s.run(add(Int(0), x), CTX))
+    both = seq(rule(ZERO_PLUS), somewhere(rule(ONE_TIMES)))
+    s = when(lambda e, _c: e.contains(Int(0)), label("cleanup", both, Level.MINOR))
+    (d,) = list(s.run(add(Int(0), mul(Int(1), x)), CTX))
     (group,) = d.steps
     assert group.kind == StepKind.GROUP and group.rule_id == "group.cleanup"
-    assert group.children[0].rule_id == "t.zero_plus"
+    assert [c.rule_id for c in group.children] == ["t.zero_plus", "t.one_times"]
     assert list(s.run(x, CTX)) == []
+
+
+def test_a_label_around_one_step_is_that_step() -> None:
+    (d,) = list(label("cleanup", rule(ZERO_PLUS)).run(add(Int(0), x), CTX))
+    (step,) = d.steps
+    assert step.rule_id == "t.zero_plus"
 
 
 def _double_plans(b: dict[str, Expr | tuple[Expr, ...]], _c: Context):  # type: ignore[no-untyped-def]

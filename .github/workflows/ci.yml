@@ -60,3 +60,35 @@ jobs:
           name: corpus-report
           path: engine/corpus-report.html
           if-no-files-found: ignore
+
+  # HTTP service (service/, ADR-0014): lint, types and tests against the
+  # engine from the same checkout.
+  service:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: service
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          # The service code supports 3.12, but `incal` (engine/) requires 3.13.
+          python-version: "3.13"
+
+      - name: Install (engine, then service with dev extras)
+        run: |
+          python -m pip install -e ../engine
+          python -m pip install -e '.[dev]'
+
+      - name: Lint (ruff)
+        run: |
+          ruff check src tests
+          ruff format --check src tests
+
+      - name: Types (mypy --strict)
+        run: mypy
+
+      - name: Tests
+        run: pytest

@@ -11,19 +11,14 @@
   },
   "assumptions": [],
   "answer": {
-    "latex": "-x^{-2}",
-    "text": "-x^(-2)",
-    "alt_forms": [
-      {
-        "latex": "-\\frac{1}{x^{2}}",
-        "text": "-(1/x^2)"
-      }
-    ]
+    "latex": "-\\frac{1}{x^{2}}",
+    "text": "-1/x^2",
+    "alt_forms": []
   },
   "conditions": [],
   "verification": {
     "status": "passed",
-    "method": "steps; SymPy agrees (exact rational evaluation at 6 points)"
+    "method": "steps; SymPy agrees (identical)"
   },
   "steps": [
     {
@@ -32,8 +27,10 @@
       "kind": "rewrite",
       "level": "minor",
       "title": "Write the fraction as a power",
+      "title_text": "Write the fraction as a power",
       "title_key": "diff-reciprocal-as-power.title",
-      "explanation": "We write the fraction as a power with a negative exponent, \\(\\frac{1}{x^{n}} = x^{-n}\\), so that the power rule applies.",
+      "explanation": "We write the fraction as a power with a negative exponent, \\(\\frac{1}{x} = x^{-1}\\), so that the power and chain rules apply.",
+      "explanation_text": "We write the fraction as a power with a negative exponent, 1/x = x^(-1), so that the power and chain rules apply.",
       "explanation_key": "diff-reciprocal-as-power",
       "method_note": null,
       "before": "\\frac{d}{dx}\\left(\\frac{1}{x}\\right)",
@@ -54,14 +51,16 @@
       "kind": "rewrite",
       "level": "major",
       "title": "Apply the power rule",
+      "title_text": "Apply the power rule",
       "title_key": "diff-power.title",
       "explanation": "We use the power rule \\(\\frac{d}{dx}(x^{n}) = nx^{n - 1}\\) with \\(n = -1\\).",
+      "explanation_text": "We use the power rule d/dx(x^n) = n*x^(n - 1) with n = -1.",
       "explanation_key": "diff-power",
       "method_note": null,
       "before": "\\frac{d}{dx}(x^{-1})",
       "after": "-1x^{-1 - 1}",
       "before_text": "d/dx(x^(-1))",
-      "after_text": "-(1*x^(-1 - 1))",
+      "after_text": "-1*x^(-1 - 1)",
       "bindings": {},
       "conditions": [],
       "verification": {
@@ -72,70 +71,27 @@
     },
     {
       "id": "s3",
-      "rule_id": "group.simplify",
-      "kind": "group",
-      "level": "major",
-      "title": "Simplify",
-      "title_key": "simplify.title",
-      "explanation": "We tidy up the result.",
-      "explanation_key": "simplify",
+      "rule_id": "alg.simplify_terms",
+      "kind": "rewrite",
+      "level": "minor",
+      "title": "Simplify each term",
+      "title_text": "Simplify each term",
+      "title_key": "alg-simplify-terms.title",
+      "explanation": "In each term we multiply the numbers and combine powers of the same base, \\(x^{a}x^{b} = x^{a + b}\\); negative powers become fractions.",
+      "explanation_text": "In each term we multiply the numbers and combine powers of the same base, x^a*x^b = x^(a + b); negative powers become fractions.",
+      "explanation_key": "alg-simplify-terms",
       "method_note": null,
-      "before": "-1x^{-1 - 1}",
-      "after": "-x^{-2}",
-      "before_text": "-(1*x^(-1 - 1))",
-      "after_text": "-x^(-2)",
+      "before": "-\\htmlClass{hl-1}{1x^{-1 - 1}}",
+      "after": "-\\htmlClass{hl-1}{\\frac{1}{x^{2}}}",
+      "before_text": "-1*x^(-1 - 1)",
+      "after_text": "-1/x^2",
       "bindings": {},
       "conditions": [],
       "verification": {
         "status": "passed",
         "method": "exact rational evaluation at 6 points"
       },
-      "children": [
-        {
-          "id": "s3.1",
-          "rule_id": "alg.mul_one",
-          "kind": "rewrite",
-          "level": "trivial",
-          "title": "Multiply by one",
-          "title_key": "alg-mul-one.title",
-          "explanation": "Multiplying by 1 changes nothing.",
-          "explanation_key": "alg-mul-one",
-          "method_note": null,
-          "before": "-\\htmlClass{hl-1}{1x^{-1 - 1}}",
-          "after": "-\\htmlClass{hl-1}{x^{-1 - 1}}",
-          "before_text": "-(1*x^(-1 - 1))",
-          "after_text": "-x^(-1 - 1)",
-          "bindings": {},
-          "conditions": [],
-          "verification": {
-            "status": "passed",
-            "method": "exact rational evaluation at 6 points"
-          },
-          "children": []
-        },
-        {
-          "id": "s3.2",
-          "rule_id": "alg.fold_numeric",
-          "kind": "rewrite",
-          "level": "trivial",
-          "title": "Calculate",
-          "title_key": "alg-fold-numeric.title",
-          "explanation": "We work out \\(-1 - 1\\).",
-          "explanation_key": "alg-fold-numeric",
-          "method_note": null,
-          "before": "-x^{\\htmlClass{hl-1}{-1 - 1}}",
-          "after": "-x^{\\htmlClass{hl-1}{-2}}",
-          "before_text": "-x^(-1 - 1)",
-          "after_text": "-x^(-2)",
-          "bindings": {},
-          "conditions": [],
-          "verification": {
-            "status": "passed",
-            "method": "exact rational evaluation at 6 points"
-          },
-          "children": []
-        }
-      ]
+      "children": []
     }
   ]
 }

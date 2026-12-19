@@ -22,6 +22,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from incal import engine_version
+from incal.algebra.simplify import simplified, tidy
 from incal.core.rules import Context
 from incal.core.steps import Derivation, Level, Msg, Step, StepKind, Verification, VStatus
 from incal.ir.nodes import Derivative, Expr
@@ -113,7 +114,12 @@ def _solve_problem(
     source: str, problem: Problem, bundle: Bundle, clock: _Clock, use_oracle: bool
 ) -> SolutionDoc:
     goal = problem.goal
-    ctx = Context(variable=problem.variable, locale=bundle.locale)
+    ctx = Context(
+        variable=problem.variable,
+        locale=bundle.locale,
+        notation=problem.notation,
+        fallback=_oracle_gap if use_oracle else None,
+    )
     derivation = solve_derivative_partial(goal, ctx)
     clock.lap("steps")
 
@@ -163,34 +169,42 @@ def _decide(
 ) -> _Outcome:
     step_status = worst_status(d.steps) if d.steps else None
     steps_ok = step_status is not None and step_status != VStatus.FAILED
+    # A part closed by the oracle (a gap step inside a sub-problem) makes the
+    # solution partial, however complete the rest is.
+    gaps = any(s.kind == StepKind.GAP for top in d.steps for s in top.walk())
+    status: SolutionStatus = "partial_steps" if gaps else "full_steps"
+    gap_note = f"; gap closed by {ORACLE_NAME}" if gaps else ""
 
     if steps_ok and not has_derivative(d.result):
         if oracle_answer is None:
             whole = equivalent(goal, d.result, symbolic)
             if whole.status != VStatus.FAILED:
                 return _Outcome(
-                    "full_steps",
+                    status,
                     d.steps,
                     d.result,
                     None,
-                    _vdoc(_weakest(step_status, whole.status), f"steps; {whole.method}"),
+                    _vdoc(_weakest(step_status, whole.status), f"steps; {whole.method}{gap_note}"),
                 )
         else:
             agree = equivalent(d.result, oracle_answer, symbolic)
             if agree.status != VStatus.FAILED:
-                alt = oracle_answer if to_latex(oracle_answer) != to_latex(d.result) else None
+                shown = tidy(oracle_answer)
+                alt = shown if to_latex(shown) != to_latex(d.result) else None
                 return _Outcome(
-                    "full_steps",
+                    status,
                     d.steps,
                     d.result,
                     alt,
                     _vdoc(
                         _weakest(step_status, agree.status),
-                        f"steps; {ORACLE_NAME} agrees ({agree.method})",
+                        f"steps; {ORACLE_NAME} agrees ({agree.method}){gap_note}",
                     ),
                 )
         # Steps and oracle disagree: show no steps (docs/07 §1).
 
+    if oracle_answer is not None:
+        oracle_answer = simplified(oracle_answer)  # shown on its own: tidy it fully
     if steps_ok and oracle_answer is not None and has_derivative(d.result):
         gap = verify_step(_gap_step(d.result, oracle_answer), symbolic)
         if gap.verification is not None and gap.verification.status != VStatus.FAILED:
@@ -214,6 +228,24 @@ def _decide(
                 _vdoc(check.status, f"{ORACLE_NAME} answer; {check.method}"),
             )
     return _Outcome("unsolved", (), None, None, _vdoc(VStatus.UNKNOWN, "no verified answer"))
+
+
+GAP_COST = 10.0
+"""A gap costs more than any rule, so the search prefers real steps."""
+
+
+def _oracle_gap(expr: Expr, _ctx: Context) -> Derivation | None:
+    """Close what the rules leave with the oracle, as one named gap step."""
+    from incal import oracle  # noqa: PLC0415 - SymPy loads lazily
+
+    try:
+        answer = oracle.evaluate_task(expr)
+    except (oracle.OracleError, TypeError, ValueError, NotImplementedError):
+        return None
+    if has_derivative(answer):
+        return None
+    answer = simplified(answer)
+    return Derivation(expr, answer, (_gap_step(expr, answer),), GAP_COST)
 
 
 def _gap_step(before: Expr, after: Expr) -> Step:

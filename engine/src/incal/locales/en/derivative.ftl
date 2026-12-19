@@ -9,10 +9,10 @@ diff-identity = The derivative of { $x } with respect to itself is 1.
 diff-power = We use the power rule { $formula } with \(n = { $n }\).
     .title = Apply the power rule
 
-diff-root-as-power = We write the root as a power, { $formula }, so that the power rule applies.
+diff-root-as-power = We write the root as a power, { $formula }, so that the power and chain rules apply.
     .title = Write the root as a power
 
-diff-reciprocal-as-power = We write the fraction as a power with a negative exponent, { $formula }, so that the power rule applies.
+diff-reciprocal-as-power = We write the fraction as a power with a negative exponent, { $formula }, so that the power and chain rules apply.
     .title = Write the fraction as a power
 
 diff-negation = A minus sign can be taken out of the derivative: { $formula }.
@@ -29,3 +29,103 @@ diff-sum = The derivative of a sum or difference is the sum or difference of the
 
 diff-higher-order = A derivative of order { $order } is the derivative of the derivative of order one less: { $formula }.
     .title = Differentiate one order at a time
+
+## Product, quotient and chain rules
+
+diff-product = We use the product rule: { $formula }.
+    .title = Apply the product rule
+
+diff-quotient = We use the quotient rule: { $formula }.
+    .title = Apply the quotient rule
+
+diff-chain = The function has an inner part, so we use the chain rule with { $name } = { $u }: { $formula }.
+    .title = Apply the chain rule
+
+diff-log-diff = Both the base and the exponent depend on { $x }, so we use logarithmic differentiation: with y equal to the power, ln y is a product, and differentiating gives { $formula }.
+    .title = Use logarithmic differentiation
+
+diff-log-change-base = The base of the logarithm depends on { $x }, so we change to natural logarithms: { $formula }.
+    .title = Change the base of the logarithm
+
+## Table of derivatives
+
+diff-sin = We use the derivative of the sine: { $formula }.
+    .title = Derivative of the sine
+
+diff-cos = We use the derivative of the cosine: { $formula }.
+    .title = Derivative of the cosine
+
+diff-tan = We use the derivative of the tangent: { $formula }.
+    .title = Derivative of the tangent
+
+diff-cot = We use the derivative of the cotangent: { $formula }.
+    .title = Derivative of the cotangent
+
+diff-sec = We use the derivative of the secant: { $formula }.
+    .title = Derivative of the secant
+
+diff-csc = We use the derivative of the cosecant: { $formula }.
+    .title = Derivative of the cosecant
+
+diff-arcsin = We use the derivative of the inverse sine: { $formula }.
+    .title = Derivative of the inverse sine
+
+diff-arccos = We use the derivative of the inverse cosine: { $formula }.
+    .title = Derivative of the inverse cosine
+
+diff-arctan = We use the derivative of the inverse tangent: { $formula }.
+    .title = Derivative of the inverse tangent
+
+diff-arccot = We use the derivative of the inverse cotangent: { $formula }.
+    .title = Derivative of the inverse cotangent
+
+diff-arcsec = We use the derivative of the inverse secant: { $formula }.
+    .title = Derivative of the inverse secant
+
+diff-arccsc = We use the derivative of the inverse cosecant: { $formula }.
+    .title = Derivative of the inverse cosecant
+
+diff-sinh = We use the derivative of the hyperbolic sine: { $formula }.
+    .title = Derivative of the hyperbolic sine
+
+diff-cosh = We use the derivative of the hyperbolic cosine: { $formula }.
+    .title = Derivative of the hyperbolic cosine
+
+diff-tanh = We use the derivative of the hyperbolic tangent: { $formula }.
+    .title = Derivative of the hyperbolic tangent
+
+diff-coth = We use the derivative of the hyperbolic cotangent: { $formula }.
+    .title = Derivative of the hyperbolic cotangent
+
+diff-sech = We use the derivative of the hyperbolic secant: { $formula }.
+    .title = Derivative of the hyperbolic secant
+
+diff-csch = We use the derivative of the hyperbolic cosecant: { $formula }.
+    .title = Derivative of the hyperbolic cosecant
+
+diff-arsinh = We use the derivative of the inverse hyperbolic sine: { $formula }.
+    .title = Derivative of the inverse hyperbolic sine
+
+diff-arcosh = We use the derivative of the inverse hyperbolic cosine: { $formula }.
+    .title = Derivative of the inverse hyperbolic cosine
+
+diff-artanh = We use the derivative of the inverse hyperbolic tangent: { $formula }.
+    .title = Derivative of the inverse hyperbolic tangent
+
+diff-exp = The exponential function is its own derivative: { $formula }.
+    .title = Derivative of the exponential
+
+diff-exp-base = For a constant base, the derivative of the exponential is the same exponential times the natural logarithm of the base: { $formula }.
+    .title = Derivative of an exponential
+
+diff-ln = We use the derivative of the natural logarithm: { $formula }.
+    .title = Derivative of the natural logarithm
+
+diff-log = For a constant base, the derivative of a logarithm is one over the variable times the natural logarithm of the base: { $formula }.
+    .title = Derivative of a logarithm
+
+diff-abs = The derivative of the absolute value is the variable divided by its absolute value, where the variable is not 0: { $formula }.
+    .title = Derivative of the absolute value
+
+diff-odd-root = We use the derivative of an odd root, which is real for negative values too: { $formula }.
+    .title = Derivative of a root

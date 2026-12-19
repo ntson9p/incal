@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 
-from incal.core.rules import Context, GoalRule, RewriteRule
+from incal.core.rules import Context, GoalRule, RewriteRule, TransformRule
 from incal.core.steps import Derivation, Level, Msg, Step, StepKind
 from incal.ir.nodes import Expr
 
@@ -27,10 +27,10 @@ class Strategy:
 class Apply(Strategy):
     """Apply one rule at the root of the expression."""
 
-    rule: RewriteRule | GoalRule
+    rule: RewriteRule | GoalRule | TransformRule
 
     def run(self, expr: Expr, ctx: Context) -> Iterator[Derivation]:
-        if isinstance(self.rule, RewriteRule):
+        if isinstance(self.rule, (RewriteRule, TransformRule)):
             step = self.rule.apply(expr, ctx)
             if step is not None:
                 yield Derivation(expr, step.after, (step,), step.cost)
@@ -158,8 +158,8 @@ class Label(Strategy):
 
     def run(self, expr: Expr, ctx: Context) -> Iterator[Derivation]:
         for d in self.part.run(expr, ctx):
-            if not d.steps:
-                yield d
+            if len(d.steps) <= 1:
+                yield d  # a group of one step is just that step
                 continue
             group = Step(
                 rule_id=f"group.{self.message}",
@@ -176,7 +176,7 @@ class Label(Strategy):
 
 
 # -- short constructors, as used in docs/05 ---------------------------------
-def rule(r: RewriteRule | GoalRule) -> Strategy:
+def rule(r: RewriteRule | GoalRule | TransformRule) -> Strategy:
     """Apply ``r`` at the root."""
     return Apply(r)
 
@@ -196,7 +196,7 @@ def alt(*parts: Strategy) -> Strategy:
     return Alt(parts)
 
 
-def first_rule(*rules: RewriteRule | GoalRule) -> Strategy:
+def first_rule(*rules: RewriteRule | GoalRule | TransformRule) -> Strategy:
     """The first rule that applies, at the root."""
     return First(tuple(Apply(r) for r in rules))
 

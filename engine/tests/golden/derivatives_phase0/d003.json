@@ -27,8 +27,10 @@
       "kind": "rewrite",
       "level": "major",
       "title": "Apply the power rule",
+      "title_text": "Apply the power rule",
       "title_key": "diff-power.title",
       "explanation": "We use the power rule \\(\\frac{d}{dx}(x^{n}) = nx^{n - 1}\\) with \\(n = 5\\).",
+      "explanation_text": "We use the power rule d/dx(x^n) = n*x^(n - 1) with n = 5.",
       "explanation_key": "diff-power",
       "method_note": null,
       "before": "\\frac{d}{dx}(x^{5})",
@@ -45,16 +47,18 @@
     },
     {
       "id": "s2",
-      "rule_id": "group.simplify",
-      "kind": "group",
-      "level": "major",
-      "title": "Simplify",
-      "title_key": "simplify.title",
-      "explanation": "We tidy up the result.",
-      "explanation_key": "simplify",
+      "rule_id": "alg.simplify_terms",
+      "kind": "rewrite",
+      "level": "minor",
+      "title": "Simplify each term",
+      "title_text": "Simplify each term",
+      "title_key": "alg-simplify-terms.title",
+      "explanation": "In each term we multiply the numbers and combine powers of the same base, \\(x^{a}x^{b} = x^{a + b}\\); negative powers become fractions.",
+      "explanation_text": "In each term we multiply the numbers and combine powers of the same base, x^a*x^b = x^(a + b); negative powers become fractions.",
+      "explanation_key": "alg-simplify-terms",
       "method_note": null,
-      "before": "5x^{5 - 1}",
-      "after": "5x^{4}",
+      "before": "5x^{\\htmlClass{hl-1}{5 - 1}}",
+      "after": "5x^{\\htmlClass{hl-1}{4}}",
       "before_text": "5*x^(5 - 1)",
       "after_text": "5*x^4",
       "bindings": {},
@@ -63,30 +67,7 @@
         "status": "passed",
         "method": "exact rational evaluation at 6 points"
       },
-      "children": [
-        {
-          "id": "s2.1",
-          "rule_id": "alg.fold_numeric",
-          "kind": "rewrite",
-          "level": "trivial",
-          "title": "Calculate",
-          "title_key": "alg-fold-numeric.title",
-          "explanation": "We work out \\(5 - 1\\).",
-          "explanation_key": "alg-fold-numeric",
-          "method_note": null,
-          "before": "5x^{\\htmlClass{hl-1}{5 - 1}}",
-          "after": "5x^{\\htmlClass{hl-1}{4}}",
-          "before_text": "5*x^(5 - 1)",
-          "after_text": "5*x^4",
-          "bindings": {},
-          "conditions": [],
-          "verification": {
-            "status": "passed",
-            "method": "exact rational evaluation at 6 points"
-          },
-          "children": []
-        }
-      ]
+      "children": []
     }
   ]
 }

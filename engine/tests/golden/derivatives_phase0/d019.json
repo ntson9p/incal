@@ -27,8 +27,10 @@
       "kind": "rewrite",
       "level": "major",
       "title": "Take the constant \\(0.5\\) out",
+      "title_text": "Take the constant 0.5 out",
       "title_key": "diff-constant-multiple.title",
-      "explanation": "A constant factor can be taken out of the derivative: \\(\\frac{d}{dx}(cf(x)) = c\\frac{d}{dx}(f(x))\\).",
+      "explanation": "A constant factor can be taken out of the derivative: \\(\\frac{d}{dx}(cf) = c\\frac{df}{dx}\\).",
+      "explanation_text": "A constant factor can be taken out of the derivative: d/dx(c*f) = c*df/dx.",
       "explanation_key": "diff-constant-multiple",
       "method_note": null,
       "before": "\\frac{d}{dx}(0.5x^{2})",
@@ -49,8 +51,10 @@
       "kind": "rewrite",
       "level": "major",
       "title": "Apply the power rule",
+      "title_text": "Apply the power rule",
       "title_key": "diff-power.title",
       "explanation": "We use the power rule \\(\\frac{d}{dx}(x^{n}) = nx^{n - 1}\\) with \\(n = 2\\).",
+      "explanation_text": "We use the power rule d/dx(x^n) = n*x^(n - 1) with n = 2.",
       "explanation_key": "diff-power",
       "method_note": null,
       "before": "0.5 \\cdot \\htmlClass{hl-1}{\\frac{d}{dx}(x^{2})}",
@@ -67,13 +71,15 @@
     },
     {
       "id": "s3",
-      "rule_id": "group.simplify",
-      "kind": "group",
-      "level": "major",
-      "title": "Simplify",
-      "title_key": "simplify.title",
-      "explanation": "We tidy up the result.",
-      "explanation_key": "simplify",
+      "rule_id": "alg.simplify_terms",
+      "kind": "rewrite",
+      "level": "minor",
+      "title": "Simplify each term",
+      "title_text": "Simplify each term",
+      "title_key": "alg-simplify-terms.title",
+      "explanation": "In each term we multiply the numbers and combine powers of the same base, \\(x^{a}x^{b} = x^{a + b}\\); negative powers become fractions.",
+      "explanation_text": "In each term we multiply the numbers and combine powers of the same base, x^a*x^b = x^(a + b); negative powers become fractions.",
+      "explanation_key": "alg-simplify-terms",
       "method_note": null,
       "before": "0.5(2x^{2 - 1})",
       "after": "x",
@@ -85,140 +91,7 @@
         "status": "passed",
         "method": "exact rational evaluation at 6 points"
       },
-      "children": [
-        {
-          "id": "s3.1",
-          "rule_id": "alg.flatten_mul",
-          "kind": "rewrite",
-          "level": "trivial",
-          "title": "Remove brackets",
-          "title_key": "alg-flatten-mul.title",
-          "explanation": "A product of products is one product, so we drop the inner brackets.",
-          "explanation_key": "alg-flatten-mul",
-          "method_note": null,
-          "before": "0.5(2x^{2 - 1})",
-          "after": "0.5 \\cdot 2x^{2 - 1}",
-          "before_text": "0.5*(2*x^(2 - 1))",
-          "after_text": "0.5*2*x^(2 - 1)",
-          "bindings": {},
-          "conditions": [],
-          "verification": {
-            "status": "passed",
-            "method": "exact rational evaluation at 6 points"
-          },
-          "children": []
-        },
-        {
-          "id": "s3.2",
-          "rule_id": "alg.number_first",
-          "kind": "rewrite",
-          "level": "trivial",
-          "title": "Number first",
-          "title_key": "alg-number-first.title",
-          "explanation": "We write the number in front of the product, as usual.",
-          "explanation_key": "alg-number-first",
-          "method_note": null,
-          "before": "0.5 \\cdot 2x^{2 - 1}",
-          "after": "2 \\cdot 0.5x^{2 - 1}",
-          "before_text": "0.5*2*x^(2 - 1)",
-          "after_text": "2*0.5*x^(2 - 1)",
-          "bindings": {},
-          "conditions": [],
-          "verification": {
-            "status": "passed",
-            "method": "exact rational evaluation at 6 points"
-          },
-          "children": []
-        },
-        {
-          "id": "s3.3",
-          "rule_id": "alg.fold_numeric",
-          "kind": "rewrite",
-          "level": "trivial",
-          "title": "Calculate",
-          "title_key": "alg-fold-numeric.title",
-          "explanation": "We work out \\(0.5\\).",
-          "explanation_key": "alg-fold-numeric",
-          "method_note": null,
-          "before": "2 \\cdot \\htmlClass{hl-1}{0.5}x^{2 - 1}",
-          "after": "2 \\cdot \\htmlClass{hl-1}{\\frac{1}{2}}x^{2 - 1}",
-          "before_text": "2*0.5*x^(2 - 1)",
-          "after_text": "2*(1/2)*x^(2 - 1)",
-          "bindings": {},
-          "conditions": [],
-          "verification": {
-            "status": "passed",
-            "method": "exact rational evaluation at 6 points"
-          },
-          "children": []
-        },
-        {
-          "id": "s3.4",
-          "rule_id": "alg.mul_numbers",
-          "kind": "rewrite",
-          "level": "minor",
-          "title": "Multiply the numbers",
-          "title_key": "alg-mul-numbers.title",
-          "explanation": "We multiply the numbers.",
-          "explanation_key": "alg-mul-numbers",
-          "method_note": null,
-          "before": "2 \\cdot \\frac{1}{2}x^{2 - 1}",
-          "after": "x^{2 - 1}",
-          "before_text": "2*(1/2)*x^(2 - 1)",
-          "after_text": "x^(2 - 1)",
-          "bindings": {},
-          "conditions": [],
-          "verification": {
-            "status": "passed",
-            "method": "exact rational evaluation at 6 points"
-          },
-          "children": []
-        },
-        {
-          "id": "s3.5",
-          "rule_id": "alg.fold_numeric",
-          "kind": "rewrite",
-          "level": "trivial",
-          "title": "Calculate",
-          "title_key": "alg-fold-numeric.title",
-          "explanation": "We work out \\(2 - 1\\).",
-          "explanation_key": "alg-fold-numeric",
-          "method_note": null,
-          "before": "x^{\\htmlClass{hl-1}{2 - 1}}",
-          "after": "x^{\\htmlClass{hl-1}{1}}",
-          "before_text": "x^(2 - 1)",
-          "after_text": "x^1",
-          "bindings": {},
-          "conditions": [],
-          "verification": {
-            "status": "passed",
-            "method": "exact rational evaluation at 6 points"
-          },
-          "children": []
-        },
-        {
-          "id": "s3.6",
-          "rule_id": "alg.pow_one",
-          "kind": "rewrite",
-          "level": "trivial",
-          "title": "Exponent one",
-          "title_key": "alg-pow-one.title",
-          "explanation": "A power with exponent 1 is just its base.",
-          "explanation_key": "alg-pow-one",
-          "method_note": null,
-          "before": "x^{1}",
-          "after": "x",
-          "before_text": "x^1",
-          "after_text": "x",
-          "bindings": {},
-          "conditions": [],
-          "verification": {
-            "status": "passed",
-            "method": "exact rational evaluation at 6 points"
-          },
-          "children": []
-        }
-      ]
+      "children": []
     }
   ]
 }

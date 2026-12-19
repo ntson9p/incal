@@ -1,8 +1,9 @@
-"""Basic algebra clean-up rules (Phase 0).
+"""Fine-grained algebra rules: one small move per step.
 
-These are the small, mostly "trivial" moves that tidy a result:
-``2 - 1 → 1``, ``x^1 → x``, ``3·2x → 6x``, ``5·1 → 5``, ``a - 0 → a``.
-Target-directed simplification replaces most of this in Phase 1 (docs/05 §4.1).
+``2 - 1 → 1``, ``x^1 → x``, ``3·2x → 6x``, ``5·1 → 5``, ``a - 0 → a``. The
+default simplifier is the staged one in :mod:`incal.algebra.simplify`; these
+rules remain for explanations that need single moves (and as teaching rules
+for a target-directed search, docs/05 §4.1).
 """
 
 from __future__ import annotations
@@ -313,5 +314,6 @@ CLEANUP_RULES = (
     ADD_ZERO,
 )
 
-simplify: Strategy = label("simplify", repeat(somewhere(first_rule(*CLEANUP_RULES))))
-"""Tidy up: apply the clean-up rules anywhere until none applies."""
+cleanup: Strategy = label("simplify", repeat(somewhere(first_rule(*CLEANUP_RULES))))
+"""Tidy up one small move at a time: the clean-up rules anywhere until none
+applies."""

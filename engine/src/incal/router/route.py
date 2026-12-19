@@ -30,6 +30,8 @@ class Problem:
     task: str
     goal: Expr
     variable: Sym | None
+    notation: tuple[str, ...] = ()
+    """Print hints for derivatives the rules create (``("partial",)``)."""
 
 
 def route(expr: Expr, task: str = "auto") -> Problem:
@@ -37,7 +39,8 @@ def route(expr: Expr, task: str = "auto") -> Problem:
     if task not in TASKS:
         raise RouteError("route-unknown-task", f"unknown task {task!r}")
     if isinstance(expr, Derivative):
-        return Problem("differentiate", expr, expr.var)
+        notation = ("partial",) if "partial" in expr.hints() else ()
+        return Problem("differentiate", expr, expr.var, notation)
     if task == "differentiate":
         var = choose_variable(expr)
         return Problem("differentiate", Derivative(expr, var), var)

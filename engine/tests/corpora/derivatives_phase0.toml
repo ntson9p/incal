@@ -106,22 +106,23 @@ id = "d020"
 latex = '\frac{d}{dx}\left(x^2+\pi\right)'
 expect_status = "full_steps"
 
-# Beyond the Phase 0 rules: the oracle closes the gap or answers alone.
+# Beyond the Phase 0 rules (answer_only / partial_steps in Phase 0); the
+# Phase 1 rule set solves them with full steps.
 
 [[problem]]
 id = "d021"
 latex = '\frac{d}{dx}\left(\sin x+x^2\right)'
-expect_status = "answer_only"
+expect_status = "full_steps"
 
 [[problem]]
 id = "d022"
 latex = '\frac{d}{dx}\left(3\sin x\right)'
-expect_status = "partial_steps"
+expect_status = "full_steps"
 
 [[problem]]
 id = "d024"
 latex = '\frac{d}{dx}\left(x^2\sin x\right)'
-expect_status = "answer_only"
+expect_status = "full_steps"
 
 [[problem]]
 id = "d023"

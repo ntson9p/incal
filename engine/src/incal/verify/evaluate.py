@@ -172,8 +172,10 @@ def _mp(e: Expr, env: Mapping[Sym, Mpc]) -> Mpc | None:
         if r is None or k is None or k == 0:
             return None
         # Real odd roots of negative reals are real (\sqrt[3]{-8} = -2).
-        if mpmath.im(r) == 0 and r < 0 and mpmath.im(k) == 0 and k == int(k) and int(k) % 2:
-            return -mpmath.power(-r, 1 / k)
+        if mpmath.im(r) == 0 and mpmath.im(k) == 0:
+            r, k = mpmath.re(r), mpmath.re(k)  # a complex type with zero imaginary part
+            if r < 0 and k == int(k) and int(k) % 2:
+                return -mpmath.power(-r, 1 / k)
         return mpmath.power(r, 1 / k)
     if isinstance(e, Apply):
         return _apply(e, env)

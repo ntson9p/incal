@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from incal.algebra.rules import simplify
+from incal.algebra.rules import cleanup as simplify
 from incal.core.rules import Context
 from incal.core.search import best
 from incal.core.steps import VStatus
@@ -44,8 +44,8 @@ def test_simplify(expr: Expr, expected: str) -> None:
 def test_pow_zero_adds_condition() -> None:
     d = best(simplify, power(x, 0), CTX)
     assert d is not None and d.result == Int(1)
-    (group,) = d.steps
-    assert group.children[0].conditions_added == (Ne(x, Int(0)),)
+    (step,) = d.steps  # a group of one step is shown as that step
+    assert step.conditions_added == (Ne(x, Int(0)),)
 
 
 def test_zero_to_the_zero_is_left_alone() -> None:

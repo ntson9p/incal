@@ -41,3 +41,17 @@ alg-reduce-fraction = We cancel common factors of the numerator and the denomina
 
 alg-number-first = We write the number in front of the product, as usual.
     .title = Number first
+
+## Simplification stages (incal.algebra.simplify)
+
+alg-simplify-terms = In each term we multiply the numbers and combine powers of the same base, { $formula }; negative powers become fractions.
+    .title = Simplify each term
+
+alg-factor-common = Every term shares a factor, so we take it out: { $formula }. This also clears fractions inside a fraction.
+    .title = Take out the common factor
+
+alg-expand = We multiply out the brackets: { $formula }.
+    .title = Expand
+
+alg-combine-like-terms = We add terms with the same variable part, { $formula }, and write the terms in order of degree.
+    .title = Combine like terms

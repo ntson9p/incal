@@ -32,6 +32,7 @@ from incal.verify.evaluate import Mpc, exact_value, mp_value
 SAMPLES = 6
 MAX_DRAWS = 80
 DPS = 50
+HIGH_DPS = 150
 REL_TOL = mpmath.mpf(10) ** -25
 IMAG_TOL = mpmath.mpf(10) ** -30
 
@@ -136,13 +137,27 @@ def _numeric_check(
             # ln(x^2) is not 2 ln x for x < 0). Steps that restrict the
             # domain must state it as a condition.
             return agreed, f"one side is real and the other is not at {pt}"
-        scale = max(mpmath.mpf(1), abs(va), abs(vb))
-        if abs(va - vb) > REL_TOL * scale:
+        if not _close(va, vb) and not _close_at_higher_precision(a, b, env_q):
             return agreed, (f"values differ at {pt}: {mpmath.nstr(va, 15)} ≠ {mpmath.nstr(vb, 15)}")
         agreed += 1
         if agreed == SAMPLES:
             break
     return agreed, None
+
+
+def _close(va: Mpc, vb: Mpc) -> bool:
+    scale = max(mpmath.mpf(1), abs(va), abs(vb))
+    return bool(abs(va - vb) <= REL_TOL * scale)
+
+
+def _close_at_higher_precision(a: Expr, b: Expr, env_q: dict[Sym, Fraction]) -> bool:
+    """Re-check a disagreement with more digits: rounding in huge values
+    (``e^{e^{60}}``) shrinks as the precision grows, a real difference
+    does not."""
+    with mpmath.workdps(HIGH_DPS):
+        env = {s: mpmath.mpf(v.numerator) / v.denominator for s, v in env_q.items()}
+        va, vb = mp_value(a, env), mp_value(b, env)
+        return va is not None and vb is not None and _close(va, vb)
 
 
 def _is_real(v: Mpc) -> bool:

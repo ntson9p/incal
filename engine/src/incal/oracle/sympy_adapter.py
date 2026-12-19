@@ -180,6 +180,14 @@ def from_sympy(s: SympyExpr) -> Expr:
         return Pow(E, from_sympy(s.args[0]))
     if isinstance(s, sympy.log) and len(s.args) == 1:
         return Apply("ln", (from_sympy(s.args[0]),))
+    if isinstance(s, sympy.sign):
+        # sign(u) = u/|u| wherever u ≠ 0 (the real root is written with it)
+        u = from_sympy(s.args[0])
+        return Frac(u, Apply("abs", (u,)))
+    if isinstance(s, sympy.DiracDelta):
+        # A point mass from differentiating sign(u): zero wherever the
+        # classical derivative exists.
+        return Int(0)
     fn = _BACK.get(s.func)
     if fn is not None:
         return Apply(fn, tuple(from_sympy(a) for a in s.args))

@@ -1,6 +1,6 @@
 {
   "schema": "incal.solution/1",
-  "status": "answer_only",
+  "status": "full_steps",
   "engine_version": "0.1.0.dev0+rules.2026.12.0",
   "problem": {
     "input": "\\frac{d}{dx}\\left(\\sin x+x^2\\right)",
@@ -11,14 +11,215 @@
   },
   "assumptions": [],
   "answer": {
-    "latex": "2x + \\cos x",
-    "text": "2*x + cos(x)",
-    "alt_forms": []
+    "latex": "\\cos x + 2x",
+    "text": "cos(x) + 2*x",
+    "alt_forms": [
+      {
+        "latex": "2x + \\cos x",
+        "text": "2*x + cos(x)"
+      }
+    ]
   },
   "conditions": [],
   "verification": {
     "status": "passed",
-    "method": "SymPy answer; 50-digit evaluation at 6 points; symbolic check"
+    "method": "steps; SymPy agrees (50-digit evaluation at 6 points; symbolic check)"
   },
-  "steps": []
+  "steps": [
+    {
+      "id": "s1",
+      "rule_id": "diff.sum",
+      "kind": "goal",
+      "level": "major",
+      "title": "Apply the sum rule",
+      "title_text": "Apply the sum rule",
+      "title_key": "diff-sum.title",
+      "explanation": "The derivative of a sum or difference is the sum or difference of the derivatives: \\(\\frac{d}{dx}(f + g) = \\frac{df}{dx} + \\frac{dg}{dx}\\).",
+      "explanation_text": "The derivative of a sum or difference is the sum or difference of the derivatives: d/dx(f + g) = df/dx + dg/dx.",
+      "explanation_key": "diff-sum",
+      "method_note": null,
+      "before": "\\frac{d}{dx}(\\sin x + x^{2})",
+      "after": "\\cos x + 2x",
+      "before_text": "d/dx(sin(x) + x^2)",
+      "after_text": "cos(x) + 2*x",
+      "bindings": {},
+      "conditions": [],
+      "verification": {
+        "status": "passed",
+        "method": "50-digit evaluation at 6 points; symbolic check"
+      },
+      "children": [
+        {
+          "id": "s1.1",
+          "rule_id": "diff.sum",
+          "kind": "rewrite",
+          "level": "major",
+          "title": "Apply the sum rule",
+          "title_text": "Apply the sum rule",
+          "title_key": "diff-sum.title",
+          "explanation": "The derivative of a sum or difference is the sum or difference of the derivatives: \\(\\frac{d}{dx}(f + g) = \\frac{df}{dx} + \\frac{dg}{dx}\\).",
+          "explanation_text": "The derivative of a sum or difference is the sum or difference of the derivatives: d/dx(f + g) = df/dx + dg/dx.",
+          "explanation_key": "diff-sum",
+          "method_note": null,
+          "before": "\\frac{d}{dx}(\\sin x + x^{2})",
+          "after": "\\frac{d}{dx}(\\sin x) + \\frac{d}{dx}(x^{2})",
+          "before_text": "d/dx(sin(x) + x^2)",
+          "after_text": "d/dx(sin(x)) + d/dx(x^2)",
+          "bindings": {},
+          "conditions": [],
+          "verification": {
+            "status": "passed",
+            "method": "50-digit evaluation at 6 points; symbolic check"
+          },
+          "children": []
+        },
+        {
+          "id": "s1.2",
+          "rule_id": "core.subproblem",
+          "kind": "subproblem",
+          "level": "minor",
+          "title": "Find \\(\\frac{d}{dx}(\\sin x)\\)",
+          "title_text": "Find d/dx(sin(x))",
+          "title_key": "core-subproblem.title",
+          "explanation": "We work out \\(\\frac{d}{dx}(\\sin x)\\) on its own; it equals \\(\\cos x\\).",
+          "explanation_text": "We work out d/dx(sin(x)) on its own; it equals cos(x).",
+          "explanation_key": "core-subproblem",
+          "method_note": null,
+          "before": "\\frac{d}{dx}(\\sin x)",
+          "after": "\\cos x",
+          "before_text": "d/dx(sin(x))",
+          "after_text": "cos(x)",
+          "bindings": {},
+          "conditions": [],
+          "verification": {
+            "status": "passed",
+            "method": "50-digit evaluation at 6 points; symbolic check"
+          },
+          "children": [
+            {
+              "id": "s1.2.1",
+              "rule_id": "diff.sin",
+              "kind": "rewrite",
+              "level": "major",
+              "title": "Derivative of the sine",
+              "title_text": "Derivative of the sine",
+              "title_key": "diff-sin.title",
+              "explanation": "We use the derivative of the sine: \\(\\frac{d}{dx}(\\sin x) = \\cos x\\).",
+              "explanation_text": "We use the derivative of the sine: d/dx(sin(x)) = cos(x).",
+              "explanation_key": "diff-sin",
+              "method_note": null,
+              "before": "\\frac{d}{dx}(\\sin x)",
+              "after": "\\cos x",
+              "before_text": "d/dx(sin(x))",
+              "after_text": "cos(x)",
+              "bindings": {},
+              "conditions": [],
+              "verification": {
+                "status": "passed",
+                "method": "50-digit evaluation at 6 points; symbolic check"
+              },
+              "children": []
+            }
+          ]
+        },
+        {
+          "id": "s1.3",
+          "rule_id": "core.subproblem",
+          "kind": "subproblem",
+          "level": "minor",
+          "title": "Find \\(\\frac{d}{dx}(x^{2})\\)",
+          "title_text": "Find d/dx(x^2)",
+          "title_key": "core-subproblem.title",
+          "explanation": "We work out \\(\\frac{d}{dx}(x^{2})\\) on its own; it equals \\(2x\\).",
+          "explanation_text": "We work out d/dx(x^2) on its own; it equals 2*x.",
+          "explanation_key": "core-subproblem",
+          "method_note": null,
+          "before": "\\frac{d}{dx}(x^{2})",
+          "after": "2x",
+          "before_text": "d/dx(x^2)",
+          "after_text": "2*x",
+          "bindings": {},
+          "conditions": [],
+          "verification": {
+            "status": "passed",
+            "method": "50-digit evaluation at 6 points; symbolic check"
+          },
+          "children": [
+            {
+              "id": "s1.3.1",
+              "rule_id": "diff.power",
+              "kind": "rewrite",
+              "level": "major",
+              "title": "Apply the power rule",
+              "title_text": "Apply the power rule",
+              "title_key": "diff-power.title",
+              "explanation": "We use the power rule \\(\\frac{d}{dx}(x^{n}) = nx^{n - 1}\\) with \\(n = 2\\).",
+              "explanation_text": "We use the power rule d/dx(x^n) = n*x^(n - 1) with n = 2.",
+              "explanation_key": "diff-power",
+              "method_note": null,
+              "before": "\\frac{d}{dx}(x^{2})",
+              "after": "2x^{2 - 1}",
+              "before_text": "d/dx(x^2)",
+              "after_text": "2*x^(2 - 1)",
+              "bindings": {},
+              "conditions": [],
+              "verification": {
+                "status": "passed",
+                "method": "50-digit evaluation at 6 points; symbolic check"
+              },
+              "children": []
+            },
+            {
+              "id": "s1.3.2",
+              "rule_id": "alg.simplify_terms",
+              "kind": "rewrite",
+              "level": "minor",
+              "title": "Simplify each term",
+              "title_text": "Simplify each term",
+              "title_key": "alg-simplify-terms.title",
+              "explanation": "In each term we multiply the numbers and combine powers of the same base, \\(x^{a}x^{b} = x^{a + b}\\); negative powers become fractions.",
+              "explanation_text": "In each term we multiply the numbers and combine powers of the same base, x^a*x^b = x^(a + b); negative powers become fractions.",
+              "explanation_key": "alg-simplify-terms",
+              "method_note": null,
+              "before": "2\\htmlClass{hl-1}{x^{2 - 1}}",
+              "after": "2\\htmlClass{hl-1}{x}",
+              "before_text": "2*x^(2 - 1)",
+              "after_text": "2*x",
+              "bindings": {},
+              "conditions": [],
+              "verification": {
+                "status": "passed",
+                "method": "exact rational evaluation at 6 points"
+              },
+              "children": []
+            }
+          ]
+        },
+        {
+          "id": "s1.4",
+          "rule_id": "core.combine",
+          "kind": "rewrite",
+          "level": "minor",
+          "title": "Combine the results",
+          "title_text": "Combine the results",
+          "title_key": "core-combine.title",
+          "explanation": "We put the results of the parts back together.",
+          "explanation_text": "We put the results of the parts back together.",
+          "explanation_key": "core-combine",
+          "method_note": null,
+          "before": "\\frac{d}{dx}(\\sin x) + \\frac{d}{dx}(x^{2})",
+          "after": "\\cos x + 2x",
+          "before_text": "d/dx(sin(x)) + d/dx(x^2)",
+          "after_text": "cos(x) + 2*x",
+          "bindings": {},
+          "conditions": [],
+          "verification": {
+            "status": "passed",
+            "method": "50-digit evaluation at 6 points; symbolic check"
+          },
+          "children": []
+        }
+      ]
+    }
+  ]
 }

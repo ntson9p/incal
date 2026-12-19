@@ -3,13 +3,15 @@ then a clean-up (docs/05 §3)."""
 
 from __future__ import annotations
 
-from incal.algebra.rules import simplify
+from dataclasses import replace
+
+from incal.algebra.simplify import simplify
 from incal.core.rules import Context
 from incal.core.search import Budget, best
 from incal.core.steps import Derivation
 from incal.core.strategy import Strategy, attempt, first, first_rule, repeat, seq, somewhere
 from incal.ir.nodes import Derivative, Expr
-from incal.solvers.derivative.rules import GOAL_RULES, LOCAL_RULES
+from incal.solvers.derivative.rules import GOAL_RULES, LOCAL_RULES, is_irreducible
 
 differentiate: Strategy = seq(
     repeat(somewhere(first(first_rule(*LOCAL_RULES), first_rule(*GOAL_RULES)))),
@@ -19,8 +21,9 @@ differentiate: Strategy = seq(
 
 
 def has_derivative(expr: Expr) -> bool:
-    """True while some ``Derivative`` node is left."""
-    return any(isinstance(n, Derivative) for _, n in expr.walk())
+    """True while some ``Derivative`` node is left that the rules could
+    still work out (``\\frac{dy}{dx}`` of a dependent ``y`` is finished)."""
+    return any(isinstance(n, Derivative) and not is_irreducible(n) for _, n in expr.walk())
 
 
 def solve_derivative(goal: Expr, ctx: Context, budget: Budget | None = None) -> Derivation | None:
@@ -41,10 +44,17 @@ def solve_derivative_partial(goal: Expr, ctx: Context, budget: Budget | None = N
 
 
 def _subgoal(goal: Expr, ctx: Context) -> Derivation | None:
-    return solve_derivative(goal, ctx)
+    d = solve_derivative(goal, ctx)
+    if d is not None or ctx.fallback is None:
+        return d
+    # The rules get stuck: keep their steps and let the fallback (the
+    # oracle, as a visible gap step) close what is left.
+    partial = solve_derivative_partial(goal, ctx)
+    rest = ctx.fallback(partial.result, ctx)
+    return None if rest is None else partial.then(rest)
 
 
 def _with_solver(ctx: Context) -> Context:
     if ctx.solver is _subgoal:
         return ctx
-    return Context(ctx.variable, ctx.assumptions, ctx.locale, _subgoal)
+    return replace(ctx, solver=_subgoal)

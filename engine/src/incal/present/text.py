@@ -17,9 +17,13 @@ from incal.ir.nodes import (
     Eq,
     Expr,
     Frac,
+    Ge,
+    Gt,
     Int,
     Integral,
+    Le,
     Limit,
+    Lt,
     Mul,
     Ne,
     Neg,
@@ -90,9 +94,11 @@ def _node(e: Expr) -> str:
     if isinstance(e, Mul):
         return "*".join(_p(f, PREC_MUL + 1 if i else PREC_MUL) for i, f in enumerate(e.factors))
     if isinstance(e, Neg):
-        return f"-{_p(e.arg, PREC_MUL + 1)}"
+        return f"-{_p(e.arg, PREC_MUL)}"
     if isinstance(e, Frac):
-        return f"{_p(e.num, PREC_MUL + 1)}/{_p(e.den, PREC_POW)}"
+        # a*b/c reads left to right as (a*b)/c, so a product needs no brackets
+        num = _p(e.num, PREC_MUL + 1) if isinstance(e.num, Frac) else _p(e.num, PREC_MUL)
+        return f"{num}/{_p(e.den, PREC_POW)}"
     if isinstance(e, Pow):
         return f"{_p(e.base, PREC_POW + 1)}^{_p(e.exp, PREC_ATOM)}"
     if isinstance(e, Root):
@@ -125,8 +131,9 @@ def _node(e: Expr) -> str:
         return f"limit({_p(e.expr, 0)}, {e.var.name}, {_p(e.point, 0)}{side})"
     if isinstance(e, Eq):
         return f"{_p(e.lhs, PREC_ADD)} = {_p(e.rhs, PREC_ADD)}"
-    if isinstance(e, Ne):
-        return f"{_p(e.lhs, PREC_ADD)} != {_p(e.rhs, PREC_ADD)}"
+    if isinstance(e, (Ne, Lt, Le, Gt, Ge)):
+        op = {"Ne": "!=", "Lt": "<", "Le": "<=", "Gt": ">", "Ge": ">="}[type(e).__name__]
+        return f"{_p(e.lhs, PREC_ADD)} {op} {_p(e.rhs, PREC_ADD)}"
     if isinstance(e, Wild):
         return f"{e.name}_"
     if isinstance(e, WildSeq):

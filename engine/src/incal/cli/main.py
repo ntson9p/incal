@@ -116,7 +116,7 @@ def _step_lines(steps: Sequence[StepDoc], out: list[str], show_trivial: bool, de
         indent = "  " * depth
         number = s["id"].removeprefix("s")
         mark = "" if s["verification"]["status"] != "failed" else "  [VERIFICATION FAILED]"
-        out.append(f"{indent}{number}. {s['title']}{mark}")
+        out.append(f"{indent}{number}. {s['title_text']}{mark}")
         out.append(f"{indent}   {s['before_text']}  =  {s['after_text']}")
         _step_lines(s["children"], out, show_trivial, depth + 1)
 

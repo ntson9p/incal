@@ -3,6 +3,7 @@ from __future__ import annotations
 import pytest
 
 from incal.algebra.rules import registry as algebra_rules
+from incal.algebra.simplify import registry as simplify_rules
 from incal.core.rules import Context
 from incal.ir.build import add, deriv, frac, mul, power, sqrt, sub, sym
 from incal.ir.nodes import Derivative, Int, Neg, Root
@@ -63,7 +64,7 @@ def test_english_bundle_loads() -> None:
 
 def test_every_rule_has_its_messages() -> None:
     bundle = load_bundle("en")
-    keys = [*algebra_rules.messages(), *derivative_rules.messages()]
+    keys = [*algebra_rules.messages(), *simplify_rules.messages(), *derivative_rules.messages()]
     keys += ["core-subproblem", "core-combine", "core-gap", "simplify"]
     missing = [k for key in keys for k in (key, f"{key}.title") if not bundle.has(k)]
     assert not missing

@@ -1,0 +1,83 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "incal-service"
+dynamic = ["version"]
+description = "HTTP API of incal (docs/09 §1): parse, solve with worker processes, cache, unsolved log. No LLM at runtime."
+readme = "README.md"
+license = "AGPL-3.0-or-later"
+requires-python = ">=3.12"
+authors = [{ name = "incal contributors" }]
+classifiers = [
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Framework :: FastAPI",
+  "Topic :: Scientific/Engineering :: Mathematics",
+]
+# Runtime dependencies are an allowlist (ADR-0014). Adding one needs an ADR.
+# `incal` is not on an index yet: install it first with `pip install -e ../engine`
+# (see README.md); the range below is the engine API this service is written for.
+dependencies = [
+  "incal>=0.1.0.dev0,<0.2",
+  "fastapi~=0.168.3",
+  "pydantic~=2.14.4",
+  "uvicorn~=0.58.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "httpx~=0.29.0",  # FastAPI's TestClient (ADR-0014: tests only)
+  "pytest~=9.2.0",
+  "mypy~=2.5.0",
+  "ruff~=0.17.8",
+]
+
+[project.scripts]
+incal-service = "incal_service.__main__:main"
+
+[project.urls]
+Source = "https://github.com/ntson9p/incal"
+
+[tool.hatch.version]
+path = "src/incal_service/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/incal_service"]
+
+# Lint and type settings mirror engine/pyproject.toml.
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "PL", "N"]
+ignore = [
+  "PLR0911", "PLR0912", "PLR0913", "PLR2004", "PLR0915",
+  "RUF001", "RUF002", "RUF003",  # math text uses Unicode on purpose
+  "N802", "N806",                 # math-style names (D, F, …)
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["incal_service", "incal"]
+
+[tool.mypy]
+strict = true
+python_version = "3.13"  # the engine (`incal`) requires 3.13; see README.md
+mypy_path = "src"
+files = ["src", "tests"]
+
+[[tool.mypy.overrides]]
+module = ["sympy", "sympy.*", "mpmath", "mpmath.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --strict-markers"
+filterwarnings = [
+  "error",
+  # Starlette 1.x would like `httpx2` for its TestClient; ADR-0014 names httpx.
+  "ignore:Using `httpx` with `starlette.testclient` is deprecated",
+]

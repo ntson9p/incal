@@ -10,7 +10,7 @@ from incal import oracle
 from incal.core.rules import Context
 from incal.core.steps import VStatus
 from incal.ir.build import add, deriv, frac, mul, power, sin, sqrt, sub, sym
-from incal.ir.nodes import Derivative, Expr, Int, Neg, Root
+from incal.ir.nodes import Apply, Derivative, Expr, Int, Neg, Root
 from incal.present.latex import to_latex
 from incal.solvers.derivative import has_derivative, solve_derivative, solve_derivative_partial
 from incal.verify import equivalent, verify_derivation, worst_status
@@ -75,16 +75,21 @@ def test_power_rule_path() -> None:
 
 
 def test_unsupported_function_leaves_a_derivative() -> None:
-    p = deriv(add(sin(x), power(x, 2)), x)
+    # f(x^2) for an unknown f: no rule (the chain rule needs a known outer function)
+    p = deriv(add(sin(x), Apply("f", (power(x, 2),))), x)
     assert solve_derivative(p, CTX) is None
     partial = solve_derivative_partial(p, CTX)
-    assert partial.result == p  # the sum rule needs every part
+    assert partial.result == p  # without a fallback the sum rule needs every part
 
 
 def test_odd_root_is_not_rewritten_as_power() -> None:
-    # x^(1/3) is not the real cube root for x < 0
+    # x^(1/3) is not the real cube root for x < 0: odd roots have their own rule
     p = deriv(Root(x, Int(3)), x)
-    assert solve_derivative(p, CTX) is None
+    d = solve_derivative(p, CTX)
+    assert d is not None
+    assert "diff.root_as_power" not in d.rule_ids()
+    assert d.rule_ids()[0] == "diff.odd_root"
+    assert worst_status(verify_derivation(d).steps) != VStatus.FAILED
 
 
 def test_constant_divisor_zero_is_not_used() -> None:

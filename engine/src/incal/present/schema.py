@@ -48,7 +48,9 @@ class StepDoc(TypedDict):
 
     ``before``/``after``, the values of ``bindings`` and the entries of
     ``conditions`` are LaTeX; ``title``/``explanation`` are localized text
-    with inline math in ``\\(`` ``\\)``; ``method_note`` is a message key.
+    with inline math in ``\\(`` ``\\)``, and ``title_text``/
+    ``explanation_text`` the same with the math as plain text;
+    ``method_note`` is a message key.
     """
 
     id: str
@@ -56,8 +58,10 @@ class StepDoc(TypedDict):
     kind: StepKindName
     level: LevelName
     title: str
+    title_text: str
     title_key: str
     explanation: str
+    explanation_text: str
     explanation_key: str
     method_note: str | None
     before: str

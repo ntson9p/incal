@@ -32,6 +32,13 @@ class Context:
     assumptions: tuple[Expr, ...] = ()
     locale: str = "en"
     solver: Solver | None = field(default=None, compare=False)
+    notation: tuple[str, ...] = ()
+    """Print hints for nodes that rules create, e.g. ``("partial",)``: the
+    derivatives of a partial-derivative problem are written with ∂."""
+    fallback: Solver | None = field(default=None, compare=False)
+    """Closes a sub-goal the rules cannot solve with a named ``gap`` step
+    (the pipeline passes the oracle here), so the other parts of the
+    problem keep their steps."""
 
     def solve(self, goal: Expr) -> Derivation | None:
         """Solve a sub-goal with the engine's solver."""
@@ -103,6 +110,7 @@ class Plan:
     show: Expr | None = None
     params: Mapping[str, Param] = field(default_factory=dict)
     bindings: tuple[tuple[str, Expr], ...] = ()
+    conditions: tuple[Expr, ...] = ()
 
 
 PlansFn = Callable[[Bindings, Context], Iterator[Plan]]
@@ -158,6 +166,8 @@ class GoalRule:
                 )
             )
         for g, d in zip(plan.subgoals, subs, strict=True):
+            if not d.steps and d.result == g:
+                continue  # nothing to show: dy/dx stays dy/dx
             children.append(
                 Step(
                     rule_id="core.subproblem",
@@ -197,6 +207,7 @@ class GoalRule:
             focus_before=((),),
             focus_after=((),),
             bindings=plan.bindings,
+            conditions_added=plan.conditions,
             children=tuple(children),
             method_note=self.method_note,
             cost=cost,
@@ -204,7 +215,77 @@ class GoalRule:
         return Derivation(expr, result, (step,), cost)
 
 
-Rule = RewriteRule | GoalRule
+Transform = Callable[[Expr, Context], Expr | None]
+StepParamsFn = Callable[[Expr, Expr, Context], Mapping[str, Param]]
+
+
+@dataclass(frozen=True)
+class TransformRule:
+    """A whole-expression operation that is one step for the reader, such
+    as "combine like terms" applied everywhere at once (docs/05 §4.1).
+
+    ``transform`` computes the result directly (no pattern); the step
+    highlights every sub-expression that changed. Like every step it is
+    verified (``before ≡ after``), so a transform needs no proof of its own.
+    """
+
+    id: str
+    transform: Transform
+    message: str
+    cost: float = 0.3
+    level: Level = Level.MINOR
+    curriculum: str = "algebra"
+    params: StepParamsFn | None = None
+    method_note: str | None = None
+
+    def apply(self, expr: Expr, ctx: Context) -> Step | None:
+        """The step, or ``None`` if the transform changes nothing."""
+        result = self.transform(expr, ctx)
+        if result is None or result == expr:
+            return None
+        params = self.params(expr, result, ctx) if self.params else {}
+        paths = changed_paths(expr, result)
+        return Step(
+            rule_id=self.id,
+            kind=StepKind.REWRITE,
+            level=self.level,
+            title=Msg.of(f"{self.message}.title", params),
+            explanation=Msg.of(self.message, params),
+            before=expr,
+            after=result,
+            focus_before=paths,
+            focus_after=paths,
+            method_note=self.method_note,
+            cost=self.cost,
+        )
+
+
+MAX_FOCUS_PATHS = 6
+
+
+def changed_paths(before: Expr, after: Expr) -> tuple[tuple[int, ...], ...]:
+    """The outermost sub-expressions that differ, as paths valid in both
+    trees (the trees are compared while their shapes agree). Many scattered
+    changes are reported as one change of the whole."""
+    out: list[tuple[int, ...]] = []
+    _diff(before, after, (), out)
+    if len(out) > MAX_FOCUS_PATHS:
+        return ((),)
+    return tuple(out)
+
+
+def _diff(a: Expr, b: Expr, path: tuple[int, ...], out: list[tuple[int, ...]]) -> None:
+    if a == b:
+        return
+    ka, kb = a.children(), b.children()
+    if a.head() != b.head() or len(ka) != len(kb) or not ka:
+        out.append(path)
+        return
+    for i, (ca, cb) in enumerate(zip(ka, kb, strict=True)):
+        _diff(ca, cb, (*path, i), out)
+
+
+Rule = RewriteRule | GoalRule | TransformRule
 
 
 class RuleRegistry:
@@ -213,7 +294,7 @@ class RuleRegistry:
     def __init__(self) -> None:
         self._rules: dict[str, Rule] = {}
 
-    def add[R: (RewriteRule, GoalRule)](self, rule: R) -> R:
+    def add[R: (RewriteRule, GoalRule, TransformRule)](self, rule: R) -> R:
         """Register a rule; ids must be unique and namespaced."""
         if "." not in rule.id:
             raise ValueError(f"rule id {rule.id!r} must be namespaced: family.name")

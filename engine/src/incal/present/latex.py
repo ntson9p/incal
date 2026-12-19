@@ -24,9 +24,13 @@ from incal.ir.nodes import (
     Eq,
     Expr,
     Frac,
+    Ge,
+    Gt,
     Int,
     Integral,
+    Le,
     Limit,
+    Lt,
     Mul,
     Ne,
     Neg,
@@ -73,6 +77,7 @@ _CONSTANTS = {
     ConstKind.NEG_INF: "-\\infty",
     ConstKind.UNDEFINED: "\\text{undefined}",
 }
+_RELATIONS = {"Ne": "\\neq", "Lt": "<", "Le": "\\le", "Gt": ">", "Ge": "\\ge"}
 _TALL = ("\\frac", "\\int", "\\sum", "\\prod", "\\lim", "\\sqrt")
 _COLORS = ("#1565c0", "#c62828", "#2e7d32", "#6a1b9a", "#ef6c00", "#00838f")
 
@@ -88,7 +93,7 @@ def precedence(expr: Expr) -> int:
     """Binding strength of the node's outermost operator."""
     if isinstance(expr, Tuple) and "bare" in expr.hints():
         return 0
-    if isinstance(expr, (Eq, Ne)):
+    if isinstance(expr, (Eq, Ne, Lt, Le, Gt, Ge)):
         return PREC_REL
     if isinstance(expr, Add):
         return PREC_ADD
@@ -202,9 +207,9 @@ class _Printer:
             return f"\\lim_{{{var}\\to {point}{side}}} {body}"
         if isinstance(e, Eq):
             return f"{self.p(e.lhs, (*path, 0), PREC_ADD)} = {self.p(e.rhs, (*path, 1), PREC_ADD)}"
-        if isinstance(e, Ne):
+        if isinstance(e, (Ne, Lt, Le, Gt, Ge)):
             lhs, rhs = self.p(e.lhs, (*path, 0), PREC_ADD), self.p(e.rhs, (*path, 1), PREC_ADD)
-            return f"{lhs} \\neq {rhs}"
+            return f"{lhs} {_RELATIONS[type(e).__name__]} {rhs}"
         if isinstance(e, Wild):
             return f"\\mathtt{{{e.name}}}"
         if isinstance(e, WildSeq):

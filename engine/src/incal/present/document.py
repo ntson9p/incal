@@ -49,15 +49,18 @@ def _highlights(paths: tuple[Path, ...]) -> dict[Path, int]:
 
 def step_doc(step: Step, step_id: str, bundle: Bundle) -> StepDoc:
     """One step and its children."""
+    expl = step.explanation
     return StepDoc(
         id=step_id,
         rule_id=step.rule_id,
         kind=step.kind.value,
         level=step.level.value,
         title=format_msg(bundle, step.title),
+        title_text=format_msg(bundle, step.title, text=True),
         title_key=step.title.key,
-        explanation=format_msg(bundle, step.explanation) if step.explanation else "",
-        explanation_key=step.explanation.key if step.explanation else "",
+        explanation=format_msg(bundle, expl) if expl else "",
+        explanation_text=format_msg(bundle, expl, text=True) if expl else "",
+        explanation_key=expl.key if expl else "",
         method_note=step.method_note,
         before=to_latex(step.before, _highlights(step.focus_before)),
         after=to_latex(step.after, _highlights(step.focus_after)),

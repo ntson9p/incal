@@ -1,6 +1,6 @@
 {
   "schema": "incal.solution/1",
-  "status": "partial_steps",
+  "status": "full_steps",
   "engine_version": "0.1.0.dev0+rules.2026.12.0",
   "problem": {
     "input": "\\frac{d}{dx}\\left(3\\sin x\\right)",
@@ -18,7 +18,7 @@
   "conditions": [],
   "verification": {
     "status": "passed",
-    "method": "steps; gap closed by SymPy"
+    "method": "steps; SymPy agrees (identical)"
   },
   "steps": [
     {
@@ -27,8 +27,10 @@
       "kind": "rewrite",
       "level": "major",
       "title": "Take the constant \\(3\\) out",
+      "title_text": "Take the constant 3 out",
       "title_key": "diff-constant-multiple.title",
-      "explanation": "A constant factor can be taken out of the derivative: \\(\\frac{d}{dx}(cf(x)) = c\\frac{d}{dx}(f(x))\\).",
+      "explanation": "A constant factor can be taken out of the derivative: \\(\\frac{d}{dx}(cf) = c\\frac{df}{dx}\\).",
+      "explanation_text": "A constant factor can be taken out of the derivative: d/dx(c*f) = c*df/dx.",
       "explanation_key": "diff-constant-multiple",
       "method_note": null,
       "before": "\\frac{d}{dx}(3\\sin x)",
@@ -45,16 +47,18 @@
     },
     {
       "id": "s2",
-      "rule_id": "core.gap",
-      "kind": "gap",
+      "rule_id": "diff.sin",
+      "kind": "rewrite",
       "level": "major",
-      "title": "Computed without steps",
-      "title_key": "core-gap.title",
-      "explanation": "SymPy computes this part; step-by-step rules for it are not available yet.",
-      "explanation_key": "core-gap",
+      "title": "Derivative of the sine",
+      "title_text": "Derivative of the sine",
+      "title_key": "diff-sin.title",
+      "explanation": "We use the derivative of the sine: \\(\\frac{d}{dx}(\\sin x) = \\cos x\\).",
+      "explanation_text": "We use the derivative of the sine: d/dx(sin(x)) = cos(x).",
+      "explanation_key": "diff-sin",
       "method_note": null,
-      "before": "3 \\cdot \\frac{d}{dx}(\\sin x)",
-      "after": "3\\cos x",
+      "before": "3 \\cdot \\htmlClass{hl-1}{\\frac{d}{dx}(\\sin x)}",
+      "after": "3\\htmlClass{hl-1}{\\cos x}",
       "before_text": "3*d/dx(sin(x))",
       "after_text": "3*cos(x)",
       "bindings": {},
