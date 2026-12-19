@@ -139,8 +139,13 @@ def _solve_problem(
     derivation = _steps(problem, ctx)
     clock.lap("steps")
 
-    oracle_answer = _oracle_answer(problem) if use_oracle else None
-    symbolic = _symbolic_check() if use_oracle else None
+    # An integral the rules finish without gaps is decided by its own check
+    # (derivative of the answer, or quadrature): the oracle's answer would
+    # only cost time.
+    integral = problem.kind in ("integral", "definite")
+    native = integral and _finished(derivation.result) and not _has_gap(derivation)
+    oracle_answer = _oracle_answer(problem) if use_oracle and not native else None
+    symbolic = _symbolic_check(integral) if use_oracle else None
     clock.lap("oracle")
 
     derivation = verify_derivation(derivation, symbolic)
@@ -488,10 +493,35 @@ def _oracle_antiderivative(node: Integral) -> Expr | None:
     return None
 
 
-def _symbolic_check() -> Callable[[Expr, Expr], bool | None]:
+SYMBOLIC_MAX_NODES = 60
+"""Integral problems: larger sides skip the symbolic upgrade, and so do
+derivatives of antiderivatives (``simplify`` on them often runs out of
+time, and the numeric check has decided already). A rule on the
+expressions, not a clock, so the output is deterministic."""
+
+
+def _symbolic_check(integral: bool = False) -> Callable[[Expr, Expr], bool | None]:
     from incal import oracle  # noqa: PLC0415 - SymPy loads lazily
 
-    return oracle.symbolic_equal
+    if not integral:
+        return oracle.symbolic_equal
+
+    def bounded(a: Expr, b: Expr) -> bool | None:
+        if _size(a) > SYMBOLIC_MAX_NODES or _size(b) > SYMBOLIC_MAX_NODES:
+            return None
+        if has_derivative(a) or has_derivative(b):
+            return None
+        return oracle.symbolic_equal(a, b)
+
+    return bounded
+
+
+def _size(e: Expr) -> int:
+    return sum(1 for _ in e.walk())
+
+
+def _has_gap(d: Derivation) -> bool:
+    return any(s.kind == StepKind.GAP for top in d.steps for s in top.walk())
 
 
 def problem_hash(task: str, goal: Expr | None, source: str) -> str:

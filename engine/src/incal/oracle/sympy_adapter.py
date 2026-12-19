@@ -86,6 +86,10 @@ _FUNCS: dict[str, Any] = {
 _BACK: dict[Any, str] = {v: k for k, v in _FUNCS.items()}
 
 INTEGRATE_SECONDS = 8.0
+SYMBOLIC_SECONDS = 3.0
+"""Time for one symbolic zero test: ``simplify`` can run for minutes on a
+true identity (the numeric check has decided already; this only upgrades
+NUMERIC to PASSED)."""
 """Time limit of one SymPy integration (docs/13 §5: integrals 8 s sync)."""
 
 
@@ -356,12 +360,13 @@ def _symbolic_equal(a: Expr, b: Expr) -> bool | None:
     if any(isinstance(n, Integral) for e in (a, b) for _, n in e.walk()):
         return None  # doit() would integrate: that is not a zero test
     try:
-        diff = to_sympy(a).doit() - to_sympy(b).doit()
-        if sympy.expand(diff) == 0:  # fast path: polynomial-like identities
-            return True
-        trig = diff.has(*_TRIG) and not diff.has(sympy.Abs, sympy.Derivative)
-        if trig and sympy.simplify(diff.rewrite(sympy.cos)) == 0:
-            return True  # SymPy proves trigonometric identities more often in cosines
-        return True if sympy.simplify(diff) == 0 else None
+        with time_limit(SYMBOLIC_SECONDS):
+            diff = to_sympy(a).doit() - to_sympy(b).doit()
+            if sympy.expand(diff) == 0:  # fast path: polynomial-like identities
+                return True
+            trig = diff.has(*_TRIG) and not diff.has(sympy.Abs, sympy.Derivative)
+            if trig and sympy.simplify(diff.rewrite(sympy.cos)) == 0:
+                return True  # SymPy proves trigonometric identities more often in cosines
+            return True if sympy.simplify(diff) == 0 else None
     except (OracleError, TypeError, ValueError):
-        return None
+        return None  # includes running out of time: "not proved"
