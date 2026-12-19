@@ -1,11 +1,12 @@
 # incal
 
-The backend core of a step-by-step math solver (in the spirit of Symbolab)
-that is **deterministic and rule-based**: no LLM API calls and no locally
-hosted LLM.
+The backend core of a step-by-step math solver that aims to be as good as
+Symbolab **and Wolfram|Alpha** in mathematics, or better. It is
+**deterministic and rule-based**: no LLM API calls and no locally hosted LLM.
 
-- **Input:** LaTeX (antiderivatives, definite integrals, limits, derivatives,
-  equations, ODEs, series, matrices, …) via an HTTP API or a CLI.
+- **Input:** LaTeX plus an optional task (antiderivatives, definite
+  integrals, limits, derivatives, equations, ODEs, sums, series, transforms,
+  matrices, number theory, …) via an HTTP API or a CLI.
 - **Output:** a verified result plus a human-style step-by-step solution:
   before/after expressions with highlighted changes, explanations, conditions,
   alternative methods, as JSON (and as a static HTML report for review).
@@ -24,7 +25,7 @@ complete; implementation starts with Phase 0 of the [roadmap](docs/10-roadmap.md
 
 ```
 LaTeX ─► own parser ─► expression IR ─► router ─┬─► step engine (rules, strategies, search)
-                                                └─► answer engines (SymPy, Giac, FriCAS)
+                                                └─► answer-engine portfolio (SymPy, FriCAS, Giac, Maxima, PARI/GP)
                                                           │
                               verifier (every step + answer) ◄┘
                                           │

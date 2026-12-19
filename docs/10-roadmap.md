@@ -21,19 +21,24 @@ gantt
     section v1 calculus backend
     P0 Contracts and foundations    :p0, 2027-01-04, 6w
     P1 Parser, derivatives, algebra :p1, after p0, 8w
-    P2 Integrals                    :p2, after p1, 10w
+    P2 Integrals and oracle portfolio :p2, after p1, 12w
     P3 Limits                       :p3, after p2, 8w
     v1.0 calculus backend           :milestone, after p3, 0d
-    section breadth
-    P4 Equations and functions      :p4, after p3, 8w
-    P5 Series, ODEs, Laplace        :p5, after p4, 10w
-    P6 Linear algebra, multivariable, complex :p6, after p5, 10w
-    P7 K-12, statistics, more languages, plain text :p7, after p6, 8w
+    section Wolfram|Alpha-level breadth
+    P4 Equations, functions, optimization :p4, after p3, 10w
+    P5 Series, sums, recurrences, ODEs, transforms :p5, after p4, 12w
+    P6 Linear algebra, multivariable and vector, complex :p6, after p5, 10w
+    P7 Numbers, number theory, special functions, discrete, logic :p7, after p6, 10w
+    P8 Statistics, probability, K-12, geometry :p8, after p7, 8w
 ```
 
 v1.0 (derivatives, integrals, limits — verified, with steps, behind an API)
-lands roughly **6–8 months** after the start; broad Symbolab-like coverage
-roughly **15–20 months** after the start.
+lands roughly **7–9 months** after the start. Symbolab-like breadth comes
+with Phases 4–6, roughly **15–18 months** after the start. Wolfram|Alpha-level
+breadth in mathematics ([ADR-0011](adr/0011-wolfram-alpha-math-parity.md),
+[13](13-wolfram-alpha-parity.md)) comes with Phases 7–8, roughly **19–24
+months** after the start. Answer parity keeps improving after that (ODEs,
+PDEs; risk R16).
 
 ## Phase 0 — Contracts and foundations (≈ 4–6 weeks)
 
@@ -69,19 +74,20 @@ Exit criteria
 Exit criteria: ≥ 98% full steps on the 500-problem derivative corpus; 0
 verification failures; p95 < 2 s; developer review of 50 rendered solutions.
 
-## Phase 2 — Integrals (≈ 8–10 weeks)
+## Phase 2 — Integrals and the oracle portfolio (≈ 10–12 weeks)
 
 | Deliverable | Agent-parallel work packages |
 |---|---|
 | Adapter: SymPy `manualintegrate` rule tree → `incal` steps | ≈ 60 rule classes → templates, in parallel |
 | Native rules for the most used methods (substitution, parts, partial fractions) | per method |
 | Definite and improper integrals with continuity/singularity checks, symmetry shortcuts, numeric fallback | |
-| Giac oracle bridge and cross-checks | |
+| **Oracle portfolio v1** ([ADR-0012](adr/0012-oracle-portfolio.md)): FriCAS, Giac and Maxima adapters (warm subprocess pools, reader grammars, normalization), per-task verification, ranking, stop rule, `--complete` mode | one package per engine adapter; one for selection |
 | **Rubi provider spike** | three agents build the three candidates (Symja sidecar, `rubi-integrate`, own compiler prototype) in parallel against the same benchmark; the developer picks |
 
 Exit criteria: ≥ 95% full steps on a ~1,000-problem textbook integral corpus;
 measured coverage on a stratified Rubi-suite sample; 0 verification failures;
-p95 < 4 s.
+p95 < 4 s. Parity dashboard v1: verified-solve and optimal-form rates per
+engine and for the portfolio on that sample.
 
 ## Phase 3 — Limits (≈ 6–8 weeks) → v1.0
 
@@ -93,28 +99,49 @@ Exit criteria: ≥ 90% full steps on a 500-problem limit corpus; 0 verification
 failures; the developer (optionally with a teacher) rates 50 random calculus
 solutions ≥ 4/5. **v1.0: public API for derivatives, integrals and limits.**
 
-## Phase 4 — Equations and functions (≈ 8 weeks)
+## Phase 4 — Equations, functions, optimization (≈ 10 weeks)
 
-Equations of all kinds, inequalities, systems, function analysis (domain,
-range, asymptotes, extrema, concavity), applications of derivatives and
-integrals (area, volume, arc length).
+Equations of all kinds, inequalities, systems; function analysis (domain,
+range, parity, period, asymptotes, extrema, concavity); applications of
+derivatives and integrals (area, volume, arc length); optimization in one and
+several variables, including constrained optimization with Lagrange
+multipliers; named numerical methods (Newton, bisection, secant, fixed
+point) with iteration tables; trig identity proofs.
 
-## Phase 5 — Series, ODEs, Laplace (≈ 8–10 weeks)
+## Phase 5 — Series, sums, recurrences, ODEs, transforms (≈ 12 weeks)
 
-Taylor/Maclaurin, convergence tests, sums; first- and second-order ODEs via
-`classify_ode` + templates; initial-value problems; Laplace and inverse
-Laplace.
+Taylor, Laurent, Puiseux and asymptotic series; convergence tests; finite and
+infinite sums and products (telescoping, known series, Gosper/Zeilberger
+through the portfolio); recurrences and generating functions; first- and
+second-order ODEs via `classify_ode` + templates, initial-value problems,
+numeric ODE methods (Euler, Runge–Kutta); Laplace, Fourier, Mellin and Z
+transforms and inverses; Fourier series. **Rubi rules compiled into `incal`
+rules** if the Phase 2 spike chose that route.
 
-## Phase 6 — Linear algebra, multivariable, complex numbers (≈ 8–10 weeks)
+## Phase 6 — Linear algebra, multivariable and vector calculus, complex analysis (≈ 10 weeks)
 
-Matrices with row-operation steps, determinants, inverses, eigen problems,
-vectors; partial derivatives, gradients, iterated integrals; complex numbers.
+Matrices with row-operation steps, determinants, inverses, rank, null and
+column spaces, eigen problems, diagonalization; vectors; partial
+derivatives, gradients, iterated integrals; divergence, curl, line and
+surface integrals; complex numbers, poles, residues, residue-theorem
+integrals, harmonic conjugates.
 
-## Phase 7 — K-12 breadth, statistics, languages, plain text (≈ 8 weeks)
+## Phase 7 — Numbers, number theory, special functions, discrete math, logic (≈ 10 weeks)
 
-Pre-algebra and arithmetic with K-12 conventions (mixed numbers), statistics,
-additional explanation languages, and (optionally) plain-text calculator input
-([08](08-input-formats-cost.md)).
+Arbitrary precision, repeating decimals, base conversion, continued
+fractions, closed-form recognition (PSLQ); factorization, primality,
+divisors, totient, modular arithmetic, CRT, Diophantine equations (PARI/GP
+adapter); special-function evaluation and identities (mpmath,
+python-flint); combinatorics, partitions, sequence identification; truth
+tables, normal forms, Boolean simplification, set algebra.
+
+## Phase 8 — Statistics, probability, K-12, geometry (≈ 8 weeks)
+
+Descriptive statistics, regression fits, confidence intervals, hypothesis
+tests; distributions and random variables; dice, coin and birthday
+problems; pre-algebra and arithmetic with K-12 conventions (mixed numbers);
+analytic geometry and triangle solving without plots. Optionally additional
+explanation languages and plain-text input ([08](08-input-formats-cost.md)).
 
 ## Continuous work (every phase)
 
@@ -123,3 +150,6 @@ additional explanation languages, and (optionally) plain-text calculator input
 - Every merge: automatic gates ([12](12-development-workflow.md)).
 - Monthly: review 50 random rendered solutions; upgrade dependencies behind
   adapters, gated by the corpora.
+- Monthly from Phase 2: update the parity dashboard
+  ([13 §6](13-wolfram-alpha-parity.md#6-measuring-parity-within-licence-terms))
+  and turn the largest gaps into work packages.

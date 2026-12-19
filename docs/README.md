@@ -17,6 +17,7 @@ Read in this order. Start with the executive summary if you only have five minut
 | 10 | [Roadmap](10-roadmap.md) | Phases, deliverables, exit criteria, estimates |
 | 11 | [Risks](11-risks.md) | Risk register with mitigations |
 | 12 | [Development workflow](12-development-workflow.md) | How one developer with AI agents builds this safely: work packages, CI gates, review |
+| 13 | [Wolfram\|Alpha parity](13-wolfram-alpha-parity.md) | What "as good as Wolfram\|Alpha" means, the oracle portfolio, steps for every answer, how parity is measured |
 | — | [Decision records](adr/README.md) | One page per architectural decision |
-| — | [Research notes](research/) | Surveys of CAS engines, I/O ecosystem, step-generation methods |
+| — | [Research notes](research/) | Surveys of CAS engines, I/O ecosystem, step-generation methods, the Wolfram\|Alpha gap, open-source answer parity |
 | — | [Feasibility spikes](../research/spikes/README.md) | Measured experiments behind the key decisions |

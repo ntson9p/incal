@@ -1,8 +1,9 @@
 # 00 · Executive summary
 
-**Goal.** A Symbolab-like solver *backend*: LaTeX in → verified answer +
-human-style step-by-step solution out, for as many problem types as possible,
-with **no LLM** anywhere in the product.
+**Goal.** A solver *backend* as good as Symbolab **and Wolfram|Alpha** in
+mathematics, or better: LaTeX in → verified answer + human-style
+step-by-step solution out, for as many problem types as possible, with **no
+LLM** anywhere in the product.
 
 ## The recommended solution in one picture
 
@@ -11,7 +12,7 @@ flowchart LR
     IN[LaTeX<br/>via HTTP API or CLI] --> PARSE[Own LaTeX parser<br/>→ own expression IR<br/>+ reported assumptions]
     PARSE --> ROUTE[Router:<br/>which task?]
     ROUTE --> STEP[Step engine<br/>rules + strategies + search<br/>one plug-in per problem family]
-    ROUTE --> ORACLE[Answer engines<br/>SymPy · Giac · FriCAS]
+    ROUTE --> ORACLE["Answer-engine portfolio<br/>SymPy · FriCAS · Giac · Maxima · PARI/GP"]
     STEP --> VERIFY[Verifier<br/>every step + final answer]
     ORACLE --> VERIFY
     VERIFY --> OUT[Solution JSON<br/>LaTeX steps · highlights ·<br/>English text · alternate forms]
@@ -29,8 +30,10 @@ flowchart LR
 | Representation | **Own expression tree** that never auto-simplifies | [ADR-0004](adr/0004-own-expression-ir.md) |
 | Input | **LaTeX only** in v1, through an **own parser** with an explicit ambiguity table and reported assumptions | [ADR-0005](adr/0005-own-latex-parser.md), [08](08-input-formats-cost.md) |
 | Correctness | **Two engines + mandatory verification** of every step and answer | [ADR-0008](adr/0008-two-engines-and-verification.md) |
+| Wolfram\|Alpha parity | All of Wolfram\|Alpha's *mathematics*; one solution per query; no plots; LaTeX + `task` field | [ADR-0011](adr/0011-wolfram-alpha-math-parity.md), [13](13-wolfram-alpha-parity.md) |
+| Answer breadth | **Portfolio of open engines** (SymPy, FriCAS, Giac, Maxima, later PARI/GP; Rubi rules compiled into our rules); every candidate verified, the best form chosen | [ADR-0012](adr/0012-oracle-portfolio.md) *(proposed)* |
 | License | **AGPL-3.0-or-later**; GPL components allowed → **Giac** as a second oracle | [ADR-0006](adr/0006-open-source-gpl.md) |
-| Order of work | Derivatives → integrals → limits, then equations, series/ODEs, linear algebra, K-12 | [ADR-0007](adr/0007-calculus-first.md) |
+| Order of work | Derivatives → integrals → limits, then equations and optimization, series/sums/ODEs/transforms, linear algebra and complex analysis, number theory and special functions, statistics and K-12 | [ADR-0007](adr/0007-calculus-first.md), [10](10-roadmap.md) |
 | Language of explanations | English first; all text via message keys, so translations need no code change | [ADR-0009](adr/0009-backend-only-scope.md) |
 | Team & process | One developer + AI coding agents; LLMs at development time only, guarded by CI | [ADR-0010](adr/0010-agent-assisted-development.md), [12](12-development-workflow.md) |
 
@@ -47,6 +50,15 @@ flowchart LR
   MIT, ~7,500 rules) solves 93%, FriCAS 77%, Giac 58%, SymPy 42%. Rubi is the
   path to breadth for integration *with* steps. →
   [research](research/01-cas-and-step-engines.md)
+- **Wolfram|Alpha-level answers are reachable with open engines:** on the
+  same benchmark Mathematica solves 97.4%; the union of open engines
+  including Rubi solves **98.3%**, 83% without Rubi. ODEs stay the largest gap
+  (SymPy 71.5% vs Mathematica 95.4%). →
+  [research 05](research/05-open-source-answer-parity.md)
+- **Our portfolio spike** (88 hard problems; SymPy, Rubi port, Maxima, Giac,
+  FriCAS): the union solved **87**, SymPy alone 79. SymPy and FriCAS returned
+  3 wrong answers between them, and verification caught all 3. →
+  [spike 3](../research/spikes/README.md#spike-3-multi-engine-portfolio)
 - **No open library gives limit steps**, so the limit solver is native. →
   [research](research/01-cas-and-step-engines.md)
 - **How the industry does it:** Wolfram|Alpha and Photomath use hand-written
@@ -63,8 +75,9 @@ syntax** has the best value (3–4 engineer-weeks); MathML (2–3 wk), photo OCR
 ## Plan
 
 v1.0 (derivatives, integrals, limits; verified; behind an API) in roughly
-**6–8 months** for one developer with AI agents, then breadth phases (roughly
-15–20 months to broad coverage). The bottleneck is review time, so Phase 0
+**7–9 months** for one developer with AI agents. Symbolab-like breadth takes
+roughly 15–18 months, Wolfram|Alpha-level breadth in mathematics roughly
+19–24 months. The bottleneck is review time, so Phase 0
 builds the review tools (HTML step diffs, corpus reports, CI gates) first. →
 [10](10-roadmap.md), [12](12-development-workflow.md)
 
@@ -72,5 +85,6 @@ builds the review tools (HTML step diffs, corpus reports, CI gates) first. →
 
 Steps that are correct but not human-like; subtle bugs in agent-written rules;
 the long tail of unsolved problems; wrong answers; Python performance; bus
-factor of one. Each has a mitigation built into the architecture or the
+factor of one; the remaining answer gap to Mathematica (ODEs, PDEs); running
+several engines; the Rubi port. Each has a mitigation built into the architecture or the
 workflow. → [11](11-risks.md)

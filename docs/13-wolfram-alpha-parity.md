@@ -1,0 +1,363 @@
+# 13 · Wolfram|Alpha parity
+
+The product goal is to be **as good as Symbolab and Wolfram|Alpha, or
+better**. Scope and non-goals are set by
+[ADR-0011](adr/0011-wolfram-alpha-math-parity.md): all of Wolfram|Alpha's
+*mathematics*, one solution per query, no plots, LaTeX plus a `task` field.
+This document describes how we get there. The evidence is in
+[research 04](research/04-wolfram-alpha-math-gap.md) (what Wolfram|Alpha
+does), [research 05](research/05-open-source-answer-parity.md) (what open
+engines can do) and the [portfolio spike](../research/spikes/README.md#spike-3-multi-engine-portfolio).
+
+## 1. What "as good as Wolfram|Alpha" means, measurably
+
+Wolfram|Alpha is really three things, and we need a plan for each:
+
+1. **An answer engine** (Mathematica): very broad and very strong.
+2. **A step generator** (separate from the answer engine, behind the Pro
+   paywall): narrower than the answers.
+3. **An interpreter**: chooses one reading of the input and lets the user
+   switch assumptions.
+
+| Dimension | Wolfram\|Alpha | incal target | How we measure |
+|---|---|---|---|
+| Answer coverage | Mathematica: 97.4% of 106,812 integrals, 95.4% of 28,076 ODEs | ≥ Mathematica where the open portfolio allows (integrals, limits, sums, number theory, polynomial systems); a documented, shrinking gap elsewhere (ODEs, PDEs) | verified-solve rate per task on public suites (§6) |
+| Answer form | 73.5% "grade A" (optimal form) on integrals | ≥ 85% grade A (Rubi alone reaches 84.7%; the open union reaches 90.4%) | leaf-size ratio against Rubi's published optimal antiderivatives |
+| Correctness | no verification is shown | **every answer verified**, or clearly labelled unverified | verification log; wrong answers in corpora = 0 |
+| Step coverage | Pro only; missing for hard, numeric and special-function results | steps for every task in the registry, free; at least a verification derivation for every oracle answer (§3.7) | step level per problem (L0–L3, §3.7) |
+| Methods | method choice for some topics | alternative methods for the main families ([05](05-step-engine.md)) | count of tasks with ≥ 2 methods |
+| Interpretation | silent ambiguity choices (`1/2x`, `6÷2x`) | explicit interpretation and assumptions, switchable through `overrides` ([04](04-latex-input.md)) | ambiguity-table tests |
+| Numerics | arbitrary precision, number recognition | arbitrary precision; rigorous error bounds where possible; recognised closed forms labelled "conjectured" | numeric suites (§4) |
+| Latency | 3–20 s budgets; "computation time exceeded" on the free tier | p95 < 3 s for the synchronous API; jobs up to 60 s | `incal stats` latency histograms |
+
+## 2. Gap analysis by area
+
+The "gap" is between the **open-source union** and Mathematica, from
+[research 05 §11](research/05-open-source-answer-parity.md#11-gap-summary-by-area).
+The phases are those of the [roadmap](10-roadmap.md).
+
+| Area | Gap | Plan | Phase |
+|---|---|---|---|
+| Derivatives | none | own rules (100% steps) | 1 |
+| Indefinite integrals | small with a Rubi port (98.3% union vs 97.4%), large without (83%) | Rubi rules compiled into `incal` rules (steps for free) + FriCAS + Giac + Maxima + SymPy | 2 / 5 |
+| Definite and improper integrals | moderate (conditions, branch cuts) | antiderivative + continuity checks; Maxima `defint`, SymPy `meijerint`; rigorous numeric value always | 2 |
+| Limits and series | small | own limit rules; SymPy Gruntz, FriCAS MRV, Maxima, Giac; numeric confirmation | 3 / 5 |
+| Equations, inequalities, systems | about even for polynomials; moderate for transcendental | own rules; SymPy `solveset`, Giac; later msolve | 4 |
+| Sums, products, recurrences | moderate | own rules (telescoping, known series); Maxima `simplify_sum`/`zeilberger`, SymPy, Giac; FriCAS `guess` | 5 |
+| ODEs | **large** (71.5% vs 95.4%; nonlinear 2nd order 18% vs 76%) | own methods (Kovacic, symmetry, Bessel/hypergeometric recognition) on top of SymPy; validated numeric solution as fallback | 5 / later |
+| PDEs | very large | separable and first-order linear only; numeric otherwise | later |
+| Integral transforms | moderate | tables + properties + partial fractions; SymPy, Maxima | 5 |
+| Linear algebra | none | own rules (row operations etc.); SymPy | 6 |
+| Complex analysis, vector analysis | small–moderate | own rules; SymPy, Maxima | 6 |
+| Number theory | none | own rules for steps; PARI/GP for answers | 7 |
+| Special functions | small (numerics); breadth gaps (Mathieu, Heun) | mpmath, python-flint (Arb); rule tables for identities | 7 |
+| Discrete math, logic, sets | small | own rules; SymPy, PARI/GP | 7 |
+| Statistics, probability | small (no curated data needed) | own formulas, exact arithmetic; SymPy `stats` | 8 |
+| Simplification ("alternate forms") | moderate (`FullSimplify` with assumptions) | candidates from several engines, proven equivalent, ranked (§3.6) | 2 onwards |
+
+## 3. The oracle portfolio
+
+One CAS is not enough: SymPy alone solves 42% of the integral benchmark. The
+open-source **union** solves 98.3%, so the design runs **several engines and
+keeps the best verified answer** ([ADR-0012](adr/0012-oracle-portfolio.md)).
+Sage does the same with a first-answer-wins chain and no verification; we
+add verification and ranking.
+
+### 3.1 Engines
+
+| Engine | Licence | How it runs | Strongest at | From phase |
+|---|---|---|---|---|
+| SymPy ≥ 1.15 | BSD-3 | in the worker process | broad baseline: limits (Gruntz), sums, series, ODEs, solving, matrices | 0 |
+| Rubi rules 4.17.3 | MIT | **compiled into `incal` rules** (interim: `rubi-integrate`, MIT) | indefinite integrals, optimal forms, steps | 2 (spike) / 5 |
+| FriCAS ≥ 1.3 | BSD-3 | subprocess pool | integration (Risch, algebraic functions), MRV limits, finite sums, `guess` | 2 |
+| Giac ≥ 1.9 | GPL-3+ | subprocess pool | fast integrals, sums, limits, solving | 2 |
+| Maxima ≥ 5.46 (+ `maxima-share`) | GPL-2 | subprocess pool | definite integrals, `simplify_sum`, `zeilberger`, `solve_rec`, Laplace | 2 |
+| PARI/GP ≥ 2.15 | GPL-2+ | `gp` subprocess pool (or `cypari2` in an isolated worker) | factorization, primality, number fields, polynomial roots, continued fractions | 7 |
+| mpmath, python-flint (Arb) | BSD-3; MIT wrapper over LGPL-3 FLINT | in the worker process | arbitrary precision, rigorous intervals, special functions, PSLQ | 0 / 7 |
+| *Candidates* (each needs an ADR): msolve (GPL-2), Reduce/Redlog (BSD), ore_algebra (GPL-2+), CADO-NFS (LGPL-2.1+) | | | polynomial systems, quantifier elimination, creative telescoping, huge factorizations | later |
+
+**Licensing.** All engines are compatible with AGPL-3.0-or-later as separate
+programs. The GPL engines run **as separate processes** that talk through
+pipes. This keeps the licence boundary clear, which matters most for
+Maxima's GPL-2 terms. It also isolates crashes and hangs.
+
+### 3.2 Adapter contract
+
+```python
+class Engine(Protocol):
+    name: str                       # "fricas"
+    version: str                    # recorded in every solution
+    def capabilities(self) -> frozenset[TaskId]: ...
+    def solve(self, task: Task, budget: Budget) -> Candidate | NoAnswer: ...
+
+@dataclass(frozen=True)
+class Candidate:
+    engine: str
+    answer: Expr                    # incal.ir, never a SymPy object
+    conditions: tuple[Condition, ...]   # e.g. "a > 0", "x ≠ 0"
+    seconds: float
+    raw: str                        # kept for the log, never shown
+```
+
+- **Printers:** `incal.ir` → each engine's input syntax (our own printers,
+  round-trip tested).
+- **Readers:** each engine's output → `incal.ir` through **our own small
+  grammar per engine**. We never use `sympify`/`eval`, because engine output
+  can echo user symbol names (CLAUDE.md rule).
+- **Normalization table per engine.** The spike hit every one of these:
+  `%e`/`%pi`/`%i`; `ln` vs `log`; `Gamma` vs `gamma`; FriCAS
+  `dilog(z) = Li₂(1 − z)`; Maxima postfix `n!` and `li[2](…)`; Giac `e` and
+  `i` as names; infinities (`inf`, `minf`, `+infinity`, `%plusInfinity`);
+  unevaluated results (`'sum(…)`, `integrate(…)`, `integral(…)`); FriCAS
+  `"failed"` unions; and missing library packages (Maxima's `simplify_sum`
+  ships in `maxima-share`).
+- **Missing capabilities are adapted.** For example, FriCAS has no infinite
+  symbolic sums, so the adapter computes the closed partial sum and takes a
+  limit. Each adaptation is unit-tested.
+
+### 3.3 Process model
+
+- **Warm pools:** each engine has a pool of pre-started processes sized to
+  the CPU budget, and each process handles one problem at a time. A cold
+  start costs up to a few tenths of a second per problem (in the spike, the
+  median solve time *including* start-up was 0.04–0.23 s); warm pools avoid
+  it.
+- **Hard limits:** wall-clock kill of the whole process group, a memory
+  rlimit, no network, and a read-only filesystem.
+- **Recycling:** a process is restarted after *K* problems, after any timeout,
+  and after any error. Maxima's `assume` facts and FriCAS's workspace leak
+  state between problems.
+- **Framing:** each request gets a unique marker so that banners, warnings
+  and echoes cannot be mistaken for answers. The spike's `@@` marker is the
+  minimal version of this.
+- **Packaging:** one container image with the Debian/Ubuntu packages `maxima`,
+  `maxima-share`, `fricas`, `xcas` (Giac) and `pari-gp`, about 500 MB
+  installed, mostly FriCAS. `incal` without the image still works, using
+  SymPy only; `GET /v1/version` lists the engines that are available.
+
+### 3.4 Scheduling
+
+```mermaid
+flowchart LR
+    T[Task] --> T0["Tier 0: step engine + own tables (< 200 ms)"]
+    T0 -->|verified, textbook form| DONE[Select and present]
+    T0 -->|no answer or poor form| T1["Tier 1: engines for this task, in parallel, per-engine budgets"]
+    T1 --> V[Verify each candidate]
+    V --> STOP{"Stop rule"}
+    STOP -->|"top-priority engine verified, or all engines finished, or budget spent"| DONE
+    STOP -->|otherwise| T1
+```
+
+- **Budgets:** each task has an entry in the registry (§5), for example
+  "integral: 8 s synchronous, 60 s as a job". The global budget caps the sum.
+- **Stop rule:** stop when the highest-priority engine for the task has
+  returned a verified answer, or when every engine has finished, or when the
+  budget is spent. Then cancel the rest.
+- **Determinism:** selection (§3.6) is a pure function of the *set* of
+  candidates. Timing can only change that set when an engine finishes near
+  its budget edge. Each solution records `engines_answered`. Cache keys
+  include engine versions. The corpus and the CI determinism gate run in
+  `--complete` mode, which waits for every engine's full budget, so their
+  output is byte-identical.
+
+### 3.5 Verification per task
+
+No candidate is accepted unverified. On 88 problems, SymPy and FriCAS
+returned wrong answers, and Giac returned a wrong exact value next to a
+correct numeric one. Every one was caught (§9).
+
+| Task | Primary check | Secondary check |
+|---|---|---|
+| Antiderivative | d/dx F − f = 0 at random exact rational and high-precision points over the **whole** real domain (both signs), with a real-valued variable | symbolic zero test; continuity of F on the intervals where it is used |
+| Definite / improper integral | rigorous numeric integration (`acb.integral`) or two independent mpmath methods | singularity scan of the interval; divergence detection |
+| Limit | numeric sequence towards the point at increasing precision, with extrapolation | two engines agree |
+| Infinite sum or product | `nsum`/`nprod` with acceleration | two engines agree; a convergence test |
+| Finite sum, recurrence | exact check for several *n* | initial terms |
+| Equation, system, inequality | exact substitution | completeness: root isolation for polynomials; sign-change scan otherwise; "may be incomplete" flag |
+| ODE | substitution (`checkodesol`), initial conditions | numeric solution comparison |
+| Transform | numeric forward/inverse at sample points | table identities |
+| Number theory | product of factors = N; primality certificates | — |
+| Simplification, alternate form | equivalence test ([07](07-verification-and-quality.md)) | — |
+
+### 3.6 Choosing the answer to show
+
+The research shows that "shortest answer" alone picks the optimal form only
+88.5% of the time. Most misses are needless complex numbers or special
+functions. The score is therefore
+
+`score = weighted leaf count + penalties`, with penalties for:
+
+- `i` in a real problem;
+- special functions that are not in the input when an elementary form exists;
+- nested radicals;
+- `log` without `|·|` where the domain needs it;
+- **discontinuities on the real line** (for example Weierstrass-substitution
+  antiderivatives that jump at x = π, which cause wrong definite integrals);
+- unnecessary piecewise results.
+
+Ties go to the task's engine priority. For integrals this is Rubi > FriCAS >
+Giac > Maxima > SymPy, which reaches 89.6% grade A in the research data.
+We prefer the form that the step engine reached, so the steps end exactly at
+the displayed answer. Up to three other verified-equivalent forms become
+"alternate forms".
+
+### 3.7 From an answer to steps
+
+Wolfram|Alpha often has an answer but no steps. Our rule is that **every
+verified answer comes with steps**, at one of four levels:
+
+| Level | Meaning | Source |
+|---|---|---|
+| L3 | full human method | step engine; **compiled Rubi rules** (each Rubi rule application is a step, explained by one template per rule section) |
+| L2 | method outline + verified intermediate results | traced oracles: SymPy `manualintegrate` rules, SymPy ODE hints (`classify_ode`), Gosper/Zeilberger certificates (the WZ certificate turns an identity into checkable rational-function algebra), PARI factorization ("ECM found p; check p·q = N") |
+| L1 | answer + **verification derivation** | for any oracle answer we can fully explain the check: differentiate the antiderivative, substitute the solution into the ODE or equation, expand the partial-sum formula. These are tasks the step engine covers completely |
+| L0 | answer only | not allowed for tasks in the registry |
+
+Rubi deserves emphasis. Its ~7,400 rules are a step-by-step integration
+system by construction (Rubi's own `ShowSteps` prints them). Compiling them
+into `incal` rules ([06](06-solvers-by-domain.md), [05](05-step-engine.md))
+would give step-by-step integration with coverage close to Mathematica's
+*answers*. That is the clearest single place where we can beat
+Wolfram|Alpha. The Phase 2 spike decides how we do it.
+
+## 4. Numerics
+
+Numerics is a Wolfram|Alpha strength that Symbolab lacks.
+
+- **Arbitrary precision:** `\pi` to 1000 digits, the decimal value of every
+  exact answer (mpmath, with guard digits), and rigorous enclosures with
+  python-flint/Arb where the function is supported.
+- **Exact algorithms with steps:** repeating decimals, continued fractions,
+  base conversion, long division, Euclid's algorithm.
+- **Number recognition:** mpmath `identify`/`pslq`/`findpoly` against a basis
+  of constants (π, e, ln 2, ζ(3), Catalan, √k …). The result is labelled
+  "possible closed form, agrees to N digits", never "exact".
+- **Numerical methods by name:** Newton, bisection, secant, fixed point,
+  trapezoid, Simpson, Euler, Runge–Kutta. Every iteration is a step, shown in
+  a table.
+- **Numeric fallback:** when no engine finds a closed form, return a rigorous
+  numeric value and say so, instead of failing.
+
+## 5. Task registry
+
+Wolfram|Alpha supports hundreds of kinds of math query. Each of our kinds is
+**one registry entry** that drives the router, the API (`GET /v1/tasks`), the
+corpus coverage report and the docs:
+
+```yaml
+- id: integral.indefinite
+  inputs: {expr: latex, var: optional}
+  latex_forms: ['\int <expr> \, d<var>']
+  output: antiderivative
+  steps: incal.solvers.integral
+  oracles: [rubi, fricas, giac, maxima, sympy]   # priority order
+  verify: antiderivative
+  budget_ms: {sync: 8000, job: 60000}
+  phase: 2
+- id: numbers.continued_fraction
+  inputs: {expr: latex, terms: optional}
+  output: continued_fraction
+  steps: incal.solvers.numbers
+  oracles: [pari, mpmath]
+  verify: convergents
+  budget_ms: {sync: 2000, job: 10000}
+  phase: 7
+```
+
+Targets: about 40 tasks at v1.0 (calculus), about 150 by the end of Phase 8,
+covering Wolfram|Alpha's mathematics categories except plots and curated
+knowledge.
+
+## 6. Measuring parity, within licence terms
+
+| Suite | Content | Licence / status | Compare against |
+|---|---|---|---|
+| Rubi test suite | tens of thousands of integrals **with optimal antiderivatives** (90,745 of Abbasi's 106,812 come from it) | Rubi is MIT; confirm the test-suite repository's licence | Rubi's optimal forms (grading); Abbasi's published Mathematica results |
+| Abbasi integration database (Summer 2024) | 106,812 integrals, per-system results and grades | licence unknown — **ask the author before using or redistributing** | Mathematica per-problem pass/grade |
+| Abbasi ODE database (2026) | 28,076 ODEs | licence unknown — ask | Mathematica, Maple per-problem pass |
+| Wester problem set; Gruntz thesis examples | limits, simplification | check each source | published results |
+| Own corpora | every task, generated or hand-written, expected answers from oracles | AGPL (ours) | portfolio and previous releases |
+
+Rules:
+
+- **Never** call the Wolfram|Alpha website or API from code, CI or scripts.
+  Its terms forbid automated use and storing results. A human may run
+  occasional manual spot checks and keep only their own notes.
+- The **Free Wolfram Engine** may be used for local differential testing
+  **only after written confirmation from Wolfram** that this counts as
+  permitted "testing". Its outputs must never be committed or published.
+- Mathematica comparisons use **published** per-problem results (Abbasi's
+  reports) and only as pass/fail and grade numbers.
+- The parity dashboard is `incal corpus --suite <name> --compare published`.
+  It gives, per task, the verified-solve rate, the optimal-form rate, step
+  levels L0–L3 and p95 latency, next to the published figures.
+
+## 7. Where we can beat Wolfram|Alpha
+
+| Wolfram\|Alpha weakness ([research 04 §5](research/04-wolfram-alpha-math-gap.md)) | incal answer |
+|---|---|
+| Steps paywalled | AGPL, self-hostable, steps always included |
+| Steps cover less than answers | the L1 rule: every answer has at least a verification derivation; compiled Rubi gives L3 for most integrals |
+| No visible verification | every step and answer verified; the status is part of the output |
+| Silent ambiguity choices | explicit interpretation plus `overrides` |
+| Answers correct but not in textbook form (73.5% grade A) | ranked portfolio, target ≥ 85% grade A |
+| Generic-case answers without conditions | conditions are part of `Candidate` and are shown (`n ≠ −1`, `a > 0`) |
+| Timeouts on the free tier | self-hosted budgets; asynchronous jobs |
+| Fragile LaTeX handling | own LaTeX parser with a real-world corpus ([04](04-latex-input.md)) |
+| Restrictive terms (no caching, no automation) | open API, cacheable output |
+
+## 8. Where parity is unrealistic, and what we do instead
+
+| Area | Why | What we ship |
+|---|---|---|
+| Nonlinear and non-constant-coefficient ODEs | SymPy 18–33% vs Mathematica 76–95%; no other open solver is benchmarked | our own Kovacic, Lie-symmetry and special-function-form recognisers over time; meanwhile a validated numeric solution with a clear label |
+| PDEs | no strong open solver | separable and first-order linear; numerics |
+| Algebraic-function integrals (Blake/Trager cases) | Mathematica-only cluster | FriCAS; accept a gap; numeric definite values |
+| Definite integrals that need generated conditions; exotic special functions (Mathieu, Heun) | engines lack them | rigorous numeric values + PSLQ recognition, labelled |
+| `FullSimplify` with assumptions | decades of Mathematica heuristics | multi-engine candidates, proven equivalent, ranked; assumptions passed to every engine |
+| Curated knowledge, units, plots, typed English | out of scope by [ADR-0011](adr/0011-wolfram-alpha-math-parity.md) | — |
+
+## 9. Evidence: the portfolio spike
+
+`research/spikes/portfolio/portfolio_spike.py` ran SymPy 1.15.0rc3,
+`rubi-integrate` 0.0.3, Maxima 5.46, Giac 1.9 and FriCAS 1.3.10 on 88 problems
+(antiderivatives, definite integrals, infinite and finite sums, limits). Each
+engine had 30 s per problem. Every answer was checked independently, and
+every reference value passed its own mpmath self-check.
+[Full results](../research/spikes/portfolio/portfolio_results.md).
+
+| Problems | SymPy | Rubi | Maxima | Giac | FriCAS | **Portfolio** |
+|---|---|---|---|---|---|---|
+| Antiderivatives (32) | 30 | **32** | 31 | 31 | 32 | **32** |
+| Definite and improper (18) | 12 | — | 16 | 11 | 8 | **17** |
+| Infinite sums (13) | 13 | — | 13 | 12 | 5 | **13** |
+| Finite symbolic sums (5) | 4 | — | 5 | 4 | 4 | **5** |
+| Limits (20) | 20 | — | 20 | 20 | 19 | **20** |
+| **Total (88)** | 79 | 32/32 | 85 | 78 | 68 | **87** |
+
+What this shows for the design:
+
+1. **The union beats every single engine** (87 vs 79 for SymPy alone), and
+   no engine is best everywhere. This is the reason for ADR-0012.
+2. **Wrong answers are real.** SymPy gave an antiderivative valid only for
+   x > 1 and a spurious imaginary part on `∫₀¹ ln x/(1+x) dx`. FriCAS gave π/√3
+   instead of 2π/√3 for `∫₀^{2π} dx/(cos x + 2)`, the discontinuous
+   antiderivative trap of §3.6. Verification is mandatory.
+3. **Adapters are real work.** Seven of the first run's ten "wrong answers"
+   were harness bugs: float sample points near poles, engine refusals read as
+   answers, a missing `maxima-share`. This is why §3.2 and §3.5 insist on
+   exact sample points and per-engine readers.
+4. **Rubi without Mathematica already works on hard textbook integrals**
+   (`rubi-integrate`: 32/32, no wrong answers).
+5. **One integral was solved by nothing**: `∫₀^π x sin x/(1+cos²x) dx`, which
+   needs the x → π − x symmetry trick. Our own rules will matter even with
+   every engine running.
+6. **PARI/GP is 70–100× faster than SymPy at factoring** (50-digit
+   semiprime: 0.47 s vs 31.6 s).
+
+## 10. Effort
+
+Breadth work is spread over Phases 4–8 of the [roadmap](10-roadmap.md). The
+portfolio itself is built in Phases 2–3 (FriCAS, Giac, Maxima adapters with
+verification and selection) and grows with each family. The risks are
+R16–R18 in [11](11-risks.md).

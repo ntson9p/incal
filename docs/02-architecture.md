@@ -19,7 +19,7 @@ flowchart LR
     A[LaTeX + optional task] --> P[Parse & interpret]
     P -->|Problem IR + assumptions| C[Classify / route]
     C --> S[Step engine<br/>rules + strategies]
-    C --> O[Answer engine<br/>SymPy · Giac · FriCAS]
+    C --> O["Answer engines (portfolio)<br/>SymPy · FriCAS · Giac · Maxima · PARI/GP"]
     S -->|step tree| V[Verifier]
     O -->|reference answer| V
     V -->|verified step tree| R[Presenter<br/>LaTeX · i18n text · highlights]
@@ -60,11 +60,13 @@ flowchart TB
       ORA[incal.oracle<br/>adapters]
     end
 
-    subgraph Sidecars["Oracles"]
-      SYM[SymPy in-process]
-      GIAC[Giac process]
-      FRI["FriCAS (optional, CI)"]
-      RUBI["Rubi provider<br/>(Phase 2 spike)"]
+    subgraph Sidecars["Oracle portfolio (ADR-0012)"]
+      SYM["SymPy, mpmath, python-flint<br/>(in process)"]
+      GIAC[Giac pool]
+      FRI[FriCAS pool]
+      MAX["Maxima pool<br/>(+ maxima-share)"]
+      PARI["PARI/GP pool<br/>(Phase 7)"]
+      RUBI["Rubi rules<br/>(Phase 2 spike)"]
     end
 
     LOG[(SQLite<br/>unsolved log · feedback · stats)]
@@ -75,7 +77,7 @@ flowchart TB
     SOLV --> VER --> PRES
     SOLV --> ORA
     VER --> ORA
-    ORA --> SYM & GIAC & FRI & RUBI
+    ORA --> SYM & GIAC & FRI & MAX & PARI & RUBI
     Workers --> LOG
     PRES --> REP
 ```
@@ -97,7 +99,7 @@ future client needs no engine change.
 | `incal.core` | Rule and strategy framework, search, the step-tree model. See [05](05-step-engine.md). | `ir` |
 | `incal.algebra` | The shared "workhorse" rules: simplify, expand, factor, fractions, exponents/logs, trig identities. Used as sub-steps by every solver. | `core` |
 | `incal.solvers.<family>` | One plug-in per problem family (derivative, integral, limit, equation, ODE, series, matrix, …). See [06](06-solvers-by-domain.md). | `core`, `algebra`, `oracle` |
-| `incal.oracle` | Adapters: IR ↔ SymPy conversion; Giac and other back ends behind one interface with timeouts. | SymPy ≥ 1.15, mpmath; Giac client |
+| `incal.oracle` | The **engine portfolio** ([13](13-wolfram-alpha-parity.md), [ADR-0012](adr/0012-oracle-portfolio.md)): one adapter per engine (printer, reader grammar, normalization), warm subprocess pools, budgets, stop rule, candidate ranking. | SymPy ≥ 1.15, mpmath; FriCAS, Giac, Maxima, PARI/GP binaries |
 | `incal.verify` | Per-step and final-answer verification. See [07](07-verification-and-quality.md). | mpmath, `oracle` |
 | `incal.present` | Step tree → solution document: LaTeX with highlight markup, localized text from message keys, collapsible levels, alternate forms, decimal values. | Fluent (i18n) |
 | `incal.report` | Static, self-contained HTML rendering of solutions and corpus runs (KaTeX), for reviewing step quality. | KaTeX (bundled) |
@@ -125,9 +127,9 @@ sequenceDiagram
         par
             W->>W: step engine search
         and
-            W->>O: reference answer (own timeout)
+            W->>O: candidates from the engines for this task (parallel, budgets)
         end
-        W->>W: verify steps + compare with reference
+        W->>W: verify candidates, rank them, verify steps against the chosen answer
         W->>W: present (LaTeX, text, highlights)
         W-->>A: solution
         A->>C: SET (TTL)
@@ -152,7 +154,7 @@ Notes:
 flowchart LR
     subgraph C1["v1: one container (or one VM)"]
       API[FastAPI<br/>uvicorn] --> POOL[Worker pool<br/>N sandboxed processes]
-      POOL --> G[Giac process]
+      POOL --> G["Engine pools<br/>FriCAS · Giac · Maxima · PARI/GP"]
       API & POOL --> DB[(SQLite file:<br/>cache · unsolved log)]
     end
     U[Clients] --> API
@@ -161,8 +163,9 @@ flowchart LR
 Later, only if traffic requires it: several API/worker containers behind a load
 balancer, Redis for a shared cache and job queue, PostgreSQL for the logs.
 
-- **Start simple:** one Docker image (API + worker pool + Giac) and a SQLite
-  file. This is enough for development, corpus runs and a public API with
+- **Start simple:** one Docker image (API + worker pool + engine binaries
+  from the distribution packages `fricas`, `xcas`, `maxima`, `maxima-share`,
+  `pari-gp`, about 500 MB) and a SQLite file. This is enough for development, corpus runs and a public API with
   modest traffic, and it is operable by one person.
 - **Workers** are long-lived Python processes (SymPy import and rule
   compilation are paid once). Each job runs in a child process with
@@ -182,8 +185,7 @@ balancer, Redis for a shared cache and job queue, PostgreSQL for the logs.
 |---|---|---|---|
 | Engine language | **Python 3.13** | Largest permissive CAS ecosystem; fastest path to breadth; easy for mathematicians to contribute rules. ([ADR-0003](adr/0003-python-sympy-core.md)) | Rust/C++ CAS from scratch (years of work); TypeScript + CortexJS (weak at integrals/limits/ODEs) |
 | Main CAS / oracle | **SymPy ≥ 1.15** (BSD) | Risch + heuristics + Meijer-G integration, Gruntz limits, `dsolve` with ~50 hints, factoring, series; `manualintegrate` gives full textbook step trees for 81/81 test integrals ([spike](../research/spikes/README.md)). | — |
-| Second oracle | **Giac** (GPL-3, C++) as a separate service | Fast, strong limits/integration, independent code base for cross-checking; allowed by the open-source decision. ([ADR-0006](adr/0006-open-source-gpl.md)) | Maxima (slower, weaker on integration benchmark) |
-| Heavy integration oracle | **FriCAS** (BSD), CI and offline only | Most complete open Risch implementation (77% on the 106k-integral benchmark vs SymPy 42%). | — |
+| Oracle portfolio | **FriCAS** (BSD), **Giac** (GPL-3+), **Maxima** (GPL-2) and later **PARI/GP** (GPL-2+), each as a warm subprocess pool ([ADR-0012](adr/0012-oracle-portfolio.md)) | No single open engine is close to Mathematica; their union is (98.3% vs 97.4% of 106,812 integrals with Rubi). Independent code bases also strengthen cross-checking. | SymPy only (42%); Sage as a framework (replaces our IR); Wolfram Engine (proprietary) |
 | Breadth of integration steps | **Rubi** rules (MIT, ~7,500 rules, 93% on the benchmark) via a provider interface; implementation chosen by a Phase-2 spike. | Rule-based by construction, so every rule application is a step. | Symja `TraceForm` (Java sidecar), `rubi-integrate` (Python, pre-alpha), own rule compiler |
 | Numerics | **mpmath** (BSD), optionally python-flint/Arb (LGPL) for interval checks | High-precision evaluation for verification. | — |
 | LaTeX parsing | **Own Pratt parser** | SymPy's parsers mis-read `e`/`i`, evaluate eagerly and (ANTLR) fail silently ([spike](../research/spikes/README.md)). ([ADR-0005](adr/0005-own-latex-parser.md)) | SymPy Lark backend; CortexJS Compute Engine (TypeScript) |
@@ -212,8 +214,11 @@ balancer, Redis for a shared cache and job queue, PostgreSQL for the logs.
 
 - Rule order and tie-breaks are stable; random verification points come from
   a seed derived from the problem hash.
-- `engine_version` (semver of the rule base + pinned SymPy/Giac versions) is
-  part of every solution and of the cache key.
+- `engine_version` (semver of the rule base + pinned versions of every
+  engine) is part of every solution and of the cache key; each solution also
+  lists `engines_answered`. Corpus and CI runs use `--complete` mode, so the
+  candidate set does not depend on timing
+  ([13 §3.4](13-wolfram-alpha-parity.md#34-scheduling)).
 
 ### 5.3 Observability and the improvement loop
 
@@ -231,8 +236,10 @@ balancer, Redis for a shared cache and job queue, PostgreSQL for the logs.
 - `incal` itself: **AGPL-3.0-or-later** ([ADR-0006](adr/0006-open-source-gpl.md)); the
   running service links to its source code, as AGPL §13 requires.
 - SymPy (BSD), mpmath (BSD), Rubi rules (MIT), KaTeX (MIT): compatible.
-- Giac (GPL-3.0-or-later) runs as a separate service, which keeps it
-  replaceable and isolates its crashes; the license would also allow linking.
+- Giac (GPL-3.0-or-later), Maxima (GPL-2) and PARI/GP (GPL-2.0-or-later) run
+  as separate processes connected by pipes. This keeps the licence boundary
+  clear (no GPL-2-only code is linked into the AGPL engine), keeps engines
+  replaceable and isolates their crashes. FriCAS is BSD.
 
 ## 6. Repository layout (proposed)
 
@@ -246,7 +253,7 @@ incal/
 │   │   ├── core/            # rules, strategies, search, step model
 │   │   ├── algebra/         # shared rewrite rules
 │   │   ├── solvers/         # derivative/, integral/, limit/, …
-│   │   ├── oracle/          # sympy_adapter.py, giac_client.py, …
+│   │   ├── oracle/          # portfolio.py, engines/{sympy,fricas,giac,maxima,pari}.py
 │   │   ├── verify/
 │   │   ├── present/         # latex, highlight, i18n
 │   │   ├── report/          # static HTML report (KaTeX)
@@ -257,7 +264,7 @@ incal/
 │       ├── golden/          # approved step trees (snapshot tests)
 │       └── corpora/         # runners for Rubi suite, textbook sets
 ├── service/                 # FastAPI app, worker pool, Dockerfile
-├── giac-bridge/             # small wrapper driving Giac over stdio
+├── engines/                 # Dockerfile layer + smoke tests for FriCAS, Giac, Maxima, PARI/GP
 ├── docs/                    # this design
 └── research/                # spikes and experiments
 ```
