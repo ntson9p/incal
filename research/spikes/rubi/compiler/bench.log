@@ -1,0 +1,1210 @@
+rubi-0-apostol-0040 answered numeric A 3.743 derivatives agree: 50-digit evaluation at 6 points
+rubi-0-apostol-0031 no_rule   2.791 no rule for Sin[x]^5
+rubi-0-apostol-0074 no_rule   0.049 no rule for x*E^x
+rubi-0-apostol-0100 answered numeric A 0.24 derivatives agree: 50-digit evaluation at 6 points
+rubi-0-bondarenko-0003 no_rule   0.077 no rule for (1 + Cos[x])^(-2)
+rubi-0-bondarenko-0017 no_rule   0.109 no rule for Sqrt[1 + E^(-x)]/(-E^(-x) + E^x)
+rubi-0-bronstein-0001 no_rule   0.241 no rule for (1 + 2*x^8)*Sqrt[1 + x^8]/(x + x^17 + 2*x^9)
+rubi-0-bronstein-0010 no_rule   0.53 no rule for (5*x^2 + 3*(x + E^x)^(1/3) + E^x*(3*x + 2*x^2))/(x*(x + E^x)^(1/3))
+rubi-0-charlwood-0029 no_rule   0.152 no rule for Log[x]/(x^2*Sqrt[1 + x^2])
+rubi-0-charlwood-0009 no_rule   0.064 no rule for ArcSin[x]/(1 + Sqrt[1 + (-x^2)])
+rubi-0-hearn-0081 no_rule   0.048 no rule for 1/Cos[x]
+rubi-0-hearn-0231 no_rule   0.033 no rule for x*Log[a + x^2]
+rubi-0-hearn-0013 no_rule   0.204 no rule for x/((a^2 + x^2)*(b^2 + x^2))
+rubi-0-hearn-0203 no_rule   0.148 no rule for x^2/(1 + x^3 + Sqrt[1 + x^3])
+rubi-0-hearn-0211 no_rule   0.228 no rule for r/Sqrt[-a^2 + 2*b*r^2 + (-2)*k*r]
+rubi-0-hebisch-0002 no_rule   0.112 no rule for E^(x + E^x)*(1 + E^x)/(x + E^x)
+rubi-0-hebisch-0001 no_rule   0.112 no rule for E^x*(1 + (-x^3) + x^4 + (-x^5) + x^6)
+rubi-0-jeffrey-0001 no_rule   0.408 no rule for 1/(5 + (-4)*Cos[x])
+rubi-0-jeffrey-0004 no_rule   0.064 no rule for 1/(p + q*Cos[x] + r*Sin[x])
+rubi-0-moses-0020 answered numeric A 0.079 derivatives agree: 50-digit evaluation at 6 points
+rubi-0-moses-0044 no_rule   0.064 no rule for x*E^x
+rubi-0-moses-0008 no_rule   0.049 no rule for E^x*Sin[x]
+rubi-0-stewart-0037 no_rule   0.051 no rule for Sqrt[t]*Log[t]
+rubi-0-stewart-0149 answered numeric A 0.362 derivatives agree: 50-digit evaluation at 6 points
+rubi-0-stewart-0108 no_rule   0.032 no rule for Cos[3*x]*Cos[4*x]
+rubi-0-stewart-0328 no_rule   0.028 no rule for x*Sec[x]*Tan[x]
+rubi-0-stewart-0136 answered numeric A 0.273 derivatives agree: 50-digit evaluation at 6 points
+rubi-0-stewart-0364 no_rule   0.047 no rule for E^x*Cos[4 + 3*x]
+rubi-0-timofeev-0178 answered numeric A 0.456 derivatives agree: 50-digit evaluation at 6 points
+rubi-0-timofeev-0259 no_rule   0.145 no rule for x^3*Sqrt[-x^2 + 2*r*x]
+rubi-0-timofeev-0493 no_rule   0.051 no rule for (a^(k*x) + a^(l*x))^2
+rubi-0-timofeev-0305 no_rule   0.16 no rule for (-1 + x^2)/(x*Sqrt[1 + 3*x^2 + x^4])
+rubi-0-timofeev-0523 no_rule   0.05 no rule for E^((-2)*x)*(-3 + E^(7*x))^(2/3)
+rubi-0-timofeev-0251 no_rule   0.081 no rule for Sqrt[1 + x^2]/(2 + x^2)
+rubi-0-timofeev-0186 answered numeric A 0.235 derivatives agree: 50-digit evaluation at 6 points
+rubi-0-timofeev-0310 no_rule   0.041 no rule for (-1 + x^3)/(2 + x^3)^(1/3)
+rubi-0-timofeev-0560 no_rule   0.013 no rule for Sinh[x]
+rubi-0-timofeev-0495 no_rule   0.031 no rule for (a^(k*x) + a^(l*x))^4
+rubi-0-welz-0023 no_rule   0.048 no rule for Sqrt[x + Sqrt[a^2 + x^2]]/Sqrt[a^2 + x^2]
+rubi-0-welz-0066 no_rule   0.217 no rule for (a + x)/(Sqrt[x^3 + (-x^2*(1 + a^2)) + x*a^2]*(-a + x))
+rubi-0-welz-0036 no_rule   0.095 no rule for x/((1 + (-x^3))^(1/3)*(1 + x))
+rubi-0-wester-0005 no_rule   0.09 no rule for 1/(4 + 3*Cos[x] + 4*Sin[x])
+rubi-0-wester-0006 no_rule   0.055 no rule for 1/(5 + 3*Cos[x] + 4*Sin[x])
+rubi-1.1.1.2-1892 answered numeric A 0.026 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.1.2-1067 answered numeric A 0.201 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.1.2-1273 answered numeric B 2.578 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.1.2-1812 time   31.69 time limit
+rubi-1.1.1.2-0147 answered numeric A 0.104 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.1.2-1763 no_rule   0.264 no rule for ((-2)*b^(2/3)*x^4 + k^(2/3)*(-1 + Sqrt[3])*(a + (-b*c/k))^(2/3))/Sqr
+rubi-1.1.1.2-0226 answered numeric A 0.065 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.1.2-1649 no_rule   0.321 no rule for (1 + (-Sqrt[b]*x^2/(Sqrt[k]*Sqrt[a + (-b*c/k)])))/Sqrt[a + b*x^4/k +
+rubi-1.1.1.2-1234 no_ir   0.047 Hypergeometric2F1 has no IR form
+rubi-1.1.1.2-1272 answered numeric B 3.516 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.1.2-0253 answered numeric A 1.04 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.1.2-1125 answered numeric A 0.429 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.1.2-0540 answered failed  0.361 the antiderivative is not real at b=-8, x=-88/3, where the integrand is
+rubi-1.1.1.2-1533 answered failed  0.074 the antiderivative is not real at b=-7/2, x=13/5, where the integrand is
+rubi-1.1.1.2-1221 no_ir   0.163 EllipticE has no IR form
+rubi-1.1.1.2-0393 answered numeric A 0.273 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.1.2-1175 no_ir   0.201 EllipticE has no IR form
+rubi-1.1.1.2-0049 answered numeric A 0.083 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.1.2-1334 answered numeric A 0.595 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.1.2-1302 answered numeric B 4.635 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.1.2-1800 answered numeric A 0.478 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.1.2-0409 answered failed  0.471 the derivative is not real at a=-4/3, b=1, x=3, where the integrand is
+rubi-1.1.1.2-0214 answered numeric A 0.4 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.1.3-1773 answered failed  1.9 the antiderivative is not real at a=25/7, b=5/6, c=-9/5, k=-23/9, l=-7/6, m=-13/
+rubi-1.1.1.3-2782 no_ir   1.166 EllipticF has no IR form
+rubi-1.1.1.3-1490 answered numeric A 0.322 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.1.3-2792 no_ir   1.424 EllipticF has no IR form
+rubi-1.1.1.3-1855 answered numeric A 0.375 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.1.3-0730 answered failed  0.81 derivatives differ at a=-5/7, b=1/5, c=-25/8, k=-5/9, x=1/2: (0.0508164613159652
+rubi-1.1.1.3-0906 answered numeric A 0.596 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.1.3-0301 answered numeric A 0.317 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.1.3-3084 time   60.001 
+rubi-1.1.1.3-2624 time   35.89 time limit
+rubi-1.1.1.3-0079 answered numeric A 0.424 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.1.3-2877 no_rule   0.166 no rule for 1/(Sqrt[-1 + x]*Sqrt[-12 + 8*x + (-x^2)])
+rubi-1.1.1.3-0668 answered numeric A 1.742 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.1.3-0985 no_ir   0.265 Hypergeometric2F1 has no IR form
+rubi-1.1.1.3-2225 answered failed  1.613 derivatives differ at A=17/7, B=-27/7, a=25/7, b=-7/9, c=5/2, k=2/7, x=-3/5: 3.6
+rubi-1.1.1.3-0197 answered numeric A 1.113 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.1.3-0848 no_ir   0.194 EllipticF has no IR form
+rubi-1.1.1.3-0590 answered failed  3.413 derivatives differ at a=2/3, b=11/3, c=-15/4, k=34/9, x=-31/9: (14.2786505429252
+rubi-1.1.1.3-2327 answered numeric A 0.895 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.1.3-3029 answered failed  1.081 the derivative is not real at a=5/3, b=1, c=11/4, k=-1/2, l=-5/3, m=7/2, x=1/5, 
+rubi-1.1.1.3-0005 answered numeric A 0.356 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.1.3-2772 no_ir   1.728 EllipticF has no IR form
+rubi-1.1.1.3-1280 answered numeric A 0.206 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.1.3-1748 answered failed  0.622 the antiderivative is not real at A=3, B=13/6, a=4/3, b=7/6, c=4, k=13/4, x=11/7
+rubi-1.1.1.3-2977 no_ir   2.143 EllipticF has no IR form
+rubi-1.1.1.3-2538 answered numeric A 1.052 derivatives agree: 50-digit evaluation at 3 points
+rubi-1.1.1.3-1570 answered numeric A 0.495 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.1.3-1023 answered numeric B 2.022 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.1.3-0362 answered numeric A 0.88 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.1.3-0719 answered numeric A 0.364 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.1.3-2779 no_ir   0.88 EllipticF has no IR form
+rubi-1.1.1.3-2390 answered numeric A 1.749 derivatives agree: 50-digit evaluation at 5 points
+rubi-1.1.1.3-0155 answered numeric A 0.343 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.1.3-0600 answered failed  2.78 derivatives differ at a=1/2, b=11/3, c=-13/4, k=9/7, x=17/5: 1.41079266780483 ≠ 
+rubi-1.1.1.3-0815 answered unknown  0.153 only 0 valid sample points
+rubi-1.1.1.3-1945 answered numeric A 0.387 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.1.3-1999 answered numeric A 0.676 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.1.4-0085 no_rule   1.586 no rule for (-621 + (-370)*x + 2890*x^2)*(7 + 5*x)^(3/2)/(Sqrt[-5 + 2*x]*Sqrt[1 
+rubi-1.1.1.4-0022 answered numeric A 1.146 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.1.4-0115 no_ir   0.283 Hypergeometric2F1 has no IR form
+rubi-1.1.1.4-0156 no_rule   0.699 no rule for (a + b*x + c*x^2)/(x^2*Sqrt[-1 + k*x]*Sqrt[1 + k*x])
+rubi-1.1.1.5-0019 no_rule   0.282 no rule for (A + B*x + C*x^2 + k*x^3)*(a + b*x)^2/(c + l*x)^(5/2)
+rubi-1.1.1.5-0006 no_rule   0.316 no rule for (A + B*x + C*x^2 + k*x^3)/((a + b*x)^2*Sqrt[c + l*x])
+rubi-1.1.1.6-0025 no_rule   1.156 no rule for (A + B*x + C*x^2)/(Sqrt[a*c + (-b*c*x)]*Sqrt[a + b*x]*(k + l*x)^2)
+rubi-1.1.1.6-0032 no_rule   0.913 no rule for (A + B*x + C*x^2)/(Sqrt[a*c + (-b*c*x)]*Sqrt[a + b*x]*(k + l*x)^2)
+rubi-1.1.1.6-0068 no_rule   0.652 no rule for (A + B*x + C*x^2)*Sqrt[a + b*x]*Sqrt[c + k*x]/Sqrt[l + m*x]
+rubi-1.1.1.7-0012 no_rule   1.004 no rule for (c*m + k*l + 2*k*m*x)*Sqrt[a + b*x]/(Sqrt[c + k*x]*Sqrt[l + m*x]*Sqr
+rubi-1.1.1.7-0025 no_rule   1.285 no rule for (B*b^3 + C*x*b^3 + (-a*C*b^2))/((a + b*x)^(5/2)*Sqrt[c + k*x]*Sqrt[l
+rubi-1.1.2.2-1028 no_ir   0.344 EllipticF has no IR form
+rubi-1.1.2.2-0570 answered unknown  0.218 only 0 valid sample points
+rubi-1.1.2.2-0462 answered numeric A 0.518 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.2.2-0463 answered numeric A 0.431 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.2.2-0850 no_ir   0.204 EllipticE has no IR form
+rubi-1.1.2.2-1050 no_ir   0.196 Hypergeometric2F1 has no IR form
+rubi-1.1.2.2-0288 error   1.022 RecursionError: maximum recursion depth exceeded in comparison
+rubi-1.1.2.2-0039 answered numeric A 0.281 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.2.2-0831 no_ir   0.143 EllipticF has no IR form
+rubi-1.1.2.2-1068 no_ir   0.168 Hypergeometric2F1 has no IR form
+rubi-1.1.2.2-0661 no_rule   0.138 no rule for x^(1 + m)*(a*(2 + m) + b*x^2*(3 + m))/Sqrt[a + b*x^2]
+rubi-1.1.2.2-0062 answered numeric A 0.467 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.2.2-0317 no_rule   0.14 no rule for (1 + x^2)/(1 + x^4)
+rubi-1.1.2.2-0618 no_rule   0.508 no rule for (1 + (-Sqrt[b]*x^2/(Sqrt[a]*c)))/Sqrt[a + b*x^4/c^2]
+rubi-1.1.2.3-0084 no_rule   0.055 no rule for (c + k*x^2)/(a + b*x^2)^(3/2)
+rubi-1.1.2.3-0153 no_rule   0.174 no rule for 1/((-a + (-b*x^2))^(1/3)*(c*x^2 + 9*a*c/b))
+rubi-1.1.2.3-0139 no_rule   0.127 no rule for 1/((3*a + b*x^2)*(a + (-b*x^2))^(7/3))
+rubi-1.1.2.3-0252 no_rule   0.103 no rule for 1/(Sqrt[-1 + (-x^2)]*Sqrt[2 + (-3)*x^2])
+rubi-1.1.2.3-0301 no_rule   0.093 no rule for 1/((2 + (-3)*x^2)^(1/4)*(4 + (-3)*x^2))
+rubi-1.1.2.3-0022 no_rule   0.102 no rule for (c + k*x^2)^2/(a + b*x^2)
+rubi-1.1.2.4-0513 no_rule   0.126 no rule for (A + B*x^2)*Sqrt[a + b*x^2]/x^4
+rubi-1.1.2.4-0993 no_rule   0.227 no rule for x^2/(Sqrt[4 + (-x^2)]*Sqrt[c + a*x^2])
+rubi-1.1.2.4-0853 no_rule   0.105 no rule for (a + b*x^2)^2/((c + k*x^2)^(3/2)*Sqrt[l*x])
+rubi-1.1.2.4-0611 no_rule   0.11 no rule for (a + b*x^2)^2*Sqrt[c + k*x^2]/x^10
+rubi-1.1.2.4-0147 no_rule   0.087 no rule for (c + k*x^2)*(a + b*x^2)^2/x^2
+rubi-1.1.2.4-0272 no_rule   0.126 no rule for x^3*(c + k*x^2)^2/(a + b*x^2)^2
+rubi-1.1.2.4-0841 no_rule   0.104 no rule for (a + b*x^2)^2*Sqrt[l*x]/Sqrt[c + k*x^2]
+rubi-1.1.2.4-0242 no_rule   0.113 no rule for x^4/((a + b*x^2)*(c + k*x^2)^2)
+rubi-1.1.2.4-0343 no_rule   0.07 no rule for x^(7/2)*(A + B*x^2)*(a + b*x^2)
+rubi-1.1.2.4-1003 no_rule   0.195 no rule for x^2/(Sqrt[1 + 4*x^2]*Sqrt[2 + (-3)*x^2])
+rubi-1.1.2.4-0885 no_rule   0.189 no rule for 1/((a + (-b*x^2))*Sqrt[c + (-k*x^2)]*(l*x)^(3/2))
+rubi-1.1.2.4-0547 no_rule   0.125 no rule for (A + B*x^2)*(a + b*x^2)^(5/2)/x^4
+rubi-1.1.2.4-0308 no_rule   0.174 no rule for 1/(x^3*(a + b*x^2)^2*(c + k*x^2)^2)
+rubi-1.1.2.4-0790 no_rule   0.108 no rule for (A + B*x^2)*Sqrt[a + b*x^2]/(c*x)^(7/2)
+rubi-1.1.2.4-0411 no_rule   0.173 no rule for (a + b*x^2)^2*(c + k*x^2)^3/Sqrt[x]
+rubi-1.1.2.5-0108 no_rule   0.215 no rule for Sqrt[a + b*x^2]*Sqrt[c + k*x^2]/(l + m*x^2)^(3/2)
+rubi-1.1.2.5-0060 no_rule   0.112 no rule for (a + b*x^2)/((c + k*x^2)*Sqrt[l + m*x^2])
+rubi-1.1.2.5-0067 no_rule   0.175 no rule for Sqrt[l + m*x^2]/((a + b*x^2)*Sqrt[c + k*x^2])
+rubi-1.1.2.6-0029 no_rule   0.221 no rule for (A + B*x^2)*(l*x)^m/((a + b*x^2)^3*(c + k*x^2))
+rubi-1.1.2.6-0043 no_rule   0.272 no rule for (A + B*x^2)*(l*x)^m/((a + b*x^2)^3*(c + k*x^2)^3)
+rubi-1.1.2.6-0036 no_rule   0.214 no rule for (A + B*x^2)*(l*x)^m/((a + b*x^2)^3*(c + k*x^2)^2)
+rubi-1.1.2.8-0124 no_rule   0.157 no rule for x^6*(c + k*x^2 + l*x^4 + m*x^6)/(a + b*x^2)^2
+rubi-1.1.2.8-0006 no_rule   0.093 no rule for (A + B*x)*Sqrt[a + b*x^2]/x^2
+rubi-1.1.2.8-0092 no_rule   0.189 no rule for (A + B*x + C*x^2 + c*x^3)/(x^2*(a + b*x^2))
+rubi-1.1.2.8-0004 no_rule   0.064 no rule for (A + B*x)*Sqrt[a + b*x^2]
+rubi-1.1.3.2-1664 answered failed  0.535 the antiderivative is not real at a=-10/9, b=13/4, x=34/9, where the integrand i
+rubi-1.1.3.2-1133 no_ir   0.241 EllipticF has no IR form
+rubi-1.1.3.2-2191 answered numeric A 0.401 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.3.2-1755 answered failed  0.518 derivatives differ at a=2, b=-23/6, x=4: 0.127577590769957 ≠ (0.0051031036307982
+rubi-1.1.3.2-1989 answered failed  0.569 derivatives differ at a=-11/4, b=3/2, x=1/4: 0.00943027730265037 ≠ (-0.032933571
+rubi-1.1.3.2-1175 answered numeric A 0.469 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.3.2-0917 answered numeric A 0.087 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.3.2-1662 answered numeric A 0.339 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.3.2-2922 answered numeric A 0.294 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.3.2-2195 answered numeric A 0.465 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.3.2-2856 no_rule   0.265 no rule for (2*a^(1/3) + (-x*b^(1/3)))/(a^(2/3) + b^(2/3)*x^2 + (-x*a^(1/3)*b^(1
+rubi-1.1.3.2-2670 no_ir   0.312 Hypergeometric2F1 has no IR form
+rubi-1.1.3.2-2125 answered numeric A 0.416 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.3.2-1716 answered numeric A 0.548 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.3.2-0464 no_ir   0.19 EllipticF has no IR form
+rubi-1.1.3.2-2318 answered numeric A 0.794 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.3.2-1399 no_ir   0.105 EllipticF has no IR form
+rubi-1.1.3.2-2513 no_rule   0.031 no rule for x^(-1 + 2*n)*(a + b*x^n)
+rubi-1.1.3.2-2136 answered numeric A 0.276 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.3.2-2079 no_rule   0.348 no rule for (1 + (-Sqrt[b]*x^2/Sqrt[a]))/Sqrt[a + b*x^4]
+rubi-1.1.3.2-1273 answered numeric A 0.347 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.3.2-0458 answered numeric A 0.187 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.3.2-2575 answered numeric A 0.622 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.3.2-1641 answered numeric A 0.664 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.3.2-0750 error   0.729 RecursionError: maximum recursion depth exceeded in comparison
+rubi-1.1.3.2-1098 answered numeric A 0.409 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.3.2-1984 no_rule   0.278 no rule for (2*b^(1/3) + (-x*a^(1/3)))/(b^(2/3) + a^(2/3)*x^2 + (-x*a^(1/3)*b^(1
+rubi-1.1.3.2-0097 answered numeric A 0.06 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.3.2-0931 no_rule   0.407 no rule for (1 + (-x^2))/Sqrt[1 + x^4]
+rubi-1.1.3.2-1429 no_rule   0.22 no rule for (2*(1 + (-Sqrt[3])) + 4^(1/3)*x)/Sqrt[2 + x^3]
+rubi-1.1.3.2-0693 no_rule   0.121 no rule for (Sqrt[2] + (-Sqrt[3]*x^2))/(2 + 3*x^4)
+rubi-1.1.3.2-0864 no_ir   0.173 EllipticF has no IR form
+rubi-1.1.3.2-1132 no_ir   0.179 EllipticF has no IR form
+rubi-1.1.3.2-2064 answered numeric A 0.183 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.3.2-1665 answered failed  0.272 the antiderivative is not real at a=7/3, b=-3, x=5/2, where the integrand is
+rubi-1.1.3.2-2321 answered numeric B 0.53 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.3.3-0226 no_rule   0.06 no rule for (c + k*x^n)^(-1/n)/(a + b*x^n)
+rubi-1.1.3.3-0027 no_rule   0.062 no rule for (a + b*x^3)^3/(c + k*x^3)^(13/3)
+rubi-1.1.3.3-0123 no_rule   0.051 no rule for (c + k*x^4)^q/(a + b*x^4)^2
+rubi-1.1.3.3-0121 no_rule   0.038 no rule for (a + b*x^4)*(c + k*x^4)^q
+rubi-1.1.3.3-0102 no_rule   0.067 no rule for (a + b*x^4)^(1/4)/(c + k*x^4)
+rubi-1.1.3.4-0535 no_rule   0.091 no rule for (A + B*x^3)*(a + b*x^3)^(5/2)*(c*x)^(5/2)
+rubi-1.1.3.4-0347 no_rule   0.175 no rule for x*Sqrt[a + (-b*x^3)]/(2*a*(5 + (-3)*Sqrt[3]) + (-b*x^3))
+rubi-1.1.3.4-0088 no_rule   0.086 no rule for x^11*(A + B*x^3)/(a + b*x^3)^3
+rubi-1.1.3.4-0019 no_rule   0.06 no rule for (A + B*x^3)*(a + b*x^3)^2/x^6
+rubi-1.1.3.4-0258 no_rule   0.024 no rule for (A + B*x^3)/(x^5*(a + b*x^3)^(5/2))
+rubi-1.1.3.4-0024 no_rule   0.144 no rule for x^8*(A + B*x^3)*(a + b*x^3)^5
+rubi-1.1.3.4-0135 no_rule   0.016 no rule for (A + B*x^3)*(a + b*x^3)/Sqrt[x]
+rubi-1.1.3.4-0804 no_rule   0.052 no rule for x^3*(a + b/x^2)/(c + k/x^2)^(3/2)
+rubi-1.1.3.4-0878 no_rule   0.061 no rule for x^(-1 + 3*n)*(a + b*x^n)/(c + k*x^n)
+rubi-1.1.3.4-0339 no_rule   0.068 no rule for 1/((8*c + (-a*x^3))*(c + a*x^3)^(3/2))
+rubi-1.1.3.4-0507 no_rule   0.196 no rule for 1/(x*Sqrt[a + b*x^3]*Sqrt[c + k*x^3])
+rubi-1.1.3.4-0274 no_rule   0.118 no rule for 1/(x^4*(4*c + a*x^3)*Sqrt[c + a*x^3])
+rubi-1.1.3.6-0040 no_rule   0.123 no rule for (A + B*x^n)*(l*x)^m/((a + b*x^n)^2*(c + k*x^n)^3)
+rubi-1.1.3.6-0006 no_rule   0.089 no rule for (A + B*x^n)*(c + k*x^n)*(l*x)^m/(a + b*x^n)^2
+rubi-1.1.3.8-0276 no_rule   0.077 no rule for x^14*(c + k*x^3 + l*x^6 + m*x^9)/(a + b*x^3)^3
+rubi-1.1.3.8-0025 no_rule   0.017 no rule for (b*x + c*x^2)/(a + k*x^3)
+rubi-1.1.3.8-0472 no_rule   0.04 no rule for (c + k*x + l*x^2 + m*x^3 + n*x^4)*(a + b*x^3)^(3/2)/x^11
+rubi-1.1.3.8-0336 no_rule   0.104 no rule for (c + k*x + l*x^2)*(a + b*x^3)^4/x^3
+rubi-1.1.3.8-0559 no_rule   0.014 no rule for (3 + (-2)*x)/(729 + (-64)*x^6)
+rubi-1.1.3.8-0121 no_rule   0.017 no rule for (c + k*x)/(a + (-b*x^4))^4
+rubi-1.1.3.8-0108 no_rule   0.016 no rule for (c + k*x)/Sqrt[a + (-b*x^3)]
+rubi-1.1.3.8-0567 no_rule   0.019 no rule for (81 + 36*x^2 + 16*x^4)/(729 + (-64)*x^6)^2
+rubi-1.1.3.8-0300 no_rule   0.035 no rule for (c + k*x^3 + l*x^6 + m*x^9)/(x^9*(a + b*x^3)^3)
+rubi-1.1.4.2-0337 no_rule   0.039 no rule for (a*x^m + b*x^(1 + (-2)*m))^(-3)
+rubi-1.1.4.2-0250 no_rule   0.079 no rule for (a*x^2 + b*x^3)^(3/2)/x^8
+rubi-1.1.4.2-0093 no_rule   0.037 no rule for x/Sqrt[a*x + b*x^4]
+rubi-1.1.4.2-0125 no_rule   0.06 no rule for x^(3/2)/(a*x + b*Sqrt[x])^(3/2)
+rubi-1.1.4.2-0037 no_rule   0.058 no rule for 1/(-x + b*x^3)
+rubi-1.1.4.2-0004 answered numeric A 0.084 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.1.4.2-0070 no_rule   0.078 no rule for x^2/(a*x + b*x^3)^(3/2)
+rubi-1.1.4.3-0059 no_rule   0.095 no rule for x^11*(A + B*x^2)/(b*x^2 + c*x^4)^2
+rubi-1.1.4.3-0293 no_rule   0.111 no rule for x^2*(a + b/x)^n/(c + k*x)^2
+rubi-1.1.4.3-0196 no_rule   0.085 no rule for x^(17/2)*(A + B*x^2)/(b*x^2 + c*x^4)^2
+rubi-1.1.4.3-0290 no_rule   0.13 no rule for (a + b/x)^n/(x^3*(c + k*x))
+rubi-1.1.4.3-0036 no_rule   0.118 no rule for (A + B*x^2)*(b*x^2 + c*x^4)^3/x^13
+rubi-1.2.1.1-0123 answered numeric B 0.145 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.2.1.1-0089 answered failed  0.346 derivatives differ at a=26/9, b=19/6, x=5/2: 0.0267359821760119 ≠ (0.0 + 0.0j)
+rubi-1.2.1.1-0100 answered numeric B 0.117 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.2.1.1-0026 answered numeric B 0.072 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.2.1.2-0973 no_rule   0.025 no rule for (a^2 + (-b^2*x^2))^p*(a + b*x)^(3/2)
+rubi-1.2.1.2-1493 answered numeric B 1.362 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.2.1.2-0192 no_rule   0.142 no rule for x^2/(a^2 + b^2*x^2 + 2*a*b*x)^(3/2)
+rubi-1.2.1.2-1375 no_rule   0.09 no rule for 1/(Sqrt[1 + (-3)*x + x^2]*(3 + (-2)*x)^(5/2))
+rubi-1.2.1.2-2162 no_rule   0.154 no rule for (a + b*x + c*x^2)^4/(k + l*x)^12
+rubi-1.2.1.2-1458 answered numeric A 0.415 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.2.1.2-0895 no_rule   0.081 no rule for Sqrt[12 + (-3)*a^2*x^2]*(2 + a*x)^(3/2)
+rubi-1.2.1.2-2049 no_rule   0.185 no rule for (x*(a*k^2 + c*b^2) + a*b*k + b*c*k*x^2)^(5/2)/(b + k*x)^(3/2)
+rubi-1.2.1.2-1629 answered numeric A 1.368 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.2.1.2-2408 no_rule   0.2 no rule for 1/((k*x + b*k/(2*c))*Sqrt[a + b*x + c*x^2])
+rubi-1.2.1.2-1243 no_rule   0.331 no rule for (b*k + 2*c*k*x)^3/(a + b*x + c*x^2)^(3/2)
+rubi-1.2.1.2-2509 no_rule   0.708 no rule for 1/((-a^2*c^2 + 2*b^2*k^2 + 9*c^2*k^2*x^2 + a*b*c*k + 9*b*c*x*k^2)^(1
+rubi-1.2.1.2-0414 no_rule   0.104 no rule for (a + k*x)^(7/2)/(b*x + c*x^2)^(3/2)
+rubi-1.2.1.2-0972 no_rule   0.176 no rule for (a^2 + (-b^2*x^2))^p/(a + b*x)^3
+rubi-1.2.1.2-2590 no_rule   0.172 no rule for (b^2 + c^2*x^2 + b*c*x)^p*(a*b + (-a*c*x))^p
+rubi-1.2.1.2-0019 no_rule   0.135 no rule for (b*x + c*x^2)^(3/2)/x^5
+rubi-1.2.1.2-2055 no_rule   0.18 no rule for (x*(a*k^2 + c*b^2) + a*b*k + b*c*k*x^2)^(5/2)/(b + k*x)^(15/2)
+rubi-1.2.1.2-0148 no_rule   0.171 no rule for x^5*(a^2 + b^2*x^2 + 2*a*b*x)^(3/2)
+rubi-1.2.1.2-0635 no_rule   0.075 no rule for 1/((a + c*x^2)^2*Sqrt[b + k*x])
+rubi-1.2.1.2-1730 no_rule   0.174 no rule for 1/((a^2 + b^2*x^2 + 2*a*b*x)^(5/2)*(c + k*x)^(7/2))
+rubi-1.2.1.2-0069 no_rule   0.058 no rule for x/Sqrt[4*x + (-x^2)]
+rubi-1.2.1.2-0860 no_rule   0.043 no rule for (1 + x)/Sqrt[1 + (-x^2)]
+rubi-1.2.1.2-0806 no_rule   0.102 no rule for (a^2 + (-b^2*x^2))^(7/2)/(a + b*x)^4
+rubi-1.2.1.2-1987 no_rule   0.208 no rule for (x*(a*k^2 + c*b^2) + a*b*k + b*c*k*x^2)^2/(b + k*x)^(5/2)
+rubi-1.2.1.2-1952 no_rule   0.171 no rule for 1/(Sqrt[x*(a*k^2 + c*b^2) + a*b*k + b*c*k*x^2]*(b + k*x)^3)
+rubi-1.2.1.2-1742 no_rule   0.16 no rule for (c + k*x)^m/(a^2 + b^2*x^2 + 2*a*b*x)^(5/2)
+rubi-1.2.1.2-0419 no_rule   0.101 no rule for 1/((b*x + c*x^2)^(3/2)*(a + k*x)^(3/2))
+rubi-1.2.1.2-1958 no_rule   0.121 no rule for (b + k*x)/(x*(a*k^2 + c*b^2) + a*b*k + b*c*k*x^2)^(3/2)
+rubi-1.2.1.2-0430 no_rule   0.093 no rule for Sqrt[a + b*x]/Sqrt[(-2)*x + (-3)*x^2]
+rubi-1.2.1.2-1127 no_rule   0.133 no rule for (a + b*x + c*x^2)^2/(b*k + 2*c*k*x)^2
+rubi-1.2.1.3-2264 no_rule   0.412 no rule for (l + m*x)*Sqrt[a + k*x]/Sqrt[c*a^2 + (-a*b*k) + (-b*x*k^2) + (-c*k^2
+rubi-1.2.1.3-1562 no_rule   0.2 no rule for (b + 2*c*x)*(a + b*x + c*x^2)^(3/2)/(k + l*x)^2
+rubi-1.2.1.3-0808 no_rule   0.218 no rule for (A + B*x)*(a^2 + b^2*x^2 + 2*a*b*x)^(5/2)/x^(9/2)
+rubi-1.2.1.3-1125 no_rule   0.177 no rule for (A + B*x)*(b*x + c*x^2)^2/(a + k*x)^7
+rubi-1.2.1.3-0897 no_rule   0.173 no rule for (k + l*x)/(x^3*(a + b*x + c*x^2)^2)
+rubi-1.2.1.3-0065 no_rule   0.05 no rule for (a + k*x)/(b*x + c*x^2)^3
+rubi-1.2.1.3-0055 no_rule   0.098 no rule for x*(a + k*x)/(b*x + c*x^2)^2
+rubi-1.2.1.3-2295 no_rule   0.191 no rule for (a + b*x)*(1 + (-x) + x^2)^3*(1 + x)^3
+rubi-1.2.1.3-1254 no_rule   0.171 no rule for (A + B*x)/((b*x + c*x^2)^3*(a + k*x)^(5/2))
+rubi-1.2.1.3-2201 no_rule   0.19 no rule for (l + m*x)*(c*a^2 + (-a*b*k) + (-b*x*k^2) + (-c*k^2*x^2))^(5/2)/(a + 
+rubi-1.2.1.3-0585 answered numeric A 0.596 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.2.1.3-1826 answered failed  1.01 the antiderivative is not real at A=-3, B=-7/2, a=-3/4, b=19/9, c=25/8, k=-22/7,
+rubi-1.2.1.3-2628 no_rule   0.157 no rule for (5 + (-x))/((2 + 5*x + 3*x^2)^(5/2)*(3 + 2*x)^(5/2))
+rubi-1.2.1.3-1226 no_rule   0.141 no rule for (A + B*x)*(b*x + c*x^2)^2/(a + k*x)^(3/2)
+rubi-1.2.1.3-1515 no_rule   0.242 no rule for (b + 2*c*x)*(a + b*x + c*x^2)^3*(k + l*x)^3
+rubi-1.2.1.3-0034 no_rule   0.131 no rule for (A + B*x)*(b*x + c*x^2)^3/x^3
+rubi-1.2.1.3-0205 no_rule   0.389 no rule for Sqrt[x]*(A + B*x)*(b*x + c*x^2)^(3/2)
+rubi-1.2.1.3-0043 no_rule   0.134 no rule for x^4*(a + k*x)/(b*x + c*x^2)
+rubi-1.2.1.3-0824 no_rule   0.183 no rule for (A + B*x)/(x^(5/2)*(a^2 + b^2*x^2 + 2*a*b*x)^(3/2))
+rubi-1.2.1.3-0802 no_rule   0.186 no rule for x^(3/2)*(A + B*x)*(a^2 + b^2*x^2 + 2*a*b*x)^(5/2)
+rubi-1.2.1.3-2344 no_rule   0.21 no rule for (A + B*x)*(a + b*x + c*x^2)^3/(k + l*x)^6
+rubi-1.2.1.3-2129 no_rule   0.209 no rule for (a + b*x)/(Sqrt[a^2 + b^2*x^2 + 2*a*b*x]*(c + k*x)^(7/2))
+rubi-1.2.1.3-0711 no_rule   0.209 no rule for (A + B*x)/(x^3*Sqrt[a^2 + b^2*x^2 + 2*a*b*x])
+rubi-1.2.1.3-1779 no_rule   0.2 no rule for (A + B*x)*(c + k*x)/(a^2 + b^2*x^2 + 2*a*b*x)^(5/2)
+rubi-1.2.1.3-0938 no_rule   0.133 no rule for x*(A + B*x)*(a + b*x + c*x^2)^(5/2)
+rubi-1.2.1.3-2194 no_rule   0.365 no rule for (l + m*x)*(c*a^2 + (-a*b*k) + (-b*x*k^2) + (-c*k^2*x^2))^(3/2)/(a + 
+rubi-1.2.1.3-1146 no_rule   0.151 no rule for (A + B*x)*(a + k*x)^4/(b*x + c*x^2)^2
+rubi-1.2.1.3-1182 no_rule   0.155 no rule for (A + B*x)*(b*x + c*x^2)^(3/2)/(a + k*x)^8
+rubi-1.2.1.3-0673 no_rule   0.185 no rule for (A + B*x)*(a^2 + b^2*x^2 + 2*a*b*x)^(3/2)/x^3
+rubi-1.2.1.3-1653 no_rule   0.178 no rule for (b + 2*c*x)/((a + b*x + c*x^2)^(5/2)*Sqrt[k + l*x])
+rubi-1.2.1.3-1952 answered numeric A 1.025 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.2.1.4-0074 no_rule   0.229 no rule for (a^2 + (-b^2*x^2))^(5/2)*(a + b*x)^3/x^4
+rubi-1.2.1.4-0450 no_rule   0.272 no rule for (x*(a*k^2 + c*b^2) + a*b*k + b*c*k*x^2)^(3/2)/(x*(b + k*x))
+rubi-1.2.1.4-0554 no_rule   0.172 no rule for (c + k*x)^2/((a^2 + (-b^2*x^2))*(a + b*x)^2)
+rubi-1.2.1.4-0590 no_rule   0.115 no rule for (a + c*x^2)*(b + k*x)^2/Sqrt[l + m*x]
+rubi-1.2.1.4-0624 no_rule   0.125 no rule for (b + k*x)*Sqrt[a + c*x^2]*Sqrt[l + m*x]
+rubi-1.2.1.4-0284 no_rule   0.194 no rule for (a^2 + (-b^2*x^2))^p/(x^4*(a + b*x)^2)
+rubi-1.2.1.4-0174 no_rule   0.139 no rule for x/((a^2 + (-b^2*x^2))^(3/2)*(a + b*x)^2)
+rubi-1.2.1.4-0611 no_rule   0.18 no rule for Sqrt[b + k*x]/((a + c*x^2)*Sqrt[l + m*x])
+rubi-1.2.1.4-0410 no_rule   0.174 no rule for x^2*(a + b*x^2)^p/(c + k*x)
+rubi-1.2.1.4-0859 no_rule   0.35 no rule for Sqrt[a + b*x + c*x^2]/((k + l*x)*(m + n*x)^3)
+rubi-1.2.1.4-0009 no_rule   0.14 no rule for (a + b*x)*(a^2 + (-b^2*x^2))^(3/2)/x^3
+rubi-1.2.1.4-0077 no_rule   0.304 no rule for (a^2 + (-b^2*x^2))^(5/2)*(a + b*x)^3/x^7
+rubi-1.2.1.4-0481 no_rule   0.396 no rule for x/((x*(a*k^2 + c*b^2) + a*b*k + b*c*k*x^2)^(3/2)*(b + k*x))
+rubi-1.2.1.5-0095 no_rule   0.285 no rule for (2 + 3*x + 5*x^2)^2/(3 + (-x) + 2*x^2)^(5/2)
+rubi-1.2.1.5-0048 no_rule   0.288 no rule for 1/((2 + 3*x + 5*x^2)*(3 + (-x) + 2*x^2)^2)
+rubi-1.2.1.5-0123 no_rule   0.271 no rule for 1/(Sqrt[2 + 3*x + 5*x^2]*Sqrt[3 + (-x) + 2*x^2])
+rubi-1.2.1.6-0005 no_rule   0.143 no rule for (A + B*x)/((a + b*x + c*x^2)^2*(k + l*x^2))
+rubi-1.2.1.6-0143 no_rule   0.322 no rule for (k + l*x)/((a*x^2 + a*(b^2 + (-1*(2*b^2*l^2 + (-c^2*k^2) + b*c*k*l)/
+rubi-1.2.1.6-0067 no_rule   0.093 no rule for 1/(Sqrt[a + c*x^2]*(b + k*x + l*x^2))
+rubi-1.2.1.6-0061 no_rule   0.199 no rule for (a + c*x^2)^(3/2)/(x*(b + k*x + l*x^2))
+rubi-1.2.1.9-0130 no_rule   0.194 no rule for (1 + 3*x + 4*x^2)*(1 + 2*x)^3/(2 + 3*x^2)^(5/2)
+rubi-1.2.1.9-0218 no_rule   0.254 no rule for (1 + 3*x + 4*x^2)*(2 + (-x) + 3*x^2)^(3/2)/(1 + 2*x)^2
+rubi-1.2.1.9-0128 no_rule   0.13 no rule for (1 + 3*x + 4*x^2)/((1 + 2*x)^2*(2 + 3*x^2)^(3/2))
+rubi-1.2.1.9-0011 no_rule   0.15 no rule for (A + B*x + C*x^2)*(a + b*x)^2/Sqrt[a^2 + (-b^2*x^2)]
+rubi-1.2.1.9-0190 no_rule   0.206 no rule for (k + l*x + m*x^2)*Sqrt[a + b*x + c*x^2]/(n + p*x)
+rubi-1.2.1.9-0044 no_rule   0.127 no rule for (A + B*x + C*x^2)*(b + k*x)^2/(a + c*x^2)
+rubi-1.2.2.2-0035 no_rule   0.064 no rule for (3 + (-x^2) + (-2)*x^4)^(-1/2)
+rubi-1.2.2.2-0920 no_rule   0.085 no rule for x^7*Sqrt[a + b*x^2 + c*x^4]
+rubi-1.2.2.2-1040 no_rule   0.066 no rule for (-1 + 5*x^2 + (-x^4))^(-1/2)
+rubi-1.2.2.2-0488 answered failed  0.279 the antiderivative is not real at a=3/7, b=-2, x=-7/6, where the integrand is
+rubi-1.2.2.2-0234 no_rule   0.076 no rule for Sqrt[b*x^2 + c*x^4]/x^2
+rubi-1.2.2.2-0593 no_rule   0.136 no rule for (a^2 + b^2*x^4 + 2*a*b*x^2)^(5/2)/x^3
+rubi-1.2.2.2-0938 no_rule   0.095 no rule for x^3*(a + b*x^2 + c*x^4)^(3/2)
+rubi-1.2.2.2-0086 no_rule   0.068 no rule for (3 + x^2 + 2*x^4)^(-1/2)
+rubi-1.2.2.2-0612 no_rule   0.114 no rule for (a^2 + b^2*x^4 + 2*a*b*x^2)^(5/2)/x^2
+rubi-1.2.2.2-0252 no_rule   0.035 no rule for (b*x^2 + c*x^4)^(3/2)
+rubi-1.2.2.2-1020 answered numeric A 0.267 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.2.2.2-0662 no_rule   0.138 no rule for x^2/(a^2 + b^2*x^4 + 2*a*b*x^2)^(2/3)
+rubi-1.2.2.2-0830 no_rule   0.093 no rule for (a + b*x^2 + c*x^4)^2/x^3
+rubi-1.2.2.2-0570 no_rule   0.137 no rule for (a^2 + b^2*x^4 + 2*a*b*x^2)^(3/2)/x^15
+rubi-1.2.2.3-0253 no_rule   0.08 no rule for (k + l*x^2)*(a + b*x^2 + c*x^4)^2
+rubi-1.2.2.3-0411 no_rule   0.161 no rule for (m + n*x)/(Sqrt[a + b*x^2 + c*x^4]*(k + l*x))
+rubi-1.2.2.3-0408 no_rule   0.214 no rule for (1 + Sqrt[3] + x)/(Sqrt[-4 + x^4 + (-4)*Sqrt[3]*x^2]*(1 + (-Sqrt[3])
+rubi-1.2.2.3-0257 no_rule   0.112 no rule for (a + b*x^2 + c*x^4)^2/(k + l*x^2)^3
+rubi-1.2.2.3-0309 no_rule   0.094 no rule for (7 + 5*x^2)^2/(2 + 3*x^2 + x^4)^(3/2)
+rubi-1.2.2.3-0311 no_rule   0.072 no rule for (2 + 3*x^2 + x^4)^(-3/2)
+rubi-1.2.2.3-0011 no_rule   0.046 no rule for (a + b*x^2)/(a^2 + b^2*x^4)
+rubi-1.2.2.4-0052 no_rule   0.046 no rule for (2 + 3*x^2)/(5 + x^4)^(3/2)
+rubi-1.2.2.4-0250 no_rule   0.15 no rule for 1/(x^3*(a + c*x^4)^2*(b + k*x^2))
+rubi-1.2.2.4-0312 no_rule   0.171 no rule for x^3*Sqrt[a + b*x^2 + c*x^4]/(k + l*x^2)
+rubi-1.2.2.4-0055 no_rule   0.186 no rule for (a + b*x^2)*(1 + x^2)^10*(c*x)^m
+rubi-1.2.2.4-0393 no_rule   0.169 no rule for x^6/((a + b*x^2 + c*x^4)*(k + l*x^2)^(3/2))
+rubi-1.2.2.4-0257 no_rule   0.136 no rule for 1/(x^2*(a + c*x^4)^2*(b + k*x^2))
+rubi-1.2.2.4-0302 no_rule   0.183 no rule for 1/(x^5*(a + b*x^2 + c*x^4)*(k + l*x^2))
+rubi-1.2.2.5-0073 no_rule   0.083 no rule for (2 + (-3)*x + x^2)/(4 + (-5)*x^2 + x^4)
+rubi-1.2.2.5-0102 no_rule   0.177 no rule for (2 + x)*(a + b*x + c*x^2 + k*x^3 + l*x^4 + m*x^5)/(4 + (-5)*x^2 + x^
+rubi-1.2.2.5-0017 no_rule   0.092 no rule for (a + b*x + c*x^2 + k*x^3)/(1 + x^2 + x^4)
+rubi-1.2.2.6-0017 no_rule   0.165 no rule for (A + B*x + C*x^2)*(a + b*x^2 + c*x^4)^2/x^4
+rubi-1.2.2.6-0040 no_rule   0.148 no rule for (A + B*x + C*x^2)*(k*x)^m/(a + b*x^2 + c*x^4)
+rubi-1.2.2.6-0075 no_rule   0.167 no rule for x^7*(4 + x^2 + 3*x^4 + 5*x^6)/(2 + 3*x^2 + x^4)^2
+rubi-1.2.2.6-0061 no_rule   0.148 no rule for x^7*(k + l*x^2 + m*x^4)/(a + b*x^2 + c*x^4)^2
+rubi-1.2.2.7-0026 no_rule   0.094 no rule for (A + B*x^2)*(k + l*x^2)/(a + b*x^2 + c*x^4)^(3/2)
+rubi-1.2.2.7-0019 no_rule   0.099 no rule for (A + B*x^2)*(k + l*x^2)/Sqrt[a + b*x^2 + c*x^4]
+rubi-1.2.2.8-0002 no_rule   0.067 no rule for 1/(Sqrt[a + c*x^4]*(b + k*x)^2)
+rubi-1.2.2.8-0004 no_rule   0.114 no rule for 1/(Sqrt[a + b*x^2 + c*x^4]*(k + l*x)^2)
+rubi-1.2.3.2-0603 no_rule   0.117 no rule for (k*x)^m/(a + b*x^n + c*x^(2*n))^(3/2)
+rubi-1.2.3.2-0614 no_rule   0.119 no rule for (k + l*x)/(a + b*(k + l*x)^2 + c*(k + l*x)^4)
+rubi-1.2.3.2-0200 no_rule   0.172 no rule for x^14*(a + b*x^3 + c*x^6)^(3/2)
+rubi-1.2.3.2-0316 no_rule   0.162 no rule for 1/(x^3*(a + b*x^4 + c*x^8))
+rubi-1.2.3.2-0299 answered numeric A 0.35 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.2.3.2-0406 no_rule   0.098 no rule for x^9/(2 + x^10 + x^5)
+rubi-1.2.3.2-0600 no_rule   0.084 no rule for (a + b*x^n + c*x^(2*n))^(3/2)*(k*x)^m
+rubi-1.2.3.2-0379 no_rule   0.121 no rule for x^4/(1 + 3*x^4 + x^8)
+rubi-1.2.3.2-0301 answered numeric A 0.275 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.2.3.3-0081 no_rule   0.094 no rule for (k + l*x^n)^2/(a + b*x^n + c*x^(2*n))^3
+rubi-1.2.3.3-0064 no_rule   0.085 no rule for (a + c*x^(2*n))^p/(b + k*x^n)^2
+rubi-1.2.3.3-0013 no_rule   0.07 no rule for (1 + x^4)/(1 + x^8)
+rubi-1.2.3.4-0086 no_rule   0.168 no rule for (a + c*x^(2*n))^p*(b + k*x^n)^q*(l*x)^m
+rubi-1.2.3.4-0147 no_rule   0.168 no rule for x*(k + l*x^n)^q/(a + b*x^n + c*x^(2*n))
+rubi-1.2.3.4-0017 no_rule   0.087 no rule for (k + l*x^3)/(a + b*x^3 + c*x^6)
+rubi-1.2.3.4-0130 no_rule   0.125 no rule for x*(b + 2*c*x^2)*(a + b*x^2 + c*x^4)^p
+rubi-1.2.3.5-0001 no_rule   0.234 no rule for (n + k*x^6 + l*x^7 + m*x^8 + p*x + q*x^2 + r*x^3 + s*x^4 + t*x^5)/(a
+rubi-1.2.3.5-0003 no_rule   0.116 no rule for (k + l*x)/(a + b*x^n + c*x^(2*n))
+rubi-1.2.4.2-0050 no_rule   0.101 no rule for x^2/Sqrt[a*x^2 + b*x^3 + c*x^4]
+rubi-1.2.4.2-0103 no_rule   0.112 no rule for 1/(x^3*(a*x + b*x^3 + c*x^5)^2)
+rubi-1.2.4.2-0083 no_rule   0.127 no rule for x^3/(a*x + b*x^3 + c*x^5)
+rubi-1.2.4.2-0007 no_rule   0.097 no rule for x*(a*x^2 + b*x^3 + c*x^4)^2
+rubi-1.3.1-0356 no_rule   0.151 no rule for (5 + x^3)/((1/2 + (-x) + x^2)*(10 + (-6)*x + x^2))
+rubi-1.3.1-0482 no_rule   0.036 no rule for (-1 + x^3)/(-1 + x)
+rubi-1.3.1-0011 answered numeric A 0.14 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.3.1-0055 no_rule   0.095 no rule for 1/(1 + 4*x + 4*x^2 + 4*x^4)
+rubi-1.3.1-0321 no_rule   0.115 no rule for (-x + x^3)/((-1 + x)^2*(1 + x^2))
+rubi-1.3.1-0325 no_rule   0.16 no rule for x^4*(-1 + x)^4/(1 + x^2)
+rubi-1.3.1-0033 no_rule   0.182 no rule for (b^2*x^4 + 4*c^2*x^2 + 4*a*c + 4*b*c*x^3)^4
+rubi-1.3.2-0324 no_rule   0.07 no rule for (x + Sqrt[a + x^2])^n/(a + x^2)
+rubi-1.3.2-0585 no_rule   0.031 no rule for Sqrt[(-1 + x)/(5 + 3*x)]
+rubi-1.3.2-0293 no_rule   0.059 no rule for 1/(b + c*x + k*Sqrt[a + c^2*x^2/k^2])
+rubi-1.3.2-0090 no_rule   0.209 no rule for (1 + (-Sqrt[3]) + x)/((1 + Sqrt[3] + x)*Sqrt[1 + x^3])
+rubi-1.3.2-0644 no_rule   0.101 no rule for (3/Sqrt[1 + x] + 2*Sqrt[3 + (-x)])^2/x
+rubi-1.3.2-0769 no_rule   0.074 no rule for (1 + Sqrt[x])/(x^(5/6) + x^(7/6))
+rubi-1.3.2-0469 answered numeric A 0.323 derivatives agree: 50-digit evaluation at 6 points
+rubi-1.3.2-0147 no_rule   0.102 no rule for (a + b*x)/(x*Sqrt[-1 + x^3])
+rubi-1.3.2-0341 no_rule   0.065 no rule for (x + (-Sqrt[a + x^2]))^n/(a + x^2)^(3/2)
+rubi-1.3.2-0570 answered failed  0.099 the antiderivative is not real at x=-4, where the integrand is
+rubi-1.3.2-0427 no_rule   0.066 no rule for (a + b/x)^m/(c + k*x)
+rubi-1.3.2-0119 no_rule   0.14 no rule for x/(Sqrt[-a + b*x^3]*(a^(1/3)*(1 + (-Sqrt[3])) + (-x*b^(1/3))))
+rubi-2.1-0097 no_rule   0.037 no rule for Sqrt[E^(a + b*x)]/x^3
+rubi-2.1-0091 no_rule   0.045 no rule for Sqrt[E^(a + b*x)]*x^3
+rubi-2.1-0041 no_rule   0.057 no rule for k^(c*(a + b*x))*(l + m*x)^(3/2)
+rubi-2.2-0034 no_rule   0.042 no rule for (c + l*x)*(a + b*(k^(q*(m + p*x)))^n)^2
+rubi-2.2-0060 no_rule   0.047 no rule for (c + l*x)/(a + b*(k^(q*(m + p*x)))^n)^3
+rubi-2.2-0004 no_rule   0.041 no rule for 1/(a + b*E^(c + k*x))
+rubi-2.3-0071 no_rule   0.045 no rule for c^(a + b*x^2)*x^9
+rubi-2.3-0241 no_rule   0.044 no rule for k^(c*(a + b*x)^2)*x^m
+rubi-2.3-0224 no_rule   0.041 no rule for k^(c/(a + b*x)^2)*x^4
+rubi-2.3-0558 no_rule   0.055 no rule for b^(3*Sqrt[1 + (-a*x)]/Sqrt[1 + a*x])/(1 + (-a^2*x^2))
+rubi-2.3-0062 no_rule   0.033 no rule for (a*c^x + b*c^(-x))^(-3)
+rubi-2.3-0185 no_rule   0.066 no rule for c^(a + b*x^n)*x^(-1 + n)
+rubi-2.3-0664 no_rule   0.07 no rule for E^x/Sqrt[-3 + E^(2*x)]
+rubi-2.3-0661 no_rule   0.055 no rule for E^x*Sqrt[1 + E^(2*x)]
+rubi-2.3-0700 no_rule   0.376 no rule for E^(6*x)*Sin[3*x]
+rubi-2.3-0261 no_rule   0.053 no rule for k^(a + b*(c + l*x)^2)/(c + l*x)
+rubi-3.1.2-0030 no_rule   0.058 no rule for x^2/Log[c*x]^2
+rubi-3.1.2-0049 no_rule   0.037 no rule for (a + b*Log[c*x^n])/x^3
+rubi-3.1.2-0120 no_rule   0.053 no rule for Sqrt[Log[a*x^n]]/x^3
+rubi-3.1.2-0129 no_rule   0.053 no rule for x^2/Sqrt[Log[a*x^n]]
+rubi-3.1.4-0260 no_rule   0.134 no rule for x^2*(a + b*Log[c*x^n])*(k + l*x^2)^(3/2)
+rubi-3.1.4-0144 no_rule   0.068 no rule for (a + b*Log[c*x^n])/Sqrt[k + l*x]
+rubi-3.1.4-0227 no_rule   0.12 no rule for x^5*(a + b*Log[c*x^n])/(k + l*x^2)^3
+rubi-3.1.4-0054 no_rule   0.106 no rule for x^4*(a + b*Log[c*x^n])/(k + l*x)^4
+rubi-3.1.4-0382 no_rule   0.11 no rule for (a + b*Log[c*x^n])*(k + l*x^r)^2/x^6
+rubi-3.1.4-0072 no_rule   0.11 no rule for (a + b*Log[c*x^n])/(x^2*(k + l*x)^7)
+rubi-3.1.4-0225 no_rule   0.096 no rule for (a + b*Log[c*x^n])/(x^2*(k + l*x^2)^2)
+rubi-3.1.5-0120 no_rule   0.049 no rule for Log[l*(m + p*Sqrt[x])^k]*(a + b*Log[c*x^n])/x^3
+rubi-3.1.5-0238 no_rule   0.052 no rule for (a + b*Log[c*(k*x^m)^n])^2*(l*x)^q
+rubi-3.1.5-0180 no_rule   0.06 no rule for x*(k + l*Log[m*x^r])*(a + b*Log[c*x^n])^p
+rubi-3.1.5-0165 no_rule   0.039 no rule for (k + l*Log[m*x^r])*(a + b*Log[c*x^n])^2
+rubi-3.1.5-0046 no_rule   0.045 no rule for x^2*Log[k*(1/k + l*Sqrt[x])]*(a + b*Log[c*x^n])
+rubi-3.2.1-0056 no_rule   0.083 no rule for 1/((A + B*Log[l*((a + b*x)/(c + k*x))^n])^2*(c*m + k*m*x)^3)
+rubi-3.2.1-0217 no_rule   0.089 no rule for (A + B*Log[l*(c + k*x)^2/(a + b*x)^2])^2/(a*m + b*m*x)^4
+rubi-3.2.1-0049 no_rule   0.103 no rule for 1/((A + B*Log[l*((a + b*x)/(c + k*x))^n])*(c*m + k*m*x))
+rubi-3.2.1-0123 no_rule   0.071 no rule for (A + B*Log[l*(a + b*x)^2/(c + k*x)^2])/(a*m + b*m*x)
+rubi-3.2.1-0055 no_rule   0.085 no rule for 1/((A + B*Log[l*((a + b*x)/(c + k*x))^n])^2*(c*m + k*m*x)^2)
+rubi-3.2.2-0103 no_rule   0.086 no rule for (A + B*Log[l*(a + b*x)/(c + k*x)])^2/(c*n + k*n*x)^3
+rubi-3.2.2-0081 no_rule   0.239 no rule for (A + B*Log[l*(a + b*x)/(c + k*x)])^2*(c*n + k*n*x)^3/(a*m + b*m*x)^5
+rubi-3.2.2-0121 no_rule   0.15 no rule for (A + B*Log[l*((a + b*x)/(c + k*x))^n])*(c*p + k*p*x)^2/(a*m + b*m*x)
+rubi-3.2.2-0146 no_rule   0.052 no rule for (A + B*Log[l*((a + b*x)/(c + k*x))^n])/(c*p + k*p*x)^2
+rubi-3.2.2-0036 no_rule   0.154 no rule for (A + B*Log[l*(a + b*x)/(c + k*x)])/((a*m + b*m*x)^2*(c*n + k*n*x))
+rubi-3.2.3-0003 no_rule   0.019 no rule for (A + B*Log[l*((a + b*x)/(c + k*x))^n])*(m + p/x)
+rubi-3.2.3-0034 no_rule   0.052 no rule for Log[l*(m*(a + b*x)^p*(c + k*x)^q)^r]/(n + s*x)^5
+rubi-3.2.3-0025 no_rule   0.047 no rule for Log[l*(m*(a + b*x)^p*(c + k*x)^q)^r]*(n + s*x)^4
+rubi-3.3-0462 no_rule   0.049 no rule for (n + r*x)*(a + b*Log[c*(k*(l + m*x)^p)^q])^(3/2)
+rubi-3.3-0311 no_rule   0.152 no rule for x^3*(a + b*Log[c*(k + l*x)^n])^2/(m + p*x^2)
+rubi-3.3-0022 no_rule   0.041 no rule for (a + b*Log[c*(k + l*x)^n])^(-2)
+rubi-3.3-0090 no_rule   0.055 no rule for (m + p*x)/(a + b*Log[c*(k + l*x)^n])
+rubi-3.3-0185 no_rule   0.272 no rule for (a + b*Log[c*(l + m*x)])^2*(n + p*x)^2/(k*l + k*m*x)
+rubi-3.3-0357 no_rule   0.182 no rule for Log[x]/(x^3*(a + b*x + c*x^2))
+rubi-3.3-0232 no_rule   0.232 no rule for (a + b*Log[c*(k + l*x)^n])^3/((m + p*x)*(q + r*x))
+rubi-3.3-0176 no_rule   0.184 no rule for (a + b*Log[c*(l + m*x)])*(n + p*x)^3/(k*l + k*m*x)
+rubi-3.4-0394 no_rule   0.044 no rule for (a + b*Log[c*(k + l*x^m)^n])*(p*x)^q
+rubi-3.4-0589 no_rule   0.072 no rule for x^3*(a + b*Log[c*(k + l/x^(2/3))])^p
+rubi-3.4-0096 no_rule   0.066 no rule for Log[c*(a + b*x^2)^p]^3/x^5
+rubi-3.4-0358 no_rule   0.063 no rule for Log[c*(a + b*x^n)^p]*(k + l*x^(-n))/x
+rubi-3.4-0224 no_rule   0.045 no rule for Log[c*(a + b*x^2)^p]/(k + l*x)
+rubi-3.4-0083 no_rule   0.061 no rule for Log[c*(a + b*x^2)^p]^2/x^7
+rubi-3.4-0316 no_rule   0.073 no rule for Log[c*(a + b*x^2)^p]*(k + l*x^2)/x^4
+rubi-3.4-0465 no_rule   0.044 no rule for (a + b*Log[c*(k + l*x^(2/3))^n])/x^4
+rubi-3.4-0459 no_rule   0.041 no rule for x^2*(a + b*Log[c*(k + l*x^(2/3))^n])
+rubi-3.5-0136 no_rule   0.054 no rule for 1/(x*Sqrt[4 + Log[x]^2])
+rubi-3.5-0275 no_rule   0.017 no rule for Log[(-1 + x)/(1 + x)]
+rubi-3.5-0246 no_rule   0.032 no rule for Log[a + b*x]*(a + b*x)^2
+rubi-3.5-0195 no_rule   0.011 no rule for Log[x]*Sinh[a + b*x]
+rubi-3.5-0200 no_rule   0.042 no rule for Log[x]*Cosh[a + b*x]^3
+rubi-4.1.0-0497 no_rule   0.052 no rule for Sin[a + c*x]^6*(b*Sec[a + c*x])^n
+rubi-4.1.0-0477 no_rule   0.038 no rule for (a*Sin[c + k*x])^(7/2)/(b*Sec[c + k*x])^(3/2)
+rubi-4.1.0-0292 no_rule   0.047 no rule for (k*Cos[a + b*x])^(3/2)/Sqrt[c*Sin[a + b*x]]
+rubi-4.1.0-0182 no_rule   0.03 no rule for Sec[a + b*x]^3/Sin[a + b*x]^5
+rubi-4.1.0-0122 no_rule   0.06 no rule for Cos[a + b*x]^4/Sin[a + b*x]
+rubi-4.1.0-0509 no_rule   0.054 no rule for Sin[b + c*x]^2*Sqrt[a*Csc[b + c*x]]
+rubi-4.1.0-0498 no_rule   0.061 no rule for Sin[a + c*x]^4*(b*Sec[a + c*x])^n
+rubi-4.1.0-0384 no_rule   0.043 no rule for Csc[a + c*x]^6*Sqrt[b*Sec[a + c*x]]
+rubi-4.1.1.1-0028 no_rule   0.046 no rule for (-5 + 3*Sin[c + a*x])^(-3)
+rubi-4.1.1.1-0060 no_rule   0.039 no rule for (a + b*Sin[c + k*x])^(1/3)
+rubi-4.1.1.1-0057 no_rule   0.054 no rule for (a + b*Sin[c + k*x])^(-7/2)
+rubi-4.1.1.2-0190 no_rule   0.056 no rule for Cos[c + b*x]^2/(a + a*Sin[c + b*x])^(5/2)
+rubi-4.1.1.2-0448 no_rule   0.053 no rule for Sec[c + k*x]^4/(a + b*Sin[c + k*x])^2
+rubi-4.1.1.2-0467 no_rule   0.055 no rule for Cos[c + k*x]^8/(a + b*Sin[c + k*x])^8
+rubi-4.1.1.2-0587 no_rule   0.057 no rule for (l*Cos[c + k*x])^(5/2)/(a + b*Sin[c + k*x])^2
+rubi-4.1.1.2-0334 no_rule   0.055 no rule for (k*Cos[c + b*x])^p/(a + a*Sin[c + b*x])^8
+rubi-4.1.1.2-0261 no_rule   0.046 no rule for 1/((a + a*Sin[c + b*x])^3*Sqrt[k*Cos[c + b*x]])
+rubi-4.1.1.2-0507 no_rule   0.054 no rule for Cos[c + k*x]^3/Sqrt[a + b*Sin[c + k*x]]
+rubi-4.1.1.2-0527 no_rule   0.06 no rule for Cos[c + k*x]^5/(a + b*Sin[c + k*x])^(5/2)
+rubi-4.1.1.2-0625 no_rule   0.054 no rule for Sqrt[a + b*Sin[c + k*x]]*(l*Cos[c + k*x])^p
+rubi-4.1.1.3-0037 no_rule   0.072 no rule for Cot[c + b*x]^3*(a + a*Sin[c + b*x])^4
+rubi-4.1.1.3-0067 no_rule   0.064 no rule for Cot[c + b*x]^5/(a + a*Sin[c + b*x])^2
+rubi-4.1.1.3-0189 no_rule   0.054 no rule for Cot[c + k*x]^6/(a + b*Sin[c + k*x])^2
+rubi-4.1.1.3-0183 no_rule   0.055 no rule for Cot[c + k*x]^3/(a + b*Sin[c + k*x])^2
+rubi-4.1.10-0146 no_rule   0.077 no rule for (a + a*Sin[k + l*x])^3*(c + b*x)^m
+rubi-4.1.10-0300 no_rule   0.073 no rule for (l + m*x)*Cos[c + k*x]^2/(a + b*Sin[c + k*x])
+rubi-4.1.10-0047 no_rule   0.053 no rule for Sqrt[c + k*x]*Sin[a + b*x]^2
+rubi-4.1.10-0267 no_rule   0.111 no rule for Cos[c + b*x]^3/((a + a*Sin[c + b*x])*(k + l*x))
+rubi-4.1.10-0155 no_rule   0.06 no rule for (a + b*Sin[l + m*x])/(c + k*x)^2
+rubi-4.1.10-0085 no_rule   0.059 no rule for x^(2 + m)*Sin[a + b*x]^2
+rubi-4.1.11-0083 no_rule   0.049 no rule for (a + b*x^3)*Sin[c + k*x]/x
+rubi-4.1.11-0090 no_rule   0.083 no rule for Sin[c + k*x]*(a + b*x^3)^2/x^2
+rubi-4.1.11-0072 no_rule   0.087 no rule for x^3*Sin[c + k*x]/(a + b*x^2)^3
+rubi-4.1.12-0080 no_rule   0.059 no rule for (a + b*Sin[c + k*x^3])^2/x^6
+rubi-4.1.12-0124 no_rule   0.045 no rule for Sin[Sqrt[x]]/Sqrt[x]
+rubi-4.1.12-0236 no_rule   0.043 no rule for Sin[a + b*(c + k*x)^(2/3)]*(c*l + k*l*x)^(2/3)
+rubi-4.1.12-0286 no_rule   0.053 no rule for 1/(x^2*(a + b*Sin[c + k*(l + m*x)^n])^2)
+rubi-4.1.12-0090 no_rule   0.063 no rule for x^2/(a + b*Sin[c + k*x^3])^2
+rubi-4.1.12-0086 no_rule   0.058 no rule for 1/(x^2*(a + b*Sin[c + k*x^3]))
+rubi-4.1.13-0025 no_rule   0.04 no rule for x*Sin[1/4 + x + x^2]^2
+rubi-4.1.13-0004 no_rule   0.052 no rule for Sin[a + b*x + c*x^2]/x
+rubi-4.1.2.1-0690 no_rule   0.073 no rule for (a + b*Sin[l + m*x])^3/(c + k*Sin[l + m*x])
+rubi-4.1.2.1-0422 no_rule   0.074 no rule for (a + a*Sin[b + k*x])^m*(c + (-c*Sin[b + k*x]))^(-m)
+rubi-4.1.2.1-0768 no_rule   0.076 no rule for Sqrt[a + b*Sin[l + m*x]]/Sqrt[c + k*Sin[l + m*x]]
+rubi-4.1.2.1-0102 no_rule   0.034 no rule for Csc[c + b*x]*(a + a*Sin[c + b*x])^(4/3)
+rubi-4.1.2.1-0594 no_rule   0.062 no rule for (c + b*Sin[k + l*x])^(5/2)/(a + a*Sin[k + l*x])^(3/2)
+rubi-4.1.2.1-0318 no_rule   0.061 no rule for (c + (-c*Sin[b + k*x]))^(5/2)/(a + a*Sin[b + k*x])
+rubi-4.1.2.1-0804 no_rule   0.031 no rule for (a + b*Sin[l + n*x])^m
+rubi-4.1.2.1-0549 no_rule   0.064 no rule for 1/(Sqrt[a + a*Sin[k + l*x]]*(c + b*Sin[k + l*x])^3)
+rubi-4.1.2.1-0381 no_rule   0.07 no rule for (a + a*Sin[b + k*x])^(7/2)/(c + (-c*Sin[b + k*x]))^(15/2)
+rubi-4.1.2.1-0641 no_rule   0.064 no rule for (3 + (-5)*Sin[b + c*x])^(-(1 + m))*(a + a*Sin[b + c*x])^m
+rubi-4.1.2.1-0071 no_rule   0.027 no rule for Sin[c + b*x]/(a + a*Sin[c + b*x])^(3/2)
+rubi-4.1.2.2-0411 no_rule   0.065 no rule for Csc[c + b*x]*Cos[c + b*x]^4/(a + a*Sin[c + b*x])
+rubi-4.1.2.2-1449 no_rule   0.078 no rule for Csc[c + k*x]^2*(a + b*Sin[c + k*x])^2*Sec[c + k*x]^2
+rubi-4.1.2.2-0462 no_rule   0.054 no rule for Sin[c + b*x]*Cos[c + b*x]^4/Sqrt[a + a*Sin[c + b*x]]
+rubi-4.1.2.2-0152 no_rule   0.118 no rule for (a + a*Sin[b + k*x])^m*(c + (-c*Sin[b + k*x]))^3*(l*Cos[b + k*x])^(3
+rubi-4.1.2.2-1259 no_rule   0.074 no rule for Cos[c + k*x]^6*Csc[c + k*x]^6/(a + b*Sin[c + k*x])^2
+rubi-4.1.2.2-0546 no_rule   0.075 no rule for Cos[c + b*x]^5*Csc[c + b*x]^3/(a + a*Sin[c + b*x])^2
+rubi-4.1.2.2-1511 no_rule   0.079 no rule for Cos[l + m*x]^2*(c + k*Sin[l + m*x])^(4/3)/(a + b*Sin[l + m*x])
+rubi-4.1.2.2-1487 no_rule   0.075 no rule for (a + b*Sin[c + k*x])^2*Sec[c + k*x]^5*Sin[c + k*x]^4
+rubi-4.1.2.2-1282 no_rule   0.056 no rule for Cos[c + k*x]^2*Sin[c + k*x]^2/(a + b*Sin[c + k*x])
+rubi-4.1.2.2-1217 no_rule   0.065 no rule for Cos[c + k*x]^5*Csc[c + k*x]^4*(a + b*Sin[c + k*x])^2
+rubi-4.1.2.2-1482 no_rule   0.039 no rule for (a + b*Sin[c + k*x])*Csc[c + k*x]^2*Sec[c + k*x]^5
+rubi-4.1.2.2-0473 no_rule   0.094 no rule for Cos[c + b*x]^4*Csc[c + b*x]^2/(a + a*Sin[c + b*x])^(3/2)
+rubi-4.1.2.2-0919 no_rule   0.095 no rule for Cos[k + l*x]*(a + a*Sin[k + l*x])^m*(c + b*Sin[k + l*x])^2
+rubi-4.1.2.2-0100 no_rule   0.1 no rule for (a + a*Sin[b + k*x])^(3/2)*(l*Cos[b + k*x])^(3/2)/Sqrt[c + (-c*Sin[b
+rubi-4.1.2.2-0299 no_rule   0.077 no rule for Cos[c + b*x]^2*Sin[c + b*x]^2/(a + a*Sin[c + b*x])
+rubi-4.1.2.2-0558 no_rule   0.075 no rule for Cos[c + b*x]^5*Csc[c + b*x]^5/(a + a*Sin[c + b*x])^3
+rubi-4.1.2.2-1390 no_rule   0.076 no rule for Csc[c + k*x]^3/((a + b*Sin[c + k*x])*Sqrt[l*Cos[c + k*x]])
+rubi-4.1.2.2-0166 no_rule   0.101 no rule for (c + c*Sin[b + k*x])^m*(l*Cos[b + k*x])^(3/2)/Sqrt[a + (-a*Sin[b + k
+rubi-4.1.2.2-0414 no_rule   0.069 no rule for Cos[c + b*x]^4*Csc[c + b*x]^4/(a + a*Sin[c + b*x])
+rubi-4.1.2.3-0033 no_rule   0.097 no rule for Sqrt[m*Sin[k + l*x]]/(Sqrt[a + b*Sin[k + l*x]]*(c + c*Sin[k + l*x]))
+rubi-4.1.2.3-0034 no_rule   0.102 no rule for 1/(Sqrt[a + b*Sin[k + l*x]]*(c + c*Sin[k + l*x])*Sqrt[m*Sin[k + l*x]
+rubi-4.1.2.3-0044 no_rule   0.095 no rule for Sqrt[n*Sin[l + m*x]]/(Sqrt[a + b*Sin[l + m*x]]*(c + k*Sin[l + m*x]))
+rubi-4.1.3.1-0331 no_rule   0.092 no rule for (A + B*Sin[k + l*x])*(a + a*Sin[k + l*x])^(3/2)*(c + b*Sin[k + l*x])
+rubi-4.1.3.1-0257 no_rule   0.117 no rule for (A + B*Sin[k + l*x])*(a + a*Sin[k + l*x])^3*(c + b*Sin[k + l*x])^3
+rubi-4.1.3.1-0177 no_rule   0.094 no rule for (A + B*Sin[b + k*x])/(Sqrt[a + a*Sin[b + k*x]]*Sqrt[c + (-c*Sin[b + 
+rubi-4.1.3.1-0127 no_rule   0.093 no rule for (A + B*Sin[b + k*x])*Sqrt[c + (-c*Sin[b + k*x])]/(a + a*Sin[b + k*x]
+rubi-4.1.3.1-0300 no_rule   0.09 no rule for (A + B*Sin[k + l*x])*(a + a*Sin[k + l*x])^(5/2)*(c + b*Sin[k + l*x])
+rubi-4.1.3.1-0315 no_rule   0.066 no rule for (A + B*Sin[k + l*x])*(c + b*Sin[k + l*x])/(a + a*Sin[k + l*x])^(3/2)
+rubi-4.1.4.1-0013 no_rule   0.038 no rule for (A + C*Sin[b + c*x]^2)*(a + a*Sin[b + c*x])^m
+rubi-4.1.4.1-0003 no_rule   0.027 no rule for (5 + (-6)*Sin[a + b*x]^2)*Sin[a + b*x]^4
+rubi-4.1.4.2-0005 no_rule   0.088 no rule for (A + C*Sin[b + k*x]^2)*(a + a*Sin[b + k*x])^m/(c + (-c*Sin[b + k*x])
+rubi-4.1.4.2-0004 no_rule   0.097 no rule for (A + C*Sin[b + k*x]^2)*(a + a*Sin[b + k*x])^m/Sqrt[c + (-c*Sin[b + k
+rubi-4.1.7-0292 no_rule   0.044 no rule for (a + b*Sin[c + k*x]^2)*Sec[c + k*x]^8
+rubi-4.1.7-0217 no_rule   0.046 no rule for Csc[c + k*x]/(a + (-b*Sin[c + k*x]^4))^2
+rubi-4.1.7-0040 no_rule   0.056 no rule for Csc[c + b*x]^3/(a + (-a*Sin[c + b*x]^2))
+rubi-4.1.7-0143 no_rule   0.037 no rule for (a + b*Sin[c + k*x]^2)^(5/2)
+rubi-4.1.7-0349 no_rule   0.045 no rule for Cos[c + k*x]^4/Sqrt[a + b*Sin[c + k*x]^2]
+rubi-4.1.7-0224 no_rule   0.053 no rule for Sin[c + k*x]^9/(a + (-b*Sin[c + k*x]^4))^3
+rubi-4.1.7-0318 no_rule   0.039 no rule for Cos[x]^2/(a + b*Sin[x]^2)^2
+rubi-4.1.7-0447 no_rule   0.051 no rule for Tan[c + k*x]^8/(a + b*Sin[c + k*x]^2)
+rubi-4.1.8-0002 no_rule   0.032 no rule for (A + B*Cos[x])/(1 + Sin[x])
+rubi-4.1.8-0007 no_rule   0.036 no rule for (A + B*Cot[x])/(a + b*Sin[x])
+rubi-4.1.9-0015 no_rule   0.044 no rule for Cos[x]/(-6 + Sin[x] + Sin[x]^2)
+rubi-4.1.9-0001 no_rule   0.058 no rule for Sin[x]^4/(a + b*Sin[x] + c*Sin[x]^2)
+rubi-4.2.0-0030 no_rule   0.025 no rule for Cos[a + b*x]^(-4/3)
+rubi-4.2.0-0088 no_rule   0.053 no rule for Sec[c + a*x]^6*(b*Cos[c + a*x])^(3/2)
+rubi-4.2.0-0074 no_rule   0.031 no rule for Sec[c + a*x]^3*Sqrt[b*Cos[c + a*x]]
+rubi-4.2.0-0107 no_rule   0.03 no rule for (b*Cos[c + a*x])^(3/2)
+rubi-4.2.0-0178 no_rule   0.027 no rule for Cos[c + a*x]^(-2)
+rubi-4.2.1.1-0043 no_rule   0.032 no rule for (-3 + 5*Cos[c + a*x])^(-2)
+rubi-4.2.1.1-0036 no_rule   0.032 no rule for (3 + 5*Cos[c + a*x])^(-3)
+rubi-4.2.1.1-0041 no_rule   0.023 no rule for (3 + (-5)*Cos[c + a*x])^(-4)
+rubi-4.2.1.2-0013 no_rule   0.029 no rule for Sin[x]/(1 + (-Cos[x]))^2
+rubi-4.2.1.2-0001 no_rule   0.057 no rule for Sin[x]^4/(a + a*Cos[x])
+rubi-4.2.1.2-0051 no_rule   0.074 no rule for (a + b*Cos[c + k*x])^3*(l*Sin[c + k*x])^(3/2)
+rubi-4.2.1.3-0011 no_rule   0.088 no rule for Tan[x]^3/(a + b*Cos[x])
+rubi-4.2.1.3-0006 no_rule   0.084 no rule for Cot[x]^2/(a + a*Cos[x])
+rubi-4.2.10-0126 no_rule   0.089 no rule for (a + a*Cos[k + l*x])^2/(c + b*x)
+rubi-4.2.10-0151 no_rule   0.065 no rule for x^2*Sqrt[a + a*Cos[x]]
+rubi-4.2.10-0086 no_rule   0.047 no rule for x/Cos[a + b*x]^(3/2)
+rubi-4.2.10-0181 no_rule   0.079 no rule for x^2/(a + a*Cos[x])^(3/2)
+rubi-4.2.12-0078 no_rule   0.066 no rule for x^m*Cos[a + b*x^n]^3
+rubi-4.2.12-0060 no_rule   0.077 no rule for Cos[a + b*x^(1/3)]^2/x^(7/2)
+rubi-4.2.12-0088 no_rule   0.049 no rule for Cos[(a + b*x)^2]/x
+rubi-4.2.13-0003 no_rule   0.023 no rule for Cos[a + b*x + c*x^2]
+rubi-4.2.13-0032 no_rule   0.084 no rule for Cos[a + b*x + c*x^2]^2*(k + l*x)^2
+rubi-4.2.2.1-0911 no_rule   0.053 no rule for (A + B*Cos[c + a*x])*Cos[c + a*x]^(m + n)
+rubi-4.2.2.1-0074 no_rule   0.073 no rule for Cos[c + b*x]^4/(a + a*Cos[c + b*x])^4
+rubi-4.2.2.1-0285 no_rule   0.075 no rule for 1/(Sqrt[Cos[c + a*x]]*Sqrt[1 + (-Cos[c + a*x])])
+rubi-4.2.2.1-0513 no_rule   0.044 no rule for Sec[c + a*x]*Sqrt[3 + 4*Cos[c + a*x]]
+rubi-4.2.2.1-0415 no_rule   0.044 no rule for (a + b*Cos[c + k*x])*Sec[c + k*x]^5
+rubi-4.2.2.1-0671 no_rule   0.055 no rule for Sqrt[-Cos[c + a*x]]/Sqrt[-2 + (-3)*Cos[c + a*x]]
+rubi-4.2.2.1-0246 no_rule   0.042 no rule for Cos[c + b*x]^(3/2)/(a + a*Cos[c + b*x])^(5/2)
+rubi-4.2.2.1-0153 no_rule   0.038 no rule for Cos[c + b*x]^(5/2)*(a + a*Cos[c + b*x])^2
+rubi-4.2.2.1-0341 no_rule   0.04 no rule for Sqrt[a + a*Cos[c + b*x]]*Sec[c + b*x]^(5/2)
+rubi-4.2.2.1-0779 no_rule   0.025 no rule for Sqrt[(1 + (-Cos[x]))/(a + (-Cos[x]))]
+rubi-4.2.2.1-0220 no_rule   0.056 no rule for (a + a*Cos[c + b*x])^(5/2)/Cos[c + b*x]^(11/2)
+rubi-4.2.2.1-0529 no_rule   0.057 no rule for Sec[c + k*x]^3/Sqrt[a + b*Cos[c + k*x]]
+rubi-4.2.2.2-0003 no_rule   0.053 no rule for Sqrt[m*Sin[k + l*x]]/((a + b*Cos[k + l*x])*Sqrt[c*Cos[k + l*x]])
+rubi-4.2.2.2-0002 no_rule   0.042 no rule for Sqrt[c*Cos[k + l*x]]/((a + b*Cos[k + l*x])*Sqrt[m*Sin[k + l*x]])
+rubi-4.2.2.3-0001 no_rule   0.053 no rule for (a + a*Cos[b + k*x])^2*Sec[b + k*x]^2/(-c + c*Cos[b + k*x])
+rubi-4.2.3.1-0190 no_rule   0.037 no rule for (A + B*Cos[c + b*x])*(a + a*Cos[c + b*x])^(5/2)/Cos[c + b*x]^(13/2)
+rubi-4.2.3.1-0374 no_rule   0.032 no rule for (A + B*Cos[c + k*x])/(Sqrt[Cos[c + k*x]]*(a + b*Cos[c + k*x])^2)
+rubi-4.2.3.1-0051 no_rule   0.022 no rule for (A + B*Cos[c + b*x])/(a + a*Cos[c + b*x])^2
+rubi-4.2.3.1-0359 no_rule   0.072 no rule for (A + B*Cos[c + k*x])*Cos[c + k*x]^(3/2)*(a + b*Cos[c + k*x])^3
+rubi-4.2.3.1-0047 no_rule   0.063 no rule for (A + B*Cos[c + b*x])*Cos[c + b*x]^4/(a + a*Cos[c + b*x])^2
+rubi-4.2.3.1-0409 no_rule   0.074 no rule for (A + B*Cos[c + k*x])*(a + b*Cos[c + k*x])^(3/2)/Cos[c + k*x]^(11/2)
+rubi-4.2.3.1-0205 no_rule   0.065 no rule for (A + B*Cos[c + b*x])/(Sqrt[Cos[c + b*x]]*(a + a*Cos[c + b*x])^(5/2))
+rubi-4.2.3.1-0349 no_rule   0.06 no rule for (A + B*Cos[c + k*x])*(a + b*Cos[c + k*x])/Cos[c + k*x]^(3/2)
+rubi-4.2.3.1-0602 no_rule   0.065 no rule for (A + B*Cos[c + k*x])*(a + b*Cos[c + k*x])^(3/2)*Sqrt[Sec[c + k*x]]
+rubi-4.2.4.1-0060 no_rule   0.061 no rule for (A + C*Cos[c + a*x]^2)*Sec[c + a*x]^7*(b*Cos[c + a*x])^(5/2)
+rubi-4.2.4.1-0299 no_rule   0.033 no rule for Cos[c + a*x]*(A + B*Cos[c + a*x] + C*Cos[c + a*x]^2)
+rubi-4.2.4.1-0122 no_rule   0.038 no rule for (A + C*Cos[c + a*x]^2)/Cos[c + a*x]^4
+rubi-4.2.4.1-0254 no_rule   0.059 no rule for (A + B*Cos[c + a*x] + C*Cos[c + a*x]^2)*Sec[c + a*x]^6*(b*Cos[c + a*
+rubi-4.2.4.1-0176 no_rule   0.044 no rule for (A + C*Cos[c + a*x]^2)*Cos[c + a*x]^(4/3 + m)
+rubi-4.2.4.1-0168 no_rule   0.07 no rule for (A + C*Cos[c + a*x]^2)*Sec[c + a*x]^2/(b*Cos[c + a*x])^(2/3)
+rubi-4.2.4.2-1430 no_rule   0.074 no rule for (A + C*Cos[c + k*x]^2)*(a + b*Cos[c + k*x])^(5/2)*Sec[c + k*x]^(5/2)
+rubi-4.2.4.2-0955 no_rule   0.056 no rule for Cos[c + k*x]*(A + B*Cos[c + k*x] + C*Cos[c + k*x]^2)*(a + b*Cos[c + 
+rubi-4.2.4.2-0373 no_rule   0.081 no rule for (A + B*Cos[c + b*x] + C*Cos[c + b*x]^2)*Cos[c + b*x]^3*Sqrt[a + a*Co
+rubi-4.2.4.2-0747 no_rule   0.088 no rule for (A + C*Cos[c + k*x]^2)*(a + b*Cos[c + k*x])^(5/2)/Cos[c + k*x]^(13/2
+rubi-4.2.4.2-1154 no_rule   0.106 no rule for (A + B*Cos[c + k*x] + C*Cos[c + k*x]^2)/(Cos[c + k*x]^(3/2)*(a + b*C
+rubi-4.2.4.2-1410 no_rule   0.092 no rule for (A + C*Cos[c + k*x]^2)/((a + b*Cos[c + k*x])^3*Sec[c + k*x]^(7/2))
+rubi-4.2.4.2-0276 no_rule   0.079 no rule for (B*Cos[c + b*x] + C*Cos[c + b*x]^2)*Sec[c + b*x]^4/(a + a*Cos[c + b*
+rubi-4.2.4.2-0155 no_rule   0.053 no rule for (A + C*Cos[c + b*x]^2)/(Cos[c + b*x]^(3/2)*(a + a*Cos[c + b*x]))
+rubi-4.2.4.2-1148 no_rule   0.059 no rule for (A + B*Cos[c + k*x] + C*Cos[c + k*x]^2)/(Cos[c + k*x]^(3/2)*(a + b*C
+rubi-4.2.4.2-1338 no_rule   0.075 no rule for (A + B*Cos[c + b*x] + C*Cos[c + b*x]^2)*Sec[c + b*x]^(9/2)/Sqrt[a + 
+rubi-4.2.4.2-0646 no_rule   0.039 no rule for (a^2 + (-b^2*Cos[c + k*x]^2))*(a + b*Cos[c + k*x])^(3/2)
+rubi-4.2.4.2-0653 no_rule   0.059 no rule for (A + C*Cos[c + k*x]^2)*Sec[c + k*x]^2/Sqrt[a + b*Cos[c + k*x]]
+rubi-4.2.4.2-1456 no_rule   0.039 no rule for (A + B*Cos[c + k*x] + C*Cos[c + k*x]^2)*(a + b*Cos[c + k*x])/Sqrt[Se
+rubi-4.2.4.2-0865 no_rule   0.072 no rule for (B*Cos[c + k*x] + C*Cos[c + k*x]^2)*(a + b*Cos[c + k*x])^2/Cos[c + k
+rubi-4.2.4.2-0539 no_rule   0.046 no rule for (A + C*Cos[c + k*x]^2)*(a + b*Cos[c + k*x])^2*Sec[c + k*x]^6
+rubi-4.2.4.2-0364 no_rule   0.059 no rule for (A + B*Cos[c + b*x] + C*Cos[c + b*x]^2)*Cos[c + b*x]^4/(a + a*Cos[c 
+rubi-4.2.4.2-0078 no_rule   0.044 no rule for (A + C*Cos[c + b*x]^2)*Sec[c + b*x]*Sqrt[a + a*Cos[c + b*x]]
+rubi-4.2.4.2-1268 no_rule   0.045 no rule for (A + B*Cos[c + b*x] + C*Cos[c + b*x]^2)*(a + a*Cos[c + b*x])*Sec[c +
+rubi-4.2.4.2-1387 no_rule   0.07 no rule for (A + C*Cos[c + k*x]^2)*(a + b*Cos[c + k*x])^4*Sec[c + k*x]^(5/2)
+rubi-4.2.7-0057 no_rule   0.035 no rule for Sqrt[a + b*Cos[x]^2]
+rubi-4.2.7-0098 no_rule   0.031 no rule for Tan[x]/Sqrt[a + b*Cos[x]^n]
+rubi-4.2.7-0027 no_rule   0.028 no rule for (1 + (-Cos[x]^2))^(-3)
+rubi-4.2.8-0005 no_rule   0.05 no rule for (b + c + Sin[x])/(a + (-b*Cos[x]))
+rubi-4.2.8-0007 no_rule   0.048 no rule for (A + B*Cot[x])/(a + b*Cos[x])
+rubi-4.2.9-0018 no_rule   0.053 no rule for Sec[x]/(a + b*Cos[x] + c*Cos[x]^2)
+rubi-4.2.9-0015 no_rule   0.059 no rule for Cos[x]^2/(a + b*Cos[x] + c*Cos[x]^2)
+rubi-4.3.0-0332 no_rule   0.039 no rule for 1/(Sqrt[a*Sec[c + k*x]]*(b*Tan[c + k*x])^(5/2))
+rubi-4.3.0-0151 no_rule   0.032 no rule for (a*Tan[c + k*x])^(3/2)/(b*Sin[c + k*x])^(1/3)
+rubi-4.3.0-0108 no_rule   0.032 no rule for Sin[a + b*x]^7/(c*Tan[a + b*x])^(5/2)
+rubi-4.3.0-0384 no_rule   0.035 no rule for Sqrt[a*Tan[c + k*x]]*(b*Csc[c + k*x])^m
+rubi-4.3.0-0062 no_rule   0.035 no rule for Csc[a + b*x]^3*Sqrt[c*Tan[a + b*x]]
+rubi-4.3.0-0190 no_rule   0.027 no rule for (a*Tan[c + k*x])^(m + n)
+rubi-4.3.1.2-0349 no_rule   0.039 no rule for Sec[c + b*x]^4/(a + a*I*Tan[c + b*x])^(3/2)
+rubi-4.3.1.2-0165 no_rule   0.052 no rule for Cos[c + b*x]^5/(a + a*I*Tan[c + b*x])^4
+rubi-4.3.1.2-0216 no_rule   0.052 no rule for (a + a*I*Tan[c + b*x])^4/(k*Sec[c + b*x])^(3/2)
+rubi-4.3.1.2-0250 no_rule   0.057 no rule for (k*Sec[c + b*x])^(5/2)/(a + a*I*Tan[c + b*x])^3
+rubi-4.3.1.2-0251 no_rule   0.052 no rule for (k*Sec[c + b*x])^(3/2)/(a + a*I*Tan[c + b*x])^3
+rubi-4.3.1.2-0664 no_rule   0.049 no rule for (k*Cos[c + b*x])^(5/2)/(a + a*I*Tan[c + b*x])^2
+rubi-4.3.1.2-0220 no_rule   0.062 no rule for (a + a*I*Tan[c + b*x])^4/(k*Sec[c + b*x])^(11/2)
+rubi-4.3.1.2-0555 no_rule   0.048 no rule for Sec[c + k*x]^6/(a + b*Tan[c + k*x])^2
+rubi-4.3.1.2-0158 no_rule   0.045 no rule for Sec[c + b*x]^9/(a + a*I*Tan[c + b*x])^4
+rubi-4.3.1.2-0547 no_rule   0.052 no rule for Cos[c + k*x]^2/(a + b*Tan[c + k*x])
+rubi-4.3.1.3-0042 no_rule   0.047 no rule for (a + b*Tan[c + k*x])^4*Sin[c + k*x]^2
+rubi-4.3.1.3-0050 no_rule   0.047 no rule for Csc[c + k*x]^7*(a + b*Tan[c + k*x])^4
+rubi-4.3.1.3-0046 no_rule   0.044 no rule for Csc[c + k*x]^3*(a + b*Tan[c + k*x])^4
+rubi-4.3.10-0021 no_rule   0.068 no rule for 1/((a + a*I*Tan[k + l*x])*(c + b*x)^2)
+rubi-4.3.10-0011 no_rule   0.038 no rule for x^3*Tan[a + b*x]^3
+rubi-4.3.10-0010 no_rule   0.04 no rule for Tan[a + b*x]^2/x^2
+rubi-4.3.11-0050 no_rule   0.033 no rule for (a + b*Tan[c + k*x^(1/3)])/x
+rubi-4.3.11-0016 no_rule   0.032 no rule for 1/(a + b*Tan[c + k*x^2])
+rubi-4.3.11-0046 no_rule   0.051 no rule for 1/(x^2*(a + b*Tan[c + k*Sqrt[x]])^2)
+rubi-4.3.2.1-0857 no_rule   0.041 no rule for Cot[c + k*x]^(3/2)*(a + b*Tan[c + k*x])^(5/2)
+rubi-4.3.2.1-1067 no_rule   0.037 no rule for (a + a*I*Tan[k + l*x])*(c + b*Tan[k + l*x])
+rubi-4.3.2.1-0438 no_rule   0.041 no rule for (a + b*Tan[c + k*x])^3
+rubi-4.3.2.1-0012 no_rule   0.029 no rule for (a + a*I*Tan[c + b*x])*Cot[c + b*x]^6
+rubi-4.3.2.1-0623 no_rule   0.042 no rule for (a + b*Tan[c + k*x])^(5/2)*Tan[c + k*x]^(5/2)
+rubi-4.3.2.1-0204 no_rule   0.039 no rule for (a + a*I*Tan[c + b*x])^(5/2)/Sqrt[Tan[c + b*x]]
+rubi-4.3.2.1-0396 no_rule   0.035 no rule for (1 + Tan[a + b*x])^(3/2)*Tan[a + b*x]^2
+rubi-4.3.2.1-0955 no_rule   0.067 no rule for 1/((a + a*I*Tan[b + k*x])^3*(c + (-c*I*Tan[b + k*x]))^4)
+rubi-4.3.2.1-0473 no_rule   0.039 no rule for (a + b*Tan[c + k*x])^(-2)
+rubi-4.3.2.1-0684 no_rule   0.036 no rule for Tan[b + k*x]*(c + a*Tan[b + k*x])^(1/3)
+rubi-4.3.2.1-0798 no_rule   0.03 no rule for (a + b*Tan[c + k*x])*Cot[c + k*x]^(7/2)
+rubi-4.3.2.1-0137 no_rule   0.035 no rule for (a + a*I*Tan[c + k*x])*Sqrt[b*Tan[c + k*x]]
+rubi-4.3.2.1-0825 no_rule   0.038 no rule for 1/(Cot[c + k*x]^(5/2)*(a + b*Tan[c + k*x]))
+rubi-4.3.2.1-1102 no_rule   0.062 no rule for (a + a*I*Tan[k + l*x])^2*Sqrt[c + b*Tan[k + l*x]]
+rubi-4.3.2.1-1091 no_rule   0.043 no rule for (a + a*I*Tan[k + l*x])/(c + b*Tan[k + l*x])^2
+rubi-4.3.2.1-0071 no_rule   0.036 no rule for Tan[c + b*x]/(a + a*I*Tan[c + b*x])^3
+rubi-4.3.2.1-1323 no_rule   0.042 no rule for (a + b*Tan[l + q*x])^m*(c*(k*Tan[l + q*x])^p)^n
+rubi-4.3.3.1-0323 no_rule   0.066 no rule for (A + B*Tan[c + k*x])*Cot[c + k*x]^3*Sqrt[a + b*Tan[c + k*x]]
+rubi-4.3.3.1-0289 no_rule   0.064 no rule for (A + B*Tan[c + k*x])*Cot[c + k*x]^3/(a + b*Tan[c + k*x])^3
+rubi-4.3.3.1-0436 no_rule   0.064 no rule for (A + B*Tan[c + k*x])*(a + b*Tan[c + k*x])^(3/2)/Sqrt[Tan[c + k*x]]
+rubi-4.3.3.1-0658 no_rule   0.061 no rule for (A + B*Tan[c + k*x])*Sqrt[Cot[c + k*x]]*(a + b*Tan[c + k*x])^n
+rubi-4.3.3.1-0278 no_rule   0.038 no rule for (A + B*Tan[c + k*x])/(a + b*Tan[c + k*x])^2
+rubi-4.3.3.1-0095 no_rule   0.064 no rule for (A + B*Tan[c + b*x])*Cot[c + b*x]^2/Sqrt[a + a*I*Tan[c + b*x]]
+rubi-4.3.3.1-0683 no_rule   0.116 no rule for (A + B*Tan[b + k*x])*(a + a*I*Tan[b + k*x])^2/(c + (-c*I*Tan[b + k*x
+rubi-4.3.3.1-0085 no_rule   0.052 no rule for Cot[c + b*x]*(A + B*Tan[c + b*x])*(a + a*I*Tan[c + b*x])^(5/2)
+rubi-4.3.3.1-0803 no_rule   0.1 no rule for (A + B*Tan[b + k*x])*(a + a*I*Tan[b + k*x])^(3/2)/(c + (-c*I*Tan[b +
+rubi-4.3.3.1-0576 no_rule   0.046 no rule for (A + B*Tan[c + k*x])*(a + b*Tan[c + k*x])*Sqrt[Cot[c + k*x]]
+rubi-4.3.3.1-0226 no_rule   0.062 no rule for (A + B*Tan[c + b*x])*(a + a*I*Tan[c + b*x])^n*Tan[c + b*x]^(5/2)
+rubi-4.3.4.2-0088 no_rule   0.084 no rule for (A + B*Tan[l + m*x] + C*Tan[l + m*x]^2)/((a + b*Tan[l + m*x])*(c + k
+rubi-4.3.4.2-0119 no_rule   0.035 no rule for (A + B*Tan[b + k*x] + C*Tan[b + k*x]^2)/(c + a*Tan[b + k*x])^(3/2)
+rubi-4.3.4.2-0007 no_rule   0.037 no rule for (B*Tan[c + k*x] + C*Tan[c + k*x]^2)*(a + b*Tan[c + k*x])*Cot[c + k*x
+rubi-4.3.4.2-0021 no_rule   0.07 no rule for (B*Tan[c + k*x] + C*Tan[c + k*x]^2)*Cot[c + k*x]^4*(a + b*Tan[c + k*
+rubi-4.3.7-0143 no_rule   0.039 no rule for Csc[c + k*x]/(a + b*Tan[c + k*x]^2)^(5/2)
+rubi-4.3.7-0248 no_rule   0.036 no rule for Cot[c + k*x]^4/(a + b*Tan[c + k*x]^2)^3
+rubi-4.3.7-0116 no_rule   0.044 no rule for Sin[c + k*x]^5/Sqrt[a + b*Tan[c + k*x]^2]
+rubi-4.3.7-0446 no_rule   0.036 no rule for (a + b*Tan[c + k*x]^2)^2*Sec[c + k*x]^2
+rubi-4.3.7-0063 no_rule   0.039 no rule for Sin[c + k*x]^2/(a + b*Tan[c + k*x]^2)
+rubi-4.3.7-0230 no_rule   0.037 no rule for Tan[c + k*x]^6/(a + b*Tan[c + k*x]^2)^2
+rubi-4.3.7-0098 no_rule   0.038 no rule for Sqrt[a + b*Tan[c + k*x]^2]*Sin[c + k*x]^4
+rubi-4.3.9-0025 no_rule   0.06 no rule for Cot[k + l*x]^2/(a + b*Tan[k + l*x] + c*Tan[k + l*x]^2)^(3/2)
+rubi-4.3.9-0006 no_rule   0.058 no rule for Sqrt[a + b*Tan[k + l*x] + c*Tan[k + l*x]^2]
+rubi-4.3.9-0047 no_rule   0.061 no rule for Tan[k + l*x]^3/(a + b*Tan[k + l*x]^2 + c*Tan[k + l*x]^4)^(3/2)
+rubi-4.4.0-0041 no_rule   0.039 no rule for (a*Cot[c + k*x])^(m + n)
+rubi-4.4.0-0043 no_rule   0.045 no rule for Csc[b + c*x]^6*(a*Cot[b + c*x])^n
+rubi-4.4.0-0005 no_rule   0.028 no rule for Cot[a + b*x]^5
+rubi-4.4.1.2-0010 no_rule   0.048 no rule for Csc[x]^6/(I + Cot[x])
+rubi-4.4.1.2-0013 no_rule   0.043 no rule for Csc[x]^4/(a + b*Cot[x])
+rubi-4.4.1.3-0015 no_rule   0.034 no rule for Sec[x]/(a + b*Cot[x])
+rubi-4.4.1.3-0010 no_rule   0.039 no rule for Sec[x]^6/(I + Cot[x])
+rubi-4.4.10-0042 no_rule   0.068 no rule for (a + b*Cot[l + m*x])^2*(c + k*x)^3
+rubi-4.4.10-0051 no_rule   0.069 no rule for (a + b*Cot[l + m*x])^3/(c + k*x)^2
+rubi-4.4.10-0005 no_rule   0.03 no rule for Cot[a + b*x]/x^2
+rubi-4.4.2.1-0067 no_rule   0.053 no rule for (a + b*Cot[c + k*x])^3/(l*Cot[c + k*x])^(7/2)
+rubi-4.4.2.1-0083 no_rule   0.325 no rule for (l*Cot[c + k*x])^(5/2)/(a + b*Cot[c + k*x])^3
+rubi-4.4.2.1-0080 no_rule   0.047 no rule for 1/((a + b*Cot[c + k*x])^2*(l*Cot[c + k*x])^(3/2))
+rubi-4.4.7-0036 no_rule   0.033 no rule for (a + b*Cot[c + k*x]^2)^(-5/2)
+rubi-4.4.7-0033 no_rule   0.036 no rule for Sqrt[a + b*Cot[c + k*x]^2]
+rubi-4.4.7-0015 no_rule   0.038 no rule for Cot[x]^2/Sqrt[a + a*Cot[x]^2]
+rubi-4.4.9-0007 no_rule   0.052 no rule for Cot[k + l*x]^3*Sqrt[a + b*Cot[k + l*x] + c*Cot[k + l*x]^2]
+rubi-4.4.9-0020 no_rule   0.041 no rule for Tan[k + l*x]/Sqrt[a + b*Cot[k + l*x]^2 + c*Cot[k + l*x]^4]
+rubi-4.5.0-0081 no_rule   0.034 no rule for (b*Sec[c + a*x])^(7/2)
+rubi-4.5.0-0023 no_rule   0.025 no rule for (c*Sec[a + b*x])^(-5/2)
+rubi-4.5.0-0059 no_rule   0.03 no rule for (a*Sec[x]^3)^(-3/2)
+rubi-4.5.0-0073 no_rule   0.032 no rule for (b*Sec[c + a*x])^(3/2)
+rubi-4.5.0-0022 no_rule   0.026 no rule for (c*Sec[a + b*x])^(-3/2)
+rubi-4.5.1.2-0124 no_rule   0.031 no rule for Cos[c + b*x]/Sqrt[a + a*Sec[c + b*x]]
+rubi-4.5.1.2-0799 no_rule   0.03 no rule for (a + b*Sec[c + k*x])/Cos[c + k*x]^(3/2)
+rubi-4.5.1.2-0375 no_rule   0.042 no rule for Sqrt[Cos[c + b*x]]/(a + a*Sec[c + b*x])
+rubi-4.5.1.2-0461 no_rule   0.045 no rule for Cos[c + k*x]^2*(a + b*Sec[c + k*x])^2
+rubi-4.5.1.2-0204 no_rule   0.05 no rule for Sec[c + b*x]^(3/2)/(a + a*Sec[c + b*x])^2
+rubi-4.5.1.2-0678 no_rule   0.042 no rule for Sqrt[Sec[c + a*x]]/Sqrt[2 + (-3)*Sec[c + a*x]]
+rubi-4.5.1.2-0652 no_rule   0.036 no rule for 1/(Sqrt[a + b*Sec[c + k*x]]*Sec[c + k*x]^(5/2))
+rubi-4.5.1.2-0287 no_rule   0.047 no rule for (a + a*Sec[b + c*x])^4*Sec[b + c*x]^n
+rubi-4.5.1.2-0849 no_rule   0.041 no rule for Cos[c + k*x]^(5/2)*(a + b*Sec[c + k*x])^(5/2)
+rubi-4.5.1.2-0438 no_rule   0.053 no rule for 1/(Cos[c + b*x]^(7/2)*(a + a*Sec[c + b*x])^(5/2))
+rubi-4.5.1.2-0095 no_rule   0.035 no rule for Cos[c + b*x]*Sqrt[a + a*Sec[c + b*x]]
+rubi-4.5.1.2-0471 no_rule   0.044 no rule for Cos[c + k*x]^3*(a + b*Sec[c + k*x])^3
+rubi-4.5.1.3-0045 no_rule   0.038 no rule for Csc[c + b*x]^5*(a + a*Sec[c + b*x])^3
+rubi-4.5.1.3-0023 no_rule   0.026 no rule for Sin[c + b*x]*(a + a*Sec[c + b*x])^2
+rubi-4.5.1.3-0205 no_rule   0.035 no rule for Sin[c + k*x]^2/(a + b*Sec[c + k*x])
+rubi-4.5.1.3-0131 no_rule   0.035 no rule for 1/((a + a*Sec[c + b*x])^2*Sqrt[k*Sin[c + b*x]])
+rubi-4.5.1.3-0031 no_rule   0.046 no rule for (a + a*Sec[c + b*x])^2*Sin[c + b*x]^4
+rubi-4.5.1.4-0123 no_rule   0.043 no rule for Sqrt[k*Tan[c + b*x]]/(a + a*Sec[c + b*x])
+rubi-4.5.1.4-0050 no_rule   0.043 no rule for Cot[c + b*x]^2*(a + a*Sec[c + b*x])^3
+rubi-4.5.1.4-0116 no_rule   0.039 no rule for (a + a*Sec[c + b*x])^2/(k*Tan[c + b*x])^(5/2)
+rubi-4.5.1.4-0063 no_rule   0.038 no rule for Cot[c + b*x]^5/(a + a*Sec[c + b*x])
+rubi-4.5.1.4-0309 no_rule   0.045 no rule for Cot[c + k*x]^2/(a + b*Sec[c + k*x])^2
+rubi-4.5.1.4-0348 no_rule   0.035 no rule for (l*Tan[c + k*x])^m/Sqrt[a + b*Sec[c + k*x]]
+rubi-4.5.10-0010 no_rule   0.055 no rule for (a + a*Sec[k + l*x])^2/(c + b*x)^2
+rubi-4.5.10-0016 no_rule   0.069 no rule for (c + b*x)^3/(a + a*Sec[k + l*x])^2
+rubi-4.5.11-0017 no_rule   0.054 no rule for x^4/(a + b*Sec[c + k*x^2])
+rubi-4.5.11-0033 no_rule   0.02 no rule for x*(a + b*Sec[c + k*Sqrt[x]])
+rubi-4.5.11-0012 no_rule   0.041 no rule for x*(a + b*Sec[c + k*x^2])^2
+rubi-4.5.2.1-0041 no_rule   0.064 no rule for 1/((a + a*Sec[b + k*x])^3*(c + (-c*Sec[b + k*x]))^6)
+rubi-4.5.2.1-0149 no_rule   0.064 no rule for Sqrt[a + a*Sec[k + l*x]]*(c + b*Sec[k + l*x])^2
+rubi-4.5.2.1-0220 no_rule   0.047 no rule for (a + b*Sec[l + m*x])^(1/3)/(c + k*Sec[l + m*x])^(1/3)
+rubi-4.5.2.1-0173 no_rule   0.056 no rule for (c + b*Sec[k + l*x])^2/(a + a*Sec[k + l*x])^(3/2)
+rubi-4.5.2.1-0029 no_rule   0.051 no rule for 1/((a + a*Sec[b + k*x])^2*(c + (-c*Sec[b + k*x]))^4)
+rubi-4.5.2.3-0055 no_rule   0.077 no rule for Sec[b + k*x]*(c + (-c*Sec[b + k*x]))^3/(a + a*Sec[b + k*x])^3
+rubi-4.5.2.3-0224 no_rule   0.064 no rule for Sec[k + l*x]/((a + a*Sec[k + l*x])^2*(c + b*Sec[k + l*x])^3)
+rubi-4.5.2.3-0015 no_rule   0.055 no rule for Sec[b + k*x]*(a + a*Sec[b + k*x])^2/(c + (-c*Sec[b + k*x]))
+rubi-4.5.2.3-0257 no_rule   0.047 no rule for Sec[l + m*x]/((a + b*Sec[l + m*x])*(c + k*Sec[l + m*x])^2)
+rubi-4.5.2.3-0239 no_rule   0.064 no rule for Sqrt[a + a*Sec[k + l*x]]*(m*Sec[k + l*x])^(3/2)/(c + b*Sec[k + l*x])
+rubi-4.5.3.1-0265 no_rule   0.042 no rule for (A + B*Sec[c + b*x])*Sqrt[Sec[c + b*x]]/(a + a*Sec[c + b*x])^(5/2)
+rubi-4.5.3.1-0174 no_rule   0.057 no rule for (A + A*Sec[c + b*x])*Cos[c + b*x]^3/(a + (-a*Sec[c + b*x]))^(3/2)
+rubi-4.5.3.1-0120 no_rule   0.044 no rule for (A + B*Sec[c + b*x])*Sqrt[a + a*Sec[c + b*x]]*Sec[c + b*x]^2
+rubi-4.5.3.1-0382 no_rule   0.035 no rule for Cos[c + k*x]*(A + B*Sec[c + k*x])/(a + b*Sec[c + k*x])^(3/2)
+rubi-4.5.3.1-0058 no_rule   0.054 no rule for (A + B*Sec[c + b*x])*Cos[c + b*x]^2*(a + a*Sec[c + b*x])^2
+rubi-4.5.3.1-0450 no_rule   0.051 no rule for (A + B*Sec[c + k*x])*(a + b*Sec[c + k*x])^(5/2)/Sqrt[Sec[c + k*x]]
+rubi-4.5.3.1-0136 no_rule   0.048 no rule for (A + B*Sec[c + b*x])*(a + a*Sec[c + b*x])^(5/2)*Sec[c + b*x]^2
+rubi-4.5.3.1-0144 no_rule   0.047 no rule for (A + B*Sec[c + b*x])*Sec[c + b*x]^4/Sqrt[a + a*Sec[c + b*x]]
+rubi-4.5.3.1-0178 no_rule   0.057 no rule for (A + A*Sec[c + b*x])*Cos[c + b*x]^3/(a + (-a*Sec[c + b*x]))^(5/2)
+rubi-4.5.4.1-0059 no_rule   0.014 no rule for Cos[c + a*x]*(A + B*Sec[c + a*x] + C*Sec[c + a*x]^2)
+rubi-4.5.4.1-0069 no_rule   0.032 no rule for (A + B*Sec[c + a*x] + C*Sec[c + a*x]^2)/(b*Sec[c + a*x])^(5/2)
+rubi-4.5.4.1-0061 no_rule   0.028 no rule for (A + B*Sec[c + a*x] + C*Sec[c + a*x]^2)*Cos[c + a*x]^3
+rubi-4.5.4.2-0183 no_rule   0.054 no rule for (A + C*Sec[c + b*x]^2)*Sec[c + b*x]^4/Sqrt[a + a*Sec[c + b*x]]
+rubi-4.5.4.2-1055 no_rule   0.063 no rule for (A + B*Sec[c + k*x] + C*Sec[c + k*x]^2)/(Sqrt[a + b*Sec[c + k*x]]*Se
+rubi-4.5.4.2-1094 no_rule   0.05 no rule for (A + C*Sec[c + b*x]^2)*Cos[c + b*x]^(3/2)*(a + a*Sec[c + b*x])^2
+rubi-4.5.4.2-0290 no_rule   0.05 no rule for (A + C*Sec[c + b*x]^2)*Sec[c + b*x]^(3/2)/(a + a*Sec[c + b*x])^(5/2)
+rubi-4.5.4.2-0538 no_rule   0.043 no rule for (A + B*Sec[c + b*x] + C*Sec[c + b*x]^2)*(a + a*Sec[c + b*x])/Sec[c +
+rubi-4.5.4.2-0658 no_rule   0.055 no rule for (A + C*Sec[c + k*x]^2)*Cos[c + k*x]^2*(a + b*Sec[c + k*x])^3
+rubi-4.5.4.2-0524 no_rule   0.054 no rule for Cos[c + b*x]*(A + B*Sec[c + b*x] + C*Sec[c + b*x]^2)/(a + a*Sec[c + 
+rubi-4.5.4.2-0445 no_rule   0.087 no rule for (A + B*Sec[c + b*x] + C*Sec[c + b*x]^2)*Cos[c + b*x]^5*(a + a*Sec[c 
+rubi-4.5.4.2-1181 no_rule   0.037 no rule for (A + B*Sec[c + a*x] + C*Sec[c + a*x]^2)*Cos[c + a*x]^(5/2)
+rubi-4.5.4.2-0429 no_rule   0.05 no rule for (A + B*Sec[c + b*x] + C*Sec[c + b*x]^2)*Sec[c + b*x]*(a + a*Sec[c + 
+rubi-4.5.4.2-0998 no_rule   0.07 no rule for (A + B*Sec[c + k*x] + C*Sec[c + k*x]^2)*(a + b*Sec[c + k*x])^3/Sqrt[
+rubi-4.5.4.2-0350 no_rule   0.072 no rule for (B*Sec[c + b*x] + C*Sec[c + b*x]^2)*Sec[c + b*x]^2/(a + a*Sec[c + b*
+rubi-4.5.4.2-0095 no_rule   0.037 no rule for (A + C*Sec[c + b*x]^2)*(a + a*Sec[c + b*x])^2
+rubi-4.5.4.2-0691 no_rule   0.046 no rule for (A + C*Sec[c + k*x]^2)*Sec[c + k*x]^4/(a + b*Sec[c + k*x])^3
+rubi-4.5.4.2-0033 no_rule   0.059 no rule for (A + C*Sec[c + a*x]^2)*Cos[c + a*x]^3*(b*Sec[c + a*x])^n
+rubi-4.5.4.2-0458 no_rule   0.063 no rule for (A + B*Sec[c + b*x] + C*Sec[c + b*x]^2)*Sec[c + b*x]^4/(a + a*Sec[c 
+rubi-4.5.4.2-0984 no_rule   0.052 no rule for (A + B*Sec[c + k*x] + C*Sec[c + k*x]^2)*(a + b*Sec[c + k*x])/Sqrt[Se
+rubi-4.5.7-0329 no_rule   0.038 no rule for (a + b*Sec[c + k*x]^2)^2*Tan[c + k*x]^6
+rubi-4.5.7-0001 no_rule   0.039 no rule for (a + b*Sec[c + k*x]^2)*Sin[c + k*x]^7
+rubi-4.5.7-0290 no_rule   0.047 no rule for Sec[c + k*x]^2/(a + b*Sec[c + k*x]^2)^(5/2)
+rubi-4.5.7-0067 no_rule   0.039 no rule for Sqrt[a + b*Sec[c + k*x]^2]*Sin[c + k*x]^5
+rubi-4.5.7-0405 no_rule   0.042 no rule for Cot[c + k*x]^3/Sqrt[a + b*Sec[c + k*x]^2]
+rubi-4.5.7-0139 no_rule   0.027 no rule for (a + b*Sec[c + k*x]^2)^p
+rubi-4.5.7-0263 no_rule   0.033 no rule for Sec[c + k*x]^4/Sqrt[a + b*Sec[c + k*x]^2]
+rubi-4.6.0-0069 no_rule   0.026 no rule for (a*(b*Csc[c + k*x])^p)^n
+rubi-4.6.0-0007 no_rule   0.025 no rule for Csc[a + b*x]^7
+rubi-4.6.0-0011 no_rule   0.028 no rule for Csc[a + b*x]^(3/2)
+rubi-4.6.1.2-0015 no_rule   0.036 no rule for Sqrt[a + a*Csc[x]]
+rubi-4.6.1.2-0019 no_rule   0.048 no rule for Sqrt[Csc[b + c*x]]*Sqrt[a + a*Csc[b + c*x]]
+rubi-4.6.1.2-0040 no_rule   0.038 no rule for Csc[x]^4/(a + b*Csc[x])
+rubi-4.6.1.3-0010 no_rule   0.033 no rule for Cos[x]^3/(a + b*Csc[x])
+rubi-4.6.1.3-0013 no_rule   0.022 no rule for Sec[x]/(a + b*Csc[x])
+rubi-4.6.1.4-0013 no_rule   0.033 no rule for Tan[x]^3/(a + b*Csc[x])
+rubi-4.6.1.4-0023 no_rule   0.038 no rule for Cot[x]^6/(a + b*Csc[x])
+rubi-4.6.11-0065 no_rule   0.049 no rule for 1/(x^(3/2)*(a + b*Csc[c + k*Sqrt[x]]))
+rubi-4.6.11-0050 no_rule   0.05 no rule for 1/(x^2*(a + b*Csc[c + k*Sqrt[x]])^2)
+rubi-4.6.11-0010 no_rule   0.055 no rule for x^3*(a + b*Csc[c + k*x^2])^2
+rubi-4.6.3.1-0011 no_rule   0.048 no rule for (A + A*Csc[c + b*x])*(a + (-a*Csc[c + b*x]))*Sin[c + b*x]^2
+rubi-4.6.3.1-0020 no_rule   0.062 no rule for Csc[c + b*x]^2*(a + (-a*Csc[c + b*x]))^2
+rubi-4.6.4.2-0001 no_rule   0.052 no rule for (A + B*Csc[x] + C*Csc[x]^2)*(a + b*Csc[x])/Sqrt[Csc[x]]
+rubi-4.6.7-0021 no_rule   0.04 no rule for (1 + (-Csc[x]^2))^(-1/2)
+rubi-4.6.7-0016 no_rule   0.033 no rule for (1 + Csc[x]^2)^(3/2)
+rubi-4.7.1-0169 no_rule   0.036 no rule for Cos[a + b*x]^2*Sin[2*a + 2*b*x]^(7/2)
+rubi-4.7.1-0241 no_rule   0.013 no rule for Cos[a + b*x]*Sec[c + b*x]
+rubi-4.7.1-0031 no_rule   0.04 no rule for Csc[2*a + 2*b*x]^4*Sin[a + b*x]^3
+rubi-4.7.1-0049 no_rule   0.038 no rule for Csc[a + b*x]^2*Sin[2*a + 2*b*x]^4
+rubi-4.7.1-0069 no_rule   0.028 no rule for Csc[2*a + 2*b*x]*Csc[a + b*x]^3
+rubi-4.7.2-0101 no_rule   0.055 no rule for (a*Cos[c + k*x] + b*Sin[c + k*x])^5*Sec[c + k*x]^6
+rubi-4.7.2-0004 no_rule   0.013 no rule for Cos[x]
+rubi-4.7.2-0288 no_rule   0.031 no rule for Cot[x]/(a*Sin[x] + b*Cos[x])
+rubi-4.7.2-0070 no_rule   0.059 no rule for (a*Cos[c + k*x] + b*Sin[c + k*x])^3*Sec[c + k*x]^10
+rubi-4.7.2-0277 no_rule   0.078 no rule for Cos[x]^3*Sin[x]^3/(a*Cos[x] + b*Sin[x])
+rubi-4.7.3-0364 no_rule   0.026 no rule for Csc[x]*(c + a*x)*Sin[3*x]
+rubi-4.7.3-0323 no_rule   0.092 no rule for Csc[a + b*x]^3*(c + k*x)^3*Sec[a + b*x]^3
+rubi-4.7.3-0384 no_rule   0.038 no rule for Sec[a + b*x]*Sin[3*a + 3*b*x]*(c + k*x)^2
+rubi-4.7.3-0340 no_rule   0.027 no rule for x*Sin[a + b*x]*Sqrt[Sec[a + b*x]]
+rubi-4.7.3-0310 no_rule   0.076 no rule for Csc[a + b*x]*(c + k*x)^4*Sec[a + b*x]^3
+rubi-4.7.3-0303 no_rule   0.048 no rule for (c + k*x)^m*Tan[a + b*x]^3
+rubi-4.7.4-0007 no_rule   0.052 no rule for x^2/(a + b*Cos[x]^2)
+rubi-4.7.4-0005 no_rule   0.026 no rule for x*Sqrt[Sin[x]^2]
+rubi-4.7.5-0155 no_rule   0.038 no rule for 1/(x*Cot[a + b*Log[c*x^n]]^(3/2))
+rubi-4.7.5-0058 no_rule   0.026 no rule for x*Sin[a + b*Log[c*x^n]]^(3/2)
+rubi-4.7.5-0030 answered numeric A 0.179 derivatives agree: 50-digit evaluation at 6 points
+rubi-4.7.5-0168 no_rule   0.035 no rule for Sec[a + b*Log[c*x^n]]^2/x^3
+rubi-4.7.5-0114 no_rule   0.026 no rule for Cos[a + b*Log[c*x^n]]^(5/2)
+rubi-4.7.6-0131 no_rule   0.037 no rule for m^(a + b*x + c*x^2)*Cos[k + l*x + m*x^2]^3
+rubi-4.7.6-0105 no_rule   0.026 no rule for E^(x^2)*Cos[a + b*x]
+rubi-4.7.6-0009 no_rule   0.041 no rule for E^x*Sin[x]^4
+rubi-4.7.6-0051 no_rule   0.048 no rule for k^(a + b*x)*Cos[c + l*x]/(m + m*Sin[c + l*x])
+rubi-4.7.7-0446 no_rule   0.037 no rule for Sec[x]/(a + b*Tan[x] + c*Sec[x])
+rubi-4.7.7-0452 no_rule   0.041 no rule for Sec[k + l*x]^(5/2)/(a + b*Sec[k + l*x] + c*Tan[k + l*x])^(5/2)
+rubi-4.7.7-0282 no_rule   0.026 no rule for (Sec[x] + Tan[x])^(-5)
+rubi-4.7.7-0265 no_rule   0.035 no rule for (a*Sec[x] + b*Tan[x])^3
+rubi-4.7.7-0615 no_rule   0.027 no rule for (c*Tan[a + b*x]*Tan[2*(a + b*x)])^(3/2)
+rubi-4.7.7-0823 no_rule   0.014 no rule for x*Sec[5 + (-x^2)]
+rubi-4.7.7-0271 no_rule   0.028 no rule for (a*Sec[x] + b*Tan[x])^(-4)
+rubi-4.7.7-0534 no_rule   0.038 no rule for (A + B*Cos[x] + C*Sin[x])/(b*Cos[x] + c*Sin[x])^3
+rubi-4.7.7-0517 no_rule   0.052 no rule for (a + b*Tan[c + k*x])/(b^2 + a^2*Tan[c + k*x]^2 + 2*a*b*Tan[c + k*x])
+rubi-4.7.7-0337 no_rule   0.035 no rule for (-Cos[x] + Sec[x])^(-1/2)
+rubi-4.7.7-0871 no_rule   0.068 no rule for x^3*Csc[x]*Sec[x]*Sqrt[a*Sec[x]^2]
+rubi-4.7.7-0307 no_rule   0.031 no rule for 1/(Csc[x] + (-Sin[x]))
+rubi-5.1.2-0157 no_rule   0.051 no rule for (a + b*ArcSin[c*x])^3/x^2
+rubi-5.1.2-0018 no_rule   0.037 no rule for ArcSin[a*x]^2/x^2
+rubi-5.1.2-0093 no_rule   0.038 no rule for x^3/Sqrt[ArcSin[a*x]]
+rubi-5.1.2-0163 no_rule   0.044 no rule for x^2/(a + b*ArcSin[c*x])^2
+rubi-5-514a-0001 no_rule   0.057 no rule for x^4*(a + b*ArcSin[c*x])*(k + (-k*c^2*x^2))
+rubi-5-514a-0584 no_rule   0.414 no rule for (a + b*ArcSin[c*x])^2*(k + c*k*x)^(3/2)*(l + (-c*l*x))^(3/2)/x
+rubi-5-514a-0411 no_rule   0.11 no rule for x^2/(Sqrt[1 + (-c^2*x^2)]*(a + b*ArcSin[c*x])^2)
+rubi-5-514a-0278 no_rule   0.096 no rule for x^m*(k + (-k*c^2*x^2))*(a + b*ArcSin[c*x])^2
+rubi-5-514a-0220 no_rule   0.108 no rule for x*(a + b*ArcSin[c*x])^2*(k + (-k*c^2*x^2))^(3/2)
+rubi-5-514a-0496 no_rule   0.128 no rule for (a + b*ArcSin[c*x])^n*(k + (-k*c^2*x^2))^(5/2)/x^2
+rubi-5-514a-0018 no_rule   0.103 no rule for (a + b*ArcSin[c*x])*(k + (-k*c^2*x^2))^2/x^4
+rubi-5-514a-0009 no_rule   0.059 no rule for (a + b*ArcSin[c*x])*(k + (-k*c^2*x^2))/x^4
+rubi-5-514a-0306 no_rule   0.077 no rule for x*ArcSin[a*x]^3/Sqrt[1 + (-a^2*x^2)]
+rubi-5-514b-0104 no_rule   0.05 no rule for 1/(Sqrt[a + b*ArcSin[c*x]]*(k + l*x^2)^2)
+rubi-5-514b-0089 no_rule   0.059 no rule for 1/((a + b*ArcSin[c*x])^2*(k + l*x^2)^(3/2))
+rubi-5-514b-0102 no_rule   0.026 no rule for (a + b*ArcSin[c*x])^(-1/2)
+rubi-5.1.5-0239 no_rule   0.027 no rule for (a + b*ArcSin[c + k*x])^(-5)
+rubi-5.1.5-0295 no_rule   0.07 no rule for (a + b*ArcSin[c + k*x])^2/Sqrt[c*l + k*l*x]
+rubi-5.1.5-0127 no_rule   0.028 no rule for ArcSin[a + b*x]/x^2
+rubi-5.1.5-0267 no_rule   0.077 no rule for (c*l + k*l*x)^2/(a + b*ArcSin[c + k*x])^(3/2)
+rubi-5.1.5-0003 no_rule   0.029 no rule for (a + b*ArcSin[c*x])*(k + l*x)
+rubi-5.1.5-0213 no_rule   0.086 no rule for (a + b*ArcSin[c + k*x])^4/(c*l + k*l*x)^4
+rubi-5.1.5-0407 no_rule   0.044 no rule for (a + b*ArcSin[1 + c*x^2])^(-3)
+rubi-5.2.2-0104 no_rule   0.029 no rule for x/ArcCos[a*x]^(3/2)
+rubi-5.2.2-0186 no_rule   0.054 no rule for (a + b*ArcCos[c*x])^(5/2)/x
+rubi-5.2.2-0014 no_rule   0.043 no rule for x^2*ArcCos[a*x]^2
+rubi-5.2.2-0219 no_rule   0.071 no rule for (a + b*ArcCos[c*x])^3/(k*x)^(5/2)
+rubi-5.2.5-0147 no_rule   0.012 no rule for ArcCos[c/(a + b*x)]
+rubi-5.2.5-0029 no_rule   0.149 no rule for (a + b*ArcCos[c*x])*(l + m*x)^3/Sqrt[k + (-k*c^2*x^2)]
+rubi-5.2.5-0076 no_rule   0.049 no rule for (a + b*ArcCos[c + k*x])^(-1/2)
+rubi-5.2.5-0059 no_rule   0.023 no rule for x*ArcCos[a + b*x]
+rubi-5.3.2-0019 no_rule   0.054 no rule for (a + b*ArcTan[c*x])^2/x
+rubi-5.3.2-0069 no_rule   0.043 no rule for x^2*(a + b*ArcTan[c*x^2])
+rubi-5.3.2-0083 no_rule   0.052 no rule for (a + b*ArcTan[c*x^2])^2/x^2
+rubi-5.3.2-0122 no_rule   0.05 no rule for x^5*(a + b*ArcTan[c*x^3])^3
+rubi-5.3.3-0001 no_rule   0.044 no rule for (a + b*ArcTan[c*x])*(k + l*x)^4
+rubi-5.3.3-0029 no_rule   0.027 no rule for (a + b*ArcTan[c*x^3])*(k + l*x)
+rubi-5.3.4-0755 no_rule   0.113 no rule for Sqrt[ArcTan[a*x]]/(x*(c + c*a^2*x^2)^(5/2))
+rubi-5.3.4-0399 no_rule   0.062 no rule for ArcTan[a*x]^3/(c + c*a^2*x^2)^2
+rubi-5.3.4-0790 no_rule   0.103 no rule for x^5*ArcTan[a*x]^(3/2)/(c + c*a^2*x^2)^3
+rubi-5.3.4-1105 no_rule   0.081 no rule for x/(ArcTan[a*x]^(5/2)*(c + c*a^2*x^2)^(5/2))
+rubi-5.3.4-0003 no_rule   0.048 no rule for x*(a + b*ArcTan[c*x])*(k + c*I*k*x)
+rubi-5.3.4-1037 no_rule   0.053 no rule for 1/(ArcTan[a*x]^(3/2)*(c + c*a^2*x^2)^(5/2))
+rubi-5.3.4-0949 no_rule   0.072 no rule for x*(c + c*a^2*x^2)^(3/2)/Sqrt[ArcTan[a*x]]
+rubi-5.3.4-0332 no_rule   0.094 no rule for x^2*ArcTan[a*x]^2/Sqrt[c + c*a^2*x^2]
+rubi-5.3.4-0180 no_rule   0.081 no rule for ArcTan[a*x]/(x^3*(c + c*a^2*x^2))
+rubi-5.3.4-0556 no_rule   0.102 no rule for 1/(x^2*ArcTan[a*x]^2*(c + c*a^2*x^2)^2)
+rubi-5.3.4-0376 no_rule   0.117 no rule for ArcTan[a*x]^3*(c + c*a^2*x^2)^2/x^2
+rubi-5.3.4-0001 no_rule   0.068 no rule for x^3*(a + b*ArcTan[c*x])*(k + c*I*k*x)
+rubi-5.3.4-0589 no_rule   0.126 no rule for x^3/(ArcTan[a*x]^2*(c + c*a^2*x^2)^(5/2))
+rubi-5.3.4-0861 no_rule   0.123 no rule for ArcTan[a*x]^(5/2)/(x^2*(c + c*a^2*x^2))
+rubi-5.3.4-0696 no_rule   0.063 no rule for Sqrt[ArcTan[a*x]]*(c + c*a^2*x^2)^3
+rubi-5.3.4-1229 no_rule   0.071 no rule for x^m*(a + b*ArcTan[c*x])/(k + l*x^2)^2
+rubi-5.3.5-0056 no_rule   0.034 no rule for ArcTan[a + b*x]/(c + k/x^2)
+rubi-5.3.5-0066 no_rule   0.094 no rule for ArcTan[a + b*x]/(c*(1 + a^2) + c*b^2*x^2 + 2*a*b*c*x)^(1/3)
+rubi-5.3.5-0041 no_rule   0.035 no rule for (a + b*ArcTan[c + k*x])*(l + n*x)^m
+rubi-5.3.6-0328 no_rule   0.064 no rule for E^(5*I*ArcTan[a*x])/(c + c*a^2*x^2)^(3/2)
+rubi-5.3.6-0323 no_rule   0.051 no rule for E^(I*ArcTan[a*x])/(1 + a^2*x^2)^(3/2)
+rubi-5.3.6-0099 no_rule   0.036 no rule for x*E^(-3*I*ArcTan[a*x]/2)
+rubi-5.3.6-0195 no_rule   0.033 no rule for E^(-I*ArcTan[a + b*x])/x^2
+rubi-5.3.6-0319 no_rule   0.036 no rule for E^(5*I*ArcTan[a*x])/(1 + a^2*x^2)^(3/2)
+rubi-5.3.6-0176 no_rule   0.044 no rule for E^(2*I*ArcTan[a + b*x])/x
+rubi-5.3.7-0049 no_rule   0.014 no rule for x*ArcTan[c + k*Tan[a + b*x]]
+rubi-5.3.7-0073 no_rule   0.012 no rule for ArcTan[Sinh[x]]
+rubi-5.3.7-0056 no_rule   0.024 no rule for x^2*ArcTan[c + (-1 + c*I)*Tan[a + b*x]]
+rubi-5.3.7-0148 no_rule   0.022 no rule for E^(c*(a + b*x))*ArcTan[Cosh[a*c + b*c*x]]
+rubi-5.4.1-0108 no_ir   0.0 no kernel form for Apply
+rubi-5.4.1-0200 no_ir   0.0 no kernel form for Apply
+rubi-5.4.1-0015 no_ir   0.0 no kernel form for Apply
+rubi-5.4.1-0014 no_ir   0.0 no kernel form for Apply
+rubi-5.4.1-0152 no_ir   0.001 no kernel form for Apply
+rubi-5.4.2-0008 no_ir   0.0 no kernel form for Apply
+rubi-5.4.2-0006 no_ir   0.0 no kernel form for Apply
+rubi-5.5.1-0014 no_ir   0.0 no kernel form for Apply
+rubi-5.5.1-0135 no_ir   0.0 no kernel form for Apply
+rubi-5.5.1-0139 no_ir   0.0 no kernel form for Apply
+rubi-5.5.1-0081 no_ir   0.0 no kernel form for Apply
+rubi-5.5.2-0039 no_ir   0.0 no kernel form for Apply
+rubi-5.5.2-0007 no_ir   0.0 no kernel form for Apply
+rubi-5.5.2-0040 no_ir   0.0 no kernel form for Apply
+rubi-5.6.1-0122 no_ir   0.0 no kernel form for Apply
+rubi-5.6.1-0150 no_ir   0.0 no kernel form for Apply
+rubi-5.6.1-0097 no_ir   0.0 no kernel form for Apply
+rubi-5.6.1-0117 no_ir   0.0 no kernel form for Apply
+rubi-5.6.2-0043 no_ir   0.0 no kernel form for Apply
+rubi-5.6.2-0030 no_ir   0.0 no kernel form for Apply
+rubi-5.6.2-0017 no_ir   0.0 no kernel form for Apply
+rubi-6.1.1-0102 no_rule   0.068 no rule for (a + a*I*Sinh[k + l*x])^2*(c + b*x)^3
+rubi-6.1.1-0239 no_rule   0.069 no rule for Csch[c + k*x]*(l + m*x)^2/(a + b*Sinh[c + k*x])
+rubi-6.1.1-0333 no_rule   0.116 no rule for Cosh[c + k*x]*Sinh[c + k*x]*(l + m*x)^3/(a + b*Sinh[c + k*x])
+rubi-6.1.1-0135 no_rule   0.047 no rule for (a + a*I*Sinh[c + b*x])^(5/2)/x^3
+rubi-6.1.1-0163 no_rule   0.066 no rule for (a + b*Sinh[l + m*x])^2*(c + k*x)^3
+rubi-6.1.1-0171 no_rule   0.042 no rule for (c + k*x)/(a + b*Sinh[l + m*x])
+rubi-6.1.1-0080 no_rule   0.022 no rule for x^(1 + m)*Sinh[a + b*x]
+rubi-6.1.1-0149 no_rule   0.059 no rule for 1/(x*(a + a*I*Sinh[c + b*x])^(5/2))
+rubi-6.1.3-0006 no_rule   0.026 no rule for Sinh[a + b*x^2]/x^2
+rubi-6.1.3-0037 no_rule   0.038 no rule for Sinh[a + b/x]^3*(c*x)^m
+rubi-6.1.3-0039 no_rule   0.027 no rule for Sinh[a + b/x]*(c*x)^m
+rubi-6.1.4-0024 no_rule   0.043 no rule for x^2*Sinh[1/4 + x + x^2]^2
+rubi-6.1.4-0004 no_rule   0.019 no rule for Sinh[a + b*x + c*x^2]/x
+rubi-6.1.5-0183 no_rule   0.022 no rule for Cosh[x]/(1 + I*Sinh[x])^3
+rubi-6.1.5-0079 no_rule   0.038 no rule for Csch[x]^4/(a + b*Sinh[x])
+rubi-6.1.5-0254 no_rule   0.027 no rule for (A + B*Cosh[b + k*x] + C*Sinh[b + k*x])/(a + c*Sinh[b + k*x])^3
+rubi-6.1.5-0035 no_rule   0.026 no rule for (b*Sinh[c + a*x])^(-2/3)
+rubi-6.1.5-0018 no_rule   0.025 no rule for Sqrt[b*Sinh[c + a*x]]
+rubi-6.1.5-0324 no_rule   0.029 no rule for k^(c*(a + b*x))*Csch[l + m*x]
+rubi-6.1.7-0280 no_rule   0.027 no rule for Cosh[x]/(a + a*Sinh[x]^2)
+rubi-6.1.7-0036 no_rule   0.026 no rule for Csch[c + k*x]/(a + b*Sinh[c + k*x]^2)
+rubi-6.1.7-0350 no_rule   0.034 no rule for Cosh[x]^3/(1 + (-Sinh[x]^2))
+rubi-6.1.7-0216 no_rule   0.037 no rule for Csch[c + k*x]^13*(a + b*Sinh[c + k*x]^4)^3
+rubi-6.1.7-0304 no_rule   0.039 no rule for Cosh[c + k*x]^4*(a + b*Sinh[c + k*x]^2)^3
+rubi-6.1.7-0186 no_rule   0.018 no rule for (a + b*Sinh[c + k*x]^4)*Sinh[c + k*x]^2
+rubi-6.1.7-0337 no_rule   0.034 no rule for Sech[c + k*x]^3/(a + b*Sinh[c + k*x]^2)^2
+rubi-6.1.7-0042 no_rule   0.039 no rule for Sinh[c + k*x]^4/(a + b*Sinh[c + k*x]^2)^2
+rubi-6.2.1-0007 no_rule   0.04 no rule for Cosh[a + b*x]/(c + k*x)^3
+rubi-6.2.1-0077 no_rule   0.048 no rule for Cosh[a + b*x]^2*(c + k*x)^m
+rubi-6.2.1-0082 no_rule   0.027 no rule for x^(2 + m)*Cosh[a + b*x]
+rubi-6.2.1-0168 no_rule   0.057 no rule for (c + k*x)^3/(a + b*Cosh[l + m*x])
+rubi-6.2.2-0048 no_rule   0.031 no rule for Cosh[c + k*x]*(a + b*x^2)/x^5
+rubi-6.2.2-0029 no_rule   0.058 no rule for x*Cosh[c + k*x]/(a + b*x)^2
+rubi-6.2.2-0056 no_rule   0.328 no rule for Cosh[c + k*x]*(a + b*x^2)^2/x^5
+rubi-6.2.3-0024 no_rule   0.021 no rule for Cosh[x^(-5)]/x^6
+rubi-6.2.3-0057 no_rule   0.023 no rule for Cosh[(a + b*x)^2]/x
+rubi-6.2.3-0062 no_rule   0.024 no rule for Cosh[a + b*Sqrt[c + k*x]]/x
+rubi-6.2.4-0019 no_rule   0.034 no rule for Cosh[a + b*x + c*x^2]^2/x
+rubi-6.2.4-0024 no_rule   0.043 no rule for x^2*Cosh[1/4 + x + x^2]^2
+rubi-6.2.5-0213 no_rule   0.051 no rule for Cosh[Sqrt[1 + (-a*x)]/Sqrt[1 + a*x]]^3/(1 + (-a^2*x^2))
+rubi-6.2.5-0229 no_rule   0.069 no rule for x^2*Sinh[c + k*x]^2/(a + b*Cosh[c + k*x])
+rubi-6.2.5-0316 no_rule   0.022 no rule for k^(a + c*x^2)*Cosh[b + k*x^2]^3
+rubi-6.2.5-0194 no_rule   0.037 no rule for Coth[x]^2/(a + a*Cosh[x])
+rubi-6.2.5-0029 no_rule   0.036 no rule for Sech[x]^2/(a + a*Cosh[x])
+rubi-6.2.5-0023 no_rule   0.021 no rule for (b*Cosh[c + a*x])^n
+rubi-6.2.7-0049 no_rule   0.028 no rule for (-1 + Cosh[x]^2)^(3/2)
+rubi-6.2.7-0052 no_rule   0.039 no rule for (1 + Cosh[x]^2)^(-1/2)
+rubi-6.2.7-0020 no_rule   0.042 no rule for Cosh[x]^7/(a + b*Cosh[x]^2)
+rubi-6.3.1-0066 no_rule   0.072 no rule for (a + b*Tanh[l + m*x])^3/(c + k*x)
+rubi-6.3.1-0046 no_rule   0.062 no rule for 1/((a + a*Tanh[k + l*x])^3*(c + b*x))
+rubi-6.3.1-0061 no_rule   0.054 no rule for (a + b*Tanh[l + m*x])^2/(c + k*x)
+rubi-6.3.2-0070 no_rule   0.042 no rule for Sinh[x]^3/(1 + Tanh[x])
+rubi-6.3.2-0020 no_rule   0.025 no rule for (b*Tanh[c + a*x])^(-7/2)
+rubi-6.3.2-0127 no_rule   0.03 no rule for Tanh[x]/Sqrt[1 + Tanh[x]]
+rubi-6.3.2-0041 no_rule   0.031 no rule for (a + a*Tanh[c + b*x])^5
+rubi-6.3.7-0262 no_rule   0.026 no rule for Tanh[x]/(a + b*Tanh[x]^4)^(3/2)
+rubi-6.3.7-0199 no_rule   0.037 no rule for Coth[c + k*x]^3/(a + b*Tanh[c + k*x]^2)^3
+rubi-6.3.7-0034 no_rule   0.034 no rule for Sinh[c + k*x]^3/(a + b*Tanh[c + k*x]^2)^2
+rubi-6.3.7-0128 no_rule   0.037 no rule for Sech[c + k*x]^2/(a + b*Tanh[c + k*x]^2)^3
+rubi-6.3.7-0080 no_rule   0.037 no rule for Csch[c + k*x]^4/(a + b*Tanh[c + k*x]^3)
+rubi-6.4.1-0035 no_rule   0.059 no rule for (c + b*x)^m/(a + a*Coth[k + l*x])^2
+rubi-6.4.1-0059 no_rule   0.038 no rule for (c + k*x)/(a + b*Coth[l + m*x])^2
+rubi-6.4.1-0052 no_rule   0.067 no rule for (c + k*x)^3/(a + b*Coth[l + m*x])
+rubi-6.4.2-0078 no_rule   0.03 no rule for (a + b*Coth[c + k*x])^4
+rubi-6.4.2-0134 no_rule   0.03 no rule for Coth[x]/Sqrt[1 + Coth[x]]
+rubi-6.4.2-0116 no_rule   0.044 no rule for Cosh[x]^2/(a + b*Coth[x])
+rubi-6.4.2-0090 no_rule   0.033 no rule for Sinh[x]^3/(1 + Coth[x])
+rubi-6.4.7-0042 no_rule   0.04 no rule for Tanh[x]^2/(a + b*Coth[x]^2)^(3/2)
+rubi-6.4.7-0022 no_rule   0.038 no rule for Coth[x]^3*(a + b*Coth[x]^2)^(3/2)
+rubi-6.4.7-0033 no_rule   0.037 no rule for Coth[x]^2/Sqrt[a + b*Coth[x]^2]
+rubi-6.5.1-0002 no_rule   0.037 no rule for Sech[a + b*x]*(c + k*x)^2
+rubi-6.5.1-0001 no_rule   0.036 no rule for Sech[a + b*x]*(c + k*x)^3
+rubi-6.5.2-0029 no_rule   0.052 no rule for 1/(x^2*(a + b*Sech[c + k*x^2])^2)
+rubi-6.5.2-0074 no_rule   0.029 no rule for (a + b*Sech[c + k*x^n])*(l*x)^(-1 + 2*n)
+rubi-6.5.2-0030 no_rule   0.047 no rule for 1/(x^3*(a + b*Sech[c + k*x^2])^2)
+rubi-6.5.3-0021 no_rule   0.025 no rule for (b*Sech[c + a*x])^(-5/2)
+rubi-6.5.3-0153 no_rule   0.04 no rule for E^(c*(a + b*x))*(Sech[a*c + b*c*x]^2)^(3/2)
+rubi-6.5.3-0183 no_rule   0.029 no rule for Sech[a + b*Log[c*x^n]]^2
+rubi-6.5.3-0142 no_rule   0.047 no rule for Tanh[c + k*x]^5/(a + b*Sech[c + k*x])^(3/2)
+rubi-6.5.7-0081 no_rule   0.048 no rule for Sech[c + k*x]^5/(a + b*Sech[c + k*x]^2)
+rubi-6.5.7-0102 no_rule   0.031 no rule for (a + b*Sech[c + k*x]^2)*Tanh[c + k*x]^4
+rubi-6.5.7-0220 no_rule   0.03 no rule for (a + b*Sech[c + k*x]^2)^(-7/2)
+rubi-6.5.7-0211 no_rule   0.046 no rule for Tanh[x]^6/(a + b*Sech[x]^2)^(5/2)
+rubi-6.6.1-0001 no_rule   0.032 no rule for Csch[a + b*x]*(c + k*x)^3
+rubi-6.6.1-0017 no_rule   0.089 no rule for Cosh[c + k*x]*(l + m*x)^3/(a + b*Csch[c + k*x])
+rubi-6.6.2-0074 no_rule   0.032 no rule for (a + b*Csch[c + k*x^n])*(l*x)^(-1 + 3*n)
+rubi-6.6.2-0058 no_rule   0.055 no rule for (a + b*Csch[c + k*Sqrt[x]])^2/Sqrt[x]
+rubi-6.6.2-0062 no_rule   0.053 no rule for Sqrt[x]/(a + b*Csch[c + k*Sqrt[x]])
+rubi-6.6.3-0111 no_rule   0.04 no rule for Coth[x]^5/(I + Csch[x])
+rubi-6.6.3-0033 no_rule   0.026 no rule for (a*Csch[x]^2)^(-3/2)
+rubi-6.6.3-0127 no_rule   0.03 no rule for E^(c*(a + b*x))*(Csch[a*c + b*c*x]^2)^(3/2)
+rubi-6.6.3-0128 no_rule   0.027 no rule for E^(c*(a + b*x))*Sqrt[Csch[a*c + b*c*x]^2]
+rubi-6.6.7-0014 no_rule   0.028 no rule for (a + b*Csch[c + k*x]^2)^(-5/2)
+rubi-6.6.7-0020 no_rule   0.044 no rule for Sqrt[1 + (-Csch[x]^2)]
+rubi-6.7.1-0567 no_rule   0.055 no rule for (b + c + Cosh[x])/(a + (-b*Sinh[x]))
+rubi-6.7.1-0955 no_rule   0.038 no rule for E^(c + k*x)*Cosh[a + b*x]^2
+rubi-6.7.1-0753 no_rule   0.047 no rule for (Sqrt[b^2 + (-c^2)] + b*Cosh[x] + c*Sinh[x])^4
+rubi-6.7.1-1002 no_rule   0.037 no rule for Sqrt[1 + Tanh[x]^2]*Sech[x]^2
+rubi-6.7.1-0295 no_rule   0.067 no rule for Cosh[a + b*x]^2*Sinh[a + b*x]^2/x^2
+rubi-6.7.1-0640 no_rule   0.032 no rule for (Sech[x] + (-I*Tanh[x]))^(-2)
+rubi-6.7.1-0532 no_rule   0.028 no rule for x*Sinh[a + b*x]/Cosh[a + b*x]^(3/2)
+rubi-6.7.1-0219 no_rule   0.014 no rule for Csch[5*x]*Sinh[x]
+rubi-6.7.1-0790 no_rule   0.046 no rule for (A + C*Sinh[x])/(a + b*Cosh[x] + c*Sinh[x])^2
+rubi-6.7.1-0410 no_rule   0.053 no rule for Csch[a + b*x]*Cosh[a + b*x]^2/x^2
+rubi-6.7.1-0003 no_rule   0.041 no rule for Sech[2 + 3*x]^2/(1 + 2*Tanh[2 + 3*x]^2)
+rubi-6.7.1-0834 no_rule   0.049 no rule for Cosh[x]^2/(a + b*Cosh[x] + c*Cosh[x]^2)
+rubi-6.7.1-0837 no_rule   0.047 no rule for (k + l*Cosh[x])/(a + b*Cosh[x] + c*Cosh[x]^2)
+rubi-6.7.1-0885 no_rule   0.026 no rule for E^(a + b*x)*Cosh[c + k*x]^3
+rubi-7.1.2-0089 no_rule   0.028 no rule for x*ArcSinh[a*x]^(5/2)
+rubi-7.1.2-0050 no_rule   0.046 no rule for 1/(x^2*ArcSinh[a*x])
+rubi-7.1.2-0046 no_rule   0.037 no rule for x^2/ArcSinh[a*x]
+rubi-7.1.2-0049 no_rule   0.039 no rule for 1/(x*ArcSinh[a*x])
+rubi-7-714a-0530 no_rule   0.226 no rule for (a + b*ArcSinh[c*x])^2*(k + c*I*k*x)^(5/2)/(l + (-c*I*l*x))^(3/2)
+rubi-7-714a-0064 no_rule   0.085 no rule for x^2*(a + b*ArcSinh[c*x])*(k + k*c^2*x^2)^(3/2)
+rubi-7-714a-0155 no_rule   0.07 no rule for (a + b*ArcSinh[c*x])^2*(k + k*c^2*x^2)^3
+rubi-7-714a-0430 no_rule   0.08 no rule for x/(Sqrt[ArcSinh[x]]*Sqrt[1 + x^2])
+rubi-7-714a-0186 no_rule   0.152 no rule for (a + b*ArcSinh[c*x])^2/(x^4*(k + k*c^2*x^2)^3)
+rubi-7-714a-0395 no_rule   0.114 no rule for 1/(x*(1 + c^2*x^2)^(5/2)*(a + b*ArcSinh[c*x])^2)
+rubi-7-714a-0476 no_rule   0.151 no rule for (a + b*ArcSinh[c*x])*(k + c*I*k*x)^(5/2)*(l + (-c*I*l*x))^(3/2)
+rubi-7-714a-0467 no_rule   0.04 no rule for ArcSinh[a*x]^n/Sqrt[1 + a^2*x^2]
+rubi-7-714b-0036 no_rule   0.048 no rule for 1/(Sqrt[a + b*ArcSinh[c*x]]*(k + l*x^2))
+rubi-7-714b-0011 no_rule   0.037 no rule for (a + b*ArcSinh[c*x])^2
+rubi-7-714b-0006 no_rule   0.041 no rule for (a + b*ArcSinh[c*x])/(k + l*x^2)
+rubi-7.1.5-0309 no_rule   0.014 no rule for x*ArcSinh[a*x^n]
+rubi-7.1.5-0253 no_rule   0.084 no rule for (c*l + k*l*x)^(5/2)*(a + b*ArcSinh[c + k*x])^4
+rubi-7.1.5-0339 no_rule   0.027 no rule for (a + b*ArcSinh[-I + c*x^2])^(-3/2)
+rubi-7.1.5-0089 no_rule   0.038 no rule for x^2/ArcSinh[a + b*x]^3
+rubi-7.1.5-0334 no_rule   0.037 no rule for (a + b*ArcSinh[I + c*x^2])^(-7/2)
+rubi-7.1.5-0346 no_rule   0.079 no rule for 1/((1 + (-c^2*x^2))*(a + b*ArcSinh[Sqrt[1 + (-c*x)]/Sqrt[1 + c*x]]))
+rubi-7.2.2-0019 no_rule   0.043 no rule for ArcCosh[a*x]^2/x^3
+rubi-7.2.2-0055 no_rule   0.025 no rule for ArcCosh[a*x]^(-2)
+rubi-7.2.2-0044 no_rule   0.043 no rule for x^4/ArcCosh[a*x]
+rubi-7.2.2-0103 no_rule   0.038 no rule for x^4/ArcCosh[a*x]^(5/2)
+rubi-7-724a-0406 no_rule   0.066 no rule for x*(k + (-k*c^2*x^2))/(a + b*ArcCosh[c*x])^(3/2)
+rubi-7-724a-0268 no_rule   0.12 no rule for x^3*Sqrt[1 + (-c^2*x^2)]/(a + b*ArcCosh[c*x])
+rubi-7-724a-0067 no_rule   0.082 no rule for x*(a + b*ArcCosh[c*x])*Sqrt[k + (-k*c^2*x^2)]
+rubi-7-724a-0210 no_rule   0.146 no rule for (a + b*ArcCosh[c*x])^2/(x^4*(k + (-k*c^2*x^2))^(3/2))
+rubi-7-724a-0231 no_rule   0.071 no rule for ArcCosh[a*x]^2/(c + (-c*a^2*x^2))^(5/2)
+rubi-7-724a-0176 no_rule   0.148 no rule for (a + b*ArcCosh[c*x])^2*(k + (-k*c^2*x^2))^(3/2)/x
+rubi-7-724a-0288 no_rule   0.13 no rule for (1 + (-c^2*x^2))^(5/2)/(x*(a + b*ArcCosh[c*x]))
+rubi-7-724b-0049 no_rule   0.081 no rule for (a + b*ArcCosh[c*x])/(x*(k + l*x^2)^3)
+rubi-7-724b-0034 no_rule   0.081 no rule for (a + b*ArcCosh[c*x])/(x*(k + l*x^2))
+rubi-7-724b-0078 no_rule   0.076 no rule for Sqrt[a + b*ArcCosh[c*x]]/(k + l*x^2)
+rubi-7.2.5-0008 no_rule   0.055 no rule for ArcCosh[c*x]^2*(a + b*x)^3
+rubi-7.2.5-0142 no_rule   0.037 no rule for (a + b*ArcCosh[c + k*x])^(-3)
+rubi-7.2.5-0057 no_rule   0.098 no rule for (a + b*ArcCosh[c*x])*Sqrt[k + (-k*c^2*x^2)]/(l + m*x)^2
+rubi-7.2.5-0088 no_rule   0.026 no rule for (a + (-b*ArcCosh[c + k*x]))^(-1/2)
+rubi-7.2.5-0099 no_rule   0.051 no rule for (a + b*ArcCosh[c + k*x])/(c*l + k*l*x)^6
+rubi-7.3.2-0007 no_rule   0.027 no rule for (a + b*ArcTanh[c*x])/x
+rubi-7.3.2-0152 no_rule   0.031 no rule for x*(a + b*ArcTanh[c/x])^3
+rubi-7.3.2-0054 no_rule   0.022 no rule for (a + b*ArcTanh[c*x^2])/x
+rubi-7.3.2-0178 no_rule   0.032 no rule for (a + b*ArcTanh[c/x^2])^2
+rubi-7.3.2-0066 no_rule   0.054 no rule for x^3*(a + b*ArcTanh[c*x^2])^2
+rubi-7.3.3-0021 no_rule   0.057 no rule for (a + b*ArcTanh[c*x])/(1 + 2*c*x)
+rubi-7.3.3-0007 no_rule   0.056 no rule for (a + b*ArcTanh[c*x])/(k + l*x)^3
+rubi-7.3.3-0008 no_rule   0.058 no rule for (a + b*ArcTanh[c*x])/(k + l*x)^4
+rubi-7.3.4-0288 no_rule   0.123 no rule for x^2/(ArcTanh[a*x]^2*(1 + (-a^2*x^2))^2)
+rubi-7.3.4-0046 no_rule   0.052 no rule for (a + b*ArcTanh[c*x])/(k + c*k*x)
+rubi-7.3.4-0202 no_rule   0.075 no rule for ArcTanh[a*x]*(1 + (-a^2*x^2))^2/x^6
+rubi-7.3.4-0103 no_rule   0.13 no rule for x^4*(a + b*ArcTanh[c*x])^2/(k + c*k*x)^2
+rubi-7.3.4-0219 no_rule   0.069 no rule for (1 + (-a^2*x^2))^2/ArcTanh[a*x]
+rubi-7.3.4-0157 no_rule   0.195 no rule for (a + b*ArcTanh[c*x])^2/(x*(k + l*x))
+rubi-7.3.4-0181 no_rule   0.086 no rule for (1 + (-a^2*x^2))*ArcTanh[a*x]^2/x^5
+rubi-7.3.4-0321 no_rule   0.203 no rule for x^6/(ArcTanh[a*x]*(1 + (-a^2*x^2))^3)
+rubi-7.3.5-0009 no_rule   0.06 no rule for (a + b*ArcTanh[c + k*x])*(c*l + k*l*x)^3
+rubi-7.3.5-0056 no_rule   0.051 no rule for ArcTanh[a + b*x]/(c + k/x)
+rubi-7.3.5-0003 no_rule   0.036 no rule for x*ArcTanh[a + b*x]^2
+rubi-7.3.6-0346 no_rule   0.202 no rule for E^ArcTanh[a*x]*x^3/(c + (-a*c*x))^3
+rubi-7.3.6-1257 no_rule   0.079 no rule for E^((-3)*ArcTanh[a*x])*(c + (-c*a^2*x^2))
+rubi-7.3.6-1205 no_rule   0.202 no rule for E^(-ArcTanh[a*x])*Sqrt[c + (-c*a^2*x^2)]/x
+rubi-7.3.6-1310 no_rule   0.097 no rule for E^(n*ArcTanh[a*x])*(c + (-c*a^2*x^2))^3
+rubi-7.3.6-0423 no_rule   0.186 no rule for E^((-2)*ArcTanh[a*x])*Sqrt[c + (-a*c*x)]/x
+rubi-7.3.6-0176 no_rule   0.101 no rule for E^(2*ArcTanh[a*x])/(c + (-a*c*x))^4
+rubi-7.3.6-1160 no_rule   0.21 no rule for E^(3*ArcTanh[a*x])*Sqrt[c + (-c*a^2*x^2)]/x
+rubi-7.3.6-0541 no_rule   0.108 no rule for E^(-ArcTanh[a*x])/(c + (-c/(a*x)))^(3/2)
+rubi-7.3.6-1339 no_rule   0.197 no rule for E^(n*ArcTanh[a*x])/(x^2*Sqrt[c + (-c*a^2*x^2)])
+rubi-7.3.6-0588 no_rule   0.169 no rule for E^(3*ArcTanh[a*x])*Sqrt[c + (-c/(a*x))]/x^3
+rubi-7.3.6-0736 no_rule   0.096 no rule for E^((-3)*ArcTanh[a*x])*Sqrt[c + (-c/(a^2*x^2))]
+rubi-7.3.6-0783 no_rule   0.115 no rule for E^((-3)*ArcTanh[a*x])*Sqrt[c + (-c/(a^2*x^2))]
+rubi-7.3.6-0953 no_rule   0.165 no rule for E^ArcTanh[a*x]*Sqrt[c + (-c*a^2*x^2)]/x^2
+rubi-7.3.6-0138 no_rule   0.062 no rule for E^(ArcTanh[a*x]/4)/x
+rubi-7.3.6-0671 no_rule   0.092 no rule for E^((-2)*ArcTanh[a*x])*(c + (-c/(a^2*x^2)))^3
+rubi-7.3.6-1110 no_rule   0.127 no rule for x*E^(2*ArcTanh[a*x])/Sqrt[c + (-c*a^2*x^2)]
+rubi-7.3.6-1030 no_rule   0.2 no rule for E^(2*ArcTanh[a*x])*x^2*(c + (-c*a^2*x^2))^2
+rubi-7.3.7-0086 no_rule   0.052 no rule for x^3/ArcTanh[Tanh[a + b*x]]
+rubi-7.3.7-0032 no_rule   0.095 no rule for (a + b*ArcTanh[Sqrt[1 + (-c*x)]/Sqrt[1 + c*x]])^2/(1 + (-c^2*x^2))
+rubi-7.3.7-0051 no_rule   0.066 no rule for ArcTanh[Tanh[a + b*x]]^2/x^3
+rubi-7.3.7-0144 no_rule   0.051 no rule for ArcTanh[Tanh[a + b*x]]^(-1/2)
+rubi-7.3.7-0064 no_rule   0.066 no rule for ArcTanh[Tanh[a + b*x]]^3/x^6
+rubi-7.3.7-0353 no_rule   0.027 no rule for x*ArcTanh[a + b*l^(c + k*x)]
+rubi-7.4.1-0123 no_rule   0.12 no rule for (a + b*ArcTanh[Sqrt[1 + c*x]/Sqrt[1 + (-c*x)]])^2/(1 + (-c^2*x^2))
+rubi-7.4.1-0106 no_rule   0.048 no rule for (a + b*ArcTanh[1/(c + k*x)])/(l + m*x)^2
+rubi-7.4.1-0178 no_rule   0.04 no rule for x/ArcTanh[1/Tanh[a + b*x]]^3
+rubi-7.4.1-0261 no_rule   0.033 no rule for x*ArcTanh[1/(1 + (-c*Cot[a + b*x]) + (-c*I))]
+rubi-7.4.1-0245 no_rule   0.009 no rule for ArcTanh[1/(1 + c*I + (-c*Tan[a + b*x]))]
+rubi-7.4.2-0597 no_rule   0.163 no rule for E^(-ArcTanh[1/(a*x)])/(c + (-c*a^2*x^2))^4
+rubi-7.4.2-0432 no_rule   0.116 no rule for E^((-3)*ArcTanh[1/(a*x)])*(c + (-c/(a*x)))
+rubi-7.4.2-0081 no_rule   0.055 no rule for E^(5*ArcTanh[1/(a*x)]/2)
+rubi-7.4.2-0298 no_rule   0.146 no rule for E^ArcTanh[1/(a*x)]*Sqrt[c + (-a*c*x)]
+rubi-7.4.2-0225 no_rule   0.125 no rule for E^((-3)*ArcTanh[1/(a*x)])/(c + (-a*c*x))^6
+rubi-7.4.2-0577 no_rule   0.064 no rule for E^(3*ArcTanh[1/(a*x)])/(c + (-c*a^2*x^2))
+rubi-7.4.2-0469 no_rule   0.064 no rule for E^(-ArcTanh[1/(a*x)])/(c + (-c/(a*x)))^(5/2)
+rubi-7.4.2-0603 no_rule   0.076 no rule for E^((-2)*ArcTanh[1/(a*x)])/(c + (-c*a^2*x^2))^2
+rubi-7.4.2-0456 no_rule   0.063 no rule for E^(3*ArcTanh[1/(a*x)])*(c + (-c/(a*x)))^(7/2)
+rubi-7.4.2-0599 no_rule   0.078 no rule for E^((-2)*ArcTanh[1/(a*x)])*(c + (-c*a^2*x^2))^3
+rubi-7.4.2-0094 no_rule   0.041 no rule for E^(-1*ArcTanh[1/(a*x)]/2)/x^4
+rubi-7.4.2-0805 no_rule   0.075 no rule for E^(4*ArcTanh[1/(a*x)])/(c + (-c/(a^2*x^2)))^4
+rubi-7.5.1-0097 no_rule   0.031 no rule for x*(a + b*ArcCosh[1/(c*x)])*(k + l*x^2)
+rubi-7.5.1-0104 no_rule   0.1 no rule for (a + b*ArcCosh[1/(c*x)])*(k + l*x^2)^2/x^6
+rubi-7.5.1-0165 no_rule   0.099 no rule for x^5*(a + b*ArcCosh[1/(c*x)])/(k + l*x^2)^(5/2)
+rubi-7.5.1-0164 no_rule   0.11 no rule for (a + b*ArcCosh[1/(c*x)])/(x^2*(k + l*x^2)^(3/2))
+rubi-7.5.2-0057 no_rule   0.065 no rule for E^ArcCosh[1/(a*x^2)]*x^m
+rubi-7.5.2-0050 no_rule   0.062 no rule for E^ArcCosh[1/(a*x^2)]*x^2
+rubi-7.5.2-0090 no_rule   0.159 no rule for E^ArcCosh[1/(c*x)]*x^3/(1 + (-c^2*x^2))
+rubi-7.6.1-0035 no_rule   0.079 no rule for 1/(x*(a + b*ArcSinh[1/(c*x)]))
+rubi-7.6.1-0010 no_rule   0.045 no rule for (a + b*ArcSinh[1/(c*x)])/x^3
+rubi-7.6.1-0071 no_rule   0.104 no rule for (a + b*ArcSinh[1/(c*x)])/(x*(k + l*x)^(5/2))
+rubi-7.6.1-0066 no_rule   0.121 no rule for (a + b*ArcSinh[1/(c*x)])/(x^2*(k + l*x)^(3/2))
+rubi-7.6.2-0032 no_rule   0.114 no rule for E^ArcSinh[1/(a*x)]/x
+rubi-7.6.2-0004 no_rule   0.064 no rule for ArcSinh[1/(a + b*x)]/x
+rubi-7.6.2-0070 no_rule   0.05 no rule for x^3*ArcSinh[1/(a + b*x^4)]
+rubi-8.1-0042 no_ir   0.0 no kernel form for Apply
+rubi-8.1-0298 no_ir   0.0 no kernel form for Apply
+rubi-8.1-0058 no_ir   0.001 no kernel form for Apply
+rubi-8.1-0182 no_ir   0.0 no kernel form for Apply
+rubi-8.1-0163 no_ir   0.0 no kernel form for Apply
+rubi-8.2-0005 no_ir   0.0 no kernel form for Apply
+rubi-8.2-0165 no_ir   0.0 no kernel form for Apply
+rubi-8.2-0188 no_ir   0.001 no kernel form for Apply
+rubi-8.2-0042 no_ir   0.0 no kernel form for Apply
+rubi-8.3-0188 no_ir   0.0 no kernel form for Apply
+rubi-8.3-0154 no_ir   0.0 no kernel form for Apply
+rubi-8.3-0142 no_ir   0.0 no kernel form for Apply
+rubi-8.4-0105 no_ir   0.0 no kernel form for Apply
+rubi-8.4-0015 no_ir   0.0 no kernel form for Apply
+rubi-8.4-0112 no_ir   0.0 no kernel form for Apply
+rubi-8.5-0026 no_ir   0.0 no kernel form for Apply
+rubi-8.5-0064 no_ir   0.0 no kernel form for Apply
+rubi-8.5-0072 no_ir   0.0 no kernel form for Apply
+rubi-8.6-0212 no_ir   0.0 no kernel form for Apply
+rubi-8.6-0214 no_ir   0.0 no kernel form for Apply
+rubi-8.8-0063 no_ir   0.0 no kernel form for Apply
+rubi-8.8-0061 no_ir   0.0 no kernel form for Apply
+rubi-8.8-0045 no_ir   0.0 no kernel form for Apply
+rubi-8.8-0194 no_ir   0.001 no kernel form for Apply
+== covered (1.1.1): 71 problems
+answered 45, verified 34, wrong 10, unverified 1
+grades {'A': 30, 'B': 4}
+status {'answered': 45, 'time': 3, 'no_rule': 12, 'no_ir': 11}
+median 0.60s p95 3.52s
+== rest of sample: 1129 problems
+answered 53, verified 44, wrong 8, unverified 1
+grades {'A': 39, 'B': 5}
+status {'answered': 53, 'no_rule': 1018, 'no_ir': 56, 'error': 2}
+median 0.06s p95 0.28s
