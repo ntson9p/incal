@@ -1,0 +1,526 @@
+"""The table of standard antiderivatives (docs/06 §2.1, tier T0).
+
+:func:`table_entry` recognises an integrand ``F(u)`` from the table, where
+``u`` is the variable ``x`` or a linear expression ``ax + b``, and returns the
+antiderivative ``\\frac{1}{a} G(u)``. Entries:
+
+* powers ``u^n`` (``n ≠ -1``), ``\\frac{1}{u}`` (``\\ln|u|``), roots;
+* ``e^u``, ``b^u``;
+* the six trigonometric and six hyperbolic functions, ``\\sec^2``, ``\\csc^2``,
+  ``\\sec\\tan``, ``\\csc\\cot`` and their hyperbolic twins;
+* ``\\frac{1}{u^2 + a^2}``, ``\\frac{1}{a^2 - u^2}``, ``\\frac{1}{u^2 - a^2}``,
+  ``\\frac{1}{\\sqrt{a^2 - u^2}}``, ``\\frac{1}{\\sqrt{u^2 \\pm a^2}}`` with
+  ``a`` a positive number, a square ``s^2`` or a parameter (with the
+  condition that it is positive).
+
+Every antiderivative is **real wherever the integrand is real** (logarithms
+of absolute values), as the verifier requires (docs/13 §3.5).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from fractions import Fraction
+
+from incal.algebra.terms import read_sum
+from incal.algebra.values import Surd, surd_expr, times_sqrt
+from incal.ir.build import E, add, mul, num
+from incal.ir.nodes import (
+    Add,
+    Apply,
+    Const,
+    ConstKind,
+    Eq,
+    Expr,
+    Frac,
+    Gt,
+    Int,
+    Integral,
+    Meta,
+    Mul,
+    Ne,
+    Neg,
+    Pow,
+    Root,
+    Sym,
+)
+from incal.solvers.integral.common import depends, linear_parts, rational, tidy
+
+_FN_POWER = Meta(hints=("fn_power",))
+
+
+def fn(name: str, u: Expr) -> Expr:
+    """``name(u)``."""
+    return Apply(name, (u,))
+
+
+def ln_abs(u: Expr) -> Expr:
+    """``\\ln|u|``."""
+    return fn("ln", fn("abs", u))
+
+
+def squared(name: str, u: Expr) -> Expr:
+    """``\\sec^2 u`` in function-power form."""
+    return Pow(fn(name, u), Int(2), _FN_POWER)
+
+
+@dataclass(frozen=True)
+class Entry:
+    """A table antiderivative of the integrand."""
+
+    result: Expr
+    """``\\frac{1}{a} G(u)``, tidied."""
+    kind: str
+    """The table entry (message suffix): ``power``, ``sin``, ``arctan``, …"""
+    formula: Eq
+    """The entry for the variable itself: ``\\int \\cos x\\,dx = \\sin x``."""
+    inner: Expr
+    """``u``: the variable, or the linear argument ``ax + b``."""
+    slope: Expr
+    """``a``: 1 when ``u`` is the variable."""
+    conditions: tuple[Expr, ...] = ()
+
+    @property
+    def linear(self) -> bool:
+        """True when the argument is ``ax + b`` rather than the variable."""
+        return rational(self.slope) != 1 or not isinstance(self.inner, Sym)
+
+
+Builder = Callable[[Expr], Expr]
+
+_FUNCTIONS: dict[str, Builder] = {
+    "sin": lambda u: Neg(fn("cos", u)),
+    "cos": lambda u: fn("sin", u),
+    "tan": lambda u: Neg(ln_abs(fn("cos", u))),
+    "cot": lambda u: ln_abs(fn("sin", u)),
+    "sec": lambda u: ln_abs(add(fn("sec", u), fn("tan", u))),
+    "csc": lambda u: Neg(ln_abs(add(fn("csc", u), fn("cot", u)))),
+    "sinh": lambda u: fn("cosh", u),
+    "cosh": lambda u: fn("sinh", u),
+    "tanh": lambda u: fn("ln", fn("cosh", u)),
+    "coth": lambda u: ln_abs(fn("sinh", u)),
+    "exp": lambda u: Pow(E, u),
+}
+"""``∫ F(u) du`` for single functions."""
+
+_SQUARES: dict[str, Builder] = {
+    "sec": lambda u: fn("tan", u),
+    "csc": lambda u: Neg(fn("cot", u)),
+    "sech": lambda u: fn("tanh", u),
+    "csch": lambda u: Neg(fn("coth", u)),
+}
+"""``∫ F(u)^2 du``."""
+
+_PAIRS: dict[tuple[str, str], tuple[str, Builder]] = {
+    ("sec", "tan"): ("sec_tan", lambda u: fn("sec", u)),
+    ("csc", "cot"): ("csc_cot", lambda u: Neg(fn("csc", u))),
+    ("sech", "tanh"): ("sech_tanh", lambda u: Neg(fn("sech", u))),
+    ("csch", "coth"): ("csch_coth", lambda u: Neg(fn("csch", u))),
+}
+"""``∫ F(u) G(u) du`` for the derivative pairs."""
+
+_RECIPROCAL_SQUARES: dict[str, tuple[str, Builder]] = {
+    "cos": ("sec", lambda u: fn("tan", u)),
+    "sin": ("csc", lambda u: Neg(fn("cot", u))),
+    "cosh": ("sech", lambda u: fn("tanh", u)),
+    "sinh": ("csch", lambda u: Neg(fn("coth", u))),
+}
+"""``∫ \\frac{du}{\\cos^2 u} = \\tan u`` and friends."""
+
+
+def table_entry(f: Expr, x: Sym) -> Entry | None:
+    """The table antiderivative of ``f``, or ``None``."""
+    for found in (_power(f, x), _exponential(f, x), _function(f, x), _quadratic(f, x)):
+        if found is not None:
+            return found
+    return None
+
+
+def _entry(  # noqa: PLR0917 - the parts of one table entry
+    kind: str,
+    u: Expr,
+    x: Sym,
+    build: Builder,
+    integrand: Builder,
+    conditions: tuple[Expr, ...] = (),
+) -> Entry | None:
+    """The entry for ``∫ integrand(u) dx`` with antiderivative ``build(u)``,
+    or ``None`` if ``u`` is not linear in ``x``."""
+    parts = linear_parts(u, x)
+    if parts is None:
+        return None
+    a, _b = parts
+    g = build(u)
+    result = tidy(g if rational(a) == 1 else mul(Frac(Int(1), a), g))
+    formula = Eq(Integral(integrand(x), x), build(x))
+    return Entry(result, kind, formula, u, a, conditions)
+
+
+# -- powers ---------------------------------------------------------------------------------
+def _power(f: Expr, x: Sym) -> Entry | None:
+    if f == x:
+        return _power_entry(x, Int(1), x)
+    if isinstance(f, Pow) and isinstance(f.base, Root) and not depends(f.exp, x):
+        k, m = rational(f.base.index), rational(f.exp)
+        if k is None or m is None or k.denominator != 1 or m.denominator != 1:
+            return None
+        return _root_entry(f.base.radicand, int(k), Int(int(m)), x)
+    if isinstance(f, Pow) and depends(f.base, x) and not depends(f.exp, x):
+        return _power_entry(f.base, f.exp, x)
+    if isinstance(f, Root) and depends(f.radicand, x):
+        k = rational(f.index)
+        if k is None or k.denominator != 1 or k < 2:
+            return None
+        inner = f.radicand
+        if isinstance(inner, Pow) and k % 2 == 1:
+            # \\sqrt[k]{u^m} = (\\sqrt[k]{u})^m for odd k (real roots)
+            m = rational(inner.exp)
+            if m is not None and m.denominator == 1:
+                return _root_entry(inner.base, int(k), Int(int(m)), x)
+        return _root_entry(inner, int(k), Int(1), x)
+    if isinstance(f, Frac) and f.num == Int(1) and depends(f.den, x):
+        den = f.den
+        if isinstance(den, Pow) and not depends(den.exp, x):
+            return _power_entry(den.base, _negated(den.exp), x)
+        if isinstance(den, Root):
+            k = rational(den.index)
+            if k is not None and k.denominator == 1 and k >= 2:
+                return _root_entry(den.radicand, int(k), Int(-1), x)
+            return None
+        if linear_parts(den, x) is not None and not _scaled_variable(den, x):
+            return _entry("reciprocal", den, x, ln_abs, lambda v: Frac(Int(1), v))
+    return None
+
+
+def _negated(n: Expr) -> Expr:
+    v = rational(n)
+    return num(-v) if v is not None else tidy(Neg(n))
+
+
+def _power_entry(base: Expr, n: Expr, x: Sym) -> Entry | None:
+    if _scaled_variable(base, x):
+        return None  # (2x)^n, \\frac{1}{2x}: the constant comes out first
+    value = rational(n)
+    if value == -1:
+        return _entry("reciprocal", base, x, ln_abs, lambda v: Frac(Int(1), v))
+    if value is not None:
+        m = num(value + 1)
+        conditions: tuple[Expr, ...] = ()
+    else:
+        m = tidy(add(n, Int(1)))
+        conditions = (Ne(n, Neg(Int(1))),)
+    return _entry(
+        "power",
+        base,
+        x,
+        lambda v: Frac(Pow(v, m), m),
+        lambda v: v if value == 1 else Pow(v, n),
+        conditions,
+    )
+
+
+def _scaled_variable(u: Expr, x: Sym) -> bool:
+    """``u = ax`` with ``a ≠ 1`` (no constant term)."""
+    parts = linear_parts(u, x)
+    return parts is not None and rational(parts[1]) == 0 and rational(parts[0]) != 1
+
+
+def _root_entry(u: Expr, k: int, m: Expr, x: Sym) -> Entry | None:
+    """``∫ (\\sqrt[k]{u})^m dx``. Odd roots stay roots (the real root of a
+    negative number); even roots are principal powers ``u^{m/k}``."""
+    p = rational(m)
+    if p is None or p.denominator != 1:
+        return None
+    exponent = Fraction(int(p), k)
+    if exponent == -1:
+        return None
+    new = exponent + 1  # ∫ u^{m/k} = u^{m/k + 1} / (m/k + 1)
+    if k % 2 == 0:
+        return _entry(
+            "power",
+            u,
+            x,
+            lambda v: mul(num(1 / new), Pow(v, num(new))),
+            lambda v: _root_power(v, k, int(p)),
+        )
+    # odd k: (\\sqrt[k]{u})^{m+k} · \\frac{k}{m+k}
+    return _entry(
+        "power",
+        u,
+        x,
+        lambda v: mul(num(1 / new), Pow(Root(v, Int(k)), Int(int(p) + k))),
+        lambda v: _root_power(v, k, int(p)),
+    )
+
+
+def _root_power(v: Expr, k: int, m: int) -> Expr:
+    root = Root(v, Int(k))
+    if m == 1:
+        return root
+    if m == -1:
+        return Frac(Int(1), root)
+    return Pow(root, Int(m))
+
+
+# -- exponentials --------------------------------------------------------------------------------
+def _exponential(f: Expr, x: Sym) -> Entry | None:
+    if isinstance(f, Apply) and f.fn == "exp" and len(f.args) == 1:
+        return _entry("exp", f.args[0], x, lambda v: Pow(E, v), lambda v: Pow(E, v))
+    if not (isinstance(f, Pow) and depends(f.exp, x) and not depends(f.base, x)):
+        return None
+    base = f.base
+    if isinstance(base, Const) and base.kind is ConstKind.E:
+        return _entry("exp", f.exp, x, lambda v: Pow(E, v), lambda v: Pow(E, v))
+    value = rational(base)
+    if value is not None and (value <= 0 or value == 1):
+        return None
+    conditions: tuple[Expr, ...] = ()
+    if value is None:
+        conditions = (Gt(base, Int(0)), Ne(base, Int(1)))
+    return _entry(
+        "exp_base",
+        f.exp,
+        x,
+        lambda v: Frac(Pow(base, v), fn("ln", base)),
+        lambda v: Pow(base, v),
+        conditions,
+    )
+
+
+# -- trigonometric and hyperbolic functions ----------------------------------------
+def _function(f: Expr, x: Sym) -> Entry | None:
+    if isinstance(f, Apply) and len(f.args) == 1 and f.fn in _FUNCTIONS and f.fn != "exp":
+        name = f.fn
+        return _entry(name, f.args[0], x, _FUNCTIONS[name], lambda v: fn(name, v))
+    if (
+        isinstance(f, Pow)
+        and rational(f.exp) == 2
+        and isinstance(f.base, Apply)
+        and f.base.fn in _SQUARES
+        and len(f.base.args) == 1
+    ):
+        name = f.base.fn
+        return _entry(f"{name}2", f.base.args[0], x, _SQUARES[name], lambda v: squared(name, v))
+    if isinstance(f, Mul) and len(f.factors) == 2:
+        a, b = f.factors
+        for first, second in ((a, b), (b, a)):
+            if not (isinstance(first, Apply) and isinstance(second, Apply)):
+                continue
+            pair = _PAIRS.get((first.fn, second.fn))
+            if pair is None or first.args != second.args or len(first.args) != 1:
+                continue
+            kind, build = pair
+            return _entry(kind, first.args[0], x, build, _pair(first.fn, second.fn))
+    if isinstance(f, Frac) and f.num == Int(1):
+        den = f.den
+        if (
+            isinstance(den, Pow)
+            and rational(den.exp) == 2
+            and isinstance(den.base, Apply)
+            and den.base.fn in _RECIPROCAL_SQUARES
+            and len(den.base.args) == 1
+        ):
+            name = den.base.fn
+            kind, build = _RECIPROCAL_SQUARES[name]
+            return _entry(
+                f"{kind}2",
+                den.base.args[0],
+                x,
+                build,
+                lambda v: Frac(Int(1), squared(name, v)),
+            )
+    return None
+
+
+def _pair(a: str, b: str) -> Builder:
+    def integrand(v: Expr) -> Expr:
+        return Mul((fn(a, v), fn(b, v)))
+
+    return integrand
+
+
+# -- quadratic forms ------------------------------------------------------------
+def _quadratic(f: Expr, x: Sym) -> Entry | None:
+    """``\\frac{1}{u^2 + c}``, ``\\frac{1}{c - u^2}``, ``\\frac{1}{\\sqrt{c - u^2}}``,
+    ``\\frac{1}{\\sqrt{u^2 + c}}`` with ``u`` linear (leading coefficient 1)."""
+    if not (isinstance(f, Frac) and f.num == Int(1)):
+        return None
+    den = f.den
+    if isinstance(den, Root) and rational(den.index) == 2:
+        radicand = den.radicand
+        split = _square_plus_constant(radicand, x)
+        if split is None:
+            return None
+        u, sign, c = split
+        if not _leading_negative(radicand, x):
+            # \\frac{1}{\\sqrt{u^2 \\pm c}}: \\ln|u + \\sqrt{u^2 \\pm c}|
+            plus = sign > 0
+
+            def inside(v: Expr) -> Expr:
+                return add(Pow(v, Int(2)), c if plus else Neg(c))
+
+            return _entry(
+                "ln_sqrt",
+                u,
+                x,
+                lambda v: ln_abs(add(v, Root(inside(v), Int(2)))),
+                lambda v: Frac(Int(1), Root(inside(v), Int(2))),
+            )
+        a = _square_root(c)  # \\frac{1}{\\sqrt{a^2 - u^2}} = (\\arcsin\\frac{u}{a})'
+        if a is None:
+            return None
+        root, conditions = a
+        return _entry(
+            "arcsin",
+            u,
+            x,
+            lambda v: fn("arcsin", _over(v, root)),
+            lambda v: Frac(Int(1), Root(add(c, Neg(Pow(v, Int(2)))), Int(2))),
+            conditions,
+        )
+    split = _square_plus_constant(den, x)
+    if split is None:
+        return None
+    u, sign, c = split
+    a = _square_root(c)
+    if a is None:
+        return None
+    root, conditions = a
+    if sign > 0:  # \\frac{1}{u^2 + a^2} = (\\frac{1}{a} \\arctan\\frac{u}{a})'
+        return _entry(
+            "arctan",
+            u,
+            x,
+            lambda v: _scaled(root, fn("arctan", _over(v, root))),
+            lambda v: Frac(Int(1), add(Pow(v, Int(2)), c)),
+            conditions,
+        )
+    # \\frac{1}{u^2 - a^2} = (\\frac{1}{2a} \\ln|\\frac{u - a}{u + a}|)';
+    # \\frac{1}{a^2 - u^2} is minus it
+    flipped = sign < 0 and _leading_negative(den, x)
+    return _entry(
+        "ln_quotient_minus" if flipped else "ln_quotient",
+        u,
+        x,
+        lambda v: _scaled(
+            mul(Int(2), root),
+            ln_abs(Frac(add(v, Neg(root)), add(v, root))),
+            negative=flipped,
+        ),
+        lambda v: Frac(
+            Int(1), add(c, Neg(Pow(v, Int(2)))) if flipped else add(Pow(v, Int(2)), Neg(c))
+        ),
+        conditions,
+    )
+
+
+def _square_plus_constant(e: Expr, x: Sym) -> tuple[Expr, int, Expr] | None:
+    """``e = ±(u^2) + c`` or ``c ± u^2`` with ``u`` linear in ``x``, ``c`` free
+    of ``x`` (and not zero): ``(u, s, |c|)`` where ``s`` is ``+1`` for
+    ``u^2 + c`` (``c > 0``), ``-1`` for ``u^2 - c`` or ``c - u^2``. A
+    coefficient of the square is taken into ``u``: ``4x^2 = (2x)^2``,
+    ``2x^2 = (\\sqrt{2}x)^2``. The sign of ``u^2`` is recorded by
+    :func:`_leading_negative`."""
+    if not isinstance(e, Add) or len(e.terms) != 2:
+        return None
+    square: Expr | None = None
+    constant: Expr | None = None
+    negative_square = False
+    for t in e.terms:
+        core, neg = (t.arg, True) if isinstance(t, Neg) else (t, False)
+        if not depends(t, x):
+            constant = t
+            continue
+        found = _square_of(core, x)
+        if found is None or square is not None:
+            return None
+        square, flip = found
+        negative_square = neg != flip
+    if square is None or constant is None:
+        return None
+    c_value = rational(constant)
+    c_negative = c_value is not None and c_value < 0
+    if isinstance(constant, Neg):
+        c_negative, constant = True, constant.arg
+    elif c_negative:
+        assert c_value is not None
+        constant = num(-c_value)
+    if c_value == 0:
+        return None
+    if not negative_square and not c_negative:
+        return square, 1, constant
+    if negative_square != c_negative:
+        return square, -1, constant
+    return None  # -(u^2) - c: no real values
+
+
+def _square_of(t: Expr, x: Sym) -> tuple[Expr, bool] | None:
+    """``t = ±u^2`` with ``u`` linear in ``x``: ``(u, negative)``."""
+    if isinstance(t, Pow) and rational(t.exp) == 2:
+        base, coef = t.base, Fraction(1)
+    else:
+        terms = read_sum(t)
+        if len(terms) != 1 or len(terms[0].factors) != 1:
+            return None
+        (base, exp), coef = terms[0].factors[0], terms[0].coef
+        if not isinstance(exp, Fraction) or exp != 2:
+            return None
+    if linear_parts(base, x) is None:
+        return None
+    if coef in (1, -1):
+        return base, coef < 0
+    return tidy(mul(surd_expr(sqrt_rational(abs(coef))), base)), coef < 0
+
+
+def sqrt_rational(v: Fraction) -> Surd:
+    """``\\sqrt{v}`` for ``v > 0`` as ``c\\sqrt{n}``
+    (``\\sqrt{\\frac{3}{4}} = \\frac{1}{2}\\sqrt{3}``)."""
+    return times_sqrt(Fraction(1, v.denominator), 1, v.numerator * v.denominator)
+
+
+def _leading_negative(e: Expr, x: Sym) -> bool:
+    assert isinstance(e, Add)
+    return any(isinstance(t, Neg) and depends(t, x) for t in e.terms)
+
+
+def _square_root(c: Expr) -> tuple[Expr, tuple[Expr, ...]] | None:
+    """``a`` with ``a^2 = c`` and ``a > 0``: from a positive number (``\\sqrt{c}``
+    simplified), a square ``s^2`` (``s``, with ``s ≠ 0``), or a parameter
+    (``\\sqrt{c}`` with the condition ``c > 0``)."""
+    value = rational(c)
+    if value is not None:
+        if value <= 0:
+            return None
+        return surd_expr(sqrt_rational(value)), ()
+    if isinstance(c, Pow) and rational(c.exp) == 2:
+        return c.base, (Ne(c.base, Int(0)),)
+    if isinstance(c, (Sym, Mul, Frac)) and not isinstance(c, Add):
+        return Root(c, Int(2)), (Gt(c, Int(0)),)
+    return None
+
+
+def _over(v: Expr, a: Expr) -> Expr:
+    return v if rational(a) == 1 else Frac(v, a)
+
+
+def _scaled(a: Expr, g: Expr, *, negative: bool = False) -> Expr:
+    body = g if rational(a) == 1 else mul(Frac(Int(1), a), g)
+    return Neg(body) if negative else body
+
+
+TABLE_KINDS: tuple[str, ...] = (
+    "power",
+    "reciprocal",
+    "exp",
+    "exp_base",
+    *(k for k in _FUNCTIONS if k != "exp"),
+    *(f"{k}2" for k in _SQUARES),
+    *(kind for kind, _ in _PAIRS.values()),
+    "arctan",
+    "arcsin",
+    "ln_sqrt",
+    "ln_quotient",
+    "ln_quotient_minus",
+)
+"""Message suffixes of the table entries (``int-table-sin``, …)."""

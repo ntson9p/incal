@@ -145,7 +145,7 @@ def test_unsupported_task() -> None:
     doc = solve("x^2+1")
     assert doc["status"] == "unsolved"
     assert "derivative" in doc["error"]
-    doc2 = solve("x^2+1", task="integrate")
+    doc2 = solve("x^2+1", task="limit")
     assert doc2["status"] == "unsolved"
 
 

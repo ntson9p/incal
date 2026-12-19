@@ -1,0 +1,277 @@
+"""Integration by substitution (docs/06 §2.2): ``u = g(x)``.
+
+For a candidate ``g`` (an inner function, a base, an exponent, a radicand or
+a denominator of the integrand) we look for ``h`` with
+``f(x) = h(g(x)) g'(x)``, so that ``\\int f\\,dx = \\int h(u)\\,du``:
+
+* **directly**: ``f / g'`` written in terms of ``g`` alone (every ``x``
+  inside an occurrence of ``g``, or of a power ``g^k`` such as
+  ``e^{2x} = (e^x)^2``);
+* **by inverting** ``g`` when it is linear or a root of a linear
+  expression: ``u = \\sqrt{x + 1}`` gives ``x = u^2 - 1`` and
+  ``dx = 2u\\,du``.
+
+The steps are kept inside one goal step, because the steps of the new
+integral are about ``u`` (each is verified on its own): the substitution
+(with the binding ``u = g``), the steps of ``\\int h(u)\\,du``, and the
+substitution back.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from fractions import Fraction
+
+from incal.algebra.terms import Options, normalize
+from incal.core.rules import Context
+from incal.core.steps import Derivation, Level, Step
+from incal.ir.build import E, mul, num, sub
+from incal.ir.nodes import Apply, Expr, Frac, Int, Integral, Pow, Root, Sym
+from incal.ir.normal import canonical_key
+from incal.ir.subst import substitute
+from incal.solvers.integral.common import (
+    depends,
+    derivative,
+    fresh_symbol,
+    goal_step,
+    linear_parts,
+    rational,
+    rewrite_step,
+    tidy,
+)
+from incal.solvers.integral.search import Method, Search, tidied
+
+QUOTIENT = Options(combine=True, cancel=True)
+"""How ``f / g'`` is simplified before ``g`` is looked for in it."""
+
+MAX_CANDIDATES = 10
+SUBSTITUTION_COST = 2.0
+
+
+def candidates(f: Expr, x: Sym) -> list[Expr]:
+    """Expressions ``g`` worth trying as ``u``, outermost first, without
+    repeats."""
+    found: dict[str, Expr] = {}
+
+    def offer(g: Expr) -> None:
+        if g == x or not depends(g, x) or isinstance(g, Int):
+            return
+        key = canonical_key(g)
+        if key not in found:
+            found[key] = g
+
+    for _, n in f.walk():
+        if isinstance(n, Apply) and n.args and n.fn != "abs":
+            offer(n.args[0])
+            offer(n)
+        elif isinstance(n, Pow):
+            if n.base == E:
+                offer(n)
+                offer(n.exp)
+            elif depends(n.base, x):
+                offer(n.base)
+                if n.base == x:
+                    offer(n)
+        elif isinstance(n, Root):
+            offer(n)
+            offer(n.radicand)
+        elif isinstance(n, Frac):
+            offer(n.den)
+    return list(found.values())[:MAX_CANDIDATES]
+
+
+def _replace(e: Expr, g: Expr, u: Sym) -> Expr:
+    """``e`` with ``g`` (and powers of it) written as ``u``."""
+    key = canonical_key(g)
+    exp_of = _exponent(g)
+
+    def go(n: Expr) -> Expr:
+        if canonical_key(n) == key:
+            return u
+        if exp_of is not None:
+            k = _exponent(n)
+            if k is not None:
+                r = rational(normalize(Frac(k, exp_of)))
+                if r is not None and r.denominator == 1:
+                    return Pow(u, num(r))
+        if (
+            isinstance(n, Pow)
+            and isinstance(g, Pow)
+            and canonical_key(n.base) == canonical_key(g.base)
+        ):
+            r = _ratio(n.exp, g.exp)
+            if r is not None:
+                return Pow(u, num(r))
+        kids = n.children()
+        if not kids:
+            return n
+        new = tuple(go(k) for k in kids)
+        if new == kids:
+            return n
+        if isinstance(n, Pow):
+            return Pow(new[0], new[1])  # drop print hints such as \sin^2
+        return n.rebuild(new)
+
+    return go(e)
+
+
+def _exponent(e: Expr) -> Expr | None:
+    """``a`` for ``e^a`` (or ``\\exp a``)."""
+    if isinstance(e, Pow) and e.base == E:
+        return e.exp
+    if isinstance(e, Apply) and e.fn == "exp":
+        return e.args[0]
+    return None
+
+
+def _ratio(m: Expr, n: Expr) -> Fraction | None:
+    """``m / n`` when it is a whole number at least 2."""
+    a, b = rational(m), rational(n)
+    if a is None or b is None or b == 0:
+        return None
+    r = a / b
+    return r if r.denominator == 1 and r >= 2 else None
+
+
+def _direct(f: Expr, g: Expr, dg: Expr, x: Sym, u: Sym) -> Expr | None:
+    q = normalize(Frac(f, dg), QUOTIENT)
+    h = _replace(q, normalize(g, QUOTIENT), u)
+    if depends(h, x):
+        h = _replace(q, g, u)
+    if depends(h, x):
+        return None
+    return normalize(h, QUOTIENT)
+
+
+def _inverse(g: Expr, x: Sym, u: Sym) -> tuple[Expr, Expr] | None:
+    """``x = φ(u)`` and ``φ'(u)`` for ``u = g(x)``, when ``g`` is linear or a
+    root of a linear expression."""
+    inner, k = g, 1
+    if isinstance(g, Root):
+        index = rational(g.index)
+        if index is None or index.denominator != 1 or index < 2:
+            return None
+        inner, k = g.radicand, int(index)
+    parts = linear_parts(inner, x)
+    if parts is None:
+        return None
+    a, b = parts
+    uk: Expr = u if k == 1 else Pow(u, Int(k))
+    shifted = uk if rational(b) == 0 else sub(uk, b)
+    phi = tidy(shifted if rational(a) == 1 else Frac(shifted, a))
+    slope = Int(1) if k == 1 else mul(Int(k), Pow(u, Int(k - 1)))
+    dphi = tidy(slope if rational(a) == 1 else Frac(slope, a))
+    return phi, dphi
+
+
+def _by_inverse(f: Expr, g: Expr, x: Sym, u: Sym) -> tuple[Expr, Expr, Expr] | None:
+    inv = _inverse(g, x, u)
+    if inv is None:
+        return None
+    phi, dphi = inv
+    base = normalize(f, QUOTIENT)
+    replaced = _replace(base, g, u)
+    if isinstance(g, Root):
+        replaced = _replace_root_powers(replaced, g, u)
+    h = normalize(mul(substitute(replaced, {x: phi}), dphi), QUOTIENT)
+    if depends(h, x):
+        return None
+    return h, phi, dphi
+
+
+def _replace_root_powers(e: Expr, g: Root, u: Sym) -> Expr:
+    """``(ax + b)^{m/k}`` → ``u^m`` for ``u = \\sqrt[k]{ax + b}``."""
+    k = rational(g.index)
+    assert k is not None
+    radicand = canonical_key(g.radicand)
+
+    def go(n: Expr) -> Expr:
+        if isinstance(n, Pow) and canonical_key(n.base) == radicand:
+            m = rational(n.exp)
+            if m is not None and (m * k).denominator == 1:
+                return Pow(u, num(m * k))
+        kids = n.children()
+        if not kids:
+            return n
+        new = tuple(go(c) for c in kids)
+        return n if new == kids else n.rebuild(new)
+
+    return go(e)
+
+
+def substitution(node: Integral, search: Search) -> Iterator[Derivation]:
+    """``u = g(x)`` for each candidate ``g`` that works."""
+    x, f = node.var, node.expr
+    u = fresh_symbol(node)
+    for g in candidates(f, x):
+        d_g = derivative(g, x)
+        if d_g is None or rational(d_g.result) == 0:
+            continue
+        dg = d_g.result
+        h = _direct(f, g, dg, x, u)
+        inverse: tuple[Expr, Expr] | None = None
+        if h is None:
+            found = _by_inverse(f, g, x, u)
+            if found is None:
+                continue
+            h, phi, dphi = found
+            inverse = (phi, dphi)
+        if not depends(h, u):
+            continue
+        inner_node = Integral(h, u)
+        inner = search.integral(inner_node)
+        if inner is None:
+            continue
+        yield _derivation(node, g, dg, u, inner_node, inner, inverse, search.ctx)
+
+
+def _derivation(  # noqa: PLR0917 - the parts of one substitution
+    node: Integral,
+    g: Expr,
+    dg: Expr,
+    u: Sym,
+    inner_node: Integral,
+    inner: Derivation,
+    inverse: tuple[Expr, Expr] | None,
+    ctx: Context,
+) -> Derivation:
+    x = node.var
+    binding = ((u.name, g),)
+    if inverse is None:
+        params: dict[str, Expr | str] = {"u": u, "g": g, "du": dg, "x": x}
+        message = "int-sub-rewrite"
+    else:
+        phi, dphi = inverse
+        params = {"u": u, "g": g, "phi": phi, "dphi": dphi, "x": x}
+        message = "int-sub-inverse"
+    into = rewrite_step(
+        "int.substitution_rewrite", message, node, inner_node, params, cost=0.5, bindings=binding
+    )
+    back_value = tidy(substitute(inner.result, {u: g}))
+    back = rewrite_step(
+        "int.substitution_back",
+        "int-sub-back",
+        inner.result,
+        back_value,
+        {"u": u, "g": g},
+        cost=0.3,
+        level=Level.MINOR,
+        bindings=binding,
+    )
+    tail = tidied(Derivation(inner.result, back_value, (back,), back.cost), ctx)
+    children: tuple[Step, ...] = (into, *inner.steps, *tail.steps)
+    cost = SUBSTITUTION_COST + inner.cost + tail.cost
+    step = goal_step(
+        "int.substitution",
+        "int-substitution",
+        node,
+        tail.result,
+        children,
+        {"u": u, "g": g},
+        cost=cost,
+        bindings=binding,
+    )
+    return Derivation(node, tail.result, (step,), cost)
+
+
+METHOD = Method("int.substitution", SUBSTITUTION_COST, substitution)

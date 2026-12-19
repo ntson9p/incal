@@ -15,8 +15,9 @@ simplify = We tidy up the result.
 
 ## Routing errors
 
-route-unknown-task = This task is not known. Use "auto", "differentiate", "tangent_line", "normal_line" or "implicit_differentiate".
-route-unsupported = This kind of problem is not supported yet. Write it as a derivative, for example d/dx(x^2), or choose a task such as "differentiate".
+route-unknown-task = This task is not known. Use "auto", "differentiate", "integrate", "tangent_line", "normal_line" or "implicit_differentiate".
+route-unsupported = This kind of problem is not supported yet. Write it as a derivative or an integral, for example d/dx(x^2) or ∫ x^2 dx, or choose a task such as "differentiate" or "integrate".
+route-integrate-form = Write the expression to integrate, for example x^2, or an integral such as ∫ x^2 dx.
 route-point-form = Write the point after a comma, as x = a or as (a, b), for example x^2, x=1.
 route-line-needs-point = A tangent or normal line needs a point: write the curve, a comma and the point, for example x^2, x=1.
 route-point-not-on-curve = The point is not on the curve, so there is no tangent or normal line there.

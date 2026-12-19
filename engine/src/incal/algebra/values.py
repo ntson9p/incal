@@ -79,11 +79,11 @@ def surd_of(e: Expr) -> Surd | None:
         # n^{-1/2} = √n / n
         if exp == Fraction(-1, 2):
             c /= int(k)
-        c, n = _times_sqrt(c, n, int(k))
+        c, n = times_sqrt(c, n, int(k))
     return (c, n)
 
 
-def _times_sqrt(c: Fraction, n: int, m: int) -> Surd:
+def times_sqrt(c: Fraction, n: int, m: int) -> Surd:
     """``c√n · √m`` with the square part of ``n·m`` taken out."""
     p = n * m
     out = 1
@@ -113,7 +113,7 @@ def _surd_div(a: Surd, b: Surd) -> Surd | None:
     if b[0] == 0:
         return None
     # c1√n1 / (c2√n2) = c1/(c2 n2) · √(n1 n2)
-    return _times_sqrt(a[0] / (b[0] * b[1]), a[1], b[1])
+    return times_sqrt(a[0] / (b[0] * b[1]), a[1], b[1])
 
 
 # -- trigonometric functions at multiples of π/6 and π/4 -----------------------------

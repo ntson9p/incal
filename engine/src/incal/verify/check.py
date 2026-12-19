@@ -60,8 +60,12 @@ from incal.ir.nodes import (
     Eq,
     Expr,
     Frac,
+    Ge,
+    Gt,
     Int,
     Integral,
+    Le,
+    Lt,
     Mul,
     Neg,
     Sym,
@@ -105,19 +109,27 @@ def _symbols(a: Expr, b: Expr) -> tuple[Sym, ...]:
     return tuple(sorted(found, key=lambda s: (s.name, s.domain.value)))
 
 
-def equivalent(a: Expr, b: Expr, symbolic: SymbolicCheck | None = None) -> Verification:
+def equivalent(
+    a: Expr,
+    b: Expr,
+    symbolic: SymbolicCheck | None = None,
+    conditions: tuple[Expr, ...] = (),
+) -> Verification:
     """Check ``a ≡ b`` as functions of their free symbols (for equations:
-    that they have the same solutions, see the module docstring)."""
+    that they have the same solutions, see the module docstring), at points
+    where the ``conditions`` (``a > 0``) hold."""
     if a == b:
         return Verification(VStatus.PASSED, "identical")
     if isinstance(a, Eq) and isinstance(b, Eq):
-        return _equations(a, b, symbolic)
+        return _equations(a, b, symbolic, conditions)
     if isinstance(a, Eq) or isinstance(b, Eq):
         return Verification(VStatus.FAILED, "an equation cannot equal an expression")
-    return _expressions(a, b, symbolic)
+    return _expressions(a, b, symbolic, conditions)
 
 
-def _expressions(a: Expr, b: Expr, symbolic: SymbolicCheck | None) -> Verification:
+def _expressions(
+    a: Expr, b: Expr, symbolic: SymbolicCheck | None, conditions: tuple[Expr, ...] = ()
+) -> Verification:
     functions: Functions = {}
     if _needs_test_functions(a) or _needs_test_functions(b):
         # A derivative of an expression with y in it is left: keep y a
@@ -130,14 +142,15 @@ def _expressions(a: Expr, b: Expr, symbolic: SymbolicCheck | None) -> Verificati
         return Verification(VStatus.PASSED, "identical")
     syms = _symbols(a, b)
     rng = random.Random(seed_for(a, b))
+    conditions = _relevant(conditions, syms)
 
     if not functions:
-        exact = _exact_check(a, b, syms, rng)
+        exact = _exact_check(a, b, syms, rng, conditions)
         if exact is not None:
             return exact
 
     with mpmath.workdps(DPS):
-        agreed, failure = _numeric_check(a, b, syms, rng, functions)
+        agreed, failure = _numeric_check(a, b, syms, rng, functions, conditions)
     if failure is not None:
         return Verification(VStatus.FAILED, failure)
     if agreed < 3:
@@ -153,27 +166,31 @@ def _expressions(a: Expr, b: Expr, symbolic: SymbolicCheck | None) -> Verificati
 
 
 # -- equations -----------------------------------------------------------------
-def _equations(a: Eq, b: Eq, symbolic: SymbolicCheck | None) -> Verification:
-    lhs = equivalent(a.lhs, b.lhs, symbolic)
+def _equations(
+    a: Eq, b: Eq, symbolic: SymbolicCheck | None, conditions: tuple[Expr, ...] = ()
+) -> Verification:
+    lhs = equivalent(a.lhs, b.lhs, symbolic, conditions)
     if lhs.status != VStatus.FAILED:
-        rhs = equivalent(a.rhs, b.rhs, symbolic)
+        rhs = equivalent(a.rhs, b.rhs, symbolic, conditions)
         if rhs.status != VStatus.FAILED:
             worst = min(lhs.status, rhs.status, key=_ORDER.index)
             return Verification(worst, f"each side: {lhs.method}; {rhs.method}")
     ra, rb = sub(a.lhs, a.rhs), sub(b.lhs, b.rhs)
-    diff = _expressions(ra, rb, symbolic)
+    diff = _expressions(ra, rb, symbolic, conditions)
     if diff.status != VStatus.FAILED:
         return Verification(diff.status, f"same difference of the sides; {diff.method}")
-    swapped = _expressions(ra, neg(rb), symbolic)
+    swapped = _expressions(ra, neg(rb), symbolic, conditions)
     if swapped.status != VStatus.FAILED:
         return Verification(swapped.status, f"sides swapped; {swapped.method}")
-    solved = _solved_for_unknown(a, b, symbolic)
+    solved = _solved_for_unknown(a, b, symbolic, conditions)
     if solved is not None:
         return solved
     return Verification(VStatus.FAILED, f"the equations are not equivalent: {diff.method}")
 
 
-def _solved_for_unknown(a: Eq, b: Eq, symbolic: SymbolicCheck | None) -> Verification | None:
+def _solved_for_unknown(
+    a: Eq, b: Eq, symbolic: SymbolicCheck | None, conditions: tuple[Expr, ...] = ()
+) -> Verification | None:
     """``a`` is linear in ``u`` with a nonzero coefficient and ``b`` is
     ``u = R`` with ``R`` free of ``u``, where ``u = R`` satisfies ``a``."""
     u, value = algebraic_view(b.lhs), algebraic_view(b.rhs)
@@ -186,12 +203,12 @@ def _solved_for_unknown(a: Eq, b: Eq, symbolic: SymbolicCheck | None) -> Verific
     # cubic through).
     t = Sym(f"t({u.name})")
     line = add(at0, mul(t, sub(at1, at0)))
-    linear = _expressions(substitute(r, {u: t}), line, symbolic)
+    linear = _expressions(substitute(r, {u: t}), line, symbolic, conditions)
     if linear.status == VStatus.FAILED:
         return None
-    if _expressions(sub(at1, at0), Int(0), symbolic).status != VStatus.FAILED:
+    if _expressions(sub(at1, at0), Int(0), symbolic, conditions).status != VStatus.FAILED:
         return None  # the coefficient of u is zero: nothing to solve
-    satisfied = _expressions(substitute(r, {u: value}), Int(0), symbolic)
+    satisfied = _expressions(substitute(r, {u: value}), Int(0), symbolic, conditions)
     if satisfied.status == VStatus.FAILED:
         return Verification(
             VStatus.FAILED, f"the value does not satisfy the equation: {satisfied.method}"
@@ -274,11 +291,17 @@ def _mpq(v: Fraction) -> Mpc:
 
 
 def _exact_check(
-    a: Expr, b: Expr, syms: tuple[Sym, ...], rng: random.Random
+    a: Expr,
+    b: Expr,
+    syms: tuple[Sym, ...],
+    rng: random.Random,
+    conditions: tuple[Expr, ...] = (),
 ) -> Verification | None:
     points = 0
     for _ in range(MAX_DRAWS):
         env = {s: _draw(rng, s) for s in syms}
+        if not _admissible(conditions, env):
+            continue
         va, vb = exact_value(a, env), exact_value(b, env)
         if va is None or vb is None:
             if points == 0 and _not_rational(a, b, env):
@@ -308,13 +331,20 @@ def _not_rational(a: Expr, b: Expr, env: dict[Sym, Fraction]) -> bool:
     return False
 
 
-def _numeric_check(
-    a: Expr, b: Expr, syms: tuple[Sym, ...], rng: random.Random, functions: Functions
+def _numeric_check(  # noqa: PLR0917 - one sampling loop
+    a: Expr,
+    b: Expr,
+    syms: tuple[Sym, ...],
+    rng: random.Random,
+    functions: Functions,
+    conditions: tuple[Expr, ...] = (),
 ) -> tuple[int, str | None]:
     agreed = 0
     real_problem = any(s.domain is not Domain.COMPLEX for s in syms)
     for _ in range(MAX_DRAWS):
         env_q = {s: _draw(rng, s) for s in syms}
+        if not _admissible(conditions, env_q):
+            continue
         env = {s: mpmath.mpf(v.numerator) / v.denominator for s, v in env_q.items()}
         va, vb = mp_value(a, env, functions), mp_value(b, env, functions)
         if va is None or vb is None:
@@ -406,7 +436,11 @@ def _depends(e: Expr, x: Sym) -> bool:
 
 
 def equivalent_up_to_constant(
-    a: Expr, b: Expr, x: Sym, symbolic: SymbolicCheck | None = None
+    a: Expr,
+    b: Expr,
+    x: Sym,
+    symbolic: SymbolicCheck | None = None,
+    conditions: tuple[Expr, ...] = (),
 ) -> Verification:
     """Check that ``a`` and ``b`` differ by a constant (in ``x``): their
     derivatives agree wherever the derivative of ``a`` is real, and a side
@@ -426,7 +460,7 @@ def equivalent_up_to_constant(
     )
     rng = random.Random(seed_for(a, b))
     with mpmath.workdps(DPS):
-        agreed, failure = _derivative_check(da, db, sides, syms, rng)
+        agreed, failure = _derivative_check(da, db, sides, syms, rng, _relevant(conditions, syms))
     if failure is not None:
         return Verification(VStatus.FAILED, failure)
     if agreed < 3:
@@ -438,28 +472,37 @@ def equivalent_up_to_constant(
 
 
 def antiderivative(
-    integrand: Expr, candidate: Expr, x: Sym, symbolic: SymbolicCheck | None = None
+    integrand: Expr,
+    candidate: Expr,
+    x: Sym,
+    symbolic: SymbolicCheck | None = None,
+    conditions: tuple[Expr, ...] = (),
 ) -> Verification:
     """Check that ``candidate`` is an antiderivative of ``integrand`` in
     ``x`` (real wherever the integrand is real; docs/13 §3.5)."""
-    return equivalent_up_to_constant(Integral(integrand, x), candidate, x, symbolic)
+    return equivalent_up_to_constant(Integral(integrand, x), candidate, x, symbolic, conditions)
 
 
-def _derivative_check(
+def _derivative_check(  # noqa: PLR0917 - one sampling loop
     da: Expr,
     db: Expr,
     sides: tuple[Expr, ...],
     syms: tuple[Sym, ...],
     rng: random.Random,
+    conditions: tuple[Expr, ...] = (),
 ) -> tuple[int, str | None]:
     agreed = 0
     real_problem = any(s.domain is not Domain.COMPLEX for s in syms)
     for _ in range(MAX_DRAWS):
         env_q = {s: _draw(rng, s) for s in syms}
+        if not _admissible(conditions, env_q):
+            continue
         env = {s: mpmath.mpf(v.numerator) / v.denominator for s, v in env_q.items()}
         va = mp_value(da, env)
         if va is None or (real_problem and not _is_real(va)):
             continue  # only where the integrand is real (docs/13 §3.5)
+        if real_problem and _on_boundary(da, env):
+            continue  # x = -1 for \\sqrt{1 - x^2}: no real neighbourhood to differentiate in
         vb = mp_value(db, env)
         if vb is None:
             continue
@@ -477,20 +520,76 @@ def _derivative_check(
         agreed += 1
         if agreed == SAMPLES:
             break
+    if real_problem and sides and agreed:
+        failure = _realness_sweep(da, sides, syms, rng, conditions)
+        if failure is not None:
+            return agreed, failure
     return agreed, None
 
 
+REALNESS_SWEEP = 24
+"""Extra points where only realness is checked: an answer such as
+``\\ln(x - 1) - \\ln(x + 2)`` is real for ``x > 1`` and ``x < -2`` but not
+in between, and a few sample points can miss that interval."""
+
+
+def _realness_sweep(
+    da: Expr,
+    sides: tuple[Expr, ...],
+    syms: tuple[Sym, ...],
+    rng: random.Random,
+    conditions: tuple[Expr, ...],
+) -> str | None:
+    checked = 0
+    for _ in range(MAX_DRAWS):
+        env_q = {s: _draw(rng, s) for s in syms}
+        if not _admissible(conditions, env_q):
+            continue
+        env = {s: mpmath.mpf(v.numerator) / v.denominator for s, v in env_q.items()}
+        va = mp_value(da, env)
+        if va is None or not _is_real(va) or _on_boundary(da, env):
+            continue
+        for side in sides:
+            v = mp_value(side, env)
+            if v is not None and not _is_real(v):
+                pt = ", ".join(f"{s.name}={env_q[s]}" for s in syms)
+                return f"the antiderivative is not real at {pt}, where the integrand is"
+        checked += 1
+        if checked == REALNESS_SWEEP:
+            break
+    return None
+
+
+_NEIGHBOUR = mpmath.mpf(10) ** -12
+
+
+def _on_boundary(e: Expr, env: dict[Sym, mpmath.mpf]) -> bool:
+    """True when ``e`` is not real (or undefined) arbitrarily close to the
+    point on one side: an endpoint of its real domain."""
+    for s, value in env.items():
+        for sign in (1, -1):
+            moved = dict(env)
+            moved[s] = value + sign * _NEIGHBOUR * max(1, abs(value))
+            v = mp_value(e, moved)
+            if v is None or not _is_real(v):
+                return True
+    return False
+
+
 # -- steps -----------------------------------------------------------------------------
-def step_equivalence(step: Step, symbolic: SymbolicCheck | None = None) -> Verification:
+def step_equivalence(
+    step: Step, symbolic: SymbolicCheck | None = None, conditions: tuple[Expr, ...] = ()
+) -> Verification:
     """The check a step states: ``before ≡ after`` (up to a constant where
     indefinite integrals occur), with the step's new variables replaced by
-    their values."""
+    their values, where the step's conditions (and ``conditions``) hold."""
     before = _with_bindings(step.before, step.bindings)
     after = _with_bindings(step.after, step.bindings)
     x = _integration_variable(step.before, step.after, step.bindings)
+    where = (*conditions, *step.conditions_added)
     if x is not None:
-        return equivalent_up_to_constant(before, after, x, symbolic)
-    return equivalent(before, after, symbolic)
+        return equivalent_up_to_constant(before, after, x, symbolic, where)
+    return equivalent(before, after, symbolic, where)
 
 
 def _with_bindings(e: Expr, bindings: tuple[tuple[str, Expr], ...]) -> Expr:
@@ -522,17 +621,67 @@ def _integration_variable(
     return values[0] if values else None
 
 
-def verify_step(step: Step, symbolic: SymbolicCheck | None = None) -> Step:
-    """Attach verification to a step and, recursively, to its children."""
-    children = tuple(verify_step(c, symbolic) for c in step.children)
-    v = step_equivalence(step, symbolic)
+def verify_step(
+    step: Step, symbolic: SymbolicCheck | None = None, conditions: tuple[Expr, ...] = ()
+) -> Step:
+    """Attach verification to a step and, recursively, to its children,
+    checking only where ``conditions`` hold."""
+    children = tuple(verify_step(c, symbolic, conditions) for c in step.children)
+    v = step_equivalence(step, symbolic, conditions)
     return replace(step, children=children, verification=v)
 
 
 def verify_derivation(d: Derivation, symbolic: SymbolicCheck | None = None) -> Derivation:
-    """Verify every step of a derivation (and the derivation as a whole is
-    the chain of its steps)."""
-    return replace(d, steps=tuple(verify_step(s, symbolic) for s in d.steps))
+    """Verify every step of a derivation. The solution holds under the
+    conditions its steps state (docs/05 §7), so every step is checked where
+    all of them hold."""
+    where = derivation_conditions(d.steps)
+    return replace(d, steps=tuple(verify_step(s, symbolic, where) for s in d.steps))
+
+
+def derivation_conditions(steps: tuple[Step, ...]) -> tuple[Expr, ...]:
+    """The conditions stated by any step, without repeats, in order."""
+    return tuple(dict.fromkeys(c for top in steps for s in top.walk() for c in s.conditions_added))
+
+
+# -- conditions ------------------------------------------------------------------------
+_RELATIONS = (Gt, Ge, Lt, Le)
+"""Conditions that restrict sample points (``x ≠ 0`` excludes a set of
+measure zero, which random points miss anyway)."""
+
+
+def _relevant(conditions: tuple[Expr, ...], syms: tuple[Sym, ...]) -> tuple[Expr, ...]:
+    """The inequalities among ``conditions`` that only involve ``syms`` and
+    can be evaluated (no unknown functions or derivatives)."""
+    names = set(syms)
+    return tuple(
+        c
+        for c in conditions
+        if isinstance(c, _RELATIONS)
+        and c.free_symbols()
+        and set(c.free_symbols()) <= names
+        and not _unknown_functions(c)
+        and not any(isinstance(n, (Derivative, Integral, At)) for _, n in c.walk())
+    )
+
+
+def _admissible(conditions: tuple[Expr, ...], env_q: dict[Sym, Fraction]) -> bool:
+    """True if every condition holds at the point (strictly, with real
+    values on both sides)."""
+    if not conditions:
+        return True
+    with mpmath.workdps(30):
+        env = {s: mpmath.mpf(v.numerator) / v.denominator for s, v in env_q.items()}
+        for c in conditions:
+            assert isinstance(c, _RELATIONS)
+            lhs, rhs = mp_value(c.lhs, env), mp_value(c.rhs, env)
+            if lhs is None or rhs is None or not _is_real(lhs) or not _is_real(rhs):
+                return False
+            lv, rv = mpmath.re(lhs), mpmath.re(rhs)
+            holds = {Gt: lv > rv, Ge: lv >= rv, Lt: lv < rv, Le: lv <= rv}[type(c)]
+            if not holds:
+                return False
+    return True
 
 
 def worst_status(steps: tuple[Step, ...]) -> VStatus:

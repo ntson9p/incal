@@ -19,14 +19,15 @@ from __future__ import annotations
 import hashlib
 import time
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from incal import engine_version
-from incal.algebra.simplify import simplified, tidy
+from incal.algebra.simplify import simplified, simplify, tidy
 from incal.core.rules import Context
+from incal.core.search import best
 from incal.core.steps import Derivation, Level, Msg, Step, StepKind, Verification, VStatus
-from incal.ir.build import sub
-from incal.ir.nodes import At, Derivative, Eq, Expr, Frac, Neg, Sym
+from incal.ir.build import add, sub
+from incal.ir.nodes import At, Derivative, Eq, Expr, Frac, Integral, Neg, Sym
 from incal.ir.normal import canonical_key
 from incal.ir.subst import substitute
 from incal.present.document import (
@@ -51,7 +52,14 @@ from incal.present.text import to_text
 from incal.router import Problem, RouteError, route
 from incal.solvers.derivative import has_derivative, solve_derivative_partial
 from incal.solvers.derivative.variants import solve_implicit, solve_line, solve_point
-from incal.verify import equivalent, verify_derivation, verify_step, worst_status
+from incal.solvers.integral import integrate_partial, realify
+from incal.verify import (
+    equivalent,
+    equivalent_up_to_constant,
+    verify_derivation,
+    verify_step,
+    worst_status,
+)
 from incal.verify.check import SymbolicCheck, algebraic_view
 
 ORACLE_NAME = "SymPy"
@@ -135,7 +143,11 @@ def _solve_problem(
     clock.lap("oracle")
 
     derivation = verify_derivation(derivation, symbolic)
-    outcome = _decide(_goal_value(problem), derivation, oracle_answer, symbolic)
+    outcome = _decide(
+        _goal_value(problem), derivation, oracle_answer, symbolic, _comparator(problem, symbolic)
+    )
+    if problem.kind == "integral":
+        outcome = _with_constant(problem, outcome, symbolic)
     clock.lap("verify")
 
     steps: list[StepDoc] = steps_doc(outcome.steps, bundle) if outcome.steps else []
@@ -170,6 +182,10 @@ class _Outcome:
 def _steps(problem: Problem, ctx: Context) -> Derivation:
     """The rules' derivation for the problem (possibly incomplete)."""
     goal = problem.goal
+    if problem.kind == "integral":
+        return _integral_steps(goal, ctx)
+    if problem.kind == "definite":
+        return Derivation.identity(goal)  # steps for definite integrals: P2.4
     if problem.kind == "point":
         return solve_point(goal, ctx)
     if problem.kind == "line" and problem.line is not None:
@@ -177,6 +193,87 @@ def _steps(problem: Problem, ctx: Context) -> Derivation:
     if problem.kind == "implicit" and problem.implicit is not None:
         return solve_implicit(problem.implicit, ctx) or Derivation.identity(goal)
     return solve_derivative_partial(goal, ctx)
+
+
+def _integral_steps(goal: Expr, ctx: Context) -> Derivation:
+    """The rules' steps; integrals they cannot do are closed one by one with
+    the oracle (named gap steps); then the result is simplified."""
+    d = integrate_partial(goal, ctx)
+    while ctx.fallback is not None:
+        found = next(
+            ((p, n) for p, n in d.result.walk() if isinstance(n, Integral) and n.lower is None),
+            None,
+        )
+        if found is None:
+            break
+        path, node = found
+        rest = ctx.fallback(node, ctx)
+        if rest is None:
+            return d
+        root = d.result
+        steps = tuple(st.lifted(root, path) for st in rest.steps)
+        d = Derivation(d.start, root.replace_at(path, rest.result), d.steps + steps, d.cost)
+    if not _finished(d.result):
+        return d
+    tidy_up = best(simplify, d.result, ctx)
+    return d.then(tidy_up) if tidy_up is not None and tidy_up.steps else d
+
+
+def _comparator(
+    problem: Problem, symbolic: SymbolicCheck | None
+) -> Callable[[Expr, Expr], Verification]:
+    """How the answer is compared: up to a constant for antiderivatives."""
+    if problem.kind == "integral" and problem.variable is not None:
+        x, goal = problem.variable, problem.goal
+
+        def up_to_constant(a: Expr, b: Expr) -> Verification:
+            if not _finished(a):
+                return equivalent_up_to_constant(a, b, x, symbolic)
+            # Two antiderivatives agree when each one is an antiderivative of
+            # the integrand (on the intervals where the integrand is real).
+            first = equivalent_up_to_constant(goal, a, x, symbolic)
+            if first.status == VStatus.FAILED:
+                return first
+            second = equivalent_up_to_constant(goal, b, x, symbolic)
+            if second.status == VStatus.FAILED:
+                return second
+            return Verification(_weakest(first.status, second.status), second.method)
+
+        return up_to_constant
+    return lambda a, b: equivalent(a, b, symbolic)
+
+
+def _constant_name(problem: Problem) -> Sym:
+    used = {s.name for s in problem.goal.free_symbols()}
+    for name in ("C", "K", "D"):
+        if name not in used:
+            return Sym(name)
+    return Sym("C_1")
+
+
+def _with_constant(problem: Problem, outcome: _Outcome, symbolic: SymbolicCheck | None) -> _Outcome:
+    """``F`` → ``F + C``: the answer of an indefinite integral, with a last
+    step that states the whole result."""
+    if outcome.answer is None:
+        return outcome
+    c = _constant_name(problem)
+    answer = add(outcome.answer, c)
+    alt = None if outcome.alt is None else add(outcome.alt, c)
+    steps = outcome.steps
+    if steps:
+        last = Step(
+            rule_id="int.constant_of_integration",
+            kind=StepKind.REWRITE,
+            level=Level.MINOR,
+            title=Msg.of("int-constant-of-integration.title", {"c": c}),
+            explanation=Msg.of("int-constant-of-integration", {"c": c}),
+            before=problem.goal,
+            after=answer,
+            focus_before=((),),
+            focus_after=((),),
+        )
+        steps = (*steps, verify_step(last, symbolic))
+    return replace(outcome, steps=steps, answer=answer, alt=alt)
 
 
 def _goal_value(problem: Problem) -> Expr | None:
@@ -200,8 +297,8 @@ def _labelled(problem: Problem, answer: Expr) -> Expr:
 
 
 def _finished(e: Expr) -> bool:
-    """No derivative or evaluation left to work out."""
-    return not has_derivative(e) and not any(isinstance(n, At) for _, n in e.walk())
+    """No derivative, evaluation or integral left to work out."""
+    return not has_derivative(e) and not any(isinstance(n, (At, Integral)) for _, n in e.walk())
 
 
 def _decide(
@@ -209,7 +306,13 @@ def _decide(
     d: Derivation,
     oracle_answer: Expr | None,
     symbolic: SymbolicCheck | None,
+    compare: Callable[[Expr, Expr], Verification] | None = None,
 ) -> _Outcome:
+    if compare is None:
+
+        def compare(a: Expr, b: Expr) -> Verification:
+            return equivalent(a, b, symbolic)
+
     step_status = worst_status(d.steps) if d.steps else None
     steps_ok = step_status is not None and step_status != VStatus.FAILED
     # A part closed by the oracle (a gap step inside a sub-problem) makes the
@@ -220,7 +323,7 @@ def _decide(
 
     if steps_ok and _finished(d.result):
         if oracle_answer is None and goal is not None:
-            whole = equivalent(goal, d.result, symbolic)
+            whole = compare(goal, d.result)
             if whole.status != VStatus.FAILED:
                 return _Outcome(
                     status,
@@ -230,7 +333,7 @@ def _decide(
                     _vdoc(_weakest(step_status, whole.status), f"steps; {whole.method}{gap_note}"),
                 )
         elif oracle_answer is not None:
-            agree = equivalent(d.result, oracle_answer, symbolic)
+            agree = compare(d.result, oracle_answer)
             if agree.status != VStatus.FAILED:
                 shown = tidy(oracle_answer)
                 alt = shown if to_latex(shown) != to_latex(d.result) else None
@@ -261,7 +364,7 @@ def _decide(
             )
 
     if oracle_answer is not None and goal is not None:
-        check = equivalent(goal, oracle_answer, symbolic)
+        check = compare(goal, oracle_answer)
         if check.status != VStatus.FAILED:
             return _Outcome(
                 "answer_only",
@@ -281,11 +384,16 @@ def _oracle_gap(expr: Expr, _ctx: Context) -> Derivation | None:
     """Close what the rules leave with the oracle, as one named gap step."""
     from incal import oracle  # noqa: PLC0415 - SymPy loads lazily
 
+    if isinstance(expr, Integral) and expr.lower is None:
+        found = _oracle_antiderivative(expr)
+        if found is None:
+            return None
+        return Derivation(expr, found, (_gap_step(expr, found),), GAP_COST)
     try:
         answer = oracle.evaluate_task(expr)
     except (oracle.OracleError, TypeError, ValueError, NotImplementedError):
         return None
-    if has_derivative(answer):
+    if has_derivative(answer) or any(isinstance(n, Integral) for _, n in answer.walk()):
         return None
     answer = simplified(answer)
     return Derivation(expr, answer, (_gap_step(expr, answer),), GAP_COST)
@@ -320,7 +428,12 @@ def _oracle_answer(problem: Problem) -> Expr | None:
     from incal import oracle  # noqa: PLC0415 - SymPy loads lazily
 
     goal = problem.goal
+    if problem.kind == "integral":
+        return _oracle_integrals(goal)
     try:
+        if problem.kind == "definite" and isinstance(goal, Integral):
+            assert goal.lower is not None and goal.upper is not None
+            return oracle.integrate_definite(goal.expr, goal.var, goal.lower, goal.upper)
         if problem.kind == "line" and problem.line is not None:
             ln = problem.line
             return oracle.line(ln.f, ln.x, ln.a, ln.y, normal=ln.normal)
@@ -338,6 +451,38 @@ def _oracle_answer(problem: Problem) -> Expr | None:
             return oracle.differentiate(goal.expr, goal.var, goal.order)
     except (oracle.OracleError, TypeError, ValueError, NotImplementedError):
         return None
+    return None
+
+
+def _oracle_integrals(goal: Expr) -> Expr | None:
+    """``goal`` with every indefinite integral replaced by the oracle's
+    antiderivative."""
+    out = goal
+    while True:
+        found = next(
+            ((p, n) for p, n in out.walk() if isinstance(n, Integral) and n.lower is None), None
+        )
+        if found is None:
+            return out
+        path, node = found
+        value = _oracle_antiderivative(node)
+        if value is None:
+            return None
+        out = out.replace_at(path, value)
+
+
+def _oracle_antiderivative(node: Integral) -> Expr | None:
+    """The oracle's antiderivative, made real where the integrand is real
+    (``\\ln x`` → ``\\ln|x|``) when it is not already, else ``None``."""
+    from incal import oracle  # noqa: PLC0415 - SymPy loads lazily
+
+    try:
+        found = oracle.integrate(node.expr, node.var)
+    except (oracle.OracleError, TypeError, ValueError, NotImplementedError):
+        return None
+    for candidate in dict.fromkeys((found, realify(found))):
+        if equivalent_up_to_constant(node, candidate, node.var).status != VStatus.FAILED:
+            return candidate
     return None
 
 

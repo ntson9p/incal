@@ -157,6 +157,16 @@ def write_sum(terms: Sequence[Term], opts: Options | None = None) -> Expr:
     return _display_sum(terms, opts or Options())
 
 
+def expand(expr: Expr, opts: Options | None = None) -> Expr:
+    """``expr`` multiplied out: every term distributed over its sums (and
+    small whole powers of sums), like terms combined. A fraction whose
+    denominator is a monomial is split term by term
+    (``\\frac{x^2 + 1}{x} → x + \\frac{1}{x}``)."""
+    o = opts or Options(combine=True)
+    terms = _expand(_sum_terms(expr, o, in_product=False), o, powers=True)
+    return _display_sum(_order_terms(_combine_like_terms(terms)), o)
+
+
 def is_positive(e: Expr) -> bool:
     """A cheap, sound test for ``e > 0`` at every real point: positive
     numbers, ``π``, ``e``, ``e^u`` and products/quotients/powers of those."""

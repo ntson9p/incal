@@ -135,6 +135,8 @@ class _Printer:
         """Print ``e`` at ``path``; parenthesize if it binds weaker than
         ``min_prec``."""
         s = self._wrap(path, self._node(e, path))
+        if "paren" in e.hints():
+            return f"\\left({s}\\right)"
         return paren(s) if precedence(e) < min_prec else s
 
     def _node(self, e: Expr, path: Path) -> str:
@@ -195,7 +197,7 @@ class _Printer:
                 return ",\\ ".join(items)
             return paren(", ".join(items))
         if isinstance(e, Integral):
-            body = self.p(e.expr, (*path, 0), PREC_MUL + 1)
+            body = self.p(e.expr, (*path, 0), PREC_MUL)  # \int x e^{x}\,dx, \int (x + 1)\,dx
             var = self.p(e.var, (*path, 1), PREC_ATOM)
             if e.lower is not None and e.upper is not None:
                 lo = self.p(e.lower, (*path, 2), 0)
@@ -250,7 +252,13 @@ class _Printer:
             # (\sin x y is \sin(xy)) up to the next function name: close it
             # with brackets unless a function follows (\sin x\cos x).
             closed = i < n - 1 and not _leads_with_function(e.factors[i + 1])
-            s, s_plain = self._factor(f, fp, i, closed), plain._factor(f, fp, i, closed)
+            if isinstance(f, Integral):
+                # 3\int f\,dx: the integral runs to its dx, so only the last
+                # factor goes without brackets
+                prec = 0 if i == n - 1 else PREC_ATOM + 1
+                s, s_plain = self.p(f, fp, prec), plain.p(f, fp, prec)
+            else:
+                s, s_plain = self._factor(f, fp, i, closed), plain._factor(f, fp, i, closed)
             if i > 0 and s_plain.startswith("-"):
                 s, s_plain = paren(s), paren(s_plain)
             if prev is not None and _needs_cdot(prev, prev_plain, s_plain):
@@ -327,6 +335,7 @@ def _bare_argument(a: Expr) -> bool:
     ``\\cos^{2}(x^{2})``."""
     return (
         isinstance(a, Sym)
+        or (isinstance(a, Apply) and a.fn == "abs")  # \\ln|x|: the bars delimit it
         or (isinstance(a, Const) and a.kind is not ConstKind.NEG_INF)
         or (isinstance(a, Int) and a.value >= 0)
         or (isinstance(a, Dec) and not a.text.startswith("-"))

@@ -12,6 +12,13 @@ The tasks of Phase 1 and the inputs each accepts:
   ``f,\\ (a, b)``;
 * ``implicit_differentiate``: an equation in ``x`` and ``y``, optionally
   after ``\\frac{dy}{dx},\\ ``.
+
+Phase 2 adds integrals (docs/04 §4.2):
+
+* ``auto``: an indefinite integral (or an expression made of them, such as
+  ``2\\int x\\,dx``), or a definite integral;
+* ``integrate``: the same, plus a plain expression (integrated with respect
+  to its variable).
 """
 
 from __future__ import annotations
@@ -19,12 +26,19 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from incal.core.steps import VStatus
-from incal.ir.nodes import Apply, At, Derivative, Eq, Expr, Sym, Tuple
+from incal.ir.nodes import Apply, At, Derivative, Eq, Expr, Integral, Sym, Tuple
 from incal.ir.subst import substitute
 from incal.solvers.derivative.variants import Implicit, Line, dependent
 from incal.verify import equivalent
 
-TASKS = ("auto", "differentiate", "tangent_line", "normal_line", "implicit_differentiate")
+TASKS = (
+    "auto",
+    "differentiate",
+    "integrate",
+    "tangent_line",
+    "normal_line",
+    "implicit_differentiate",
+)
 """Task names the API accepts."""
 
 
@@ -46,7 +60,8 @@ class Problem:
     notation: tuple[str, ...] = ()
     """Print hints for derivatives the rules create (``("partial",)``)."""
     kind: str = "derivative"
-    """Which solver: ``derivative``, ``point``, ``line`` or ``implicit``."""
+    """Which solver: ``derivative``, ``point``, ``line``, ``implicit``,
+    ``integral`` (indefinite) or ``definite``."""
     shown: Expr | None = None
     """The problem as the reader wrote it, when that differs from ``goal``."""
     answer_lhs: Expr | None = None
@@ -65,6 +80,13 @@ def route(expr: Expr, task: str = "auto") -> Problem:
         return _line_problem(expr, task)
     if task == "implicit_differentiate":
         return _implicit_problem(expr, task)
+    integral = _integral_problem(expr, task)
+    if integral is not None:
+        return integral
+    if task == "integrate":
+        raise RouteError(
+            "route-integrate-form", "write the integrand, or an integral such as \\int f(x)\\,dx"
+        )
     if isinstance(expr, Derivative):
         notation = ("partial",) if "partial" in expr.hints() else ()
         return Problem("differentiate", expr, expr.var, notation)
@@ -96,6 +118,31 @@ def route(expr: Expr, task: str = "auto") -> Problem:
         "this kind of problem is not supported yet; write a derivative such as "
         "d/dx(...) or choose a task",
     )
+
+
+# -- integrals ---------------------------------------------------------------------
+def _integral_problem(expr: Expr, task: str) -> Problem | None:
+    """An integral problem, or ``None`` if ``expr`` is not one."""
+    if task not in ("auto", "integrate"):
+        return None
+    if isinstance(expr, Integral) and expr.lower is not None:
+        return Problem("integrate", expr, expr.var, kind="definite")
+    first = next((n for _, n in expr.walk() if isinstance(n, Integral) and n.lower is None), None)
+    if first is not None:
+        if any(
+            isinstance(n, (Derivative, At)) or (isinstance(n, Integral) and n.lower is not None)
+            for _, n in expr.walk()
+        ):
+            return None
+        return Problem("integrate", expr, first.var, kind="integral")
+    if task != "integrate" or isinstance(expr, (Eq, Tuple)) or _has_calculus(expr):
+        return None
+    var = choose_variable(expr)
+    return Problem("integrate", Integral(expr, var), var, kind="integral")
+
+
+def _has_calculus(e: Expr) -> bool:
+    return any(isinstance(n, (Derivative, At, Integral)) for _, n in e.walk())
 
 
 # -- y = f(x) ----------------------------------------------------------------------
