@@ -10,8 +10,12 @@ product of exponentials becomes one, by ``a^x b^x = (ab)^x`` and
 ``int.exp_cancel`` takes a quotient with a sum below when every exponential
 is a whole power of one of them, ``t = b^x``, reads it as a rational function
 of ``t`` and cancels the common factor
-(``\\frac{4^x - 1}{2^x - 1} = \\frac{t^2 - 1}{t - 1} = 2^x + 1``). Both are
-identities wherever the integrand is defined.
+(``\\frac{4^x - 1}{2^x - 1} = \\frac{t^2 - 1}{t - 1} = 2^x + 1``).
+
+``int.exp_clear`` multiplies a quotient with a sum of exponentials below by
+the power of ``t`` that clears the negative powers
+(``\\frac{1}{e^x + e^{-x}} = \\frac{e^x}{e^{2x} + 1}``), so that ``u = e^x``
+finishes. All are identities wherever the integrand is defined.
 """
 
 from __future__ import annotations
@@ -325,6 +329,51 @@ def cancelled(f: Expr, x: Sym) -> Expr | None:
     return _render(terms, x) if terms else None
 
 
+# -- clearing negative powers ---------------------------------------------------------------
+def cleared(f: Expr, x: Sym) -> tuple[Expr, Expr] | None:
+    """``\\frac{N}{D}`` with ``D`` a sum of exponentials, some of them
+    negative powers of ``t = b^x``, multiplied above and below by the power
+    ``t^s`` that leaves only whole powers in ``D``
+    (``\\frac{1}{e^x + e^{-x}} = \\frac{e^x}{e^{2x} + 1}``): the new
+    integrand and ``t^s``."""
+    if not isinstance(f, Frac) or not isinstance(f.den, Add):
+        return None
+    gen = _generator(f, x)
+    top, bottom = _read(f.num, x), _read(f.den, x)
+    if gen is None or top is None or bottom is None or len(bottom) < 2:
+        return None
+    t = gen[0]
+    p0, e0 = t[0]
+
+    def power(v: Vector) -> Fraction | None:
+        r = dict(v).get(p0, Fraction(0)) / e0
+        return r if _vadd(v, t, -r) == () else None
+
+    powers = [power(v) for v in bottom]
+    if any(r is None for r in powers):
+        return None
+    low = min(r for r in powers if r is not None)
+    if low >= 0 or low.denominator != 1:
+        return None
+    shift = tuple((p, -low * e) for p, e in t)
+    above = _render({_vadd(k, shift): c for k, c in top.items()}, x)
+    below = _render({_vadd(k, shift): c for k, c in bottom.items()}, x)
+    factor = _exponential(shift, x)
+    if above is None or below is None or factor is None:
+        return None
+    return Frac(above, below), factor
+
+
+def _clear(node: Integral, search: Search) -> Iterator[Derivation]:
+    found = cleared(node.expr, node.var)
+    if found is None:
+        return
+    g, factor = found
+    d = rewritten(node, g, "int.exp_clear", "int-exp-clear", {"factor": factor}, search, COST)
+    if d is not None:
+        yield d
+
+
 # -- the methods -----------------------------------------------------------------------------
 def _offer(node: Integral, g: Expr | None, rule: str, search: Search) -> Iterator[Derivation]:
     if g is None or canonical_key(tidy(g)) == canonical_key(tidy(node.expr)):
@@ -340,4 +389,7 @@ def _exponentials(node: Integral, search: Search) -> Iterator[Derivation]:
     yield from _offer(node, cancelled(f, x), "int.exp_cancel", search)
 
 
-METHODS = [Method("int.exp_combine", COST, _exponentials)]
+METHODS = [
+    Method("int.exp_combine", COST, _exponentials),
+    Method("int.exp_clear", COST, _clear),
+]

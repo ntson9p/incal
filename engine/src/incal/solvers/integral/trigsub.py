@@ -47,7 +47,7 @@ from incal.solvers.integral.common import (
     tidy,
 )
 from incal.solvers.integral.search import Method, Search, tidied
-from incal.solvers.integral.table import _leading_negative, _square_plus_constant, _square_root
+from incal.solvers.integral.table import _leading_negative, _square_plus_constant, positive_root
 
 CLEAN = Options(combine=True, cancel=True, identities=True)
 TRIG_SUB_COST = 3.0
@@ -78,7 +78,7 @@ def _forms(f: Expr, x: Sym) -> list[_Form]:
         if split is None:
             continue
         u, sign, c = split
-        root = _square_root(c)
+        root = positive_root(c)
         if root is None or linear_parts(u, x) is None:
             continue
         a, conditions = root

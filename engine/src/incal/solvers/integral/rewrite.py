@@ -6,22 +6,27 @@
 * ``int.expand``: multiply out (``(x + 1)^2 = x^2 + 2x + 1``) and split a
   fraction over a monomial (``\\frac{x^2 + 1}{x} = x + \\frac{1}{x}``);
 * ``int.complete_square``: ``x^2 + 2x + 5 = (x + 1)^2 + 4`` in a denominator
-  or under a square root, for the arctangent, arcsine and logarithm entries.
+  or under a square root, for the arctangent, arcsine and logarithm entries;
+  the linear coefficient may be a surd (``x^2 + \\sqrt{2}x + 1``), and a
+  product under a root is multiplied out first (``\\sqrt{x(4 - x)}``).
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterator
+from fractions import Fraction
 
 from incal.algebra import poly
 from incal.algebra.terms import Options, expand, normalize, read_sum, write_sum
+from incal.algebra.values import Surd, surd_expr, surd_of
 from incal.core.steps import Derivation, Param
 from incal.ir.build import E, add, mul, num
-from incal.ir.nodes import Add, Apply, Eq, Expr, Frac, Int, Integral, Neg, Pow, Root, Sym
+from incal.ir.nodes import Add, Apply, Eq, Expr, Frac, Int, Integral, Mul, Neg, Pow, Root, Sym
 from incal.ir.normal import canonical_key
 from incal.solvers.integral.common import (
     as_poly,
     bracketed,
+    constant_coefficients,
     depends,
     rational,
     rewrite_step,
@@ -170,21 +175,41 @@ def completed_square(q: Expr, x: Sym) -> Expr | None:
     """``ax^2 + bx + c`` (with ``b ≠ 0``) as ``±(sx + t)^2 + k`` when ``|a|``
     is a square, else ``a(x + t)^2 + k``; ``None`` for anything else."""
     if not _has_linear_term(q, x):
-        return None
+        return _surd_square(q, x)
     p = as_poly(q, x)
     if p is None or poly.degree(p) != 2 or p[1] == 0:
         return None
     c, b, a = p
-    k = c - b * b / (4 * a)
+    return _square_form(a, (b, 1), c, x)
+
+
+def _surd_square(q: Expr, x: Sym) -> Expr | None:
+    """``ax^2 + b\\sqrt{n}\\,x + c`` with rational ``a``, ``b``, ``c``
+    (``x^2 + \\sqrt{2}x + 1 = (x + \\frac{\\sqrt{2}}{2})^2 + \\frac{1}{2}``)."""
+    coefficients = constant_coefficients(q, x)
+    if coefficients is None or len(coefficients) != 3:
+        return None
+    a, c = rational(coefficients[2]), rational(coefficients[0])
+    b = surd_of(coefficients[1])
+    if a is None or c is None or b is None or b[1] == 1 or b[0] == 0:
+        return None
+    return _square_form(a, b, c, x)
+
+
+def _square_form(a: Fraction, b: Surd, c: Fraction, x: Sym) -> Expr:
+    """``ax^2 + bx + c`` (``b = b_0\\sqrt{n}``, so ``b^2`` is rational) as
+    ``±(sx + t)^2 + k`` when ``|a| = s^2``, else ``a(x + t)^2 + k``."""
+    k = c - b[0] * b[0] * b[1] / (4 * a)
     s = sqrt_rational(abs(a))
     if s[1] == 1:  # |a| = s^2: (sx + b/(2s))^2 with the sign of a
         root = s[0]
-        inner = tidy(add(mul(num(root), x), num(b / (2 * root * (1 if a > 0 else -1)))))
+        shift = surd_expr((b[0] / (2 * root * (1 if a > 0 else -1)), b[1]))
+        inner = tidy(add(mul(num(root), x), shift))
         square: Expr = Pow(inner, Int(2))
         if a < 0:
             square = Neg(square)
     else:
-        inner = tidy(add(x, num(b / (2 * a))))
+        inner = tidy(add(x, surd_expr((b[0] / (2 * a), b[1]))))
         square = mul(num(a), Pow(inner, Int(2)))
     if k == 0:
         return square
@@ -206,13 +231,18 @@ def _complete_square(node: Integral, search: Search) -> Iterator[Derivation]:
     x, f = node.var, node.expr
     for _, n in f.walk():
         target: Expr | None = None
+        under_root = False
         if isinstance(n, Frac) and depends(n.den, x):
+            under_root = isinstance(n.den, Root)
             target = n.den.radicand if isinstance(n.den, Root) else n.den
         elif isinstance(n, Root):
-            target = n.radicand
+            under_root, target = True, n.radicand
         if target is None:
             continue
-        done = completed_square(target, x)
+        # under a root a product (x(4 - x)) is multiplied out first; in a
+        # denominator partial fractions do better
+        expanded = expand(target) if under_root and isinstance(target, Mul) else target
+        done = completed_square(expanded, x)
         if done is None:
             continue
         g = _replace_node(f, target, done)

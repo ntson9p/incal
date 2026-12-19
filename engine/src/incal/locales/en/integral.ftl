@@ -232,6 +232,15 @@ int-partial-fractions = We factor the denominator and split the fraction into pa
 int-split-derivative = We split the numerator into a multiple of the derivative of the denominator, { $dd }, plus a constant, so that one part integrates to a logarithm.
     .title = Split off the derivative of the denominator
 
+int-partial-fractions-linear = The denominator is a product of different linear factors, so the fraction splits into one fraction per factor. We find each numerator by covering up its factor and putting the root of that factor into the rest: { $decomposition }.
+    .title = Use partial fractions
+
+int-partial-fractions-biquadratic = The denominator { $d } has no real roots, but as a difference of squares, { $squares }, it factors into two quadratics: { $factored }. We split the fraction into partial fractions over them: { $decomposition }.
+    .title = Factor the quartic and use partial fractions
+
+int-exp-clear = We multiply the numerator and the denominator by { $factor }, which clears the negative powers of the exponential: { $f } = { $g }. Then a substitution gives a rational function.
+    .title = Multiply by { $factor }
+
 ## Trigonometric integrals
 
 int-trig-odd-power = The power of { $fn } is odd: we keep one factor { $fn } and write the rest in terms of { $other } with the Pythagorean identity, ready for a substitution.
@@ -263,6 +272,18 @@ int-sec-reduction = We use the reduction formula { $formula }, which lowers the 
 
 int-double-angle = The answer contains double angles, which we write with single angles: \(\sin 2{ $t } = 2\sin { $t }\cos { $t }\) and \(\cos 2{ $t } = \cos^2 { $t } - \sin^2 { $t }\). Then every function of \({ $t }\) can be read off the right triangle.
     .title = Expand the double angles
+
+int-harmonic-form = We write the sum of a sine and a cosine as one sine, { $identity }, so that the integrand becomes a power of a cosecant.
+    .title = Write the sum as a single sine
+
+int-weierstrass = No identity simplifies this rational function of the sine and cosine, so we substitute \({ $t } = { $value }\) (the Weierstrass substitution): it turns the integrand into a rational function of \({ $t }\).
+    .title = Substitute { $t } = { $value }
+
+int-weierstrass-rewrite = With \({ $t } = { $value }\) we have { $sin }, { $cos } and \(d{ $x } = { $dx }\,d{ $t }\). The substitution is one-to-one for { $branch }, so we work on that interval; the answer holds on every interval between two consecutive odd multiples of \(\pi\), each with its own constant.
+    .title = Rewrite in terms of { $t }
+
+int-weierstrass-back = We substitute back \({ $t } = { $value }\).
+    .title = Substitute back
 
 ## Trigonometric substitution
 

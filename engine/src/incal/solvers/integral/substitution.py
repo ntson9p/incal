@@ -11,6 +11,11 @@ a denominator of the integrand) we look for ``h`` with
   expression or the logarithm of one: ``u = \\sqrt{x + 1}`` gives
   ``x = u^2 - 1`` and ``dx = 2u\\,du``; ``u = \\ln x`` gives ``x = e^u`` and
   ``dx = e^u\\,du`` (``\\int \\frac{x}{\\ln x}\\,dx = \\int \\frac{e^{2u}}{u}\\,du``).
+  Roots of one linear radicand with different indices are cleared together
+  by ``u = \\sqrt[k]{\\cdot}`` with ``k`` the least common multiple of the
+  indices (``\\sqrt{x}`` and ``\\sqrt[4]{x}``: ``u = \\sqrt[4]{x}``), and a
+  root of a quotient ``\\sqrt[k]{\\frac{ax + b}{cx + d}}`` (``ad ≠ bc``) is
+  inverted to ``x = \\frac{b - du^k}{cu^k - a}``.
 
 The steps are kept inside one goal step, because the steps of the new
 integral are about ``u`` (each is verified on its own): the substitution
@@ -20,6 +25,7 @@ substitution back.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Iterator
 from fractions import Fraction
 
@@ -87,7 +93,47 @@ def candidates(f: Expr, x: Sym) -> list[Expr]:
             offer(n.radicand)
         elif isinstance(n, Frac):
             offer(n.den)
+    common = _common_root(f, x)
+    if common is not None:
+        offer(common)
     return list(found.values())[:MAX_CANDIDATES]
+
+
+def _common_root(f: Expr, x: Sym) -> Expr | None:
+    """``\\sqrt[n]{ax + b}`` with ``n`` the least common multiple of the
+    indices when ``f`` has roots of one linear ``ax + b`` with different
+    indices (``\\sqrt{x}`` and ``\\sqrt[3]{x}``: ``u = \\sqrt[6]{x}``), so
+    that every root is a power of ``u``."""
+    radicand: Expr | None = None
+    indices: set[int] = set()
+    for _, n in f.walk():
+        found = _root_of(n)
+        if found is None:
+            continue
+        inner, k = found
+        if linear_parts(inner, x) is None:
+            return None
+        if radicand is None:
+            radicand = inner
+        elif canonical_key(inner) != canonical_key(radicand):
+            return None
+        indices.add(k)
+    if radicand is None or len(indices) < 2:
+        return None
+    return Root(radicand, Int(math.lcm(*indices)))
+
+
+def _root_of(n: Expr) -> tuple[Expr, int] | None:
+    """``(u, k)`` for ``\\sqrt[k]{u}`` or ``u^{m/k}`` (``k ≥ 2``)."""
+    if isinstance(n, Root):
+        k = rational(n.index)
+        if k is not None and k.denominator == 1 and k >= 2:
+            return n.radicand, int(k)
+    if isinstance(n, Pow):
+        m = rational(n.exp)
+        if m is not None and m.denominator >= 2:
+            return n.base, m.denominator
+    return None
 
 
 def _replace(e: Expr, g: Expr, u: Sym) -> Expr:
@@ -239,7 +285,8 @@ def _even_powers(e: Expr, g: Expr, x: Sym, u: Sym) -> Expr | None:
 
 def _inverse(g: Expr, x: Sym, u: Sym) -> tuple[Expr, Expr] | None:
     """``x = φ(u)`` and ``φ'(u)`` for ``u = g(x)``, when ``g`` is linear, a
-    root of a linear expression, the logarithm of one or its reciprocal."""
+    root of a linear expression or of a quotient of two, the logarithm of a
+    linear expression, or its reciprocal."""
     if isinstance(g, Apply) and g.fn == "ln" and len(g.args) == 1:
         return _log_inverse(g.args[0], x, u)
     if isinstance(g, Frac) and g.num == Int(1):
@@ -250,6 +297,8 @@ def _inverse(g: Expr, x: Sym, u: Sym) -> tuple[Expr, Expr] | None:
         if index is None or index.denominator != 1 or index < 2:
             return None
         inner, k = g.radicand, int(index)
+        if isinstance(inner, Frac):
+            return _quotient_inverse(inner, k, x, u)
     parts = linear_parts(inner, x)
     if parts is None:
         return None
@@ -260,6 +309,25 @@ def _inverse(g: Expr, x: Sym, u: Sym) -> tuple[Expr, Expr] | None:
     slope = Int(1) if k == 1 else mul(Int(k), Pow(u, Int(k - 1)))
     dphi = tidy(slope if rational(a) == 1 else Frac(slope, a))
     return phi, dphi
+
+
+def _quotient_inverse(q: Frac, k: int, x: Sym, u: Sym) -> tuple[Expr, Expr] | None:
+    """``u = \\sqrt[k]{\\frac{ax + b}{cx + d}}`` (``ad ≠ bc``): from
+    ``u^k (cx + d) = ax + b``, ``x = \\frac{b - du^k}{cu^k - a}``. The map is
+    one-to-one where the radicand is real (and ``u ≥ 0`` for even ``k``),
+    since the quotient is a Möbius function of ``x``."""
+    top, bottom = linear_parts(q.num, x), linear_parts(q.den, x)
+    if top is None or bottom is None:
+        return None
+    (a, b), (c, d) = top, bottom
+    if rational(normalize(sub(mul(a, d), mul(b, c)), Options(combine=True))) == 0:
+        return None
+    uk = Pow(u, Int(k))
+    phi = tidy(Frac(tidy(sub(b, mul(d, uk))), tidy(sub(mul(c, uk), a))))
+    d_phi = derivative(phi, u)
+    if d_phi is None:
+        return None
+    return phi, normalize(d_phi.result, QUOTIENT)
 
 
 def _log_inverse(inner: Expr, x: Sym, u: Sym) -> tuple[Expr, Expr] | None:
@@ -308,7 +376,9 @@ def _by_inverse(f: Expr, g: Expr, x: Sym, u: Sym) -> tuple[Expr, Expr, Expr] | N
 
 
 def _replace_root_powers(e: Expr, g: Root, u: Sym) -> Expr:
-    """``(ax + b)^{m/k}`` → ``u^m`` for ``u = \\sqrt[k]{ax + b}``."""
+    """``(ax + b)^{m/k}`` → ``u^m`` and ``\\sqrt[j]{ax + b}`` → ``u^{k/j}`` for
+    ``u = \\sqrt[k]{ax + b}`` (``u ≥ 0`` for even ``k``, so ``\\sqrt{x} = u^2``
+    for ``u = \\sqrt[4]{x}``)."""
     k = rational(g.index)
     assert k is not None
     radicand = canonical_key(g.radicand)
@@ -318,6 +388,10 @@ def _replace_root_powers(e: Expr, g: Root, u: Sym) -> Expr:
             m = rational(n.exp)
             if m is not None and (m * k).denominator == 1:
                 return Pow(u, num(m * k))
+        if isinstance(n, Root) and canonical_key(n.radicand) == radicand:
+            j = rational(n.index)  # \\sqrt[j]{ax + b} = u^{k/j}
+            if j is not None and j != 0 and (k / j).denominator == 1:
+                return u if k == j else Pow(u, num(k / j))
         kids = n.children()
         if not kids:
             return n

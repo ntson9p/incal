@@ -20,10 +20,10 @@ of absolute values), as the verifier requires (docs/13 §3.5).
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from fractions import Fraction
 
-from incal.algebra.terms import read_sum
+from incal.algebra.terms import is_positive, read_sum
 from incal.algebra.values import Surd, surd_expr, times_sqrt
 from incal.ir.build import E, add, mul, num
 from incal.ir.nodes import (
@@ -31,6 +31,7 @@ from incal.ir.nodes import (
     Apply,
     Const,
     ConstKind,
+    Domain,
     Eq,
     Expr,
     Frac,
@@ -133,7 +134,8 @@ _RECIPROCAL_SQUARES: dict[str, tuple[str, Builder]] = {
 
 def table_entry(f: Expr, x: Sym) -> Entry | None:
     """The table antiderivative of ``f``, or ``None``."""
-    for found in (_power(f, x), _exponential(f, x), _function(f, x), _quadratic(f, x)):
+    quadratic = _nonzero_slope(_quadratic(f, x))
+    for found in (_power(f, x), _exponential(f, x), _function(f, x), quadratic):
         if found is not None:
             return found
     return None
@@ -384,7 +386,7 @@ def _quadratic(f: Expr, x: Sym) -> Entry | None:
                 lambda v: ln_abs(add(v, Root(inside(v), Int(2)))),
                 lambda v: Frac(Int(1), Root(inside(v), Int(2))),
             )
-        a = _square_root(c)  # \\frac{1}{\\sqrt{a^2 - u^2}} = (\\arcsin\\frac{u}{a})'
+        a = positive_root(c)  # \\frac{1}{\\sqrt{a^2 - u^2}} = (\\arcsin\\frac{u}{a})', a > 0
         if a is None:
             return None
         root, conditions = a
@@ -478,16 +480,44 @@ def _square_of(t: Expr, x: Sym) -> tuple[Expr, bool] | None:
         base, coef = t.base, Fraction(1)
     else:
         terms = read_sum(t)
-        if len(terms) != 1 or len(terms[0].factors) != 1:
+        if len(terms) != 1 or not terms[0].factors:
             return None
-        (base, exp), coef = terms[0].factors[0], terms[0].coef
-        if not isinstance(exp, Fraction) or exp != 2:
-            return None
+        if len(terms[0].factors) > 1:
+            found = _square_of_product(terms[0].factors, x)
+            if found is None:
+                return None
+            base, coef = found, terms[0].coef
+        else:
+            (base, exp), coef = terms[0].factors[0], terms[0].coef
+            if not isinstance(exp, Fraction) or exp != 2:
+                return None
     if linear_parts(base, x) is None:
         return None
     if coef in (1, -1):
         return base, coef < 0
     return tidy(mul(surd_expr(sqrt_rational(abs(coef))), base)), coef < 0
+
+
+def _square_of_product(factors: tuple[tuple[Expr, object], ...], x: Sym) -> Expr | None:
+    """``a^2 x^2 = (ax)^2``: the base of a product of even powers of
+    constants and ``x^2``."""
+    halves: list[Expr] = []
+    for base, exp in factors:
+        if not isinstance(exp, Fraction) or exp.denominator != 1 or exp % 2 != 0:
+            return None
+        if depends(base, x) and (base != x or exp != 2):
+            return None
+        half = exp / 2
+        halves.append(base if half == 1 else Pow(base, num(half)))
+    return mul(*halves)
+
+
+def _nonzero_slope(entry: Entry | None) -> Entry | None:
+    """``entry`` with the condition ``a ≠ 0`` for a coefficient ``a`` of
+    ``x`` that is not a number (``\\frac{1}{a}\\arctan(ax)``)."""
+    if entry is None or rational(entry.slope) is not None:
+        return entry
+    return replace(entry, conditions=(*entry.conditions, Ne(entry.slope, Int(0))))
 
 
 def sqrt_rational(v: Fraction) -> Surd:
@@ -515,6 +545,24 @@ def _square_root(c: Expr) -> tuple[Expr, tuple[Expr, ...]] | None:
     if isinstance(c, (Sym, Mul, Frac)) and not isinstance(c, Add):
         return Root(c, Int(2)), (Gt(c, Int(0)),)
     return None
+
+
+def positive_root(c: Expr) -> tuple[Expr, tuple[Expr, ...]] | None:
+    """Like :func:`_square_root`, but ``|s|`` for a square ``s^2`` whose sign
+    is not known (``\\sqrt{a^2} = |a|``), for the formulas that need the root
+    to be positive (``\\arcsin\\frac{u}{a}``, ``u = a\\sin θ``)."""
+    found = _square_root(c)
+    if found is None:
+        return None
+    root, conditions = found
+    if (
+        isinstance(c, Pow)
+        and rational(c.exp) == 2
+        and not is_positive(root)
+        and not (isinstance(root, Sym) and root.domain is Domain.POSITIVE)
+    ):
+        return fn("abs", root), conditions
+    return found
 
 
 def _over(v: Expr, a: Expr) -> Expr:

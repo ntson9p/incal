@@ -25,6 +25,7 @@ from incal.solvers.integral import (
     trig,
     trigrational,
     trigsub,
+    weierstrass,
 )
 from incal.solvers.integral.search import (
     configure,
@@ -49,6 +50,7 @@ configure(
         *parts.METHODS,
         *trigsub.METHODS,
         *trigrational.METHODS,
+        *weierstrass.METHODS,
     ],
 )
 

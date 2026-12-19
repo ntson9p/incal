@@ -28,6 +28,7 @@ from incal.ir.nodes import (
     Mul,
     Neg,
     Pow,
+    Root,
     Sym,
 )
 from incal.ir.normal import rational_value
@@ -159,6 +160,40 @@ def as_poly(e: Expr, x: Sym) -> poly.Poly | None:
         return ()
     top = max(coefficients)
     return poly.trim([coefficients.get(i, Fraction(0)) for i in range(top + 1)])
+
+
+def constant_coefficients(e: Expr, x: Sym) -> list[Expr] | None:
+    """The coefficients of ``e`` as a polynomial in ``x`` (constant first),
+    each an expression free of ``x``: ``x^2 + \\sqrt{2}x + 1`` gives
+    ``[1, \\sqrt{2}, 1]``. ``None`` when ``e`` is not a polynomial in ``x``."""
+    for _, n in e.walk():  # cheap refusals before expanding
+        if isinstance(n, Frac):
+            if depends(n.den, x):
+                return None
+        elif (isinstance(n, (Apply, Root, Integral, Derivative)) and depends(n, x)) or (
+            isinstance(n, Pow) and depends(n.exp, x)
+        ):
+            return None
+    by_degree: dict[int, list[Term]] = {}
+    for t in read_sum(expand(e), EXPANDED):
+        degree = 0
+        rest: list[tuple[Expr, Fraction | Expr]] = []
+        for base, exp in t.factors:
+            if base == x:
+                if not isinstance(exp, Fraction) or exp.denominator != 1 or exp < 0:
+                    return None
+                degree += int(exp)
+            elif depends(base, x) or _exp_depends(exp, x):
+                return None
+            else:
+                rest.append((base, exp))
+        by_degree.setdefault(degree, []).append(Term(t.coef, tuple(rest)))
+    if not by_degree:
+        return []
+    return [
+        write_sum(by_degree[i], EXPANDED) if i in by_degree else Int(0)
+        for i in range(max(by_degree) + 1)
+    ]
 
 
 def poly_expr(p: poly.Poly, x: Sym) -> Expr:

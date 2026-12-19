@@ -3,28 +3,54 @@
 * ``int.divide``: when the degree of the numerator is at least that of the
   denominator, divide first: ``\\frac{N}{D} = Q + \\frac{R}{D}``.
 * ``int.partial_fractions``: factor the denominator over the rationals
-  (rational roots, then a quadratic or the square of a quadratic that is
-  left) and write the fraction as a sum of simple fractions; the
-  coefficients come from an exact linear system.
+  (rational roots, then a quadratic, the square of a quadratic or two
+  quadratics ``(x^2 + m)^2 - k^2x^2`` that are left) and write the
+  fraction as a sum of simple fractions; the coefficients come from an
+  exact linear system.
 * ``int.linear_over_quadratic``: ``\\frac{px + q}{ax^2 + bx + c}`` as a
   multiple of ``\\frac{D'}{D}`` (a logarithm) plus a constant over ``D``
-  (an arctangent after completing the square).
+  (an arctangent after completing the square); the coefficients may be
+  surds ``c\\sqrt{n}`` (after a factorization that needs a square root).
+* ``int.partial_fractions_linear``: distinct linear factors with a parameter
+  (``\\frac{1}{(x - a)(x - b)}``), by the cover-up rule; the guards state
+  that the factors differ (``a ≠ b``).
+* ``int.partial_fractions_biquadratic``: ``x^4 + px^2 + q =
+  (x^2 + m)^2 - k^2x^2`` with ``k`` irrational
+  (``x^4 + 1 = (x^2 - \\sqrt{2}x + 1)(x^2 + \\sqrt{2}x + 1)``), then two
+  fractions over the quadratic factors; a rational ``k`` is handled by
+  ``int.partial_fractions`` itself.
 """
 
 from __future__ import annotations
 
+import math
 from collections.abc import Iterator
 from dataclasses import dataclass
 from fractions import Fraction
 from math import gcd, lcm
 
 from incal.algebra import poly
-from incal.core.steps import Derivation
+from incal.algebra.terms import Term, normalize, read_sum, write_sum
+from incal.algebra.values import Surd, _surd_div, surd_expr, surd_of, times_sqrt
+from incal.core.steps import Derivation, Param
 from incal.ir.build import add, mul, num, sub
-from incal.ir.nodes import Eq, Expr, Frac, Int, Integral, Neg, Pow, Sym
-from incal.solvers.integral.common import as_poly, poly_expr, rational, rewrite_step, tidy
+from incal.ir.nodes import Add, Eq, Expr, Frac, Int, Integral, Mul, Ne, Neg, Pow, Root, Sym
+from incal.ir.normal import canonical_key
+from incal.ir.subst import substitute
+from incal.solvers.integral.common import (
+    EXPANDED,
+    as_poly,
+    constant_coefficients,
+    depends,
+    linear_parts,
+    poly_expr,
+    rational,
+    rewrite_step,
+    tidy,
+)
 from incal.solvers.integral.rewrite import rewritten
 from incal.solvers.integral.search import Method, Search, tidied
+from incal.solvers.integral.table import sqrt_rational
 
 Poly = poly.Poly
 
@@ -144,19 +170,63 @@ def factor(d: Poly) -> tuple[Fraction, list[_Factor]] | None:
     if degree == 2:
         factors.append(_Factor(_primitive(rest), 1))
     elif degree == 4:
-        g = poly.gcd(rest, _derivative(rest))
-        if poly.degree(g) != 2:
+        found = _square_of_quadratic(rest) or _biquadratic(rest)
+        if found is None:
             return None
-        q, rem = poly.divide(rest, _power(g, 2))
-        if rem or poly.degree(q) != 0:
-            return None
-        factors.append(_Factor(_primitive(g), 2))
+        factors.extend(found)
     elif degree > 2:
         return None
     total: Poly = (Fraction(1),)
     for f in factors:
         total = _mul(total, _power(f.p, f.multiplicity))
     return d[-1] / total[-1], factors
+
+
+def _square_of_quadratic(p: Poly) -> list[_Factor] | None:
+    """``p = λ g^2`` with ``g`` quadratic."""
+    g = poly.gcd(p, _derivative(p))
+    if poly.degree(g) != 2:
+        return None
+    q, rem = poly.divide(p, _power(g, 2))
+    if rem or poly.degree(q) != 0:
+        return None
+    return [_Factor(_primitive(g), 2)]
+
+
+def _biquadratic(p: Poly) -> list[_Factor] | None:
+    """``x^4 + px^2 + q = (x^2 + m)^2 - k^2x^2 = (x^2 - kx + m)(x^2 + kx + m)``
+    with ``m^2 = q`` and ``k^2 = 2m - p``, when ``m`` and ``k > 0`` are
+    rational (``x^4 + 4 = (x^2 - 2x + 2)(x^2 + 2x + 2)``)."""
+    for m, k_squared in biquadratic_splits(p):
+        k = _rational_sqrt(k_squared)
+        if k is not None:
+            return [
+                _Factor(_primitive((m, -k, Fraction(1))), 1),
+                _Factor(_primitive((m, k, Fraction(1))), 1),
+            ]
+    return None
+
+
+def biquadratic_splits(p: Poly) -> list[tuple[Fraction, Fraction]]:
+    """Each ``(m, k^2)`` with ``x^4 + px^2 + q = (x^2 + m)^2 - k^2 x^2`` for a
+    quartic with only even powers (made monic), ``m`` rational and
+    ``k^2 > 0``; ``m > 0`` first."""
+    if poly.degree(p) != 4 or p[1] != 0 or p[3] != 0:
+        return []
+    c, b = p[0] / p[4], p[2] / p[4]
+    root = _rational_sqrt(c)
+    if root is None or root == 0:
+        return []
+    return [(m, 2 * m - b) for m in (root, -root) if 2 * m - b > 0]
+
+
+def _rational_sqrt(v: Fraction) -> Fraction | None:
+    if v < 0:
+        return None
+    a, b = math.isqrt(v.numerator), math.isqrt(v.denominator)
+    if a * a != v.numerator or b * b != v.denominator:
+        return None
+    return Fraction(a, b)
 
 
 def _derivative(p: Poly) -> Poly:
@@ -258,11 +328,236 @@ def _partial_fractions(node: Integral, search: Search) -> Iterator[Derivation]:
         yield out
 
 
+# -- x^4 + px^2 + q with factors that need a square root -----------------------------------
+Mixed = tuple[Fraction, Fraction]
+"""``r + s\\sqrt{d}`` (one ``d`` per problem)."""
+
+
+def _biquadratic_split(d: Poly) -> tuple[Fraction, Surd] | None:
+    """``(m, k)`` with ``d = (x^2 + m)^2 - k^2x^2`` for a monic ``d``,
+    ``m > 0`` rational and ``k = c\\sqrt{n}`` irrational with ``k^2 < 4m``,
+    so that both factors ``x^2 ± kx + m`` have no real roots."""
+    if not d or d[-1] != 1:
+        return None
+    for m, k_squared in biquadratic_splits(d):
+        if m > 0 and k_squared < 4 * m and _rational_sqrt(k_squared) is None:
+            return m, sqrt_rational(k_squared)
+    return None
+
+
+def _mixed_expr(v: Mixed, root: Expr, x: Expr | None = None) -> list[Expr]:
+    """The terms of ``(r + s\\sqrt{d})·x`` (``x`` left out when ``None``)."""
+    out: list[Expr] = []
+    for c, factors in ((v[0], ()), (v[1], (root,))):
+        if c == 0:
+            continue
+        rest = (*factors, *(() if x is None else (x,)))
+        body = mul(num(abs(c)), *rest) if abs(c) != 1 or not rest else mul(*rest)
+        out.append(Neg(body) if c < 0 else body)
+    return out
+
+
+def _over_quadratic(top: tuple[Mixed, Mixed], den: Expr, root: Expr, x: Sym) -> Expr:
+    """``\\frac{αx + β}{den}`` with the common denominator of the
+    coefficients taken below and a leading minus sign in front."""
+    values = [c for v in top for c in v]
+    scale = lcm(*(c.denominator for c in values))
+    (a0, a1), (b0, b1) = top
+    terms = _mixed_expr((a0 * scale, a1 * scale), root, x)
+    terms += _mixed_expr((b0 * scale, b1 * scale), root)
+    negative = isinstance(terms[0], Neg)
+    if negative:
+        terms = [t.arg if isinstance(t, Neg) else Neg(t) for t in terms]
+    body: Expr = Frac(add(*terms), den if scale == 1 else mul(Int(scale), den))
+    return Neg(body) if negative else body
+
+
+def biquadratic_fractions(f: Expr, x: Sym) -> tuple[Expr, dict[str, Param]] | None:
+    """``\\frac{N}{x^4 + px^2 + q}`` as partial fractions over
+    ``(x^2 - kx + m)(x^2 + kx + m)`` with ``k = c\\sqrt{n}`` irrational
+    (``x^4 + 1 = (x^2 + 1)^2 - (\\sqrt{2}x)^2``), when each numerator
+    coefficient is rational or a rational multiple of ``\\sqrt{n}``."""
+    found = _fraction(f, x)
+    if found is None:
+        return None
+    n, d, den = found
+    if poly.degree(n) >= 4 or factor(d) is not None:
+        return None
+    split = _biquadratic_split(d)
+    if split is None:
+        return None
+    m, k = split
+    n0, n1, n2, n3 = (_coef(n, i) for i in range(4))
+    # (Ax + B)(x^2 + kx + m) + (Cx + D)(x^2 - kx + m) = N gives
+    # A + C = n3, B + D = n0/m, k(A - C) = n2 - n0/m, k(B - D) = n1 - m n3;
+    # 1/k = \sqrt{n} / (c n)
+    inv = 1 / (k[0] * k[1])
+    a_minus_c, b_minus_d = (n2 - n0 / m) * inv, (n1 - m * n3) * inv
+    first = ((n3 / 2, a_minus_c / 2), (n0 / (2 * m), b_minus_d / 2))  # over x^2 - kx + m
+    second = ((n3 / 2, -a_minus_c / 2), (n0 / (2 * m), -b_minus_d / 2))  # over x^2 + kx + m
+    if any(r != 0 and s_ != 0 for top in (first, second) for r, s_ in top):
+        return None  # a coefficient r + s\sqrt{n}: not offered
+    root = Root(Int(k[1]), Int(2))
+    kx = tidy(mul(surd_expr(k), x))
+    minus = add(Pow(x, Int(2)), Neg(kx), num(m))
+    plus = add(Pow(x, Int(2)), kx, num(m))
+    g = add(_over_quadratic(second, plus, root, x), _over_quadratic(first, minus, root, x))
+    squares = sub(Pow(add(Pow(x, Int(2)), num(m)), Int(2)), Pow(kx, Int(2)))
+    params: dict[str, Param] = {
+        "d": den,
+        "squares": squares,
+        "factored": mul(minus, plus),
+        "decomposition": Eq(f, g),
+    }
+    return g, params
+
+
+def _partial_fractions_biquadratic(node: Integral, search: Search) -> Iterator[Derivation]:
+    found = biquadratic_fractions(node.expr, node.var)
+    if found is None:
+        return
+    g, params = found
+    out = rewritten(
+        node,
+        g,
+        "int.partial_fractions_biquadratic",
+        "int-partial-fractions-biquadratic",
+        params,
+        search,
+        1.5,
+    )
+    if out is not None:
+        yield out
+
+
+# -- linear factors with parameters (cover-up rule) -----------------------------------------
+@dataclass(frozen=True)
+class _Linear:
+    factor: Expr
+    """``px + q`` as written."""
+    p: Fraction
+    q: Expr
+    shift: Expr
+    """``q / p``, so that the root is ``-q/p``."""
+
+
+def _linear_factors(den: Expr, x: Sym) -> list[_Linear] | None:
+    """``den`` as a product of distinct factors ``px + q`` (``p`` a number),
+    at least one with a parameter in ``q``."""
+    if not isinstance(den, Mul):
+        return None
+    out: list[_Linear] = []
+    for f in den.factors:
+        parts = linear_parts(f, x)
+        if parts is None:
+            return None
+        p = rational(parts[0])
+        if p is None:
+            return None
+        q = parts[1]
+        shift = q if p == 1 else tidy(Frac(q, num(p)))
+        out.append(_Linear(f, p, q, shift))
+    keys = {canonical_key(f.shift) for f in out}
+    if len(keys) != len(out) or all(rational(f.q) is not None for f in out):
+        return None
+    return out
+
+
+def _difference(a: _Linear, b: _Linear) -> tuple[Expr, bool]:
+    """``p_a q_b - p_b q_a`` (``q_b - q_a`` for monic factors): the value of
+    ``b`` at the root of ``a``, times ``p_a``; with a leading minus sign
+    taken out (``-2 - a = -(a + 2)``) as the flag."""
+    first = b.q if a.p == 1 else mul(num(a.p), b.q)
+    second = a.q if b.p == 1 else mul(num(b.p), a.q)
+    value = normalize(sub(first, second), EXPANDED)
+    if _leading_minus(value):
+        terms = value.terms if isinstance(value, Add) else (value,)
+        return normalize(add(*(Neg(t) for t in terms)), EXPANDED), True
+    return value, False
+
+
+def _leading_minus(e: Expr) -> bool:
+    if isinstance(e, Add):
+        e = e.terms[0]
+    v = rational(e)
+    return isinstance(e, Neg) or (v is not None and v < 0)
+
+
+def _distinct(a: _Linear, b: _Linear) -> Expr:
+    """The condition that the roots differ: ``a ≠ b`` for ``x + a`` and
+    ``x + b``; ``a ≠ 0`` for ``x`` and ``x + a``, or ``x - a`` and ``x + a``."""
+    difference, _ = _difference(a, b)
+    if not isinstance(difference, Add):
+        terms = read_sum(difference)
+        if len(terms) == 1 and terms[0].factors:
+            return Ne(write_sum([Term(Fraction(1), terms[0].factors)]), Int(0))
+    return Ne(a.shift, b.shift)
+
+
+def cover_up(f: Expr, x: Sym) -> tuple[Expr, tuple[Expr, ...]] | None:
+    """``\\frac{N}{(p_1 x + q_1) \\cdots (p_n x + q_n)}`` with ``N`` constant or linear
+    as ``Σ \\frac{A_i}{p_i x + q_i}``, each ``A_i`` the rest of the fraction
+    at the root of its factor (the cover-up rule), and the conditions that
+    the roots differ."""
+    if not isinstance(f, Frac):
+        return None
+    factors = _linear_factors(f.den, x)
+    if factors is None or (depends(f.num, x) and linear_parts(f.num, x) is None):
+        return None
+    n = len(factors)
+    terms: list[Expr] = []
+    conditions: list[Expr] = []
+    for i, a in enumerate(factors):
+        # \\prod_{j \\ne i} (p_j r_i + q_j) = \\prod (±δ) / p_i^{n-1}
+        below: list[Expr] = []
+        negative = False
+        for j, b in enumerate(factors):
+            if j == i:
+                continue
+            difference, flipped = _difference(b, a) if j < i else _difference(a, b)
+            negative ^= flipped ^ (j < i)
+            below.append(difference)
+            if j > i:
+                conditions.append(_distinct(a, b))
+        top = f.num
+        if depends(top, x):  # N at the root -q/p of the factor
+            root = tidy(Neg(a.shift))
+            top = normalize(substitute(top, {x: root}), EXPANDED)
+        if a.p != 1:
+            top = tidy(mul(top, num(a.p ** (n - 1))))
+        term: Expr = Frac(top, mul(*below, a.factor))
+        terms.append(Neg(term) if negative else term)
+    return add(*terms), tuple(conditions)
+
+
+def _cover_up(node: Integral, search: Search) -> Iterator[Derivation]:
+    found = cover_up(node.expr, node.var)
+    if found is None:
+        return
+    g, conditions = found
+    after = Integral(g, node.var)
+    step = rewrite_step(
+        "int.partial_fractions_linear",
+        "int-partial-fractions-linear",
+        node,
+        after,
+        {"decomposition": Eq(node.expr, g)},
+        cost=1.5,
+        conditions=conditions,
+    )
+    rest = search.everything(after)
+    if rest is not None:
+        yield tidied(Derivation(node, after, (step,), step.cost).then(rest), search.ctx)
+
+
 # -- (px + q) / (ax^2 + bx + c) ---------------------------------------------------------------
 def _linear_over_quadratic(node: Integral, search: Search) -> Iterator[Derivation]:
     x, f = node.var, node.expr
     found = _fraction(f, x)
     if found is None:
+        out = _surd_linear_over_quadratic(node, search)
+        if out is not None:
+            yield out
         return
     n, d, den = found
     if poly.degree(d) != 2 or poly.degree(n) != 1:
@@ -286,6 +581,72 @@ def _linear_over_quadratic(node: Integral, search: Search) -> Iterator[Derivatio
     )
     if out is not None:
         yield out
+
+
+def _surds(e: Expr, x: Sym, degree: int) -> list[Surd] | None:
+    """The coefficients of a polynomial of the given degree in ``x``, each a
+    number ``c\\sqrt{n}``."""
+    coefficients = constant_coefficients(e, x)
+    if coefficients is None or len(coefficients) != degree + 1:
+        return None
+    out: list[Surd] = []
+    for c in coefficients:
+        v = surd_of(c)
+        if v is None:
+            return None
+        out.append(v)
+    return out
+
+
+_UNIT: Surd = (Fraction(1), 1)
+
+
+def _surd_times(a: Surd, b: Surd) -> Surd:
+    return times_sqrt(a[0] * b[0], a[1], b[1])
+
+
+def _surd_minus(a: Surd, b: Surd) -> Surd | None:
+    if b[0] == 0:
+        return a
+    if a[0] == 0:
+        return (-b[0], b[1])
+    return (a[0] - b[0], a[1]) if a[1] == b[1] else None
+
+
+def _signed(c: Surd, e: Expr) -> tuple[Expr, bool]:
+    """``|c|·e`` and whether ``c`` is negative."""
+    size: Surd = (abs(c[0]), c[1])
+    return (e if size == _UNIT else mul(surd_expr(size), e)), c[0] < 0
+
+
+def _surd_linear_over_quadratic(node: Integral, search: Search) -> Derivation | None:
+    """``\\frac{px + q}{ax^2 + bx + c}`` with coefficients ``c\\sqrt{n}``, not all
+    rational (``\\frac{\\sqrt{2}x + 2}{x^2 + \\sqrt{2}x + 1}``, from the partial
+    fractions of ``\\frac{1}{x^4 + 1}``)."""
+    x, f = node.var, node.expr
+    if not isinstance(f, Frac):
+        return None
+    top, bottom = _surds(f.num, x, 1), _surds(f.den, x, 2)
+    if top is None or bottom is None or all(v[1] == 1 for v in (*top, *bottom)):
+        return None
+    (q, p), (_c, b, a) = top, bottom
+    k = _surd_div(p, (2 * a[0], a[1]))
+    if k is None:
+        return None
+    rest = _surd_minus(q, _surd_times(k, b))
+    if rest is None or k[0] == 0:
+        return None
+    two_a: Surd = (2 * a[0], a[1])
+    dd = tidy(add(mul(surd_expr(two_a), x) if two_a != _UNIT else x, surd_expr(b)))
+    log_part, negative = _signed(k, Frac(dd, f.den))
+    g: Expr = Neg(log_part) if negative else log_part
+    if rest[0] != 0:
+        const, minus = _signed(rest, Int(1))
+        g = add(g, Neg(Frac(const, f.den)) if minus else Frac(const, f.den))
+    params: dict[str, Param] = {"d": f.den, "dd": dd}
+    return rewritten(
+        node, g, "int.linear_over_quadratic", "int-split-derivative", params, search, 1.0
+    )
 
 
 # -- powers of an irreducible quadratic ----------------------------------------------------
@@ -346,4 +707,6 @@ METHODS = [
     Method("int.divide", 1.0, _divide),
     Method("int.linear_over_quadratic", 1.0, _linear_over_quadratic),
     Method("int.partial_fractions", 1.5, _partial_fractions),
+    Method("int.partial_fractions_linear", 1.5, _cover_up),
+    Method("int.partial_fractions_biquadratic", 1.5, _partial_fractions_biquadratic),
 ]
