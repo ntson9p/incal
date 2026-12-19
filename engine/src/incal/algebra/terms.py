@@ -488,7 +488,44 @@ def _collect(e: Expr, k: Fraction, acc: _Acc, o: Options) -> None:
         _collect_sum(e, k, acc, o)
         return
 
+    if isinstance(e, Apply) and len(e.args) == 1 and e.fn in _PARITY:
+        arg = _normalize(e.args[0], o)
+        if isinstance(arg, Neg) and (k.denominator == 1 or not _PARITY[e.fn]):
+            # sin(-u) = -sin u, cos(-u) = cos u
+            if _PARITY[e.fn] and k.numerator % 2:
+                acc.coef = -acc.coef
+            acc.mul_power(_opaque(Apply(e.fn, (arg.arg,), e.meta), o), k)
+            return
+
     acc.mul_power(_opaque(e, o), k)
+
+
+_PARITY: dict[str, bool] = {
+    **dict.fromkeys(
+        (
+            "sin",
+            "tan",
+            "cot",
+            "csc",
+            "sinh",
+            "tanh",
+            "coth",
+            "csch",
+            "arcsin",
+            "arctan",
+            "arccsc",
+            "arsinh",
+            "artanh",
+            "erf",
+            "erfi",
+            "Si",
+            "Shi",
+        ),
+        True,
+    ),
+    **dict.fromkeys(("cos", "sec", "cosh", "sech", "abs"), False),
+}
+"""Odd (``True``) and even (``False``) functions: ``f(-u) = ∓f(u)``."""
 
 
 def _collect_pow(e: Pow, k: Fraction, acc: _Acc, o: Options) -> None:

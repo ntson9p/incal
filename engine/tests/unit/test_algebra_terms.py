@@ -198,3 +198,17 @@ def test_normalize_is_equivalent_and_idempotent(expr: Expr, opts: Options) -> No
     out = normalize(expr, opts)
     assert normalize(out, opts) == out
     assert equivalent(expr, out).status != VStatus.FAILED
+
+
+@pytest.mark.parametrize(
+    "latex",
+    [r"\sin(-x)", r"\cos(-2x)", r"\tan^3(-x)", r"\left|-x\right|", r"\arctan(-x)", r"x\sin(-x)"],
+)
+def test_function_parity(latex: str) -> None:
+    """``f(-u)`` becomes ``±f(u)``; SymPy confirms the two are equal."""
+    e = parse_latex(latex).expr
+    n = normalize(e, Options())
+    assert not any(
+        isinstance(m, Apply) and m.args and isinstance(m.args[0], Neg) for _, m in n.walk()
+    )
+    assert oracle.symbolic_equal(e, n)

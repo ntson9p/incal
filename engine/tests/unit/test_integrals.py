@@ -51,6 +51,13 @@ SOLVED = [
     # exponentials with several bases
     r"3^x 2^x",
     r"\frac{2^x+3^x}{6^x}",
+    # powers of an irreducible quadratic (reduction formula)
+    r"\frac{1}{(x^2+4)^{2}}",
+    r"\frac{1}{(x^2+1)^3}",
+    r"\frac{1}{(x^2+2x+2)^2}",
+    r"\frac{1}{(x-1)(x^2+1)^2}",
+    # u = x^2 and fractional trigonometric powers
+    r"\frac{x}{1+x^4}",
     # roots of powers
     r"\sqrt{x^3}",
     r"\sqrt[4]{x^3}",
@@ -146,6 +153,9 @@ SYMPY_WEAK = [
     r"\frac{\cos 2x}{\cos x-\sin x}",
     r"\frac{2^{2x}-1}{2^x-1}",
     r"\frac{2^{x}}{1+4^{x}}",
+    # SymPy answers with cases, or gives up
+    r"\frac{x}{\sqrt{1-x^4}}",
+    r"\frac{\cos^3 x}{\sqrt{\sin x}}",
 ]
 
 
@@ -309,6 +319,18 @@ def test_no_naive_ftc(problem: str) -> None:
     rules = {s["rule_id"] for s in doc["steps"]}
     assert "int.ftc" not in rules
     assert doc["verification"]["status"] != "failed"
+
+
+@pytest.mark.parametrize(
+    "problem", [r"\int_{-1}^{1}\frac{\sin x}{1+x^4}\,dx", r"\int_{-1}^{1}e^{x^2}\sin x\,dx"]
+)
+def test_odd_symmetry(problem: str) -> None:
+    """No elementary antiderivative, so no oracle answer either: the step
+    to 0 is checked by quadrature."""
+    doc = solve(problem)
+    assert doc["status"] == "full_steps"
+    assert [s["rule_id"] for s in doc["steps"]] == ["int.odd_symmetry"]
+    assert doc["verification"]["status"] in ("passed", "numeric")
 
 
 def test_continuity_certificate() -> None:

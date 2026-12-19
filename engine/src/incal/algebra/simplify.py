@@ -100,6 +100,18 @@ COMBINE_LIKE_TERMS = registry.add(
     )
 )
 
+COLLECT_LIKE_TERMS = registry.add(
+    TransformRule(
+        id="alg.collect_like_terms",
+        transform=_stage(Options(combine=True)),
+        message="alg-combine-like-terms",
+        params=_formula(Eq(add(mul(_a, _x), mul(_b, _x)), mul(add(_a, _b), _x))),
+        cost=0.2,
+        level=Level.MINOR,
+    )
+)
+"""Like terms combined, nothing multiplied out (for final answers)."""
+
 CANCEL_FACTORS = registry.add(
     TransformRule(
         id="alg.cancel",

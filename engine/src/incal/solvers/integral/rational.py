@@ -22,9 +22,9 @@ from incal.algebra import poly
 from incal.core.steps import Derivation
 from incal.ir.build import add, mul, num, sub
 from incal.ir.nodes import Eq, Expr, Frac, Int, Integral, Neg, Pow, Sym
-from incal.solvers.integral.common import as_poly, poly_expr
+from incal.solvers.integral.common import as_poly, poly_expr, rational, rewrite_step, tidy
 from incal.solvers.integral.rewrite import rewritten
-from incal.solvers.integral.search import Method, Search
+from incal.solvers.integral.search import Method, Search, tidied
 
 Poly = poly.Poly
 
@@ -288,7 +288,61 @@ def _linear_over_quadratic(node: Integral, search: Search) -> Iterator[Derivatio
         yield out
 
 
+# -- powers of an irreducible quadratic ----------------------------------------------------
+_U, _K, _N = Sym("u"), Sym("k"), Sym("n")
+
+
+def _reduction_formula() -> Eq:
+    """``∫ \\frac{du}{(u^2 + k)^n} = \\frac{u}{2k(n-1)(u^2 + k)^{n-1}}
+    + \\frac{2n - 3}{2k(n-1)} ∫ \\frac{du}{(u^2 + k)^{n-1}}``."""
+    q = add(Pow(_U, Int(2)), _K)
+    m = sub(_N, Int(1))
+    lower = Integral(Frac(Int(1), Pow(q, m)), _U)
+    return Eq(
+        Integral(Frac(Int(1), Pow(q, _N)), _U),
+        add(
+            Frac(_U, mul(Int(2), _K, m, Pow(q, m))),
+            mul(Frac(sub(mul(Int(2), _N), Int(3)), mul(Int(2), _K, m)), lower),
+        ),
+    )
+
+
+def _quadratic_power(node: Integral, search: Search) -> Iterator[Derivation]:
+    """``∫ \\frac{dx}{q^n}`` for ``q = (x + h)^2 + k`` with ``k > 0`` and
+    ``n ≥ 2``: the reduction formula (from integration by parts) lowers
+    ``n`` by one; ``n = 1`` is an arctangent."""
+    x, f = node.var, node.expr
+    if not (isinstance(f, Frac) and f.num == Int(1) and isinstance(f.den, Pow)):
+        return
+    q, exp = f.den.base, rational(f.den.exp)
+    p = as_poly(q, x)
+    if exp is None or exp.denominator != 1 or exp < 2 or p is None or poly.degree(p) != 2:
+        return
+    c, b, a = p
+    if a != 1:
+        return
+    h, k = b / 2, c - b * b / 4
+    if k <= 0:
+        return
+    n = int(exp)
+    u = tidy(add(x, num(h))) if h else x
+    m = n - 1
+    lower: Expr = q if m == 1 else Pow(q, Int(m))
+    after = add(
+        Frac(u, mul(num(Fraction(2 * m) * k), lower)),
+        mul(num(Fraction(2 * n - 3) / (2 * m * k)), Integral(Frac(Int(1), lower), x)),
+    )
+    params = {"formula": _reduction_formula(), "u": u, "k": num(k), "n": Int(n)}
+    step = rewrite_step(
+        "int.reduction_quadratic", "int-reduction-quadratic", node, after, dict(params), cost=1.0
+    )
+    rest = search.everything(after)
+    if rest is not None:
+        yield tidied(Derivation(node, after, (step,), step.cost).then(rest), search.ctx)
+
+
 METHODS = [
+    Method("int.reduction_quadratic", 1.0, _quadratic_power),
     Method("int.divide", 1.0, _divide),
     Method("int.linear_over_quadratic", 1.0, _linear_over_quadratic),
     Method("int.partial_fractions", 1.5, _partial_fractions),

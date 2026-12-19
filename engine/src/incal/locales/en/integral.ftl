@@ -149,6 +149,9 @@ int-exp-combine = Exponentials with the same exponent combine into one, since a^
 int-exp-cancel = Every exponential is a power of the same one, so the fraction cancels like a fraction of polynomials: { $f } = { $g }.
     .title = Cancel the common factor
 
+int-reduction-quadratic = We use the reduction formula { $formula } with { $u } in place of u, k = { $k } and n = { $n }; it comes from integrating by parts and lowers the power by one.
+    .title = Use the reduction formula
+
 int-expand = We multiply out the integrand, so that each term can be integrated on its own: { $f } = { $g }.
     .title = Expand the integrand
 

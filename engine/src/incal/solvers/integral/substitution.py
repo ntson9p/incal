@@ -75,6 +75,9 @@ def candidates(f: Expr, x: Sym) -> list[Expr]:
                 offer(n.base)
                 if n.base == x:
                     offer(n)
+                    k = rational(n.exp)
+                    if k is not None and k.denominator == 1 and k >= 4 and k % 2 == 0:
+                        offer(Pow(x, num(k / 2)))  # x^4 = (x^2)^2
         elif isinstance(n, Root):
             offer(n)
             offer(n.radicand)

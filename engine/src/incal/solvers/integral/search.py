@@ -27,13 +27,14 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
+from fractions import Fraction
 
-from incal.algebra.simplify import SIMPLIFY_TERMS
+from incal.algebra.simplify import COLLECT_LIKE_TERMS, SIMPLIFY_TERMS
 from incal.core.rules import Context
 from incal.core.search import STEP_PENALTY, score
 from incal.core.steps import Derivation, Step
 from incal.ir.build import mul, num
-from incal.ir.nodes import Expr, Integral, Mul, Neg, Sym
+from incal.ir.nodes import Add, Expr, Frac, Integral, Mul, Neg, Sym
 from incal.ir.normal import canonical_key, rational_value
 from incal.solvers.integral.common import is_indefinite
 
@@ -282,20 +283,87 @@ def has_indefinite(e: Expr) -> bool:
 def tidied(d: Derivation, ctx: Context) -> Derivation:
     """``d`` followed by a "simplify each term" step when that changes the
     result (``3 \\cdot \\frac{x^3}{3} → x^3``)."""
-    step = SIMPLIFY_TERMS.apply(d.result, ctx)
-    if step is None:
+    spread = spread_numbers(d.result)
+    step = SIMPLIFY_TERMS.apply(spread, ctx)
+    if step is None and spread == d.result:
         return d
+    if step is None:
+        step = SIMPLIFY_TERMS.apply(d.result, ctx)
+        if step is None:
+            return d
+    elif spread != d.result:
+        step = replace(step, before=d.result)
     for _ in range(TIDY_ROUNDS):  # one step to the end: -3(-\cos x) → 3\cos x
         again = SIMPLIFY_TERMS.apply(step.after, ctx)
         if again is None:
             break
         step = replace(step, after=again.after, focus_after=again.focus_after)
     steps = d.steps
+    collected = COLLECT_LIKE_TERMS.apply(step.after, ctx)
+    if collected is not None and _count_terms(collected.after) < _count_terms(step.after):
+        tidy_step = step
+        if steps and steps[-1].rule_id == step.rule_id:
+            tidy_step = replace(steps[-1], after=step.after, focus_after=step.focus_after)
+            steps = steps[:-1]
+        cost = d.cost + tidy_step.cost + collected.cost
+        return Derivation(d.start, collected.after, (*steps, tidy_step, collected), cost)
     if steps and steps[-1].rule_id == step.rule_id:  # merge with the last tidy step
         last = steps[-1]
         step = replace(last, after=step.after, focus_after=step.focus_after)
         return Derivation(d.start, step.after, (*steps[:-1], step), d.cost)
     return Derivation(d.start, step.after, (*steps, step), d.cost + step.cost)
+
+
+def _count_terms(e: Expr) -> int:
+    return len(e.terms) if isinstance(e, Add) else 1
+
+
+def spread_numbers(e: Expr) -> Expr:
+    """A number times a sum that is itself a term of a sum, multiplied out
+    (``x + \\frac{3}{4}(\\frac{x}{2} + \\arctan x)`` →
+    ``x + \\frac{3x}{8} + \\frac{3}{4}\\arctan x``), so that the terms can be
+    simplified together."""
+    if isinstance(e, Neg) and isinstance(e.arg, Add):  # -(a - b) → -a + b
+        return Add(tuple(mul(num(-1), spread_numbers(u)) for u in e.arg.terms))
+    if not isinstance(e, Add):
+        return e
+    terms: list[Expr] = []
+    for t in e.terms:
+        parts = _number_times_sum(t)
+        if parts is None:
+            terms.append(spread_numbers(t))
+            continue
+        c, inner = parts
+        terms.extend(mul(num(c), spread_numbers(u)) for u in inner.terms)
+    return Add(tuple(terms))
+
+
+def _number_times_sum(t: Expr) -> tuple[Fraction, Add] | None:
+    """``(c, s)`` for ``t = c·s``, ``-s``, ``\\frac{s}{n}`` or ``\\frac{c·s}{n}``."""
+    if isinstance(t, Neg):
+        inner = _number_times_sum(t.arg)
+        if inner is not None:
+            return -inner[0], inner[1]
+        return (Fraction(-1), t.arg) if isinstance(t.arg, Add) else None
+    if isinstance(t, Frac):
+        n = rational_value(t.den)
+        if n is None or n == 0:
+            return None
+        if isinstance(t.num, Add):
+            return 1 / n, t.num
+        inner = _number_times_sum(t.num)
+        return None if inner is None else (inner[0] / n, inner[1])
+    if isinstance(t, Mul):
+        sums = [f for f in t.factors if isinstance(f, Add)]
+        rest = [rational_value(f) for f in t.factors if not isinstance(f, Add)]
+        if len(sums) != 1 or any(v is None for v in rest):
+            return None
+        c = Fraction(1)
+        for v in rest:
+            assert v is not None
+            c *= v
+        return c, sums[0]
+    return None
 
 
 def remembered_derivative(

@@ -22,13 +22,13 @@ shared by every factor.
 from __future__ import annotations
 
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from fractions import Fraction
 
 from incal.algebra.terms import Options, normalize, read_sum
 from incal.core.steps import Derivation, Param
 from incal.ir.build import add, mul, num, sub
-from incal.ir.nodes import Apply, Eq, Expr, Frac, Int, Integral, Neg, Sym
+from incal.ir.nodes import Apply, Eq, Expr, Frac, Int, Integral, Neg, Root, Sym
 from incal.ir.normal import canonical_key
 from incal.solvers.integral.common import (
     TIDY,
@@ -52,29 +52,47 @@ class _Monomial:
     coef: Fraction
     powers: dict[str, int]
     u: Expr
+    roots: dict[str, Fraction] = field(default_factory=dict)
+    """Fractional powers (``\\sqrt{\\sin x}``), read only when asked for."""
 
 
-def _monomial(f: Expr, x: Sym) -> _Monomial | None:
+def _monomial(f: Expr, x: Sym, fractional: bool = False) -> _Monomial | None:
     terms = read_sum(f, TIDY)
     if len(terms) != 1:
         return None
     t = terms[0]
     powers: dict[str, int] = {}
+    roots: dict[str, Fraction] = {}
     u: Expr | None = None
     for base, exp in t.factors:
         if not isinstance(base, Apply) or len(base.args) != 1:
             return None
-        if not isinstance(exp, Fraction) or exp.denominator != 1:
+        if not isinstance(exp, Fraction):
+            return None
+        if exp.denominator != 1 and not fractional:
             return None
         arg = base.args[0]
         if u is None:
             u = arg
         elif canonical_key(arg) != canonical_key(u):
             return None
-        powers[base.fn] = powers.get(base.fn, 0) + int(exp)
-    if u is None or linear_parts(u, x) is None:
+        if exp.denominator == 1:
+            powers[base.fn] = powers.get(base.fn, 0) + int(exp)
+        else:
+            roots[base.fn] = roots.get(base.fn, Fraction(0)) + exp
+    if u is None or linear_parts(u, x) is None or set(powers) & set(roots):
         return None
-    return _Monomial(t.coef, powers, u)
+    return _Monomial(t.coef, powers, u, roots)
+
+
+def _root_power(name: str, u: Expr, n: Fraction) -> Expr:
+    """``\\sin^{p/q} u`` written with a root: ``\\sqrt{\\sin u}``,
+    ``\\frac{1}{\\sqrt{\\sin u}}``, ``\\sqrt{\\sin^3 u}``."""
+    inner = _fn(name, u)
+    if abs(n.numerator) != 1:
+        inner = power(inner, Int(abs(n.numerator)))
+    r = Root(inner, Int(n.denominator))
+    return r if n > 0 else Frac(_ONE, r)
 
 
 def _fn(name: str, u: Expr) -> Expr:
@@ -93,7 +111,8 @@ def _product(m: _Monomial, factors: list[Expr]) -> Expr:
 
 
 def _rest(m: _Monomial, skip: tuple[str, ...]) -> list[Expr]:
-    return [_pow(name, m.u, n) for name, n in m.powers.items() if name not in skip and n]
+    out = [_pow(name, m.u, n) for name, n in m.powers.items() if name not in skip and n]
+    return out + [_root_power(name, m.u, n) for name, n in m.roots.items() if name not in skip]
 
 
 # -- odd powers ------------------------------------------------------------------------------
@@ -107,15 +126,16 @@ _ODD: dict[str, tuple[str, int, int]] = {
 
 
 def _odd_power(node: Integral, search: Search) -> Iterator[Derivation]:
-    m = _monomial(node.expr, node.var)
+    m = _monomial(node.expr, node.var, fractional=True)
     if m is None:
         return
-    family = {"sin", "cos"} if set(m.powers) <= {"sin", "cos"} else {"sinh", "cosh"}
-    if not set(m.powers) <= family:
+    names = set(m.powers) | set(m.roots)
+    family = {"sin", "cos"} if names <= {"sin", "cos"} else {"sinh", "cosh"}
+    if not names <= family:
         return
     for odd in sorted(family):
         n = m.powers.get(odd, 0)
-        others = [k for k in m.powers if k != odd and m.powers[k]]
+        others = [k for k in m.powers if k != odd and m.powers[k]] + list(m.roots)
         # sin^3 x, sin^3 x cos^2 x; also a negative odd power next to the
         # other function: \\frac{\\sin^2 x}{\\cos x} = \\frac{\\sin^2 x \\cos x}{1 - \\sin^2 x}
         if n % 2 == 0 or n == 1 or (n < 0 and not others):
