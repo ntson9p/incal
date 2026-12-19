@@ -153,6 +153,7 @@ details.step > summary:hover { background: var(--soft); }
 .binding + .binding::before, .cond + .cond::before { content: ";\00a0\00a0"; color: var(--faint); }
 .vline { margin: .2rem 0; color: var(--muted); font-size: .85em; }
 details.step.kind-gap { border-left-style: dashed; border-left-color: #bf8700; }
+details.step.kind-check { border-left-style: dotted; border-left-color: #0969da; }
 details.step.v-failed { border-left: 6px solid var(--bad); background: var(--bad-bg); }
 details.step.v-failed > summary .stitle { color: var(--bad-dark); }
 

@@ -60,7 +60,7 @@ from itertools import pairwise
 
 import mpmath
 
-from incal.core.steps import Derivation, Step, Verification, VStatus
+from incal.core.steps import Derivation, Step, StepKind, Verification, VStatus
 from incal.ir.build import add, mul, neg, sub
 from incal.ir.nodes import (
     Add,
@@ -413,6 +413,8 @@ def _numeric_check(  # noqa: PLR0917 - one sampling loop
             continue
         pt = " at " + ", ".join(f"{s.name}={env_q[s]}" for s in syms) if syms else ""
         if real_problem and _is_real(va) != _is_real(vb):
+            if _derivative_at_edge(a, b, env):
+                continue
             # On a real problem a side that is real where the other is not
             # describes a different function there (docs/07 §1.4:
             # ln(x^2) is not 2 ln x for x < 0). Steps that restrict the
@@ -426,6 +428,15 @@ def _numeric_check(  # noqa: PLR0917 - one sampling loop
         if agreed == SAMPLES:
             break
     return agreed, None
+
+
+def _derivative_at_edge(a: Expr, b: Expr, env: dict[Sym, mpmath.mpf]) -> bool:
+    """A side differentiated numerically, at an endpoint of its real domain
+    (``x = 1`` for ``\\frac{d}{dx}\\sqrt{1 - x^2}``): the difference
+    quotient reaches outside the domain, so the point says nothing."""
+    return any(
+        any(isinstance(n, Derivative) for _, n in e.walk()) and _on_boundary(e, env) for e in (a, b)
+    )
 
 
 def _close(va: Mpc, vb: Mpc) -> bool:
@@ -750,12 +761,21 @@ def verify_step(
     step: Step, symbolic: SymbolicCheck | None = None, conditions: tuple[Expr, ...] = ()
 ) -> Step:
     """Attach verification to a step and, recursively, to its children,
-    checking only where ``conditions`` hold."""
-    children = tuple(verify_step(c, symbolic, conditions) for c in step.children)
+    checking only where ``conditions`` hold. A check derivation (a child of
+    kind ``check``) that does not verify in full is dropped: the step it
+    checks stands on its own verification."""
+    verified = (verify_step(c, symbolic, conditions) for c in step.children)
+    children = tuple(c for c in verified if c.kind is not StepKind.CHECK or _all_verified(c))
     v = step_equivalence(step, symbolic, conditions)
     if v.status is VStatus.UNKNOWN:
         v = _by_its_steps(step, children) or v
     return replace(step, children=children, verification=v)
+
+
+def _all_verified(step: Step) -> bool:
+    """Every step of the subtree passed or agrees numerically."""
+    ok = (VStatus.PASSED, VStatus.NUMERIC)
+    return all(s.verification is not None and s.verification.status in ok for s in step.walk())
 
 
 def _by_its_steps(step: Step, children: tuple[Step, ...]) -> Verification | None:
@@ -773,6 +793,9 @@ def _by_its_steps(step: Step, children: tuple[Step, ...]) -> Verification | None
             local = None
         if local is not None and step.before.replace_at(path, local[1]) == step.after:
             ends.append(local)
+    children = tuple(c for c in children if c.kind is not StepKind.CHECK)
+    if not children:
+        return None
     chained = all(c.after == d.before for c, d in pairwise(children))
     if not chained or (children[0].before, children[-1].after) not in ends:
         return None
@@ -793,7 +816,9 @@ def verify_derivation(d: Derivation, symbolic: SymbolicCheck | None = None) -> D
 
 def derivation_conditions(steps: tuple[Step, ...]) -> tuple[Expr, ...]:
     """The conditions stated by any step, without repeats, in order."""
-    return tuple(dict.fromkeys(c for top in steps for s in top.walk() for c in s.conditions_added))
+    return tuple(
+        dict.fromkeys(c for top in steps for s in top.walk_solution() for c in s.conditions_added)
+    )
 
 
 # -- conditions ------------------------------------------------------------------------
@@ -843,10 +868,11 @@ def _admissible(conditions: tuple[Expr, ...], env_q: dict[Sym, Fraction]) -> boo
 
 
 def worst_status(steps: tuple[Step, ...]) -> VStatus:
-    """The weakest status among all steps (failed < unknown < numeric < passed)."""
+    """The weakest status among all steps of the solution (failed < unknown
+    < numeric < passed; check derivations are kept only where they verify)."""
     worst = VStatus.PASSED
     for top in steps:
-        for s in top.walk():
+        for s in top.walk_solution():
             st = s.verification.status if s.verification else VStatus.UNKNOWN
             if _ORDER.index(st) < _ORDER.index(worst):
                 worst = st

@@ -42,6 +42,16 @@ def test_branch_cut_pitfall_is_caught() -> None:
     assert equivalent(sqrt(power(x, 2)), apply("abs", x)).status != VStatus.FAILED
 
 
+def test_a_numeric_derivative_at_a_domain_endpoint_proves_nothing() -> None:
+    """x = ±1 is drawn: there d/dx(arcsin x/2 + x√(1−x²)/2) has no two-sided
+    real neighbourhood, while √(1 − x²) = 0 is real. The point is skipped;
+    sides without derivatives still fail where only one is real."""
+    one_minus = add(Int(1), Neg(power(x, 2)))
+    f = add(frac(apply("arcsin", x), Int(2)), frac(mul(x, sqrt(one_minus)), Int(2)))
+    assert equivalent(deriv(f, x), sqrt(one_minus)).status == VStatus.NUMERIC
+    assert equivalent(ln(power(x, 2)), mul(Int(2), ln(x))).status == VStatus.FAILED
+
+
 def test_symbolic_check_upgrades_numeric() -> None:
     v = equivalent(deriv(sin(x), x), cos(x), symbolic=lambda _a, _b: True)
     assert v.status == VStatus.PASSED

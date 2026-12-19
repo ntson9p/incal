@@ -10,6 +10,15 @@ core-combine = We put the results of the parts back together.
 core-gap = { $engine } computes this part; step-by-step rules for it are not available yet.
     .title = Computed without steps
 
+core-check = We check the answer: its derivative must be the integrand, { $integrand }.
+    .title = Check by differentiating
+
+core-check-reorder = This is the integrand, with its terms in another order.
+    .title = This is the integrand
+
+core-check-integrand = This simplifies to the integrand.
+    .title = This is the integrand
+
 simplify = We tidy up the result.
     .title = Simplify
 

@@ -183,7 +183,7 @@ in slope-intercept form `y = mx + c` with `c` evaluated separately.
 Step {
   id               stable within the solution
   rule_id          "int.parts"
-  kind             rewrite | goal | subproblem | group | gap | info   (case_split: Phase 1)
+  kind             rewrite | goal | subproblem | group | gap | info | check   (case_split: Phase 1)
   level            major | minor | trivial      (default display depth)
   title            {key, params}                (localized)
   explanation      {key, params}                (short; long variant on demand)
@@ -217,6 +217,13 @@ Display rules:
 - A `gap` step means "this transformation was done by an algorithm without
   step-by-step support" and names it, e.g. *"Integrated using the Risch
   algorithm"* — honest, never hidden.
+- A `check` step is a side derivation under the step it checks (level L1,
+  [13 §3.7](13-wolfram-alpha-parity.md#37-from-an-answer-to-steps)): under
+  a gap that an engine closed with an antiderivative, "Check by
+  differentiating" works out `d/dx` of the answer with the derivative rules
+  and arrives at the integrand. A check changes nothing. The conditions its
+  steps state are not the solution's, and its status does not weaken the
+  solution's. A check that does not verify in full is dropped, not shown.
 
 ## 6. Explanations and localization
 

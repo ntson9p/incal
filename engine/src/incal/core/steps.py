@@ -26,6 +26,7 @@ class StepKind(StrEnum):
     GROUP = "group"  # a labelled group of steps (strategy ``label``)
     GAP = "gap"  # done by an algorithm without human steps (named, never hidden)
     INFO = "info"  # a statement that changes nothing (e.g. "rewrite in terms of …")
+    CHECK = "check"  # a side derivation that checks its parent's result (docs/13 §3.7)
 
 
 class Level(StrEnum):
@@ -110,6 +111,16 @@ class Step:
         out = [self]
         for c in self.children:
             out.extend(c.walk())
+        return out
+
+    def walk_solution(self) -> list[Step]:
+        """Like :meth:`walk`, without check derivations: their steps are
+        side computations, so the conditions they state and their
+        verification are not the solution's."""
+        out = [self]
+        for c in self.children:
+            if c.kind is not StepKind.CHECK:
+                out.extend(c.walk_solution())
         return out
 
 

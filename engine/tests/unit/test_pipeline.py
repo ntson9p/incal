@@ -10,6 +10,7 @@ from incal import engine_version
 from incal.algebra.simplify import simplify
 from incal.core.steps import Derivation
 from incal.core.strategy import attempt, first, first_rule, repeat, seq, somewhere
+from incal.ir.nodes import Integral
 from incal.pipeline import problem_hash, solve
 from incal.present.schema import SCHEMA_ID, StepDoc
 from incal.solvers.derivative import rules, solver
@@ -181,6 +182,12 @@ def test_an_integral_gap_is_closed_by_the_portfolio() -> None:
     engine = next(e for e in ENGINES if gap["explanation"].startswith(e))
     assert f"gap closed by {engine}" in doc["verification"]["method"]
     assert doc["answer"] is not None
+    # the engine's answer is checked by differentiating it (L1, docs/13 §3.7)
+    (check,) = gap["children"]
+    assert check["kind"] == "check" and check["rule_id"] == "core.check"
+    assert check["children"][0]["rule_id"].startswith("diff.")
+    assert check["children"][-1]["after"] == "xe^{x}"
+    assert all(s["verification"]["status"] in ("passed", "numeric") for s in _all_steps([check]))
 
 
 @pytest.mark.usefixtures("no_integral_rules")
@@ -204,10 +211,42 @@ def test_an_answer_for_some_parameters_states_its_conditions(
     assert doc["steps"][0]["rule_id"] == "core.gap"
     assert doc["steps"][0]["verification"]["status"] in ("passed", "numeric")
     assert [c["text"] for c in doc["conditions"]] == ["a*b > 0"]
+    (check,) = doc["steps"][0]["children"]  # verified where ab > 0, adds no condition
+    assert check["kind"] == "check"
+    assert all(s["verification"]["status"] in ("passed", "numeric") for s in _all_steps([check]))
     # without the condition the same answer is not real everywhere: not shown
     unconditional = answers.OracleAnswer(atan, "FriCAS")
     monkeypatch.setattr(answers, "antiderivative", lambda e, v, *, complete=False: unconditional)
     assert solve(r"\int \frac{1}{a+bx^2}\,dx")["status"] == "unsolved"
+
+
+def test_an_answer_shown_alone_comes_with_its_check(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Steps that fail are not shown; the engine's antiderivative is, as a
+    gap step with its check derivation under it."""
+    from incal import pipeline  # noqa: PLC0415
+    from incal.core.steps import Level, Msg, Step, StepKind  # noqa: PLC0415
+    from incal.oracle import answers  # noqa: PLC0415
+    from incal.parse import parse_latex  # noqa: PLC0415
+
+    def wrong(goal: object, _ctx: object) -> Derivation:
+        assert isinstance(goal, Integral)
+        bad = parse_latex("x^2 e^x").expr  # not an antiderivative of x e^x
+        title = Msg.of("simplify.title")
+        step = Step("test.wrong", StepKind.REWRITE, Level.MAJOR, title, goal, bad)
+        return Derivation(goal, bad, (step,))
+
+    fricas = parse_latex("(x-1)e^x").expr  # FriCAS's answer (recorded)
+    monkeypatch.setattr(pipeline, "integrate_partial", wrong)
+    found = answers.OracleAnswer(fricas, "FriCAS")
+    monkeypatch.setattr(answers, "antiderivative", lambda e, v, *, complete=False: found)
+    doc = solve(r"\int x e^{x}\,dx")
+    assert doc["status"] == "answer_only"
+    gap, constant = doc["steps"]
+    assert gap["rule_id"] == "core.gap" and constant["rule_id"] == "int.constant_of_integration"
+    (check,) = gap["children"]
+    assert check["kind"] == "check" and check["children"][-1]["after"] == "xe^{x}"
+    steps = _all_steps(doc["steps"])
+    assert all(s["verification"]["status"] in ("passed", "numeric") for s in steps)
 
 
 def test_portfolio_answer_names_its_engine() -> None:

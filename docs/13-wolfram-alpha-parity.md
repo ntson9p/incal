@@ -220,6 +220,28 @@ would give step-by-step integration with coverage close to Mathematica's
 *answers*. That is the clearest single place where we can beat
 Wolfram|Alpha. The Phase 2 spike decides how we do it.
 
+**L1 as built (Phase 2, indefinite integrals).** Every antiderivative an
+engine supplies is shown as a `gap` step that names the engine. Under that
+step there is a `check` derivation, "Check by differentiating"
+(`incal.solvers.check`):
+
+1. the derivative rules work out `d/dx` of the answer, step by step;
+2. the simplifier's stages bring the result to the integrand;
+3. where they cannot, a last step says "This simplifies to the integrand".
+
+The last step is verified like every other step, but its algebra is not
+shown. Combining partial fractions over a common denominator, and
+rewriting trigonometric terms, are still missing from the simplifier. In
+the probes so far, ∫x eˣ, ∫√(1−x²) and ∫x²/√(x²+4) end with the
+derivative steps alone. ∫1/(a+bx²) needs one reordering step, and ∫sec³x
+and ∫1/(x⁶+1) need the step that is not shown.
+
+The same applies to an answer shown on its own (`answer_only`). The check
+is skipped for answers larger than 400 nodes, and when the derivative
+rules cannot finish. It is checked where the answer's conditions hold
+(ADR-0015). A check that does not verify in full is dropped, so a check
+never decides an answer.
+
 ### 3.8 Portfolio v1 as built (Phase 2)
 
 The first portfolio (`engine/src/incal/oracle/engines/`) has FriCAS, Giac,

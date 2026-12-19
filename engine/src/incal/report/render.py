@@ -41,7 +41,7 @@ _STEP_MARK_LABELS: Final[Mapping[str, str]] = {
     "del": "removed",
 }
 _KNOWN_KINDS: Final[frozenset[str]] = frozenset(
-    {"rewrite", "goal", "subproblem", "group", "gap", "info"}
+    {"rewrite", "goal", "subproblem", "group", "gap", "info", "check"}
 )
 _KNOWN_LEVELS: Final[frozenset[str]] = frozenset({"major", "minor", "trivial"})
 

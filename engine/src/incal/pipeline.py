@@ -13,7 +13,10 @@ Integrals ask the oracle portfolio (:mod:`incal.oracle.answers`: FriCAS,
 Giac, Maxima and SymPy, each answer verified and ranked); every other task
 asks SymPy. A solution names the engine whose answer it uses.
 * ``answer_only``: no usable steps (none apply, a step fails, or the steps
-  disagree with the oracle); the oracle's answer, verified, is shown alone.
+  disagree with the oracle); the oracle's answer, verified, is shown alone:
+  an antiderivative as one gap step with its check derivation under it
+  (differentiate the answer, arrive at the integrand: level L1, docs/13
+  §3.7).
 * ``unsolved`` / ``invalid_input``: no verified answer, or the input does
   not parse.
 """
@@ -56,6 +59,7 @@ from incal.present.schema import (
 )
 from incal.present.text import to_text
 from incal.router import Problem, RouteError, route
+from incal.solvers.check import antiderivative_check
 from incal.solvers.derivative import has_derivative, solve_derivative_partial
 from incal.solvers.derivative.variants import solve_implicit, solve_line, solve_point
 from incal.solvers.integral import integrate_partial, realify
@@ -172,8 +176,14 @@ def _solve_problem(
     clock.lap("oracle")
 
     derivation = verify_derivation(derivation, symbolic)
+    checker = _checker(problem, ctx)
     outcome = _decide(
-        _goal_value(problem), derivation, oracle_answer, symbolic, _comparator(problem, symbolic)
+        _goal_value(problem),
+        derivation,
+        oracle_answer,
+        symbolic,
+        _comparator(problem, symbolic),
+        checker=checker,
     )
     if native and use_oracle and outcome.verification["status"] == VStatus.UNKNOWN.value:
         # Quadrature could not check the answer (an oscillating or slowly
@@ -186,6 +196,7 @@ def _solve_problem(
                 oracle_answer,
                 symbolic,
                 _comparator(problem, symbolic),
+                checker=checker,
             )
     if problem.kind == "integral":
         outcome = _with_constant(problem, outcome, symbolic)
@@ -339,7 +350,9 @@ def _with_constant(problem: Problem, outcome: _Outcome, symbolic: SymbolicCheck 
             focus_before=((),),
             focus_after=((),),
         )
-        steps = (*steps, verify_step(last, symbolic))
+        # The whole result holds where the solution's conditions do.
+        where = (*derivation_conditions(steps), *outcome.conditions)
+        steps = (*steps, verify_step(last, symbolic, where))
     return replace(outcome, steps=steps, answer=answer, alt=alt)
 
 
@@ -375,6 +388,8 @@ def _decide(
     found: _Found | None,
     symbolic: SymbolicCheck | None,
     compare: Compare | None = None,
+    *,
+    checker: Checker | None = None,
 ) -> _Outcome:
     if compare is None:
 
@@ -452,7 +467,7 @@ def _decide(
         if check.status != VStatus.FAILED:
             return _Outcome(
                 "answer_only",
-                (),
+                _checked(goal, oracle_answer, found, symbolic, checker),
                 oracle_answer,
                 None,
                 _vdoc(check.status, f"{found.engine} answer; {check.method}"),
@@ -461,26 +476,60 @@ def _decide(
     return _Outcome("unsolved", (), None, None, _vdoc(VStatus.UNKNOWN, "no verified answer"))
 
 
+Checker = Callable[[Expr], Step | None]
+"""The check derivation of an answer to the problem, if there is one."""
+
+
+def _checker(problem: Problem, ctx: Context) -> Checker | None:
+    """Antiderivatives are checked by differentiating them (L1, docs/13 §3.7)."""
+    goal = problem.goal
+    if problem.kind != "integral" or not isinstance(goal, Integral) or goal.lower is not None:
+        return None
+    integral = goal
+    return lambda answer: antiderivative_check(answer, integral.expr, integral.var, ctx)
+
+
+def _checked(
+    goal: Expr,
+    answer: Expr,
+    found: _Found,
+    symbolic: SymbolicCheck | None,
+    checker: Checker | None,
+) -> tuple[Step, ...]:
+    """An engine's answer shown alone, as one gap step with its check
+    derivation under it; no steps when there is no check that verifies."""
+    check = None if checker is None else checker(answer)
+    if check is None:
+        return ()
+    gap = verify_step(
+        _gap_step(goal, answer, found.engine, found.conditions, check), symbolic, found.conditions
+    )
+    ok = gap.verification is not None and gap.verification.status != VStatus.FAILED
+    return (gap,) if ok and gap.children else ()
+
+
 GAP_COST = 10.0
 """A gap costs more than any rule, so the search prefers real steps."""
 
 
 def _gap_closer(complete: bool) -> Callable[[Expr, Context], Derivation | None]:
-    def close(expr: Expr, _ctx: Context) -> Derivation | None:
-        return _oracle_gap(expr, complete)
+    def close(expr: Expr, ctx: Context) -> Derivation | None:
+        return _oracle_gap(expr, complete, ctx)
 
     return close
 
 
-def _oracle_gap(expr: Expr, complete: bool) -> Derivation | None:
-    """Close what the rules leave with the oracle, as one named gap step."""
+def _oracle_gap(expr: Expr, complete: bool, ctx: Context) -> Derivation | None:
+    """Close what the rules leave with the oracle, as one named gap step
+    (an antiderivative with its check derivation under it)."""
     from incal import oracle  # noqa: PLC0415 - SymPy loads lazily
 
     if isinstance(expr, Integral) and expr.lower is None:
         found = _oracle_antiderivative(expr, complete)
         if found is None:
             return None
-        step = _gap_step(expr, found.value, found.engine, found.conditions)
+        check = antiderivative_check(found.value, expr.expr, expr.var, ctx)
+        step = _gap_step(expr, found.value, found.engine, found.conditions, check)
         return Derivation(expr, found.value, (step,), GAP_COST)
     try:
         answer = oracle.evaluate_task(expr)
@@ -492,7 +541,15 @@ def _oracle_gap(expr: Expr, complete: bool) -> Derivation | None:
     return Derivation(expr, answer, (_gap_step(expr, answer, ORACLE_NAME),), GAP_COST)
 
 
-def _gap_step(before: Expr, after: Expr, engine: str, conditions: tuple[Expr, ...] = ()) -> Step:
+def _gap_step(
+    before: Expr,
+    after: Expr,
+    engine: str,
+    conditions: tuple[Expr, ...] = (),
+    check: Step | None = None,
+) -> Step:
+    """A part done by ``engine`` without steps; ``check`` (a check
+    derivation of the result, docs/13 §3.7) is shown under it."""
     return Step(
         rule_id="core.gap",
         kind=StepKind.GAP,
@@ -502,6 +559,7 @@ def _gap_step(before: Expr, after: Expr, engine: str, conditions: tuple[Expr, ..
         before=before,
         after=after,
         conditions_added=conditions,
+        children=() if check is None else (check,),
     )
 
 

@@ -16,7 +16,7 @@ SolutionStatus = Literal[
     "full_steps", "partial_steps", "answer_only", "unsolved", "invalid_input", "timeout"
 ]
 VerificationStatus = Literal["passed", "numeric", "unknown", "failed"]
-StepKindName = Literal["rewrite", "goal", "subproblem", "group", "gap", "info"]
+StepKindName = Literal["rewrite", "goal", "subproblem", "group", "gap", "info", "check"]
 LevelName = Literal["major", "minor", "trivial"]
 
 

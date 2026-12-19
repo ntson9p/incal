@@ -79,11 +79,12 @@ def steps_doc(steps: Iterable[Step], bundle: Bundle, prefix: str = "s") -> list[
 
 
 def collect_conditions(steps: Iterable[Step]) -> list[MathDoc]:
-    """Every condition added by any step, once, in order of appearance."""
+    """Every condition added by any step of the solution (not by a check
+    derivation), once, in order of appearance."""
     seen: set[str] = set()
     out: list[MathDoc] = []
     for top in steps:
-        for s in top.walk():
+        for s in top.walk_solution():
             for c in s.conditions_added:
                 key = canonical_key(c)
                 if key not in seen:
