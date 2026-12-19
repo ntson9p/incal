@@ -11,7 +11,9 @@ Layers, cheapest first:
 Points are **exact rationals** chosen by a generator seeded from the two
 expressions, so results are deterministic and independent of check order.
 Points where either side is undefined or non-real (for real symbols) are
-skipped and re-drawn.
+skipped and re-drawn. So are points where a denominator is exactly zero:
+50-digit rounding would turn ``1/(9k^2 - b^2)`` at ``b = 4, k = 4/3`` into a
+huge, meaningless number instead of "undefined".
 
 **Equations** are equal when their sides are equal one by one, when
 ``lhs − rhs`` is the same expression (moving terms across), or, for a step
@@ -69,6 +71,7 @@ from incal.ir.nodes import (
     Bounds,
     Const,
     ConstKind,
+    Dec,
     Derivative,
     Domain,
     Eq,
@@ -84,6 +87,7 @@ from incal.ir.nodes import (
     Mul,
     Neg,
     Pow,
+    Rat,
     Root,
     Sym,
 )
@@ -396,9 +400,10 @@ def _numeric_check(  # noqa: PLR0917 - one sampling loop
     # a quadrature value is certified to its tolerance already; repeating it
     # with more digits costs seconds and cannot turn a difference around
     recheck = not (_has_definite_integral(a) or _has_definite_integral(b))
+    poles = _denominators(a, b)
     for _ in range(MAX_DRAWS):
         env_q = {s: _draw(rng, s) for s in syms}
-        if not _admissible(conditions, env_q):
+        if not _admissible(conditions, env_q) or _at_pole(poles, env_q):
             continue
         env = {s: mpmath.mpf(v.numerator) / v.denominator for s, v in env_q.items()}
         if syms or constant is None:
@@ -428,6 +433,39 @@ def _numeric_check(  # noqa: PLR0917 - one sampling loop
         if agreed == SAMPLES:
             break
     return agreed, None
+
+
+def _denominators(*exprs: Expr) -> tuple[Expr, ...]:
+    """The denominators in ``exprs`` (of fractions and negative powers)
+    that are rational functions of the symbols, so exactly zero at some
+    rational points; each once, in a fixed order."""
+    found: dict[str, Expr] = {}
+    for e in exprs:
+        for _, n in e.walk():
+            if isinstance(n, Frac):
+                den = n.den
+            elif isinstance(n, Pow) and (q := rational_value(n.exp)) is not None and q < 0:
+                den = n.base
+            else:
+                continue
+            if rational_value(den) is None and _rational_function(den):
+                found.setdefault(canonical_key(den), den)
+    return tuple(found[k] for k in sorted(found))
+
+
+_RATIONAL_NODES = (Add, Mul, Neg, Frac, Pow, Int, Rat, Dec, Sym)
+
+
+def _rational_function(e: Expr) -> bool:
+    nodes = [n for _, n in e.walk()]
+    return all(isinstance(n, _RATIONAL_NODES) for n in nodes) and all(
+        rational_value(n.exp) is not None for n in nodes if isinstance(n, Pow)
+    )
+
+
+def _at_pole(denominators: tuple[Expr, ...], env_q: Mapping[Sym, Fraction]) -> bool:
+    """True when one of ``denominators`` is exactly zero at the point."""
+    return any(exact_value(d, env_q) == 0 for d in denominators)
 
 
 def _derivative_at_edge(a: Expr, b: Expr, env: dict[Sym, mpmath.mpf]) -> bool:
@@ -571,9 +609,10 @@ def _derivative_check(  # noqa: PLR0917 - one sampling loop
     agreed = 0
     real_problem = any(s.domain is not Domain.COMPLEX for s in syms)
     edges = may_have_edges(da)
+    poles = _denominators(da, db, *sides)
     for _ in range(MAX_DRAWS):
         env_q = {s: _draw(rng, s) for s in syms}
-        if not _admissible(conditions, env_q):
+        if not _admissible(conditions, env_q) or _at_pole(poles, env_q):
             continue
         env = {s: mpmath.mpf(v.numerator) / v.denominator for s, v in env_q.items()}
         va = mp_value(da, env)

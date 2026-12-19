@@ -8,10 +8,12 @@ perturbations.
 
 from __future__ import annotations
 
+import random
 import signal
 import sys
 import threading
 import time
+from fractions import Fraction
 
 import mpmath
 import pytest
@@ -23,6 +25,7 @@ from incal.ir.nodes import Apply, At, Const, ConstKind, Expr, Int, Integral, Mul
 from incal.parse import parse_latex
 from incal.verify import (
     antiderivative,
+    check,
     equivalent,
     equivalent_up_to_constant,
     step_equivalence,
@@ -93,6 +96,34 @@ def test_only_points_where_the_integrand_is_real_count() -> None:
     # arcsin x is real only on [-1, 1], where 1/√(1−x²) is real
     v = antiderivative(p(r"\frac{1}{\sqrt{1-x^2}}"), apply("arcsin", x), x)
     assert v.status in (VStatus.PASSED, VStatus.NUMERIC)
+
+
+def test_a_point_where_a_denominator_is_zero_proves_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Rubi's optimal answer (rubi-6.7.1-0885, d renamed k), valid where
+    # b^2 != k^2 and b^2 != 9k^2. At b = 4, k = 4/3 its denominators are 0;
+    # 50-digit rounding made that point a false "derivatives differ".
+    integrand = p(r"e^{a+bx}\cosh^{3}(c+kx)")
+    answer = p(
+        r"-\frac{6bk^{2}e^{a+bx}\cosh(c+kx)}{b^{4}-10b^{2}k^{2}+9k^{4}}"
+        r"+\frac{be^{a+bx}\cosh^{3}(c+kx)}{b^{2}-9k^{2}}"
+        r"+\frac{6k^{3}e^{a+bx}\sinh(c+kx)}{b^{4}-10b^{2}k^{2}+9k^{4}}"
+        r"-\frac{3ke^{a+bx}\cosh^{2}(c+kx)\sinh(c+kx)}{b^{2}-9k^{2}}"
+    )
+    pole = {"a": Fraction(-10, 9), "b": Fraction(4), "c": Fraction(3), "k": Fraction(4, 3)}
+    draw = check._draw
+    drawn: list[str] = []
+
+    def at_the_pole_first(rng: random.Random, s: Sym) -> Fraction:
+        drawn.append(s.name)
+        if len(drawn) <= len(pole) + 1:
+            return pole.get(s.name, Fraction(2))
+        return draw(rng, s)
+
+    monkeypatch.setattr(check, "_draw", at_the_pole_first)
+    result = antiderivative(integrand, answer, x)
+    assert result.status is VStatus.NUMERIC, result.method
 
 
 def test_derivative_view() -> None:
