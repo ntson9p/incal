@@ -21,7 +21,6 @@ from collections.abc import Iterator
 from dataclasses import dataclass, replace
 
 from incal.algebra.simplify import simplified, simplify, tidy
-from incal.algebra.terms import Options, normalize
 from incal.algebra.values import evaluate
 from incal.core.rules import Context, GoalRule, Plan, RewriteRule, RuleRegistry
 from incal.core.search import best
@@ -58,8 +57,6 @@ _e = Wild("e")
 _a = Wild("a")
 
 DEPENDENT = Meta(hints=("dependent",))
-EXPANDED = Options(expand=True, combine=True)
-"""Slope-intercept form: ``y = 4x - 4``, not ``y = 4(x - 1)``."""
 
 
 def dependent(name: str, x: Sym) -> Apply:
@@ -203,14 +200,25 @@ def solve_line(line: Line, ctx: Context) -> Derivation | None:
     )
     solved = Eq(y, rise if rational_value(b) == 0 else add(rise, b))
     steps.append(_step("line.solve_for_y", "line-solve-for-y", point_slope, solved, {"y": y}))
-    answer = Eq(y, normalize(solved.rhs, EXPANDED))
+    answer = Eq(y, _slope_intercept(m, a, b, x, ctx))
     if answer != solved:
+        form = Eq(y, add(mul(Sym("m"), x), Sym("c")))
         steps.append(
-            _step(
-                "alg.expand", "alg-expand", solved, answer, {"formula": Eq(solved.rhs, answer.rhs)}
-            )
+            _step("line.slope_intercept", "line-slope-intercept", solved, answer, {"form": form})
         )
     return Derivation(line.goal(), answer, tuple(steps))
+
+
+def _slope_intercept(m: Expr, a: Expr, b: Expr, x: Sym, ctx: Context) -> Expr:
+    """``mx + c`` with ``c = b - ma`` worked out: the x term first, as in
+    ``y = -\\frac{x}{3} + \\frac{4}{3}``."""
+    c = _evaluate(sub(b, mul(m, a)), ctx).result
+    if rational_value(m) == 0:
+        return c
+    mx = tidy(mul(m, x))
+    if _is_zero(c):
+        return mx
+    return add(mx, *(c.terms if isinstance(c, Add) else (c,)))
 
 
 def _evaluate(e: Expr, ctx: Context) -> Derivation:
@@ -467,6 +475,7 @@ MESSAGES = (
     "line-vertical-normal",
     "line-point-slope",
     "line-solve-for-y",
+    "line-slope-intercept",
     "implicit-both-sides",
     "implicit-collect",
     "implicit-factor",

@@ -4,6 +4,8 @@ import pytest
 
 from incal.ir.build import E, add, apply, frac, mul, power, sin, sqrt, sym
 from incal.ir.nodes import (
+    Apply,
+    Dec,
     Derivative,
     Eq,
     Expr,
@@ -15,6 +17,7 @@ from incal.ir.nodes import (
     Ne,
     Neg,
     Pow,
+    Rat,
     Root,
 )
 from incal.parse import parse_latex
@@ -100,3 +103,95 @@ def test_function_power_minus_one_is_not_inverse_notation() -> None:
     e = Pow(sin(x), Neg(Int(1)), Meta(hints=("fn_power",)))
     assert to_latex(e) == "(\\sin x)^{-1}"
     assert parse_latex(to_latex(e)).expr == e
+
+
+FN_POWER = Meta(hints=("fn_power",))
+
+
+def _fn_power(fn: str, arg: Expr, n: int) -> Expr:
+    return Pow(apply(fn, arg), Int(n), FN_POWER)
+
+
+def _round_trips(e: Expr) -> None:
+    assert parse_latex(to_latex(e)).expr == e, to_latex(e)
+
+
+def test_fraction_base_gets_brackets() -> None:
+    # On a bare \frac the exponent would sit on the denominator.
+    base = frac(add(x, Int(1)), add(Int(1), Neg(x)))
+    e = Pow(base, Neg(frac(Int(1), Int(2))))
+    assert to_latex(e) == "\\left(\\frac{x + 1}{1 - x}\\right)^{-\\frac{1}{2}}"
+    assert to_latex(Pow(Rat(1, 2), x)) == "\\left(\\frac{1}{2}\\right)^{x}"
+    assert to_latex(Pow(Rat(-1, 2), x)) == "\\left(-\\frac{1}{2}\\right)^{x}"
+    assert to_text(Pow(Rat(1, 2), x)) == "(1/2)^x"
+    assert to_text(Pow(x, Rat(1, 2))) == "x^(1/2)"
+    assert to_text(Frac(x, Rat(1, 2))) == "x/(1/2)"
+    for e in (Pow(base, Int(2)), Pow(frac(x, Int(2)), x)):
+        _round_trips(e)
+
+
+def test_function_power_argument_brackets_like_the_function() -> None:
+    # One rule for f(u) and f^n(u): no brackets for a symbol or a number.
+    assert to_latex(_fn_power("cos", power(x, 2), 2)) == "\\cos^{2}(x^{2})"
+    assert to_latex(apply("cos", power(x, 2))) == "\\cos(x^{2})"
+    assert to_latex(_fn_power("sech", frac(x, Int(2)), 2)) == (
+        "\\operatorname{sech}^{2}\\left(\\frac{x}{2}\\right)"
+    )
+    assert to_latex(_fn_power("sec", mul(Int(5), x), 2)) == "\\sec^{2}(5x)"
+    assert to_latex(_fn_power("sin", x, 2)) == "\\sin^{2} x"
+    inner = power(add(x, Int(1)), 3)  # \sin^{2}(x+1)^{3} would read as (\sin^{2}(x+1))^{3}
+    assert to_latex(_fn_power("sin", inner, 2)) == "\\sin^{2}((x + 1)^{3})"
+    for e in (
+        _fn_power("cos", power(x, 2), 2),
+        _fn_power("sech", frac(x, Int(2)), 2),
+        _fn_power("sin", inner, 2),
+        mul(_fn_power("cos", power(x, 2), 2), sym("y")),
+    ):
+        _round_trips(e)
+
+
+def test_products_of_functions_print_as_in_textbooks() -> None:
+    # A function name ends a bare argument (docs/04 §2): \sin x\cos x is
+    # \sin(x)\cos(x); any other factor would be absorbed (\sin x y = \sin(xy)).
+    cos_x, ln_x = apply("cos", x), apply("ln", x)
+    cases = [
+        (mul(sin(x), cos_x), "\\sin x\\cos x"),
+        (mul(apply("sec", x), apply("tan", x)), "\\sec x\\tan x"),
+        (mul(Int(3), _fn_power("tan", x, 2), _fn_power("sec", x, 2)), "3\\tan^{2} x\\sec^{2} x"),
+        (mul(x, cos_x, ln_x), "x\\cos x\\ln x"),
+        (mul(apply("ln", Int(5)), cos_x), "\\ln 5\\cos x"),
+        (mul(sin(x), apply("sech", x)), "\\sin x\\operatorname{sech} x"),
+        (mul(sin(x), apply("log", Int(2), x)), "\\sin x\\log_{2}(x)"),
+        (mul(_fn_power("cos", add(mul(Int(2), x), Int(1)), 3), sin(x)), "\\cos^{3}(2x + 1)\\sin x"),
+        # brackets where the next factor would be absorbed
+        (mul(sin(x), sym("y")), "\\sin(x)y"),
+        (mul(sin(x), apply("abs", x)), "\\sin(x)\\left|x\\right|"),
+        (mul(sin(x), Pow(E, x)), "\\sin(x)e^{x}"),
+        (mul(sin(x), apply("exp", x)), "\\sin(x)e^{x}"),
+        (mul(_fn_power("sin", x, 2), sym("y")), "\\sin^{2}(x)y"),
+        (mul(sin(x), sqrt(x)), "\\sin(x)\\sqrt{x}"),
+    ]
+    for e, latex in cases:
+        assert to_latex(e) == latex
+        if not any(isinstance(n, Apply) and n.fn == "exp" for _, n in e.walk()):
+            _round_trips(e)
+
+
+def test_absolute_value_powers_use_bars() -> None:
+    e = Pow(apply("abs", x), Int(2), FN_POWER)
+    assert to_latex(e) == "\\left|x\\right|^{2}"
+    s = add(apply("sec", x), apply("tan", x))
+    bars = "\\left|\\sec x + \\tan x\\right|^{2}"
+    assert to_latex(Pow(apply("abs", s), Int(2), FN_POWER)) == bars
+    _round_trips(e)
+
+
+def test_number_arguments_are_consistent() -> None:
+    assert to_latex(apply("ln", Int(5))) == "\\ln 5"
+    assert to_latex(apply("ln", Dec("1.5"))) == "\\ln 1.5"
+    assert to_latex(apply("ln", Rat(1, 2))) == "\\ln\\left(\\frac{1}{2}\\right)"
+    assert to_latex(apply("sin", Neg(Int(1)))) == "\\sin(-1)"
+    growth = mul(Pow(Dec("1.5"), x), apply("ln", Dec("1.5")))
+    assert to_latex(growth) == "1.5^{x}\\ln 1.5"
+    for e in (apply("ln", Dec("1.5")), mul(apply("ln", Dec("1.5")), x), growth):
+        _round_trips(e)

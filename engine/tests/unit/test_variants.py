@@ -181,6 +181,8 @@ def _answer_rhs(doc_latex: str) -> Expr:
         (r"\left.\frac{d}{dx}x^3\right|_{x=2}", "auto", "12"),
         (r"x^2,\ x=-2", "tangent_line", "y = -4x - 4"),
         (r"x^2-6x,\ x=3", "normal_line", "x = 3"),
+        (r"\cos x,\ x=\frac{\pi}{2}", "tangent_line", r"y = -x + \frac{\pi}{2}"),
+        (r"\frac{d}{dx}\ln\left|\cos x\right|", "auto", r"-\tan x"),
     ],
 )
 def test_pipeline_variants(latex: str, task: str, shown: str) -> None:

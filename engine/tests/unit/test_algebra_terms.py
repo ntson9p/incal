@@ -12,7 +12,8 @@ from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
 from incal import oracle
-from incal.algebra.simplify import registry, simplified, simplify, tidy
+from incal.algebra import poly
+from incal.algebra.simplify import CANCEL, IDENTITIES, registry, simplified, simplify, tidy
 from incal.algebra.terms import Options, normalize
 from incal.core.rules import Context
 from incal.core.steps import VStatus
@@ -28,6 +29,7 @@ from incal.ir.nodes import (
     Pow,
     Root,
 )
+from incal.parse import parse_latex
 from incal.present.latex import to_latex
 from incal.verify import equivalent, verify_derivation, worst_status
 
@@ -70,6 +72,80 @@ def test_display_form(expr: Expr, opts: Options, expected: str) -> None:
     assert normalize(out, opts) == out
 
 
+# Later stages (docs/05 §4.1): roots, |u|, e^{ln w}, cancelling, identities.
+# Inputs are LaTeX; expected strings are display choices, and every case is
+# checked for equivalence (numerically, then by SymPy where it can) and
+# idempotency.
+LATER: list[tuple[str, Options, str]] = [
+    # odd roots are multiplicative over the reals; even roots are principal
+    (r"\sqrt[3]{x}\sqrt[3]{x^2}", TERMS, "x"),
+    (r"\frac{x}{\sqrt[3]{x^8}}", TERMS, r"\frac{1}{x\sqrt[3]{x^{2}}}"),
+    (r"\sqrt[5]{x^8}", TERMS, r"x\sqrt[5]{x^{3}}"),
+    (r"\sqrt[3]{8x^2}", TERMS, r"2\sqrt[3]{x^{2}}"),
+    (r"\sqrt[3]{2x}", TERMS, r"\sqrt[3]{2x}"),
+    (r"\sqrt{2x}", TERMS, r"\sqrt{2x}"),
+    (r"\sqrt{-x}\sqrt{-x}", TERMS, "-x"),
+    (r"\frac{1}{3\sqrt{\frac{9-x^2}{9}}}", FACTOR, r"\frac{1}{\sqrt{9 - x^{2}}}"),
+    (r"\frac{1}{(x^2+1)^{3/2}\sqrt{\frac{1}{x^2+1}}}", TERMS, r"\frac{1}{x^{2} + 1}"),
+    # |u|^2 = u^2 only for real u; e^{R ln w} = w^R
+    (r"\frac{x}{|x|^2}", TERMS, r"\frac{1}{x}"),
+    (r"|\sqrt{x}|^2", TERMS, r"\left|\sqrt{x}\right|^{2}"),
+    (r"|x|+\frac{x^2}{|x|}", COMBINE, r"2\left|x\right|"),
+    (r"\frac{e^{\ln x}}{x}", TERMS, "1"),
+    (r"e^{x\ln 2}", TERMS, "2^{x}"),
+    # expanding powers of sums when the result is smaller
+    (r"(x-1)^2+(x+1)^2", EXPAND, r"x^{2} - 2x + 1 + x^{2} + 2x + 1"),
+    (r"(x+1)^2-1", COMBINE, r"x^{2} + 2x"),
+    (r"1+(x^2+1)^3", COMBINE, r"1 + (x^{2} + 1)^{3}"),
+    # cancelling: shared powers, then polynomial GCDs (also in sin x)
+    (r"\frac{2(x^5+8x^3+16x)}{(x^2+4)^2}", CANCEL, "2x"),
+    (r"\frac{2(x^3-3x^2+4)}{(x-2)^2}", CANCEL, "2(x + 1)"),
+    (r"\frac{3x^6+2x^4+x^2}{x^4}", CANCEL, r"\frac{3x^{4} + 2x^{2} + 1}{x^{2}}"),
+    (r"\frac{x-2x\ln x}{x^4}", CANCEL, r"\frac{1 - 2\ln x}{x^{3}}"),
+    (r"\frac{x^2+2x}{x^2(x+1)}", CANCEL, r"\frac{x + 2}{x(x + 1)}"),
+    (r"\frac{x}{x^2+x}", CANCEL, r"\frac{1}{x + 1}"),
+    (r"\frac{(x+1)^2}{x^2-1}", CANCEL, r"\frac{x + 1}{x - 1}"),
+    (r"\frac{x^2+1}{x^2-1}", CANCEL, r"\frac{x^{2} + 1}{x^{2} - 1}"),
+    (r"\frac{x^2y+xy^2}{x^2}", CANCEL, r"\frac{xy + y^{2}}{x}"),
+    # identities
+    (r"\sin^2 x+\cos^2 x", IDENTITIES, "1"),
+    (r"3\sin^2(2x)y+3y\cos^2(2x)", IDENTITIES, "3y"),
+    (r"\sec^2x-1", IDENTITIES, r"\tan^{2} x"),
+    (r"1-\csc^2 x", IDENTITIES, r"-\cot^{2} x"),
+    (r"\cosh^2x-\sinh^2x", IDENTITIES, "1"),
+    (r"\sin^2 x+\cos^2 y", IDENTITIES, r"\sin^{2} x + \cos^{2} y"),
+    (r"-\frac{\sin x}{\cos x}", IDENTITIES, r"-\tan x"),
+    (r"\cos x\tan x", IDENTITIES, r"\sin x"),
+    (r"\sec x\cos x", IDENTITIES, "1"),
+    (r"\frac{\sin x}{\cos^2 x}", IDENTITIES, r"\frac{\sin x}{\cos^{2} x}"),
+    (r"\frac{1}{\cos^2 x}", IDENTITIES, r"\sec^{2} x"),
+    (r"\frac{\sinh x}{\cosh x}", IDENTITIES, r"\tanh x"),
+    (r"-\frac{\sin x+\sin^2x+\cos^2x}{(1+\sin x)^2}", IDENTITIES, r"-\frac{1}{\sin x + 1}"),
+]
+
+
+@pytest.mark.parametrize(("latex", "opts", "expected"), LATER, ids=[c[0] for c in LATER])
+def test_later_stages(latex: str, opts: Options, expected: str) -> None:
+    expr = parse_latex(latex).expr
+    out = normalize(expr, opts)
+    assert to_latex(out) == expected
+    assert equivalent(expr, out, oracle.symbolic_equal).status != VStatus.FAILED
+    assert normalize(out, opts) == out
+
+
+def test_polynomials() -> None:
+    f = poly.trim
+    one, two = poly.Fraction(1), poly.Fraction(2)
+    p = f([-4 * one, 0 * one, -3 * one, one])  # x^3 - 3x - 4 ... not (x-2)^2(x+1)
+    q, r = poly.divide(f([4 * one, 0 * one, -3 * one, one]), f([-2 * one, one]))  # ÷ (x - 2)
+    assert r == () and q == f([-2 * one, -one, one])  # x^2 - x - 2
+    assert poly.gcd(f([-1 * one, 0 * one, one]), f([one, one])) == f([one, one])  # x + 1
+    assert poly.gcd(p, f([-2 * one, one])) == (one,)  # coprime
+    assert poly.degree(()) == -1 and poly.monic(f([two, two])) == f([one, one])
+    with pytest.raises(ZeroDivisionError):
+        poly.divide(p, ())
+
+
 def test_simplify_strategy_is_a_verified_list_of_stages() -> None:
     expr = add(mul(Int(2), x, Pow(E, x)), mul(x, Pow(E, x)), Pow(E, x))
     d = verify_derivation(next(simplify.run(expr, Context(variable=x))), oracle.symbolic_equal)
@@ -101,7 +177,7 @@ def _extend(children: st.SearchStrategy[Expr]) -> st.SearchStrategy[Expr]:
         st.tuples(children, children).map(lambda a: Frac(a[0], a[1])),
         st.tuples(children, exponents).map(lambda a: Pow(a[0], a[1])),
         st.tuples(children, st.sampled_from([Int(2), Int(3)])).map(lambda a: Root(a[0], a[1])),
-        st.tuples(st.sampled_from(["sin", "cos", "ln", "exp"]), children).map(
+        st.tuples(st.sampled_from(["sin", "cos", "ln", "exp", "tan", "abs", "cosh"]), children).map(
             lambda a: Apply(a[0], (a[1],))
         ),
         children.map(lambda c: Pow(E, c)),

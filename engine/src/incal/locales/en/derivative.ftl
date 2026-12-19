@@ -121,6 +121,9 @@ diff-exp-base = For a constant base, the derivative of the exponential is the sa
 diff-ln = We use the derivative of the natural logarithm: { $formula }.
     .title = Derivative of the natural logarithm
 
+diff-ln-abs = The logarithm of an absolute value has the derivative one over the variable, for negative values as well as positive ones: { $formula }.
+    .title = Derivative of ln of an absolute value
+
 diff-log = For a constant base, the derivative of a logarithm is one over the variable times the natural logarithm of the base: { $formula }.
     .title = Derivative of a logarithm
 
@@ -156,8 +159,11 @@ line-vertical-normal = The tangent is horizontal, so the normal line is the vert
 line-point-slope = The line through { $point } with slope { $slope } has the point-slope form { $formula }.
     .title = Write the point-slope form
 
-line-solve-for-y = We solve for { $y } to get the slope-intercept form.
+line-solve-for-y = We solve for { $y }.
     .title = Solve for { $y }
+
+line-slope-intercept = We multiply out the bracket and combine the numbers, which gives the slope-intercept form { $form }.
+    .title = Write in slope-intercept form
 
 implicit-both-sides = We differentiate both sides with respect to { $x }. Since { $y } depends on { $x }, the chain rule gives a factor { $dy } each time we differentiate { $y }.
     .title = Differentiate both sides

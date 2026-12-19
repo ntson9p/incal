@@ -139,6 +139,11 @@ def outer_derivative(e: Expr, x: Sym) -> Outer | None:
             if not base.free_of(x):
                 return None
             return Outer(u, _one_over(product(u, fn("ln", base))), "log", (1,))
+        inner = e.args[0] if e.fn == "ln" and len(e.args) == 1 else None
+        if isinstance(inner, Apply) and inner.fn == "abs" and len(inner.args) == 1:
+            # \\frac{d}{dx} \\ln|u| = \\frac{1}{u}, for negative u as well
+            (u,) = inner.args
+            return Outer(u, _one_over(u), "ln_abs", (0, 0), (Ne(u, Int(0)),))
         table = FUNCTION_TABLE.get(e.fn)
         if table is None:
             return None
@@ -175,6 +180,7 @@ def outer_derivative(e: Expr, x: Sym) -> Outer | None:
 
 TABLE_KINDS: tuple[str, ...] = (
     *FUNCTION_TABLE,
+    "ln_abs",
     "log",
     "exp_base",
     "odd_root",

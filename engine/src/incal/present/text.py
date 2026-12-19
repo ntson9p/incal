@@ -61,8 +61,8 @@ def to_text(expr: Expr) -> str:
 
 def _p(e: Expr, min_prec: int) -> str:
     s = _node(e)
-    if isinstance(e, Frac):
-        prec = PREC_MUL
+    if isinstance(e, Frac) or (isinstance(e, Rat) and e.p > 0):
+        prec = PREC_MUL  # 1/2 is a division in text: (1/2)^x, x^(1/2)
     elif isinstance(e, Apply):
         prec = PREC_ATOM  # fn(args) binds tightest in text form
     else:

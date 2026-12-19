@@ -119,7 +119,9 @@ def _expressions(a: Expr, b: Expr, symbolic: SymbolicCheck | None) -> Verificati
     method = f"{DPS}-digit evaluation at {agreed} points"
     if functions:
         method += " with test functions for " + ", ".join(sorted(functions))
-    if symbolic is not None and symbolic(a, b):
+    # SymPy cannot stand in for the test functions, so the numeric check is
+    # the verdict there.
+    if symbolic is not None and not functions and symbolic(a, b):
         return Verification(VStatus.PASSED, f"{method}; symbolic check")
     return Verification(VStatus.NUMERIC, method)
 

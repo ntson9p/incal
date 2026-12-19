@@ -111,6 +111,8 @@ def precedence(expr: Expr) -> int:
         return PREC_NEG
     if isinstance(expr, Rat):
         return PREC_NEG if expr.p < 0 else PREC_ATOM
+    if isinstance(expr, Dec) and expr.text.startswith("-"):
+        return PREC_NEG
     if isinstance(expr, Const) and expr.kind is ConstKind.NEG_INF:
         return PREC_NEG
     return PREC_ATOM
@@ -243,7 +245,11 @@ class _Printer:
         n = len(e.factors)
         for i, f in enumerate(e.factors):
             fp = (*path, i)
-            s, s_plain = self._factor(f, fp, i, n), plain._factor(f, fp, i, n)
+            # A bare function argument runs on over the factors after it
+            # (\sin x y is \sin(xy)) up to the next function name: close it
+            # with brackets unless a function follows (\sin x\cos x).
+            closed = i < n - 1 and not _leads_with_function(e.factors[i + 1])
+            s, s_plain = self._factor(f, fp, i, closed), plain._factor(f, fp, i, closed)
             if i > 0 and s_plain.startswith("-"):
                 s, s_plain = paren(s), paren(s_plain)
             if prev is not None and _needs_cdot(prev, prev_plain, s_plain):
@@ -254,10 +260,10 @@ class _Printer:
             prev, prev_plain = f, s_plain
         return out
 
-    def _factor(self, f: Expr, fp: Path, i: int, n: int) -> str:
-        if isinstance(f, Apply) and f.is_known and i < n - 1:
+    def _factor(self, f: Expr, fp: Path, i: int, closed: bool) -> str:
+        if isinstance(f, Apply) and f.is_known and closed:
             return self._wrap(fp, self._apply(f, fp, force_parens=True))
-        if isinstance(f, Pow) and _is_fn_power(f) and i < n - 1:  # \sin^{2}(x)y
+        if isinstance(f, Pow) and _is_fn_power(f) and closed:  # \sin^{2}(x)y
             return self._wrap(fp, self._pow(f, fp, force_parens=True))
         return self.p(f, fp, PREC_MUL + 1 if i > 0 else PREC_MUL)
 
@@ -276,12 +282,17 @@ class _Printer:
         if isinstance(e.base, Apply) and _is_fn_power(e):
             fn = _fn_name(e.base.fn)
             a = e.base.args[0]
-            arg = self.p(a, (*path, 0, 0), PREC_POW)
-            # A leading bracket would be read as the whole argument:
-            # \sin^{2}((x+1)^{3}), and \sin^{2}(x)y inside a product.
-            if force_parens or (isinstance(a, Pow) and arg.startswith(("(", "\\left("))):
-                arg = paren(self.p(a, (*path, 0, 0), 0))
+            arg = self.p(a, (*path, 0, 0), 0)
+            # The same rule as for \sin x: brackets unless the argument is a
+            # single symbol or number (\cos^{2}(x^{2}), not \cos^{2} x^{2});
+            # inside a product also when a factor follows (\sin^{2}(x)y).
+            if force_parens or not _bare_argument(a):
+                return f"{fn}^{{{exp}}}{paren(arg)}"
             return f"{fn}^{{{exp}}} {arg}"
+        if isinstance(e.base, (Frac, Rat)):
+            # \left(\frac{a}{b}\right)^{n}: on a bare fraction the exponent
+            # would sit on the denominator
+            return f"{paren(self.p(e.base, (*path, 0), 0))}^{{{exp}}}"
         base = self.p(e.base, (*path, 0), PREC_POW + 1)
         return f"{base}^{{{exp}}}"
 
@@ -299,14 +310,33 @@ class _Printer:
             return f"{_symbol(e.fn)}{paren(', '.join(args))}"
         fn = _fn_name(e.fn)
         (arg,) = e.args
-        simple = (
-            isinstance(arg, (Sym, Const))
-            or (isinstance(arg, Int) and arg.value >= 0)
-            or is_dependent(arg)
-        )
-        if simple and not force_parens:
+        if _bare_argument(arg) and not force_parens:
             return f"{fn} {args[0]}"
         return f"{fn}{paren(args[0])}"
+
+
+def _bare_argument(a: Expr) -> bool:
+    """A function argument printed without brackets: one symbol, constant or
+    unsigned number (``\\sin x``, ``\\ln 5``, ``\\cos y``). Anything else
+    gets them, for ``f(u)`` and ``f^{n}(u)`` alike: ``\\sin(2x)``,
+    ``\\cos^{2}(x^{2})``."""
+    return (
+        isinstance(a, Sym)
+        or (isinstance(a, Const) and a.kind is not ConstKind.NEG_INF)
+        or (isinstance(a, Int) and a.value >= 0)
+        or (isinstance(a, Dec) and not a.text.startswith("-"))
+        or is_dependent(a)
+    )
+
+
+def _leads_with_function(e: Expr) -> bool:
+    """``e``, printed as a later factor of a product, starts with a function
+    name (``\\cos``, ``\\operatorname{sech}``, ``\\log_{2}``), which ends the
+    bare argument of a function before it: the parser reads ``\\sin x\\cos x``
+    as ``\\sin(x)\\cos(x)`` (docs/04 §2)."""
+    if isinstance(e, Apply):
+        return e.is_known and e.fn not in ("abs", "exp") and not is_dependent(e)
+    return isinstance(e, Pow) and _is_fn_power(e)
 
 
 def is_dependent(e: Expr) -> bool:
@@ -364,6 +394,7 @@ def _is_fn_power(e: Pow) -> bool:
     return (
         isinstance(base, Apply)
         and base.is_known
+        and base.fn != "abs"  # |x|^{2}, never \\operatorname{abs}^{2} x
         and len(base.args) == 1
         and "fn_power" in e.hints()
         and not _is_minus_one(e.exp)

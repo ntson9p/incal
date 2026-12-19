@@ -31,7 +31,9 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 from fractions import Fraction
 from math import gcd, lcm
+from typing import cast
 
+from incal.algebra import poly
 from incal.ir.build import num
 from incal.ir.nodes import (
     Add,
@@ -41,6 +43,7 @@ from incal.ir.nodes import (
     ConstKind,
     Dec,
     Derivative,
+    Domain,
     Eq,
     Expr,
     Frac,
@@ -90,6 +93,13 @@ class Options:
     """Combine like terms and put polynomial terms in descending degree."""
     decimal: bool = False
     """Show coefficients as decimals (the input used decimals)."""
+    cancel: bool = False
+    """Cancel common factors of a numerator and a denominator
+    (``\\frac{x^2 + x}{x^3} → \\frac{x + 1}{x^2}``, polynomial GCDs)."""
+    identities: bool = False
+    """Use the Pythagorean and quotient identities of trigonometric and
+    hyperbolic functions (``\\sin^2 x + \\cos^2 x → 1``,
+    ``\\frac{\\sin x}{\\cos x} → \\tan x``)."""
 
 
 @dataclass(frozen=True)
@@ -158,14 +168,51 @@ def is_positive(e: Expr) -> bool:
     if isinstance(e, Apply) and e.fn == "exp":
         return True
     if isinstance(e, Pow):
-        return is_positive(e.base) and _is_real_valued(e.exp)
+        if is_positive(e.base) and _is_real_valued(e.exp):
+            return True
+        q = rational_value(e.exp)
+        return q is not None and q.denominator == 1 and q.numerator % 2 == 0 and _nonzero(e.base)
     if isinstance(e, Root):
         return is_positive(e.radicand)
-    if isinstance(e, (Mul, Add)):
-        return all(is_positive(c) for c in e.children())
+    if isinstance(e, Mul):
+        return all(is_positive(c) for c in e.factors)
+    if isinstance(e, Add):
+        # x^2 + 1: nonnegative terms, one of them positive
+        return all(is_nonnegative(c) for c in e.terms) and any(is_positive(c) for c in e.terms)
     if isinstance(e, Frac):
         return is_positive(e.num) and is_positive(e.den)
     return False
+
+
+def is_nonnegative(e: Expr) -> bool:
+    """A cheap, sound test for ``e ≥ 0`` wherever ``e`` is defined: also even
+    powers, absolute values and even roots."""
+    if is_positive(e):
+        return True
+    v = rational_value(e)
+    if v is not None:
+        return v >= 0
+    if isinstance(e, Pow):
+        q = rational_value(e.exp)
+        if q is not None and q.denominator == 1 and q.numerator % 2 == 0:
+            return _is_real_valued(e.base)
+        return is_nonnegative(e.base) and _is_real_valued(e.exp)
+    if isinstance(e, Apply) and e.fn == "abs":
+        return True
+    if isinstance(e, Root):
+        index = rational_value(e.index)
+        return (index is not None and index % 2 == 0) or is_nonnegative(e.radicand)
+    if isinstance(e, (Mul, Add)):
+        return all(is_nonnegative(c) for c in e.children())
+    if isinstance(e, Frac):
+        return is_nonnegative(e.num) and is_positive(e.den)
+    return False
+
+
+def _nonzero(e: Expr) -> bool:
+    """``e`` is a nonzero number or positive (so an even power is positive)."""
+    v = rational_value(e)
+    return (v is not None and v != 0) or is_positive(e)
 
 
 # ---------------------------------------------------------------------------
@@ -189,6 +236,10 @@ def _sum_terms(e: Expr, o: Options, *, in_product: bool) -> list[Term]:
     summands = _summands(e)
     for summand in summands:
         t = _read_term(summand, o)
+        if o.identities:
+            t = _trig_quotients(t)
+        if o.cancel:
+            t = _cancel(t, o)
         if t.coef == 0:
             continue
         # (a + b) inside a sum is just a + b, and -(a + b) is -a - b next to
@@ -206,9 +257,16 @@ def _sum_terms(e: Expr, o: Options, *, in_product: bool) -> list[Term]:
         if factored is not None:
             return [factored] if factored.coef != 0 else []
     if o.expand and len(terms) >= 2:
-        terms = _expand(terms, o)
+        plain = _expand(terms, o)
+        powers = _expand(terms, o, powers=True)
+        # (a + b)^2 - (a - b)^2: expand the powers too when the result is
+        # smaller once like terms are combined.
+        smaller = powers != plain and _size(powers, o) < _size(plain, o)
+        terms = powers if smaller else plain
     if o.combine:
         terms = _combine_like_terms(terms)
+        if o.identities:
+            terms = _combine_like_terms(_pythagorean(terms))
         terms = _order_terms(terms)
     if o.factor and len(terms) >= 2 and (o.expand or o.combine):
         # Expanding and combining can leave a common factor (e^x x + e^x).
@@ -255,6 +313,8 @@ class _Acc:
             self.exps[key] = exp
 
     def term(self) -> Term:
+        self._odd_roots()
+        self._abs_powers()
         coef = self.coef
         factors: list[tuple[Expr, Exponent]] = []
         if coef == 0:
@@ -271,6 +331,73 @@ class _Acc:
                     continue
             factors.append((base, exp))
         return Term(coef, tuple(factors))
+
+    def _abs_powers(self) -> None:
+        """``u^{2m} |u|^a = |u|^{2m + a}`` for real ``u`` and odd ``a``:
+        ``\\frac{x^2}{|x|} = |x|``."""
+        for key in list(self.order):
+            base, exp = self.bases.get(key), self.exps.get(key)
+            if not (isinstance(base, Apply) and base.fn == "abs" and len(base.args) == 1):
+                continue
+            if not (isinstance(exp, Fraction) and exp.denominator == 1 and exp.numerator % 2):
+                continue
+            inner = canonical_key(base.args[0])
+            even = self.exps.get(inner)
+            if (
+                isinstance(even, Fraction)
+                and even.denominator == 1
+                and even.numerator % 2 == 0
+                and _real_everywhere(base.args[0])
+            ):
+                self.exps[key] = exp + even
+                self.exps[inner] = Fraction(0)
+
+    def _odd_roots(self) -> None:
+        """``S^a (\\sqrt[n]{S})^b = (\\sqrt[n]{S})^{na + b}`` for integers ``a``,
+        ``b``; then whole powers come out of the root: ``(\\sqrt[3]{x})^{8} =
+        x^2 (\\sqrt[3]{x})^2`` (also for principal even roots:
+        ``(\\sqrt{u})^2 = u``)."""
+        for key in list(self.order):
+            base, exp = self.bases.get(key), self.exps.get(key)
+            n = _root_index(base)
+            if n is None or not (isinstance(exp, Fraction) and exp.denominator == 1):
+                continue
+            assert isinstance(base, Root)
+            inner = canonical_key(base.radicand)
+            outer = self.exps.get(inner)
+            if isinstance(outer, Fraction) and outer.denominator == 1:
+                exp += n * outer
+                self.exps[inner] = Fraction(0)
+            q = int(exp / n)  # toward zero: x^{-4/3} is x^{-1} (\\sqrt[3]{x})^{-1}
+            self.exps[key] = exp - q * n
+            if not q:
+                continue
+            if isinstance(base.radicand, (Sym, Add, Apply)):
+                self.mul_power(base.radicand, Fraction(q))
+            else:  # \\sqrt{-x}\\sqrt{-x} = -x
+                t = _read_term(base.radicand, Options())
+                self.coef *= t.coef**q
+                for b, x in t.factors:
+                    self.mul_power(
+                        b,
+                        x * q
+                        if isinstance(x, Fraction)
+                        else _scale_exponent(x, Fraction(q), Options()),
+                    )
+
+
+def _odd_root(base: Expr) -> bool:
+    return (_root_index(base) or 2) % 2 == 1
+
+
+def _root_index(base: Expr | None) -> int | None:
+    """The index ``n`` of a root ``\\sqrt[n]{u}``."""
+    if not isinstance(base, Root):
+        return None
+    index = rational_value(base.index)
+    if index is None or index.denominator != 1 or index < 2:
+        return None
+    return int(index)
 
 
 def _collect(e: Expr, k: Fraction, acc: _Acc, o: Options) -> None:
@@ -309,7 +436,7 @@ def _collect(e: Expr, k: Fraction, acc: _Acc, o: Options) -> None:
 
     if isinstance(e, Frac):
         den = rational_value(e.den)
-        if den == 0 or not (integer or (is_positive(e.num) and is_positive(e.den))):
+        if den == 0 or not (integer or is_positive(e.den)):
             acc.mul_power(_opaque(e, o), k)
             return
         _collect(e.num, k, acc, o)
@@ -325,7 +452,21 @@ def _collect(e: Expr, k: Fraction, acc: _Acc, o: Options) -> None:
         return
 
     if isinstance(e, Apply) and e.fn == "exp":
+        log = _log_power(e.args[0])
+        if log is not None:
+            _collect_log_power(log, k, acc, o)
+            return
         acc.mul_power(_E, _scale_exponent(_exponent_of(e.args[0], o), k, o))
+        return
+
+    if (
+        isinstance(e, Apply)
+        and e.fn == "abs"
+        and integer
+        and k.numerator % 2 == 0
+        and _real_everywhere(e.args[0])
+    ):
+        _collect(e.args[0], k, acc, o)  # |u|^2 = u^2 for real u
         return
 
     if isinstance(e, Const) and e.kind is ConstKind.E:
@@ -352,6 +493,11 @@ def _collect_pow(e: Pow, k: Fraction, acc: _Acc, o: Options) -> None:
         return
     # Symbolic exponent: b^x.
     base = e.base
+    if isinstance(base, Const) and base.kind is ConstKind.E:
+        log = _log_power(e.exp)
+        if log is not None:
+            _collect_log_power(log, k, acc, o)
+            return
     if isinstance(base, Pow) and (is_positive(base.base) or k.denominator == 1):
         inner_q = rational_value(base.exp)
         if inner_q is not None and inner_q.denominator == 1 and is_positive(base.base):
@@ -371,11 +517,67 @@ def _collect_pow(e: Pow, k: Fraction, acc: _Acc, o: Options) -> None:
     acc.mul_power(_opaque(e, o), k)
 
 
+def _log_power(u: Expr) -> tuple[Expr, Expr] | None:
+    """``(w, R)`` if ``u = R \\ln w``, so that ``e^u = w^R`` (the principal
+    power is defined that way; for ``w > 0`` it is the real power)."""
+    if isinstance(u, Apply) and u.fn == "ln" and len(u.args) == 1:
+        return u.args[0], Int(1)
+    if isinstance(u, Neg):
+        inner = _log_power(u.arg)
+        return None if inner is None else (inner[0], Neg(inner[1]))
+    if isinstance(u, Mul):
+        logs = [f for f in u.factors if isinstance(f, Apply) and f.fn == "ln" and len(f.args) == 1]
+        if len(logs) != 1:
+            return None
+        rest = tuple(f for f in u.factors if f is not logs[0])
+        return logs[0].args[0], rest[0] if len(rest) == 1 else Mul(rest)
+    return None
+
+
+def _collect_log_power(log: tuple[Expr, Expr], k: Fraction, acc: _Acc, o: Options) -> None:
+    w, r = log
+    if rational_value(r) == 1:
+        _collect(w, k, acc, o)  # e^{\\ln w} = w
+    else:
+        _collect(Pow(w, r), k, acc, o)  # e^{x \\ln 2} = 2^x
+
+
+_REAL_FUNCTIONS = frozenset(
+    {"sin", "cos", "tan", "cot", "sec", "csc", "exp", "abs", "arctan", "arccot"}
+    | {"sinh", "cosh", "tanh", "coth", "sech", "csch", "arsinh"}
+)
+
+
+def _real_everywhere(e: Expr) -> bool:
+    """``e`` is real at every real point where it is defined: no logs, even
+    roots or fractional powers of values that may be negative, no ``i``."""
+    for _, n in e.walk():
+        if isinstance(n, Const) and n.kind is ConstKind.I:
+            return False
+        if isinstance(n, Sym) and n.domain is Domain.COMPLEX:
+            return False
+        if isinstance(n, Apply) and n.fn not in _REAL_FUNCTIONS and "dependent" not in n.hints():
+            return False
+        if isinstance(n, Root) and not _odd_root(n) and not is_nonnegative(n.radicand):
+            return False
+        if isinstance(n, Pow):
+            q = rational_value(n.exp)
+            if (q is None or q.denominator != 1) and not is_positive(n.base):
+                return False
+        if isinstance(n, _UNTOUCHED):
+            return False
+    return True
+
+
 def _base_allows_fraction(base: Expr) -> bool:
     """``b^{p/q}`` may be read as ``(b)^{p/q}`` factor by factor: true unless
     ``b`` is a product or quotient that could be negative (``(xy)^{1/2}`` is
     not ``x^{1/2}y^{1/2}`` for negative ``x``, ``y``)."""
-    if isinstance(base, (Mul, Frac, Neg)):
+    if isinstance(base, Mul):
+        return is_positive(base)
+    if isinstance(base, Frac):
+        return is_positive(base.den)
+    if isinstance(base, Neg):
         return is_positive(base)
     if isinstance(base, Pow):
         q = rational_value(base.exp)
@@ -404,12 +606,41 @@ def _collect_root(e: Root, k: Fraction, acc: _Acc, o: Options) -> None:
             return
         acc.mul_power(_opaque(e, o), k)
         return
-    # Odd root: a base of its own (real for negative radicands).
-    rad = _normalize(e.radicand, o)
-    if k.denominator == 1:
-        acc.mul_power(Root(rad, Int(n)), k)
-    else:
+    # Odd root: a base of its own (real for negative radicands). A root of
+    # a power or a quotient splits, since real odd roots are multiplicative:
+    # \sqrt[3]{x^2} is (\sqrt[3]{x})^2, so \sqrt[3]{x}\sqrt[3]{x^2} = x.
+    if k.denominator != 1:
         acc.mul_power(_opaque(e, o), k)
+        return
+    rad = _normalize(e.radicand, o)
+    parts = _odd_root_parts(rad, n, o)
+    if parts is None:
+        acc.mul_power(Root(rad, Int(n)), k)
+        return
+    coef, factors = parts
+    acc.coef *= coef ** int(k)
+    for b, x in factors:
+        acc.mul_power(Root(b, Int(n)), x * k)
+
+
+def _odd_root_parts(
+    rad: Expr, n: int, o: Options
+) -> tuple[Fraction, list[tuple[Expr, Fraction]]] | None:
+    """``\\sqrt[n]{c Π b^m}`` as ``\\sqrt[n]{c}`` (rational) and the ``(b, m)``,
+    for odd ``n`` and integer ``m``; ``None`` if the radicand is a sum or
+    ``c`` has no rational root."""
+    if isinstance(rad, Add):
+        return None
+    t = _read_term(rad, o)
+    root = _rational_root(t.coef, n)
+    if root is None or t.coef == 0:
+        return None
+    factors: list[tuple[Expr, Fraction]] = []
+    for b, x in t.factors:
+        if not (isinstance(x, Fraction) and x.denominator == 1) or isinstance(b, Root):
+            return None
+        factors.append((b, x))
+    return root, factors
 
 
 def _collect_sum(e: Add, k: Fraction, acc: _Acc, o: Options) -> None:
@@ -426,6 +657,18 @@ def _collect_sum(e: Add, k: Fraction, acc: _Acc, o: Options) -> None:
             acc.coef *= power
             for b, x in t.factors:
                 acc.mul_power(b, _scale_exponent(x, k, o))
+            return
+    if len(terms) == 1 and terms[0].coef > 0 and len(terms[0].factors) == 1:
+        # \sqrt{\frac{9 - x^2}{9}} = \frac{\sqrt{9 - x^2}}{3}: (cS)^k = c^k S^k for c > 0
+        (t,) = terms
+        base, x = t.factors[0]
+        if x == 1:
+            power = _rational_power(t.coef, k)
+            if power is not None:
+                acc.coef *= power
+            else:
+                acc.mul_power(num(t.coef), k)
+            acc.mul_power(base, k)
             return
     acc.mul_power(_display_sum(terms, o), k)
 
@@ -549,26 +792,381 @@ def _is_real_valued(e: Expr) -> bool:
 # ---------------------------------------------------------------------------
 # Stage operations on lists of terms
 # ---------------------------------------------------------------------------
-def _expand(terms: list[Term], o: Options) -> list[Term]:
-    """Distribute every term over its sum factors with exponent 1."""
+def _expand(terms: list[Term], o: Options, *, powers: bool = False) -> list[Term]:
+    """Distribute every term over its sum factors with exponent 1 (with
+    ``powers``, also over small whole powers of sums: ``(a + b)^2``)."""
     out: list[Term] = []
     for t in terms:
-        out.extend(_expand_term(t, o))
+        out.extend(_expand_term(t, o, powers=powers))
     return out
 
 
-def _expand_term(t: Term, o: Options) -> list[Term]:
-    sums = [i for i, (b, e) in enumerate(t.factors) if isinstance(b, Add) and e == 1]
+def _expand_term(t: Term, o: Options, *, powers: bool = False) -> list[Term]:
+    def times(e: Exponent) -> int:
+        if e == 1:
+            return 1
+        if powers and isinstance(e, Fraction) and e.denominator == 1 and 2 <= e <= 4:
+            return int(e)
+        return 0
+
+    sums = [i for i, (b, e) in enumerate(t.factors) if isinstance(b, Add) and times(e)]
     if not sums:
         return [t]
     rest = Term(t.coef, tuple(f for i, f in enumerate(t.factors) if i not in sums))
     product = [rest]
     for i in sums:
         parts = _sum_terms(t.factors[i][0], o, in_product=False)
-        if len(product) * len(parts) > MAX_EXPANDED_TERMS:
+        power = parts
+        for _ in range(times(t.factors[i][1]) - 1):
+            # (x - 1)^2 = x^2 - 2x + 1: a power is shown with its like terms combined
+            if len(power) * len(parts) > MAX_EXPANDED_TERMS:
+                return [t]
+            power = _combine_like_terms([p.times(q) for p in power for q in parts])
+        if len(product) * len(power) > MAX_EXPANDED_TERMS:
             return [t]
-        product = [p.times(q) for p in product for q in parts]
+        product = [p.times(q) for p in product for q in power]
     return [p for p in product if p.coef != 0]
+
+
+# -- cancelling ---------------------------------------------------------------
+_PLAIN = Options(combine=True)
+
+
+def _cancel(t: Term, o: Options) -> Term:
+    """Cancel what the numerator and the denominator of ``t`` share: a power
+    common to every term of a sum (``\\frac{x - 2x\\ln x}{x^4} →
+    \\frac{1 - 2\\ln x}{x^3}``), then common polynomial factors
+    (``\\frac{x^3 - 3x^2 + 4}{(x - 2)^2} → x + 1``). The result equals ``t``
+    wherever ``t`` is defined."""
+    if not any(isinstance(e, Fraction) and e < 0 for _, e in t.factors):
+        return t
+    out = _cancel_content(t, o, sign=1)
+    out = _cancel_content(out, o, sign=-1)
+    return _cancel_polynomials(out, o)
+
+
+def _cancel_content(t: Term, o: Options, *, sign: int) -> Term:
+    """Divide each sum on one side (``sign`` 1: numerator) by the powers its
+    terms share with a base on the other side."""
+    factors = list(t.factors)
+    changed = False
+    for i, (s_base, s_exp) in enumerate(factors):
+        if not (isinstance(s_base, Add) and s_exp == sign):
+            continue
+        parts = _sum_terms(s_base, _PLAIN, in_product=False)
+        for j, (b, e) in enumerate(factors):
+            if not (isinstance(e, Fraction) and e * sign < 0) or j == i:
+                continue
+            key = canonical_key(b)
+            shared = min(_numeric_exponent_in(u, key) for u in parts)
+            cut = min(shared, abs(e))
+            if cut <= 0:
+                continue
+            parts = [u.times(Term(Fraction(1), ((b, -cut),))) for u in parts]
+            factors[j] = (b, e + sign * cut)
+            changed = True
+        if changed:
+            factors[i] = (_as_sum_base(parts, o), s_exp)
+    if not changed:
+        return t
+    return _rebuild(t.coef, factors)
+
+
+def _as_sum_base(parts: list[Term], o: Options) -> Expr:
+    return _normalize(write_sum(parts, o), o)
+
+
+def _rebuild(coef: Fraction, factors: list[tuple[Expr, Exponent]]) -> Term:
+    acc = _Acc()
+    acc.coef = coef
+    for b, e in factors:
+        if isinstance(e, Fraction) and e.denominator == 1:
+            # a base may have become a number or a product: read it again
+            u = _read_term(b, _PLAIN)
+            power = _rational_power(u.coef, e)
+            if power is not None:
+                acc.coef *= power
+                for ub, ue in u.factors:
+                    acc.mul_power(
+                        ub, ue * e if isinstance(ue, Fraction) else _scale_exponent(ue, e, _PLAIN)
+                    )
+                continue
+        acc.mul_power(b, e)
+    return acc.term()
+
+
+@dataclass(frozen=True)
+class _PolyFactor:
+    """A factor ``p(v)^exp`` of a term (``exp < 0``: in the denominator)."""
+
+    p: poly.Poly
+    exp: int
+    key: str
+    var: Expr
+    original: tuple[Expr, Exponent] | None = None
+
+
+def _cancel_polynomials(t: Term, o: Options) -> Term:
+    """Cancel greatest common divisors of polynomial factors (in one variable,
+    which may be ``\\sin x``) of the numerator and the denominator."""
+    items: list[_PolyFactor] = []
+    keep: list[tuple[Expr, Exponent]] = []
+    for b, e in t.factors:
+        as_poly = _as_poly(b) if isinstance(e, Fraction) and e.denominator == 1 else None
+        if as_poly is None or not isinstance(e, Fraction):
+            keep.append((b, e))
+        else:
+            key, var, p = as_poly
+            items.append(_PolyFactor(p, int(e), key, var, (b, e)))
+    changed = False
+    while (pair := _common_divisor(items)) is not None:
+        i, j, g = pair
+        n, d = items[i], items[j]
+        m = min(n.exp, -d.exp)
+        new = [
+            _PolyFactor(poly.divide(n.p, g)[0], n.exp, n.key, n.var),
+            _PolyFactor(poly.divide(d.p, g)[0], d.exp, d.key, d.var),
+            _PolyFactor(g, n.exp - m, n.key, n.var),
+            _PolyFactor(g, d.exp + m, d.key, d.var),
+        ]
+        items = [it for k, it in enumerate(items) if k not in (i, j)]
+        items.extend(it for it in new if it.exp != 0 and it.p != (Fraction(1),))
+        changed = True
+    if not changed:
+        return t
+    coef = t.coef
+    factors = list(keep)
+    for it in items:
+        if it.original is not None:
+            factors.append(it.original)
+            continue
+        c, base = _poly_base(it.p, it.var)
+        coef *= c**it.exp
+        if base is not None:
+            factors.append((base, Fraction(it.exp)))
+    return _rebuild(coef, factors)
+
+
+def _common_divisor(items: list[_PolyFactor]) -> tuple[int, int, poly.Poly] | None:
+    for i, n in enumerate(items):
+        if n.exp <= 0:
+            continue
+        for j, d in enumerate(items):
+            if d.exp >= 0 or d.key != n.key:
+                continue
+            g = poly.gcd(n.p, d.p)
+            if poly.degree(g) >= 1:
+                return i, j, g
+    return None
+
+
+def _as_poly(b: Expr) -> tuple[str, Expr, poly.Poly] | None:
+    """``b`` as a polynomial in one variable (a symbol, ``\\sin x``, …):
+    ``(key, variable, coefficients)``, or ``None``."""
+    if rational_value(b) is not None or isinstance(b, (Frac, Neg, Mul, Pow, Root)):
+        return None
+    if not isinstance(b, Add):
+        if not b.free_symbols():
+            return None
+        return canonical_key(b), b, (Fraction(0), Fraction(1))
+    var: Expr | None = None
+    coefficients: dict[int, Fraction] = {}
+    for u in _sum_terms(b, _PLAIN, in_product=False):
+        if not u.factors:
+            coefficients[0] = coefficients.get(0, Fraction(0)) + u.coef
+            continue
+        if len(u.factors) != 1:
+            return None
+        base, e = u.factors[0]
+        if not (isinstance(e, Fraction) and e.denominator == 1 and e > 0):
+            return None
+        if isinstance(base, Add) or not base.free_symbols():
+            return None
+        if var is None:
+            var = base
+        elif canonical_key(base) != canonical_key(var):
+            return None
+        coefficients[int(e)] = coefficients.get(int(e), Fraction(0)) + u.coef
+    if var is None or len(coefficients) > MAX_EXPANDED_TERMS:
+        return None
+    top = max(coefficients)
+    return (
+        canonical_key(var),
+        var,
+        poly.trim([coefficients.get(i, Fraction(0)) for i in range(top + 1)]),
+    )
+
+
+def _poly_base(p: poly.Poly, var: Expr) -> tuple[Fraction, Expr | None]:
+    """``p`` as ``c · base`` with ``base`` a sum with integer coefficients and a
+    positive leading coefficient (``None`` for a constant)."""
+    if poly.degree(p) <= 0:
+        return (p[0] if p else Fraction(0)), None
+    content = Fraction(_gcd_all(c.numerator for c in p), lcm(*(c.denominator for c in p)))
+    if p[-1] < 0:
+        content = -content
+    terms = [
+        Term(c / content, ((var, Fraction(i)),) if i else ())
+        for i, c in reversed(list(enumerate(p)))
+        if c != 0
+    ]
+    return content, (
+        _display_sum(terms, _PLAIN) if len(terms) > 1 else _display_term(terms[0], _PLAIN)
+    )
+
+
+# -- identities -----------------------------------------------------------------
+_PYTHAGOREAN = (
+    ("sin", "cos", 1),
+    ("sec", "tan", -1),
+    ("csc", "cot", -1),
+    ("cosh", "sinh", -1),
+    ("tanh", "sech", 1),
+    ("coth", "csch", -1),
+)
+"""``A^2 + s B^2 = 1``."""
+
+_SIN_COS = {
+    "sin": (1, 0),
+    "cos": (0, 1),
+    "tan": (1, -1),
+    "cot": (-1, 1),
+    "sec": (0, -1),
+    "csc": (-1, 0),
+}
+_SINH_COSH = {
+    "sinh": (1, 0),
+    "cosh": (0, 1),
+    "tanh": (1, -1),
+    "coth": (-1, 1),
+    "sech": (0, -1),
+    "csch": (-1, 0),
+}
+
+
+_RECIPROCAL = {"sin": "csc", "cos": "sec", "sinh": "csch", "cosh": "sech"}
+
+
+def _pythagorean(terms: list[Term]) -> list[Term]:
+    """Combine two terms by ``\\sin^2 u + \\cos^2 u = 1`` and its relatives
+    (``c A^2 R + s c B^2 R → c R``, ``c A^2 R - c R → -s c B^2 R``, …)."""
+    for _ in range(len(terms)):
+        for a, b, s in _PYTHAGOREAN:
+            out = _pythagorean_pair(terms, a, b, s)
+            if out is not None:
+                terms = out
+                break
+        else:
+            return terms
+    return terms
+
+
+def _squares(t: Term, fn: str) -> list[tuple[str, Expr, tuple[tuple[Expr, Exponent], ...]]]:
+    """Each ``fn(u)^2`` factor of ``t``: (key of ``u``, ``fn(u)``, the other factors)."""
+    out = []
+    for i, (b, e) in enumerate(t.factors):
+        if isinstance(b, Apply) and b.fn == fn and len(b.args) == 1 and e == 2:
+            out.append((canonical_key(b.args[0]), b.args[0], t.factors[:i] + t.factors[i + 1 :]))
+    return out
+
+
+def _rest_key(rest: tuple[tuple[Expr, Exponent], ...]) -> str:
+    return Term(Fraction(1), rest).key()
+
+
+def _pythagorean_pair(terms: list[Term], a: str, b: str, s: int) -> list[Term] | None:
+    def replace_pair(i: int, j: int, new: Term) -> list[Term]:
+        out = [new if k == i else u for k, u in enumerate(terms) if k != j]
+        return out
+
+    for i, ti in enumerate(terms):
+        for key, u, rest in _squares(ti, a):
+            for j, tj in enumerate(terms):
+                if j == i:
+                    continue
+                # c A^2 R + s c B^2 R = c R
+                for key2, _u2, rest2 in _squares(tj, b):
+                    if (
+                        key2 == key
+                        and tj.coef == s * ti.coef
+                        and _rest_key(rest2) == _rest_key(rest)
+                    ):
+                        return replace_pair(i, j, Term(ti.coef, rest))
+                # c A^2 R - c R = -s c B^2 R
+                if tj.key() == _rest_key(rest) and tj.coef == -ti.coef:
+                    square = (Apply(b, (u,)), Fraction(2))
+                    return replace_pair(i, j, Term(-s * ti.coef, (*rest, square)))
+    for j, tj in enumerate(terms):
+        for _key, u, rest in _squares(tj, b):
+            c = s * tj.coef  # tj = s c B^2 R
+            for k, tk in enumerate(terms):
+                # s c B^2 R - c R = -c A^2 R
+                if k != j and tk.key() == _rest_key(rest) and tk.coef == -c:
+                    square = (Apply(a, (u,)), Fraction(2))
+                    return replace_pair(j, k, Term(-c, (*rest, square)))
+    return None
+
+
+def _trig_quotients(t: Term) -> Term:
+    """Merge trigonometric (or hyperbolic) factors of one argument when they
+    make a single function: ``\\frac{\\sin x}{\\cos x} = \\tan x``,
+    ``\\cos x\\tan x = \\sin x``, ``\\sec x\\cos x = 1``."""
+    for table in (_SIN_COS, _SINH_COSH):
+        groups: dict[str, list[int]] = {}
+        for i, (b, e) in enumerate(t.factors):
+            if (
+                isinstance(b, Apply)
+                and b.fn in table
+                and len(b.args) == 1
+                and isinstance(e, Fraction)
+                and e.denominator == 1
+            ):
+                groups.setdefault(canonical_key(b.args[0]), []).append(i)
+        for indices in groups.values():
+            if len(indices) == 1:
+                # a lone reciprocal: \\frac{1}{\\cos^2 x} = \\sec^2 x
+                b, e = t.factors[indices[0]]
+                assert isinstance(b, Apply) and isinstance(e, Fraction)
+                flipped = _RECIPROCAL.get(b.fn)
+                if flipped is None or e > 0:
+                    continue
+                rest = tuple(f for i, f in enumerate(t.factors) if i != indices[0])
+                return _trig_quotients(Term(t.coef, (*rest, (Apply(flipped, b.args), -e))))
+            p = q = 0
+            for i in indices:
+                b, e = t.factors[i]
+                assert isinstance(b, Apply) and isinstance(e, Fraction)
+                ps, qs = table[b.fn]
+                p, q = p + ps * int(e), q + qs * int(e)
+            merged = _single_function(p, q, table)
+            if merged is None:
+                continue
+            u = cast(Apply, t.factors[indices[0]][0]).args[0]
+            rest = tuple(f for i, f in enumerate(t.factors) if i not in indices)
+            if merged[0] is not None:
+                rest = (*rest, (Apply(merged[0], (u,)), Fraction(merged[1])))
+            return _trig_quotients(Term(t.coef, rest))
+    return t
+
+
+def _single_function(
+    p: int, q: int, table: dict[str, tuple[int, int]]
+) -> tuple[str | None, int] | None:
+    """``sin^p cos^q`` as one function to a positive power (``None`` name for 1)."""
+    names = {v: k for k, v in table.items()}
+    if p == 0 and q == 0:
+        return None, 0
+    for (ps, qs), name in names.items():
+        for n in range(1, 9):
+            if (ps * n, qs * n) == (p, q):
+                return name, n
+    return None
+
+
+def _size(terms: list[Term], o: Options) -> int:
+    """The number of nodes of the sum once like terms are combined."""
+    shown = _display_sum(_order_terms(_combine_like_terms(terms)), o)
+    return sum(1 for _ in shown.walk())
 
 
 def _combine_like_terms(terms: list[Term]) -> list[Term]:
@@ -780,8 +1378,9 @@ def _display_power(base: Expr, exp: Exponent) -> Expr:
             return base
         if exp.numerator == 1 and exp.denominator % 2 == 0:
             return Root(base, Int(exp.denominator))
-        if isinstance(base, Root) and exp.denominator == 1 and exp > 1:
-            # (\\sqrt[3]{x})^{2} = \\sqrt[3]{x^{2}} for real x
+        if isinstance(base, Root) and exp.denominator == 1 and exp > 1 and _odd_root(base):
+            # (\\sqrt[3]{x})^{2} = \\sqrt[3]{x^{2}} for real x; not for even roots:
+            # (\\sqrt[4]{u})^3 is not \\sqrt[4]{u^3} for u < 0
             return Root(Pow(base.radicand, Int(exp.numerator)), base.index)
         if (
             isinstance(base, Apply)

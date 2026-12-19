@@ -74,6 +74,8 @@ PROBLEMS: list[Derivative] = [
     deriv(Apply("log", (Int(2), x)), x),  # log_b x
     deriv(Apply("log", (Int(10), INNER)), x),
     deriv(Apply("log", (x, Int(5))), x),  # variable base
+    deriv(Apply("ln", (Apply("abs", (x,)),)), x),  # ln|x|
+    deriv(Apply("ln", (Apply("abs", (INNER,)),)), x),  # ln|u|, chain rule
     deriv(Pow(x, x), x),  # logarithmic differentiation
     deriv(Pow(sin(x), x), x),
     deriv(Pow(sin(x), Int(2), Meta(hints=("fn_power",))), x),

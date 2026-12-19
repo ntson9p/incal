@@ -56,6 +56,9 @@ alg-expand = We multiply out the brackets: { $formula }.
 alg-combine-like-terms = We add terms with the same variable part, { $formula }, and write the terms in order of degree.
     .title = Combine like terms
 
+alg-cancel = We cancel the factors the numerator and the denominator have in common: { $formula } (where the cancelled factor is not zero).
+    .title = Cancel common factors
+
 ## Exact values
 
 val-trig = We use the exact value { $formula }.
@@ -75,3 +78,6 @@ val-hyperbolic = We use the exact value { $formula }.
 
 val-abs = The absolute value of a number is its distance from zero: { $formula }.
     .title = Evaluate the absolute value
+
+trig-identities = We simplify with the Pythagorean identities, such as { $formula }, and the quotient identities, such as { $quotient }.
+    .title = Use trigonometric identities

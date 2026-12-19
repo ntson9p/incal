@@ -22,6 +22,7 @@ from incal.ir.nodes import (
     Add,
     Apply,
     At,
+    Dec,
     Derivative,
     Eq,
     Expr,
@@ -64,7 +65,14 @@ LEAVES: st.SearchStrategy[Expr] = st.one_of(
     st.integers(min_value=0, max_value=1000).map(Int),
     st.sampled_from([X, Y]),
     st.sampled_from([PI, E]),
+    st.sampled_from([Dec("2.5"), Dec("0.75")]),
 )
+
+# Functions printed as \sin, as \operatorname{sech} and (for Apply only) as
+# bars: a function name ends a bare argument before it (\sin x\cos x),
+# anything else is absorbed (\sin x y), so the printer brackets by what
+# follows.
+FUNCTIONS = ["sin", "cos", "ln", "tan", "sech"]
 
 FN_POWER = Meta(hints=("fn_power",))
 
@@ -91,7 +99,7 @@ def _pow(children: st.SearchStrategy[Expr]) -> st.SearchStrategy[Expr]:
     plain = st.builds(Pow, children, exponent)
     fn_power = st.builds(
         lambda f, a, n: Pow(Apply(f, (a,)), n, FN_POWER),
-        st.sampled_from(["sin", "cos", "ln"]),
+        st.sampled_from(FUNCTIONS),
         children,
         exponent.filter(lambda n: n != Neg(Int(1))),
     )
@@ -106,7 +114,7 @@ def _extend(children: st.SearchStrategy[Expr]) -> st.SearchStrategy[Expr]:
         st.builds(Frac, children, children),
         _pow(children),
         st.builds(Root, children, st.one_of(st.just(Int(2)), st.just(Int(3)), children)),
-        st.builds(lambda f, a: Apply(f, (a,)), st.sampled_from(["sin", "cos", "ln"]), children),
+        st.builds(lambda f, a: Apply(f, (a,)), st.sampled_from([*FUNCTIONS, "abs"]), children),
         st.builds(Derivative, children, st.sampled_from([X, Y]), st.integers(1, 3)),
     )
 

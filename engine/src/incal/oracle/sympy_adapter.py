@@ -12,6 +12,7 @@ are built directly from IR nodes; strings are never parsed (no ``sympify``,
 
 from __future__ import annotations
 
+import functools
 from typing import Any
 
 import sympy
@@ -276,9 +277,26 @@ def line(f: Expr, x: Sym, a: Expr, y: Sym, *, normal: bool) -> Eq:
 
 def symbolic_equal(a: Expr, b: Expr) -> bool | None:
     """True if SymPy proves ``a - b == 0``; None otherwise (unknown, never
-    'different': simplification can fail on true identities)."""
+    'different': simplification can fail on true identities).
+
+    The verdict is cached per pair: the verifier asks about the same pair
+    more than once (each side of an equation, then their difference), and a
+    failed ``simplify`` is the slowest thing it does."""
+    return _symbolic_equal(a, b)
+
+
+_TRIG = (sympy.sin, sympy.cos, sympy.tan, sympy.cot, sympy.sec, sympy.csc)
+
+
+@functools.lru_cache(maxsize=4096)
+def _symbolic_equal(a: Expr, b: Expr) -> bool | None:
     try:
-        diff = sympy.simplify(to_sympy(a).doit() - to_sympy(b).doit())
+        diff = to_sympy(a).doit() - to_sympy(b).doit()
+        if sympy.expand(diff) == 0:  # fast path: polynomial-like identities
+            return True
+        trig = diff.has(*_TRIG) and not diff.has(sympy.Abs, sympy.Derivative)
+        if trig and sympy.simplify(diff.rewrite(sympy.cos)) == 0:
+            return True  # SymPy proves trigonometric identities more often in cosines
+        return True if sympy.simplify(diff) == 0 else None
     except (OracleError, TypeError, ValueError):
         return None
-    return True if diff == 0 else None
