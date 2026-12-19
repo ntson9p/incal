@@ -21,6 +21,23 @@ from types import FrameType
 
 from incal.oracle.errors import OracleTimeoutError
 
+REPEAT_SECONDS = 0.5
+"""After the limit, the alarm fires again at this interval until the block
+ends (in case code inside swallows it)."""
+
+
+class _Alarm(BaseException):
+    """Raised by the alarm handler. A ``BaseException``, so that library
+    code that catches ``Exception`` (or ``ValueError``, which
+    :class:`OracleTimeoutError` derives from) cannot swallow it: SymPy's
+    integrator catches ``ValueError`` in many places and would run on with
+    no limit. :func:`time_limit` turns it into :class:`OracleTimeoutError`
+    at its own boundary."""
+
+    def __init__(self, token: object) -> None:
+        super().__init__("time limit")
+        self.token = token
+
 
 def _enforceable() -> bool:
     return hasattr(signal, "setitimer") and threading.current_thread() is threading.main_thread()
@@ -37,20 +54,26 @@ def time_limit(seconds: float) -> Iterator[None]:
         yield  # an outer limit ends sooner: it applies
         return
 
+    token = object()
+
     def on_alarm(_signum: int, _frame: FrameType | None) -> None:
-        raise OracleTimeoutError(f"no answer within {seconds:g} s")
+        raise _Alarm(token)
 
     previous = signal.signal(signal.SIGALRM, on_alarm)
     start = time.monotonic()
-    signal.setitimer(signal.ITIMER_REAL, seconds)
+    signal.setitimer(signal.ITIMER_REAL, seconds, REPEAT_SECONDS)
     try:
         yield
+    except _Alarm as alarm:
+        if alarm.token is not token:
+            raise
+        raise OracleTimeoutError(f"no answer within {seconds:g} s") from None
     finally:
         signal.setitimer(signal.ITIMER_REAL, 0)
         signal.signal(signal.SIGALRM, previous)
         if outer_delay:
             remaining = outer_delay - (time.monotonic() - start)
-            signal.setitimer(signal.ITIMER_REAL, max(remaining, 0.001))
+            signal.setitimer(signal.ITIMER_REAL, max(remaining, 0.001), REPEAT_SECONDS)
 
 
 __all__ = ["time_limit"]

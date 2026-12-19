@@ -453,6 +453,23 @@ def test_lg_is_base_10_without_assumption() -> None:
     assert p("\\lg x") == apply("log", Int(10), x)
 
 
+@pytest.mark.parametrize(
+    ("source", "order", "arg"),
+    [
+        ("\\operatorname{Li}_{2}(x)", Int(2), x),
+        ("\\mathrm{Li}_2\\left(1-x\\right)", Int(2), sub(Int(1), x)),
+        ("\\operatorname{Li}_{n}(x)", n, x),
+    ],
+)
+def test_polylog_with_its_order(source: str, order: Expr, arg: Expr) -> None:
+    assert p(source) == apply("polylog", order, arg)
+
+
+def test_polylog_prints_and_reads_back() -> None:
+    e = apply("polylog", Int(3), neg(power(E, x)))
+    assert parse_latex(to_latex(e)).expr == e
+
+
 def test_log_power_and_base_in_any_order() -> None:
     assert p("\\log_2^2 x") == power(apply("log", Int(2), x), 2)
     assert p("\\log^2_2 x") == power(apply("log", Int(2), x), 2)
@@ -678,6 +695,7 @@ ERRORS = [
     ("\\sin^2^3 x", "parse-double-script", (6, 7)),
     ("x_1", "parse-unsupported-subscript", (1, 2)),
     ("\\sin_2 x", "parse-unsupported-subscript", (4, 5)),
+    ("\\operatorname{Li}(x)", "parse-polylog-order", (0, 17)),
     ("2 3", "parse-adjacent-numbers", (0, 3)),
     ("1\\,000", "parse-adjacent-numbers", (0, 6)),
     ("a=b=c", "parse-chained-relation", (3, 4)),

@@ -230,6 +230,24 @@ def test_time_limit_interrupts_and_nests() -> None:
     assert signal.getitimer(signal.ITIMER_REAL)[0] == 0
 
 
+@pytest.mark.skipif(
+    not hasattr(signal, "setitimer") or threading.current_thread() is not threading.main_thread(),
+    reason="needs SIGALRM in the main thread",
+)
+def test_time_limit_cannot_be_swallowed() -> None:
+    # SymPy's integrator catches ValueError (and Exception) in many places;
+    # the limit must still end the block, and arrive as OracleTimeoutError
+    start = time.monotonic()
+    with pytest.raises(oracle.OracleTimeoutError), oracle.time_limit(0.2):
+        while time.monotonic() - start < 5:
+            try:
+                time.sleep(0.01)
+            except Exception:  # what library code does
+                continue
+    assert time.monotonic() - start < 2
+    assert signal.getitimer(signal.ITIMER_REAL)[0] == 0
+
+
 def test_symbols_named_like_bindings_are_wrapped() -> None:
     # a step written in u is checked with u = x + 1
     st = _step(Sym("u"), p("x+1"), (("u", p("x+1")),))

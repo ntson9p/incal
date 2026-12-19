@@ -825,6 +825,15 @@ class _Interpreter:
         elif name == "lg":
             name = "log"
             base = Int(10, Meta(span=raw.name_span))
+        elif name == "polylog":
+            if raw.sub is None:
+                raise ParseError(
+                    "The polylogarithm needs its order as a subscript, for example "
+                    "`\\operatorname{Li}_{2}(x)`.",
+                    raw.name_span,
+                    "parse-polylog-order",
+                )
+            base = self.ir(raw.sub)
         exponent = None if raw.sup is None or (inverse and not reciprocal) else self.ir(raw.sup)
         arg, end, extra = self._argument(raw)
         span = (raw.span[0], end)

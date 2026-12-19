@@ -58,6 +58,7 @@ FUNCTION_ALIASES: dict[str, str] = {
     "arch": "arcosh",
     "arth": "artanh",
     "cosec": "csc",
+    "Li": "polylog",
 }
 """Other spellings of known functions, accepted as ``\\name`` or
 ``\\operatorname{name}`` and read as the IR name (``\\operatorname{arcsinh}``
@@ -71,8 +72,10 @@ Accepted spellings, as ``\\name`` or ``\\operatorname{name}``: ``sin cos tan
 cot sec csc``, ``arcsin arccos arctan arccot arcsec arccsc``, ``sinh cosh tanh
 coth sech csch``, ``arsinh arcosh artanh`` (also ``arcsinh arccosh arctanh``,
 ``argsinh argcosh argtanh``, ``arsh arch arth``), ``cosec`` (= ``csc``),
-``exp ln log lg``, ``abs``. ``\\sin^{-1}`` … ``\\csc^{-1}`` and
-``\\sinh^{-1} \\cosh^{-1} \\tanh^{-1}`` are the inverse functions
+``exp ln log lg``, ``abs``, the special functions, and ``Li`` (the
+polylogarithm ``\\operatorname{Li}_s(z)``, order as a subscript).
+``\\sin^{-1}`` … ``\\csc^{-1}`` and ``\\sinh^{-1} \\cosh^{-1} \\tanh^{-1}``
+are the inverse functions
 (assumption ``inverse-trig-notation``)."""
 
 MULTIPLY: tuple[str, ...] = ("cdot", "times", "div")

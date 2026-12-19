@@ -727,9 +727,10 @@ class Parser:
             t = self._peek()
             if t.is_char("^") or t.is_char("_"):
                 is_sup = t.text == "^"
-                if not is_sup and fn.text != "log":
+                if not is_sup and fn.text not in ("log", "polylog"):
                     raise ParseError(
-                        f"`{self._show(fn)}` does not take a subscript; only `\\log_b` does.",
+                        f"`{self._show(fn)}` does not take a subscript; only `\\log_b` and "
+                        "`\\operatorname{Li}_s` do.",
                         t.span,
                         "parse-unsupported-subscript",
                     )

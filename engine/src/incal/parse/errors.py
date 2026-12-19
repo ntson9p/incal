@@ -45,6 +45,7 @@ key                                     example input
 ``parse-bad-delimiter``                 ``\\left x``
 ``parse-inverse-function``              ``\\ln^{-1} x``
 ``parse-function-arity``                ``\\sin(1,2)``
+``parse-polylog-order``                 ``\\operatorname{Li}(x)`` (no order)
 ``parse-leibniz-unsupported``           ``\\frac{\\partial f}{\\partial x}``
 ``parse-derivative-form``               ``\\frac{d}{dxdy}x``, ``\\frac{dx^2+1}{dx}``
 ``parse-derivative-order``              ``\\frac{d^2}{dx}``
