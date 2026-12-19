@@ -26,17 +26,20 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from incal.algebra.simplify import SIMPLIFY_TERMS
 from incal.core.rules import Context
 from incal.core.search import STEP_PENALTY, score
 from incal.core.steps import Derivation, Step
-from incal.ir.nodes import Expr, Integral, Sym
-from incal.ir.normal import canonical_key
+from incal.ir.build import mul, num
+from incal.ir.nodes import Expr, Integral, Mul, Neg, Sym
+from incal.ir.normal import canonical_key, rational_value
 from incal.solvers.integral.common import is_indefinite
 
 MAX_DEPTH = 6
+TIDY_ROUNDS = 3
+"""How many more times the "simplify each term" step may run inside one step."""
 """Methods applied one inside another (local rules do not count)."""
 
 WORK_BUDGET = 400
@@ -219,9 +222,49 @@ def solve_all(expr: Expr, depth: int, ctx: Context) -> Derivation | None:
         if sub is None:
             return None
         root = d.result
-        steps = tuple(step.lifted(root, path) for step in sub.steps)
+        steps = tuple(_merged(step.lifted(root, path), path) for step in sub.steps)
         after = root.replace_at(path, sub.result)
+        after = _merge_numbers(after, path) or after
         d = Derivation(d.start, after, d.steps + steps, d.cost + sub.cost)
+
+
+def _merged(step: Step, path: tuple[int, ...]) -> Step:
+    """``step`` with ``9 \\cdot \\frac{1}{2}\\int f`` shown as
+    ``\\frac{9}{2}\\int f`` (the merged product is highlighted)."""
+    before = _merge_numbers(step.before, path)
+    after = _merge_numbers(step.after, path)
+    if before is None and after is None:
+        return step
+    parent = (path[:-1],)
+    return replace(
+        step,
+        before=before or step.before,
+        after=after or step.after,
+        focus_before=parent if before is not None else step.focus_before,
+        focus_after=parent if after is not None else step.focus_after,
+    )
+
+
+def _merge_numbers(tree: Expr, path: tuple[int, ...]) -> Expr | None:
+    """``a (b g)`` → ``(ab) g`` for numbers ``a``, ``b`` when the product
+    ``b g`` sits at ``path`` inside ``a \\cdot □``; ``None`` otherwise."""
+    if not path or path[-1] != 1:
+        return None
+    parent = tree.at(path[:-1])
+    if not isinstance(parent, Mul) or len(parent.factors) != 2:
+        return None
+    outer, inner = parent.factors
+    if not isinstance(inner, Mul) or len(inner.factors) < 2:
+        return None
+    a, b = rational_value(outer), rational_value(inner.factors[0])
+    if a is None or b is None:
+        return None
+    rest = inner.factors[1:]
+    c = a * b
+    merged = mul(*rest) if abs(c) == 1 else mul(num(abs(c)), *rest)
+    if c < 0:
+        merged = Neg(merged)
+    return tree.replace_at(path[:-1], merged)
 
 
 def _first_integral(e: Expr) -> tuple[int, ...] | None:
@@ -242,7 +285,17 @@ def tidied(d: Derivation, ctx: Context) -> Derivation:
     step = SIMPLIFY_TERMS.apply(d.result, ctx)
     if step is None:
         return d
-    return Derivation(d.start, step.after, (*d.steps, step), d.cost + step.cost)
+    for _ in range(TIDY_ROUNDS):  # one step to the end: -3(-\cos x) → 3\cos x
+        again = SIMPLIFY_TERMS.apply(step.after, ctx)
+        if again is None:
+            break
+        step = replace(step, after=again.after, focus_after=again.focus_after)
+    steps = d.steps
+    if steps and steps[-1].rule_id == step.rule_id:  # merge with the last tidy step
+        last = steps[-1]
+        step = replace(last, after=step.after, focus_after=step.focus_after)
+        return Derivation(d.start, step.after, (*steps[:-1], step), d.cost)
+    return Derivation(d.start, step.after, (*steps, step), d.cost + step.cost)
 
 
 def remembered_derivative(

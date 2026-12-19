@@ -18,6 +18,7 @@ from incal.core.steps import Derivation, Level, Msg, Param, Step, StepKind
 from incal.ir.build import add, mul, num
 from incal.ir.nodes import (
     Add,
+    Apply,
     Derivative,
     Expr,
     Frac,
@@ -263,6 +264,23 @@ def goal_step(  # noqa: PLR0917 - mirrors Step
         method_note=method_note,
         cost=cost,
     )
+
+
+FN_POWER = Meta(hints=("fn_power",))
+
+
+def power(base: Expr, exp: Expr) -> Expr:
+    """``base^{exp}``, printed ``\\sin^2 x`` (not ``(\\sin x)^2``) when ``base``
+    is a function of one argument and the exponent is not negative."""
+    value = rational(exp)
+    if (
+        isinstance(base, Apply)
+        and len(base.args) == 1
+        and base.fn != "abs"
+        and (value is None or value > 0)
+    ):
+        return Pow(base, exp, FN_POWER)
+    return Pow(base, exp)
 
 
 def fresh_symbol(avoid: Expr, preferred: tuple[str, ...] = ("u", "v", "w", "t", "s")) -> Sym:

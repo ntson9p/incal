@@ -20,7 +20,7 @@ from math import gcd, lcm
 
 from incal.algebra import poly
 from incal.core.steps import Derivation
-from incal.ir.build import add, mul, num
+from incal.ir.build import add, mul, num, sub
 from incal.ir.nodes import Eq, Expr, Frac, Int, Integral, Neg, Pow, Sym
 from incal.solvers.integral.common import as_poly, poly_expr
 from incal.solvers.integral.rewrite import rewritten
@@ -49,7 +49,12 @@ def _divide(node: Integral, search: Search) -> Iterator[Derivation]:
     if poly.degree(n) < poly.degree(d):
         return
     q, r = poly.divide(n, d)
-    g = poly_expr(q, x) if not r else add(poly_expr(q, x), Frac(poly_expr(r, x), den))
+    if not r:
+        g = poly_expr(q, x)
+    elif r[-1] < 0:  # q - \frac{4}{d}, not q + \frac{-4}{d}
+        g = sub(poly_expr(q, x), Frac(poly_expr(tuple(-c for c in r), x), den))
+    else:
+        g = add(poly_expr(q, x), Frac(poly_expr(r, x), den))
     params = {"q": poly_expr(q, x), "r": poly_expr(r, x), "d": den}
     out = rewritten(node, g, "int.divide", "int-divide", dict(params), search, 1.0)
     if out is not None:

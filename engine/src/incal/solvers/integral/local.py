@@ -12,9 +12,9 @@ from __future__ import annotations
 
 from incal.core.rules import Context
 from incal.core.steps import Level, Step
-from incal.ir.build import mul
+from incal.ir.build import mul, num
 from incal.ir.nodes import Add, Eq, Expr, Int, Integral, Neg, Sym
-from incal.solvers.integral.common import depends, rewrite_step, split_constant
+from incal.solvers.integral.common import depends, rational, rewrite_step, split_constant
 from incal.solvers.integral.table import table_entry
 
 _f, _g, _c = Sym("f"), Sym("g"), Sym("c")
@@ -107,11 +107,15 @@ def constant_multiple(node: Integral, _ctx: Context) -> Step | None:
     if split is None:
         return None
     c, g = split
+    after: Expr = mul(c, Integral(g, x))
+    value = rational(c)
+    if value is not None and value < 0:  # -4\int f, not (-4)\int f
+        after = Neg(Integral(g, x) if value == -1 else mul(num(-value), Integral(g, x)))
     return rewrite_step(
         "int.constant_multiple",
         "int-constant-multiple",
         node,
-        mul(c, Integral(g, x)),
+        after,
         {
             "c": c,
             "formula": Eq(Integral(mul(_c, _f), x), mul(_c, Integral(_f, x))),

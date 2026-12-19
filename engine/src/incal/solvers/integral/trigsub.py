@@ -41,6 +41,7 @@ from incal.solvers.integral.common import (
     fresh_symbol,
     goal_step,
     linear_parts,
+    power,
     rational,
     rewrite_step,
     tidy,
@@ -105,7 +106,7 @@ def _derivative(kind: str, t: Expr) -> Expr:
     if kind == "sin":
         return _fn("cos", t)
     if kind == "tan":
-        return Pow(_fn("sec", t), Int(2))
+        return power(_fn("sec", t), Int(2))
     return mul(_fn("sec", t), _fn("tan", t))
 
 
@@ -122,7 +123,7 @@ def _replace_roots(e: Expr, q: Expr, value: Expr) -> Expr:
         if isinstance(n, Pow) and canonical_key(n.base) == key:
             k = rational(n.exp)
             if k is not None and k.denominator == 2:
-                return Pow(value, num(k * 2))
+                return power(value, num(k * 2))
         kids = n.children()
         if not kids:
             return n
@@ -175,7 +176,7 @@ def _double_angles(e: Expr, t: Sym) -> Expr:
             if n.fn == "sin":
                 return mul(Int(2), s, c)
             if n.fn == "cos":
-                return sub(Pow(c, Int(2)), Pow(s, Int(2)))
+                return sub(power(c, Int(2)), power(s, Int(2)))
         kids = n.children()
         if not kids:
             return n
@@ -245,6 +246,7 @@ def _derivation(  # noqa: PLR0917 - the parts of one substitution
     result = inner.result
     doubled = _double_angles(result, t)
     if doubled != result:
+        doubled = tidy(doubled)
         steps.append(
             rewrite_step(
                 "int.double_angle",
