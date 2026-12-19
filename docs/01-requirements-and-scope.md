@@ -8,7 +8,8 @@
 2. a **step-by-step solution** that a student can follow: every step shows the
    expression before and after, the rule that was used, and a short
    explanation, with sub-steps that can be expanded or collapsed;
-3. optional extras: alternative methods, graphs, and domain/assumption notes.
+3. optional extras: alternative methods, alternate forms of the answer, and
+   domain/assumption notes.
 
 ## 2. Hard constraints
 
@@ -46,7 +47,7 @@
 | F8 | When full steps are not available, show the steps that worked, mark the gap honestly, and still give a verified answer if the answer engine has one. |
 | F9 | Every displayed answer is **verified** independently of the method that produced it (see [07](07-verification-and-quality.md)). |
 | F10 | Explanations are localizable (message keys plus parameters); English only in v1. |
-| F11 | Graph *specifications* (function, domain, shaded area, tangent line) in the JSON where useful; drawing them is a client concern. |
+| F11 | No plots or graphs (decided 2026-12-19, [ADR-0011](adr/0011-wolfram-alpha-math-parity.md)). |
 | F12 | A public, versioned JSON API and a CLI on the same engine; a static HTML report for human review of steps. |
 
 ## 5. Non-functional requirements

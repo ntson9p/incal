@@ -111,11 +111,11 @@ The parser yields an IR; the router decides **what to do** with it.
 | `Derivative(…)` / prime notation | differentiate | evaluate at a point |
 | `Limit(…)` | limit | — |
 | `Sum` / `Product` | evaluate / convergence test (infinite) | partial sums |
-| Equation with one unknown | solve | graph both sides |
+| Equation with one unknown | solve | numeric roots |
 | Equation containing `y'`, `\frac{dy}{dx}` | solve ODE | classify |
-| Inequality | solve | graph |
+| Inequality | solve | — |
 | Set of equations (`cases`) | solve system | — |
-| Plain expression without relations | simplify | factor, expand, derivative, integral, graph, (for polynomials) roots |
+| Plain expression without relations | simplify | factor, expand, derivative, integral, decimal value, (for polynomials) roots |
 | Matrix expression | evaluate | det, inverse, RREF, eigenvalues |
 
 An explicit `task` in the API request overrides the default; that is how the

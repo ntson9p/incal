@@ -73,7 +73,6 @@ future client (web, mobile, third party) can generate an SDK from it.
     { "id": "s3", "rule_id": "alg.factor.gcf", "title": "Simplify", "…": "…" }
   ],
   "alternatives": [ { "method": "tabular-integration", "steps": [ "…" ] } ],
-  "graphs": [ { "kind": "function", "expr": "x*exp(x)", "domain": [-3, 2] } ],
   "timings_ms": { "parse": 3, "steps": 140, "oracle": 95, "verify": 22 }
 }
 ```
@@ -119,7 +118,7 @@ quality quickly, which is the real bottleneck of the project
 
 Any client uses the API unchanged. The response format was chosen for that:
 LaTeX with `\htmlClass` highlight markup (renders directly in KaTeX), plain-text
-forms, localized texts plus raw message keys, and graph *specifications*. A
-future web client would typically use MathLive for input, KaTeX for rendering
-and function-plot for graphs (all MIT); a mobile app could add photo input
+forms, localized texts plus raw message keys. A future web client would
+typically use MathLive for input and KaTeX for rendering (both MIT); a mobile
+app could add photo input
 ([08](08-input-formats-cost.md)).

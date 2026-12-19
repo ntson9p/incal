@@ -22,7 +22,7 @@ flowchart LR
     C --> O[Answer engine<br/>SymPy · Giac · FriCAS]
     S -->|step tree| V[Verifier]
     O -->|reference answer| V
-    V -->|verified step tree| R[Presenter<br/>LaTeX · i18n text · highlights · graphs]
+    V -->|verified step tree| R[Presenter<br/>LaTeX · i18n text · highlights]
     R --> J[Solution JSON]
 ```
 
@@ -99,7 +99,7 @@ future client needs no engine change.
 | `incal.solvers.<family>` | One plug-in per problem family (derivative, integral, limit, equation, ODE, series, matrix, …). See [06](06-solvers-by-domain.md). | `core`, `algebra`, `oracle` |
 | `incal.oracle` | Adapters: IR ↔ SymPy conversion; Giac and other back ends behind one interface with timeouts. | SymPy ≥ 1.15, mpmath; Giac client |
 | `incal.verify` | Per-step and final-answer verification. See [07](07-verification-and-quality.md). | mpmath, `oracle` |
-| `incal.present` | Step tree → solution document: LaTeX with highlight markup, localized text from message keys, collapsible levels, graph specs. | Fluent (i18n) |
+| `incal.present` | Step tree → solution document: LaTeX with highlight markup, localized text from message keys, collapsible levels, alternate forms, decimal values. | Fluent (i18n) |
 | `incal.report` | Static, self-contained HTML rendering of solutions and corpus runs (KaTeX), for reviewing step quality. | KaTeX (bundled) |
 | `incal.cli` | `incal solve`, `incal explain`, `incal corpus`, `incal stats`. | — |
 | `incal_service` | FastAPI app, request validation, caching, worker pool, limits, logging. | FastAPI, SQLite |
@@ -190,7 +190,7 @@ balancer, Redis for a shared cache and job queue, PostgreSQL for the logs.
 | API | **FastAPI** + Pydantic | Typed, OpenAPI schema generated for clients. | Flask, Django |
 | Worker pool | `concurrent.futures.ProcessPoolExecutor`-style pool with per-job child processes and resource limits | No extra infrastructure. | Redis + `arq`/RQ (later, for multi-machine) |
 | Cache / storage | **SQLite** (cache, unsolved log, feedback, stats) | Zero operations for a solo developer. | Redis + PostgreSQL (later) |
-| Front end | **None in v1** ([ADR-0009](adr/0009-backend-only-scope.md)). A static HTML report rendered with **KaTeX** for reviewing steps. | Effort goes into the engine. | A future client can use MathLive (input) + KaTeX (rendering) + function-plot (graphs), all MIT |
+| Front end | **None in v1** ([ADR-0009](adr/0009-backend-only-scope.md)). A static HTML report rendered with **KaTeX** for reviewing steps. | Effort goes into the engine. | A future client can use MathLive (input) + KaTeX (rendering), both MIT |
 | i18n | **Project Fluent** message files | Handles plurals/gender/grammar better than string formatting. | ICU MessageFormat |
 
 ## 5. Cross-cutting concerns

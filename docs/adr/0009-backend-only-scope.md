@@ -18,8 +18,8 @@ v1 deliverables are:
    corpus run) rendered with KaTeX. It exists so humans can *review step
    quality*; it is not a product UI and has no input editor.
 
-Not in v1: web app, MathLive/visual editor, graphs rendering (solutions only
-carry graph *specifications* in JSON), mobile apps, accessibility features of
+Not in v1: web app, MathLive/visual editor, plots of any kind (see
+[ADR-0011](0011-wolfram-alpha-math-parity.md)), mobile apps, accessibility features of
 a UI, and every input format other than **LaTeX strings**. Explanations are
 **English only**, but all text still goes through message keys so other
 languages can be added without code changes.
@@ -32,5 +32,5 @@ languages can be added without code changes.
   an API-first core; editors such as MathLive can be added by any client
   later).
 - The API's response format (LaTeX with `\htmlClass` highlight markup,
-  localized text, graph specs) is designed so a future client needs no engine
+  localized text) is designed so a future client needs no engine
   change.

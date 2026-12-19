@@ -14,7 +14,7 @@ flowchart LR
     ROUTE --> ORACLE[Answer engines<br/>SymPy · Giac · FriCAS]
     STEP --> VERIFY[Verifier<br/>every step + final answer]
     ORACLE --> VERIFY
-    VERIFY --> OUT[Solution JSON<br/>LaTeX steps · highlights ·<br/>English text · graph specs]
+    VERIFY --> OUT[Solution JSON<br/>LaTeX steps · highlights ·<br/>English text · alternate forms]
     OUT --> REP[Static HTML report<br/>for reviewing steps]
 ```
 
