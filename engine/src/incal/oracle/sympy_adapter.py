@@ -20,11 +20,13 @@ from incal.ir.build import PI, E, I, add, mul, num
 from incal.ir.nodes import (
     Add,
     Apply,
+    At,
     Const,
     ConstKind,
     Dec,
     Derivative,
     Domain,
+    Eq,
     Expr,
     Frac,
     Int,
@@ -130,6 +132,10 @@ def to_sympy(e: Expr) -> SympyExpr:
         return fn(*args)
     if isinstance(e, Derivative):
         return sympy.Derivative(to_sympy(e.expr), (_symbol(e.var), e.order))
+    if isinstance(e, At):
+        return sympy.Subs(to_sympy(e.expr), _symbol(e.var), to_sympy(e.point))
+    if isinstance(e, Eq):
+        return sympy.Eq(to_sympy(e.lhs), to_sympy(e.rhs), evaluate=False)
     raise OracleError(f"{type(e).__name__} is not supported by the SymPy adapter yet")
 
 

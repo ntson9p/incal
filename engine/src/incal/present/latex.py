@@ -16,6 +16,7 @@ from collections.abc import Mapping
 from incal.ir.nodes import (
     Add,
     Apply,
+    At,
     Const,
     ConstKind,
     Dec,
@@ -34,6 +35,7 @@ from incal.ir.nodes import (
     Rat,
     Root,
     Sym,
+    Tuple,
     Wild,
     WildSeq,
 )
@@ -84,6 +86,8 @@ def to_latex(
 
 def precedence(expr: Expr) -> int:
     """Binding strength of the node's outermost operator."""
+    if isinstance(expr, Tuple) and "bare" in expr.hints():
+        return 0
     if isinstance(expr, (Eq, Ne)):
         return PREC_REL
     if isinstance(expr, Add):
@@ -157,13 +161,31 @@ class _Printer:
             return f"\\sqrt[{self.p(e.index, (*path, 1), 0)}]{{{rad}}}"
         if isinstance(e, Apply):
             return self._apply(e, path, force_parens=False)
+        if isinstance(e, Derivative) and is_dependent(e.expr):
+            # dy/dx for a dependent variable y = y(x) (implicit differentiation)
+            assert isinstance(e.expr, Apply)
+            name, var = _symbol(e.expr.fn), self.p(e.var, (*path, 1), PREC_ATOM)
+            if e.order == 1:
+                return f"\\frac{{d{name}}}{{d{var}}}"
+            return f"\\frac{{d^{{{e.order}}}{name}}}{{d{var}^{{{e.order}}}}}"
         if isinstance(e, Derivative):
             var = self.p(e.var, (*path, 1), PREC_ATOM)
+            d = "\\partial " if "partial" in e.hints() else "d"
             if e.order == 1:
-                op = f"\\frac{{d}}{{d{var}}}"
+                op = f"\\frac{{{d.strip()}}}{{{d}{var}}}"
             else:
-                op = f"\\frac{{d^{{{e.order}}}}}{{d{var}^{{{e.order}}}}}"
+                op = f"\\frac{{{d.strip()}^{{{e.order}}}}}{{{d}{var}^{{{e.order}}}}}"
             return f"{op}{paren(self.p(e.expr, (*path, 0), 0))}"
+        if isinstance(e, At):
+            body = self.p(e.expr, (*path, 0), 0)
+            var = self.p(e.var, (*path, 1), PREC_ATOM)
+            point = self.p(e.point, (*path, 2), 0)
+            return f"\\left. {body} \\right|_{{{var}={point}}}"
+        if isinstance(e, Tuple):
+            items = [self.p(t, (*path, i), PREC_REL) for i, t in enumerate(e.items)]
+            if "bare" in e.hints():
+                return ",\\ ".join(items)
+            return paren(", ".join(items))
         if isinstance(e, Integral):
             body = self.p(e.expr, (*path, 0), PREC_MUL + 1)
             var = self.p(e.var, (*path, 1), PREC_ATOM)
@@ -259,6 +281,8 @@ class _Printer:
         return f"{base}^{{{exp}}}"
 
     def _apply(self, e: Apply, path: Path, *, force_parens: bool) -> str:
+        if is_dependent(e):
+            return _symbol(e.fn)
         args = [self.p(a, (*path, i), 0) for i, a in enumerate(e.args)]
         if e.fn == "abs":
             return f"\\left|{args[0]}\\right|"
@@ -274,6 +298,12 @@ class _Printer:
         if simple and not force_parens:
             return f"{fn} {args[0]}"
         return f"{fn}{paren(args[0])}"
+
+
+def is_dependent(e: Expr) -> bool:
+    """``y`` standing for ``y(x)``: a user function with the ``dependent``
+    hint (implicit differentiation, ODEs). Printed as its name."""
+    return isinstance(e, Apply) and not e.is_known and "dependent" in e.hints()
 
 
 def _fn_name(fn: str) -> str:

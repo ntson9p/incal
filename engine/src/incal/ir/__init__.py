@@ -7,6 +7,7 @@ from incal.ir.nodes import (
     KNOWN_FUNCTIONS,
     Add,
     Apply,
+    At,
     Const,
     ConstKind,
     Dec,
@@ -27,6 +28,7 @@ from incal.ir.nodes import (
     Rat,
     Root,
     Sym,
+    Tuple,
     Wild,
     WildSeq,
 )
@@ -35,6 +37,7 @@ __all__ = [
     "KNOWN_FUNCTIONS",
     "Add",
     "Apply",
+    "At",
     "Const",
     "ConstKind",
     "Dec",
@@ -55,6 +58,7 @@ __all__ = [
     "Rat",
     "Root",
     "Sym",
+    "Tuple",
     "Wild",
     "WildSeq",
 ]

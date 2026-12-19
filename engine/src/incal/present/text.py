@@ -9,6 +9,7 @@ from __future__ import annotations
 from incal.ir.nodes import (
     Add,
     Apply,
+    At,
     Const,
     ConstKind,
     Dec,
@@ -26,10 +27,18 @@ from incal.ir.nodes import (
     Rat,
     Root,
     Sym,
+    Tuple,
     Wild,
     WildSeq,
 )
-from incal.present.latex import PREC_ADD, PREC_ATOM, PREC_MUL, PREC_POW, precedence
+from incal.present.latex import (
+    PREC_ADD,
+    PREC_ATOM,
+    PREC_MUL,
+    PREC_POW,
+    is_dependent,
+    precedence,
+)
 
 _CONSTANTS = {
     ConstKind.E: "e",
@@ -91,10 +100,22 @@ def _node(e: Expr) -> str:
             return f"sqrt({_p(e.radicand, 0)})"
         return f"root({_p(e.radicand, 0)}, {_p(e.index, 0)})"
     if isinstance(e, Apply):
+        if is_dependent(e):
+            return e.fn
         return f"{e.fn}({', '.join(_p(a, 0) for a in e.args)})"
+    if isinstance(e, Derivative) and is_dependent(e.expr):
+        order = f"^{e.order}" if e.order > 1 else ""
+        assert isinstance(e.expr, Apply)
+        return f"d{order}{e.expr.fn}/d{e.var.name}{order}"
     if isinstance(e, Derivative):
         order = f"^{e.order}" if e.order > 1 else ""
-        return f"d{order}/d{e.var.name}{order}({_p(e.expr, 0)})"
+        d = "∂" if "partial" in e.hints() else "d"
+        return f"{d}{order}/{d}{e.var.name}{order}({_p(e.expr, 0)})"
+    if isinstance(e, At):
+        return f"at({_p(e.expr, 0)}, {e.var.name} = {_p(e.point, 0)})"
+    if isinstance(e, Tuple):
+        inner = ", ".join(_p(t, 0) for t in e.items)
+        return inner if "bare" in e.hints() else f"({inner})"
     if isinstance(e, Integral):
         if e.lower is not None and e.upper is not None:
             return f"integrate({_p(e.expr, 0)}, {e.var.name}, {_p(e.lower, 0)}, {_p(e.upper, 0)})"

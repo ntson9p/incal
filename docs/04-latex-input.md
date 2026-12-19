@@ -124,6 +124,34 @@ The **main variable** is chosen as: the bound variable (`dx`, `x\to`), else
 `x`, else the only free symbol, else the alphabetically first one — recorded
 as an assumption when there was a choice.
 
+### 4.1 Derivative problems: input conventions (Phase 1)
+
+Input is LaTeX plus an optional `task` ([ADR-0009](adr/0009-backend-only-scope.md)).
+Points and parameters are written in the LaTeX itself, after a top-level
+comma (`x^2,\ x=1`), which the parser reads as a `Tuple` with the `bare`
+hint.
+
+| Problem | LaTeX (examples) | `task` | IR |
+|---|---|---|---|
+| derivative | `\frac{d}{dx}\left(x^2\sin x\right)`, `\frac{d}{dx}[\ln x]`, `\frac{\mathrm{d}}{\mathrm{d}x}x^3` | `auto` | `Derivative(f, x)` |
+| derivative of an expression | `x^2\sin x` | `differentiate` | router wraps in `Derivative` (main variable) |
+| `y = f(x)` | `y=x^2\sin x` | `differentiate` | derivative of the right side, shown as `\frac{dy}{dx}` |
+| Leibniz with an operand | `\frac{d(x^2+1)}{dx}`, `\frac{d^2}{dx^2}\sin x` | `auto` | `Derivative` |
+| prime notation | `(x^3+2x)'`, `\left(\sin x\right)''` | `auto` | `Derivative` w.r.t. the main variable (assumption when there was a choice) |
+| higher order | `\frac{d^3}{dx^3}x^5` | `auto` | `Derivative(f, x, 3)` |
+| partial | `\frac{\partial}{\partial x}\left(x^2y\right)`, `\frac{\partial^2}{\partial x\partial y}(x^2y^3)`, `\frac{\partial f}{\partial x}` with `f` written out | `auto` | nested `Derivative` with the `partial` hint; ∂²/∂x∂y = ∂/∂x(∂/∂y ·) |
+| at a point | `\left.\frac{d}{dx}(x^2)\right\|_{x=3}`, `\frac{d}{dx}(x^2)\Big\|_{x=3}`, `x^2,\ x=3` with `differentiate` | `auto` / `differentiate` | `At(Derivative(f, x), x, 3)` |
+| tangent / normal line | `x^2,\ x=1`; `y=x^2,\ x=1`; `x^2,\ (1, 1)` | `tangent_line`, `normal_line` | `Tuple(f, Eq(x, a))` or `Tuple(f, Tuple(a, b))` |
+| implicit | `x^2+y^2=25`; `\frac{dy}{dx},\ x^2+y^2=25` | `implicit_differentiate` (or `differentiate` on an equation with `y` on both sides) | `Eq` with `y` read as `y(x)` |
+
+- `\frac{dy}{dx}`, `y'`, `y''`: `y` becomes a **dependent variable**
+  `Apply("y", (x,))` with the `dependent` hint; it prints as `y`, and its
+  derivative prints as `\frac{dy}{dx}`.
+- The main variable for prime notation and for `differentiate`: `x`, else
+  `t`, else the only free symbol, else an error asking for `\frac{d}{d…}`.
+- `\left. … \right|_{x=a}`, `\Big|_{x=a}`, `\bigg|_{x=a}`, `|_{x=a}` after a
+  derivative: evaluation at a point (`At`).
+
 ## 5. Errors
 
 Errors are part of the user experience: point at the position, say what was

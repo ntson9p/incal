@@ -19,3 +19,4 @@ Short records of the decisions that shape `incal`. Each has a status:
 | [0011](0011-wolfram-alpha-math-parity.md) | Wolfram\|Alpha parity in mathematics: scope and non-goals | Accepted |
 | [0012](0012-oracle-portfolio.md) | Oracle portfolio of open-source engines, verified and ranked | Accepted |
 | [0013](0013-phase-0-dependencies.md) | Phase 0 dependency set: SymPy, mpmath; own Fluent subset; vendored KaTeX; TOML corpora | Accepted |
+| [0014](0014-service-dependencies.md) | HTTP service in a separate package: FastAPI, Pydantic, Uvicorn; SQLite cache; process pool with limits | Accepted |

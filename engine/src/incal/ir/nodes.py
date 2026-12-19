@@ -471,6 +471,48 @@ class Limit(Expr):
         return ("Limit", self.side)
 
 
+@dataclass(frozen=True, slots=True)
+class At(Expr):
+    """``expr`` evaluated at ``var = point``: ``\\left. expr \\right|_{var=point}``.
+
+    Used for "the derivative at a point": ``At(Derivative(f, x), x, 2)``.
+    ``var`` is bound inside ``expr``.
+    """
+
+    expr: Expr
+    var: Sym
+    point: Expr
+    meta: Meta | None = field(default=_NO_META, compare=False, hash=False, repr=False)
+
+    def children(self) -> tuple[Expr, ...]:
+        return (self.expr, self.var, self.point)
+
+    def rebuild(self, children: tuple[Expr, ...]) -> Expr:
+        expr, var, point = children
+        if not isinstance(var, Sym):
+            raise TypeError("the variable of an At must be a Sym")
+        return At(expr, var, point, self.meta)
+
+
+@dataclass(frozen=True, slots=True)
+class Tuple(Expr):
+    """An ordered list: a point ``(1, 2)`` or a problem with parameters
+    (``x^2, x=1``). Has no numeric value."""
+
+    items: tuple[Expr, ...]
+    meta: Meta | None = field(default=_NO_META, compare=False, hash=False, repr=False)
+
+    def __post_init__(self) -> None:
+        if len(self.items) < 2 and not _is_seq_pattern(self.items):
+            raise ValueError("a Tuple has at least two items")
+
+    def children(self) -> tuple[Expr, ...]:
+        return self.items
+
+    def rebuild(self, children: tuple[Expr, ...]) -> Expr:
+        return Tuple(children, self.meta)
+
+
 # ---------------------------------------------------------------------------
 # Relations
 # ---------------------------------------------------------------------------

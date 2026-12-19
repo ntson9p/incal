@@ -22,6 +22,7 @@ import mpmath
 from incal.ir.nodes import (
     Add,
     Apply,
+    At,
     Const,
     ConstKind,
     Dec,
@@ -84,6 +85,9 @@ def exact_value(expr: Expr, env: Mapping[Sym, Fraction]) -> Fraction | None:
         if b == 0 and e <= 0:  # 0^0 and 0^(-n) are undefined
             return None
         return b ** int(e)
+    if isinstance(expr, At):
+        point = exact_value(expr.point, env)
+        return None if point is None else exact_value(expr.expr, {**env, expr.var: point})
     return None
 
 
@@ -175,6 +179,9 @@ def _mp(e: Expr, env: Mapping[Sym, Mpc]) -> Mpc | None:
         return _apply(e, env)
     if isinstance(e, Derivative):
         return _derivative(e, env)
+    if isinstance(e, At):
+        point = _mp(e.point, env)
+        return None if point is None else _mp(e.expr, {**env, e.var: point})
     return None
 
 
