@@ -13,7 +13,15 @@ from __future__ import annotations
 from incal.core.rules import Context
 from incal.core.steps import Derivation
 from incal.ir.nodes import Expr, Integral
-from incal.solvers.integral import local, parts, rational, rewrite, substitution, trig
+from incal.solvers.integral import (
+    local,
+    parts,
+    rational,
+    rewrite,
+    substitution,
+    trig,
+    trigsub,
+)
 from incal.solvers.integral.search import (
     configure,
     deepening,
@@ -32,6 +40,7 @@ configure(
         *trig.METHODS,
         substitution.METHOD,
         *parts.METHODS,
+        *trigsub.METHODS,
     ],
 )
 

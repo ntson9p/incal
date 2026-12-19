@@ -30,6 +30,8 @@ from incal.ir.nodes import Apply, Expr, Frac, Int, Integral, Pow, Root, Sym
 from incal.ir.normal import canonical_key
 from incal.ir.subst import substitute
 from incal.solvers.integral.common import (
+    as_poly,
+    bracketed,
     depends,
     derivative,
     fresh_symbol,
@@ -135,12 +137,44 @@ def _ratio(m: Expr, n: Expr) -> Fraction | None:
 
 def _direct(f: Expr, g: Expr, dg: Expr, x: Sym, u: Sym) -> Expr | None:
     q = normalize(Frac(f, dg), QUOTIENT)
-    h = _replace(q, normalize(g, QUOTIENT), u)
-    if depends(h, x):
+    h: Expr | None = _replace(q, normalize(g, QUOTIENT), u)
+    if h is not None and depends(h, x):
         h = _replace(q, g, u)
-    if depends(h, x):
+    if h is not None and depends(h, x):
+        h = _even_powers(h, g, x, u)
+    if h is None or depends(h, x):
         return None
     return normalize(h, QUOTIENT)
+
+
+def _even_powers(e: Expr, g: Expr, x: Sym, u: Sym) -> Expr | None:
+    """For ``u = \\sqrt{Ax^2 + c}``, ``e`` with each ``x^{2k}`` written as
+    ``((u^2 - c)/A)^k``: ``x^2 = u^2 + 4`` for ``u = \\sqrt{x^2 - 4}``."""
+    radicand: Expr | None = None
+    if isinstance(g, Root) and rational(g.index) == 2:
+        radicand = g.radicand
+    elif isinstance(g, Pow) and rational(g.exp) == Fraction(1, 2):
+        radicand = g.base
+    p = None if radicand is None else as_poly(radicand, x)
+    if p is None or len(p) != 3 or p[1] != 0 or p[2] == 0:
+        return None
+    c, a = p[0], p[2]
+    square = sub(Pow(u, Int(2)), num(c)) if c != 0 else Pow(u, Int(2))
+    value = normalize(Frac(square, num(a)), QUOTIENT) if a != 1 else square
+
+    def go(n: Expr) -> Expr:
+        if isinstance(n, Pow) and n.base == x:
+            k = rational(n.exp)
+            if k is not None and k.denominator == 1 and k % 2 == 0:
+                half = int(k) // 2
+                return bracketed(value) if half == 1 else Pow(bracketed(value), Int(half))
+        kids = n.children()
+        if not kids:
+            return n
+        new = tuple(go(c) for c in kids)
+        return n if new == kids else n.rebuild(new)
+
+    return go(e)
 
 
 def _inverse(g: Expr, x: Sym, u: Sym) -> tuple[Expr, Expr] | None:

@@ -70,6 +70,30 @@ SOLVED = [
     r"\sec^4 x",
     r"\tan^3 x\sec x",
     r"\sin(3x)\cos(2x)",
+    r"\sec^3 x",
+    r"\csc^3 x",
+    r"\frac{1}{\sec x}",
+    r"\sin x\tan x",
+    r"\frac{\sin^2 x}{\cos x}",
+    # trigonometric substitution (sine, tangent, secant)
+    r"\sqrt{9-x^2}",
+    r"\frac{x^2}{\sqrt{1-x^2}}",
+    r"\sqrt{x^2+1}",
+    r"\frac{1}{(x^2+4)^{3/2}}",
+    r"\frac{\sqrt{x^2-9}}{x^2}",
+    r"\frac{x^2}{\sqrt{x^2-4}}",
+    # algebraic substitution u = \sqrt{x^2 + c}
+    r"\frac{x^3}{\sqrt{x^2+1}}",
+]
+
+UNCASED = [
+    # SymPy answers these with cases (Piecewise), so there is no single
+    # oracle answer to compare with; the answer must still pass the
+    # derivative check on the whole real domain (both branches x < -a and
+    # x > a), which is what the secant substitution has to get right.
+    r"\frac{\sqrt{4x^2-1}}{x}",
+    r"\frac{\sqrt{x^2-4}}{x}",
+    r"\frac{1}{x^2\sqrt{x^2-4}}",
 ]
 
 
@@ -91,10 +115,32 @@ def test_solved_with_verified_steps(integrand: str) -> None:
     assert any(antiderivative(f, e, x).status != VStatus.FAILED for e in (found, realify(found)))
 
 
+@pytest.mark.parametrize("integrand", UNCASED)
+def test_solved_on_both_branches(integrand: str) -> None:
+    f = parse_latex(integrand).expr
+    d = integrate(Integral(f, x), Context(variable=x))
+    assert d is not None
+    d = verify_derivation(d, oracle.symbolic_equal)
+    assert worst_status(d.steps) != VStatus.FAILED
+    assert antiderivative(f, d.result, x).status != VStatus.FAILED
+
+
+def test_secant_substitution_is_checked_for_x_above_a() -> None:
+    f = parse_latex(r"\frac{x^2}{\sqrt{x^2-4}}").expr
+    d = integrate(Integral(f, x), Context(variable=x))
+    assert d is not None
+    (top,) = d.steps
+    assert top.rule_id == "int.trig_substitution"
+    rewrite = top.children[0]
+    assert rewrite.rule_id == "int.trig_substitution_rewrite"
+    assert rewrite.conditions_added  # x > 2, where θ = arcsec(x/2)
+    assert not top.conditions_added  # the answer itself holds for x < -2 too
+
+
 def test_every_message_exists() -> None:
     bundle = load_bundle("en")
     keys = {f"int-table-{k}" for k in TABLE_KINDS}
-    for integrand in SOLVED:
+    for integrand in [*SOLVED, *UNCASED]:
         d = integrate(Integral(parse_latex(integrand).expr, x), Context(variable=x))
         assert d is not None
         for step in _walk(d):

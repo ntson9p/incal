@@ -25,14 +25,21 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from fractions import Fraction
 
-from incal.algebra.terms import read_sum
+from incal.algebra.terms import Options, normalize, read_sum
 from incal.core.steps import Derivation, Param
 from incal.ir.build import add, mul, num, sub
-from incal.ir.nodes import Apply, Eq, Expr, Frac, Int, Integral, Pow, Sym
+from incal.ir.nodes import Apply, Eq, Expr, Frac, Int, Integral, Neg, Pow, Sym
 from incal.ir.normal import canonical_key
-from incal.solvers.integral.common import TIDY, depends, linear_parts, tidy
+from incal.solvers.integral.common import (
+    TIDY,
+    depends,
+    linear_parts,
+    rational,
+    rewrite_step,
+    tidy,
+)
 from incal.solvers.integral.rewrite import rewritten
-from incal.solvers.integral.search import Method, Search
+from incal.solvers.integral.search import Method, Search, tidied
 
 _ONE = Int(1)
 
@@ -107,7 +114,10 @@ def _odd_power(node: Integral, search: Search) -> Iterator[Derivation]:
         return
     for odd in sorted(family):
         n = m.powers.get(odd, 0)
-        if n < 3 or n % 2 == 0:
+        others = [k for k in m.powers if k != odd and m.powers[k]]
+        # sin^3 x, sin^3 x cos^2 x; also a negative odd power next to the
+        # other function: \\frac{\\sin^2 x}{\\cos x} = \\frac{\\sin^2 x \\cos x}{1 - \\sin^2 x}
+        if n % 2 == 0 or n == 1 or (n < 0 and not others):
             continue
         other, c, sign = _ODD[odd]
         square = Pow(_fn(other, m.u), Int(2))
@@ -116,7 +126,7 @@ def _odd_power(node: Integral, search: Search) -> Iterator[Derivation]:
         else:
             identity = sub(_ONE, square)
         k = (n - 1) // 2
-        factors = [Pow(identity, Int(k)) if k > 1 else identity, *_rest(m, (odd,)), _fn(odd, m.u)]
+        factors = [identity if k == 1 else Pow(identity, Int(k)), *_rest(m, (odd,)), _fn(odd, m.u)]
         g = _product(m, factors)
         out = rewritten(
             node,
@@ -158,14 +168,16 @@ def _power_reduce(node: Integral, search: Search) -> Iterator[Derivation]:
 # -- tangent, cotangent, secant ---------------------------------------------------------------
 def _tan_power(node: Integral, search: Search) -> Iterator[Derivation]:
     m = _monomial(node.expr, node.var)
-    if m is None or len(m.powers) != 1:
+    if m is None:
         return
-    ((name, n),) = m.powers.items()
-    if name not in ("tan", "cot") or n < 2:
-        return
+    name = "tan" if "tan" in m.powers else "cot"
     partner = "sec" if name == "tan" else "csc"
+    n = m.powers.get(name, 0)
+    if n < 2 or not set(m.powers) <= {name, partner} or (n % 2 and m.powers.get(partner, 0)):
+        return  # tan^3 x sec x: the odd-tangent method keeps sec x tan x
     identity = sub(Pow(_fn(partner, m.u), Int(2)), _ONE)
     factors = [_pow(name, m.u, n - 2), identity] if n > 2 else [identity]
+    factors.extend(_rest(m, (name,)))
     g = _product(m, factors)
     out = rewritten(node, g, "int.tan_power", "int-tan-power", {"fn": _fn(name, m.u)}, search, 1.0)
     if out is not None:
@@ -245,7 +257,125 @@ def _product_to_sum(node: Integral, search: Search) -> Iterator[Derivation]:
         yield out
 
 
+# -- reciprocals and sines/cosines -------------------------------------------------------------
+_RECIPROCAL = {"sec": "cos", "csc": "sin", "cot": "tan", "tan": "cot", "cos": "sec", "sin": "csc"}
+_SINCOS: dict[str, tuple[str | None, str | None]] = {
+    "tan": ("sin", "cos"),
+    "cot": ("cos", "sin"),
+    "sec": (None, "cos"),
+    "csc": (None, "sin"),
+}
+
+
+def _reciprocal(node: Integral, search: Search) -> Iterator[Derivation]:
+    """``\\frac{1}{\\sec u} = \\cos u`` and the other reciprocal identities."""
+    terms = read_sum(node.expr, TIDY)
+    if len(terms) != 1:
+        return
+    t = terms[0]
+    changed = False
+    factors: list[tuple[Expr, object]] = []
+    for base, exp in t.factors:
+        if (
+            isinstance(base, Apply)
+            and base.fn in ("sec", "csc", "cot")
+            and isinstance(exp, Fraction)
+            and exp < 0
+        ):
+            factors.append((_fn(_RECIPROCAL[base.fn], base.args[0]), -exp))
+            changed = True
+        else:
+            factors.append((base, exp))
+    if not changed:
+        return
+    g = tidy(mul(num(t.coef), *(_power_of(b, e) for b, e in factors)))
+    out = rewritten(node, g, "int.reciprocal_trig", "int-reciprocal-trig", {}, search, 0.5)
+    if out is not None:
+        yield out
+
+
+def _power_of(base: Expr, exp: object) -> Expr:
+    if isinstance(exp, Fraction):
+        return base if exp == 1 else Pow(base, num(exp))
+    assert isinstance(exp, Expr)
+    return Pow(base, exp)
+
+
+def _sin_cos(node: Integral, search: Search) -> Iterator[Derivation]:
+    """Write tangents, cotangents, secants and cosecants with sines and
+    cosines (a last resort for mixed products such as ``\\sin x\\tan x``)."""
+    x, f = node.var, node.expr
+    terms = read_sum(f, TIDY)
+    if len(terms) != 1:
+        return
+    t = terms[0]
+    names = {b.fn for b, _ in t.factors if isinstance(b, Apply)}
+    if not names & set(_SINCOS) or len(t.factors) < 2:
+        return
+    out_factors: list[Expr] = []
+    for base, exp in t.factors:
+        if isinstance(base, Apply) and base.fn in _SINCOS and depends(base, x):
+            top, bottom = _SINCOS[base.fn]
+            u = base.args[0]
+            ratio = Frac(_fn(top, u) if top else Int(1), _fn(bottom, u) if bottom else Int(1))
+            out_factors.append(_power_of(ratio, exp))
+        else:
+            out_factors.append(_power_of(base, exp))
+    g = normalize(mul(num(t.coef), *out_factors), Options(combine=True, cancel=True))
+    if canonical_key(g) == canonical_key(f):
+        return
+    out = rewritten(node, g, "int.sin_cos", "int-sin-cos", {}, search, 1.5)
+    if out is not None:
+        yield out
+
+
+# -- reduction formulas -----------------------------------------------------------------------
+def _sec_reduction(node: Integral, search: Search) -> Iterator[Derivation]:
+    """The reduction formula, for ``n ≥ 3``:
+    ``\\int \\sec^n u\\,du = \\frac{\\sec^{n-2} u\\tan u}{n-1}
+    + \\frac{n-2}{n-1}\\int \\sec^{n-2} u\\,du`` (the cosecant likewise, with
+    ``-\\csc^{n-2} u\\cot u``)."""
+    x = node.var
+    m = _monomial(node.expr, x)
+    if m is None or len(m.powers) != 1:
+        return
+    ((name, n),) = m.powers.items()
+    if name not in ("sec", "csc") or n < 3:
+        return
+    parts = linear_parts(m.u, x)
+    assert parts is not None
+    a = parts[0]
+    partner = "tan" if name == "sec" else "cot"
+    k = Fraction(1, n - 1)
+    boundary = mul(_pow(name, m.u, n - 2), _fn(partner, m.u))
+    over = Frac(boundary, mul(num(n - 1), a)) if rational(a) != 1 else Frac(boundary, num(n - 1))
+    first: Expr = Neg(over) if name == "csc" else over
+    rest = mul(num(k * (n - 2)), Integral(_pow(name, m.u, n - 2), x))
+    after = tidy(mul(num(m.coef), add(first, rest)))
+    v, u = Sym("n"), Sym("u")
+    edge: Expr = Frac(mul(Pow(_fn(name, u), sub(v, Int(2))), _fn(partner, u)), sub(v, Int(1)))
+    formula = Eq(
+        Integral(Pow(_fn(name, u), v), u),
+        add(
+            Neg(edge) if name == "csc" else edge,
+            mul(
+                Frac(sub(v, Int(2)), sub(v, Int(1))), Integral(Pow(_fn(name, u), sub(v, Int(2))), u)
+            ),
+        ),
+    )
+    step = rewrite_step(
+        "int.sec_reduction", "int-sec-reduction", node, after, {"formula": formula}, cost=1.5
+    )
+    rest_d = search.everything(after)
+    if rest_d is None:
+        return
+    yield tidied(Derivation(node, after, (step,), step.cost).then(rest_d), search.ctx)
+
+
 METHODS = [
+    Method("int.reciprocal_trig", 0.5, _reciprocal),
+    Method("int.sec_reduction", 1.5, _sec_reduction),
+    Method("int.sin_cos", 1.5, _sin_cos),
     Method("int.trig_odd_power", 1.0, _odd_power),
     Method("int.tan_power", 1.0, _tan_power),
     Method("int.sec_even", 1.0, _sec_even),

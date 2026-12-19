@@ -166,6 +166,47 @@ int-tan-odd-sec = The power of the tangent is odd: we keep \(\sec u \tan u\) and
 int-product-to-sum = We turn the product into a sum with a product-to-sum identity: { $f } = { $g }.
     .title = Use a product-to-sum identity
 
+int-reciprocal-trig = We replace each reciprocal of a trigonometric function by the matching function, for example \(1/\sec u = \cos u\) and \(1/\csc u = \sin u\).
+    .title = Use the reciprocal identities
+
+int-sin-cos = We write every trigonometric function with sines and cosines; the integrand then simplifies.
+    .title = Write in terms of sine and cosine
+
+int-sec-reduction = We use the reduction formula { $formula }, which lowers the power by 2 and leaves an integral we already know how to finish.
+    .title = Use the reduction formula
+
+int-double-angle = The answer contains double angles, which we write with single angles: \(\sin 2{ $t } = 2\sin { $t }\cos { $t }\) and \(\cos 2{ $t } = \cos^2 { $t } - \sin^2 { $t }\). Then every function of \({ $t }\) can be read off the right triangle.
+    .title = Expand the double angles
+
+## Trigonometric substitution
+
+int-trig-substitution-sin = The integrand contains { $root }, the square root of a constant minus a square. We substitute { $sub }, because \(1 - \sin^2 { $t } = \cos^2 { $t }\) removes the root.
+    .title = Substitute { $sub }
+
+int-trig-substitution-tan = The integrand contains { $root }, the square root of a square plus a constant. We substitute { $sub }, because \(1 + \tan^2 { $t } = \sec^2 { $t }\) removes the root.
+    .title = Substitute { $sub }
+
+int-trig-substitution-sec = The integrand contains { $root }, the square root of a square minus a constant. We substitute { $sub }, because \(\sec^2 { $t } - 1 = \tan^2 { $t }\) removes the root.
+    .title = Substitute { $sub }
+
+int-trig-sub-sin = With \({ $x } = { $phi }\) we have \(d{ $x } = { $dphi }\,d{ $t }\) and \({ $root } = { $value }\). No absolute value is needed: we take \(-\pi/2 \le { $t } \le \pi/2\), where \(\cos { $t } \ge 0\).
+    .title = Rewrite the integral in terms of \({ $t }\)
+
+int-trig-sub-tan = With \({ $x } = { $phi }\) we have \(d{ $x } = { $dphi }\,d{ $t }\) and \({ $root } = { $value }\). No absolute value is needed: we take \(-\pi/2 < { $t } < \pi/2\), where \(\sec { $t } > 0\).
+    .title = Rewrite the integral in terms of \({ $t }\)
+
+int-trig-sub-sec = With \({ $x } = { $phi }\) we have \(d{ $x } = { $dphi }\,d{ $t }\) and \({ $root } = { $value }\). No absolute value is needed: we take \(0 \le { $t } < \pi/2\) on the positive branch and \(\pi \le { $t } < 3\pi/2\) on the negative one, where \(\tan { $t } \ge 0\).
+    .title = Rewrite the integral in terms of \({ $t }\)
+
+int-trig-sub-back-sin = From { $ratio } we draw a right triangle and read off the other trigonometric functions of \({ $t }\) in terms of \({ $x }\); also { $theta }.
+    .title = Substitute back
+
+int-trig-sub-back-tan = From { $ratio } we draw a right triangle and read off the other trigonometric functions of \({ $t }\) in terms of \({ $x }\); also { $theta }.
+    .title = Substitute back
+
+int-trig-sub-back-sec = From { $ratio } we draw a right triangle and read off the other trigonometric functions of \({ $t }\) in terms of \({ $x }\). For \({ $t }\) itself we use { $theta }; on the negative branch the two differ by \(\pi\), a constant that the constant of integration absorbs.
+    .title = Substitute back
+
 ## Finishing
 
 int-constant-of-integration = Every antiderivative differs from this one by a constant, so we add an arbitrary constant { $c }.
