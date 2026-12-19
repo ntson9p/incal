@@ -126,6 +126,7 @@ DIVERGENT = [
     r"\int_0^1\frac{\ln x}{x}\,dx",
     r"\int_2^{\infty}\frac{dx}{x\ln x}",
     r"\int_{-1}^{1}\frac{dx}{x^2}",
+    r"\int_0^{1} \frac{\cos x}{x}\,dx",
 ]
 
 
@@ -190,6 +191,14 @@ LIMITS = [
     (r"-\ln\left|\cos t\right|", parse_latex(r"\frac{\pi}{2}").expr, "-"),
     (r"\arcsin t", Int(1), "-"),
     (r"\frac{t^2-1}{t-1}", Int(1), "+"),
+    (r"\sinh t", NEG_INF, None),
+    (r"\cosh(2t)e^{-t}", INF, None),
+    (r"\arctan(\sinh t)", INF, None),
+    (r"\operatorname{erfc}(t)", INF, None),
+    (r"\operatorname{Ei}(t)", Int(0), "+"),
+    (r"\operatorname{Ei}(t)", NEG_INF, None),
+    (r"\operatorname{Ci}(t)", INF, None),
+    (r"\operatorname{li}(t)", Int(1), "-"),
 ]
 
 

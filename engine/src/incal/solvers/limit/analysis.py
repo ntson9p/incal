@@ -839,18 +839,46 @@ class _Analyzer:
             bound = Fact(g, None, bound=Fraction(1), rule="lim.bounded", parts=_shown(inner))
             return bound
         else:
-            return None
+            found = self._other_at_infinity(g, sign)
+            if found is None:
+                return None
+            value, side, order = found
         params["value"] = value
+        own = g.fn in ("ln", "abs", "arctan", "erf", "tanh", "Si")
         return Fact(
             g,
             value,
             side=side,
             order=order,
             rule=f"lim.{g.fn.lower()}_infinity",
-            message=f"lim-{g.fn.lower()}-infinity",
+            message=f"lim-{g.fn.lower()}-infinity" if own else "lim-function-infinity",
             params=_params(params),
             parts=_shown(inner),
         )
+
+    def _other_at_infinity(self, g: Apply, sign: int) -> tuple[Expr, int, Order | None] | None:
+        """Hyperbolic and special functions as their argument tends to
+        ``±∞`` (``sign``): the limit, the side and the order."""
+        line = as_poly(g.args[0], self.at.var) if self.at.infinite else None
+        slope = line[1] * self.at.direction if line is not None and poly.degree(line) == 1 else None
+        grows: Expr = INF if sign > 0 else NEG_INF
+        if g.fn == "sinh":
+            return grows, 0, None if slope is None else Order(a=abs(slope))
+        if g.fn == "cosh":
+            return INF, 0, None if slope is None else Order(a=abs(slope))
+        if g.fn in ("arsinh", "erfi", "Shi"):
+            return grows, 0, None
+        if g.fn == "erfc":
+            return (Int(0), 1, None) if sign > 0 else (Int(2), -1, FLAT)
+        if g.fn == "Ei":
+            return (INF, 0, None) if sign > 0 else (Int(0), -1, None)
+        if sign < 0:
+            return None  # Chi, Ci and li are not real for large negative arguments
+        if g.fn in ("Chi", "li"):
+            return INF, 0, None
+        if g.fn == "Ci":
+            return Int(0), 0, None
+        return None
 
     def _continuous_function(self, g: Apply, inner: Fact) -> Fact | None:
         assert inner.value is not None
@@ -880,7 +908,8 @@ class _Analyzer:
                 base = Fact(g, _exact(rebuilt), side=s * inner.side, order=FLAT)
             else:
                 base = Fact(g, Int(0), side=1 if inner.side else 0, order=inner.order)
-        elif g.fn in ("arctan", "erf", "Si", "tanh", "sinh", "arsinh", "erfi"):
+        elif g.fn in _INCREASING or (g.fn == "Si" and s == 0):
+            # odd, increasing and 0 only at 0
             zero_at_zero = s == 0
             base = Fact(
                 g,
@@ -888,8 +917,21 @@ class _Analyzer:
                 side=inner.side,
                 order=inner.order if zero_at_zero else FLAT,
             )
-        elif g.fn in ("sin", "cos", "cosh", "Ci"):
-            if g.fn == "Ci" and s <= 0:
+        elif g.fn == "erfc":
+            base = Fact(g, _exact(rebuilt), side=-inner.side, order=FLAT)
+        elif g.fn in ("Ci", "Chi", "Ei", "li") and _log_pole(g.fn, L, s):
+            if g.fn in ("Ci", "Chi") and inner.side <= 0:
+                return None  # not real on the left of 0
+            return Fact(
+                g,
+                NEG_INF,
+                rule="lim.log_pole",
+                message="lim-log-pole",
+                params=_params({"u": g.args[0], "f": g, "inner": L, "value": NEG_INF}),
+                parts=_shown(inner),
+            )
+        elif g.fn in ("sin", "cos", "cosh", "Si", "Ci", "Chi", "Ei", "li"):
+            if g.fn in ("Ci", "Chi", "li") and s <= 0:
                 return None
             value = _exact(rebuilt)
             slope = _slope(g.fn, L)
@@ -997,6 +1039,17 @@ def _compare_one(e: Expr) -> int | None:
         return 0 if abs(mpmath.re(x)) < 1 else None
 
 
+_INCREASING = frozenset({"arctan", "erf", "tanh", "sinh", "arsinh", "erfi", "Shi"})
+"""Odd increasing functions, 0 only at 0."""
+
+
+def _log_pole(fn: str, at: Expr, sign: int) -> bool:
+    """``\\operatorname{Ci}``, ``\\operatorname{Chi}``, ``\\operatorname{Ei}``
+    tend to ``-∞`` where their argument tends to 0, ``\\operatorname{li}``
+    where it tends to 1."""
+    return rational(at) == 1 if fn == "li" else sign == 0
+
+
 def _slope(fn: str, at: Expr) -> int | None:
     """The sign of the derivative of ``fn`` at the number ``at`` (``None``
     at a turning point)."""
@@ -1004,7 +1057,11 @@ def _slope(fn: str, at: Expr) -> int | None:
         "sin": lambda u: Apply("cos", (u,)),
         "cos": lambda u: Neg(Apply("sin", (u,))),
         "cosh": lambda u: Apply("sinh", (u,)),
+        "Si": lambda u: Frac(Apply("sin", (u,)), u),
         "Ci": lambda u: Frac(Apply("cos", (u,)), u),
+        "Chi": lambda u: Frac(Apply("cosh", (u,)), u),
+        "Ei": lambda u: Frac(Apply("exp", (u,)), u),
+        "li": lambda u: Frac(Int(1), Apply("ln", (u,))),
     }
     s = _sign(derivative[fn](at))
     return s or None

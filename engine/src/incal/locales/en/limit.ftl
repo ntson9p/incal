@@ -80,3 +80,9 @@ lim-tanh-infinity = { $u } tends to { $inner }, and the hyperbolic tangent appro
 
 lim-si-infinity = { $u } tends to { $inner }, and the sine integral approaches { $value } (the Dirichlet integral): { $f } tends to { $value }.
     .title = Limit of the sine integral
+
+lim-function-infinity = { $u } tends to { $inner }, so { $f } tends to { $value }.
+    .title = Limit of a function at infinity
+
+lim-log-pole = { $u } tends to { $inner }, where { $f } has a logarithmic singularity: { $f } tends to { $value }.
+    .title = Limit at a logarithmic singularity
