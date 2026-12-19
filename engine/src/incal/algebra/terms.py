@@ -186,14 +186,19 @@ def _normalize(e: Expr, o: Options) -> Expr:
 def _sum_terms(e: Expr, o: Options, *, in_product: bool) -> list[Term]:
     """Read a sum (or a single term) and apply the operations of ``o``."""
     terms: list[Term] = []
-    for summand in _summands(e):
+    summands = _summands(e)
+    for summand in summands:
         t = _read_term(summand, o)
         if t.coef == 0:
             continue
-        if t.coef == 1 and len(t.factors) == 1 and isinstance(t.factors[0][0], Add):
+        # (a + b) inside a sum is just a + b, and -(a + b) is -a - b next to
+        # other terms (alone, the minus sign stays outside the bracket).
+        sign_ok = t.coef == 1 or (t.coef == -1 and len(summands) > 1)
+        if sign_ok and len(t.factors) == 1 and isinstance(t.factors[0][0], Add):
             base, exp = t.factors[0]
-            if exp == 1:  # (a + b) inside a sum is just a + b
-                terms.extend(_sum_terms(base, o, in_product=False))
+            if exp == 1:
+                inner = _sum_terms(base, o, in_product=False)
+                terms.extend(u if t.coef == 1 else replace(u, coef=-u.coef) for u in inner)
                 continue
         terms.append(t)
     if o.factor and len(terms) >= 2:
@@ -467,7 +472,7 @@ def _as_expr(x: Exponent) -> Expr:
 def _add_exponents(a: Exponent, b: Exponent) -> Exponent:
     if isinstance(a, Fraction) and isinstance(b, Fraction):
         return a + b
-    total = _normalize(Add((_as_expr(a), _as_expr(b))), Options(combine=True))
+    total = _normalize(Add((_as_expr(a), _as_expr(b))), Options(expand=True, combine=True))
     v = rational_value(total)
     return v if v is not None else total
 
@@ -642,6 +647,9 @@ def _factor_common(terms: list[Term], o: Options, *, clear: bool = False) -> Ter
                 common.append((base, shared))
     worth = any(_is_structural(b, e) for b, e in common)
     if clear:
+        # Taking out a negative power clears a fraction inside the bracket
+        # (\frac{1}{y} - \frac{x}{y^2} → \frac{1}{y^2}(y - x)).
+        worth = worth or any(isinstance(e, Fraction) and e < 0 for _, e in common)
         seen = {canonical_key(b) for b, _ in common}
         for t in terms:
             for base, exp in t.factors:

@@ -1,17 +1,30 @@
-"""Decide what the problem is (docs/02 §3, docs/04 §5).
+"""Decide what the problem is (docs/02 §3, docs/04 §4–4.1).
 
-Phase 0 knows one task: ``differentiate``. With ``task="auto"`` a top-level
-``Derivative`` is differentiated; with ``task="differentiate"`` a plain
-expression is differentiated with respect to its variable.
+The tasks of Phase 1 and the inputs each accepts:
+
+* ``auto``: a ``Derivative`` (``\\frac{d}{dx}…``), a derivative at a point
+  (``\\left.\\frac{d}{dx}…\\right|_{x=a}``), or ``y = f(x)`` (read as "find
+  ``\\frac{dy}{dx}``", stated as an assumption);
+* ``differentiate``: the same, plus a plain expression (differentiated by its
+  variable), ``f,\\ x=a`` (the derivative at ``a``) and an equation with
+  ``y`` on both sides (implicit differentiation);
+* ``tangent_line`` / ``normal_line``: ``f,\\ x=a``, ``y=f,\\ x=a`` or
+  ``f,\\ (a, b)``;
+* ``implicit_differentiate``: an equation in ``x`` and ``y``, optionally
+  after ``\\frac{dy}{dx},\\ ``.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-from incal.ir.nodes import Derivative, Expr, Sym
+from incal.core.steps import VStatus
+from incal.ir.nodes import Apply, At, Derivative, Eq, Expr, Sym, Tuple
+from incal.ir.subst import substitute
+from incal.solvers.derivative.variants import Implicit, Line, dependent
+from incal.verify import equivalent
 
-TASKS = ("auto", "differentiate")
+TASKS = ("auto", "differentiate", "tangent_line", "normal_line", "implicit_differentiate")
 """Task names the API accepts."""
 
 
@@ -32,31 +45,155 @@ class Problem:
     variable: Sym | None
     notation: tuple[str, ...] = ()
     """Print hints for derivatives the rules create (``("partial",)``)."""
+    kind: str = "derivative"
+    """Which solver: ``derivative``, ``point``, ``line`` or ``implicit``."""
+    shown: Expr | None = None
+    """The problem as the reader wrote it, when that differs from ``goal``."""
+    answer_lhs: Expr | None = None
+    """What the answer is the value of (``\\frac{dy}{dx}`` for ``y = f(x)``)."""
+    line: Line | None = None
+    implicit: Implicit | None = None
+    notes: tuple[str, ...] = ()
+    """Message keys of the readings the router chose (assumptions)."""
 
 
 def route(expr: Expr, task: str = "auto") -> Problem:
     """The problem to solve for ``expr`` and the requested ``task``."""
     if task not in TASKS:
         raise RouteError("route-unknown-task", f"unknown task {task!r}")
+    if task in ("tangent_line", "normal_line"):
+        return _line_problem(expr, task)
+    if task == "implicit_differentiate":
+        return _implicit_problem(expr, task)
     if isinstance(expr, Derivative):
         notation = ("partial",) if "partial" in expr.hints() else ()
         return Problem("differentiate", expr, expr.var, notation)
+    if isinstance(expr, At) and isinstance(expr.expr, Derivative) and expr.var == expr.expr.var:
+        return Problem("differentiate", expr, expr.var, kind="point")
+    if isinstance(expr, Eq):
+        explicit = _explicit_function(expr)
+        if explicit is not None:
+            y, f = explicit
+            var = choose_variable(f)
+            notes = ("assume-explicit-function",) if task == "auto" else ()
+            return Problem(
+                "differentiate",
+                Derivative(f, var),
+                var,
+                answer_lhs=Derivative(dependent(y.name, var), var),
+                notes=notes,
+            )
+        if task == "differentiate":
+            return _implicit_problem(expr, task)
     if task == "differentiate":
+        if isinstance(expr, Tuple):
+            f, x, a, _b = _function_at(expr)
+            return Problem("differentiate", At(Derivative(f, x), x, a), x, kind="point", shown=expr)
         var = choose_variable(expr)
         return Problem("differentiate", Derivative(expr, var), var)
     raise RouteError(
         "route-unsupported",
-        "only derivatives are supported so far; write d/dx(...) or pass task=differentiate",
+        "this kind of problem is not supported yet; write a derivative such as "
+        "d/dx(...) or choose a task",
+    )
+
+
+# -- y = f(x) ----------------------------------------------------------------------
+def _explicit_function(eq: Eq) -> tuple[Sym, Expr] | None:
+    """``(y, f)`` for ``y = f(x)``: a lone symbol other than the variable on
+    the left that does not occur on the right."""
+    y, f = eq.lhs, eq.rhs
+    if isinstance(y, Apply) and "dependent" in y.hints():
+        y = Sym(y.fn)
+    if not isinstance(y, Sym) or not f.free_of(y) or any(_names(f) & {y.name}):
+        return None
+    if not f.free_symbols() or y.name in ("x", "t"):
+        return None
+    return y, f
+
+
+def _names(e: Expr) -> set[str]:
+    return {s.name for s in e.free_symbols()} | {
+        n.fn for _, n in e.walk() if isinstance(n, Apply) and "dependent" in n.hints()
+    }
+
+
+# -- f, x = a  /  f, (a, b) -------------------------------------------------------
+def _function_at(expr: Tuple) -> tuple[Expr, Sym, Expr, Expr | None]:
+    """``(f, x, a, b)`` from ``f,\\ x=a``, ``y=f,\\ x=a`` or ``f,\\ (a, b)``."""
+    if len(expr.items) != 2:
+        raise RouteError("route-point-form", "write the point as x=a or (a, b) after a comma")
+    first, point = expr.items
+    f = first.rhs if isinstance(first, Eq) and _explicit_function(first) is not None else first
+    if isinstance(f, Eq):
+        raise RouteError("route-point-form", "write the curve as y=f(x) or f(x)")
+    x = choose_variable(f)
+    if isinstance(point, Eq) and isinstance(point.lhs, Sym) and not point.rhs.free_symbols():
+        if point.lhs != x and x.name in _names(f):
+            raise RouteError("route-point-form", f"the point gives {point.lhs.name}, not {x.name}")
+        return f, point.lhs, point.rhs, None
+    if isinstance(point, Tuple) and len(point.items) == 2:
+        a, b = point.items
+        if not a.free_symbols() and not b.free_symbols():
+            return f, x, a, b
+    raise RouteError("route-point-form", "write the point as x=a or (a, b) after a comma")
+
+
+def _line_problem(expr: Expr, task: str) -> Problem:
+    if not isinstance(expr, Tuple):
+        raise RouteError("route-line-needs-point", "give the point after a comma: f(x), x=a")
+    f, x, a, b = _function_at(expr)
+    first = expr.items[0]
+    y = first.lhs if isinstance(first, Eq) and isinstance(first.lhs, Sym) else Sym("y")
+    if b is not None and equivalent(At(f, x, a), b).status == VStatus.FAILED:
+        raise RouteError("route-point-not-on-curve", "the point is not on the curve")
+    line = Line(f, x, a, y, normal=task == "normal_line", b=b)
+    return Problem(task, line.goal(), x, kind="line", shown=expr, line=line)
+
+
+# -- implicit differentiation --------------------------------------------------------
+def _implicit_problem(expr: Expr, task: str) -> Problem:
+    eq = expr
+    if isinstance(expr, Tuple) and len(expr.items) == 2 and isinstance(expr.items[1], Eq):
+        eq = expr.items[1]  # \frac{dy}{dx},\ F = G
+    if not isinstance(eq, Eq):
+        raise RouteError("route-implicit-needs-equation", "write an equation in x and y")
+    y_name, x = _implicit_variables(eq)
+    y = dependent(y_name, x)
+    eq_y = substitute(eq, {Sym(y_name): y})
+    assert isinstance(eq_y, Eq)
+    return Problem(
+        task,
+        eq_y,
+        x,
+        kind="implicit",
+        implicit=Implicit(eq_y, x, y),
+    )
+
+
+def _implicit_variables(eq: Eq) -> tuple[str, Sym]:
+    """The dependent variable (``y``) and the variable (``x``)."""
+    deps = [n for _, n in eq.walk() if isinstance(n, Apply) and "dependent" in n.hints()]
+    if deps and isinstance(deps[0].args[0], Sym):
+        return deps[0].fn, deps[0].args[0]
+    names = sorted(s.name for s in eq.free_symbols())
+    if "y" in names and len(names) == 2:
+        other = next(n for n in names if n != "y")
+        return "y", Sym(other)
+    raise RouteError(
+        "route-implicit-variables",
+        "implicit differentiation needs an equation in x and y",
     )
 
 
 def choose_variable(expr: Expr) -> Sym:
-    """The variable to differentiate by: ``x`` if present, else the only
-    free symbol; a constant is differentiated by ``x``."""
+    """The variable to differentiate by: ``x`` if present, else ``t``, else
+    the only free symbol; a constant is differentiated by ``x``."""
     free = expr.free_symbols()
-    for s in free:
-        if s.name == "x":
-            return s
+    for name in ("x", "t"):
+        for s in free:
+            if s.name == name:
+                return s
     if len(free) == 1:
         return free[0]
     if not free:

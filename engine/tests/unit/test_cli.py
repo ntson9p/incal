@@ -87,3 +87,25 @@ def test_corpus_flags_need_golden(tmp_path: Path) -> None:
 def test_no_command_prints_help(capsys: pytest.CaptureFixture[str]) -> None:
     assert main([]) == 2
     assert "usage" in capsys.readouterr().out
+
+
+def test_corpus_latency_budget(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    corpus = tmp_path / "t.toml"
+    corpus.write_text("[[problem]]\nid = \"a\"\nlatex = '\\frac{d}{dx}x^2'\n", "utf-8")
+    assert main(["corpus", "run", str(corpus), "--p95-ms", "60000"]) == 0
+    assert "p95" in capsys.readouterr().out
+    assert main(["corpus", "run", str(corpus), "--p95-ms", "0"]) == 1
+    assert "LATENCY" in capsys.readouterr().err
+
+
+def test_percentile_is_nearest_rank() -> None:
+    from incal.corpus import percentile  # noqa: PLC0415
+    from incal.report import CorpusEntry  # noqa: PLC0415
+
+    def entry(ms: float) -> CorpusEntry:
+        return CorpusEntry(id="p", family="f", solution=None, elapsed_ms=ms)  # type: ignore[typeddict-item]
+
+    entries = [entry(float(ms)) for ms in range(1, 101)]
+    assert percentile(entries, 95) == 95.0
+    assert percentile(entries, 50) == 50.0
+    assert percentile([], 95) == 0.0

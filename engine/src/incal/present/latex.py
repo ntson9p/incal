@@ -101,7 +101,7 @@ def precedence(expr: Expr) -> int:
         return PREC_NEG
     if isinstance(expr, (Mul, Integral, Limit)):
         return PREC_MUL
-    if isinstance(expr, Derivative):
+    if isinstance(expr, (Derivative, At)):  # (\left. … \right|_{x=1})^{2}
         return PREC_APPLY
     if isinstance(expr, Apply):
         return PREC_ATOM if expr.fn == "abs" or not expr.is_known else PREC_APPLY
@@ -245,7 +245,7 @@ class _Printer:
             fp = (*path, i)
             s, s_plain = self._factor(f, fp, i, n), plain._factor(f, fp, i, n)
             if i > 0 and s_plain.startswith("-"):
-                s = paren(s)
+                s, s_plain = paren(s), paren(s_plain)
             if prev is not None and _needs_cdot(prev, prev_plain, s_plain):
                 out += " \\cdot "
             elif _ends_in_control_word(prev_plain) and s_plain[:1].isalpha():
@@ -299,7 +299,11 @@ class _Printer:
             return f"{_symbol(e.fn)}{paren(', '.join(args))}"
         fn = _fn_name(e.fn)
         (arg,) = e.args
-        simple = isinstance(arg, (Sym, Const)) or (isinstance(arg, Int) and arg.value >= 0)
+        simple = (
+            isinstance(arg, (Sym, Const))
+            or (isinstance(arg, Int) and arg.value >= 0)
+            or is_dependent(arg)
+        )
         if simple and not force_parens:
             return f"{fn} {args[0]}"
         return f"{fn}{paren(args[0])}"
@@ -377,10 +381,19 @@ def _ends_in_control_word(s: str) -> bool:
     return len(head) < len(s) and head.endswith("\\")
 
 
+_FUNCTION_LETTERS = frozenset("fghFG")
+"""Letters the parser reads as functions before a bracket (docs/04 §2)."""
+
+
 def _needs_cdot(prev: Expr, prev_plain: str, nxt_plain: str) -> bool:
     """Juxtaposition would misread: ``3`` ``2`` → 32, ``2`` ``\\frac12`` →
-    a mixed number, an operator followed by a factor."""
-    if isinstance(prev, Derivative):
+    a mixed number, an operator followed by a factor (``\\frac{d}{dx}``,
+    ``\\lim``), ``f`` ``(x+1)`` → the call ``f(x+1)``."""
+    if isinstance(prev, (Derivative, Limit)):
+        return True
+    head = prev.base if isinstance(prev, Pow) else prev
+    calls = isinstance(head, Sym) and head.name in _FUNCTION_LETTERS
+    if calls and nxt_plain.startswith(("(", "\\left(")):
         return True
     if nxt_plain[:1].isdigit() or nxt_plain.startswith("."):
         return True

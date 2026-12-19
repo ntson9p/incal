@@ -43,7 +43,10 @@ def solve_derivative_partial(goal: Expr, ctx: Context, budget: Budget | None = N
     return d if d is not None else Derivation.identity(goal)
 
 
-def _subgoal(goal: Expr, ctx: Context) -> Derivation | None:
+def solve_derivative_with_gaps(goal: Expr, ctx: Context) -> Derivation | None:
+    """A complete derivation of ``goal``: the rules' steps, with the parts
+    they cannot do closed by ``ctx.fallback`` (the oracle, as gap steps)
+    when there is one."""
     d = solve_derivative(goal, ctx)
     if d is not None or ctx.fallback is None:
         return d
@@ -52,6 +55,9 @@ def _subgoal(goal: Expr, ctx: Context) -> Derivation | None:
     partial = solve_derivative_partial(goal, ctx)
     rest = ctx.fallback(partial.result, ctx)
     return None if rest is None else partial.then(rest)
+
+
+_subgoal = solve_derivative_with_gaps
 
 
 def _with_solver(ctx: Context) -> Context:

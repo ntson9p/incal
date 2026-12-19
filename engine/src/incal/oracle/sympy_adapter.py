@@ -248,6 +248,32 @@ def evaluate_task(expr: Expr) -> Expr:
     return from_sympy(to_sympy(expr).doit())
 
 
+def implicit_derivative(equation: Eq, y: Sym, x: Sym) -> Expr:
+    """``\\frac{dy}{dx}`` of ``equation`` (``y`` a plain symbol standing for
+    ``y(x)``), as an expression in ``x`` and ``y``."""
+    f = to_sympy(equation.lhs) - to_sympy(equation.rhs)
+    try:
+        return from_sympy(sympy.simplify(sympy.idiff(f, _symbol(y), _symbol(x))))
+    except (ValueError, IndexError, NotImplementedError) as err:
+        raise OracleError(f"no implicit derivative: {err}") from err
+
+
+def line(f: Expr, x: Sym, a: Expr, y: Sym, *, normal: bool) -> Eq:
+    """The tangent (or normal) line of ``y = f(x)`` at ``x = a``, as
+    ``y = m x + c`` (``x = a`` for a vertical normal)."""
+    xs, ys, fs, at = _symbol(x), _symbol(y), to_sympy(f), to_sympy(a)
+    b = sympy.simplify(fs.subs(xs, at))
+    m = sympy.simplify(sympy.diff(fs, xs).subs(xs, at))
+    if not (b.is_finite and m.is_finite):
+        raise OracleError("the curve or its slope is not finite at the point")
+    if normal:
+        if m == 0:
+            return Eq(x, a)
+        m = -1 / m
+    rhs = sympy.expand(m * (xs - at) + b)
+    return Eq(from_sympy(ys), from_sympy(rhs))
+
+
 def symbolic_equal(a: Expr, b: Expr) -> bool | None:
     """True if SymPy proves ``a - b == 0``; None otherwise (unknown, never
     'different': simplification can fail on true identities)."""

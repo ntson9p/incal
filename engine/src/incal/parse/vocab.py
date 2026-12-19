@@ -47,14 +47,77 @@ also produced from ``\\mathrm{e}``/``\\mathrm{i}``) are unambiguous."""
 ATOMS: frozenset[str] = frozenset(GREEK) | frozenset(CONSTANT_ATOMS)
 """Commands that form an operand on their own."""
 
-FUNCTIONS: frozenset[str] = KNOWN_FUNCTIONS | {"lg"}
+FUNCTION_ALIASES: dict[str, str] = {
+    "arcsinh": "arsinh",
+    "arccosh": "arcosh",
+    "arctanh": "artanh",
+    "argsinh": "arsinh",
+    "argcosh": "arcosh",
+    "argtanh": "artanh",
+    "arsh": "arsinh",
+    "arch": "arcosh",
+    "arth": "artanh",
+    "cosec": "csc",
+}
+"""Other spellings of known functions, accepted as ``\\name`` or
+``\\operatorname{name}`` and read as the IR name (``\\operatorname{arcsinh}``
+→ ``arsinh``)."""
+
+FUNCTIONS: frozenset[str] = KNOWN_FUNCTIONS | {"lg"} | frozenset(FUNCTION_ALIASES)
 """Function names: ``\\sin`` … and ``\\operatorname{…}`` of a known name.
-``\\lg`` is base-10 log."""
+``\\lg`` is base-10 log.
 
-MULTIPLY: tuple[str, ...] = ("cdot", "times")
+Accepted spellings, as ``\\name`` or ``\\operatorname{name}``: ``sin cos tan
+cot sec csc``, ``arcsin arccos arctan arccot arcsec arccsc``, ``sinh cosh tanh
+coth sech csch``, ``arsinh arcosh artanh`` (also ``arcsinh arccosh arctanh``,
+``argsinh argcosh argtanh``, ``arsh arch arth``), ``cosec`` (= ``csc``),
+``exp ln log lg``, ``abs``. ``\\sin^{-1}`` … ``\\csc^{-1}`` and
+``\\sinh^{-1} \\cosh^{-1} \\tanh^{-1}`` are the inverse functions
+(assumption ``inverse-trig-notation``)."""
 
-FACTOR_COMMANDS: tuple[str, ...] = ("frac", "sqrt", "lvert")
-"""Commands that start an operand (besides atoms and functions)."""
+MULTIPLY: tuple[str, ...] = ("cdot", "times", "div")
+"""Product-level operator commands; ``\\div`` is division, like ``/``."""
+
+FACTOR_COMMANDS: tuple[str, ...] = (
+    "frac",
+    "sqrt",
+    "lvert",
+    "ldot",
+    "int",
+    "iint",
+    "iiint",
+    "lim",
+    "partial",
+)
+"""Commands that start an operand (besides atoms and functions). ``ldot``
+is ``\\left.`` after normalization."""
+
+INTEGRALS: dict[str, int] = {"int": 1, "iint": 2, "iiint": 3}
+"""Integral signs and how many integrals each stands for."""
+
+ARROWS: tuple[str, ...] = ("to", "rightarrow", "longrightarrow")
+"""Limit arrows, normalized to ``\\to``."""
+
+FUNCTION_LETTERS: tuple[str, ...] = ("f", "g", "h", "F", "G")
+"""Letters read as a function when a bracket group follows (docs/04 §2)."""
+
+ARGUMENT_BREAKS: frozenset[str] = frozenset(
+    {
+        ",",
+        ";",
+        ":",
+        " ",
+        "quad",
+        "qquad",
+        "enspace",
+        "thinspace",
+        "medspace",
+        "thickspace",
+    }
+)
+"""Spacing commands that end an unbracketed function argument:
+``\\sin x\\, e^x`` is ``\\sin(x) e^x``. Plain blanks do not
+(``\\sin x y`` is ``\\sin(xy)``, docs/04 §2)."""
 
 INVERSE_NOTATION: dict[str, str] = {
     "sin": "arcsin",
@@ -138,37 +201,35 @@ BRACKET_COMMANDS: dict[str, str] = {"lbrack": "[", "rbrack": "]", "vert": "|"}
 """Delimiter commands with a plain-character equivalent."""
 
 # -- friendly errors --------------------------------------------------------
+_INEQUALITY = "Inequalities come in a later version (Phase 4)."
+
 UNSUPPORTED: dict[str, str] = {
-    "int": "Integrals come in a later version.",
-    "iint": "Integrals come in a later version.",
-    "iiint": "Integrals come in a later version.",
-    "oint": "Integrals come in a later version.",
-    "sum": "Sums come in a later version.",
-    "prod": "Products come in a later version.",
-    "lim": "Limits come in a later version.",
-    "partial": "Partial derivatives come in a later version.",
-    "le": "Inequalities come in a later version.",
-    "leq": "Inequalities come in a later version.",
-    "ge": "Inequalities come in a later version.",
-    "geq": "Inequalities come in a later version.",
-    "lt": "Inequalities come in a later version.",
-    "gt": "Inequalities come in a later version.",
-    "ne": "Inequalities come in a later version.",
-    "neq": "Inequalities come in a later version.",
+    "oint": "Line integrals come in a later version (Phase 6).",
+    "sum": "Sums come in a later version (Phase 5).",
+    "prod": "Products with `\\prod` come in a later version (Phase 5).",
+    "limsup": "Upper and lower limits come in a later version.",
+    "liminf": "Upper and lower limits come in a later version.",
+    "le": _INEQUALITY,
+    "leq": _INEQUALITY,
+    "leqslant": _INEQUALITY,
+    "ge": _INEQUALITY,
+    "geq": _INEQUALITY,
+    "geqslant": _INEQUALITY,
+    "lt": _INEQUALITY,
+    "gt": _INEQUALITY,
+    "ne": _INEQUALITY,
+    "neq": _INEQUALITY,
     "approx": "",
-    "to": "",
-    "rightarrow": "",
     "pm": "",
     "mp": "",
-    "div": "Write division as `\\frac{a}{b}`.",
-    "over": "Write division as `\\frac{a}{b}`.",
+    "over": "Write division as `\\frac{a}{b}` or `a/b`.",
     "{": "Sets come in a later version.",
     "}": "Sets come in a later version.",
     "|": "Norms come in a later version.",
     "\\": "Write one expression on one line.",
     "text": "",
-    "begin": "Matrices and systems come in a later version.",
-    "end": "Matrices and systems come in a later version.",
+    "begin": "Environments such as matrices and systems come in a later version.",
+    "end": "Environments such as matrices and systems come in a later version.",
     "binom": "",
     "choose": "",
     "langle": "",
@@ -180,7 +241,7 @@ UNSUPPORTED: dict[str, str] = {
     "Vert": "Norms come in a later version.",
     "lVert": "Norms come in a later version.",
     "rVert": "Norms come in a later version.",
-    "prime": "",
+    "prime": "Write a prime right after the expression, as in `f'(x)` or `y^{\\prime}`.",
     "vec": "",
     "overline": "",
     "bar": "",
@@ -216,22 +277,29 @@ UNSUPPORTED: dict[str, str] = {
         )
     },
 }
-"""Known LaTeX commands outside the Phase 0 subset, with an optional hint."""
+"""Known LaTeX commands outside the supported subset, with an optional hint
+naming the phase that brings them (docs/10)."""
+
+ENVIRONMENTS: dict[str, str] = {
+    "cases": "Systems of equations (`cases`) come in a later version (Phase 4).",
+    "vmatrix": "Determinants come in a later version (Phase 6).",
+    "Vmatrix": "Norms of matrices come in a later version (Phase 6).",
+    "matrix": "Matrices come in a later version (Phase 6).",
+    "pmatrix": "Matrices come in a later version (Phase 6).",
+    "bmatrix": "Matrices come in a later version (Phase 6).",
+    "Bmatrix": "Matrices come in a later version (Phase 6).",
+    "array": "Arrays and matrices come in a later version (Phase 6).",
+    "aligned": "Write one expression or equation per input.",
+    "align": "Write one expression or equation per input.",
+    "gathered": "Write one expression or equation per input.",
+    "split": "Write one expression or equation per input.",
+}
+"""``\\begin{name}`` environments, with the phase that brings them."""
 
 CHAR_ERRORS: dict[str, tuple[str, str]] = {
-    "!": ("parse-unsupported", "Factorials (`!`) are not supported yet."),
-    "'": (
-        "parse-unsupported",
-        "Primes such as `f'(x)` are not supported yet; write `\\frac{d}{dx}` "
-        "in front of the expression.",
-    ),
-    "<": ("parse-unsupported", "Inequalities are not supported yet."),
-    ">": ("parse-unsupported", "Inequalities are not supported yet."),
-    ",": (
-        "parse-unsupported",
-        "Commas are not supported yet; write decimals with a point, as in `2.5`.",
-    ),
-    "/": ("parse-unsupported", "Division with `/` is not supported yet; write `\\frac{a}{b}`."),
+    "!": ("parse-unsupported", "Factorials (`!`) come in a later version (Phase 7)."),
+    "<": ("parse-unsupported", _INEQUALITY),
+    ">": ("parse-unsupported", _INEQUALITY),
     "*": (
         "parse-unsupported",
         "Write multiplication as `\\cdot` or `\\times`, or put the factors side by side.",
@@ -246,7 +314,10 @@ CHAR_ERRORS: dict[str, tuple[str, str]] = {
 """Characters outside the grammar with a specific message."""
 
 KNOWN_COMMANDS: tuple[str, ...] = tuple(
-    sorted(ATOMS | FUNCTIONS | {"frac", "sqrt", "cdot", "times"}, key=lambda s: (-len(s), s))
+    sorted(
+        ATOMS | FUNCTIONS | {"frac", "sqrt", "cdot", "times", "int", "lim", "partial"},
+        key=lambda s: (-len(s), s),
+    )
 )
 """Longest first: used to suggest ``\\sin x`` for ``\\sinx``."""
 

@@ -64,7 +64,10 @@ def test_result_types() -> None:
     result = parse_latex("e")
     assert isinstance(result, ParseResult)
     assert result.expr == E
-    assert result.assumptions == (Assumption("const-e", "assume-const-e", "constant", ()),)
+    assert result.assumptions == (
+        Assumption("const-e", "assume-const-e", "constant", (), alternatives=("variable",)),
+    )
+    assert result.assumptions[0].span == (0, 1)
 
 
 def test_parse_error_is_a_value_error_with_key_span_and_message() -> None:
@@ -248,8 +251,10 @@ def test_product_of_groups() -> None:
     assert p("\\left[x\\right]\\left(y\\right)") == mul(x, y)
 
 
-def test_function_style_letters_are_products_in_phase_0() -> None:
-    assert p("f(x)") == mul(f, x)
+def test_function_letters_before_brackets_are_calls_other_letters_products() -> None:
+    # Phase 1 (docs/04 §2): f g h F G + bracket is a call; see test_parse_v1.py
+    assert parse_latex("f(x)").expr == apply("f", x)
+    assert ids("f(x)") == ("fn-call",)
     assert p("x(x+1)") == mul(x, add(x, Int(1)))
 
 
@@ -339,7 +344,13 @@ def test_argument_product_of_letters_is_an_assumption(source: str) -> None:
     result = parse_latex(source)
     assert result.expr == sin(mul(x, y))
     assert result.assumptions == (
-        Assumption("fn-arg-product", "assume-fn-arg-product", "argument", (("fn", "sin"),)),
+        Assumption(
+            "fn-arg-product",
+            "assume-fn-arg-product",
+            "argument",
+            (("fn", "sin"),),
+            alternatives=("factor",),
+        ),
     )
 
 
@@ -404,6 +415,7 @@ def test_inverse_trig_notation(source: str, inverse: str) -> None:
             "assume-inverse-trig-notation",
             "inverse",
             (("fn", fn), ("inverse", inverse)),
+            alternatives=("reciprocal",),
         ),
     )
 
@@ -646,11 +658,11 @@ ERRORS = [
     ("||", "parse-empty-group", (0, 2)),
     ("\\foo", "parse-unknown-command", (0, 4)),
     ("x\\sinx", "parse-unknown-command", (1, 6)),
-    ("\\int x", "parse-unsupported", (0, 4)),
+    ("\\int x", "parse-integral-missing-differential", (0, 6)),
     ("x \\le 1", "parse-unsupported", (2, 5)),
     ("x!", "parse-unsupported", (1, 2)),
-    ("a/b", "parse-unsupported", (1, 2)),
-    ("x'", "parse-unsupported", (1, 2)),
+    ("\\sum x", "parse-unsupported", (0, 4)),
+    ("x^2'", "parse-prime-after-power", (0, 4)),
     ("x @ y", "parse-unexpected-character", (2, 3)),
     ("2.", "parse-unexpected-character", (1, 2)),
     ("x\\", "parse-lone-backslash", (1, 2)),
@@ -673,8 +685,7 @@ ERRORS = [
     ("\\sin + x", "parse-missing-argument", (0, 4)),
     ("\\sqrt", "parse-missing-argument", (0, 5)),
     ("\\ln^{-1} x", "parse-inverse-function", (0, 3)),
-    ("\\frac{dy}{dx}", "parse-leibniz-unsupported", (0, 13)),
-    ("\\frac{d^2y}{dx^2}", "parse-leibniz-unsupported", (0, 17)),
+    ("\\frac{\\partial f}{\\partial x}", "parse-leibniz-unsupported", (0, 29)),
     ("\\frac{d^2}{dx}x", "parse-derivative-order", (0, 14)),
     ("\\frac{d^n}{dx^n}x", "parse-derivative-order", (0, 16)),
     ("\\frac{d}{dxdy}x", "parse-derivative-form", (8, 14)),

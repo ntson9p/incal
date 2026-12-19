@@ -111,6 +111,9 @@ class Plan:
     params: Mapping[str, Param] = field(default_factory=dict)
     bindings: tuple[tuple[str, Expr], ...] = ()
     conditions: tuple[Expr, ...] = ()
+    inline: bool = False
+    """With one sub-goal and no ``show``: its steps become the goal step's
+    children directly (no "work out …" step in between)."""
 
 
 PlansFn = Callable[[Bindings, Context], Iterator[Plan]]
@@ -168,6 +171,9 @@ class GoalRule:
         for g, d in zip(plan.subgoals, subs, strict=True):
             if not d.steps and d.result == g:
                 continue  # nothing to show: dy/dx stays dy/dx
+            if plan.inline and len(subs) == 1 and plan.show is None:
+                children.extend(d.steps)
+                continue
             children.append(
                 Step(
                     rule_id="core.subproblem",

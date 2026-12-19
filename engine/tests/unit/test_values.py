@@ -1,0 +1,153 @@
+"""Exact values (incal.algebra.values) and substitution (incal.ir.subst).
+
+Every value the tables produce is confirmed by SymPy (CLAUDE.md: expected
+answers come from an oracle), and every step by the verifier.
+"""
+
+from __future__ import annotations
+
+from fractions import Fraction
+
+import pytest
+
+from incal import oracle
+from incal.algebra.values import VALUE_RULES, evaluate, pi_multiple, surd_expr, surd_of
+from incal.core.rules import Context
+from incal.core.steps import VStatus
+from incal.ir.build import add, deriv, frac, mul, num, power, sqrt, sym
+from incal.ir.nodes import Apply, At, Const, ConstKind, Expr, Int, Neg, Pow, Root
+from incal.ir.subst import substitute
+from incal.verify import verify_derivation, worst_status
+
+PI = Const(ConstKind.PI)
+E = Const(ConstKind.E)
+x, y = sym("x"), sym("y")
+
+ANGLES = [Fraction(k, d) for d in (1, 2, 3, 4, 6) for k in range(-2 * d, 2 * d + 1)]
+TRIG = ("sin", "cos", "tan", "cot", "sec", "csc")
+
+
+def _pi_times(k: Fraction) -> Expr:
+    return mul(num(k), PI) if k != 0 else Int(0)
+
+
+def _value(e: Expr) -> Expr | None:
+    for r in VALUE_RULES:
+        step = r.apply(e, Context())
+        if step is not None:
+            return step.after
+    return None
+
+
+@pytest.mark.parametrize("fn", TRIG)
+def test_trigonometric_values_agree_with_sympy(fn: str) -> None:
+    found = 0
+    for k in sorted(set(ANGLES)):
+        e = Apply(fn, (_pi_times(k),))
+        v = _value(e)
+        if v is None:
+            continue  # undefined there (tan π/2, csc 0)
+        found += 1
+        assert oracle.symbolic_equal(e, v), f"{fn}({k}π) = {v}"
+    assert found >= 20
+
+
+SPECIAL = [
+    num(0),
+    num(Fraction(1, 2)),
+    num(Fraction(-1, 2)),
+    frac(sqrt(Int(2)), Int(2)),
+    frac(sqrt(Int(3)), Int(2)),
+    Neg(frac(sqrt(Int(3)), Int(2))),
+    Int(1),
+    Int(-1),
+    sqrt(Int(3)),
+    frac(Int(1), sqrt(Int(3))),
+    Neg(sqrt(Int(3))),
+    Int(2),
+    frac(Int(2), sqrt(Int(3))),
+    sqrt(Int(2)),
+]
+
+
+@pytest.mark.parametrize("fn", ["arcsin", "arccos", "arctan", "arccot", "arcsec", "arccsc"])
+def test_inverse_trigonometric_values_agree_with_sympy(fn: str) -> None:
+    found = 0
+    for a in SPECIAL:
+        e = Apply(fn, (a,))
+        v = _value(e)
+        if v is None:
+            continue
+        found += 1
+        assert oracle.symbolic_equal(e, v), f"{fn}({a}) = {v}"
+    assert found >= 4
+
+
+@pytest.mark.parametrize(
+    "e",
+    [
+        Apply("ln", (Int(1),)),
+        Apply("ln", (E,)),
+        Apply("ln", (Pow(E, Int(3)),)),
+        Apply("log", (Int(2), Int(8))),
+        Apply("log", (Int(10), num(Fraction(1, 100)))),
+        Apply("log", (Int(3), Int(3))),
+        Pow(E, Apply("ln", (Int(5),))),
+        Apply("cosh", (Int(0),)),
+        Apply("sinh", (Int(0),)),
+        Apply("arcosh", (Int(1),)),
+        Apply("abs", (Neg(frac(sqrt(Int(2)), Int(2))),)),
+        Apply("abs", (Neg(PI),)),
+    ],
+    ids=str,
+)
+def test_other_values_agree_with_sympy(e: Expr) -> None:
+    v = _value(e)
+    assert v is not None
+    assert oracle.symbolic_equal(e, v)
+
+
+def test_values_that_do_not_exist_or_are_not_special() -> None:
+    for e in (
+        Apply("tan", (frac(PI, Int(2)),)),
+        Apply("csc", (PI,)),
+        Apply("sin", (frac(PI, Int(5)),)),
+        Apply("sin", (x,)),
+        Apply("arcsin", (Int(2),)),
+        Apply("ln", (Int(2),)),
+        Apply("log", (x, Int(8))),
+        Pow(E, Apply("ln", (x,))),  # e^{ln x} = x needs x > 0
+    ):
+        assert _value(e) is None, str(e)
+
+
+def test_surds_and_pi_multiples() -> None:
+    assert surd_of(frac(Int(1), sqrt(Int(3)))) == (Fraction(1, 3), 3)
+    assert surd_of(mul(Int(2), sqrt(Int(8)))) == (Fraction(4), 2)
+    assert surd_of(sqrt(x)) is None and surd_of(PI) is None
+    assert pi_multiple(mul(Int(2), frac(PI, Int(4)))) == Fraction(1, 2)
+    assert pi_multiple(add(PI, x)) is None and pi_multiple(Int(3)) is None
+    for s in [(Fraction(-1, 2), 1), (Fraction(3, 2), 2), (Fraction(1), 3), (Fraction(-2, 3), 6)]:
+        assert surd_of(surd_expr(s)) == s
+
+
+def test_evaluate_works_out_a_value_with_verified_steps() -> None:
+    # cos(2·π/4) and sec²(π/3)
+    for e in (
+        Apply("cos", (mul(Int(2), frac(PI, Int(4))),)),
+        Pow(Apply("sec", (frac(PI, Int(3)),)), Int(2)),
+        add(Apply("ln", (E,)), Int(1)),
+    ):
+        d = verify_derivation(next(evaluate.run(e, Context())), oracle.symbolic_equal)
+        assert d.result.free_symbols() == ()
+        assert _value(d.result) is None
+        assert worst_status(d.steps) != VStatus.FAILED
+        assert oracle.symbolic_equal(e, d.result)
+
+
+def test_substitute_replaces_free_occurrences_only() -> None:
+    e = add(power(x, 2), deriv(power(x, 3), x), At(power(x, 2), x, y))
+    out = substitute(e, {x: Int(2), y: Int(5)})
+    assert out == add(power(Int(2), 2), deriv(power(x, 3), x), At(power(x, 2), x, Int(5)))
+    assert substitute(e, {}) is e
+    assert substitute(Root(x, Int(3)), {Root(x, Int(3)): y}) == y

@@ -4,14 +4,15 @@ import pytest
 
 from incal.algebra.rules import registry as algebra_rules
 from incal.algebra.simplify import registry as simplify_rules
+from incal.algebra.values import registry as value_rules
 from incal.core.rules import Context
 from incal.ir.build import add, deriv, frac, mul, power, sqrt, sub, sym
 from incal.ir.nodes import Derivative, Int, Neg, Root
-from incal.parse.interpret import RULES
+from incal.parse.interpret import ALL_RULES, RULES
 from incal.present.document import format_msg, steps_doc
 from incal.present.messages import Bundle, MathValue, MessageError, load_bundle, parse_ftl
 from incal.solvers.derivative import registry as derivative_rules
-from incal.solvers.derivative import solve_derivative_partial
+from incal.solvers.derivative import solve_derivative_partial, variants
 
 x = sym("x")
 
@@ -64,8 +65,9 @@ def test_english_bundle_loads() -> None:
 
 def test_every_rule_has_its_messages() -> None:
     bundle = load_bundle("en")
-    keys = [*algebra_rules.messages(), *simplify_rules.messages(), *derivative_rules.messages()]
-    keys += ["core-subproblem", "core-combine", "core-gap", "simplify"]
+    keys = [*algebra_rules.messages(), *simplify_rules.messages(), *value_rules.messages()]
+    keys += [*derivative_rules.messages(), *variants.registry.messages(), *variants.MESSAGES]
+    keys += ["core-subproblem", "core-combine", "core-gap", "simplify", "evaluate"]
     missing = [k for key in keys for k in (key, f"{key}.title") if not bundle.has(k)]
     assert not missing
 
@@ -98,9 +100,38 @@ def test_every_step_of_a_problem_set_renders() -> None:
     assert rendered >= len(problems)
 
 
+def test_every_routing_message_exists() -> None:
+    bundle = load_bundle("en")
+    keys = [
+        "route-unknown-task",
+        "route-unsupported",
+        "route-ambiguous-variable",
+        "route-point-form",
+        "route-line-needs-point",
+        "route-point-not-on-curve",
+        "route-implicit-needs-equation",
+        "route-implicit-variables",
+        "assume-explicit-function",
+    ]
+    assert all(bundle.format(k, {}) for k in keys)
+
+
 def test_every_parser_assumption_has_a_message() -> None:
     bundle = load_bundle("en")
-    sample = {"fn": "sin", "inverse": "arcsin"}
-    for rule in RULES:
-        needed = bundle.messages[rule.message_key].variables()
-        assert bundle.format(rule.message_key, {k: sample[k] for k in needed})
+    sample = {
+        "fn": "sin",
+        "inverse": "arcsin",
+        "written": "1/2x",
+        "whole": "3",
+        "numerator": "1",
+        "denominator": "2",
+        "var": "t",
+        "list": "1,5",
+        "decimal": "1.5",
+    }
+    assert set(RULES) <= set(ALL_RULES)
+    for rule in ALL_RULES:
+        for key in rule.message_keys():
+            assert bundle.has(key), key
+            needed = bundle.messages[key].variables()
+            assert bundle.format(key, {k: sample[k] for k in needed})

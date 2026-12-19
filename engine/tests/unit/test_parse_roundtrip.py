@@ -2,6 +2,9 @@
 
 * random Phase 0 IR → :func:`incal.present.latex.to_latex` → :func:`parse_latex`
   gives the same tree (also with highlight markup);
+* the same for Phase 1 IR (evaluation bars, integrals, limits, partial
+  derivatives, comma lists and points, and implicit problems with a dependent
+  ``y``), comparing the hints the parser sets as well;
 * random LaTeX-ish strings never raise anything but :class:`ParseError`, and
   error spans lie inside the input.
 """
@@ -10,23 +13,28 @@ from __future__ import annotations
 
 import time
 
+import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from incal.ir.build import PI, E, sym
+from incal.ir.build import INF, PI, E, sym
 from incal.ir.nodes import (
     Add,
     Apply,
+    At,
     Derivative,
     Eq,
     Expr,
     Frac,
     Int,
+    Integral,
+    Limit,
     Meta,
     Mul,
     Neg,
     Pow,
     Root,
+    Tuple,
 )
 from incal.parse import ParseError, parse_latex
 from incal.present.latex import to_latex
@@ -116,6 +124,110 @@ def test_print_then_parse_is_identity(e: Expr) -> None:
     assert parse_latex(latex).expr == e, latex
 
 
+# ---------------------------------------------------------------------------
+# Random IR of the Phase 1 subset
+# ---------------------------------------------------------------------------
+# On top of the Phase 0 exclusions:
+#   * Limit points are Phase 0 expressions or ±∞: an integral ending a point
+#     would print ``\lim_{x\to \int x\,dx^{+}}``, where ``dx^{+}`` is no
+#     differential; the IR constant NEG_INF prints as ``-\infty``, which reads
+#     back as Neg(∞).
+#   * Lists and points only at the top (a bare list's items may be points
+#     and equations), as the parser accepts them.
+#   * Implicit problems use a separate strategy: ``y`` is ``y(x)`` (the
+#     ``dependent`` hint) everywhere, and a dependent derivative occurs.
+
+PARTIAL = Meta(hints=("partial",))
+BARE = Meta(hints=("bare",))
+Y_DEP = Apply("y", (X,), Meta(hints=("dependent",)))
+VARS = st.sampled_from([X, Y])
+ORDERS = st.integers(1, 3)
+LIMIT_POINTS = st.one_of(EXPRS, st.just(INF), st.just(Neg(INF)))
+HINTS = ("partial", "dependent", "bare", "fn_power")
+
+
+def _calculus(children: st.SearchStrategy[Expr]) -> st.SearchStrategy[Expr]:
+    return st.one_of(
+        _extend(children),
+        st.builds(lambda e, v, n: Derivative(e, v, n, PARTIAL), children, VARS, ORDERS),
+        st.builds(At, children, VARS, children),
+        st.builds(Integral, children, VARS),
+        st.builds(Integral, children, VARS, children, children),
+        st.builds(Limit, children, VARS, LIMIT_POINTS, st.sampled_from([None, "+", "-"])),
+    )
+
+
+# ``f`` is a symbol here: a product such as ``f \\cdot (x+1)`` must not print as
+# the call ``f(x+1)``.
+LEAVES_V1: st.SearchStrategy[Expr] = st.one_of(LEAVES, st.just(sym("f")))
+EXPRS_V1: st.SearchStrategy[Expr] = st.recursive(LEAVES_V1, _calculus, max_leaves=10)
+EQUATIONS_V1 = st.builds(Eq, EXPRS_V1, EXPRS_V1)
+POINTS = st.lists(EXPRS_V1, min_size=2, max_size=3).map(lambda items: Tuple(tuple(items)))
+BARE_LISTS = st.lists(st.one_of(EXPRS_V1, EQUATIONS_V1, POINTS), min_size=2, max_size=3).map(
+    lambda items: Tuple(tuple(items), BARE)
+)
+PROBLEMS_V1: st.SearchStrategy[Expr] = st.one_of(EXPRS_V1, EQUATIONS_V1, BARE_LISTS)
+
+
+def _dependent(children: st.SearchStrategy[Expr]) -> st.SearchStrategy[Expr]:
+    return st.one_of(
+        _extend(children).filter(lambda e: not isinstance(e, Derivative) or e.var == X),
+        st.builds(Derivative, children, st.just(X), ORDERS),
+    )
+
+
+DEP_LEAVES: st.SearchStrategy[Expr] = st.one_of(
+    st.integers(min_value=0, max_value=100).map(Int),
+    st.sampled_from([X, Y_DEP, PI, E]),
+    ORDERS.map(lambda n: Derivative(Y_DEP, X, n)),
+)
+DEP_EXPRS: st.SearchStrategy[Expr] = st.recursive(DEP_LEAVES, _dependent, max_leaves=10)
+DEP_PROBLEMS: st.SearchStrategy[Expr] = st.one_of(
+    st.builds(lambda n, rhs: Eq(Derivative(Y_DEP, X, n), rhs), ORDERS, DEP_EXPRS),
+    st.builds(
+        lambda n, lhs, rhs: Tuple((Derivative(Y_DEP, X, n), Eq(lhs, rhs)), BARE),
+        ORDERS,
+        DEP_EXPRS,
+        DEP_EXPRS,
+    ),
+)
+
+
+# Hypothesis notes the repr of a strategy whose filter rejected a draw; for
+# these nested strategies that repr is large, which it reports as a warning.
+LARGE_REPR = pytest.mark.filterwarnings("ignore:Generating overly large repr")
+
+
+def shape(e: Expr) -> object:
+    """``e`` with the hints the parser sets (meta is not part of equality)."""
+    hints = tuple(h for h in e.hints() if h in HINTS)
+    return (type(e).__name__, hints, tuple(shape(c) for c in e.children()))
+
+
+@LARGE_REPR
+@settings(
+    max_examples=600, derandomize=True, deadline=None, suppress_health_check=[HealthCheck.too_slow]
+)
+@given(PROBLEMS_V1)
+def test_phase_1_print_then_parse_is_identity(e: Expr) -> None:
+    latex = to_latex(e)
+    parsed = parse_latex(latex).expr
+    assert parsed == e, latex
+    assert shape(parsed) == shape(e), latex
+
+
+@LARGE_REPR
+@settings(
+    max_examples=300, derandomize=True, deadline=None, suppress_health_check=[HealthCheck.too_slow]
+)
+@given(DEP_PROBLEMS)
+def test_implicit_problem_print_then_parse_is_identity(e: Expr) -> None:
+    latex = to_latex(e)
+    parsed = parse_latex(latex).expr
+    assert parsed == e, latex
+    assert shape(parsed) == shape(e), latex
+
+
 @settings(
     max_examples=300, derandomize=True, deadline=None, suppress_health_check=[HealthCheck.too_slow]
 )
@@ -124,6 +236,20 @@ def test_highlighted_print_then_parse_is_identity(
     e: Expr, data: st.DataObject, color: bool
 ) -> None:
     paths = [p for p, _ in e.walk()]
+    path = data.draw(st.sampled_from(paths))
+    latex = to_latex(e, {path: 1}, color=color)
+    assert parse_latex(latex).expr == e, latex
+
+
+@LARGE_REPR
+@settings(
+    max_examples=300, derandomize=True, deadline=None, suppress_health_check=[HealthCheck.too_slow]
+)
+@given(st.data(), st.booleans())
+def test_phase_1_highlighted_print_then_parse_is_identity(data: st.DataObject, color: bool) -> None:
+    e = data.draw(PROBLEMS_V1 if data.draw(st.booleans()) else DEP_PROBLEMS, label="problem")
+    # A whole bare list is never highlighted: steps highlight parts of it.
+    paths = [p for p, _ in e.walk() if p or not isinstance(e, Tuple)]
     path = data.draw(st.sampled_from(paths))
     latex = to_latex(e, {path: 1}, color=color)
     assert parse_latex(latex).expr == e, latex
@@ -142,6 +268,13 @@ FRAGMENTS = [
     "\\operatorname{", "\\operatorname{foo}", "\\htmlClass{hl-1}", "\\color{red}", "\\color",
     "\\frac{d}{dx}", "\\frac{d^2}{dx^2}", "\\frac{dy}{dx}", "\\int", "\\foo", "\\sinx",
     "\\lvert", "\\rvert", "\\{", "\\}", "\\\\", "&",
+    # Phase 1
+    "dx", "\\,dx", "dy", "d", "t", "f", "g", "y'", "''", "^{\\prime}", "\\prime", "′",
+    "\\int_0^1", "\\iint", "\\oint", "∫", "\\lim", "\\lim_{x\\to 0}", "_{x\\to", "\\to",
+    "\\rightarrow", "^+", "^{-}", "\\partial", "\\frac{\\partial}{\\partial x}", "∂",
+    "\\partial_x", "\\right|_{x=1}", "\\Big|", "|_{x=2}", "\\right.", "\\div", ",\\ ",
+    "(1, 2)", "1,5", "\\sum", "\\begin{cases}", "\\end{cases}", "\\begin{vmatrix}", "<",
+    "\\le", "\\operatorname{arcsinh}", "\\sinh^{-1}", "f^{-1}", "2\\frac{1}{2}", "1/2x",
 ]  # fmt: skip
 
 

@@ -5,13 +5,13 @@ from in the *original* string; normalization keeps (or widens) those spans,
 so they are the source map used for error positions.
 
 Only ASCII digits and letters form numbers and variables; a handful of
-Unicode math characters (``−``, ``×``, ``·``, ``π``, Greek letters, …) are
-mapped to their LaTeX commands here.
+Unicode math characters (``−``, ``×``, ``·``, ``π``, ``∫``, ``∂``, ``→``,
+``′``, Greek letters, …) are mapped to their LaTeX commands here.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 
 from incal.parse.errors import ParseError, Span
@@ -30,12 +30,17 @@ class Kind(Enum):
 
 @dataclass(frozen=True, slots=True)
 class Token:
-    """A token and its span in the original string."""
+    """A token and its span in the original string.
+
+    ``space``: a spacing command such as ``\\,`` stood right before it
+    (set by normalization; it ends an unbracketed function argument).
+    """
 
     kind: Kind
     text: str
     start: int
     end: int
+    space: bool = field(default=False, compare=False)
 
     @property
     def span(self) -> Span:
@@ -88,9 +93,21 @@ UNICODE: dict[str, tuple[Kind, str]] = {
     "≤": (Kind.CMD, "le"),
     "≥": (Kind.CMD, "ge"),
     "≠": (Kind.CMD, "neq"),
+    "∫": (Kind.CMD, "int"),
+    "∬": (Kind.CMD, "iint"),
+    "∭": (Kind.CMD, "iiint"),
+    "∮": (Kind.CMD, "oint"),
+    "∂": (Kind.CMD, "partial"),
+    "→": (Kind.CMD, "to"),
+    "∑": (Kind.CMD, "sum"),
+    "∏": (Kind.CMD, "prod"),
+    "′": (Kind.CHAR, "'"),
     **{ch: (Kind.CMD, name) for ch, name in _GREEK_UNICODE.items()},
 }
 """Unicode characters read as LaTeX (docs/04 §1, normalization)."""
+
+PRIMES: dict[str, int] = {"″": 2, "‴": 3}
+"""Unicode double and triple primes: that many ``'`` tokens."""
 
 
 def is_digit(c: str) -> bool:
@@ -103,9 +120,14 @@ def is_letter(c: str) -> bool:
     return "a" <= c <= "z" or "A" <= c <= "Z"
 
 
-def scan(source: str) -> list[Token]:
-    """Split ``source`` into tokens; the list always ends with an ``EOF``."""
+def scan(source: str, *, decimal_comma: bool = False) -> list[Token]:
+    """Split ``source`` into tokens; the list always ends with an ``EOF``.
+
+    ``decimal_comma``: a comma between digits is a decimal comma (``1,5``
+    → the number ``1.5``), the ``comma-list`` override.
+    """
     tokens: list[Token] = []
+    separators = ".," if decimal_comma else "."
     i, n = 0, len(source)
     while i < n:
         c = source[i]
@@ -113,15 +135,18 @@ def scan(source: str) -> list[Token]:
             i += 1
         elif is_digit(c):
             j = _digits_end(source, i)
-            if j + 1 < n and source[j] == "." and is_digit(source[j + 1]):
+            if j + 1 < n and source[j] in separators and is_digit(source[j + 1]):
                 j = _digits_end(source, j + 1)
-            tokens.append(Token(Kind.NUM, source[i:j], i, j))
+            tokens.append(Token(Kind.NUM, source[i:j].replace(",", "."), i, j))
             i = j
         elif is_letter(c):
             tokens.append(Token(Kind.LETTER, c, i, i + 1))
             i += 1
         elif c == "\\":
             i = _command(source, i, tokens)
+        elif c in PRIMES:
+            tokens.extend(Token(Kind.CHAR, "'", i, i + 1) for _ in range(PRIMES[c]))
+            i += 1
         else:
             kind, text = UNICODE.get(c, (Kind.CHAR, c))
             tokens.append(Token(kind, text, i, i + 1))

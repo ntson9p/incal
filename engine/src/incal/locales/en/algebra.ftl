@@ -55,3 +55,23 @@ alg-expand = We multiply out the brackets: { $formula }.
 
 alg-combine-like-terms = We add terms with the same variable part, { $formula }, and write the terms in order of degree.
     .title = Combine like terms
+
+## Exact values
+
+val-trig = We use the exact value { $formula }.
+    .title = Exact value of a trigonometric function
+
+val-inverse-trig = We use the exact value { $formula }.
+    .title = Exact value of an inverse trigonometric function
+
+val-log = A logarithm of a power of its base is the exponent: { $formula }.
+    .title = Evaluate the logarithm
+
+val-exp-log = The exponential and the natural logarithm undo each other: { $formula }.
+    .title = Evaluate the exponential
+
+val-hyperbolic = We use the exact value { $formula }.
+    .title = Exact value of a hyperbolic function
+
+val-abs = The absolute value of a number is its distance from zero: { $formula }.
+    .title = Evaluate the absolute value

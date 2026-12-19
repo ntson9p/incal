@@ -4,47 +4,66 @@ Every error carries a friendly English ``message``, a stable ``key`` (for
 clients, tests and localization) and a ``span`` of offsets into the
 *original* input string, so a client can underline the offending part.
 
-Keys used by the Phase 0 parser:
+Keys used by the parser (Phase 0 and Phase 1):
 
-=================================== ==================================================
-key                                 example input
-=================================== ==================================================
-``parse-empty``                     ``""``, ``"\\,"``
-``parse-too-long``                  more than 4096 characters
-``parse-too-deep``                  more than 200 nested sub-expressions
-``parse-trailing-operator``         ``x -``
-``parse-missing-operand``           ``+x``, ``x + = 1``, ``(x+)``
-``parse-unexpected-end``            (defensive default; not reachable today)
-``parse-unclosed-bracket``          ``(x+1``, ``|x``
-``parse-unmatched-bracket``         ``x+1)``
-``parse-mismatched-bracket``        ``(x]``
-``parse-empty-group``               ``()``, ``||``
-``parse-misplaced-relation``        ``(x=1)``
-``parse-chained-relation``          ``a=b=c``
-``parse-adjacent-numbers``          ``2 3``, ``1\\,000``
-``parse-missing-argument``          ``\\sqrt``, ``\\sin``, ``\\frac{1}``
-``parse-unclosed-argument``         ``\\frac{1}{``
-``parse-empty-argument``            ``\\frac{}{2}``, ``x^{}``
-``parse-argument-needs-braces``     ``\\sqrt(x)``, ``\\frac123``
-``parse-missing-script``            ``x^``
-``parse-script-needs-braces``       ``x^23``, ``x^-1``
-``parse-double-script``             ``x^2^3``
-``parse-unsupported-subscript``     ``x_1``, ``\\sin_2 x``
-``parse-unknown-command``           ``\\foo``, ``\\sinx``
-``parse-unknown-function``          ``\\operatorname{foo}``
-``parse-unsupported-name``          ``\\mathrm{abc}``
-``parse-unsupported``               ``\\int``, ``x!``, ``a/b`` (later phases)
-``parse-unexpected-character``      ``@``, a lone ``.``
-``parse-unexpected-token``          (defensive default; not reachable today)
-``parse-lone-backslash``            ``x\\``
-``parse-bad-delimiter``             ``\\left x``
-``parse-inverse-function``          ``\\ln^{-1} x``
-``parse-leibniz-unsupported``       ``\\frac{dy}{dx}``
-``parse-derivative-form``           ``\\frac{d}{dxdy}``
-``parse-derivative-order``          ``\\frac{d^2}{dx}``
-``parse-derivative-variable``       ``\\frac{d}{d\\pi}``
-``parse-derivative-missing-operand`` ``\\frac{d}{dx}``
-=================================== ==================================================
+======================================= ======================================================
+key                                     example input
+======================================= ======================================================
+``parse-empty``                         ``""``, ``"\\,"``
+``parse-too-long``                      more than 4096 characters
+``parse-too-deep``                      more than 200 nested sub-expressions
+``parse-bad-override``                  ``overrides={"foo": "x"}``, ``{"log-base-10": "foo"}``
+``parse-trailing-operator``             ``x -``, ``x^2,``
+``parse-missing-operand``               ``+x``, ``x + = 1``, ``(x+)``, ``|_{x=1}``
+``parse-unexpected-end``                (defensive default; not reachable today)
+``parse-unclosed-bracket``              ``(x+1``, ``|x``, ``|x|_{x=1}``
+``parse-unmatched-bracket``             ``x+1)``
+``parse-mismatched-bracket``            ``(x]``
+``parse-empty-group``                   ``()``, ``||``
+``parse-misplaced-relation``            ``(x=1)``
+``parse-chained-relation``              ``a=b=c``
+``parse-misplaced-comma``               ``\\sqrt{1,2}``
+``parse-misplaced-list``                ``(1,2)+1``
+``parse-adjacent-numbers``              ``2 3``, ``1\\,000``
+``parse-missing-argument``              ``\\sqrt``, ``\\sin``, ``\\frac{1}``
+``parse-unclosed-argument``             ``\\frac{1}{``
+``parse-empty-argument``                ``\\frac{}{2}``, ``x^{}``
+``parse-argument-needs-braces``         ``\\sqrt(x)``, ``\\frac123``
+``parse-missing-script``                ``x^``
+``parse-script-needs-braces``           ``x^23``, ``x^-1``
+``parse-double-script``                 ``x^2^3``
+``parse-unsupported-subscript``         ``x_1``, ``\\sin_2 x``
+``parse-unknown-command``               ``\\foo``, ``\\sinx``
+``parse-unknown-function``              ``\\operatorname{foo}``
+``parse-unsupported-name``              ``\\mathrm{abc}``
+``parse-unsupported``                   later phases: ``x<1``, ``x!``, ``\\sum``,
+                                        ``\\begin{cases}``, ``f^{-1}(x)``, ``[1,2]``,
+                                        ``\\lim_{(x,y)\\to(0,0)}``, ``x\\Big|_0^1``
+``parse-unexpected-character``          ``@``, a lone ``.``
+``parse-unexpected-token``              (defensive default; not reachable today)
+``parse-lone-backslash``                ``x\\``
+``parse-bad-delimiter``                 ``\\left x``
+``parse-inverse-function``              ``\\ln^{-1} x``
+``parse-function-arity``                ``\\sin(1,2)``
+``parse-leibniz-unsupported``           ``\\frac{\\partial f}{\\partial x}``
+``parse-derivative-form``               ``\\frac{d}{dxdy}x``, ``\\frac{dx^2+1}{dx}``
+``parse-derivative-order``              ``\\frac{d^2}{dx}``
+``parse-derivative-variable``           ``\\frac{d}{d\\pi}``
+``parse-derivative-missing-operand``    ``\\frac{d}{dx}``
+``parse-partial-form``                  ``\\partial(x^2)``, ``\\partial_{2} x``
+``parse-dependent-conflict``            ``\\frac{dy}{dx}+\\frac{dy}{dt}``
+``parse-prime-variable``                ``(ab)'``
+``parse-prime-after-power``             ``x^2'``
+``parse-eval-point``                    ``x^2\\Big|_{2}``
+``parse-integral-missing-differential`` ``\\int x``
+``parse-integral-empty``                ``\\int``, ``\\int_0^1``
+``parse-integral-bounds``               ``\\int_0 x\\,dx``
+``parse-region-integral``               ``\\iint_D f\\,dA``
+``parse-limit-missing-subscript``       ``\\lim x``
+``parse-limit-subscript``               ``\\lim_{x} x``, ``\\lim_x x``
+``parse-limit-missing-operand``         ``\\lim_{x\\to 0}``
+``parse-misplaced-arrow``               ``x\\to 1``
+======================================= ======================================================
 """
 
 from __future__ import annotations

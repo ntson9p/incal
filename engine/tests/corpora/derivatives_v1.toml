@@ -6,7 +6,9 @@
 # with the SymPy oracle and verifies every step. Inputs follow the
 # conventions of docs/04-latex-input.md section 4.1 (derivative problems) and
 # the ambiguity rules of section 2. `category` is informational (the loader
-# ignores unknown keys); `expect_status` gates are set after triage.
+# ignores unknown keys). After triage every problem gates on
+# `expect_status = "full_steps"`: the runner fails if one drops to a weaker
+# status or a verification fails.
 #
 # LaTeX is written in TOML literal strings ('...'), so a backslash is a single
 # backslash. Prime notation contains apostrophes, which a literal string
@@ -25,203 +27,243 @@ family = "derivative"
 id = "pow001"
 latex = '\frac{d}{dx}\left(x^4-6x^2+9\right)'
 category = "power-sum"
+expect_status = "full_steps"
 
 [[problem]]
 id = "pow002"
 latex = '\frac{d}{dx}(5x^3-2x^2+7x-4)'
 category = "power-sum"
+expect_status = "full_steps"
 
 [[problem]]
 id = "pow003"
 latex = '\frac{d}{dx}x^7'
 category = "power-sum"
+expect_status = "full_steps"
 
 [[problem]]
 id = "pow004"
 latex = '\frac{d}{dx}\frac{1}{x^3}'
 category = "power-sum"
+expect_status = "full_steps"
 
 [[problem]]
 id = "pow005"
 latex = '\frac{d}{dx}\frac{3}{\sqrt{x}}'
 category = "power-sum"
+expect_status = "full_steps"
 
 [[problem]]
 id = "pow006"
 latex = '\frac{d}{dx}\left(\pi x^2\right)'
 category = "power-sum"
+expect_status = "full_steps"
 
 [[problem]]
 id = "pow007"
 latex = '\frac{d}{dx}\sqrt[3]{x}'
 category = "power-sum"
+expect_status = "full_steps"
 
 [[problem]]
 id = "pow008"
 latex = '\frac{d}{dx}(x^{\frac{3}{2}}-4x^{\frac{1}{2}})'
 category = "power-sum"
+expect_status = "full_steps"
 
 [[problem]]
 id = "pow009"
 latex = '\frac{d}{dx}\left(6x^{-2}+\frac{5}{x}\right)'
 category = "power-sum"
+expect_status = "full_steps"
 
 [[problem]]
 id = "pow010"
 latex = '\dfrac{d}{dx}\left(\dfrac{x^4}{4}-\dfrac{x^3}{3}+\dfrac{x^2}{2}\right)'
 category = "power-sum"
+expect_status = "full_steps"
 
 [[problem]]
 id = "pow011"
 latex = '\frac{d}{dx}\left(2\sqrt{x}+\frac{1}{\sqrt{x}}\right)'
 category = "power-sum"
+expect_status = "full_steps"
 
 [[problem]]
 id = "pow012"
 latex = 'y=3x^5-4x^3+x'
 task = "differentiate"
 category = "power-sum"
+expect_status = "full_steps"
 
 [[problem]]
 id = "pow013"
 latex = 'x^6-3x^4+2x^2-8'
 task = "differentiate"
 category = "power-sum"
+expect_status = "full_steps"
 
 [[problem]]
 id = "pow014"
 latex = '\frac{d}{dx}(\frac{x^3-2x+1}{x})'
 category = "power-sum"
+expect_status = "full_steps"
 
 [[problem]]
 id = "pow015"
 latex = '\frac{d}{dx}\frac{x^2+3x-1}{\sqrt{x}}'
 category = "power-sum"
+expect_status = "full_steps"
 
 [[problem]]
 id = "pow016"
 latex = '\frac{d}{dx}\sqrt[4]{x^3}'
 category = "power-sum"
+expect_status = "full_steps"
 
 [[problem]]
 id = "pow017"
 latex = '\frac{d}{dx}\left[\frac{2}{3}x^6-\frac{5}{4}x^4\right]'
 category = "power-sum"
+expect_status = "full_steps"
 
 [[problem]]
 id = "pow018"
 latex = '\frac{d}{dx}\left(4x^{\frac{5}{4}}+\frac{8}{x^5}\right)'
 category = "power-sum"
+expect_status = "full_steps"
 
 [[problem]]
 id = "pow019"
 latex = '\frac{d}{dx}\frac{1}{2x^2}'
 category = "power-sum"
+expect_status = "full_steps"
 
 [[problem]]
 id = "pow020"
 latex = '\dfrac{d}{dx}(\sqrt{3}x^4-\sqrt{2}x)'
 category = "power-sum"
+expect_status = "full_steps"
 
 [[problem]]
 id = "pow021"
 latex = '\frac{d}{dx}\left(0.75x^4-1.2x^2+0.3\right)'
 category = "power-sum"
+expect_status = "full_steps"
 
 [[problem]]
 id = "pow022"
 latex = '\frac{d}{dx}[\frac{17}{3}x^{\frac{3}{5}}-\frac{11}{7}x^{-\frac{4}{9}}]'
 category = "power-sum"
+expect_status = "full_steps"
 
 [[problem]]
 id = "pow023"
 latex = '\frac{d}{dx}(x^{100}-100x)'
 category = "power-sum"
+expect_status = "full_steps"
 
 [[problem]]
 id = "pow024"
 latex = '\dfrac{d}{dx}\left(\frac{5}{x^4}-\frac{3}{x^2}+2\right)'
 category = "power-sum"
+expect_status = "full_steps"
 
 [[problem]]
 id = "pow025"
 latex = '\frac{d}{dx}\left[\frac{x}{3}-\frac{3}{x}\right]'
 category = "power-sum"
+expect_status = "full_steps"
 
 [[problem]]
 id = "pow026"
 latex = '\frac{d}{dx}(\sqrt{x}+\sqrt[3]{x}+\sqrt[4]{x})'
 category = "power-sum"
+expect_status = "full_steps"
 
 [[problem]]
 id = "pow027"
 latex = '\frac{d}{dx}\frac{(x+1)^2}{x}'
 category = "power-sum"
+expect_status = "full_steps"
 
 [[problem]]
 id = "pow028"
 latex = '\frac{d}{dx}\left(x\sqrt{x}\right)'
 category = "power-sum"
+expect_status = "full_steps"
 
 [[problem]]
 id = "pow029"
 latex = '\frac{d}{dx}\frac{1}{\sqrt[3]{x^2}}'
 category = "power-sum"
+expect_status = "full_steps"
 
 [[problem]]
 id = "pow030"
 latex = '\frac{d}{dx}\left(\frac{x^5+2x^3-x}{x^2}\right)'
 category = "power-sum"
+expect_status = "full_steps"
 
 [[problem]]
 id = "pow031"
 latex = '\frac{d}{dx}\left(2x^3\right)^2'
 category = "power-sum"
+expect_status = "full_steps"
 
 [[problem]]
 id = "pow032"
 latex = '\dfrac{d}{dx}(\frac{x^3}{\pi}+\sqrt{\pi}x)'
 category = "power-sum"
+expect_status = "full_steps"
 
 [[problem]]
 id = "pow033"
 latex = '\frac{d}{dx}\left(-\frac{1}{4}x^8+\frac{1}{x}\right)'
 category = "power-sum"
+expect_status = "full_steps"
 
 [[problem]]
 id = "pow034"
 latex = '\frac{d}{dx}\left(\frac{\left(\sqrt{x}+2\right)^2}{\sqrt[3]{x}}\right)'
 category = "power-sum"
+expect_status = "full_steps"
 
 [[problem]]
 id = "pow035"
 latex = '\frac{d}{dx}\left[3x^{-\frac{2}{3}}+x^{\frac{4}{3}}\right]'
 category = "power-sum"
+expect_status = "full_steps"
 
 [[problem]]
 id = "pow036"
 latex = '\frac{d}{dx}(x^2+\frac{1}{x^2})'
 category = "power-sum"
+expect_status = "full_steps"
 
 [[problem]]
 id = "pow037"
 latex = '\frac{d}{dx}[\sqrt{x}\left(x-\frac{1}{\sqrt{x}}\right)^2]'
 category = "power-sum"
+expect_status = "full_steps"
 
 [[problem]]
 id = "pow038"
 latex = '\frac{d}{dx}\left(\frac{3x^2-2\sqrt{x}+5}{x}\right)'
 category = "power-sum"
+expect_status = "full_steps"
 
 [[problem]]
 id = "pow039"
 latex = '\frac{d}{dx}\frac{2x^4-x^2}{3\sqrt[3]{x}}'
 category = "power-sum"
+expect_status = "full_steps"
 
 [[problem]]
 id = "pow040"
 latex = '\frac{d}{dx}(\frac{1}{4}\sqrt[5]{x^2}-\frac{7}{x^{\frac{3}{2}}})'
 category = "power-sum"
+expect_status = "full_steps"
 
 # ---------------------------------------------------------------------------
 # product (prod, 40): Product rule: two and three factors; polynomial times
@@ -232,203 +274,243 @@ category = "power-sum"
 id = "prod001"
 latex = '\frac{d}{dx}\left(x^3\sin x\right)'
 category = "product"
+expect_status = "full_steps"
 
 [[problem]]
 id = "prod002"
 latex = '\dfrac{d}{dx}\left(xe^x\right)'
 category = "product"
+expect_status = "full_steps"
 
 [[problem]]
 id = "prod003"
 latex = '\frac{d}{dx}(x\ln x)'
 category = "product"
+expect_status = "full_steps"
 
 [[problem]]
 id = "prod004"
 latex = '\frac{d}{dx}\left[(2x+1)(3x-4)\right]'
 category = "product"
+expect_status = "full_steps"
 
 [[problem]]
 id = "prod005"
 latex = '\frac{d}{dx}(x^2+1)(x^3-x)'
 category = "product"
+expect_status = "full_steps"
 
 [[problem]]
 id = "prod006"
 latex = '\dfrac{d}{dx}(e^x\cos x)'
 category = "product"
+expect_status = "full_steps"
 
 [[problem]]
 id = "prod007"
 latex = '\frac{d}{dx}\left[\sqrt{x}\ln x\right]'
 category = "product"
+expect_status = "full_steps"
 
 [[problem]]
 id = "prod008"
 latex = '\frac{d}{dx}\left(x^4\cdot e^x\right)'
 category = "product"
+expect_status = "full_steps"
 
 [[problem]]
 id = "prod009"
 latex = '\frac{d}{dx}(x^2\cdot\ln x)'
 category = "product"
+expect_status = "full_steps"
 
 [[problem]]
 id = "prod010"
 latex = '\frac{d}{dx}\left(\sin x\cos x\right)'
 category = "product"
+expect_status = "full_steps"
 
 [[problem]]
 id = "prod011"
 latex = '\frac{d}{dx}\left(x\tan x\right)'
 category = "product"
+expect_status = "full_steps"
 
 [[problem]]
 id = "prod012"
 latex = '\frac{d}{dx}(x^3e^x\sin x)'
 category = "product"
+expect_status = "full_steps"
 
 [[problem]]
 id = "prod013"
 latex = '\frac{d}{dx}\left(x\sin x\cos x\right)'
 category = "product"
+expect_status = "full_steps"
 
 [[problem]]
 id = "prod014"
 latex = '\frac{d}{dx}\left[(x-1)(x+2)(x-3)\right]'
 category = "product"
+expect_status = "full_steps"
 
 [[problem]]
 id = "prod015"
 latex = '\frac{d}{dx}\left[e^x\ln x\right]'
 category = "product"
+expect_status = "full_steps"
 
 [[problem]]
 id = "prod016"
 latex = '\dfrac{d}{dx}((x^2-3x)\sqrt{x})'
 category = "product"
+expect_status = "full_steps"
 
 [[problem]]
 id = "prod017"
 latex = '\frac{d}{dx}\left(x^5\cos x\right)'
 category = "product"
+expect_status = "full_steps"
 
 [[problem]]
 id = "prod018"
 latex = '\frac{d}{dx}\left(x\sec x\right)'
 category = "product"
+expect_status = "full_steps"
 
 [[problem]]
 id = "prod019"
 latex = '\dfrac{d}{dx}((3x^2+1)e^x)'
 category = "product"
+expect_status = "full_steps"
 
 [[problem]]
 id = "prod020"
 latex = '\frac{d}{dx}\left(x^2e^x\ln x\right)'
 category = "product"
+expect_status = "full_steps"
 
 [[problem]]
 id = "prod021"
 latex = '\frac{d}{dx}\left(2^x x^2\right)'
 category = "product"
+expect_status = "full_steps"
 
 [[problem]]
 id = "prod022"
 latex = '\frac{d}{dx}(x\arctan x)'
 category = "product"
+expect_status = "full_steps"
 
 [[problem]]
 id = "prod023"
 latex = '\frac{d}{dx}\left(\sqrt{x}e^x\right)'
 category = "product"
+expect_status = "full_steps"
 
 [[problem]]
 id = "prod024"
 latex = '\frac{d}{dx}[\left(1-x^2\right)\cos x]'
 category = "product"
+expect_status = "full_steps"
 
 [[problem]]
 id = "prod025"
 latex = '\dfrac{d}{dx}(e^x\sin x\cos x)'
 category = "product"
+expect_status = "full_steps"
 
 [[problem]]
 id = "prod026"
 latex = '\frac{d}{dx}\left(x\ln x-x\right)'
 category = "product"
+expect_status = "full_steps"
 
 [[problem]]
 id = "prod027"
 latex = '\frac{d}{dx}x^2\cos x'
 category = "product"
+expect_status = "full_steps"
 
 [[problem]]
 id = "prod028"
 latex = '\frac{d}{dx}e^x\tan x'
 category = "product"
+expect_status = "full_steps"
 
 [[problem]]
 id = "prod029"
 latex = 'y=x^3\ln x'
 task = "differentiate"
 category = "product"
+expect_status = "full_steps"
 
 [[problem]]
 id = "prod030"
 latex = 'y=(x^2+1)\arcsin x'
 task = "differentiate"
 category = "product"
+expect_status = "full_steps"
 
 [[problem]]
 id = "prod031"
 latex = '\frac{d}{dx}\left(\left(x^2+2x\right)\left(x^3-1\right)\left(x+5\right)\right)'
 category = "product"
+expect_status = "full_steps"
 
 [[problem]]
 id = "prod032"
 latex = '\frac{d}{dx}((\sqrt{x}+1)(\sqrt{x}-1))'
 category = "product"
+expect_status = "full_steps"
 
 [[problem]]
 id = "prod033"
 latex = '\frac{d}{dx}\left[x^2\log_3 x\right]'
 category = "product"
+expect_status = "full_steps"
 
 [[problem]]
 id = "prod034"
 latex = '\frac{d}{dx}\left(\sin x\ln x\right)'
 category = "product"
+expect_status = "full_steps"
 
 [[problem]]
 id = "prod035"
 latex = '\frac{d}{dx}(x\cos x-\sin x)'
 category = "product"
+expect_status = "full_steps"
 
 [[problem]]
 id = "prod036"
 latex = '\dfrac{d}{dx}\left(\left(5-x^3\right)\left(2x^2+x\right)\right)'
 category = "product"
+expect_status = "full_steps"
 
 [[problem]]
 id = "prod037"
 latex = '\frac{d}{dx}\left(x^2\sin x+2x\cos x-2\sin x\right)'
 category = "product"
+expect_status = "full_steps"
 
 [[problem]]
 id = "prod038"
 latex = '\dfrac{d}{dx}(\frac{1}{x}\cos x)'
 category = "product"
+expect_status = "full_steps"
 
 [[problem]]
 id = "prod039"
 latex = '\frac{d}{dx}[\pi x\sin x]'
 category = "product"
+expect_status = "full_steps"
 
 [[problem]]
 id = "prod040"
 latex = '\frac{d}{dx}\left[\sqrt{x}\,e^x\cos x\right]'
 category = "product"
+expect_status = "full_steps"
 
 # ---------------------------------------------------------------------------
 # quotient (quot, 40): Quotient rule: rational functions, trig/exp/log
@@ -439,203 +521,243 @@ category = "product"
 id = "quot001"
 latex = '\frac{d}{dx}\frac{x}{x+1}'
 category = "quotient"
+expect_status = "full_steps"
 
 [[problem]]
 id = "quot002"
 latex = '\frac{d}{dx}(\frac{x^2+1}{x-1})'
 category = "quotient"
+expect_status = "full_steps"
 
 [[problem]]
 id = "quot003"
 latex = '\frac{d}{dx}\frac{\sin x}{x}'
 category = "quotient"
+expect_status = "full_steps"
 
 [[problem]]
 id = "quot004"
 latex = '\frac{d}{dx}\frac{e^x}{x^2}'
 category = "quotient"
+expect_status = "full_steps"
 
 [[problem]]
 id = "quot005"
 latex = '\frac{d}{dx}\frac{\ln x}{x}'
 category = "quotient"
+expect_status = "full_steps"
 
 [[problem]]
 id = "quot006"
 latex = '\frac{d}{dx}\frac{1}{x^2+1}'
 category = "quotient"
+expect_status = "full_steps"
 
 [[problem]]
 id = "quot007"
 latex = '\frac{d}{dx}\frac{5}{2x-3}'
 category = "quotient"
+expect_status = "full_steps"
 
 [[problem]]
 id = "quot008"
 latex = '\frac{d}{dx}\left(\frac{3x-2}{2x+5}\right)'
 category = "quotient"
+expect_status = "full_steps"
 
 [[problem]]
 id = "quot009"
 latex = '\frac{d}{dx}\frac{x^2-4}{x^2+4}'
 category = "quotient"
+expect_status = "full_steps"
 
 [[problem]]
 id = "quot010"
 latex = '\frac{d}{dx}\frac{\cos x}{1+\sin x}'
 category = "quotient"
+expect_status = "full_steps"
 
 [[problem]]
 id = "quot011"
 latex = '\frac{d}{dx}\frac{e^x}{1+e^x}'
 category = "quotient"
+expect_status = "full_steps"
 
 [[problem]]
 id = "quot012"
 latex = '\frac{d}{dx}\frac{x}{\ln x}'
 category = "quotient"
+expect_status = "full_steps"
 
 [[problem]]
 id = "quot013"
 latex = '\frac{d}{dx}\left(\frac{1+\tan x}{1-\tan x}\right)'
 category = "quotient"
+expect_status = "full_steps"
 
 [[problem]]
 id = "quot014"
 latex = '\frac{d}{dx}\frac{\sqrt{x}}{x+1}'
 category = "quotient"
+expect_status = "full_steps"
 
 [[problem]]
 id = "quot015"
 latex = '\dfrac{d}{dx}\dfrac{x^3}{x^2-1}'
 category = "quotient"
+expect_status = "full_steps"
 
 [[problem]]
 id = "quot016"
 latex = '\frac{d}{dx}\frac{x^2}{e^x}'
 category = "quotient"
+expect_status = "full_steps"
 
 [[problem]]
 id = "quot017"
 latex = '\frac{d}{dx}\frac{\sin x}{1-\cos x}'
 category = "quotient"
+expect_status = "full_steps"
 
 [[problem]]
 id = "quot018"
 latex = '\frac{d}{dx}\frac{2x}{x^2+1}'
 category = "quotient"
+expect_status = "full_steps"
 
 [[problem]]
 id = "quot019"
 latex = '\frac{d}{dx}\frac{1}{\sin x+\cos x}'
 category = "quotient"
+expect_status = "full_steps"
 
 [[problem]]
 id = "quot020"
 latex = '\frac{d}{dx}\frac{x+1}{\sqrt{x}}'
 category = "quotient"
+expect_status = "full_steps"
 
 [[problem]]
 id = "quot021"
 latex = '\frac{d}{dx}\frac{\ln x}{x^2}'
 category = "quotient"
+expect_status = "full_steps"
 
 [[problem]]
 id = "quot022"
 latex = '\frac{d}{dx}\frac{e^x-e^{-x}}{e^x+e^{-x}}'
 category = "quotient"
+expect_status = "full_steps"
 
 [[problem]]
 id = "quot023"
 latex = '\frac{d}{dx}(\frac{x^2+3x+2}{x^2-3x+2})'
 category = "quotient"
+expect_status = "full_steps"
 
 [[problem]]
 id = "quot024"
 latex = '\frac{d}{dx}\frac{4}{x^3+1}'
 category = "quotient"
+expect_status = "full_steps"
 
 [[problem]]
 id = "quot025"
 latex = '\frac{d}{dx}\frac{\tan x}{x}'
 category = "quotient"
+expect_status = "full_steps"
 
 [[problem]]
 id = "quot026"
 latex = '\frac{d}{dx}\frac{x\sin x}{1+\cos x}'
 category = "quotient"
+expect_status = "full_steps"
 
 [[problem]]
 id = "quot027"
 latex = '\frac{d}{dx}\frac{x^4-16}{x^2+4}'
 category = "quotient"
+expect_status = "full_steps"
 
 [[problem]]
 id = "quot028"
 latex = 'y=\frac{x-1}{x+1}'
 task = "differentiate"
 category = "quotient"
+expect_status = "full_steps"
 
 [[problem]]
 id = "quot029"
 latex = '\frac{x^2}{1-x}'
 task = "differentiate"
 category = "quotient"
+expect_status = "full_steps"
 
 [[problem]]
 id = "quot030"
 latex = '\frac{d}{dx}\frac{\sin x-\cos x}{\sin x+\cos x}'
 category = "quotient"
+expect_status = "full_steps"
 
 [[problem]]
 id = "quot031"
 latex = '\frac{d}{dx}\frac{1-\ln x}{1+\ln x}'
 category = "quotient"
+expect_status = "full_steps"
 
 [[problem]]
 id = "quot032"
 latex = '\frac{d}{dx}\frac{xe^x}{\left(x+1\right)^2}'
 category = "quotient"
+expect_status = "full_steps"
 
 [[problem]]
 id = "quot033"
 latex = '\frac{d}{dx}\frac{\arctan x}{1+x^2}'
 category = "quotient"
+expect_status = "full_steps"
 
 [[problem]]
 id = "quot034"
 latex = '\frac{d}{dx}\frac{3x^2-5x+7}{x}'
 category = "quotient"
+expect_status = "full_steps"
 
 [[problem]]
 id = "quot035"
 latex = '\frac{d}{dx}\frac{2^x}{x}'
 category = "quotient"
+expect_status = "full_steps"
 
 [[problem]]
 id = "quot036"
 latex = '\frac{d}{dx}\frac{x}{\sqrt{x^2+1}}'
 category = "quotient"
+expect_status = "full_steps"
 
 [[problem]]
 id = "quot037"
 latex = '\frac{d}{dx}\frac{\sec x}{1+\tan x}'
 category = "quotient"
+expect_status = "full_steps"
 
 [[problem]]
 id = "quot038"
 latex = '\frac{d}{dx}\frac{0.5x^2-1.25}{2.5x+1}'
 category = "quotient"
+expect_status = "full_steps"
 
 [[problem]]
 id = "quot039"
 latex = '\frac{d}{dx}\frac{\pi}{x^4}'
 category = "quotient"
+expect_status = "full_steps"
 
 [[problem]]
 id = "quot040"
 latex = '\frac{d}{dx}\left(\frac{x^3-8}{x-2}\right)'
 category = "quotient"
+expect_status = "full_steps"
 
 # ---------------------------------------------------------------------------
 # chain (chain, 60): Chain rule: powers of polynomials, roots, e^(...),
@@ -646,303 +768,363 @@ category = "quotient"
 id = "chain001"
 latex = '\frac{d}{dx}(3x+1)^5'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain002"
 latex = '\frac{d}{dx}\left(x^2+1\right)^{10}'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain003"
 latex = '\frac{d}{dx}\sqrt{x^2+1}'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain004"
 latex = '\frac{d}{dx}\sqrt{1-x^2}'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain005"
 latex = '\frac{d}{dx}e^{3x}'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain006"
 latex = '\frac{d}{dx}e^{x^2}'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain007"
 latex = '\frac{d}{dx}\ln\left(x^2+1\right)'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain008"
 latex = '\frac{d}{dx}\sin\left(2x\right)'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain009"
 latex = '\frac{d}{dx}\cos(x^3)'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain010"
 latex = '\frac{d}{dx}\sin x^2'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain011"
 latex = '\frac{d}{dx}\tan(5x)'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain012"
 latex = '\frac{d}{dx}\left(2x^3-5x+1\right)^4'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain013"
 latex = '\frac{d}{dx}\frac{1}{(x^2+4)^3}'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain014"
 latex = '\frac{d}{dx}\sqrt[3]{x^2+2x}'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain015"
 latex = '\frac{d}{dx}e^{\sin x}'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain016"
 latex = '\frac{d}{dx}\ln(\cos x)'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain017"
 latex = '\frac{d}{dx}\sin\left(e^x\right)'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain018"
 latex = '\frac{d}{dx}\cos\left(\ln x\right)'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain019"
 latex = '\frac{d}{dx}\sqrt{\sin x}'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain020"
 latex = '\frac{d}{dx}(1-2x)^{-3}'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain021"
 latex = '\frac{d}{dx}e^{-\frac{x^2}{2}}'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain022"
 latex = '\frac{d}{dx}\sin(\cos x)'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain023"
 latex = '\frac{d}{dx}\sin^3x'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain024"
 latex = '\frac{d}{dx}\cos^2(3x)'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain025"
 latex = '\frac{d}{dx}\sqrt{e^x+1}'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain026"
 latex = '\frac{d}{dx}e^{\sqrt{x}}'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain027"
 latex = '\frac{d}{dx}\ln\left(\ln x\right)'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain028"
 latex = '\frac{d}{dx}\left(\sqrt{x}+1\right)^4'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain029"
 latex = '\frac{d}{dx}\sin^2\left(x^2+1\right)'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain030"
 latex = '\frac{d}{dx}e^{\cos(2x)}'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain031"
 latex = '\frac{d}{dx}\sqrt{1+\sqrt{x}}'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain032"
 latex = '\frac{d}{dx}\ln\left(\sin^2x\right)'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain033"
 latex = '\frac{d}{dx}\tan^2(4x)'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain034"
 latex = '\frac{d}{dx}\left(x^2+1\right)^{\frac{2}{3}}'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain035"
 latex = '\frac{d}{dx}\frac{1}{\sqrt{4-x^2}}'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain036"
 latex = '\frac{d}{dx}\cos\left(\sqrt{x}\right)'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain037"
 latex = '\frac{d}{dx}\sin\left(\sin\left(\sin x\right)\right)'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain038"
 latex = '\frac{d}{dx}e^{e^x}'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain039"
 latex = '\frac{d}{dx}\sqrt{x+\sqrt{x+\sqrt{x}}}'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain040"
 latex = '\frac{d}{dx}\left(1+\left(1+x^2\right)^3\right)^2'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain041"
 latex = '\frac{d}{dx}\cos^4\left(2x+1\right)'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain042"
 latex = '\frac{d}{dx}\ln\left(\cos\left(e^x\right)\right)'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain043"
 latex = '\frac{d}{dx}\sqrt{\ln x}'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain044"
 latex = '\frac{d}{dx}e^{\tan\left(x^2\right)}'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain045"
 latex = '\frac{d}{dx}\sec(3x)'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain046"
 latex = '\frac{d}{dx}(5x-2)^{\frac{3}{2}}'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain047"
 latex = '\frac{d}{dx}\frac{3}{(2x+1)^2}'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain048"
 latex = '\frac{d}{dx}\sin(\pi x)'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain049"
 latex = '\frac{d}{dx}\left(\frac{x}{2}+1\right)^6'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain050"
 latex = '\frac{d}{dx}e^{\frac{1}{x}}'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain051"
 latex = '\frac{d}{dx}\ln(3x+2)'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain052"
 latex = '\frac{d}{dx}\ln\left(\sqrt{x}+1\right)'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain053"
 latex = '\frac{d}{dx}\sqrt{1+\cos^2\left(2x\right)}'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain054"
 latex = '\frac{d}{dx}\left(\sin x+\cos x\right)^3'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain055"
 latex = '\frac{d}{dx}\cos^3\left(\sqrt{x}\right)'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain056"
 latex = '\frac{d}{dx}\sqrt{\sin\left(x^2\right)}'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain057"
 latex = '\frac{d}{dx}\left(e^{2x}+1\right)^5'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain058"
 latex = '\frac{d}{dx}\sin\frac{x}{2}'
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain059"
 latex = 'y=\left(x^3+2\right)^7'
 task = "differentiate"
 category = "chain"
+expect_status = "full_steps"
 
 [[problem]]
 id = "chain060"
 latex = '\sqrt{2x^2-x+3}'
 task = "differentiate"
 category = "chain"
+expect_status = "full_steps"
 
 # ---------------------------------------------------------------------------
 # trig (trig, 40): Trigonometric functions: all six, powers, products,
@@ -953,202 +1135,242 @@ category = "chain"
 id = "trig001"
 latex = '\frac{d}{dx}\left(\sin x+\cos x\right)'
 category = "trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "trig002"
 latex = '\frac{d}{dx}\tan x'
 category = "trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "trig003"
 latex = '\frac{d}{dx}\sec x'
 category = "trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "trig004"
 latex = '\frac{d}{dx}\csc x'
 category = "trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "trig005"
 latex = '\frac{d}{dx}\cot x'
 category = "trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "trig006"
 latex = '\dfrac{d}{dx}(3\sin x-2\cos x)'
 category = "trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "trig007"
 latex = '\frac{d}{dx}\sin^2 x'
 category = "trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "trig008"
 latex = '\frac{d}{dx}\left(\cos^2x-\sin^2x\right)'
 category = "trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "trig009"
 latex = '\dfrac{d}{dx}\left(\sec x\tan x\right)'
 category = "trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "trig010"
 latex = '\frac{d}{dx}\tan^2x'
 category = "trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "trig011"
 latex = '\frac{d}{dx}\sec^2x'
 category = "trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "trig012"
 latex = '\frac{d}{dx}(\csc x\cot x)'
 category = "trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "trig013"
 latex = '\frac{d}{dx}\left(2\sin x\cos x\right)'
 category = "trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "trig014"
 latex = '\frac{d}{dx}\left(\tan x-x\right)'
 category = "trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "trig015"
 latex = '\frac{d}{dx}(\sin x\tan x)'
 category = "trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "trig016"
 latex = '\frac{d}{dx}\frac{1}{\cos x}'
 category = "trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "trig017"
 latex = '\frac{d}{dx}\left[x+\cot x\right]'
 category = "trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "trig018"
 latex = '\frac{d}{dx}\cos 3x'
 category = "trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "trig019"
 latex = '\frac{d}{dx}\sin\left(2x\right)\cos\left(3x\right)'
 category = "trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "trig020"
 latex = '\frac{d}{dx}\left(\sin^3x\cos x\right)'
 category = "trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "trig021"
 latex = '\frac{d}{dx}\sec^3x'
 category = "trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "trig022"
 latex = '\dfrac{d}{dx}(\frac{\sin x}{\cos x})'
 category = "trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "trig023"
 latex = '\frac{d}{dx}\left(\tan^3x-3\tan x+3x\right)'
 category = "trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "trig024"
 latex = '\frac{d}{dx}\left(\sec x+\tan x\right)'
 category = "trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "trig025"
 latex = '\frac{d}{dx}\ln\left(\sec x+\tan x\right)'
 category = "trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "trig026"
 latex = '\frac{d}{dx}(\sin^4x-\cos^4x)'
 category = "trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "trig027"
 latex = '\frac{d}{dx}\left(\sec x\tan x-\ln\left|\sec x+\tan x\right|\right)'
 category = "trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "trig028"
 latex = '\frac{d}{dx}\left[\cos x\cot x\right]'
 category = "trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "trig029"
 latex = '\frac{d}{dx}\frac{\cot x}{1+\csc x}'
 category = "trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "trig030"
 latex = '\frac{d}{dx}\sin\left(x+\frac{\pi}{4}\right)'
 category = "trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "trig031"
 latex = '\frac{d}{dx}\cos\left(\frac{\pi}{2}-x\right)'
 category = "trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "trig032"
 latex = '\dfrac{d}{dx}(4\tan\frac{x}{2})'
 category = "trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "trig033"
 latex = '\frac{d}{dx}\left(x^2-\sec x\right)'
 category = "trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "trig034"
 latex = '\frac{d}{dx}\left(\sqrt{2}\sin x+\frac{1}{2}\cos x\right)'
 category = "trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "trig035"
 latex = '\dfrac{d}{dx}(\sin^2x+\cos^2x)'
 category = "trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "trig036"
 latex = '\frac{d}{dx}\left(\frac{1-\cos(2x)}{2}\right)'
 category = "trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "trig037"
 latex = '\frac{d}{dx}\left(\csc x-\cot x\right)'
 category = "trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "trig038"
 latex = '\frac{d}{dx}\cos^3x\sin^2x'
 category = "trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "trig039"
 latex = 'y=5\cot x-3\csc x'
 task = "differentiate"
 category = "trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "trig040"
 latex = '\frac{d}{dx}(x\sec^2x-\tan x)'
 category = "trig"
+expect_status = "full_steps"
 
 # ---------------------------------------------------------------------------
 # inverse-trig (itrig, 25): Inverse trigonometric functions, several
@@ -1159,127 +1381,152 @@ category = "trig"
 id = "itrig001"
 latex = '\frac{d}{dx}\arcsin x'
 category = "inverse-trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "itrig002"
 latex = '\frac{d}{dx}\arccos x'
 category = "inverse-trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "itrig003"
 latex = '\frac{d}{dx}\arctan x'
 category = "inverse-trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "itrig004"
 latex = '\frac{d}{dx}\tan^{-1}(3x)'
 category = "inverse-trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "itrig005"
 latex = '\frac{d}{dx}\sin^{-1}\left(x^2\right)'
 category = "inverse-trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "itrig006"
 latex = '\frac{d}{dx}\arctan\left(\frac{1}{x}\right)'
 category = "inverse-trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "itrig007"
 latex = '\frac{d}{dx}\arcsin(2x)'
 category = "inverse-trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "itrig008"
 latex = '\frac{d}{dx}\arccos\sqrt{x}'
 category = "inverse-trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "itrig009"
 latex = '\frac{d}{dx}\operatorname{arcsec}x'
 category = "inverse-trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "itrig010"
 latex = '\frac{d}{dx}\arctan\left(e^x\right)'
 category = "inverse-trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "itrig011"
 latex = '\frac{d}{dx}\left(x\arcsin x\right)'
 category = "inverse-trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "itrig012"
 latex = '\frac{d}{dx}\left(x\arctan x-\frac{1}{2}\ln\left(1+x^2\right)\right)'
 category = "inverse-trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "itrig013"
 latex = '\frac{d}{dx}\left(\arcsin x\right)^2'
 category = "inverse-trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "itrig014"
 latex = '\frac{d}{dx}\arctan\left(\sqrt{x}\right)'
 category = "inverse-trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "itrig015"
 latex = '\frac{d}{dx}\sin^{-1}\left(\frac{x}{3}\right)'
 category = "inverse-trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "itrig016"
 latex = '\frac{d}{dx}\arccos(1-2x)'
 category = "inverse-trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "itrig017"
 latex = '\frac{d}{dx}\operatorname{arccot}x'
 category = "inverse-trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "itrig018"
 latex = '\frac{d}{dx}\arctan\left(\frac{x+1}{x-1}\right)'
 category = "inverse-trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "itrig019"
 latex = '\frac{d}{dx}\arcsin\left(\frac{x}{\sqrt{1+x^2}}\right)'
 category = "inverse-trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "itrig020"
 latex = '\frac{d}{dx}\frac{\arcsin x}{\sqrt{1-x^2}}'
 category = "inverse-trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "itrig021"
 latex = '\frac{d}{dx}(\arctan x+\arctan\frac{1}{x})'
 category = "inverse-trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "itrig022"
 latex = '\frac{d}{dx}\operatorname{arcsec}\left(2x\right)'
 category = "inverse-trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "itrig023"
 latex = '\frac{d}{dx}\arctan\left(\frac{2x}{1-x^2}\right)'
 category = "inverse-trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "itrig024"
 latex = '\frac{d}{dx}e^{\arcsin x}\sqrt{1-x^2}'
 category = "inverse-trig"
+expect_status = "full_steps"
 
 [[problem]]
 id = "itrig025"
 latex = 'y=\tan^{-1}\left(x^2\right)'
 task = "differentiate"
 category = "inverse-trig"
+expect_status = "full_steps"
 
 # ---------------------------------------------------------------------------
 # exp-log (explog, 40): Exponentials and logarithms: e^x, a^x, ln, log_b, log
@@ -1290,201 +1537,241 @@ category = "inverse-trig"
 id = "explog001"
 latex = '\frac{d}{dx}[5e^x-3]'
 category = "exp-log"
+expect_status = "full_steps"
 
 [[problem]]
 id = "explog002"
 latex = '\frac{d}{dx}\left(e^x+x^e\right)'
 category = "exp-log"
+expect_status = "full_steps"
 
 [[problem]]
 id = "explog003"
 latex = '\frac{d}{dx}a^x'
 category = "exp-log"
+expect_status = "full_steps"
 
 [[problem]]
 id = "explog004"
 latex = '\frac{d}{dx}2^{3x}'
 category = "exp-log"
+expect_status = "full_steps"
 
 [[problem]]
 id = "explog005"
 latex = '\frac{d}{dx}3^x'
 category = "exp-log"
+expect_status = "full_steps"
 
 [[problem]]
 id = "explog006"
 latex = '\frac{d}{dx}10^{x^2}'
 category = "exp-log"
+expect_status = "full_steps"
 
 [[problem]]
 id = "explog007"
 latex = '\frac{d}{dx}\ln x^3'
 category = "exp-log"
+expect_status = "full_steps"
 
 [[problem]]
 id = "explog008"
 latex = '\frac{d}{dx}\log_2 x'
 category = "exp-log"
+expect_status = "full_steps"
 
 [[problem]]
 id = "explog009"
 latex = '\frac{d}{dx}\log x'
 category = "exp-log"
+expect_status = "full_steps"
 
 [[problem]]
 id = "explog010"
 latex = '\frac{d}{dx}\ln|x|'
 category = "exp-log"
+expect_status = "full_steps"
 
 [[problem]]
 id = "explog011"
 latex = '\frac{d}{dx}\ln\left(\sqrt{x^2+1}\right)'
 category = "exp-log"
+expect_status = "full_steps"
 
 [[problem]]
 id = "explog012"
 latex = '\frac{d}{dx}\log_3\left(x^2+1\right)'
 category = "exp-log"
+expect_status = "full_steps"
 
 [[problem]]
 id = "explog013"
 latex = '\frac{d}{dx}\log(5x)'
 category = "exp-log"
+expect_status = "full_steps"
 
 [[problem]]
 id = "explog014"
 latex = '\frac{d}{dx}\ln\left|\cos x\right|'
 category = "exp-log"
+expect_status = "full_steps"
 
 [[problem]]
 id = "explog015"
 latex = '\frac{d}{dx}\ln\left(\frac{x+1}{x-1}\right)'
 category = "exp-log"
+expect_status = "full_steps"
 
 [[problem]]
 id = "explog016"
 latex = '\frac{d}{dx}e^{2x+1}'
 category = "exp-log"
+expect_status = "full_steps"
 
 [[problem]]
 id = "explog017"
 latex = '\dfrac{d}{dx}(e^x+e^{-x})'
 category = "exp-log"
+expect_status = "full_steps"
 
 [[problem]]
 id = "explog018"
 latex = '\frac{d}{dx}\ln\left(e^x+1\right)'
 category = "exp-log"
+expect_status = "full_steps"
 
 [[problem]]
 id = "explog019"
 latex = '\frac{d}{dx}5^{\sin x}'
 category = "exp-log"
+expect_status = "full_steps"
 
 [[problem]]
 id = "explog020"
 latex = '\frac{d}{dx}\log_{10}\left(x^3+1\right)'
 category = "exp-log"
+expect_status = "full_steps"
 
 [[problem]]
 id = "explog021"
 latex = '\frac{d}{dx}\ln\left|x^2-1\right|'
 category = "exp-log"
+expect_status = "full_steps"
 
 [[problem]]
 id = "explog022"
 latex = '\frac{d}{dx}\left(\ln x\right)^3'
 category = "exp-log"
+expect_status = "full_steps"
 
 [[problem]]
 id = "explog023"
 latex = '\frac{d}{dx}\ln\left(x\sqrt{x+1}\right)'
 category = "exp-log"
+expect_status = "full_steps"
 
 [[problem]]
 id = "explog024"
 latex = '\frac{d}{dx}\exp\left(x^3\right)'
 category = "exp-log"
+expect_status = "full_steps"
 
 [[problem]]
 id = "explog025"
 latex = '\dfrac{d}{dx}\left[2^x+x^2\right]'
 category = "exp-log"
+expect_status = "full_steps"
 
 [[problem]]
 id = "explog026"
 latex = '\frac{d}{dx}\ln(2x)'
 category = "exp-log"
+expect_status = "full_steps"
 
 [[problem]]
 id = "explog027"
 latex = '\frac{d}{dx}\ln\left(\frac{x^2}{x+1}\right)'
 category = "exp-log"
+expect_status = "full_steps"
 
 [[problem]]
 id = "explog028"
 latex = '\frac{d}{dx}e^x\left(x^2-2x+2\right)'
 category = "exp-log"
+expect_status = "full_steps"
 
 [[problem]]
 id = "explog029"
 latex = '\frac{d}{dx}\log_2\left(\log_2 x\right)'
 category = "exp-log"
+expect_status = "full_steps"
 
 [[problem]]
 id = "explog030"
 latex = '\frac{d}{dx}\frac{e^{2x}}{2}'
 category = "exp-log"
+expect_status = "full_steps"
 
 [[problem]]
 id = "explog031"
 latex = '\frac{d}{dx}\ln\left(\ln\left(\ln x\right)\right)'
 category = "exp-log"
+expect_status = "full_steps"
 
 [[problem]]
 id = "explog032"
 latex = '\frac{d}{dx}e^{\ln x}'
 category = "exp-log"
+expect_status = "full_steps"
 
 [[problem]]
 id = "explog033"
 latex = '\frac{d}{dx}\ln\left(e^{x^2}\right)'
 category = "exp-log"
+expect_status = "full_steps"
 
 [[problem]]
 id = "explog034"
 latex = '\frac{d}{dx}\left(\log_5 x+\log_x 5\right)'
 category = "exp-log"
+expect_status = "full_steps"
 
 [[problem]]
 id = "explog035"
 latex = '\frac{d}{dx}\ln\left(\frac{e^x}{1+e^x}\right)'
 category = "exp-log"
+expect_status = "full_steps"
 
 [[problem]]
 id = "explog036"
 latex = '\frac{d}{dx}\ln\left(\frac{1+\sin x}{1-\sin x}\right)'
 category = "exp-log"
+expect_status = "full_steps"
 
 [[problem]]
 id = "explog037"
 latex = '\frac{d}{dx}(2^x\cdot 3^x)'
 category = "exp-log"
+expect_status = "full_steps"
 
 [[problem]]
 id = "explog038"
 latex = '\frac{d}{dx}e^{x\ln 2}'
 category = "exp-log"
+expect_status = "full_steps"
 
 [[problem]]
 id = "explog039"
 latex = '\frac{d}{dx}\left(1.5^x-0.5^x\right)'
 category = "exp-log"
+expect_status = "full_steps"
 
 [[problem]]
 id = "explog040"
 latex = '\frac{d}{dx}\log_{\frac{1}{2}}x'
 category = "exp-log"
+expect_status = "full_steps"
 
 # ---------------------------------------------------------------------------
 # hyperbolic (hyp, 15): Hyperbolic functions, with inner functions.
@@ -1494,76 +1781,91 @@ category = "exp-log"
 id = "hyp001"
 latex = '\frac{d}{dx}\sinh x'
 category = "hyperbolic"
+expect_status = "full_steps"
 
 [[problem]]
 id = "hyp002"
 latex = '\frac{d}{dx}\cosh(3x)'
 category = "hyperbolic"
+expect_status = "full_steps"
 
 [[problem]]
 id = "hyp003"
 latex = '\frac{d}{dx}\tanh x'
 category = "hyperbolic"
+expect_status = "full_steps"
 
 [[problem]]
 id = "hyp004"
 latex = '\frac{d}{dx}\sinh\left(x^2\right)'
 category = "hyperbolic"
+expect_status = "full_steps"
 
 [[problem]]
 id = "hyp005"
 latex = '\frac{d}{dx}\cosh^2x'
 category = "hyperbolic"
+expect_status = "full_steps"
 
 [[problem]]
 id = "hyp006"
 latex = '\frac{d}{dx}\left(x\sinh x\right)'
 category = "hyperbolic"
+expect_status = "full_steps"
 
 [[problem]]
 id = "hyp007"
 latex = '\frac{d}{dx}\tanh\left(\ln x\right)'
 category = "hyperbolic"
+expect_status = "full_steps"
 
 [[problem]]
 id = "hyp008"
 latex = '\frac{d}{dx}\ln\left(\cosh x\right)'
 category = "hyperbolic"
+expect_status = "full_steps"
 
 [[problem]]
 id = "hyp009"
 latex = '\frac{d}{dx}(\cosh^2 x-\sinh^2 x)'
 category = "hyperbolic"
+expect_status = "full_steps"
 
 [[problem]]
 id = "hyp010"
 latex = '\frac{d}{dx}\ln\left(\tanh\frac{x}{2}\right)'
 category = "hyperbolic"
+expect_status = "full_steps"
 
 [[problem]]
 id = "hyp011"
 latex = '\frac{d}{dx}\sqrt{\cosh x}'
 category = "hyperbolic"
+expect_status = "full_steps"
 
 [[problem]]
 id = "hyp012"
 latex = '\frac{d}{dx}\coth x'
 category = "hyperbolic"
+expect_status = "full_steps"
 
 [[problem]]
 id = "hyp013"
 latex = '\frac{d}{dx}\operatorname{sech}(2x)'
 category = "hyperbolic"
+expect_status = "full_steps"
 
 [[problem]]
 id = "hyp014"
 latex = '\frac{d}{dx}\sinh^{-1}\left(x^2\right)'
 category = "hyperbolic"
+expect_status = "full_steps"
 
 [[problem]]
 id = "hyp015"
 latex = '\frac{d}{dx}\frac{\sinh x}{1+\cosh x}'
 category = "hyperbolic"
+expect_status = "full_steps"
 
 # ---------------------------------------------------------------------------
 # mixed (mix, 50): Realistic combinations: product + chain, quotient + chain,
@@ -1574,253 +1876,303 @@ category = "hyperbolic"
 id = "mix001"
 latex = '\frac{d}{dx}\left(x^2e^{3x}\right)'
 category = "mixed"
+expect_status = "full_steps"
 
 [[problem]]
 id = "mix002"
 latex = '\frac{d}{dx}\left[x\sqrt{1-x^2}\right]'
 category = "mixed"
+expect_status = "full_steps"
 
 [[problem]]
 id = "mix003"
 latex = '\frac{d}{dx}\frac{\sqrt{x^2+4}}{x}'
 category = "mixed"
+expect_status = "full_steps"
 
 [[problem]]
 id = "mix004"
 latex = '\dfrac{d}{dx}(e^{-x}\sin(2x))'
 category = "mixed"
+expect_status = "full_steps"
 
 [[problem]]
 id = "mix005"
 latex = '\frac{d}{dx}\left(x^2\ln\left(3x+1\right)\right)'
 category = "mixed"
+expect_status = "full_steps"
 
 [[problem]]
 id = "mix006"
 latex = '\frac{d}{dx}\left((2x+1)^3(x-1)^2\right)'
 category = "mixed"
+expect_status = "full_steps"
 
 [[problem]]
 id = "mix007"
 latex = '\frac{d}{dx}\frac{(x+1)^2}{(x-1)^3}'
 category = "mixed"
+expect_status = "full_steps"
 
 [[problem]]
 id = "mix008"
 latex = '\frac{d}{dx}(e^{x^2}\cos x)'
 category = "mixed"
+expect_status = "full_steps"
 
 [[problem]]
 id = "mix009"
 latex = '\frac{d}{dx}\left(x^3\sqrt{2x+5}\right)'
 category = "mixed"
+expect_status = "full_steps"
 
 [[problem]]
 id = "mix010"
 latex = '\frac{d}{dx}\ln\left(x+\sqrt{x^2+1}\right)'
 category = "mixed"
+expect_status = "full_steps"
 
 [[problem]]
 id = "mix011"
 latex = '\frac{d}{dx}\frac{e^{2x}}{x^2+1}'
 category = "mixed"
+expect_status = "full_steps"
 
 [[problem]]
 id = "mix012"
 latex = '\dfrac{d}{dx}\left(\sqrt{x}\sin\left(\sqrt{x}\right)\right)'
 category = "mixed"
+expect_status = "full_steps"
 
 [[problem]]
 id = "mix013"
 latex = '\frac{d}{dx}\frac{\ln\left(x^2+1\right)}{x}'
 category = "mixed"
+expect_status = "full_steps"
 
 [[problem]]
 id = "mix014"
 latex = '\frac{d}{dx}(x^2\arctan(2x))'
 category = "mixed"
+expect_status = "full_steps"
 
 [[problem]]
 id = "mix015"
 latex = '\frac{d}{dx}\sqrt{\frac{1+x}{1-x}}'
 category = "mixed"
+expect_status = "full_steps"
 
 [[problem]]
 id = "mix016"
 latex = '\frac{d}{dx}\left(e^x\left(\sin x-\cos x\right)\right)'
 category = "mixed"
+expect_status = "full_steps"
 
 [[problem]]
 id = "mix017"
 latex = '\frac{d}{dx}\left(\frac{x^2-1}{x^2+1}\right)^3'
 category = "mixed"
+expect_status = "full_steps"
 
 [[problem]]
 id = "mix018"
 latex = '\frac{d}{dx}\left(\left(x^2+1\right)^3\left(2x-5\right)^4\right)'
 category = "mixed"
+expect_status = "full_steps"
 
 [[problem]]
 id = "mix019"
 latex = '\dfrac{d}{dx}(x\ln^2x)'
 category = "mixed"
+expect_status = "full_steps"
 
 [[problem]]
 id = "mix020"
 latex = '\frac{d}{dx}\tan\left(\frac{x}{x+1}\right)'
 category = "mixed"
+expect_status = "full_steps"
 
 [[problem]]
 id = "mix021"
 latex = '\frac{d}{dx}\left(\frac{\sin x}{x}\right)^2'
 category = "mixed"
+expect_status = "full_steps"
 
 [[problem]]
 id = "mix022"
 latex = '\frac{d}{dx}\frac{x^2}{\sqrt{x^2+1}}'
 category = "mixed"
+expect_status = "full_steps"
 
 [[problem]]
 id = "mix023"
 latex = '\frac{d}{dx}e^x\sqrt{x^2+1}'
 category = "mixed"
+expect_status = "full_steps"
 
 [[problem]]
 id = "mix024"
 latex = '\frac{d}{dx}\left(e^{\sin x}\cos^2x\right)'
 category = "mixed"
+expect_status = "full_steps"
 
 [[problem]]
 id = "mix025"
 latex = '\frac{d}{dx}[\left(x^2+1\right)\exp\left(-x^2\right)]'
 category = "mixed"
+expect_status = "full_steps"
 
 [[problem]]
 id = "mix026"
 latex = '\frac{d}{dx}\frac{1}{\left(1+e^{-x}\right)^2}'
 category = "mixed"
+expect_status = "full_steps"
 
 [[problem]]
 id = "mix027"
 latex = '\frac{d}{dx}(\frac{x}{2}\sqrt{4-x^2}+2\arcsin\frac{x}{2})'
 category = "mixed"
+expect_status = "full_steps"
 
 [[problem]]
 id = "mix028"
 latex = '\frac{d}{dx}\left[x\sin(\ln x)\right]'
 category = "mixed"
+expect_status = "full_steps"
 
 [[problem]]
 id = "mix029"
 latex = '\frac{d}{dx}\left(\ln\left(\sin x\right)-\frac{1}{2}\sin^2x\right)'
 category = "mixed"
+expect_status = "full_steps"
 
 [[problem]]
 id = "mix030"
 latex = '\frac{d}{dx}\frac{\sin(2x)}{1-\cos(2x)}'
 category = "mixed"
+expect_status = "full_steps"
 
 [[problem]]
 id = "mix031"
 latex = '\frac{d}{dx}(\sqrt{x^2+1}\ln(x^2+1))'
 category = "mixed"
+expect_status = "full_steps"
 
 [[problem]]
 id = "mix032"
 latex = '\frac{d}{dx}\left(2x\sin x-\left(x^2-2\right)\cos x\right)'
 category = "mixed"
+expect_status = "full_steps"
 
 [[problem]]
 id = "mix033"
 latex = '\frac{d}{dx}\left(x^2\cos\left(\frac{1}{x}\right)\right)'
 category = "mixed"
+expect_status = "full_steps"
 
 [[problem]]
 id = "mix034"
 latex = '\frac{d}{dx}\sqrt{x}\left(x^2-3\right)^4'
 category = "mixed"
+expect_status = "full_steps"
 
 [[problem]]
 id = "mix035"
 latex = '\dfrac{d}{dx}(\frac{e^x}{x}+\frac{x}{e^x})'
 category = "mixed"
+expect_status = "full_steps"
 
 [[problem]]
 id = "mix036"
 latex = '\frac{d}{dx}\frac{\cos x}{\sqrt{1+\sin x}}'
 category = "mixed"
+expect_status = "full_steps"
 
 [[problem]]
 id = "mix037"
 latex = '\frac{d}{dx}\left(\left(3x-1\right)\sqrt{x^2+2}\right)'
 category = "mixed"
+expect_status = "full_steps"
 
 [[problem]]
 id = "mix038"
 latex = '\frac{d}{dx}\ln\left(\frac{x^2\sqrt{x+1}}{(x+2)^3}\right)'
 category = "mixed"
+expect_status = "full_steps"
 
 [[problem]]
 id = "mix039"
 latex = '\frac{d}{dx}\left[e^{\sin x}\cos x\right]'
 category = "mixed"
+expect_status = "full_steps"
 
 [[problem]]
 id = "mix040"
 latex = '\frac{d}{dx}(3^x\cdot\ln x)'
 category = "mixed"
+expect_status = "full_steps"
 
 [[problem]]
 id = "mix041"
 latex = '\frac{d}{dx}[\left(1+x^2\right)\arctan x]'
 category = "mixed"
+expect_status = "full_steps"
 
 [[problem]]
 id = "mix042"
 latex = '\frac{d}{dx}\sin\left(x^2\right)\cos\left(x^2\right)'
 category = "mixed"
+expect_status = "full_steps"
 
 [[problem]]
 id = "mix043"
 latex = '\frac{d}{dx}\left(x^2\sqrt[3]{x^2-1}\right)'
 category = "mixed"
+expect_status = "full_steps"
 
 [[problem]]
 id = "mix044"
 latex = '\frac{d}{dx}\frac{x\ln x}{1+x^2}'
 category = "mixed"
+expect_status = "full_steps"
 
 [[problem]]
 id = "mix045"
 latex = '\frac{d}{dx}(e^{3x}(\cos 2x+\sin 2x))'
 category = "mixed"
+expect_status = "full_steps"
 
 [[problem]]
 id = "mix046"
 latex = '\frac{d}{dx}\left(\sec^2(3x)\tan(3x)\right)'
 category = "mixed"
+expect_status = "full_steps"
 
 [[problem]]
 id = "mix047"
 latex = '\frac{d}{dx}\frac{\left(2x+3\right)^4}{\sqrt{x}}'
 category = "mixed"
+expect_status = "full_steps"
 
 [[problem]]
 id = "mix048"
 latex = 'y=x^2e^{-x}\sin x'
 task = "differentiate"
 category = "mixed"
+expect_status = "full_steps"
 
 [[problem]]
 id = "mix049"
 latex = 'x\sqrt{x^2+9}'
 task = "differentiate"
 category = "mixed"
+expect_status = "full_steps"
 
 [[problem]]
 id = "mix050"
 latex = '\frac{d}{dx}\left(\frac{1}{x}+\ln\left(\frac{x}{x+1}\right)\right)'
 category = "mixed"
+expect_status = "full_steps"
 
 # ---------------------------------------------------------------------------
 # log-diff (logd, 15): Logarithmic differentiation: variable bases and
@@ -1831,78 +2183,93 @@ category = "mixed"
 id = "logd001"
 latex = '\frac{d}{dx}x^x'
 category = "log-diff"
+expect_status = "full_steps"
 
 [[problem]]
 id = "logd002"
 latex = '\frac{d}{dx}x^{\sin x}'
 category = "log-diff"
+expect_status = "full_steps"
 
 [[problem]]
 id = "logd003"
 latex = '\frac{d}{dx}\left(\ln x\right)^x'
 category = "log-diff"
+expect_status = "full_steps"
 
 [[problem]]
 id = "logd004"
 latex = '\frac{d}{dx}\left(1+\frac{1}{x}\right)^x'
 category = "log-diff"
+expect_status = "full_steps"
 
 [[problem]]
 id = "logd005"
 latex = 'y=x^{\ln x}'
 task = "differentiate"
 category = "log-diff"
+expect_status = "full_steps"
 
 [[problem]]
 id = "logd006"
 latex = '\frac{d}{dx}\left(\sin x\right)^{\cos x}'
 category = "log-diff"
+expect_status = "full_steps"
 
 [[problem]]
 id = "logd007"
 latex = '\frac{d}{dx}x^{\frac{1}{x}}'
 category = "log-diff"
+expect_status = "full_steps"
 
 [[problem]]
 id = "logd008"
 latex = '\frac{d}{dx}\left(x^2+1\right)^x'
 category = "log-diff"
+expect_status = "full_steps"
 
 [[problem]]
 id = "logd009"
 latex = '\frac{d}{dx}x^{e^x}'
 category = "log-diff"
+expect_status = "full_steps"
 
 [[problem]]
 id = "logd010"
 latex = '\frac{d}{dx}\frac{(x+1)^2(x-2)^3}{(x+3)^4}'
 category = "log-diff"
+expect_status = "full_steps"
 
 [[problem]]
 id = "logd011"
 latex = '\frac{d}{dx}\frac{x^3\sqrt{x^2+1}}{(x+1)^4}'
 category = "log-diff"
+expect_status = "full_steps"
 
 [[problem]]
 id = "logd012"
 latex = 'y=\sqrt{\frac{x-1}{x+1}}'
 task = "differentiate"
 category = "log-diff"
+expect_status = "full_steps"
 
 [[problem]]
 id = "logd013"
 latex = '\frac{d}{dx}x^{\sqrt{x}}'
 category = "log-diff"
+expect_status = "full_steps"
 
 [[problem]]
 id = "logd014"
 latex = '\frac{d}{dx}\left(\cos x\right)^x'
 category = "log-diff"
+expect_status = "full_steps"
 
 [[problem]]
 id = "logd015"
 latex = '\frac{d}{dx}\sqrt[3]{\frac{x^2+1}{x^2-1}}'
 category = "log-diff"
+expect_status = "full_steps"
 
 # ---------------------------------------------------------------------------
 # higher-order (high, 30): Higher-order derivatives: Leibniz d^n/dx^n and
@@ -1913,151 +2280,181 @@ category = "log-diff"
 id = "high001"
 latex = '\frac{d^2}{dx^2}\left(x^4-3x^2+2\right)'
 category = "higher-order"
+expect_status = "full_steps"
 
 [[problem]]
 id = "high002"
 latex = '\frac{d^2}{dx^2}\sin(3x)'
 category = "higher-order"
+expect_status = "full_steps"
 
 [[problem]]
 id = "high003"
 latex = '\frac{d^3}{dx^3}\left(x^6-2x^3\right)'
 category = "higher-order"
+expect_status = "full_steps"
 
 [[problem]]
 id = "high004"
 latex = '\frac{d^2}{dx^2}e^{x^2}'
 category = "higher-order"
+expect_status = "full_steps"
 
 [[problem]]
 id = "high005"
 latex = '\frac{d^2}{dx^2}\ln x'
 category = "higher-order"
+expect_status = "full_steps"
 
 [[problem]]
 id = "high006"
 latex = '\frac{d^2}{dx^2}\left(xe^x\right)'
 category = "higher-order"
+expect_status = "full_steps"
 
 [[problem]]
 id = "high007"
 latex = '\frac{d^2}{dx^2}\frac{1}{x}'
 category = "higher-order"
+expect_status = "full_steps"
 
 [[problem]]
 id = "high008"
 latex = '\frac{d^2}{dx^2}\sqrt{x}'
 category = "higher-order"
+expect_status = "full_steps"
 
 [[problem]]
 id = "high009"
 latex = "(x^4-2x^3+x)''"
 category = "higher-order"
+expect_status = "full_steps"
 
 [[problem]]
 id = "high010"
 latex = "\\left(\\cos 2x\\right)''"
 category = "higher-order"
+expect_status = "full_steps"
 
 [[problem]]
 id = "high011"
 latex = "\\left(x\\ln x\\right)''"
 category = "higher-order"
+expect_status = "full_steps"
 
 [[problem]]
 id = "high012"
 latex = "\\left(e^{-x}\\cos x\\right)''"
 category = "higher-order"
+expect_status = "full_steps"
 
 [[problem]]
 id = "high013"
 latex = "\\left(\\frac{1}{1+x}\\right)'''"
 category = "higher-order"
+expect_status = "full_steps"
 
 [[problem]]
 id = "high014"
 latex = '\frac{d^4}{dx^4}\cos x'
 category = "higher-order"
+expect_status = "full_steps"
 
 [[problem]]
 id = "high015"
 latex = '\frac{d^2}{dx^2}\tan x'
 category = "higher-order"
+expect_status = "full_steps"
 
 [[problem]]
 id = "high016"
 latex = '\frac{d^2}{dx^2}\left(x^2\ln x\right)'
 category = "higher-order"
+expect_status = "full_steps"
 
 [[problem]]
 id = "high017"
 latex = '\frac{d^2}{dx^2}\arctan x'
 category = "higher-order"
+expect_status = "full_steps"
 
 [[problem]]
 id = "high018"
 latex = '\frac{d^2}{dx^2}\sqrt{1+x^2}'
 category = "higher-order"
+expect_status = "full_steps"
 
 [[problem]]
 id = "high019"
 latex = '\frac{d^3}{dx^3}\left(x^2e^x\right)'
 category = "higher-order"
+expect_status = "full_steps"
 
 [[problem]]
 id = "high020"
 latex = '\frac{d^2}{dx^2}\frac{x}{x^2+1}'
 category = "higher-order"
+expect_status = "full_steps"
 
 [[problem]]
 id = "high021"
 latex = '\frac{d^{2}}{dx^{2}}\left(\sin^2x\right)'
 category = "higher-order"
+expect_status = "full_steps"
 
 [[problem]]
 id = "high022"
 latex = '\dfrac{d^2}{dx^2}\left(\dfrac{\ln x}{x}\right)'
 category = "higher-order"
+expect_status = "full_steps"
 
 [[problem]]
 id = "high023"
 latex = '\frac{\mathrm{d}^2}{\mathrm{d}x^2}\left(3x^5-x^{-2}\right)'
 category = "higher-order"
+expect_status = "full_steps"
 
 [[problem]]
 id = "high024"
 latex = '\frac{d^2}{dt^2}\left(-16t^2+64t+80\right)'
 category = "higher-order"
+expect_status = "full_steps"
 
 [[problem]]
 id = "high025"
 latex = '\frac{d}{dx}\frac{d}{dx}\left(x^3-x\right)'
 category = "higher-order"
+expect_status = "full_steps"
 
 [[problem]]
 id = "high026"
 latex = "\\left(e^{2x}\\right)'''"
 category = "higher-order"
+expect_status = "full_steps"
 
 [[problem]]
 id = "high027"
 latex = '\frac{d^4}{dx^4}\left(x^4+e^{2x}\right)'
 category = "higher-order"
+expect_status = "full_steps"
 
 [[problem]]
 id = "high028"
 latex = '\frac{d^2}{dx^2}\left(x^2+1\right)^5'
 category = "higher-order"
+expect_status = "full_steps"
 
 [[problem]]
 id = "high029"
 latex = '\frac{d^2}{dx^2}\sec x'
 category = "higher-order"
+expect_status = "full_steps"
 
 [[problem]]
 id = "high030"
 latex = '\frac{d^3}{dx^3}\ln(1+x)'
 category = "higher-order"
+expect_status = "full_steps"
 
 # ---------------------------------------------------------------------------
 # at-a-point (point, 25): Derivative at a point: evaluation bars and the `f,\
@@ -2068,132 +2465,157 @@ category = "higher-order"
 id = "point001"
 latex = '\left.\frac{d}{dx}\left(x^3-2x\right)\right|_{x=2}'
 category = "at-a-point"
+expect_status = "full_steps"
 
 [[problem]]
 id = "point002"
 latex = '\frac{d}{dx}\left(x^2+1\right)\Big|_{x=3}'
 category = "at-a-point"
+expect_status = "full_steps"
 
 [[problem]]
 id = "point003"
 latex = '\frac{d}{dx}\left(\sin x\right)\Big|_{x=\pi}'
 category = "at-a-point"
+expect_status = "full_steps"
 
 [[problem]]
 id = "point004"
 latex = '\left.\frac{d}{dx}\left(x^2e^x\right)\right|_{x=0}'
 category = "at-a-point"
+expect_status = "full_steps"
 
 [[problem]]
 id = "point005"
 latex = '\left.\frac{d}{dx}\ln\left(x^2+1\right)\right|_{x=1}'
 category = "at-a-point"
+expect_status = "full_steps"
 
 [[problem]]
 id = "point006"
 latex = 'x^3-4x,\ x=1'
 task = "differentiate"
 category = "at-a-point"
+expect_status = "full_steps"
 
 [[problem]]
 id = "point007"
 latex = '\sqrt{x},\; x=4'
 task = "differentiate"
 category = "at-a-point"
+expect_status = "full_steps"
 
 [[problem]]
 id = "point008"
 latex = '\frac{d}{dx}\frac{x}{x+1}\bigg|_{x=1}'
 category = "at-a-point"
+expect_status = "full_steps"
 
 [[problem]]
 id = "point009"
 latex = '\left.\frac{d}{dx}\cos(2x)\right|_{x=\frac{\pi}{4}}'
 category = "at-a-point"
+expect_status = "full_steps"
 
 [[problem]]
 id = "point010"
 latex = 'e^{2x}\sin x,\quad x=0'
 task = "differentiate"
 category = "at-a-point"
+expect_status = "full_steps"
 
 [[problem]]
 id = "point011"
 latex = '\left.\frac{d}{dx}\left(\left(x^2+1\right)\sqrt{2x+5}\right)\right|_{x=2}'
 category = "at-a-point"
+expect_status = "full_steps"
 
 [[problem]]
 id = "point012"
 latex = '\frac{d}{dx}\left(x\ln x\right)\Big|_{x=e}'
 category = "at-a-point"
+expect_status = "full_steps"
 
 [[problem]]
 id = "point013"
 latex = '\left.\frac{d}{dx}\arctan x\right|_{x=1}'
 category = "at-a-point"
+expect_status = "full_steps"
 
 [[problem]]
 id = "point014"
 latex = '\frac{x^2-1}{x^2+1}, x=2'
 task = "differentiate"
 category = "at-a-point"
+expect_status = "full_steps"
 
 [[problem]]
 id = "point015"
 latex = '\left.\frac{d}{dx}\left(\tan x\right)\right|_{x=\frac{\pi}{3}}'
 category = "at-a-point"
+expect_status = "full_steps"
 
 [[problem]]
 id = "point016"
 latex = '\frac{d}{dx}(2x+1)^4|_{x=-1}'
 category = "at-a-point"
+expect_status = "full_steps"
 
 [[problem]]
 id = "point017"
 latex = '\left.\frac{d^2}{dx^2}\left(x^4-x^2\right)\right|_{x=1}'
 category = "at-a-point"
+expect_status = "full_steps"
 
 [[problem]]
 id = "point018"
 latex = 'x\sin x,\ x=\frac{\pi}{2}'
 task = "differentiate"
 category = "at-a-point"
+expect_status = "full_steps"
 
 [[problem]]
 id = "point019"
 latex = '\left.\frac{d}{dt}\left(t^3-6t^2+9t\right)\right|_{t=2}'
 category = "at-a-point"
+expect_status = "full_steps"
 
 [[problem]]
 id = "point020"
 latex = '\frac{d}{dx}\left(\frac{1}{\sqrt{x}}\right)\Big|_{x=\frac{1}{4}}'
 category = "at-a-point"
+expect_status = "full_steps"
 
 [[problem]]
 id = "point021"
 latex = '\left.\frac{d}{dx}\left(x^2\sin\left(\pi x\right)\right)\right|_{x=1}'
 category = "at-a-point"
+expect_status = "full_steps"
 
 [[problem]]
 id = "point022"
 latex = '\frac{d}{dx}\left(e^{x^2-1}\cos(\pi x)\right)\bigg|_{x=1}'
 category = "at-a-point"
+expect_status = "full_steps"
 
 [[problem]]
 id = "point023"
 latex = 'y=x^3-3x^2+4,\ x=2'
 task = "differentiate"
 category = "at-a-point"
+expect_status = "full_steps"
 
 [[problem]]
 id = "point024"
 latex = "\\left.\\left(x^3\\ln x\\right)'\\right|_{x=1}"
 category = "at-a-point"
+expect_status = "full_steps"
 
 [[problem]]
 id = "point025"
 latex = '\left.\frac{d}{dx}\left(\frac{\sqrt{x}+1}{\sqrt{x}-1}\right)\right|_{x=4}'
 category = "at-a-point"
+expect_status = "full_steps"
 
 # ---------------------------------------------------------------------------
 # tangent-normal (tan, 25): Tangent and normal lines (task tangent_line /
@@ -2205,150 +2627,175 @@ id = "tan001"
 latex = 'x^2,\ x=-2'
 task = "tangent_line"
 category = "tangent-normal"
+expect_status = "full_steps"
 
 [[problem]]
 id = "tan002"
 latex = 'y=x^3-2x,\ x=2'
 task = "tangent_line"
 category = "tangent-normal"
+expect_status = "full_steps"
 
 [[problem]]
 id = "tan003"
 latex = '\sin x,\ x=\frac{\pi}{4}'
 task = "tangent_line"
 category = "tangent-normal"
+expect_status = "full_steps"
 
 [[problem]]
 id = "tan004"
 latex = '\sqrt{x},\ (4, 2)'
 task = "tangent_line"
 category = "tangent-normal"
+expect_status = "full_steps"
 
 [[problem]]
 id = "tan005"
 latex = 'x^2-4x+1,\ x=2'
 task = "tangent_line"
 category = "tangent-normal"
+expect_status = "full_steps"
 
 [[problem]]
 id = "tan006"
 latex = 'y=x^3-3x,\ x=1'
 task = "tangent_line"
 category = "tangent-normal"
+expect_status = "full_steps"
 
 [[problem]]
 id = "tan007"
 latex = '\cos x,\ x=\frac{\pi}{2}'
 task = "tangent_line"
 category = "tangent-normal"
+expect_status = "full_steps"
 
 [[problem]]
 id = "tan008"
 latex = 'y=x^2-6x+5,\ x=3'
 task = "normal_line"
 category = "tangent-normal"
+expect_status = "full_steps"
 
 [[problem]]
 id = "tan009"
 latex = 'e^x,\ x=0'
 task = "tangent_line"
 category = "tangent-normal"
+expect_status = "full_steps"
 
 [[problem]]
 id = "tan010"
 latex = '\ln x,\ (1, 0)'
 task = "tangent_line"
 category = "tangent-normal"
+expect_status = "full_steps"
 
 [[problem]]
 id = "tan011"
 latex = '\frac{1}{x},\ x=2'
 task = "normal_line"
 category = "tangent-normal"
+expect_status = "full_steps"
 
 [[problem]]
 id = "tan012"
 latex = 'y=\frac{x}{x+1},\ x=1'
 task = "tangent_line"
 category = "tangent-normal"
+expect_status = "full_steps"
 
 [[problem]]
 id = "tan013"
 latex = 'x^3,\ (1, 1)'
 task = "normal_line"
 category = "tangent-normal"
+expect_status = "full_steps"
 
 [[problem]]
 id = "tan014"
 latex = 'y=\sqrt{x^2+9},\ x=4'
 task = "tangent_line"
 category = "tangent-normal"
+expect_status = "full_steps"
 
 [[problem]]
 id = "tan015"
 latex = 'xe^x,\ x=0'
 task = "normal_line"
 category = "tangent-normal"
+expect_status = "full_steps"
 
 [[problem]]
 id = "tan016"
 latex = 'y=\tan x,\ x=\frac{\pi}{4}'
 task = "tangent_line"
 category = "tangent-normal"
+expect_status = "full_steps"
 
 [[problem]]
 id = "tan017"
 latex = 'x^4-2x^2,\ \left(2, 8\right)'
 task = "normal_line"
 category = "tangent-normal"
+expect_status = "full_steps"
 
 [[problem]]
 id = "tan018"
 latex = 'y=\frac{x^2}{\sqrt{x+1}},\ x=3'
 task = "tangent_line"
 category = "tangent-normal"
+expect_status = "full_steps"
 
 [[problem]]
 id = "tan019"
 latex = 'y=\ln(2x-1),\ x=1'
 task = "normal_line"
 category = "tangent-normal"
+expect_status = "full_steps"
 
 [[problem]]
 id = "tan020"
 latex = '\sin(2x),\ \left(\frac{\pi}{12}, \frac{1}{2}\right)'
 task = "tangent_line"
 category = "tangent-normal"
+expect_status = "full_steps"
 
 [[problem]]
 id = "tan021"
 latex = 'y=\sqrt{\frac{x+3}{x-1}},\ x=5'
 task = "tangent_line"
 category = "tangent-normal"
+expect_status = "full_steps"
 
 [[problem]]
 id = "tan022"
 latex = '\sqrt[3]{x},\ (8, 2)'
 task = "tangent_line"
 category = "tangent-normal"
+expect_status = "full_steps"
 
 [[problem]]
 id = "tan023"
 latex = 'y=x\ln x,\ x=e'
 task = "normal_line"
 category = "tangent-normal"
+expect_status = "full_steps"
 
 [[problem]]
 id = "tan024"
 latex = '\arctan x,\ x=1'
 task = "tangent_line"
 category = "tangent-normal"
+expect_status = "full_steps"
 
 [[problem]]
 id = "tan025"
 latex = 'y=2x^3-5x^2+x-1,\ x=-1'
 task = "normal_line"
 category = "tangent-normal"
+expect_status = "full_steps"
 
 # ---------------------------------------------------------------------------
 # implicit (impl, 25): Implicit differentiation (task implicit_differentiate;
@@ -2360,150 +2807,175 @@ id = "impl001"
 latex = 'x^2+y^2=25'
 task = "implicit_differentiate"
 category = "implicit"
+expect_status = "full_steps"
 
 [[problem]]
 id = "impl002"
 latex = '\frac{dy}{dx},\ x^3+y^3=6xy'
 task = "implicit_differentiate"
 category = "implicit"
+expect_status = "full_steps"
 
 [[problem]]
 id = "impl003"
 latex = 'xy+y^2=1'
 task = "implicit_differentiate"
 category = "implicit"
+expect_status = "full_steps"
 
 [[problem]]
 id = "impl004"
 latex = '4x^2+9y^2=36'
 task = "implicit_differentiate"
 category = "implicit"
+expect_status = "full_steps"
 
 [[problem]]
 id = "impl005"
 latex = 'x^2y+xy^2=6'
 task = "implicit_differentiate"
 category = "implicit"
+expect_status = "full_steps"
 
 [[problem]]
 id = "impl006"
 latex = '\sin y+\cos x=1'
 task = "implicit_differentiate"
 category = "implicit"
+expect_status = "full_steps"
 
 [[problem]]
 id = "impl007"
 latex = 'e^y=x+y'
 task = "differentiate"
 category = "implicit"
+expect_status = "full_steps"
 
 [[problem]]
 id = "impl008"
 latex = 'y=\cos(x+y)'
 task = "differentiate"
 category = "implicit"
+expect_status = "full_steps"
 
 [[problem]]
 id = "impl009"
 latex = 'x^2+xy+y^2=7'
 task = "implicit_differentiate"
 category = "implicit"
+expect_status = "full_steps"
 
 [[problem]]
 id = "impl010"
 latex = '\sqrt{x}+\sqrt{y}=3'
 task = "implicit_differentiate"
 category = "implicit"
+expect_status = "full_steps"
 
 [[problem]]
 id = "impl011"
 latex = 'e^{xy}=x-y'
 task = "implicit_differentiate"
 category = "implicit"
+expect_status = "full_steps"
 
 [[problem]]
 id = "impl012"
 latex = '\ln y+\frac{x}{y}=1'
 task = "implicit_differentiate"
 category = "implicit"
+expect_status = "full_steps"
 
 [[problem]]
 id = "impl013"
 latex = '\frac{dy}{dx},\ x^2+y^2=4x'
 task = "implicit_differentiate"
 category = "implicit"
+expect_status = "full_steps"
 
 [[problem]]
 id = "impl014"
 latex = '\tan(x+y)=x'
 task = "implicit_differentiate"
 category = "implicit"
+expect_status = "full_steps"
 
 [[problem]]
 id = "impl015"
 latex = 'x^4+y^4=16'
 task = "implicit_differentiate"
 category = "implicit"
+expect_status = "full_steps"
 
 [[problem]]
 id = "impl016"
 latex = 'y^3+3y=x^2'
 task = "implicit_differentiate"
 category = "implicit"
+expect_status = "full_steps"
 
 [[problem]]
 id = "impl017"
 latex = '\frac{dy}{dx},\ \frac{x}{y}+\frac{y}{x}=4'
 task = "implicit_differentiate"
 category = "implicit"
+expect_status = "full_steps"
 
 [[problem]]
 id = "impl018"
 latex = 'x\sin y+y\cos x=1'
 task = "implicit_differentiate"
 category = "implicit"
+expect_status = "full_steps"
 
 [[problem]]
 id = "impl019"
 latex = '\sqrt{x+y}=1+x^2y^2'
 task = "implicit_differentiate"
 category = "implicit"
+expect_status = "full_steps"
 
 [[problem]]
 id = "impl020"
 latex = '\frac{dy}{dx},\ \cos(xy)=y'
 task = "implicit_differentiate"
 category = "implicit"
+expect_status = "full_steps"
 
 [[problem]]
 id = "impl021"
 latex = 'x^2y^3=8'
 task = "implicit_differentiate"
 category = "implicit"
+expect_status = "full_steps"
 
 [[problem]]
 id = "impl022"
 latex = 'y^2=\frac{x^3}{2-x}'
 task = "implicit_differentiate"
 category = "implicit"
+expect_status = "full_steps"
 
 [[problem]]
 id = "impl023"
 latex = 'e^x+e^y=e^{x+y}'
 task = "implicit_differentiate"
 category = "implicit"
+expect_status = "full_steps"
 
 [[problem]]
 id = "impl024"
 latex = 'y^2=x+\cos y'
 task = "differentiate"
 category = "implicit"
+expect_status = "full_steps"
 
 [[problem]]
 id = "impl025"
 latex = '2x^3+x^2y-xy^3=2'
 task = "implicit_differentiate"
 category = "implicit"
+expect_status = "full_steps"
 
 # ---------------------------------------------------------------------------
 # partial (part, 15): Partial derivatives of functions of x, y (and z), first
@@ -2514,76 +2986,91 @@ category = "implicit"
 id = "part001"
 latex = '\frac{\partial}{\partial x}\left(x^2y+y^3\right)'
 category = "partial"
+expect_status = "full_steps"
 
 [[problem]]
 id = "part002"
 latex = '\frac{\partial}{\partial y}\left(x^3y^2-4xy+y\right)'
 category = "partial"
+expect_status = "full_steps"
 
 [[problem]]
 id = "part003"
 latex = '\frac{\partial^2}{\partial x\partial y}\left(\frac{x-y}{x+y}\right)'
 category = "partial"
+expect_status = "full_steps"
 
 [[problem]]
 id = "part004"
 latex = '\frac{\partial}{\partial x}e^{xy}'
 category = "partial"
+expect_status = "full_steps"
 
 [[problem]]
 id = "part005"
 latex = '\frac{\partial}{\partial y}\sin\left(x^2y\right)'
 category = "partial"
+expect_status = "full_steps"
 
 [[problem]]
 id = "part006"
 latex = '\frac{\partial}{\partial x}\ln\left(x^2+y^2\right)'
 category = "partial"
+expect_status = "full_steps"
 
 [[problem]]
 id = "part007"
 latex = '\frac{\partial}{\partial z}\left(xyz+z^2\right)'
 category = "partial"
+expect_status = "full_steps"
 
 [[problem]]
 id = "part008"
 latex = '\frac{\partial}{\partial x}\sqrt{x^2+y^2+z^2}'
 category = "partial"
+expect_status = "full_steps"
 
 [[problem]]
 id = "part009"
 latex = '\frac{\partial^2}{\partial x^2}\left(x^3y+\sin(xy)\right)'
 category = "partial"
+expect_status = "full_steps"
 
 [[problem]]
 id = "part010"
 latex = '\frac{\partial}{\partial y}\left(\frac{x}{y}\right)'
 category = "partial"
+expect_status = "full_steps"
 
 [[problem]]
 id = "part011"
 latex = '\frac{\partial\left(x^2y^3\right)}{\partial x}'
 category = "partial"
+expect_status = "full_steps"
 
 [[problem]]
 id = "part012"
 latex = '\frac{\partial}{\partial x}\arctan\left(\frac{y}{x}\right)'
 category = "partial"
+expect_status = "full_steps"
 
 [[problem]]
 id = "part013"
 latex = '\frac{\partial^2}{\partial y\partial x}\left(x^2e^y\right)'
 category = "partial"
+expect_status = "full_steps"
 
 [[problem]]
 id = "part014"
 latex = '\frac{\partial}{\partial x}\left(x^2\cos(yz)\right)'
 category = "partial"
+expect_status = "full_steps"
 
 [[problem]]
 id = "part015"
 latex = '\frac{\partial^2}{\partial y^2}\left(e^x\sin y+x^2y^4\right)'
 category = "partial"
+expect_status = "full_steps"
 
 # ---------------------------------------------------------------------------
 # abs-piecewise-free (abs, 5): Absolute values (no piecewise input).
@@ -2593,26 +3080,31 @@ category = "partial"
 id = "abs001"
 latex = '\frac{d}{dx}|x|'
 category = "abs-piecewise-free"
+expect_status = "full_steps"
 
 [[problem]]
 id = "abs002"
 latex = '\frac{d}{dx}\left|x^2-4\right|'
 category = "abs-piecewise-free"
+expect_status = "full_steps"
 
 [[problem]]
 id = "abs003"
 latex = '\dfrac{d}{dx}(x|x|)'
 category = "abs-piecewise-free"
+expect_status = "full_steps"
 
 [[problem]]
 id = "abs004"
 latex = '\frac{d}{dx}\left|\sin x\right|'
 category = "abs-piecewise-free"
+expect_status = "full_steps"
 
 [[problem]]
 id = "abs005"
 latex = '\frac{d}{dx}\left|2x-3\right|'
 category = "abs-piecewise-free"
+expect_status = "full_steps"
 
 # ---------------------------------------------------------------------------
 # notation-variants (nota, 10): Notation variants: other variables, \dfrac,
@@ -2623,48 +3115,58 @@ category = "abs-piecewise-free"
 id = "nota001"
 latex = '\frac{d}{dt}\left(t^2e^{-t}\right)'
 category = "notation-variants"
+expect_status = "full_steps"
 
 [[problem]]
 id = "nota002"
 latex = '\frac{d}{d\theta}\left(\theta\sin\theta\right)'
 category = "notation-variants"
+expect_status = "full_steps"
 
 [[problem]]
 id = "nota003"
 latex = '\frac{d}{du}\left(u^3-\frac{2}{u}\right)'
 category = "notation-variants"
+expect_status = "full_steps"
 
 [[problem]]
 id = "nota004"
 latex = '\dfrac{d}{dx}\dfrac{x^2}{x+3}'
 category = "notation-variants"
+expect_status = "full_steps"
 
 [[problem]]
 id = "nota005"
 latex = '\frac{\mathrm{d}}{\mathrm{d}x}\left(\ln x+\sqrt{x}\right)'
 category = "notation-variants"
+expect_status = "full_steps"
 
 [[problem]]
 id = "nota006"
 latex = "\\left(x^3-5x^2+\\frac{1}{x}\\right)'"
 category = "notation-variants"
+expect_status = "full_steps"
 
 [[problem]]
 id = "nota007"
 latex = '\frac{d(x^3+\sin x)}{dx}'
 category = "notation-variants"
+expect_status = "full_steps"
 
 [[problem]]
 id = "nota008"
 latex = 'y=2x^4-\sqrt{x}'
 category = "notation-variants"
+expect_status = "full_steps"
 
 [[problem]]
 id = "nota009"
 latex = '\frac{d}{dr}\left(\frac{4}{3}\pi r^3\right)'
 category = "notation-variants"
+expect_status = "full_steps"
 
 [[problem]]
 id = "nota010"
 latex = '\frac{\operatorname{d}}{\operatorname{d}x}\left(e^x+x^3\right)'
 category = "notation-variants"
+expect_status = "full_steps"

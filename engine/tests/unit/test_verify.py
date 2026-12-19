@@ -80,3 +80,77 @@ def test_zero_to_nonpositive_powers_are_undefined() -> None:
     assert exact_value(Pow(Int(0), Int(0)), {}) is None
     assert exact_value(Pow(Int(0), Int(-1)), {}) is None
     assert mp_value(Pow(Int(0), Int(0)), {}) is None
+
+
+# -- equations (docs/07 §1) ------------------------------------------------------
+
+
+def test_equations_each_side_difference_and_swap() -> None:
+    from incal.ir.nodes import Eq  # noqa: PLC0415
+
+    two_x = mul(Int(2), x)
+    # each side
+    assert equivalent(Eq(y, add(x, x)), Eq(y, two_x)).status == VStatus.PASSED
+    # same difference: y - 2x = 0 and y = 2x
+    assert equivalent(Eq(add(y, Neg(two_x)), Int(0)), Eq(y, two_x)).status == VStatus.PASSED
+    # sides swapped
+    assert equivalent(Eq(two_x, y), Eq(y, two_x)).status == VStatus.PASSED
+    # an equation is not an expression
+    assert equivalent(Eq(y, two_x), two_x).status == VStatus.FAILED
+    # different solution sets
+    assert equivalent(Eq(y, two_x), Eq(y, add(two_x, Int(1)))).status == VStatus.FAILED
+
+
+def test_equation_solved_for_an_unknown() -> None:
+    from incal.ir.nodes import Eq  # noqa: PLC0415
+
+    # 3y + x = 0  ⇔  y = -x/3 (linear in y, coefficient 3 ≠ 0)
+    a = Eq(add(mul(Int(3), y), x), Int(0))
+    assert equivalent(a, Eq(y, Neg(frac(x, Int(3))))).status == VStatus.PASSED
+    assert equivalent(a, Eq(y, frac(x, Int(3)))).status == VStatus.FAILED
+    # xy = 1  ⇔  y = 1/x (coefficient x; the step states x ≠ 0)
+    assert equivalent(Eq(mul(x, y), Int(1)), Eq(y, frac(Int(1), x))).status != VStatus.FAILED
+
+
+def test_solved_form_needs_an_equation_linear_in_the_unknown() -> None:
+    from incal.ir.nodes import Eq  # noqa: PLC0415
+
+    # y^2 = 4 has two solutions: y = 2 alone is not equivalent to it
+    assert equivalent(Eq(power(y, 2), Int(4)), Eq(y, Int(2))).status == VStatus.FAILED
+    # y^3 - 3y^2 + 2 = 0 has the roots 1 and 1 ± √3; its second difference
+    # at y = 0, 1, 2 is zero, so sampling three points would call it linear
+    cubic = add(power(y, 3), mul(Int(-3), power(y, 2)), Int(2))
+    assert equivalent(Eq(cubic, Int(0)), Eq(y, Int(1))).status == VStatus.FAILED
+
+
+# -- unknown functions -------------------------------------------------------------
+
+
+def test_dependent_variable_algebraic_view() -> None:
+    from incal.ir.nodes import Apply, Derivative  # noqa: PLC0415
+    from incal.verify.check import algebraic_view  # noqa: PLC0415
+
+    yx = Apply("y", (x,))
+    dy = Derivative(yx, x)
+    # 2y y' + 2x = 2(x + y y')
+    a = add(mul(Int(2), yx, dy), mul(Int(2), x))
+    b = mul(Int(2), add(x, mul(yx, dy)))
+    assert equivalent(a, b).status == VStatus.PASSED
+    assert equivalent(a, mul(Int(2), add(x, dy))).status == VStatus.FAILED
+    assert algebraic_view(dy) == sym("y'(x)")
+
+
+def test_derivatives_of_unknown_functions_use_test_functions() -> None:
+    from incal.ir.nodes import Apply, Derivative  # noqa: PLC0415
+
+    yx = Apply("y", (x,))
+    dy = Derivative(yx, x)
+    # d/dx(y^2) = 2y y' holds for every y(x); d/dx(y^2) = 0 does not
+    v = equivalent(Derivative(power(yx, 2), x), mul(Int(2), yx, dy))
+    assert v.status == VStatus.NUMERIC
+    assert "test functions for y" in v.method
+    assert equivalent(Derivative(power(yx, 2), x), Int(0)).status == VStatus.FAILED
+    # d/dx sin(y) = cos(y) y'
+    v = equivalent(Derivative(sin(yx), x), mul(cos(yx), dy))
+    assert v.status == VStatus.NUMERIC
+    assert equivalent(Derivative(sin(yx), x), cos(yx)).status == VStatus.FAILED

@@ -17,5 +17,5 @@
     "method": "not solved"
   },
   "steps": [],
-  "error": "Only derivatives are supported so far. Write the problem as a derivative, for example d/dx(x^2), or choose the task \"differentiate\"."
+  "error": "This kind of problem is not supported yet. Write it as a derivative, for example d/dx(x^2), or choose a task such as \"differentiate\"."
 }

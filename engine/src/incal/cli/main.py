@@ -59,6 +59,12 @@ def _parser() -> argparse.ArgumentParser:
     )
     run.add_argument("--json", type=Path, help="write all solutions as one JSON file")
     run.add_argument("--timings", action="store_true", help="record timings")
+    run.add_argument(
+        "--p95-ms",
+        type=float,
+        metavar="MS",
+        help="fail if the 95th-percentile time per problem exceeds MS (implies --timings)",
+    )
     run.set_defaults(handler=_cmd_corpus_run)
     return p
 
@@ -135,6 +141,7 @@ def _cmd_corpus_run(args: argparse.Namespace) -> int:
         dump_solution,
         load_corpus,
         load_golden,
+        percentile,
         problems_with_issues,
         run_corpus,
         write_golden,
@@ -145,7 +152,7 @@ def _cmd_corpus_run(args: argparse.Namespace) -> int:
         print("--diff, --check-golden and --update-golden need --golden DIR", file=sys.stderr)
         return 2
     corpus = load_corpus(args.file)
-    entries = run_corpus(corpus.problems, timings=args.timings)
+    entries = run_corpus(corpus.problems, timings=args.timings or args.p95_ms is not None)
     golden = load_golden(args.golden) if args.golden is not None else None
 
     if args.html is not None:
@@ -168,6 +175,12 @@ def _cmd_corpus_run(args: argparse.Namespace) -> int:
         print(f"ISSUE {issue}", file=sys.stderr)
     if issues:
         code = 1
+    if args.p95_ms is not None:
+        p50, p95 = percentile(entries, 50), percentile(entries, 95)
+        print(f"time per problem: p50 {p50:.0f} ms, p95 {p95:.0f} ms (budget {args.p95_ms:.0f} ms)")
+        if p95 > args.p95_ms:
+            print(f"LATENCY p95 {p95:.0f} ms is over the budget", file=sys.stderr)
+            code = 1
     if golden is not None and args.check_golden:
         changed = [
             e["id"] for e in entries if classify(e["solution"], golden.get(e["id"])) != "unchanged"

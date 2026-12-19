@@ -1,0 +1,402 @@
+"""Exact values of elementary functions at special points (docs/05 §4).
+
+``\\sin\\frac{\\pi}{4} = \\frac{\\sqrt{2}}{2}``, ``\\arctan 1 = \\frac{\\pi}{4}``,
+``\\ln e = 1``, ``\\cosh 0 = 1``, … Each is one step with the value it uses.
+Values are exact: trigonometric functions at multiples of ``\\frac{\\pi}{6}`` and
+``\\frac{\\pi}{4}``, inverse trigonometric functions at the matching values,
+logarithms of powers of their base. Inverse functions use the principal
+branch the verifier and the oracles use (``\\operatorname{arccot}(-1) =
+-\\frac{\\pi}{4}``).
+
+Numbers of the form ``c√n`` (``c`` rational, ``n`` = 1, 2, 3, 6) are
+*surds* here, written ``(c, n)``.
+
+:data:`evaluate` works out a numeric expression: normal form, exact values,
+normal form again, until nothing changes.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from fractions import Fraction
+
+from incal.algebra.simplify import simplify
+from incal.algebra.terms import read_sum
+from incal.core.rules import Context, RewriteRule, RuleRegistry
+from incal.core.steps import Level, Param
+from incal.core.strategy import Strategy, attempt, first_rule, label, repeat, seq, somewhere
+from incal.ir.build import mul, num
+from incal.ir.match import Bindings, get_expr
+from incal.ir.nodes import (
+    Apply,
+    Const,
+    ConstKind,
+    Eq,
+    Expr,
+    Frac,
+    Int,
+    Neg,
+    Pow,
+    Root,
+    Wild,
+)
+from incal.ir.normal import rational_value
+
+registry = RuleRegistry()
+
+PI = Const(ConstKind.PI)
+E = Const(ConstKind.E)
+
+Surd = tuple[Fraction, int]
+"""``c√n``: a rational ``c`` and a square-free ``n``."""
+
+_a = Wild("a")
+
+
+# -- surds ---------------------------------------------------------------------
+def surd_of(e: Expr) -> Surd | None:
+    """``e`` as ``c√n`` if it is such a number (``\\frac{\\sqrt{3}}{3}``,
+    ``-\\frac{1}{2}``, ``\\frac{2}{\\sqrt{3}}``), else ``None``."""
+    v = rational_value(e)
+    if v is not None:
+        return (v, 1)
+    if e.free_symbols() or any(isinstance(n, (Apply, Const)) for _, n in e.walk()):
+        return None
+    terms = read_sum(e)
+    if len(terms) != 1:
+        return None
+    t = terms[0]
+    c, n = t.coef, 1
+    for base, exp in t.factors:
+        k = rational_value(base)
+        if (
+            k is None
+            or k.denominator != 1
+            or k <= 0
+            or exp not in (Fraction(1, 2), Fraction(-1, 2))
+        ):
+            return None
+        # n^{-1/2} = √n / n
+        if exp == Fraction(-1, 2):
+            c /= int(k)
+        c, n = _times_sqrt(c, n, int(k))
+    return (c, n)
+
+
+def _times_sqrt(c: Fraction, n: int, m: int) -> Surd:
+    """``c√n · √m`` with the square part of ``n·m`` taken out."""
+    p = n * m
+    out = 1
+    k = 2
+    while k * k <= p:
+        while p % (k * k) == 0:
+            p //= k * k
+            out *= k
+        k += 1
+    return (c * out, p)
+
+
+def surd_expr(s: Surd) -> Expr:
+    """The display form of ``c√n``: ``\\frac{\\sqrt{2}}{2}``, ``-\\sqrt{3}``, ``\\frac{1}{2}``."""
+    c, n = s
+    if n == 1 or c == 0:
+        return num(c)
+    root: Expr = Root(Int(n), Int(2))
+    p, q = abs(c.numerator), c.denominator
+    top = root if p == 1 else mul(Int(p), root)
+    body = top if q == 1 else Frac(top, Int(q))
+    return Neg(body) if c < 0 else body
+
+
+def _surd_div(a: Surd, b: Surd) -> Surd | None:
+    """``a / b`` (``None`` if ``b = 0``)."""
+    if b[0] == 0:
+        return None
+    # c1√n1 / (c2√n2) = c1/(c2 n2) · √(n1 n2)
+    return _times_sqrt(a[0] / (b[0] * b[1]), a[1], b[1])
+
+
+# -- trigonometric functions at multiples of π/6 and π/4 -----------------------------
+_SIN_REF: dict[Fraction, Surd] = {
+    Fraction(0): (Fraction(0), 1),
+    Fraction(1, 6): (Fraction(1, 2), 1),
+    Fraction(1, 4): (Fraction(1, 2), 2),
+    Fraction(1, 3): (Fraction(1, 2), 3),
+    Fraction(1, 2): (Fraction(1), 1),
+}
+
+
+def pi_multiple(e: Expr) -> Fraction | None:
+    """``k`` if ``e`` is ``kπ`` for a rational ``k``."""
+    v = rational_value(e)
+    if v is not None:
+        return v if v == 0 else None
+    if not any(n == PI for _, n in e.walk()) or e.free_symbols():
+        return None
+    terms = read_sum(e)
+    if len(terms) == 1 and terms[0].factors == ((PI, Fraction(1)),):
+        return terms[0].coef
+    return None
+
+
+def _sin_cos(k: Fraction) -> tuple[Surd, Surd] | None:
+    """``(sin kπ, cos kπ)`` when ``k`` is a multiple of 1/6 or 1/4."""
+    k = k - 2 * (k // 2)  # into [0, 2)
+    half = Fraction(1, 2)
+
+    def s(r: Fraction) -> Surd | None:
+        return _SIN_REF.get(r)
+
+    def neg(v: Surd | None) -> Surd | None:
+        return None if v is None else (-v[0], v[1])
+
+    if k <= half:
+        sin, cos = s(k), s(half - k)
+    elif k <= 1:
+        sin, cos = s(1 - k), neg(s(k - half))
+    elif k <= 1 + half:
+        sin, cos = neg(s(k - 1)), neg(s(1 + half - k))
+    else:
+        sin, cos = neg(s(2 - k)), s(k - 1 - half)
+    if sin is None or cos is None:
+        return None
+    return sin, cos
+
+
+_ONE: Surd = (Fraction(1), 1)
+
+_TRIG: dict[str, Callable[[Surd, Surd], Surd | None]] = {
+    "sin": lambda s, c: s,
+    "cos": lambda s, c: c,
+    "tan": _surd_div,
+    "cot": lambda s, c: _surd_div(c, s),
+    "sec": lambda s, c: _surd_div(_ONE, c),
+    "csc": lambda s, c: _surd_div(_ONE, s),
+}
+
+
+def _trig_value(e: Expr) -> Expr | None:
+    if not (isinstance(e, Apply) and e.fn in _TRIG and len(e.args) == 1):
+        return None
+    k = pi_multiple(e.args[0])
+    if k is None:
+        return None
+    sc = _sin_cos(k)
+    if sc is None:
+        return None
+    v = _TRIG[e.fn](*sc)
+    return None if v is None else surd_expr(v)
+
+
+# -- inverse trigonometric functions --------------------------------------------------
+_ARCSIN: dict[Surd, Fraction] = {v: k for k, v in _SIN_REF.items()}
+_ARCTAN: dict[Surd, Fraction] = {
+    (Fraction(0), 1): Fraction(0),
+    (Fraction(1, 3), 3): Fraction(1, 6),
+    (Fraction(1), 1): Fraction(1, 4),
+    (Fraction(1), 3): Fraction(1, 3),
+}
+
+
+def _odd(table: dict[Surd, Fraction], v: Surd) -> Fraction | None:
+    if v[0] < 0:
+        k = table.get((-v[0], v[1]))
+        return None if k is None else -k
+    return table.get(v)
+
+
+def _arcsin(v: Surd) -> Fraction | None:
+    return _odd(_ARCSIN, v)
+
+
+def _arccos(v: Surd) -> Fraction | None:
+    k = _arcsin(v)
+    return None if k is None else Fraction(1, 2) - k
+
+
+def _arctan(v: Surd) -> Fraction | None:
+    return _odd(_ARCTAN, v)
+
+
+def _arccot(v: Surd) -> Fraction | None:
+    # The principal value in (-π/2, π/2]: arccot v = arctan(1/v), arccot 0 = π/2.
+    if v[0] == 0:
+        return Fraction(1, 2)
+    inv = _surd_div(_ONE, v)
+    return None if inv is None else _arctan(inv)
+
+
+def _via_reciprocal(f: Callable[[Surd], Fraction | None]) -> Callable[[Surd], Fraction | None]:
+    def g(v: Surd) -> Fraction | None:
+        inv = _surd_div(_ONE, v)
+        return None if inv is None else f(inv)
+
+    return g
+
+
+_INVERSE: dict[str, Callable[[Surd], Fraction | None]] = {
+    "arcsin": _arcsin,
+    "arccos": _arccos,
+    "arctan": _arctan,
+    "arccot": _arccot,
+    "arcsec": _via_reciprocal(_arccos),
+    "arccsc": _via_reciprocal(_arcsin),
+}
+
+
+def _pi_times(k: Fraction) -> Expr:
+    if k == 0:
+        return Int(0)
+    p, q = abs(k.numerator), k.denominator
+    top = PI if p == 1 else mul(Int(p), PI)
+    body = top if q == 1 else Frac(top, Int(q))
+    return Neg(body) if k < 0 else body
+
+
+def _inverse_trig_value(e: Expr) -> Expr | None:
+    if not (isinstance(e, Apply) and e.fn in _INVERSE and len(e.args) == 1):
+        return None
+    v = surd_of(e.args[0])
+    if v is None:
+        return None
+    k = _INVERSE[e.fn](v)
+    return None if k is None else _pi_times(k)
+
+
+# -- logarithms and exponentials ---------------------------------------------------------
+def _log_value(e: Expr) -> Expr | None:
+    """``\\ln 1 = 0``, ``\\ln e = 1``, ``\\ln e^u = u``; ``\\log_b 1 = 0``,
+    ``\\log_b b = 1``, ``\\log_b b^u = u``, ``\\log_2 8 = 3``."""
+    if not isinstance(e, Apply):
+        return None
+    if e.fn == "ln" and len(e.args) == 1:
+        base: Expr = E
+        arg = e.args[0]
+    elif e.fn == "log" and len(e.args) == 2:
+        base, arg = e.args
+        if base.free_symbols():
+            return None
+    else:
+        return None
+    if rational_value(arg) == 1:
+        return Int(0)
+    if arg == base:
+        return Int(1)
+    if isinstance(arg, Pow) and arg.base == base:
+        return arg.exp
+    k = _integer_log(rational_value(base), rational_value(arg))
+    return None if k is None else Int(k)
+
+
+def _integer_log(b: Fraction | None, a: Fraction | None) -> int | None:
+    """``k`` with ``b^k = a`` for rational ``b > 0, b ≠ 1`` (``\\log_2 8 = 3``,
+    ``\\log_{10} 0.01 = -2``)."""
+    if b is None or a is None or b <= 0 or b == 1 or a <= 0:
+        return None
+    for k in range(-64, 65):
+        if b**k == a:
+            return k
+    return None
+
+
+def _exp_log_value(e: Expr) -> Expr | None:
+    """``e^{\\ln a} = a`` for a positive number ``a``."""
+    if isinstance(e, Pow) and e.base == E and isinstance(e.exp, Apply) and e.exp.fn == "ln":
+        a = e.exp.args[0]
+        v = rational_value(a)
+        if v is not None and v > 0:
+            return a
+    return None
+
+
+_AT_ZERO: dict[str, Expr] = {
+    "sinh": Int(0),
+    "cosh": Int(1),
+    "tanh": Int(0),
+    "sech": Int(1),
+    "arsinh": Int(0),
+    "artanh": Int(0),
+}
+
+
+def _hyperbolic_value(e: Expr) -> Expr | None:
+    if isinstance(e, Apply) and len(e.args) == 1:
+        v = rational_value(e.args[0])
+        if v == 0 and e.fn in _AT_ZERO:
+            return _AT_ZERO[e.fn]
+        if v == 1 and e.fn == "arcosh":
+            return Int(0)
+    return None
+
+
+def _abs_value(e: Expr) -> Expr | None:
+    """``|c√n| = |c|√n``, and ``|kπ| = |k|π``."""
+    if not (isinstance(e, Apply) and e.fn == "abs"):
+        return None
+    s = surd_of(e.args[0])
+    if s is not None:
+        return surd_expr((abs(s[0]), s[1]))
+    k = pi_multiple(e.args[0])
+    return None if k is None else _pi_times(abs(k))
+
+
+# -- rules --------------------------------------------------------------------------
+def _value_rule(
+    rule_id: str, message: str, value: Callable[[Expr], Expr | None], cost: float = 0.5
+) -> RewriteRule:
+    def guard(b: Bindings, _ctx: Context) -> bool:
+        return value(get_expr(b, "a")) is not None
+
+    def build(b: Bindings, _ctx: Context) -> Expr | None:
+        return value(get_expr(b, "a"))
+
+    def params(b: Bindings, _ctx: Context) -> dict[str, Param]:
+        a = get_expr(b, "a")
+        v = value(a)
+        return {"formula": Eq(a, v if v is not None else a)}
+
+    return registry.add(
+        RewriteRule(
+            id=rule_id,
+            pattern=_a,
+            guard=guard,
+            build=build,
+            message=message,
+            params=params,
+            cost=cost,
+            level=Level.MINOR,
+            curriculum="precalc",
+        )
+    )
+
+
+TRIG = _value_rule("val.trig", "val-trig", _trig_value)
+INVERSE_TRIG = _value_rule("val.inverse_trig", "val-inverse-trig", _inverse_trig_value)
+LOG = _value_rule("val.log", "val-log", _log_value)
+EXP_LOG = _value_rule("val.exp_log", "val-exp-log", _exp_log_value)
+HYPERBOLIC = _value_rule("val.hyperbolic", "val-hyperbolic", _hyperbolic_value)
+ABS = _value_rule("val.abs", "val-abs", _abs_value)
+
+VALUE_RULES: tuple[RewriteRule, ...] = (TRIG, INVERSE_TRIG, LOG, EXP_LOG, HYPERBOLIC, ABS)
+
+_some_value = somewhere(first_rule(*VALUE_RULES))
+
+evaluate: Strategy = label(
+    "evaluate",
+    seq(
+        attempt(simplify),
+        repeat(seq(_some_value, repeat(_some_value), attempt(simplify)), limit=20),
+    ),
+)
+"""Work out a numeric expression: tidy it, then put in every exact value
+and tidy again, while exact values apply."""
+
+
+__all__ = [
+    "VALUE_RULES",
+    "evaluate",
+    "pi_multiple",
+    "registry",
+    "surd_expr",
+    "surd_of",
+]

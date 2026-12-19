@@ -1,20 +1,34 @@
 """Interpretation: raw tree → IR (docs/04 §1, step 4).
 
-Each ambiguity row of docs/04 §2 that Phase 0 implements is one
-:class:`AssumptionRule` below plus the branch that applies it; add later rows
-the same way. Every reading that is not obvious records an
-:class:`~incal.parse.result.Assumption` (listed once, in first-use order).
+Each ambiguity row of docs/04 §2 is one :class:`AssumptionRule` below plus
+the branch that applies it. Every reading that is not obvious records an
+:class:`~incal.parse.result.Assumption` with its span and the alternative
+readings; an override ``{rule id: alternative}`` makes the interpreter take
+that alternative instead (docs/04 §3). Assumptions are listed once, ordered
+by where they start in the input.
+
+Before building IR, a survey of the raw tree finds
+
+* the **dependent variables** (docs/04 §4.1): a letter ``y`` written as
+  ``\\frac{dy}{dx}``, ``y'`` or ``y'(x)`` is the function ``y(x)``
+  (``Apply("y", (x,))`` with the ``dependent`` hint) everywhere in the input;
+  its variable is the one below the line (``\\frac{dy}{dt}``) or in the call
+  (``y'(t)``), else ``x``, else ``t``;
+* the **bound variables** (of ``\\frac{d}{dx}``, integrals, limits and
+  evaluation bars): a bound ``e`` or ``i`` is a variable, not a constant.
 
 Every IR node gets ``Meta(span=…)`` pointing into the original string.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field
 
 from incal.ir.nodes import (
     Add,
     Apply,
+    At,
     Const,
     ConstKind,
     Dec,
@@ -23,71 +37,163 @@ from incal.ir.nodes import (
     Expr,
     Frac,
     Int,
+    Integral,
+    Limit,
     Meta,
     Mul,
     Neg,
     Pow,
     Root,
     Sym,
+    Tuple,
 )
 from incal.parse import vocab
-from incal.parse.errors import ParseError
+from incal.parse.errors import ParseError, Span
 from incal.parse.raw import (
     RAbs,
+    RAt,
     RAtom,
     Raw,
     RCall,
     RDeriv,
     RFrac,
+    RGroup,
+    RIntegral,
     RLetter,
+    RLimit,
     RNeg,
     RNum,
     RPow,
+    RPrime,
     RProduct,
     RRel,
     RRoot,
     RSum,
+    RTuple,
+    children,
     strip,
 )
 from incal.parse.result import Assumption
+
+type Params = tuple[tuple[str, str], ...]
+type _Factor = tuple[Expr, Span]
+"""A factor in IR and its span in the input (brackets included)."""
+type _Item = tuple[str, Expr, Span]
+"""A factor with the operator written before it (``"juxt"``, ``"slash"``, …)."""
 
 
 @dataclass(frozen=True, slots=True)
 class AssumptionRule:
     """One row of the ambiguity table: the reading taken by default and the
-    alternative a client can offer (docs/04 §3)."""
+    alternatives a client can offer (docs/04 §3).
+
+    The message of an alternative reading is the attribute ``.reading`` of
+    the rule's message (``assume-const-e.variable``). ``open_choice``: the
+    readings are names from the input (``prime-variable``: the variable), the
+    message is the same for all of them.
+    """
 
     id: str
     message_key: str
     chosen: str
-    alternative: str
+    alternatives: tuple[str, ...]
+    open_choice: bool = False
 
-    def make(self, params: tuple[tuple[str, str], ...] = ()) -> Assumption:
-        """The assumption record for one use of this rule."""
-        return Assumption(self.id, self.message_key, self.chosen, params)
+    def message_key_for(self, reading: str) -> str:
+        """The message key that explains ``reading``."""
+        if self.open_choice or reading == self.chosen:
+            return self.message_key
+        return f"{self.message_key}.{reading}"
+
+    def message_keys(self) -> tuple[str, ...]:
+        """Every message key this rule can produce."""
+        return tuple(dict.fromkeys(self.message_key_for(r) for r in self.readings()))
+
+    def readings(self) -> tuple[str, ...]:
+        """The default reading and its alternatives."""
+        return (self.chosen, *self.alternatives)
+
+    def make(
+        self,
+        params: Params = (),
+        span: Span | None = None,
+        *,
+        chosen: str | None = None,
+        alternatives: tuple[str, ...] | None = None,
+    ) -> Assumption:
+        """The assumption record for one use of this rule (``chosen``: the
+        reading taken, by default the rule's default)."""
+        reading = self.chosen if chosen is None else chosen
+        if alternatives is None:
+            alternatives = tuple(r for r in self.readings() if r != reading)
+        return Assumption(
+            self.id, self.message_key_for(reading), reading, params, span, alternatives
+        )
 
 
-# -- docs/04 §2 rows implemented in Phase 0 ------------------------------------
-CONST_E = AssumptionRule("const-e", "assume-const-e", "constant", "variable")
-"""``e`` is Euler's number."""
-CONST_I = AssumptionRule("const-i", "assume-const-i", "constant", "variable")
-"""``i`` is the imaginary unit."""
-LOG_BASE_10 = AssumptionRule("log-base-10", "assume-log-base-10", "base-10", "natural")
+# -- docs/04 §2 rows (Phase 0) ---------------------------------------------------
+CONST_E = AssumptionRule("const-e", "assume-const-e", "constant", ("variable",))
+"""``e`` is Euler's number (unless bound, as in ``\\int … de``)."""
+CONST_I = AssumptionRule("const-i", "assume-const-i", "constant", ("variable",))
+"""``i`` is the imaginary unit (unless bound)."""
+LOG_BASE_10 = AssumptionRule("log-base-10", "assume-log-base-10", "base-10", ("natural",))
 """``\\log x`` is the base-10 logarithm."""
-FN_ARG_PRODUCT = AssumptionRule("fn-arg-product", "assume-fn-arg-product", "argument", "factor")
+FN_ARG_PRODUCT = AssumptionRule("fn-arg-product", "assume-fn-arg-product", "argument", ("factor",))
 """``\\sin x y`` is ``\\sin(xy)``, not ``y \\sin x``."""
 INVERSE_TRIG = AssumptionRule(
-    "inverse-trig-notation", "assume-inverse-trig-notation", "inverse", "reciprocal"
+    "inverse-trig-notation", "assume-inverse-trig-notation", "inverse", ("reciprocal",)
 )
 """``\\sin^{-1} x`` is ``\\arcsin x``, not ``\\frac{1}{\\sin x}``."""
 
 RULES: tuple[AssumptionRule, ...] = (CONST_E, CONST_I, LOG_BASE_10, FN_ARG_PRODUCT, INVERSE_TRIG)
+"""Rules whose messages are in ``locales/en/parse.ftl``."""
+
+# -- docs/04 §2 rows (Phase 1) ---------------------------------------------------
+FN_CALL = AssumptionRule("fn-call", "assume-fn-call", "call", ("product",))
+"""``f(x+1)`` is the function ``f`` applied to ``x+1`` (letters ``f g h F G``
+and dependent variables), not ``f·(x+1)``."""
+FN_POWER = AssumptionRule("fn-power", "assume-fn-power", "power", ())
+"""``f^2(x)`` is ``(f(x))^2``, not ``f(f(x))``."""
+SLASH_SCOPE = AssumptionRule("slash-scope", "assume-slash-scope", "factor", ("product",))
+"""``1/2x`` is ``\\frac{1}{2}x``: ``/`` divides by the factor right after it,
+not by the whole product ``2x``."""
+MIXED_NUMBER = AssumptionRule("mixed-number", "assume-mixed-number", "product", ("mixed",))
+"""``2\\frac{1}{2}`` is ``2·\\frac12`` (calculus mode), not the mixed number
+``2+\\frac12``."""
+PRIME_VARIABLE = AssumptionRule(
+    "prime-variable", "assume-prime-variable", "x", (), open_choice=True
+)
+"""A prime differentiates with respect to ``x``, else ``t``, else the only
+variable; the readings are variable names."""
+COMMA_LIST = AssumptionRule("comma-list", "assume-comma-list", "list", ("decimal",))
+"""``1,5`` is a list of two numbers (``en``), not the decimal ``1.5``."""
+ABS_BARS = AssumptionRule("abs-bars", "assume-abs-bars", "separate", ("nested",))
+"""``|a|b|c|`` is ``|a|·b·|c|``, not ``|a·|b|·c|``."""
+DIFFERENTIAL = AssumptionRule("differential", "assume-differential", "differential", ())
+"""``d`` followed by a variable at the end of an integral is the differential,
+although ``d`` is also used as a variable."""
+
+RULES_V1: tuple[AssumptionRule, ...] = (
+    FN_CALL,
+    FN_POWER,
+    SLASH_SCOPE,
+    MIXED_NUMBER,
+    PRIME_VARIABLE,
+    COMMA_LIST,
+    ABS_BARS,
+    DIFFERENTIAL,
+)
+"""Phase 1 rules; their messages (and the ``.reading`` attributes of every
+rule) are still to be added to ``locales/en/parse.ftl``."""
+
+ALL_RULES: tuple[AssumptionRule, ...] = RULES + RULES_V1
+RULES_BY_ID: dict[str, AssumptionRule] = {rule.id: rule for rule in ALL_RULES}
 
 LETTER_CONSTANTS: dict[str, tuple[ConstKind, AssumptionRule]] = {
     "e": (ConstKind.E, CONST_E),
     "i": (ConstKind.I, CONST_I),
 }
-"""Letters read as constants unless bound (binding is Phase 1)."""
+"""Letters read as constants unless bound or overridden."""
 
 ATOM_CONSTANTS: dict[str, ConstKind] = {
     "pi": ConstKind.PI,
@@ -97,25 +203,289 @@ ATOM_CONSTANTS: dict[str, ConstKind] = {
 }
 
 
-def interpret(raw: Raw) -> tuple[Expr, tuple[Assumption, ...]]:
-    """The IR of ``raw`` and the assumptions made."""
-    it = _Interpreter()
-    root = strip(raw)
-    if isinstance(root, RRel):  # one relation, at the top (Phase 0)
-        expr: Expr = Eq(it.ir(root.lhs), it.ir(root.rhs), Meta(span=root.span))
-    else:
-        expr = it.ir(root)
-    return expr, tuple(it.assumptions)
+def check_overrides(overrides: Mapping[str, str] | None, source: str) -> dict[str, str]:
+    """Validate ``{assumption id: reading}``; raises ``parse-bad-override``.
+
+    An id that names a known rule which does not occur in the input is
+    accepted and has no effect.
+    """
+    out: dict[str, str] = {}
+    whole = (0, len(source))
+    for key, value in sorted((overrides or {}).items(), key=lambda kv: str(kv[0])):
+        rule = RULES_BY_ID.get(key) if isinstance(key, str) else None
+        if rule is None:
+            known = ", ".join(f"`{r.id}`" for r in ALL_RULES)
+            raise ParseError(
+                f"Unknown assumption `{key}` in the overrides; the known ones are {known}.",
+                whole,
+                "parse-bad-override",
+            )
+        valid = (
+            _is_variable_name(value)
+            if rule.open_choice
+            else isinstance(value, str) and value in rule.readings()
+        )
+        if not valid:
+            options = (
+                "a variable name such as `t`"
+                if rule.open_choice
+                else " or ".join(f"`{r}`" for r in rule.readings())
+            )
+            raise ParseError(
+                f"`{value}` is not a reading of `{key}`; choose {options}.",
+                whole,
+                "parse-bad-override",
+            )
+        out[key] = value
+    return out
 
 
+def _is_variable_name(value: object) -> bool:
+    if not isinstance(value, str):
+        return False
+    return (len(value) == 1 and "a" <= value.lower() <= "z") or value in vocab.GREEK
+
+
+def interpret(
+    raw: Raw,
+    *,
+    source: str = "",
+    overrides: Mapping[str, str] | None = None,
+    extra: Iterable[Assumption] = (),
+) -> tuple[Expr, tuple[Assumption, ...]]:
+    """The IR of ``raw`` and the assumptions made (``extra``: assumptions the
+    parser made, such as ``abs-bars``). ``overrides`` must be checked with
+    :func:`check_overrides`."""
+    it = _Interpreter(raw, source, dict(overrides or {}))
+    expr = it.top(raw)
+    it.finish()
+    return expr, ordered([*extra, *it.assumptions])
+
+
+def ordered(assumptions: Iterable[Assumption]) -> tuple[Assumption, ...]:
+    """Each assumption once (spans do not count), ordered by where it first
+    starts in the input."""
+    ranked = sorted(assumptions, key=lambda a: a.span[0] if a.span is not None else 0)
+    return tuple(dict.fromkeys(ranked))
+
+
+# -- survey ------------------------------------------------------------------------
+@dataclass
+class _Survey:
+    """Facts about the whole input, gathered before building IR."""
+
+    names: list[str] = field(default_factory=list)  # variables, first appearance
+    bound: list[str] = field(default_factory=list)
+    declared: dict[str, list[tuple[str, Span]]] = field(default_factory=dict)
+    primed: dict[str, Span] = field(default_factory=dict)
+    differentials: list[tuple[str, Span]] = field(default_factory=list)
+    partial: list[str] = field(default_factory=list)  # names in partial derivatives
+
+
+def _letter_name(raw: Raw) -> str | None:
+    """The name of a letter that can be a function (not ``d``, ``e``, ``i``),
+    written without brackets."""
+    if isinstance(raw, RLetter) and raw.name not in ("d", "e", "i"):
+        return raw.name
+    if isinstance(raw, RAtom) and raw.name in vocab.GREEK:
+        return raw.name
+    return None
+
+
+def _call_core(raw: Raw) -> tuple[RGroup | RTuple, list[RPow | RPrime]] | None:
+    """``(…)``, ``(…)^2``, ``(…)'``: the bracket group and the powers and
+    primes around it (outermost first), or None."""
+    wraps: list[RPow | RPrime] = []
+    while isinstance(raw, (RPow, RPrime)):
+        wraps.append(raw)
+        raw = raw.base
+    if isinstance(raw, (RGroup, RTuple)) and raw.bracket == "(":
+        return raw, wraps
+    return None
+
+
+def _survey(root: Raw) -> _Survey:
+    s = _Survey()
+
+    def name(n: str) -> None:
+        if n not in s.names:
+            s.names.append(n)
+
+    def bind(var: RLetter | RAtom) -> None:
+        if var.name not in s.bound:
+            s.bound.append(var.name)
+
+    stack: list[tuple[Raw, bool]] = [(root, False)]
+    while stack:
+        raw, in_partial = stack.pop()
+        if isinstance(raw, RLetter) or (isinstance(raw, RAtom) and raw.name in vocab.GREEK):
+            name(raw.name)
+            if in_partial and raw.name not in s.partial:
+                s.partial.append(raw.name)
+        elif isinstance(raw, RDeriv):
+            bind(raw.var)
+            dependent = _letter_name(strip(raw.operand))
+            if raw.in_numerator and not raw.partial and dependent not in (None, raw.var.name):
+                assert dependent is not None
+                s.declared.setdefault(dependent, []).append((raw.var.name, raw.span))
+        elif isinstance(raw, RPrime):
+            letter = _letter_name(raw.base)
+            if letter is not None and letter not in s.primed:
+                s.primed[letter] = raw.span
+        elif isinstance(raw, RProduct):
+            for i, (f, g) in enumerate(zip(raw.factors, raw.factors[1:], strict=False)):
+                core = _call_core(g)
+                letter = _letter_name(f.base) if isinstance(f, RPrime) else None
+                if raw.ops[i] != "juxt" or core is None or letter is None:
+                    continue
+                group = core[0]
+                arg = _letter_name(strip(group.inner)) if isinstance(group, RGroup) else None
+                if arg is not None:  # y'(t): y is a function of t
+                    s.declared.setdefault(letter, []).append((arg, (f.span[0], group.span[1])))
+        elif isinstance(raw, (RIntegral, RLimit, RAt)):
+            bind(raw.var)
+            if isinstance(raw, RIntegral):
+                s.differentials.append((raw.var.name, raw.differential))
+        inside = in_partial or (isinstance(raw, RDeriv) and raw.partial)
+        stack.extend((kid, inside) for kid in reversed(children(raw)))
+    return s
+
+
+def _tex(name: str) -> str:
+    return name if len(name) == 1 else f"\\{name}"
+
+
+# -- interpreter -----------------------------------------------------------------
 class _Interpreter:
-    def __init__(self) -> None:
+    def __init__(self, raw: Raw, source: str, overrides: dict[str, str]) -> None:
+        self.source = source
+        self.overrides = overrides
         self.assumptions: list[Assumption] = []
+        self.survey = _survey(raw)
+        self.d_variable = False  # d read as a variable somewhere
+        self.deps = self._dependents()
 
-    def assume(self, rule: AssumptionRule, params: tuple[tuple[str, str], ...] = ()) -> None:
-        record = rule.make(params)
-        if record not in self.assumptions:
-            self.assumptions.append(record)
+    def assume(
+        self,
+        rule: AssumptionRule,
+        params: Params = (),
+        span: Span | None = None,
+        *,
+        chosen: str | None = None,
+        alternatives: tuple[str, ...] | None = None,
+    ) -> None:
+        self.assumptions.append(rule.make(params, span, chosen=chosen, alternatives=alternatives))
+
+    def override(self, rule: AssumptionRule, reading: str) -> bool:
+        """True if the client chose ``reading`` for ``rule``."""
+        return self.overrides.get(rule.id) == reading
+
+    # -- dependent variables -----------------------------------------------
+    def _dependents(self) -> dict[str, str]:
+        """Each letter written as a function (``\\frac{dy}{dx}``, ``y'``,
+        ``f'(x)``) and its variable."""
+        s = self.survey
+        letters = [n for n in s.names if n in s.declared or n in s.primed]
+        deps: dict[str, str] = {}
+        for letter in letters:
+            declared = s.declared.get(letter, [])
+            if declared:
+                var = declared[0][0]
+                for other, where in declared[1:]:
+                    if other != var and letter not in vocab.FUNCTION_LETTERS:
+                        raise ParseError(
+                            f"`{_tex(letter)}` is differentiated with respect to both "
+                            f"`{_tex(var)}` and `{_tex(other)}`; use one variable.",
+                            where,
+                            "parse-dependent-conflict",
+                        )
+            else:
+                var = self._prime_variable(letter, letters, s.primed[letter])
+            deps[letter] = var
+        for letter, var in deps.items():
+            if letter in vocab.FUNCTION_LETTERS:
+                continue  # f'(t) and f'(x) may both occur
+            where = s.declared[letter][0][1] if letter in s.declared else s.primed[letter]
+            if var == letter or var in deps:
+                raise ParseError(
+                    f"`{_tex(letter)}` cannot depend on `{_tex(var)}`, which is itself "
+                    "differentiated here.",
+                    where,
+                    "parse-dependent-conflict",
+                )
+            if letter in s.partial:
+                raise ParseError(
+                    f"`{_tex(letter)}` is a function here (its derivative appears) and a "
+                    "variable of a partial derivative; write one kind of derivative.",
+                    where,
+                    "parse-dependent-conflict",
+                )
+            if letter in s.bound:
+                raise ParseError(
+                    f"`{_tex(letter)}` is used both as a function (its derivative appears) "
+                    "and as a variable of differentiation, integration, a limit or a bar.",
+                    where,
+                    "parse-dependent-conflict",
+                )
+        return deps
+
+    def _prime_variable(self, letter: str, dependent: list[str], where: Span) -> str:
+        """The variable of ``y'`` when nothing names it: ``x`` if it occurs,
+        else ``t`` if it occurs, else ``x`` (``t`` for ``x'``). Records
+        ``prime-variable`` when both ``x`` and ``t`` occur."""
+        others = [n for n in self.survey.names if n not in dependent and self._is_variable(n)]
+        present: list[str] = [c for c in ("x", "t") if c in others]
+        if not present:
+            return "t" if letter == "x" else "x"
+        var = present[0]
+        if len(present) > 1:
+            var = self._chosen_variable(present, where) or var
+            alternatives = tuple(c for c in present if c != var)
+            self.assume(
+                PRIME_VARIABLE, (("var", var),), where, chosen=var, alternatives=alternatives
+            )
+        return var
+
+    def _is_variable(self, name: str) -> bool:
+        """``name`` stands for a variable (``e``/``i`` only when bound or
+        overridden)."""
+        if name in LETTER_CONSTANTS:
+            return self._constant_is_variable(name)
+        return True
+
+    def _constant_is_variable(self, letter: str) -> bool:
+        _, rule = LETTER_CONSTANTS[letter]
+        return letter in self.survey.bound or self.override(rule, "variable")
+
+    # -- structure ---------------------------------------------------------
+    def top(self, raw: Raw) -> Expr:
+        """The whole input: a bare list, an equation, a point or an expression."""
+        root = strip(raw)
+        if isinstance(root, RTuple) and root.bracket is None:
+            items = tuple(self._item(item) for item in root.items)
+            return Tuple(items, Meta(hints=("bare",), span=root.span))
+        return self._item(root)
+
+    def _item(self, raw: Raw) -> Expr:
+        r = strip(raw)
+        if isinstance(r, RRel):  # one relation, at the top or as a list item
+            return Eq(self.ir(r.lhs), self.ir(r.rhs), Meta(span=r.span))
+        if isinstance(r, RTuple):
+            return self._point(r)
+        return self.ir(r)
+
+    def _point(self, raw: RTuple) -> Tuple:
+        items: list[Expr] = []
+        for item in raw.items:
+            s = strip(item)
+            items.append(self._point(s) if isinstance(s, RTuple) else self.ir(s))
+        return Tuple(tuple(items), Meta(span=raw.span))
+
+    def finish(self) -> None:
+        """Checks and assumptions that need the whole input."""
+        if self.d_variable and self.survey.differentials:
+            var, where = self.survey.differentials[0]
+            self.assume(DIFFERENTIAL, (("var", var),), where)
 
     def ir(self, raw: Raw) -> Expr:
         raw = strip(raw)  # brackets group; they create no node
@@ -125,15 +495,9 @@ class _Interpreter:
                 return Dec(raw.text, meta)
             return Int(int(raw.text), meta)
         if isinstance(raw, RLetter):
-            reading = LETTER_CONSTANTS.get(raw.name)
-            if reading is None:
-                return Sym(raw.name, meta=meta)
-            kind, rule = reading
-            self.assume(rule)
-            return Const(kind, meta)
+            return self._letter(raw)
         if isinstance(raw, RAtom):
-            const = ATOM_CONSTANTS.get(raw.name)
-            return Const(const, meta) if const is not None else Sym(raw.name, meta=meta)
+            return self._atom(raw)
         if isinstance(raw, RNeg):
             return Neg(self.ir(raw.arg), meta)
         if isinstance(raw, RSum):
@@ -143,7 +507,7 @@ class _Interpreter:
                 terms.append(Neg(t, Meta(span=(sign_span[0], term.span[1]))) if sign == "-" else t)
             return Add(tuple(terms), meta)
         if isinstance(raw, RProduct):
-            return Mul(tuple(self.ir(f) for f in raw.factors), meta)
+            return self._divide(self._items(raw.factors, raw.ops), raw.span)
         if isinstance(raw, RPow):
             return Pow(self.ir(raw.base), self.ir(raw.exp), meta)
         if isinstance(raw, RFrac):
@@ -152,24 +516,287 @@ class _Interpreter:
             index = self.ir(raw.index) if raw.index is not None else Int(2)
             return Root(self.ir(raw.radicand), index, meta)
         if isinstance(raw, RCall):
-            return self._call(raw)
+            return _mul(self._call(raw), raw.span)
         if isinstance(raw, RDeriv):
-            var = Sym(raw.var.name, meta=Meta(span=raw.var.span))
-            return Derivative(self.ir(raw.operand), var, raw.order, meta)
+            hints = ("partial",) if raw.partial else ()
+            var = self._var(raw.var)
+            return Derivative(
+                self.ir(raw.operand), var, raw.order, Meta(hints=hints, span=raw.span)
+            )
+        if isinstance(raw, RPrime):
+            return self._prime(raw)
+        if isinstance(raw, RAt):
+            return At(self.ir(raw.expr), self._var(raw.var), self.ir(raw.point), meta)
+        if isinstance(raw, RIntegral):
+            lower = self.ir(raw.lower) if raw.lower is not None else None
+            upper = self.ir(raw.upper) if raw.upper is not None else None
+            return Integral(self.ir(raw.body), self._var(raw.var), lower, upper, meta)
+        if isinstance(raw, RLimit):
+            point = self.ir(raw.point)
+            return Limit(self.ir(raw.body), self._var(raw.var), point, raw.side, meta)
         if isinstance(raw, RAbs):
             return Apply("abs", (self.ir(raw.inner),), meta)
         if isinstance(raw, RRel):
             raise ParseError(
-                "An `=` can only stand at the top level, not inside brackets or arguments.",
+                "An `=` can only stand at the top level or as an item of a list such as "
+                "`y=x^2,\\ x=1`, not inside brackets or arguments.",
                 raw.op,
                 "parse-misplaced-relation",
             )
+        if isinstance(raw, RTuple):
+            raise ParseError(
+                "A list or point such as `(1, 2)` cannot be part of an expression; write it "
+                "as an item of a list, as in `x^2,\\ (1, 1)`.",
+                raw.span,
+                "parse-misplaced-list",
+            )
         raise AssertionError(f"unexpected raw node {raw!r}")  # pragma: no cover - groups stripped
 
-    def _call(self, raw: RCall) -> Expr:
-        """``\\sin x``, ``\\sin^2 x``, ``\\sin^{-1} x``, ``\\log x``, ``\\log_b x``."""
+    # -- atoms -------------------------------------------------------------
+    def _letter(self, raw: RLetter) -> Expr:
+        name = raw.name
+        if name in self.deps:
+            return self._dependent(name, raw.span)
+        reading = LETTER_CONSTANTS.get(name)
+        if reading is not None:
+            kind, rule = reading
+            if name not in self.survey.bound:
+                if self.override(rule, "variable"):
+                    self.assume(rule, (), raw.span, chosen="variable")
+                else:
+                    self.assume(rule, (), raw.span)
+                    return Const(kind, Meta(span=raw.span))
+        if name == "d":
+            self.d_variable = True
+        return Sym(name, meta=Meta(span=raw.span))
+
+    def _atom(self, raw: RAtom) -> Expr:
+        if raw.name == "partial":
+            raise ParseError(
+                "Write a partial derivative as `\\frac{\\partial}{\\partial x}` followed by the "
+                "expression, or as `\\partial_x`.",
+                raw.span,
+                "parse-partial-form",
+            )
+        if raw.name in self.deps:
+            return self._dependent(raw.name, raw.span)
+        const = ATOM_CONSTANTS.get(raw.name)
+        if const is not None:
+            return Const(const, Meta(span=raw.span))
+        return Sym(raw.name, meta=Meta(span=raw.span))
+
+    def _dependent(self, name: str, span: Span) -> Apply:
+        """``y`` standing for ``y(x)`` (``f`` for ``f(x)`` when ``f'`` occurs)."""
+        hints = () if name in vocab.FUNCTION_LETTERS else ("dependent",)
+        return Apply(name, (Sym(self.deps[name]),), Meta(hints=hints, span=span))
+
+    def _var(self, var: RLetter | RAtom) -> Sym:
+        """A bound variable (``e`` and ``i`` included)."""
+        return Sym(var.name, meta=Meta(span=var.span))
+
+    # -- products --------------------------------------------------------
+    def _items(self, factors: tuple[Raw, ...], ops: tuple[str, ...]) -> list[_Item]:
+        """The factors as IR with the operator before each and their spans,
+        after reading function calls (``f(x)``, ``f'(x)``, ``f^2(x)``) and
+        mixed numbers."""
+        out: list[_Item] = []
+        i, n = 0, len(factors)
+        while i < n:
+            op = ops[i - 1] if i else "juxt"
+            f = factors[i]
+            if i + 1 < n and ops[i] == "juxt":
+                g = factors[i + 1]
+                joined = self._call_of(f, g)
+                if joined is None:
+                    joined = self._mixed(f, g)
+                if joined is not None:
+                    out.append((op, joined, (f.span[0], g.span[1])))
+                    i += 2
+                    continue
+            if isinstance(f, RCall):
+                (first, where), *more = self._call(f)
+                out.append((op, first, where))
+                out.extend(("juxt", e, w) for e, w in more)
+            else:
+                out.append((op, self.ir(f), f.span))
+            i += 1
+        return out
+
+    def _divide(self, items: list[_Item], span: Span) -> Expr:
+        """Group ``/`` and ``\\div`` left to right; the denominator is the one
+        factor after the slash (``1/2x`` = ``\\frac{1}{2}x``, assumption
+        ``slash-scope``)."""
+        if all(op not in ("slash", "div") for op, _, _ in items):
+            return _mul([(e, w) for _, e, w in items], span)
+        current: list[_Factor] = [(items[0][1], items[0][2])]
+        j = 1
+        while j < len(items):
+            op, e, w = items[j]
+            j += 1
+            if op not in ("slash", "div"):
+                current.append((e, w))
+                continue
+            num = _mul(current)
+            den: list[_Factor] = [(e, w)]
+            if j < len(items) and items[j][0] == "juxt":
+                k = j
+                while k < len(items) and items[k][0] == "juxt":
+                    k += 1
+                where = (current[0][1][0], items[k - 1][2][1])
+                whole = self.override(SLASH_SCOPE, "product")
+                written = self.source[where[0] : where[1]]
+                chosen = "product" if whole else None
+                self.assume(SLASH_SCOPE, (("written", written),), where, chosen=chosen)
+                if whole:
+                    den.extend((e2, w2) for _, e2, w2 in items[j:k])
+                    j = k
+            hints = ("slash",) if op == "slash" else ()
+            frac_span = (current[0][1][0], den[-1][1][1])
+            current = [(Frac(num, _mul(den), Meta(hints=hints, span=frac_span)), frac_span)]
+        return _mul(current, span)
+
+    def _mixed(self, f: Raw, g: Raw) -> Expr | None:
+        """``2\\frac{1}{2}``: records ``mixed-number``; the mixed reading
+        ``2+\\frac{1}{2}`` if overridden, else None (a product)."""
+        if not (isinstance(f, RNum) and "." not in f.text and isinstance(g, RFrac)):
+            return None
+        num, den = strip(g.num), strip(g.den)
+        if not all(isinstance(r, RNum) and "." not in r.text for r in (num, den)):
+            return None
+        assert isinstance(num, RNum) and isinstance(den, RNum)
+        where = (f.span[0], g.span[1])
+        mixed = self.override(MIXED_NUMBER, "mixed")
+        params = (("whole", f.text), ("numerator", num.text), ("denominator", den.text))
+        self.assume(MIXED_NUMBER, params, where, chosen="mixed" if mixed else None)
+        if not mixed:
+            return None
+        return Add((self.ir(f), self.ir(g)), Meta(span=where))
+
+    # -- function calls ----------------------------------------------------
+    def _call_of(self, f: Raw, g: Raw) -> Expr | None:
+        """``f(x)``, ``f(x, y)``, ``f'(x)``, ``f^2(x)`` (and ``f(x)^2``,
+        ``f(x)'``) written as the factors ``f``, ``g``; None if not a call.
+
+        Calls are ``f g h F G`` before a bracket, a dependent variable before
+        its own variable (``y(x)``) and a primed letter before a variable or a
+        constant (``y'(0)``); anything else is a product (docs/04 §2).
+        """
+        found = _call_core(g)
+        if found is None:
+            return None
+        group, wraps = found
+        args = group.items if isinstance(group, RTuple) else (group.inner,)
+        where = (f.span[0], group.span[1])
+        call: Expr
+        if isinstance(f, RPrime):
+            name = _letter_name(f.base)
+            if name is None or not self._prime_call(name, args):
+                return None
+            call = self._derivative_call(name, f.order, args, where)
+        elif isinstance(f, RPow):
+            name = _letter_name(f.base)
+            if name not in vocab.FUNCTION_LETTERS:
+                return None
+            assert name is not None
+            if _is_minus_one(f.exp):
+                raise ParseError(
+                    f"Inverse functions such as `{_tex(name)}^{{-1}}(x)` come in a later "
+                    "version (Phase 4).",
+                    where,
+                    "parse-unsupported",
+                )
+            braced = f.exp.inner if isinstance(f.exp, RGroup) and f.exp.bracket == "{" else f.exp
+            if isinstance(braced, RGroup) and braced.bracket == "(":  # f^{(2)}(x)
+                raise ParseError(
+                    f"Write higher derivatives with primes, as in `{_tex(name)}''(x)`, or "
+                    "as `\\frac{d^2}{dx^2}`.",
+                    f.exp.span,
+                    "parse-unsupported",
+                )
+            if self._as_product(name, args, where):
+                return None
+            self.assume(FN_POWER, (("fn", name),), where)
+            power = self.ir(f.exp)
+            call = Pow(self._apply(name, args, where), power, Meta(hints=("fn_power",), span=where))
+        else:
+            name = _letter_name(f)
+            if name is None or not self._is_call(name, args):
+                return None
+            if self._as_product(name, args, where):
+                return None
+            call = self._apply(name, args, where)
+        for wrap in reversed(wraps):
+            around = (f.span[0], wrap.span[1])
+            if isinstance(wrap, RPow):
+                call = Pow(call, self.ir(wrap.exp), Meta(span=around))
+            else:
+                call = self._expression_prime(call, wrap.order, around)
+        return call
+
+    def _is_call(self, name: str, args: tuple[Raw, ...]) -> bool:
+        if name in vocab.FUNCTION_LETTERS:
+            return True
+        return (
+            name in self.deps and len(args) == 1 and _letter_name(strip(args[0])) == self.deps[name]
+        )
+
+    def _prime_call(self, name: str, args: tuple[Raw, ...]) -> bool:
+        """``y'(…)`` is a value of the derivative: ``f'`` before anything,
+        another letter before a variable or a constant (``y'(1+x)`` is a
+        product)."""
+        if name in vocab.FUNCTION_LETTERS:
+            return True
+        if len(args) != 1:
+            return False
+        arg = strip(args[0])
+        return _letter_name(arg) is not None or not _has_variables(arg)
+
+    def _as_product(self, name: str, args: tuple[Raw, ...], where: Span) -> bool:
+        """Record ``fn-call``; True if the client chose the product reading.
+        ``f(x, y)`` is always a call."""
+        if len(args) > 1:
+            return False
+        product = self.override(FN_CALL, "product")
+        self.assume(FN_CALL, (("fn", name),), where, chosen="product" if product else None)
+        return product
+
+    def _apply(self, name: str, args: tuple[Raw, ...], where: Span) -> Apply:
+        hints = ("dependent",) if name in self.deps and name not in vocab.FUNCTION_LETTERS else ()
+        return Apply(name, tuple(self.ir(a) for a in args), Meta(hints=hints, span=where))
+
+    def _derivative_call(self, name: str, order: int, args: tuple[Raw, ...], where: Span) -> Expr:
+        """``f'(x)`` → the derivative of ``f(x)``; ``f'(2)`` → that derivative
+        at ``x = 2``."""
+        if len(args) != 1:
+            raise ParseError(
+                "Derivatives of functions of several variables come in a later version (Phase 6).",
+                where,
+                "parse-unsupported",
+            )
+        hints = () if name in vocab.FUNCTION_LETTERS else ("dependent",)
+        arg = strip(args[0])
+        letter = _letter_name(arg)
+        var = Sym(letter if letter is not None else self.deps[name])
+        function = Apply(name, (var,), Meta(hints=hints, span=where))
+        derivative = Derivative(function, var, order, Meta(span=where))
+        if letter is not None:
+            return derivative
+        return At(derivative, var, self.ir(arg), Meta(span=where))
+
+    def _call(self, raw: RCall) -> list[_Factor]:
+        """``\\sin x``, ``\\sin^2 x``, ``\\sin^{-1} x``, ``\\log x``, ``\\log_b x``:
+        the call, followed by the factors the ``factor`` reading of
+        ``fn-arg-product`` moves out of the argument."""
+        if isinstance(raw.arg, RTuple):
+            raise ParseError(
+                f"`{self.source[raw.name_span[0] : raw.name_span[1]] or raw.name}` takes one "
+                "argument.",
+                raw.arg.span,
+                "parse-function-arity",
+            )
         name = raw.name
         inverse = raw.sup is not None and _is_minus_one(raw.sup)
+        reciprocal = False
         if inverse:
             target = vocab.INVERSE_NOTATION.get(name)
             if target is None:
@@ -179,26 +806,148 @@ class _Interpreter:
                     raw.name_span,
                     "parse-inverse-function",
                 )
-            self.assume(INVERSE_TRIG, (("fn", name), ("inverse", target)))
-            name = target
+            reciprocal = self.override(INVERSE_TRIG, "reciprocal")
+            params = (("fn", name), ("inverse", target))
+            self.assume(INVERSE_TRIG, params, raw.span, chosen="reciprocal" if reciprocal else None)
+            if not reciprocal:
+                name = target
         base: Expr | None = None
         if name == "log":
             if raw.sub is None:
-                self.assume(LOG_BASE_10)
-                base = Int(10, Meta(span=raw.name_span))
+                natural = self.override(LOG_BASE_10, "natural")
+                self.assume(LOG_BASE_10, (), raw.span, chosen="natural" if natural else None)
+                if natural:
+                    name = "ln"
+                else:
+                    base = Int(10, Meta(span=raw.name_span))
             else:
                 base = self.ir(raw.sub)
         elif name == "lg":
             name = "log"
             base = Int(10, Meta(span=raw.name_span))
-        exponent = None if raw.sup is None or inverse else self.ir(raw.sup)  # source order
-        if not raw.parenthesized and _is_juxtaposed_product(raw.arg):
-            self.assume(FN_ARG_PRODUCT, (("fn", raw.name),))
-        arg = self.ir(raw.arg)
-        call = Apply(name, (arg,) if base is None else (base, arg), Meta(span=raw.span))
-        if exponent is None:
-            return call
-        return Pow(call, exponent, Meta(hints=("fn_power",), span=raw.span))
+        exponent = None if raw.sup is None or (inverse and not reciprocal) else self.ir(raw.sup)
+        arg, end, extra = self._argument(raw)
+        span = (raw.span[0], end)
+        call: Expr = Apply(name, (arg,) if base is None else (base, arg), Meta(span=span))
+        if exponent is not None:
+            hints = () if reciprocal else ("fn_power",)
+            call = Pow(call, exponent, Meta(hints=hints, span=span))
+        return [(call, span), *extra]
+
+    def _argument(self, raw: RCall) -> tuple[Expr, int, list[_Factor]]:
+        """The argument of ``raw``, where it ends, and the factors moved out
+        of it by the ``factor`` reading of ``fn-arg-product``."""
+        arg = raw.arg
+        negated = isinstance(arg, RNeg) and isinstance(arg.arg, RProduct)
+        product = arg.arg if isinstance(arg, RNeg) and negated else arg
+        if raw.parenthesized or not isinstance(product, RProduct):
+            return self.ir(arg), raw.span[1], []
+        items = [(e, w) for _, e, w in self._items(product.factors, product.ops)]
+        extra: list[_Factor] = []
+        letters = [k for k, (e, _) in enumerate(items) if not isinstance(e, (Int, Dec))]
+        if len(letters) >= 2:  # \sin x y: more than one non-number factor
+            factor = self.override(FN_ARG_PRODUCT, "factor")
+            chosen = "factor" if factor else None
+            self.assume(FN_ARG_PRODUCT, (("fn", raw.name),), raw.span, chosen=chosen)
+            if factor:
+                items, extra = items[: letters[0] + 1], items[letters[0] + 1 :]
+        end = items[-1][1][1]
+        inner = _mul(items, None if extra else product.span)
+        if negated:
+            return Neg(inner, Meta(span=(arg.span[0], end))), end, extra
+        return inner, end, extra
+
+    # -- primes ------------------------------------------------------------
+    def _chosen_variable(self, options: list[str], where: Span) -> str | None:
+        """The ``prime-variable`` override, if given; it must be one of
+        ``options``."""
+        wanted = self.overrides.get(PRIME_VARIABLE.id)
+        if wanted is None or wanted in options:
+            return wanted
+        listed = " or ".join(f"`{_tex(o)}`" for o in options)
+        raise ParseError(
+            f"`{wanted}` is not a variable this prime can refer to; choose {listed}.",
+            where,
+            "parse-bad-override",
+        )
+
+    def _prime(self, raw: RPrime) -> Expr:
+        name = _letter_name(raw.base)
+        if name is not None and name in self.deps:
+            var = Sym(self.deps[name])
+            return Derivative(
+                self._dependent(name, raw.base.span), var, raw.order, Meta(span=raw.span)
+            )
+        return self._expression_prime(self.ir(raw.base), raw.order, raw.span)
+
+    def _expression_prime(self, expr: Expr, order: int, where: Span) -> Derivative:
+        """``(…)'``: the derivative with respect to ``x``, else ``t``, else the
+        only variable (assumption ``prime-variable`` when there was a choice)."""
+        names = _free_names(expr)
+        main = [c for c in ("x", "t") if c in names]
+        var: str | None = main[0] if main else (names[0] if len(names) == 1 else None)
+        if not names:  # (3)': x, or t when x is itself a function here
+            var = "t" if "x" in self.deps else "x"
+        if len(names) > 1:
+            var = self._chosen_variable(names, where) or var
+        if var is None:
+            listed = ", ".join(f"`{_tex(n)}`" for n in names)
+            raise ParseError(
+                f"Which variable? This expression has several ({listed}); write the "
+                f"derivative as `\\frac{{d}}{{d{_tex(names[0])}}}(…)`.",
+                where,
+                "parse-prime-variable",
+            )
+        if len(names) > 1:
+            alternatives = tuple(n for n in names if n != var)
+            self.assume(
+                PRIME_VARIABLE, (("var", var),), where, chosen=var, alternatives=alternatives
+            )
+        return Derivative(expr, Sym(var), order, Meta(span=where))
+
+
+# -- helpers -----------------------------------------------------------------------
+def _mul(factors: list[_Factor], span: Span | None = None) -> Expr:
+    """One factor, or their product (spanning ``span``, by default from the
+    first factor to the last)."""
+    if len(factors) == 1:
+        return factors[0][0]
+    where = span if span is not None else (factors[0][1][0], factors[-1][1][1])
+    return Mul(tuple(e for e, _ in factors), Meta(span=where))
+
+
+def _free_names(expr: Expr) -> list[str]:
+    """Names of the variables of ``expr``, sorted; variables bound by a limit,
+    an evaluation bar or a definite integral are left out."""
+    found: set[str] = set()  # membership only; the result is sorted
+
+    def walk(node: Expr, bound: frozenset[str]) -> None:
+        if isinstance(node, Sym):
+            if node.name not in bound:
+                found.add(node.name)
+            return
+        kids = node.children()
+        if isinstance(node, (Limit, At)) or (isinstance(node, Integral) and node.lower is not None):
+            walk(kids[0], bound | {node.var.name})
+            kids = kids[2:]
+        for kid in kids:
+            walk(kid, bound)
+
+    walk(expr, frozenset())
+    return sorted(found)
+
+
+def _has_variables(raw: Raw) -> bool:
+    """``raw`` contains a letter other than ``e``/``i``, or a Greek letter."""
+    stack = [raw]
+    while stack:
+        r = stack.pop()
+        if isinstance(r, RLetter) and r.name not in ("e", "i"):
+            return True
+        if isinstance(r, RAtom) and r.name in vocab.GREEK:
+            return True
+        stack.extend(children(r))
+    return False
 
 
 def _is_minus_one(raw: Raw) -> bool:
@@ -207,13 +956,3 @@ def _is_minus_one(raw: Raw) -> bool:
         return False
     one = strip(raw.arg)
     return isinstance(one, RNum) and one.text == "1"
-
-
-def _is_juxtaposed_product(arg: Raw) -> bool:
-    """``\\sin x y``: an unbracketed argument with two or more non-number
-    factors (``\\sin 2x`` is not ambiguous)."""
-    if isinstance(arg, RNeg):
-        arg = arg.arg
-    if not isinstance(arg, RProduct):
-        return False
-    return sum(1 for f in arg.factors if not isinstance(f, RNum)) >= 2

@@ -18,6 +18,7 @@ Golden files are approved Solution documents, one JSON file per problem
 from __future__ import annotations
 
 import json
+import math
 import time
 import tomllib
 from collections.abc import Iterable, Sequence
@@ -88,6 +89,15 @@ def run_corpus(problems: Iterable[CorpusProblem], *, timings: bool = False) -> l
         elapsed = round((time.perf_counter() - t0) * 1000, 1) if timings else None
         out.append(CorpusEntry(id=p.id, family=p.family, solution=doc, elapsed_ms=elapsed))
     return out
+
+
+def percentile(entries: Sequence[CorpusEntry], q: float) -> float:
+    """The ``q``-th percentile (nearest rank) of the recorded times, in ms."""
+    times = sorted(e["elapsed_ms"] or 0.0 for e in entries)
+    if not times:
+        return 0.0
+    rank = max(1, math.ceil(q / 100 * len(times)))
+    return times[rank - 1]
 
 
 def has_failed_step(steps: Sequence[StepDoc]) -> bool:

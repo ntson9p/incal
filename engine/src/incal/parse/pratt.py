@@ -2,48 +2,69 @@
 
 Binding powers, weakest first::
 
-    =            10   one relation (Phase 0)
-    + -          20   binary, n-ary RSum
-    unary -      25   operand binds products: -2x → -(2x)
-    \\cdot \\times 30   explicit product
+    ,             -   list separator: at the top level and inside ( )
+    =             10  one relation
+    |_{x=a}       15  evaluation bar: applies to everything before it
+    + -           20  binary, n-ary RSum
+    unary -       25  operand binds products: -2x → -(2x)
+    \\cdot \\times / \\div 30  explicit product and division (left-associative)
     juxtaposition 35  implicit product: 2x y → one RProduct
-    ^ _          40   scripts (one token or a {group})
+    ^ _ '         40  scripts (one token or a {group}) and primes
 
-Function arguments and derivative operands are parsed at the product level
-(``\\cdot``, ``+``, ``-`` and relations end them); in a function argument a
-new function name also ends it (docs/04 §2). Products and sums are built
+Function arguments, derivative operands and limit bodies are parsed at the
+product level (``\\cdot``, ``/``, ``+``, ``-``, relations and commas end
+them); in a function argument a new function name or a spacing command
+(``\\sin x\\, e^x``) also ends it (docs/04 §2). Products and sums are built
 n-ary in the loop, so long chains never make deep trees.
 
-The parser is single-use: ``Parser(tokens, source).parse()``.
+Integrals (docs/04 §2, "last differential"): inside an integral a ``d``
+followed by a variable is a differential when it stands where a factor could
+follow. In a run of differentials (``dy\\,dx``) the last *n* close the *n*
+integrals open at that bracket level, innermost first; earlier ones are
+products (``d`` used as a variable). A differential in the numerator of a
+fraction (``\\int \\frac{x\\,dx}{x^2+1}``) closes the integral too.
+
+The parser is single-use: ``Parser(tokens, source).parse()``. It also
+reports two facts the caller turns into assumptions: ``ambiguous_bars``
+(token indices of ``|`` that could close or open, docs/04 §2) and
+``list_commas`` (``1,5`` read as a list).
 """
 
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 
 from incal.parse import vocab
 from incal.parse.errors import ParseError, Span
 from incal.parse.raw import (
     RAbs,
+    RAt,
     RAtom,
     Raw,
     RCall,
     RDeriv,
     RFrac,
     RGroup,
+    RIntegral,
     RLetter,
+    RLimit,
     RNeg,
     RNum,
     RPow,
+    RPrime,
     RProduct,
     RRel,
     RRoot,
     RSum,
+    RTuple,
+    children,
     strip,
 )
 from incal.parse.tokens import Kind, Token
 
 BP_REL = 10
+BP_EVAL = 15
 BP_ADD = 20
 BP_NEG = 25
 BP_MUL = 30
@@ -55,15 +76,19 @@ MAX_DEPTH = 200
 minus, function arguments)."""
 
 _CLOSER = {"(": ")", "[": "]", "{": "}"}
-_INFIX_CHARS = "+=^_"
-_OPERATOR_CHARS = "+-=^_"
+_INFIX_CHARS = "+=^_,'/"
+_OPERATOR_CHARS = "+-=^_,/"
+_OP_NAMES = {"/": "slash"}
 
 type _Error = tuple[str, str]
 """``(key, message)`` overriding a default error."""
+type _Var = RLetter | RAtom
+type _Differential = tuple[_Var, Span]
+"""The variable of a differential ``dx`` and the span of ``dx``."""
 
 
 def _is_closer(t: Token) -> bool:
-    return t.is_char(")]}") or t.is_cmd("rvert")
+    return t.is_char(")]}") or t.is_cmd("rvert", "rdot")
 
 
 def _is_infix(t: Token) -> bool:
@@ -75,24 +100,77 @@ def _is_operator(t: Token) -> bool:
     return t.is_char(_OPERATOR_CHARS) or t.is_cmd(*vocab.MULTIPLY)
 
 
+def _is_variable_token(t: Token) -> bool:
+    """A token that can be a variable: a Latin letter or a Greek letter."""
+    return t.kind is Kind.LETTER or (t.kind is Kind.CMD and t.text in vocab.GREEK)
+
+
+def _variable_size(tokens: Sequence[Token], i: int) -> int:
+    """Tokens taken by a variable at ``i``: ``x`` (1) or ``{x}`` (3, as left
+    by ``\\htmlClass{…}{x}``); 0 if there is none."""
+    if i >= len(tokens):
+        return 0
+    if _is_variable_token(tokens[i]):
+        return 1
+    if (
+        tokens[i].is_char("{")
+        and i + 2 < len(tokens)
+        and _is_variable_token(tokens[i + 1])
+        and tokens[i + 2].is_char("}")
+    ):
+        return 3
+    return 0
+
+
 def _span(a: Raw | Token, b: Raw | Token) -> Span:
     return (a.span[0], b.span[1])
 
 
-class Parser:
-    """Recursive Pratt parser over a normalized token list."""
+class _Level:
+    """Parser state of one bracket level: integrals whose differential may
+    still come at this level, and whether this is a limit point (where
+    ``0^+`` marks a side, not a power)."""
 
-    def __init__(self, tokens: Sequence[Token], source: str) -> None:
+    __slots__ = ("integrals", "limit_point")
+
+    def __init__(self, *, limit_point: bool = False) -> None:
+        self.integrals = 0
+        self.limit_point = limit_point
+
+
+class Parser:
+    """Recursive Pratt parser over a normalized token list.
+
+    ``flip_bar``: the token index of an ambiguous ``|`` to read as opening a
+    nested bar instead of closing (the alternative reading of ``|a|b|c|``).
+    """
+
+    def __init__(
+        self, tokens: Sequence[Token], source: str, *, flip_bar: int | None = None
+    ) -> None:
         self._toks = tokens
         self._src = source
         self._pos = 0
         self._prev: Token | None = None
         self._depth = 0
         self._delims: list[str] = []  # open brackets/bars, innermost last
+        self._levels: list[_Level] = [_Level()]
+        self._pending: _Differential | None = None  # closed by a fraction's numerator
+        self._pending_level = 0
+        self._found: _Differential | None = None  # read inside a numerator
+        self._flip_bar = flip_bar
+        self._runs = _differential_runs(tokens)
+        self._braces = _brace_pairs(tokens)
+        self.ambiguous_bars: list[int] = []
+        self.list_commas: list[Span] = []
 
     # -- token stream ----------------------------------------------------
     def _peek(self) -> Token:
         return self._toks[self._pos]
+
+    def _tok(self, i: int) -> Token:
+        """The token at ``i``, or the final ``EOF`` beyond the end."""
+        return self._toks[min(i, len(self._toks) - 1)]
 
     def _advance(self) -> Token:
         t = self._toks[self._pos]
@@ -106,9 +184,17 @@ class Parser:
         start, end = t.span if isinstance(t, Token) else t
         return self._src[start:end]
 
+    def _push(self, delim: str, level: _Level | None = None) -> None:
+        self._delims.append(delim)
+        self._levels.append(level if level is not None else _Level())
+
+    def _pop(self) -> None:
+        self._delims.pop()
+        self._levels.pop()
+
     # -- entry -----------------------------------------------------------
     def parse(self) -> Raw:
-        """Parse the whole input."""
+        """Parse the whole input; a top-level comma list is a bare RTuple."""
         if self._peek().kind is Kind.EOF:
             raise ParseError(
                 "The input is empty; type an expression such as `x^2+1`.",
@@ -116,19 +202,39 @@ class Parser:
                 "parse-empty",
             )
         tree = self._expr(0)
+        if self._peek().is_char(","):
+            items = [tree]
+            while self._peek().is_char(","):
+                self._note_comma(self._pos)
+                self._advance()
+                items.append(self._expr(0))
+            tree = RTuple(tuple(items), None, _span(items[0], items[-1]))
         t = self._peek()
         if t.kind is not Kind.EOF:
             raise self._stray(t)
         return tree
+
+    def _note_comma(self, i: int) -> None:
+        """Record ``1,5`` (digits right before and after a top-level comma;
+        a point ``(1,5)`` is not recorded)."""
+        comma, before, after = self._toks[i], self._toks[i - 1], self._toks[i + 1]
+        if (
+            before.kind is Kind.NUM
+            and after.kind is Kind.NUM
+            and "." not in before.text + after.text
+            and before.end == comma.start
+            and comma.end == after.start
+        ):
+            self.list_commas.append((before.start, after.end))
 
     def _expr(self, rbp: int, *, fn_arg: bool = False) -> Raw:
         """Parse while the next operator binds tighter than ``rbp``.
 
         Products and sums are collected in lists and frozen once, so long
         chains cost linear time. Invariant: after a product or sum operator
-        the right operand has consumed every tighter operator, so ``^`` only
-        ever follows a single operand and nothing extends a product after
-        ``+``.
+        the right operand has consumed every tighter operator, so ``^`` and
+        ``'`` only ever follow a single operand and nothing extends a product
+        after ``+``.
         """
         self._depth += 1
         if self._depth > MAX_DEPTH + 1:  # the top level is not nesting
@@ -157,19 +263,27 @@ class Parser:
                     )
                 _extend(factors, ops, "juxt", self._expr(BP_JUXT, fn_arg=fn_arg))
             elif lbp == BP_MUL:
-                _extend(factors, ops, self._advance().text, self._expr(BP_MUL))
-            elif lbp == BP_POW:
-                factors[-1] = self._script(factors[-1])  # len(factors) == 1, see above
+                op = self._advance().text
+                _extend(factors, ops, _OP_NAMES.get(op, op), self._expr(BP_MUL))
+            elif lbp == BP_POW:  # len(factors) == 1, see above
+                if t.is_char("'"):
+                    factors[-1] = self._prime(factors[-1])
+                else:
+                    factors[-1] = self._script(factors[-1])
             elif lbp == BP_ADD:
                 if first is None:
                     first = _freeze_product(factors, ops)
-                op = self._advance()
-                rest.append((op.text, op.span, self._expr(BP_ADD)))
+                sign = self._advance()
+                rest.append((sign.text, sign.span, self._expr(BP_ADD)))
             else:
                 lhs = (
                     _freeze_sum(first, rest) if first is not None else _freeze_product(factors, ops)
                 )
-                factors, ops, first, rest = [self._relate(lhs)], [], None, []
+                if lbp == BP_EVAL:
+                    factors = [self._at(lhs, self._advance(), lhs.span[0])]
+                else:
+                    factors = [self._relate(lhs)]
+                ops, first, rest = [], None, []
         self._depth -= 1
         return _freeze_sum(first, rest) if first is not None else _freeze_product(factors, ops)
 
@@ -180,6 +294,14 @@ class Parser:
             self._advance()
             return RNum(t.text, t.span)
         if t.kind is Kind.LETTER:
+            if self._at_differential():
+                size = _differential_size(self._toks, self._pos)
+                span = (t.start, self._tok(self._pos + size - 1).end)
+                raise ParseError(
+                    f"Something is missing before the differential `{self._show(span)}`.",
+                    span,
+                    "parse-missing-operand",
+                )
             self._advance()
             return RLetter(t.text, t.span)
         if t.kind is Kind.FN:
@@ -194,10 +316,24 @@ class Parser:
                 return self._sqrt()
             if t.text == "lvert":
                 return self._abs(explicit=True)
+            if t.text == "ldot":
+                return self._ldot()
+            if t.text in vocab.INTEGRALS:
+                return self._integral()
+            if t.text == "lim":
+                return self._limit()
+            if t.text == "partial":
+                return self._partial()
         elif t.kind is Kind.CHAR:
             if t.text in _CLOSER:
-                return self._group(self._advance())
+                return self._group(self._advance(), tuples=t.text == "(")
             if t.text == "|":
+                if self._tok(self._pos + 1).is_char("_"):
+                    raise ParseError(
+                        f"Something is missing before the evaluation bar `{self._show(t)}`.",
+                        t.span,
+                        "parse-missing-operand",
+                    )
                 return self._abs(explicit=False)
             if t.text == "-":
                 op = self._advance()
@@ -205,12 +341,25 @@ class Parser:
                 return RNeg(arg, _span(op, arg))
         raise self._no_operand(t)
 
-    def _starts_operand(self, t: Token) -> bool:
+    def _starts_operand(self, i: int) -> bool:
+        """The token at ``i`` can start an operand (an evaluation bar cannot)."""
+        t = self._tok(i)
         if t.kind in (Kind.NUM, Kind.LETTER, Kind.FN):
             return True
         if t.kind is Kind.CMD:
             return t.text in vocab.ATOMS or t.text in vocab.FACTOR_COMMANDS
-        return t.is_char("([{|")
+        if t.is_char("|"):
+            return not self._tok(i + 1).is_char("_")
+        return t.is_char("([{")
+
+    def _ends_operand(self, t: Token) -> bool:
+        """``t`` cannot start the operand an operator needs: report it as missing."""
+        return (
+            t.kind is Kind.EOF
+            or _is_closer(t)
+            or _is_infix(t)
+            or (t.is_char("|") and self._tok(self._pos + 1).is_char("_"))
+        )
 
     def _single_token_arg(self) -> Raw | None:
         """A one-token macro argument (``x^2``, ``\\frac12``, ``\\sqrt x``) or None."""
@@ -226,26 +375,53 @@ class Parser:
             return RAtom(t.text, t.span)
         return None
 
-    def _group(self, open_tok: Token, errors: tuple[_Error, _Error] | None = None) -> RGroup:
+    def _group(
+        self,
+        open_tok: Token,
+        errors: tuple[_Error, _Error] | None = None,
+        *,
+        tuples: bool = False,
+        transparent: bool = False,
+    ) -> Raw:
         """The rest of a group whose opening bracket was just consumed.
-        ``errors`` overrides the (empty, unclosed) messages for arguments."""
+
+        ``errors`` overrides the (empty, unclosed) messages for arguments.
+        ``tuples``: ``(a, b)`` is a tuple (otherwise a comma is an error).
+        ``transparent``: the numerator of a fraction inside an integral; a
+        differential in it (``\\frac{x\\,dx}{…}``, ``\\frac{dx}{x}``) is read
+        and left in ``self._found``.
+        """
         empty, unclosed = errors if errors is not None else (None, None)
         closer = _CLOSER[open_tok.text]
-        self._delims.append(open_tok.text)
+        # A transparent group shares the level of the integral around it.
+        self._push(open_tok.text, self._levels[-1] if transparent else None)
+        found: _Differential | None = None
+        inner: Raw | None = None
         t = self._peek()
-        if t.is_char(closer):
+        if transparent and self._at_differential():
+            found = self._differential()
+            inner = RNum("1", found[1])
+        elif t.is_char(closer):
             key, msg = empty or (
                 "parse-empty-group",
                 f"The brackets `{self._show(open_tok)}{self._show(t)}` are empty.",
             )
             raise ParseError(msg, _span(open_tok, t), key)
-        if t.kind is not Kind.EOF:
+        elif t.kind is not Kind.EOF:
             inner = self._expr(0)  # a relation inside is rejected later unless at the top
-            t = self._peek()
+            if transparent and self._at_differential():
+                found = self._differential()
+        t = self._peek()
+        if inner is not None:
+            if t.is_char(","):
+                if not tuples:
+                    raise self._misplaced_comma(t, open_tok)
+                return self._tuple(open_tok, inner)
             if t.is_char(closer):
                 self._advance()
-                self._delims.pop()
-                return RGroup(inner, _span(open_tok, t))
+                self._pop()
+                self._found = found
+                return RGroup(inner, _span(open_tok, t), open_tok.text)
         if t.kind is Kind.EOF:
             key, msg = unclosed or (
                 "parse-unclosed-bracket",
@@ -254,35 +430,127 @@ class Parser:
             raise ParseError(msg, open_tok.span, key)
         raise self._bad_close(open_tok, closer, t)
 
-    def _abs(self, *, explicit: bool) -> RAbs:
-        """``|x|`` or ``\\lvert x \\rvert`` (from ``\\left| x \\right|``)."""
-        open_tok = self._advance()
-        self._delims.append("lvert" if explicit else "|")
-
-        def closes(t: Token) -> bool:
-            return t.is_cmd("rvert") if explicit else t.is_char("|")
-
+    def _tuple(self, open_tok: Token, first: Raw) -> RTuple:
+        """``(a, b, …)``: the comma after ``first`` is next."""
+        items = [first]
+        while self._peek().is_char(","):
+            self._advance()
+            items.append(self._expr(0))
         t = self._peek()
-        if closes(t):
-            raise ParseError(
-                f"The bars `{self._show(_span(open_tok, t))}` are empty.",
-                _span(open_tok, t),
-                "parse-empty-group",
-            )
-        if t.kind is not Kind.EOF:
-            inner = self._expr(0)  # a relation inside is rejected later unless at the top
-            t = self._peek()
-            if closes(t):
-                self._advance()
-                self._delims.pop()
-                return RAbs(inner, _span(open_tok, t))
+        if t.is_char(")"):
+            self._advance()
+            self._pop()
+            return RTuple(tuple(items), "(", _span(open_tok, t))
         if t.kind is Kind.EOF:
             raise ParseError(
                 f"This `{self._show(open_tok)}` is never closed.",
                 open_tok.span,
                 "parse-unclosed-bracket",
             )
+        raise self._bad_close(open_tok, ")", t)
+
+    def _abs(self, *, explicit: bool) -> RAbs:
+        """``|x|`` or ``\\lvert x \\rvert`` (from ``\\left| x \\right|``)."""
+        open_tok = self._advance()
+        self._push("lvert" if explicit else "|")
+
+        def closes(t: Token) -> bool:
+            return t.is_cmd("rvert") if explicit else t.is_char("|")
+
+        t = self._peek()
+        nested = not explicit and t.is_char("|") and self._starts_operand(self._pos + 1)
+        if closes(t) and not nested:  # ||x|-1|: a bar where an operand is expected opens
+            raise ParseError(
+                f"The bars `{self._show(_span(open_tok, t))}` are empty.",
+                _span(open_tok, t),
+                "parse-empty-group",
+            )
+        hint = ""
+        if t.kind is not Kind.EOF:
+            inner = self._expr(0)  # a relation inside is rejected later unless at the top
+            t = self._peek()
+            if closes(t):
+                self._advance()
+                self._pop()
+                return RAbs(inner, _span(open_tok, t))
+            if t.is_char(","):
+                raise self._misplaced_comma(t, open_tok)
+            if isinstance(inner, RAt) and not explicit:  # |x|_{x=1}
+                hint = (
+                    " A `|` right before `_{x=…}` is an evaluation bar; for the value of an "
+                    "absolute value write `\\left|x\\right|\\Big|_{x=1}`."
+                )
+        if t.kind is Kind.EOF:
+            raise ParseError(
+                f"This `{self._show(open_tok)}` is never closed.{hint}",
+                open_tok.span,
+                "parse-unclosed-bracket",
+            )
         raise self._bad_close(open_tok, "\\right|" if explicit else "|", t)
+
+    def _ldot(self) -> Raw:
+        """``\\left. … \\right.`` (a group) or ``\\left. … \\right|_{x=a}`` (an
+        evaluation bar)."""
+        open_tok = self._advance()
+        self._push("ldot")
+        t = self._peek()
+        if t.is_cmd("rdot", "rvert"):
+            raise ParseError(
+                f"`{self._show(_span(open_tok, t))}` encloses nothing.",
+                _span(open_tok, t),
+                "parse-empty-group",
+            )
+        if t.kind is not Kind.EOF:
+            inner = self._expr(0)
+            t = self._peek()
+            if t.is_cmd("rdot"):
+                self._advance()
+                self._pop()
+                return RGroup(inner, _span(open_tok, t), "ldot")
+            if t.is_cmd("rvert"):
+                self._advance()
+                self._pop()
+                return self._at(inner, t, open_tok.start)
+            if t.is_char(","):
+                raise self._misplaced_comma(t, open_tok)
+        if t.kind is Kind.EOF:
+            raise ParseError(
+                f"This `{self._show(open_tok)}` is never closed.",
+                open_tok.span,
+                "parse-unclosed-bracket",
+            )
+        raise self._bad_close(open_tok, "\\right|", t)
+
+    def _at(self, body: Raw, bar: Token, start: int) -> RAt:
+        """The point of an evaluation bar ``bar`` (just consumed): ``_{x=a}``."""
+        t = self._peek()
+        if not t.is_char("_"):
+            raise ParseError(
+                "An evaluation bar needs the point after it, as in `\\right|_{x=2}`.",
+                bar.span,
+                "parse-eval-point",
+            )
+        op = self._advance()
+        sub = self._script_group(op)
+        if self._peek().is_char("^") and not self._is_side_marker(self._pos):
+            raise ParseError(
+                "Evaluating between two bounds, as in `\\Big|_{0}^{1}`, comes in a later "
+                "version (Phase 2).",
+                _span(bar, self._peek()),
+                "parse-unsupported",
+            )
+        rel = strip(sub)
+        var = strip(rel.lhs) if isinstance(rel, RRel) else None
+        if not isinstance(rel, RRel) or not (
+            isinstance(var, RLetter) or (isinstance(var, RAtom) and var.name in vocab.GREEK)
+        ):
+            raise ParseError(
+                "Write the point after the bar as `x=2`, as in `\\Big|_{x=2}`.",
+                sub.span,
+                "parse-eval-point",
+            )
+        assert isinstance(var, (RLetter, RAtom))
+        return RAt(body, var, rel.rhs, (start, sub.span[1]))
 
     def _arg_errors(self, cmd: Token, ordinal: str) -> tuple[_Error, _Error]:
         """Messages for an empty / unclosed ``{group}`` argument of ``cmd``."""
@@ -321,46 +589,112 @@ class Parser:
         t = self._peek()
         num: Raw
         den: Raw
+        found: _Differential | None = None
         if t.kind is Kind.NUM and len(t.text) == 2:  # \frac12
             self._advance()
             num = RNum(t.text[0], (t.start, t.start + 1))
             den = RNum(t.text[1], (t.start + 1, t.end))
         else:
             if t.is_char("{"):
-                num = self._group(self._advance(), self._arg_errors(cmd, "first"))
+                transparent = self._levels[-1].integrals > 0 and not self._leibniz_ahead(self._pos)
+                num = self._group(
+                    self._advance(), self._arg_errors(cmd, "first"), transparent=transparent
+                )
+                found, self._found = self._found, None
             else:
                 num = self._macro_arg(cmd, "first")
             if self._peek().is_char("{"):
                 den = self._group(self._advance(), self._arg_errors(cmd, "second"))
             else:
                 den = self._macro_arg(cmd, "second")
-        operator = derivative_operator(num, den, _span(cmd, den))
-        if operator is None:
-            return RFrac(num, den, _span(cmd, den))
-        var, order = operator
-        return self._derivative(var, order, _span(cmd, den))
+        whole = _span(cmd, den)
+        if found is None:
+            form = leibniz(num, den, whole)
+            if form is not None:
+                if form.operand is None:
+                    return self._derivative(form.steps, whole, partial=form.partial)
+                return _nest(form.steps, form.operand, whole, form.partial, in_numerator=True)
+        else:  # the numerator closed the innermost integral of this level
+            self._pending, self._pending_level = found, len(self._levels)
+        return RFrac(num, den, whole)
 
-    def _derivative(self, var: RLetter | RAtom, order: int, op_span: Span) -> RDeriv:
-        """The operand of ``\\frac{d}{dx}``: the following product of factors
-        (``\\frac{d}{dx}x^2``, ``\\frac{d}{dx}(3x^2+5x-7)``, ``\\frac{d}{dx}x\\sin x``)."""
+    def _leibniz_ahead(self, i: int) -> bool:
+        """The ``{`` at ``i`` opens a numerator whose denominator starts with
+        ``d`` or ``\\partial`` (``\\frac{dy}{dx}``): no differential inside."""
+        close = self._braces.get(i)
+        if close is None or not self._tok(close + 1).is_char("{"):
+            return False
+        first = self._tok(close + 2)
+        return (first.kind is Kind.LETTER and first.text == "d") or first.is_cmd("partial")
+
+    def _operand(self, op_span: Span, key: str, message: str) -> Raw:
+        """The operand of an operator such as ``\\frac{d}{dx}`` or
+        ``\\lim_{x\\to 0}``: the following product of factors, with the
+        divisions in it (``\\lim_{x\\to 0}\\sin x/x``); ``\\cdot``, ``+``,
+        ``-``, ``=`` and ``,`` end it."""
         t = self._peek()
-        operand: Raw
         if t.is_char("-"):
             minus = self._advance()
-            inner = self._expr(BP_MUL)
-            operand = RNeg(inner, _span(minus, inner))
-        elif self._starts_operand(t):
-            operand = self._expr(BP_MUL)
-        elif t.kind is Kind.EOF or _is_closer(t) or _is_infix(t):
+            inner = self._quotient()
+            return RNeg(inner, _span(minus, inner))
+        if self._starts_operand(self._pos):
+            return self._quotient()
+        if self._ends_operand(t):
+            raise ParseError(message, op_span, key)
+        raise self._reject(t)
+
+    def _quotient(self) -> Raw:
+        """A product of factors and the ``/`` or ``\\div`` divisions after it."""
+        first = self._expr(BP_MUL)
+        if not (self._peek().is_char("/") or self._peek().is_cmd("div")):
+            return first
+        factors: list[Raw] = list(first.factors) if isinstance(first, RProduct) else [first]
+        ops: list[str] = list(first.ops) if isinstance(first, RProduct) else []
+        while self._peek().is_char("/") or self._peek().is_cmd("div"):
+            op = self._advance().text
+            _extend(factors, ops, _OP_NAMES.get(op, op), self._expr(BP_MUL))
+        return _freeze_product(factors, ops)
+
+    def _derivative(
+        self, steps: tuple[tuple[_Var, int], ...], op_span: Span, *, partial: bool
+    ) -> Raw:
+        """The operand of ``\\frac{d}{dx}`` / ``\\frac{\\partial}{\\partial x}``:
+        the following product of factors (``\\frac{d}{dx}x^2``,
+        ``\\frac{d}{dx}(3x^2+5x-7)``, ``\\frac{d}{dx}x\\sin x``)."""
+        operand = self._operand(
+            op_span,
+            "parse-derivative-missing-operand",
+            f"`{self._show(op_span)}` needs something to differentiate after it, "
+            "for example `\\frac{d}{dx}x^2`.",
+        )
+        return _nest(steps, operand, (op_span[0], operand.span[1]), partial, in_numerator=False)
+
+    def _partial(self) -> Raw:
+        """``\\partial_x f`` / ``\\partial_x^2 f``; a bare ``\\partial`` is a marker
+        for a Leibniz fraction (``\\frac{\\partial}{\\partial x}``)."""
+        cmd = self._advance()
+        if not self._peek().is_char("_"):
+            return RAtom("partial", cmd.span)
+        sub = self._script_group(self._advance())
+        var = strip(sub)
+        if not (isinstance(var, RLetter) or (isinstance(var, RAtom) and var.name in vocab.GREEK)):
             raise ParseError(
-                f"`{self._show(op_span)}` needs something to differentiate after it, "
-                "for example `\\frac{d}{dx}x^2`.",
-                op_span,
-                "parse-derivative-missing-operand",
+                "`\\partial_x` takes one variable, as in `\\partial_x(x^2y)`.",
+                sub.span,
+                "parse-partial-form",
             )
-        else:
-            raise self._reject(t)
-        return RDeriv(var, order, operand, (op_span[0], operand.span[1]))
+        order, end = 1, sub.span[1]
+        if self._peek().is_char("^"):
+            exp = self._script_group(self._advance())
+            order, end = _whole(exp), exp.span[1]
+            if order < 1:
+                raise ParseError(
+                    "The order of a derivative must be a positive whole number, as in "
+                    "`\\partial_x^2`.",
+                    (cmd.start, end),
+                    "parse-derivative-order",
+                )
+        return self._derivative(((var, order),), (cmd.start, end), partial=True)
 
     def _sqrt(self) -> RRoot:
         cmd = self._advance()
@@ -398,11 +732,7 @@ class Parser:
                     )
                 if (sup if is_sup else sub) is not None:
                     raise self._double_script(t)
-                op = self._advance()
-                if self._peek().is_char("{"):  # inline: keeps the stack shallow
-                    script: Raw = self._group(self._advance(), self._script_errors(op))
-                else:
-                    script = self._script_arg(op)
+                script = self._script_group(self._advance())
                 if is_sup:
                     sup = script
                 else:
@@ -411,7 +741,7 @@ class Parser:
                 break
         t = self._peek()
         if t.is_char("(["):
-            arg: Raw = self._group(self._advance())
+            arg: Raw = self._group(self._advance(), tuples=t.text == "(")
             parenthesized = True
         else:
             arg = self._fn_argument(fn)
@@ -420,15 +750,16 @@ class Parser:
 
     def _fn_argument(self, fn: Token) -> Raw:
         """An unbracketed function argument: the following product of factors,
-        ended by ``+ - = \\cdot``, a closing bracket or a new function name."""
+        ended by ``+ - = \\cdot /``, a closing bracket, a new function name or
+        a spacing command such as ``\\,``."""
         t = self._peek()
         if t.is_char("-"):
             minus = self._advance()
             inner = self._expr(BP_MUL, fn_arg=True)
             return RNeg(inner, _span(minus, inner))
-        if self._starts_operand(t):
+        if self._starts_operand(self._pos):
             return self._expr(BP_MUL, fn_arg=True)
-        if t.kind is Kind.EOF or _is_closer(t) or _is_infix(t):
+        if self._ends_operand(t):
             name = self._show(fn)
             raise ParseError(
                 f"`{name}` needs an argument, for example `{name} x`.",
@@ -437,38 +768,293 @@ class Parser:
             )
         raise self._reject(t)
 
+    # -- integrals and limits --------------------------------------------
+    def _integral(self) -> Raw:
+        """``\\int f\\,dx``, ``\\int_a^b f\\,dx``, ``\\int \\frac{dx}{x}``,
+        ``\\int dx``, ``\\iint f\\,dx\\,dy`` (see the module docstring)."""
+        cmd = self._advance()
+        count = vocab.INTEGRALS[cmd.text]
+        lower: Raw | None = None
+        upper: Raw | None = None
+        head_end = cmd.end
+        while self._peek().is_char("^_"):
+            op = self._advance()
+            script = self._script_group(op)
+            head_end = script.span[1]
+            if count > 1:
+                raise ParseError(
+                    "Region integrals need the region. Write the iterated integral, for "
+                    "example `\\int_0^1\\int_0^x xy\\,dy\\,dx`.",
+                    (cmd.start, head_end),
+                    "parse-region-integral",
+                )
+            if (upper if op.text == "^" else lower) is not None:
+                raise self._double_script(op)
+            if op.text == "^":
+                upper = script
+            else:
+                lower = script
+        head = (cmd.start, head_end)
+        if (lower is None) != (upper is None):
+            raise ParseError(
+                "A definite integral needs both bounds, as in `\\int_{0}^{1} x\\,dx`.",
+                head,
+                "parse-integral-bounds",
+            )
+        level = self._levels[-1]
+        level.integrals += count
+        body: Raw | None = None
+        if not self._at_differential():
+            if not self._starts_operand(self._pos) and not self._peek().is_char("-"):
+                raise ParseError(
+                    "This integral is empty; write what to integrate, for example "
+                    "`\\int x^2\\,dx`.",
+                    head,
+                    "parse-integral-empty",
+                )
+            body = self._expr(BP_REL)
+        differentials: list[_Differential] = []
+        for _ in range(count):
+            if self._pending is not None:
+                differentials.append(self._pending)
+                self._pending = None
+            elif self._at_differential():
+                differentials.append(self._differential())
+            else:
+                raise self._missing_differential(cmd, head, body, count)
+            level.integrals -= 1
+        if body is None:  # \int dx, \int dx\, f(x)
+            if count == 1 and self._starts_operand(self._pos) and not self._at_differential():
+                body = self._expr(BP_MUL)
+            else:
+                body = RNum("1", differentials[0][1])
+        node = body
+        for var, where in differentials:
+            end = max(where[1], body.span[1])
+            node = RIntegral(node, var, lower, upper, where, (cmd.start, end))
+        return node
+
+    def _missing_differential(
+        self, cmd: Token, head: Span, body: Raw | None, count: int
+    ) -> ParseError:
+        end = self._prev.end if self._prev is not None else head[1]
+        if count > 1 or isinstance(body, RIntegral):
+            return ParseError(
+                "Each integral sign needs its own differential, innermost first, as in "
+                "`\\int\\int f\\,dy\\,dx`.",
+                (cmd.start, end),
+                "parse-integral-missing-differential",
+            )
+        var = _guess_variable(body)
+        written = self._src[cmd.start : end]
+        return ParseError(
+            f"This integral has no differential. Did you mean `{written}\\,d{var}`?",
+            (cmd.start, end),
+            "parse-integral-missing-differential",
+        )
+
+    def _is_differential(self, i: int) -> bool:
+        """The ``d`` at ``i`` closes an open integral (the last-differential rule)."""
+        open_here = self._levels[-1].integrals
+        run = self._runs[i]
+        return open_here > 0 and 0 < run <= open_here
+
+    def _at_differential(self) -> bool:
+        return self._is_differential(self._pos)
+
+    def _differential(self) -> _Differential:
+        d = self._advance()
+        var, end = self._variable()
+        return var, (d.start, end)
+
+    def _variable(self) -> tuple[_Var, int]:
+        """The variable at the current position (``x`` or ``{x}``, see
+        :func:`_variable_size`) and where it ends."""
+        braced = self._peek().is_char("{")
+        if braced:
+            self._advance()
+        v = self._advance()
+        end = self._advance().end if braced else v.end
+        var: _Var = RLetter(v.text, v.span) if v.kind is Kind.LETTER else RAtom(v.text, v.span)
+        return var, end
+
+    def _limit(self) -> RLimit:
+        """``\\lim_{x\\to a} f``, ``\\lim_{x\\to 0^+} f``, ``\\lim_{x\\to\\infty} f``."""
+        cmd = self._advance()
+        if not self._peek().is_char("_"):
+            raise ParseError(
+                "Which variable and point? For example `\\lim_{x\\to 0}`.",
+                cmd.span,
+                "parse-limit-missing-subscript",
+            )
+        self._advance()
+        open_tok = self._peek()
+        if not open_tok.is_char("{"):
+            raise ParseError(
+                "Write the variable and the point of a limit in braces, as in `\\lim_{x\\to 0}`.",
+                _span(cmd, open_tok),
+                "parse-limit-subscript",
+            )
+        open_index = self._pos
+        self._advance()
+        self._push("{", _Level(limit_point=True))
+        v = self._peek()
+        if v.is_char("("):
+            close = self._braces.get(open_index, open_index)
+            raise ParseError(
+                "Limits in several variables, such as `(x,y)\\to(0,0)`, come in a later "
+                "version (Phase 6).",
+                (open_tok.start, self._tok(close).end),
+                "parse-unsupported",
+            )
+        if not _variable_size(self._toks, self._pos):
+            raise ParseError(
+                "A limit needs a variable before `\\to`, as in `\\lim_{x\\to 0}`.",
+                open_tok.span if v.kind is Kind.EOF else v.span,
+                "parse-limit-subscript",
+            )
+        var, var_end = self._variable()
+        arrow = self._peek()
+        if not arrow.is_cmd("to"):
+            raise ParseError(
+                "Write a limit as `\\lim_{x\\to 0}`: the variable, `\\to` and the point.",
+                (v.start, var_end),
+                "parse-limit-subscript",
+            )
+        self._advance()
+        if self._peek().is_char("+"):  # x \to +\infty
+            self._advance()
+        if self._peek().is_char("}") or self._peek().kind is Kind.EOF:
+            raise ParseError(
+                "The limit needs a point after `\\to`, as in `\\lim_{x\\to 0}`.",
+                arrow.span,
+                "parse-limit-subscript",
+            )
+        point = self._expr(0)
+        side = self._side()
+        t = self._peek()
+        if t.is_char(","):
+            raise ParseError(
+                "Limits in several variables come in a later version (Phase 6).",
+                t.span,
+                "parse-unsupported",
+            )
+        if not t.is_char("}"):
+            if t.kind is Kind.EOF:
+                raise ParseError(
+                    "The subscript group `{` of `\\lim` is never closed.",
+                    open_tok.span,
+                    "parse-unclosed-argument",
+                )
+            raise self._bad_close(open_tok, "}", t)
+        self._advance()
+        self._pop()
+        op_span = _span(cmd, t)
+        body = self._operand(
+            op_span,
+            "parse-limit-missing-operand",
+            f"`{self._show(op_span)}` needs an expression after it, for example "
+            "`\\lim_{x\\to 0}\\frac{\\sin x}{x}`.",
+        )
+        return RLimit(var, point, side, body, _span(cmd, body))
+
+    def _side(self) -> str | None:
+        """A one-sided limit marker after the point: ``^+``, ``^{-}``, ``+``."""
+        t = self._peek()
+        if t.is_char("^"):
+            self._advance()
+            if self._peek().is_char("{"):
+                self._advance()
+                sign = self._advance()
+                self._advance()  # "}", checked by _is_side_marker
+            else:
+                sign = self._advance()
+            return sign.text
+        if t.is_char("+-"):
+            return self._advance().text
+        return None
+
+    def _is_side_marker(self, i: int) -> bool:
+        """At a limit point, ``^+}`` / ``^{+}}`` (and ``-``) mark the side."""
+        if not self._levels[-1].limit_point:
+            return False
+        nxt = self._tok(i + 1)
+        if nxt.is_char("+-"):
+            return self._tok(i + 2).is_char("}")
+        return (
+            nxt.is_char("{")
+            and self._tok(i + 2).is_char("+-")
+            and self._tok(i + 3).is_char("}")
+            and self._tok(i + 4).is_char("}")
+        )
+
     # -- operators (led) -------------------------------------------------
     def _lbp(self, t: Token, *, fn_arg: bool) -> int:
-        """Left binding power of ``t`` as an operator; 0 ends the expression."""
+        """Left binding power of ``t`` (the next token) as an operator; 0 ends
+        the expression."""
+        if self._pending is not None and self._pending_level == len(self._levels):
+            return 0  # an integral was closed: end its integrand
         k = t.kind
         if k is Kind.EOF:
             return 0
-        if k is Kind.NUM or k is Kind.LETTER:
-            return BP_JUXT
-        if k is Kind.FN:
-            return 0 if fn_arg else BP_JUXT
-        if k is Kind.CHAR:
+        lbp = BP_JUXT
+        if k is Kind.LETTER:
+            if self._is_differential(self._pos):
+                return 0
+        elif k is Kind.FN:
+            if fn_arg:
+                return 0
+        elif k is Kind.CHAR:
             c = t.text
-            if c in "^_":
+            if c == "^":
+                return 0 if self._is_side_marker(self._pos) else BP_POW
+            if c in "_'":
                 return BP_POW
             if c in "+-":
-                return BP_ADD
+                limit_side = self._levels[-1].limit_point and self._tok(self._pos + 1).is_char("}")
+                return 0 if limit_side else BP_ADD
             if c == "=":
                 return BP_REL
-            if c in ")]}":
+            if c in ")]},":
                 return 0
-            if c in "([{":
-                return BP_JUXT
-            if c == "|":  # closes an open |…|, else opens one
-                return 0 if self._delims and self._delims[-1] == "|" else BP_JUXT
-            raise self._reject(t)
-        if t.text in vocab.MULTIPLY:
-            return BP_MUL
-        if t.text == "rvert":
+            if c == "/":
+                return BP_MUL
+            if c == "|":
+                lbp = self._bar_lbp()
+                if lbp != BP_JUXT:
+                    return lbp
+            elif c not in "([{":
+                raise self._reject(t)
+        elif k is Kind.CMD:
+            if t.text in vocab.MULTIPLY:
+                return BP_MUL
+            if t.text == "rvert":
+                closes = self._delims and self._delims[-1] in ("lvert", "ldot")
+                return BP_EVAL if not closes and self._tok(self._pos + 1).is_char("_") else 0
+            if t.text == "rdot":
+                return 0
+            if t.text not in vocab.ATOMS and t.text not in vocab.FACTOR_COMMANDS:
+                raise self._reject(t)
+        if fn_arg and t.space:
+            return 0  # \sin x\, e^x: a space ends the argument
+        return lbp
+
+    def _bar_lbp(self) -> int:
+        """A plain ``|`` where an operator could stand: ``|_{x=a}`` is an
+        evaluation bar; with a plain bar open it closes (or, if an operand
+        follows, could open a nested bar: recorded as ambiguous); otherwise it
+        opens a new bar (juxtaposition)."""
+        i = self._pos
+        if self._tok(i + 1).is_char("_"):
+            return BP_EVAL
+        if self._delims and self._delims[-1] == "|":
+            if self._starts_operand(i + 1) or self._tok(i + 1).is_char("-"):
+                if i == self._flip_bar:
+                    return BP_JUXT
+                if i not in self.ambiguous_bars:
+                    self.ambiguous_bars.append(i)
             return 0
-        if t.text in vocab.ATOMS or t.text in vocab.FACTOR_COMMANDS:
-            return BP_JUXT
-        raise self._reject(t)
+        return BP_JUXT
 
     def _relate(self, left: Raw) -> RRel:
         op = self._advance()
@@ -481,6 +1067,24 @@ class Parser:
         right = self._expr(BP_REL)
         return RRel(left, right, op.span, _span(left, right))
 
+    def _prime(self, base: Raw) -> RPrime:
+        """``base'``, ``base''``: all the primes that follow."""
+        last = self._advance()
+        order = 1
+        while self._peek().is_char("'"):
+            last = self._advance()
+            order += 1
+        if isinstance(base, RPow):
+            raise ParseError(
+                "A prime after a power is ambiguous: write `(x^{2})'` for the derivative "
+                "of the power or `(y')^{2}` for the power of the derivative.",
+                _span(base, last),
+                "parse-prime-after-power",
+            )
+        if isinstance(base, RPrime):  # pragma: no cover - primes are read together
+            return RPrime(base.base, base.order + order, _span(base, last))
+        return RPrime(base, order, _span(base, last))
+
     def _script(self, base: Raw) -> RPow:
         op = self._advance()
         if op.text == "_":
@@ -491,11 +1095,15 @@ class Parser:
             )
         if isinstance(base, RPow):
             raise self._double_script(op)
-        if self._peek().is_char("{"):  # inline: keeps the stack shallow
-            exp: Raw = self._group(self._advance(), self._script_errors(op))
-        else:
-            exp = self._script_arg(op)
+        exp = self._script_group(op)
         return RPow(base, exp, _span(base, exp))
+
+    def _script_group(self, op: Token) -> Raw:
+        """The argument of ``^`` or ``_`` (just consumed as ``op``): a ``{group}``
+        or one token."""
+        if self._peek().is_char("{"):  # inline: keeps the stack shallow
+            return self._group(self._advance(), self._script_errors(op))
+        return self._script_arg(op)
 
     def _script_errors(self, op: Token) -> tuple[_Error, _Error]:
         """Messages for an empty / unclosed ``{group}`` after ``^`` or ``_``."""
@@ -506,8 +1114,7 @@ class Parser:
         )
 
     def _script_arg(self, op: Token) -> Raw:
-        """A one-token argument of ``^`` or ``_`` (just consumed as ``op``);
-        callers parse a ``{group}`` themselves, which keeps the stack shallow."""
+        """A one-token argument of ``^`` or ``_`` (just consumed as ``op``)."""
         is_sup = op.text == "^"
         t = self._peek()
         single = self._single_token_arg()
@@ -535,6 +1142,20 @@ class Parser:
             f"Two `{op.text}` in a row are ambiguous; use braces, as in `x^{{2^{{3}}}}`.",
             op.span,
             "parse-double-script",
+        )
+
+    def _misplaced_comma(self, comma: Token, open_tok: Token) -> ParseError:
+        if open_tok.is_char("["):
+            return ParseError(
+                "Intervals such as `[1, 2]` come in a later version (Phase 4).",
+                comma.span,
+                "parse-unsupported",
+            )
+        return ParseError(
+            "A comma can only separate the items of a list, as in `x^2,\\ x=1`, or of a "
+            "point, as in `(1, 2)`.",
+            comma.span,
+            "parse-misplaced-comma",
         )
 
     def _no_operand(self, t: Token) -> ParseError:
@@ -594,6 +1215,22 @@ class Parser:
         """A token outside the grammar."""
         if t.kind is Kind.CMD:
             shown = self._show(t)
+            if t.text == "to":
+                return ParseError(
+                    f"`{shown}` is only used in limits, as in `\\lim_{{x\\to 0}}`.",
+                    t.span,
+                    "parse-misplaced-arrow",
+                )
+            if t.text in ("begin", "end") and t is self._peek():
+                env = self._environment(self._pos)
+                if env is not None:
+                    name, end = env
+                    hint = vocab.ENVIRONMENTS.get(name, vocab.UNSUPPORTED[t.text])
+                    return ParseError(
+                        f"`{self._show((t.start, end))}` is not supported yet. {hint}",
+                        (t.start, end),
+                        "parse-unsupported",
+                    )
             if t.text in vocab.UNSUPPORTED:
                 hint = vocab.UNSUPPORTED[t.text]
                 return ParseError(
@@ -617,6 +1254,18 @@ class Parser:
             f"Unexpected `{self._show(t)}`.", t.span, "parse-unexpected-token"
         )
 
+    def _environment(self, i: int) -> tuple[str, int] | None:
+        """``\\begin{name}`` at ``i``: the name and the end offset of ``}``."""
+        if not self._tok(i + 1).is_char("{"):
+            return None
+        j = i + 2
+        while self._tok(j).kind is Kind.LETTER:
+            j += 1
+        if j == i + 2 or not self._tok(j).is_char("}"):
+            return None
+        name = "".join(self._tok(k).text for k in range(i + 2, j))
+        return name, self._tok(j).end
+
 
 def _extend(factors: list[Raw], ops: list[str], op: str, right: Raw) -> None:
     """Append ``right`` to a product in progress (n-ary, written order)."""
@@ -638,18 +1287,114 @@ def _freeze_sum(first: Raw, rest: list[tuple[str, Span, Raw]]) -> RSum:
     return RSum(first, tuple(rest), _span(first, rest[-1][2]))
 
 
+def _nest(
+    steps: tuple[tuple[_Var, int], ...],
+    operand: Raw,
+    span: Span,
+    partial: bool,
+    *,
+    in_numerator: bool,
+) -> RDeriv:
+    """Derivative nodes for ``steps`` (outermost first) around ``operand``:
+    ``\\partial^2/\\partial x\\partial y`` is ∂/∂x(∂/∂y ·)."""
+    node: Raw = operand
+    for var, order in reversed(steps):
+        node = RDeriv(var, order, node, span, partial, in_numerator)
+    assert isinstance(node, RDeriv)
+    return node
+
+
+# -- token scans ---------------------------------------------------------------
+def _differential_size(tokens: Sequence[Token], i: int) -> int:
+    """Tokens taken by ``d`` and a variable (``dx``, ``d{x}``) that carries no
+    script or prime, starting at ``i``; 0 if there is no such differential."""
+    d = tokens[i]
+    if d.kind is not Kind.LETTER or d.text != "d":
+        return 0
+    size = _variable_size(tokens, i + 1)
+    if not size or tokens[i + 1 + size // 2].text == "d" or i + 1 + size >= len(tokens):
+        return 0
+    return 0 if tokens[i + 1 + size].is_char("^_'") else 1 + size
+
+
+def _differential_runs(tokens: Sequence[Token]) -> list[int]:
+    """For each token, the number of differentials ``d var`` written in a row
+    from there (0 if it does not start one)."""
+    runs = [0] * len(tokens)
+    for i in range(len(tokens) - 1, -1, -1):
+        size = _differential_size(tokens, i)
+        if size:
+            runs[i] = 1 + runs[i + size]
+    return runs
+
+
+def _brace_pairs(tokens: Sequence[Token]) -> dict[int, int]:
+    """Index of the matching ``}`` for each ``{``."""
+    pairs: dict[int, int] = {}
+    stack: list[int] = []
+    for i, t in enumerate(tokens):
+        if t.is_char("{"):
+            stack.append(i)
+        elif t.is_char("}") and stack:
+            pairs[stack.pop()] = i
+    return pairs
+
+
+def _guess_variable(body: Raw | None) -> str:
+    """The variable to suggest for ``\\int body``: ``x``, else ``t``, else the
+    only letter, else ``x``."""
+    names: list[str] = []
+    stack: list[Raw] = [body] if body is not None else []
+    while stack:
+        raw = stack.pop()
+        name = _single_variable(raw)
+        if name is not None:
+            if name not in names:
+                names.append(name)
+        else:
+            stack.extend(children(raw))
+    if "x" in names or not names:
+        return "x"
+    if "t" in names:
+        return "t"
+    if len(names) == 1:
+        return names[0] if len(names[0]) == 1 else f"\\{names[0]}"
+    return "x"
+
+
 # -- derivative operators ----------------------------------------------------
-def _is_d(raw: Raw) -> bool:
-    return isinstance(raw, RLetter) and raw.name == "d"
+@dataclass(frozen=True, slots=True)
+class Leibniz:
+    """A fraction read as a derivative: ``steps`` are ``(variable, order)``
+    outermost first; ``operand`` is the numerator's expression, or None for an
+    operator applied to what follows (``\\frac{d}{dx}``)."""
+
+    partial: bool
+    steps: tuple[tuple[_Var, int], ...]
+    operand: Raw | None
 
 
-def _d_order(raw: Raw) -> int | None:
-    """``d`` → 1, ``d^k`` → k (0 if k is not a whole number), else None."""
+def _marker(raw: Raw) -> bool | None:
+    """``d`` → False, ``\\partial`` → True, anything else None."""
     raw = strip(raw)
-    if _is_d(raw):
-        return 1
-    if isinstance(raw, RPow) and _is_d(strip(raw.base)):
-        return _whole(raw.exp)
+    if isinstance(raw, RLetter) and raw.name == "d":
+        return False
+    if isinstance(raw, RAtom) and raw.name == "partial":
+        return True
+    return None
+
+
+def _marker_order(raw: Raw) -> tuple[bool, int] | None:
+    """``d`` → (False, 1), ``\\partial^k`` → (True, k) (k 0 if not a whole
+    number), else None."""
+    raw = strip(raw)
+    kind = _marker(raw)
+    if kind is not None:
+        return kind, 1
+    if isinstance(raw, RPow):
+        kind = _marker(raw.base)
+        if kind is not None:
+            return kind, _whole(raw.exp)
     return None
 
 
@@ -658,60 +1403,127 @@ def _whole(raw: Raw) -> int:
     return int(raw.text) if isinstance(raw, RNum) and "." not in raw.text else 0
 
 
-def _d_denominator(raw: Raw) -> tuple[RLetter | RAtom, int] | None:
-    """``dx`` → (x, 1), ``dx^k`` → (x, k), else None."""
-    raw = strip(raw)
-    if not isinstance(raw, RProduct) or raw.ops != ("juxt",) or not _is_d(strip(raw.factors[0])):
-        return None
-    var = strip(raw.factors[1])
-    order = 1
-    if isinstance(var, RPow):
-        order = _whole(var.exp)
-        var = strip(var.base)
-    if isinstance(var, (RLetter, RAtom)):
-        return var, order
+def _numerator(raw: Raw) -> tuple[bool, int, Raw | None] | None:
+    """``d``, ``d^2``, ``\\partial`` (operators) or ``d y``, ``d^2 y``,
+    ``\\partial (x^2y)`` (with an operand): kind, order and operand."""
+    n = strip(raw)
+    head = _marker_order(n)
+    if head is not None:
+        return (*head, None)
+    if isinstance(n, RProduct) and n.ops[0] == "juxt":
+        head = _marker_order(n.factors[0])
+        if head is not None:
+            rest = n.factors[1:]
+            operand = (
+                rest[0] if len(rest) == 1 else RProduct(rest, n.ops[1:], _span(rest[0], rest[-1]))
+            )
+            return (*head, operand)
     return None
 
 
-def derivative_operator(num: Raw, den: Raw, whole: Span) -> tuple[RLetter | RAtom, int] | None:
-    """If ``\\frac{num}{den}`` is a derivative operator (``\\frac{d}{dx}``,
-    ``\\frac{d^2}{dx^2}``), its variable and order; None for an ordinary
-    fraction. Raises for derivative-like forms Phase 0 does not read."""
-    top = _d_order(num)
-    bottom = _d_denominator(den)
-    n = strip(num)
-    if top is None:
-        if bottom is not None and isinstance(n, RProduct) and _d_order(n.factors[0]) is not None:
-            raise ParseError(
-                "Derivatives written as `\\frac{dy}{dx}` are not supported yet. To "
-                "differentiate an expression, write it after `\\frac{d}{dx}`, for example "
-                "`\\frac{d}{dx}(x^2)`.",
-                whole,
-                "parse-leibniz-unsupported",
-            )
+def _denominator(raw: Raw) -> tuple[bool, list[tuple[_Var, int]]] | None:
+    """``dx``, ``dx^2``, ``\\partial x\\partial y``, ``\\partial x^2\\partial y``:
+    kind and ``(variable, order)`` in written order; consecutive equal
+    variables merge. None if ``raw`` is not of that form."""
+    d = strip(raw)
+    if not isinstance(d, RProduct) or len(d.factors) % 2 or any(op != "juxt" for op in d.ops):
         return None
-    if bottom is None:
-        d = strip(den)
-        if isinstance(d, RProduct) and _is_d(strip(d.factors[0])):
+    kind: bool | None = None
+    steps: list[tuple[_Var, int]] = []
+    for i in range(0, len(d.factors), 2):
+        mark = _marker(d.factors[i])
+        if mark is None or (kind is not None and mark != kind):
+            return None
+        kind = mark
+        var, order = strip(d.factors[i + 1]), 1
+        if isinstance(var, RPow):
+            order, var = _whole(var.exp), strip(var.base)
+        if not isinstance(var, (RLetter, RAtom)):
+            return None
+        if steps and steps[-1][0].name == var.name:
+            steps[-1] = (steps[-1][0], steps[-1][1] + order)
+        else:
+            steps.append((var, order))
+    assert kind is not None
+    return kind, steps
+
+
+def _leads_with_marker(raw: Raw) -> bool:
+    """The leftmost factor of a sum or difference is ``d``/``\\partial``."""
+    while True:
+        raw = strip(raw)
+        if isinstance(raw, RSum):
+            raw = raw.first
+        elif isinstance(raw, RNeg):
+            raw = raw.arg
+        elif isinstance(raw, RProduct):
+            raw = raw.factors[0]
+        else:
+            return _marker_order(raw) is not None
+
+
+def _single_variable(raw: Raw) -> str | None:
+    """The name if ``raw`` is one letter that could be a function name."""
+    raw = strip(raw)
+    if isinstance(raw, RLetter) and raw.name not in "dei":
+        return raw.name
+    if isinstance(raw, RAtom) and raw.name in vocab.GREEK:
+        return raw.name
+    return None
+
+
+_FORM_MESSAGE = (
+    "Write a derivative as `\\frac{d}{dx}` or `\\frac{d^2}{dx^2}` followed by the expression."
+)
+
+
+def leibniz(num: Raw, den: Raw, whole: Span) -> Leibniz | None:
+    """If ``\\frac{num}{den}`` is a derivative (``\\frac{d}{dx}``,
+    ``\\frac{d^2y}{dx^2}``, ``\\frac{\\partial^2}{\\partial x\\partial y}``), its
+    reading; None for an ordinary fraction. Raises for derivative-like forms
+    that are malformed."""
+    top = _numerator(num)
+    bottom = _denominator(den)
+    if top is None:
+        if bottom is not None and _leads_with_marker(num):
             raise ParseError(
-                "Write a derivative as `\\frac{d}{dx}` or `\\frac{d^2}{dx^2}` followed by "
-                "the expression.",
-                den.span,
+                "Put the expression to differentiate in brackets, as in "
+                "`\\frac{d}{dx}(x^2+1)` or `\\frac{d(x^2+1)}{dx}`.",
+                whole,
                 "parse-derivative-form",
             )
         return None
-    var, low = bottom
-    if top < 1 or top != low:
+    partial, order, operand = top
+    if bottom is None:
+        d = strip(den)
+        if isinstance(d, RProduct) and _marker(d.factors[0]) is not None:
+            raise ParseError(_FORM_MESSAGE, den.span, "parse-derivative-form")
+        return None
+    low_partial, steps = bottom
+    if low_partial != partial or (not partial and len(steps) > 1):
+        raise ParseError(_FORM_MESSAGE, den.span, "parse-derivative-form")
+    if order < 1 or any(k < 1 for _, k in steps) or order != sum(k for _, k in steps):
         raise ParseError(
             "The order of a derivative must be the same positive whole number above and "
             "below, as in `\\frac{d^2}{dx^2}`.",
             whole,
             "parse-derivative-order",
         )
-    if isinstance(var, RAtom) and var.name not in vocab.GREEK:
-        raise ParseError(
-            "A derivative needs a variable below the line, as in `\\frac{d}{dx}`.",
-            var.span,
-            "parse-derivative-variable",
-        )
-    return var, top
+    for var, _ in steps:
+        if isinstance(var, RAtom) and var.name not in vocab.GREEK:
+            raise ParseError(
+                "A derivative needs a variable below the line, as in `\\frac{d}{dx}`.",
+                var.span,
+                "parse-derivative-variable",
+            )
+    if partial and operand is not None:
+        name = _single_variable(operand)
+        if name is not None and all(var.name != name for var, _ in steps):
+            raise ParseError(
+                "Partial derivatives of a function given only by its name, such as "
+                "`\\frac{\\partial f}{\\partial x}`, come in a later version (Phase 6). "
+                "Write the function out, as in `\\frac{\\partial}{\\partial x}(x^2y)`.",
+                whole,
+                "parse-leibniz-unsupported",
+            )
+    return Leibniz(partial, tuple(steps), operand)

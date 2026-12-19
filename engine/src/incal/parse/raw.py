@@ -1,8 +1,10 @@
 """The raw presentation tree built by the Pratt parser (docs/04 §1, step 3).
 
-It records what was *written*: juxtaposition and explicit ``\\cdot`` stay
-distinguishable (``RProduct.ops``), brackets stay as ``RGroup``, letters are
-not yet constants. :mod:`incal.parse.interpret` turns it into IR.
+It records what was *written*: juxtaposition, ``\\cdot`` and ``/`` stay
+distinguishable (``RProduct.ops``), brackets stay as ``RGroup`` (with their
+bracket, so ``f(x)`` can become a call), letters are not yet constants or
+functions, primes are not yet derivatives. :mod:`incal.parse.interpret`
+turns it into IR.
 """
 
 from __future__ import annotations
@@ -30,7 +32,9 @@ class RLetter:
 
 @dataclass(frozen=True, slots=True)
 class RAtom:
-    """A command that is an operand by itself: Greek letters, ``\\pi``, ``\\infty``."""
+    """A command that is an operand by itself: Greek letters, ``\\pi``,
+    ``\\infty``; ``partial`` is a ``\\partial`` outside ``\\partial_x`` (only
+    valid inside a Leibniz fraction)."""
 
     name: str
     span: Span
@@ -38,9 +42,22 @@ class RAtom:
 
 @dataclass(frozen=True, slots=True)
 class RGroup:
-    """A bracketed group ``( )``, ``[ ]`` or ``{ }``; creates no IR node."""
+    """A bracketed group ``( )``, ``[ ]``, ``{ }`` or ``\\left. \\right.``;
+    creates no IR node. ``bracket`` is the opening bracket (``"ldot"`` for
+    ``\\left.``)."""
 
     inner: Raw
+    span: Span
+    bracket: str = "("
+
+
+@dataclass(frozen=True, slots=True)
+class RTuple:
+    """A comma list: ``(a, b)`` (``bracket`` ``"("``) or the bare top-level
+    list ``x^2,\\ x=1`` (``bracket`` None)."""
+
+    items: tuple[Raw, ...]
+    bracket: str | None
     span: Span
 
 
@@ -64,7 +81,8 @@ class RSum:
 @dataclass(frozen=True, slots=True)
 class RProduct:
     """Factors with the operator between each pair: ``"juxt"`` (written side
-    by side), ``"cdot"`` or ``"times"``."""
+    by side), ``"cdot"``, ``"times"``, ``"slash"`` (``/``) or ``"div"``
+    (``\\div``). The interpreter groups the divisions (docs/04 §2)."""
 
     factors: tuple[Raw, ...]
     ops: tuple[str, ...]
@@ -117,11 +135,63 @@ class RCall:
 
 @dataclass(frozen=True, slots=True)
 class RDeriv:
-    """``\\frac{d^order}{d var^order}`` applied to ``operand``."""
+    """``\\frac{d^order}{d var^order}`` applied to ``operand``.
+
+    ``partial``: written with ``\\partial``. ``in_numerator``: the operand was
+    written in the numerator (``\\frac{dy}{dx}``, ``\\frac{d(x^2)}{dx}``), not
+    after the fraction. A mixed partial ``\\frac{\\partial^2}{\\partial x\\partial y}``
+    is two nested nodes, the rightmost variable innermost.
+    """
 
     var: RLetter | RAtom
     order: int
     operand: Raw
+    span: Span
+    partial: bool = False
+    in_numerator: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class RPrime:
+    """``base'``, ``base''`` …: ``order`` primes after ``base``."""
+
+    base: Raw
+    order: int
+    span: Span
+
+
+@dataclass(frozen=True, slots=True)
+class RAt:
+    """``expr`` evaluated at ``var = point``: ``\\left. expr \\right|_{x=a}`` or
+    ``expr \\Big|_{x=a}``."""
+
+    expr: Raw
+    var: RLetter | RAtom
+    point: Raw
+    span: Span
+
+
+@dataclass(frozen=True, slots=True)
+class RIntegral:
+    """``\\int_lower^upper body\\,d var``; ``differential`` is the span of
+    ``d var``."""
+
+    body: Raw
+    var: RLetter | RAtom
+    lower: Raw | None
+    upper: Raw | None
+    differential: Span
+    span: Span
+
+
+@dataclass(frozen=True, slots=True)
+class RLimit:
+    """``\\lim_{var \\to point^{side}} body``; ``side`` is ``"+"``, ``"-"`` or None."""
+
+    var: RLetter | RAtom
+    point: Raw
+    side: str | None
+    body: Raw
     span: Span
 
 
@@ -148,6 +218,7 @@ type Raw = (
     | RLetter
     | RAtom
     | RGroup
+    | RTuple
     | RNeg
     | RSum
     | RProduct
@@ -156,6 +227,10 @@ type Raw = (
     | RRoot
     | RCall
     | RDeriv
+    | RPrime
+    | RAt
+    | RIntegral
+    | RLimit
     | RAbs
     | RRel
 )
@@ -166,3 +241,41 @@ def strip(raw: Raw) -> Raw:
     while isinstance(raw, RGroup):
         raw = raw.inner
     return raw
+
+
+def children(raw: Raw) -> tuple[Raw, ...]:
+    """The sub-trees of ``raw`` in written order (variables of derivatives,
+    integrals, limits and evaluation bars included)."""
+    if isinstance(raw, (RGroup, RNeg)):
+        return (raw.inner,) if isinstance(raw, RGroup) else (raw.arg,)
+    if isinstance(raw, RTuple):
+        return raw.items
+    if isinstance(raw, RSum):
+        return (raw.first, *(term for _, _, term in raw.rest))
+    if isinstance(raw, RProduct):
+        return raw.factors
+    if isinstance(raw, RPow):
+        return (raw.base, raw.exp)
+    if isinstance(raw, RFrac):
+        return (raw.num, raw.den)
+    if isinstance(raw, RRoot):
+        return (raw.radicand,) if raw.index is None else (raw.index, raw.radicand)
+    if isinstance(raw, RCall):
+        scripts = tuple(s for s in (raw.sub, raw.sup) if s is not None)
+        return (*scripts, raw.arg)
+    if isinstance(raw, RDeriv):
+        return (raw.var, raw.operand)
+    if isinstance(raw, RPrime):
+        return (raw.base,)
+    if isinstance(raw, RAt):
+        return (raw.expr, raw.var, raw.point)
+    if isinstance(raw, RIntegral):
+        bounds = () if raw.lower is None or raw.upper is None else (raw.lower, raw.upper)
+        return (*bounds, raw.body, raw.var)
+    if isinstance(raw, RLimit):
+        return (raw.var, raw.point, raw.body)
+    if isinstance(raw, RAbs):
+        return (raw.inner,)
+    if isinstance(raw, RRel):
+        return (raw.lhs, raw.rhs)
+    return ()

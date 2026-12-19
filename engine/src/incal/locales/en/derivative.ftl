@@ -129,3 +129,44 @@ diff-abs = The derivative of the absolute value is the variable divided by its a
 
 diff-odd-root = We use the derivative of an odd root, which is real for negative values too: { $formula }.
     .title = Derivative of a root
+
+## The value at a point, tangent and normal lines, implicit differentiation
+
+diff-at-point = We find the derivative first, then evaluate it at { $point }.
+    .title = Find the derivative
+
+calc-substitute = We substitute { $point }.
+    .title = Substitute { $point }
+
+evaluate = We work out the value.
+    .title = Evaluate
+
+line-point = On the curve, { $formula }, so the line goes through the point { $point }.
+    .title = Find the point on the curve
+
+line-slope = The slope of the tangent line is the value of the derivative at { $point }.
+    .title = Find the slope of the tangent
+
+line-normal-slope = The normal line is perpendicular to the tangent, so its slope is the negative reciprocal of the tangent slope { $slope }.
+    .title = Find the slope of the normal
+
+line-vertical-normal = The tangent is horizontal, so the normal line is the vertical line { $formula }.
+    .title = The normal line is vertical
+
+line-point-slope = The line through { $point } with slope { $slope } has the point-slope form { $formula }.
+    .title = Write the point-slope form
+
+line-solve-for-y = We solve for { $y } to get the slope-intercept form.
+    .title = Solve for { $y }
+
+implicit-both-sides = We differentiate both sides with respect to { $x }. Since { $y } depends on { $x }, the chain rule gives a factor { $dy } each time we differentiate { $y }.
+    .title = Differentiate both sides
+
+implicit-collect = We move the terms with { $dy } to the left side and all other terms to the right side.
+    .title = Collect the terms with { $dy }
+
+implicit-factor = We take { $dy } out as a common factor.
+    .title = Factor out { $dy }
+
+implicit-divide = We divide both sides by { $c } to solve for { $dy }.
+    .title = Solve for { $dy }

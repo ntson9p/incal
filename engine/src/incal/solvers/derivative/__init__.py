@@ -6,6 +6,7 @@ from incal.solvers.derivative.solver import (
     has_derivative,
     solve_derivative,
     solve_derivative_partial,
+    solve_derivative_with_gaps,
 )
 
 __all__ = [
@@ -14,4 +15,5 @@ __all__ = [
     "registry",
     "solve_derivative",
     "solve_derivative_partial",
+    "solve_derivative_with_gaps",
 ]

@@ -15,6 +15,16 @@ simplify = We tidy up the result.
 
 ## Routing errors
 
-route-unknown-task = This task is not known. Use "auto" or "differentiate".
-route-unsupported = Only derivatives are supported so far. Write the problem as a derivative, for example d/dx(x^2), or choose the task "differentiate".
+route-unknown-task = This task is not known. Use "auto", "differentiate", "tangent_line", "normal_line" or "implicit_differentiate".
+route-unsupported = This kind of problem is not supported yet. Write it as a derivative, for example d/dx(x^2), or choose a task such as "differentiate".
+route-point-form = Write the point after a comma, as x = a or as (a, b), for example x^2, x=1.
+route-line-needs-point = A tangent or normal line needs a point: write the curve, a comma and the point, for example x^2, x=1.
+route-point-not-on-curve = The point is not on the curve, so there is no tangent or normal line there.
+route-implicit-needs-equation = Implicit differentiation needs an equation in x and y, for example x^2+y^2=25.
+route-implicit-variables = Implicit differentiation needs an equation in two variables, x and y.
+
 route-ambiguous-variable = The expression has several variables; we cannot tell which one to differentiate by. Write the derivative explicitly, for example with d/dx.
+
+## Routing assumptions
+
+assume-explicit-function = We read the equation as y given as a function of x and find dy/dx.

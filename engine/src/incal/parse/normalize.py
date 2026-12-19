@@ -6,20 +6,28 @@ of everything it replaces (``\\left(`` → ``(`` with the span of
 ``\\left(``), so error positions still refer to the original string.
 
 * spacing (``\\,`` ``\\;`` ``\\quad`` ``~`` …), ``\\displaystyle``,
-  ``\\limits`` and font commands (``\\mathbf``) are dropped;
+  ``\\limits`` and font commands (``\\mathbf``) are dropped; the token after
+  ``\\,`` ``\\;`` ``\\:`` ``\\ `` or ``\\quad`` is marked ``space`` (it ends an
+  unbracketed function argument);
 * ``\\dfrac``/``\\tfrac`` → ``\\frac``;
 * ``\\left``/``\\right``/``\\bigl``… + delimiter → the plain delimiter;
   bars become ``\\lvert``/``\\rvert`` so the parser knows their side;
+  ``\\left.`` / ``\\right.`` become the markers ``ldot`` / ``rdot`` (an
+  evaluation bar ``\\left. … \\right|_{x=a}`` needs them);
+* ``^{\\prime}``, ``^\\prime``, ``^{\\prime\\prime}`` → ``'`` tokens;
+* ``\\to``, ``\\rightarrow``, ``\\longrightarrow`` → ``\\to``;
 * ``\\htmlClass{…}{X}``, ``\\textcolor{…}{X}`` → ``{X}``; ``\\color{…}`` → nothing;
 * ``\\mathrm{d}``/``\\operatorname{d}``/``\\differentialD`` → ``d``;
   ``\\mathrm{e}``/``\\mathrm{i}`` → the constants (no assumption needed);
   ``\\operatorname{name}`` → a function token for a known name;
-* function commands (``\\sin``, ``\\log``, …) → function tokens.
+* function commands (``\\sin``, ``\\log``, …) → function tokens, other
+  spellings (``\\operatorname{arcsinh}``) → the IR name (``arsinh``).
 """
 
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import replace
 
 from incal.parse import vocab
 from incal.parse.errors import ParseError
@@ -30,16 +38,52 @@ def normalize(tokens: Sequence[Token]) -> list[Token]:
     """The normalized token list (still ending with ``EOF``)."""
     out: list[Token] = []
     i = 0
+    space = False  # an argument-breaking space was dropped before the next token
     while tokens[i].kind is not Kind.EOF:
         t = tokens[i]
+        before = len(out)
         if t.kind is Kind.CMD:
+            if t.text in vocab.ARGUMENT_BREAKS:
+                space = True
             i = _command(tokens, i, out)
+        elif t.is_char("^") and _is_prime(tokens, i + 1):
+            i = _primes(tokens, i, out)
         else:
             if not t.is_char("~"):
                 out.append(t)
             i += 1
+        if space and len(out) > before:
+            out[before] = replace(out[before], space=True)
+            space = False
     out.append(tokens[i])
     return out
+
+
+def _is_prime(tokens: Sequence[Token], i: int) -> bool:
+    """``\\prime`` or ``{\\prime…}`` (primes only) starts at ``i``."""
+    if tokens[i].is_cmd("prime"):
+        return True
+    if not tokens[i].is_char("{"):
+        return False
+    j = i + 1
+    while tokens[j].is_cmd("prime"):
+        j += 1
+    return j > i + 1 and tokens[j].is_char("}")
+
+
+def _primes(tokens: Sequence[Token], i: int, out: list[Token]) -> int:
+    """``^\\prime`` / ``^{\\prime\\prime}`` at ``i`` → ``'`` tokens spanning the
+    whole superscript; returns the index after it."""
+    start = tokens[i].start
+    if tokens[i + 1].is_cmd("prime"):
+        out.append(Token(Kind.CHAR, "'", start, tokens[i + 1].end))
+        return i + 2
+    j = i + 2
+    while tokens[j].is_cmd("prime"):
+        j += 1
+    end = tokens[j].end  # the closing brace
+    out.extend(Token(Kind.CHAR, "'", start, end) for _ in range(j - i - 2))
+    return j + 1
 
 
 def _command(tokens: Sequence[Token], i: int, out: list[Token]) -> int:
@@ -60,7 +104,9 @@ def _command(tokens: Sequence[Token], i: int, out: list[Token]) -> int:
     if name == "differentialD":
         out.append(Token(Kind.LETTER, "d", t.start, t.end))
     elif name in vocab.FUNCTIONS:
-        out.append(Token(Kind.FN, name, t.start, t.end))
+        out.append(Token(Kind.FN, vocab.FUNCTION_ALIASES.get(name, name), t.start, t.end))
+    elif name in vocab.ARROWS:
+        out.append(Token(Kind.CMD, "to", t.start, t.end))
     elif name in vocab.BRACKET_COMMANDS:
         out.append(Token(Kind.CHAR, vocab.BRACKET_COMMANDS[name], t.start, t.end))
     else:
@@ -80,8 +126,10 @@ def _delimiter(tokens: Sequence[Token], i: int, out: list[Token]) -> int:
         else:
             bar = "lvert" if side == "open" else "rvert"
             out.append(Token(Kind.CMD, bar, cmd.start, d.end))
-    elif d.is_char("."):
-        pass  # the empty delimiter
+    elif d.is_char("."):  # the empty delimiter; \left. … \right| is an evaluation bar
+        if side != "plain" and cmd.text in ("left", "right"):
+            marker = "ldot" if side == "open" else "rdot"
+            out.append(Token(Kind.CMD, marker, cmd.start, d.end))
     elif d.is_cmd("lbrack", "rbrack"):
         out.append(Token(Kind.CHAR, vocab.BRACKET_COMMANDS[d.text], cmd.start, d.end))
     elif d.is_cmd("{", "}", "|", "langle", "rangle", "lfloor", "rfloor", "lceil", "rceil"):
@@ -158,7 +206,7 @@ def _name_token(cmd: Token, name: str, end: int) -> Token:
     if len(name) == 1:
         return Token(Kind.LETTER, name, cmd.start, end)
     if name in vocab.FUNCTIONS:
-        return Token(Kind.FN, name, cmd.start, end)
+        return Token(Kind.FN, vocab.FUNCTION_ALIASES.get(name, name), cmd.start, end)
     if cmd.text == "operatorname":
         raise ParseError(f"Unknown function `{name}`.", (cmd.start, end), "parse-unknown-function")
     raise ParseError(

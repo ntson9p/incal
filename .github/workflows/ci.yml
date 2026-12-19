@@ -13,7 +13,7 @@ permissions:
 jobs:
   engine:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: engine
@@ -47,18 +47,27 @@ jobs:
           --golden tests/golden/derivatives_phase0 --check-golden
           --html corpus-report.html
 
+      - name: Derivative corpus v1 (500 problems, all full steps, 0 failures, p95 < 2 s)
+        run: >
+          incal corpus run tests/corpora/derivatives_v1.toml
+          --p95-ms 2000 --html corpus-v1-report.html
+
       - name: Determinism (two hash seeds, byte-identical output)
         run: |
-          PYTHONHASHSEED=0 incal corpus run tests/corpora/derivatives_phase0.toml --json run-a.json
-          PYTHONHASHSEED=12345 incal corpus run tests/corpora/derivatives_phase0.toml --json run-b.json
-          cmp run-a.json run-b.json
+          for c in derivatives_phase0 derivatives_v1; do
+            PYTHONHASHSEED=0 incal corpus run tests/corpora/$c.toml --json $c-a.json
+            PYTHONHASHSEED=12345 incal corpus run tests/corpora/$c.toml --json $c-b.json
+            cmp $c-a.json $c-b.json
+          done
 
       - name: Upload the review report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: corpus-report
-          path: engine/corpus-report.html
+          path: |
+            engine/corpus-report.html
+            engine/corpus-v1-report.html
           if-no-files-found: ignore
 
   # HTTP service (service/, ADR-0014): lint, types and tests against the

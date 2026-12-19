@@ -25,8 +25,10 @@ from incal import engine_version
 from incal.algebra.simplify import simplified, tidy
 from incal.core.rules import Context
 from incal.core.steps import Derivation, Level, Msg, Step, StepKind, Verification, VStatus
-from incal.ir.nodes import Derivative, Expr
+from incal.ir.build import sub
+from incal.ir.nodes import At, Derivative, Eq, Expr, Frac, Neg, Sym
 from incal.ir.normal import canonical_key
+from incal.ir.subst import substitute
 from incal.present.document import (
     collect_conditions,
     math_doc,
@@ -48,8 +50,9 @@ from incal.present.schema import (
 from incal.present.text import to_text
 from incal.router import Problem, RouteError, route
 from incal.solvers.derivative import has_derivative, solve_derivative_partial
+from incal.solvers.derivative.variants import solve_implicit, solve_line, solve_point
 from incal.verify import equivalent, verify_derivation, verify_step, worst_status
-from incal.verify.check import SymbolicCheck
+from incal.verify.check import SymbolicCheck, algebraic_view
 
 ORACLE_NAME = "SymPy"
 
@@ -104,7 +107,12 @@ def solve(
         doc["assumptions"] = assumptions
         return doc
     doc = _solve_problem(latex, problem, bundle, clock, use_oracle)
-    doc["assumptions"] = assumptions
+    doc["assumptions"] = assumptions + [
+        AssumptionDoc(
+            id=key, message_key=key, message=_localized(bundle, key, key), chosen=problem.task
+        )
+        for key in problem.notes
+    ]
     if timings:
         doc["timings_ms"] = clock.phases
     return doc
@@ -113,31 +121,29 @@ def solve(
 def _solve_problem(
     source: str, problem: Problem, bundle: Bundle, clock: _Clock, use_oracle: bool
 ) -> SolutionDoc:
-    goal = problem.goal
     ctx = Context(
         variable=problem.variable,
         locale=bundle.locale,
         notation=problem.notation,
         fallback=_oracle_gap if use_oracle else None,
     )
-    derivation = solve_derivative_partial(goal, ctx)
+    derivation = _steps(problem, ctx)
     clock.lap("steps")
 
-    oracle_answer = _oracle_answer(goal) if use_oracle else None
+    oracle_answer = _oracle_answer(problem) if use_oracle else None
     symbolic = _symbolic_check() if use_oracle else None
     clock.lap("oracle")
 
     derivation = verify_derivation(derivation, symbolic)
-    outcome = _decide(goal, derivation, oracle_answer, symbolic)
+    outcome = _decide(_goal_value(problem), derivation, oracle_answer, symbolic)
     clock.lap("verify")
 
     steps: list[StepDoc] = steps_doc(outcome.steps, bundle) if outcome.steps else []
     answer: AnswerDoc | None = None
     if outcome.answer is not None:
-        alt = [] if outcome.alt is None else [math_doc(outcome.alt)]
-        answer = AnswerDoc(
-            latex=to_latex(outcome.answer), text=to_text(outcome.answer), alt_forms=alt
-        )
+        shown = _labelled(problem, outcome.answer)
+        alt = [] if outcome.alt is None else [math_doc(_labelled(problem, outcome.alt))]
+        answer = AnswerDoc(latex=to_latex(shown), text=to_text(shown), alt_forms=alt)
     clock.lap("present")
     return SolutionDoc(
         schema=SCHEMA_ID,
@@ -161,8 +167,45 @@ class _Outcome:
     verification: VerificationDoc
 
 
+def _steps(problem: Problem, ctx: Context) -> Derivation:
+    """The rules' derivation for the problem (possibly incomplete)."""
+    goal = problem.goal
+    if problem.kind == "point":
+        return solve_point(goal, ctx)
+    if problem.kind == "line" and problem.line is not None:
+        return solve_line(problem.line, ctx) or Derivation.identity(goal)
+    if problem.kind == "implicit" and problem.implicit is not None:
+        return solve_implicit(problem.implicit, ctx) or Derivation.identity(goal)
+    return solve_derivative_partial(goal, ctx)
+
+
+def _goal_value(problem: Problem) -> Expr | None:
+    """An expression the answer must equal, in terms the verifier can
+    evaluate on its own (derivatives by numerical differentiation)."""
+    if problem.kind == "line" and problem.line is not None:
+        return problem.line.definition()
+    if problem.kind == "implicit" and problem.implicit is not None:
+        # dy/dx = -F_x / F_y for F(x, y) = lhs - rhs, y an independent symbol
+        imp = problem.implicit
+        f = algebraic_view(sub(imp.equation.lhs, imp.equation.rhs))
+        y = algebraic_view(imp.y)
+        assert isinstance(y, Sym)
+        return Eq(imp.dydx(), Neg(Frac(Derivative(f, imp.x), Derivative(f, y))))
+    return problem.goal
+
+
+def _labelled(problem: Problem, answer: Expr) -> Expr:
+    """``\\frac{dy}{dx} = …`` when the input was ``y = f(x)``."""
+    return answer if problem.answer_lhs is None else Eq(problem.answer_lhs, answer)
+
+
+def _finished(e: Expr) -> bool:
+    """No derivative or evaluation left to work out."""
+    return not has_derivative(e) and not any(isinstance(n, At) for _, n in e.walk())
+
+
 def _decide(
-    goal: Expr,
+    goal: Expr | None,
     d: Derivation,
     oracle_answer: Expr | None,
     symbolic: SymbolicCheck | None,
@@ -175,8 +218,8 @@ def _decide(
     status: SolutionStatus = "partial_steps" if gaps else "full_steps"
     gap_note = f"; gap closed by {ORACLE_NAME}" if gaps else ""
 
-    if steps_ok and not has_derivative(d.result):
-        if oracle_answer is None:
+    if steps_ok and _finished(d.result):
+        if oracle_answer is None and goal is not None:
             whole = equivalent(goal, d.result, symbolic)
             if whole.status != VStatus.FAILED:
                 return _Outcome(
@@ -186,7 +229,7 @@ def _decide(
                     None,
                     _vdoc(_weakest(step_status, whole.status), f"steps; {whole.method}{gap_note}"),
                 )
-        else:
+        elif oracle_answer is not None:
             agree = equivalent(d.result, oracle_answer, symbolic)
             if agree.status != VStatus.FAILED:
                 shown = tidy(oracle_answer)
@@ -205,7 +248,7 @@ def _decide(
 
     if oracle_answer is not None:
         oracle_answer = simplified(oracle_answer)  # shown on its own: tidy it fully
-    if steps_ok and oracle_answer is not None and has_derivative(d.result):
+    if steps_ok and oracle_answer is not None and not _finished(d.result):
         gap = verify_step(_gap_step(d.result, oracle_answer), symbolic)
         if gap.verification is not None and gap.verification.status != VStatus.FAILED:
             steps = (*d.steps, gap)
@@ -217,7 +260,7 @@ def _decide(
                 _vdoc(worst_status(steps), "steps; gap closed by " + ORACLE_NAME),
             )
 
-    if oracle_answer is not None:
+    if oracle_answer is not None and goal is not None:
         check = equivalent(goal, oracle_answer, symbolic)
         if check.status != VStatus.FAILED:
             return _Outcome(
@@ -273,15 +316,29 @@ def _vdoc(status: VStatus, method: str) -> VerificationDoc:
     return verification_doc(Verification(status, method))
 
 
-def _oracle_answer(goal: Expr) -> Expr | None:
+def _oracle_answer(problem: Problem) -> Expr | None:
     from incal import oracle  # noqa: PLC0415 - SymPy loads lazily
 
-    if not isinstance(goal, Derivative):  # pragma: no cover - Phase 0 has one task
-        return None
+    goal = problem.goal
     try:
-        return oracle.differentiate(goal.expr, goal.var, goal.order)
-    except oracle.OracleError:
+        if problem.kind == "line" and problem.line is not None:
+            ln = problem.line
+            return oracle.line(ln.f, ln.x, ln.a, ln.y, normal=ln.normal)
+        if problem.kind == "implicit" and problem.implicit is not None:
+            imp = problem.implicit
+            y = Sym(imp.y.fn)
+            frozen = substitute(imp.equation, {imp.y: y})
+            assert isinstance(frozen, Eq)
+            r = oracle.implicit_derivative(frozen, y, imp.x)
+            return Eq(imp.dydx(), substitute(r, {y: imp.y}))
+        if problem.kind == "point":
+            value = oracle.evaluate_task(goal)
+            return value if _finished(value) else None
+        if isinstance(goal, Derivative):
+            return oracle.differentiate(goal.expr, goal.var, goal.order)
+    except (oracle.OracleError, TypeError, ValueError, NotImplementedError):
         return None
+    return None
 
 
 def _symbolic_check() -> Callable[[Expr, Expr], bool | None]:
@@ -298,10 +355,11 @@ def problem_hash(task: str, goal: Expr | None, source: str) -> str:
 
 
 def _problem_doc(source: str, problem: Problem) -> ProblemDoc:
+    shown = problem.shown if problem.shown is not None else problem.goal
     return ProblemDoc(
         input=source,
-        latex=to_latex(problem.goal),
-        text=to_text(problem.goal),
+        latex=to_latex(shown),
+        text=to_text(shown),
         task=problem.task,
         hash=problem_hash(problem.task, problem.goal, source),
     )
