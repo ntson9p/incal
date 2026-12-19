@@ -14,6 +14,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from incal.ir.nodes import (
+    SPECIAL_FUNCTIONS,
     Add,
     Apply,
     At,
@@ -306,6 +307,10 @@ class _Printer:
             return f"e^{{{args[0]}}}"
         if e.fn == "log":
             return f"\\log_{{{args[0]}}}{paren(args[1])}"
+        if e.fn == "polylog":
+            return f"\\operatorname{{Li}}_{{{args[0]}}}{paren(args[1])}"
+        if e.fn in SPECIAL_FUNCTIONS:
+            return f"{_SPECIAL_NAMES.get(e.fn, _fn_name(e.fn))}{paren(args[0])}"
         if not e.is_known:
             return f"{_symbol(e.fn)}{paren(', '.join(args))}"
         fn = _fn_name(e.fn)
@@ -343,6 +348,14 @@ def is_dependent(e: Expr) -> bool:
     """``y`` standing for ``y(x)``: a user function with the ``dependent``
     hint (implicit differentiation, ODEs). Printed as its name."""
     return isinstance(e, Apply) and not e.is_known and "dependent" in e.hints()
+
+
+_SPECIAL_NAMES = {
+    "Gamma": "\\Gamma",
+    "FresnelS": "\\operatorname{S}",
+    "FresnelC": "\\operatorname{C}",
+}
+"""Special functions whose printed name differs from the IR name."""
 
 
 def _fn_name(fn: str) -> str:

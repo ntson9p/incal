@@ -152,6 +152,26 @@ hint.
 - `\left. … \right|_{x=a}`, `\Big|_{x=a}`, `\bigg|_{x=a}`, `|_{x=a}` after a
   derivative: evaluation at a point (`At`).
 
+### 4.2 Integral problems: input conventions (Phase 2)
+
+| Problem | LaTeX (examples) | `task` | IR |
+|---|---|---|---|
+| indefinite integral | `\int x^2\,dx`, `\int x e^{x}\,dx`, `\int \frac{dx}{x}`, `\int \frac{x\,dx}{x^2+1}`, `\int \sin^2 x\cos x\,\mathrm{d}x` | `auto` / `integrate` | `Integral(f, x)` |
+| integral of an expression | `x e^{x}` | `integrate` | router wraps in `Integral` (main variable) |
+| definite integral | `\int_0^1 x^2\,dx`, `\int_{1}^{e}\frac{\ln x}{x}\,dx`, `\int_{-\pi/2}^{\pi/2}\cos x\,dx` | `auto` / `integrate` | `Integral(f, x, a, b)` |
+| improper integral | `\int_{0}^{\infty} e^{-x}\,dx`, `\int_{-\infty}^{\infty}\frac{dx}{1+x^2}`, `\int_0^1 \frac{dx}{\sqrt{x}}` | `auto` / `integrate` | bounds may be `\infty`, `-\infty`; singular endpoints are detected by the solver |
+| integral with parameters | `\int \frac{dx}{x^2+a^2}`, `\int e^{kx}\,dx` | `auto` | other letters are constants (real); conditions such as `a ≠ 0` are stated by the steps |
+
+- The differential is required (`\,dx`, `dx`, `\mathrm{d}x`, `d x`); the
+  **last** differential that matches an open integral closes it (§2).
+- The answer of an indefinite integral ends with `+ C`, written once
+  (docs/05 §7). `C` is the constant's name unless the problem uses `C`;
+  then `K`.
+- The integration variable is the differential's variable; every other
+  letter is a real constant.
+- Multiple integrals (`\int\int … \,dy\,dx`) parse but are solved from
+  Phase 6.
+
 ## 5. Errors
 
 Errors are part of the user experience: point at the position, say what was

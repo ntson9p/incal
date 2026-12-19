@@ -8,7 +8,11 @@
   rules and of SymPy.
 
 Both return ``None`` where the expression is undefined or not supported
-(division by zero, ``Integral`` before Phase 2, …).
+(division by zero, an indefinite ``Integral``, …). A **definite** integral
+is evaluated by mpmath's tanh-sinh quadrature and accepted only when the
+error estimate is far below the comparison tolerance; otherwise (a pole
+inside the interval, slow convergence, an oscillating tail) it has no
+value and the check cannot use that point.
 
 Unknown functions (a dependent ``y(x)``, a user's ``f``) have no value unless
 :func:`mp_value` is given concrete ``functions`` for them: the verifier
@@ -35,6 +39,7 @@ from incal.ir.nodes import (
     Expr,
     Frac,
     Int,
+    Integral,
     Mul,
     Neg,
     Pow,
@@ -123,10 +128,22 @@ _FUNCTIONS: dict[str, Callable[[Mpc], Mpc]] = {
     "exp": mpmath.exp,
     "ln": mpmath.log,
     "abs": mpmath.fabs,
+    "erf": mpmath.erf,
+    "erfc": mpmath.erfc,
+    "erfi": mpmath.erfi,
+    "Si": mpmath.si,
+    "Ci": mpmath.ci,
+    "Shi": mpmath.shi,
+    "Chi": mpmath.chi,
+    "Ei": mpmath.ei,
+    "li": mpmath.li,
+    "Gamma": mpmath.gamma,
+    "FresnelS": mpmath.fresnels,
+    "FresnelC": mpmath.fresnelc,
 }
 
 
-KNOWN_FUNCTIONS = frozenset({*_FUNCTIONS, "log"})
+KNOWN_FUNCTIONS = frozenset({*_FUNCTIONS, "log", "polylog"})
 """Functions with a value; any other name is an unknown function."""
 
 
@@ -198,7 +215,50 @@ def _mp(e: Expr, env: Mapping[Sym, Mpc], fns: Functions = _NO_FUNCTIONS) -> Mpc 
     if isinstance(e, At):
         point = _mp(e.point, env, fns)
         return None if point is None else _mp(e.expr, {**env, e.var: point}, fns)
+    if isinstance(e, Integral) and e.lower is not None and e.upper is not None:
+        return _definite(e, env, fns)
     return None
+
+
+QUAD_GUARD_DIGITS = 20
+"""Quadrature runs with this many extra digits and is accepted when its
+error estimate is below ``10^-(dps - QUAD_GUARD_DIGITS)`` relative to the
+value (``dps`` the caller's precision): endpoint singularities such as
+``1/\\sqrt{x}`` cost tanh-sinh about half of its digits."""
+
+
+def _definite(e: Integral, env: Mapping[Sym, Mpc], fns: Functions) -> Mpc | None:
+    assert e.lower is not None and e.upper is not None
+    a, b = _bound(e.lower, env, fns), _bound(e.upper, env, fns)
+    if a is None or b is None:
+        return None
+
+    def f(t: Mpc) -> Mpc:
+        v = _mp(e.expr, {**env, e.var: t}, fns)
+        if v is None:
+            raise ValueError("the integrand is undefined inside the interval")
+        return v
+
+    dps = mpmath.mp.dps
+    try:
+        with mpmath.workdps(dps + QUAD_GUARD_DIGITS):
+            value, error = mpmath.quad(f, [a, b], error=True)
+    except (ValueError, ZeroDivisionError, OverflowError, TypeError):
+        return None
+    tolerance = mpmath.mpf(10) ** (QUAD_GUARD_DIGITS - dps)
+    if not mpmath.isfinite(value) or error > tolerance * max(mpmath.mpf(1), abs(value)):
+        return None
+    return +value  # rounded to the caller's precision
+
+
+def _bound(e: Expr, env: Mapping[Sym, Mpc], fns: Functions) -> Mpc | None:
+    """A bound of a definite integral: a number or ±∞."""
+    if isinstance(e, Const) and e.kind in (ConstKind.INF, ConstKind.NEG_INF):
+        return mpmath.inf if e.kind is ConstKind.INF else -mpmath.inf
+    v = _mp(e, env, fns)
+    if v is None or mpmath.im(v) != 0:
+        return None
+    return mpmath.re(v)
 
 
 def _apply(e: Apply, env: Mapping[Sym, Mpc], fns: Functions) -> Mpc | None:
@@ -210,12 +270,17 @@ def _apply(e: Apply, env: Mapping[Sym, Mpc], fns: Functions) -> Mpc | None:
         if base in (0, 1) or x == 0:
             return None
         return mpmath.log(x) / mpmath.log(base)
+    if e.fn == "polylog":
+        order, z = args
+        value = mpmath.polylog(order, z)
+        return value if mpmath.isfinite(value) else None
     fn = _FUNCTIONS.get(e.fn) or fns.get(e.fn)
     if fn is None or len(args) != 1:
         return None  # an unknown function without a test function: no value
-    if e.fn == "ln" and args[0] == 0:
-        return None
-    return fn(args[0])
+    if e.fn in ("ln", "Ci", "Chi", "li", "Ei") and args[0] == 0:
+        return None  # logarithmic singularities at 0 (li at 1 is caught by mpmath)
+    value = fn(args[0])
+    return value if mpmath.isfinite(value) else None
 
 
 def _derivative(e: Derivative, env: Mapping[Sym, Mpc], fns: Functions) -> Mpc | None:

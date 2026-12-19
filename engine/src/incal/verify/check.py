@@ -1,4 +1,4 @@
-"""Checking that two expressions are equal, and verifying derivations
+r"""Checking that two expressions are equal, and verifying derivations
 (docs/07 §1).
 
 Layers, cheapest first:
@@ -18,6 +18,18 @@ skipped and re-drawn.
 that solves for an unknown ``u`` (``… = … → u = R``), when the first
 equation is linear in ``u`` with a coefficient that is not zero and ``u = R``
 satisfies it.
+
+**Indefinite integrals** (docs/07 §1.1, docs/13 §3.5): ``\int f\,dx``
+stands for any antiderivative of ``f``, so two expressions with indefinite
+integrals in them are equal *up to a constant* when their derivatives are
+equal. :func:`equivalent_up_to_constant` compares the derivatives
+(``\frac{d}{dx}\int f\,dx = f``; everything else differentiated
+numerically), only at points where the integrand side is real, and requires
+an integral-free side (an antiderivative) to be real there too: ``\ln x``
+is not accepted for ``\int \frac{dx}{x}``. A step whose ``bindings`` name
+a new variable (``u = x^2`` in a substitution) is checked with ``u``
+replaced by its value; an indefinite integral in ``u`` becomes the
+antiderivative evaluated at ``u = x^2`` (differentiated by the chain rule).
 
 **Unknown functions** (a dependent ``y(x)``): where only ``y`` and its
 derivatives ``\frac{dy}{dx}`` occur, they are independent symbols (at one
@@ -39,7 +51,21 @@ import mpmath
 
 from incal.core.steps import Derivation, Step, Verification, VStatus
 from incal.ir.build import add, mul, neg, sub
-from incal.ir.nodes import Apply, At, Derivative, Domain, Eq, Expr, Int, Sym
+from incal.ir.nodes import (
+    Add,
+    Apply,
+    At,
+    Derivative,
+    Domain,
+    Eq,
+    Expr,
+    Frac,
+    Int,
+    Integral,
+    Mul,
+    Neg,
+    Sym,
+)
 from incal.ir.normal import canonical_key
 from incal.ir.subst import substitute
 from incal.verify.evaluate import KNOWN_FUNCTIONS, Functions, Mpc, exact_value, mp_value
@@ -329,10 +355,177 @@ def _is_real(v: Mpc) -> bool:
     return bool(abs(mpmath.im(v)) <= IMAG_TOL * max(mpmath.mpf(1), abs(v)))
 
 
+# -- indefinite integrals ------------------------------------------------------------
+def has_indefinite_integral(e: Expr) -> bool:
+    """True if an indefinite ``Integral`` occurs anywhere in ``e``."""
+    return any(isinstance(n, Integral) and n.lower is None for _, n in e.walk())
+
+
+def derivative_view(e: Expr, x: Sym) -> Expr | None:
+    r"""``\frac{d}{dx} e`` with every indefinite integral differentiated by
+    the fundamental theorem (``\frac{d}{dx}\int f\,dx = f``) and the rest
+    left as ``Derivative`` nodes, which the evaluator differentiates
+    numerically. ``None`` where an indefinite integral sits somewhere this
+    cannot see through (inside a function, times another factor that
+    depends on ``x``)."""
+    if not has_indefinite_integral(e):
+        return Int(0) if e.free_of(x) else Derivative(e, x)
+    if isinstance(e, Integral):
+        return e.expr if e.lower is None and e.var == x else None
+    if isinstance(e, Add):
+        parts = [derivative_view(t, x) for t in e.terms]
+        return None if any(p is None for p in parts) else add(*(p for p in parts if p is not None))
+    if isinstance(e, Neg):
+        inner = derivative_view(e.arg, x)
+        return None if inner is None else neg(inner)
+    if isinstance(e, Mul):
+        moving = [i for i, f in enumerate(e.factors) if _depends(f, x)]
+        if len(moving) != 1:
+            return None
+        i = moving[0]
+        inner = derivative_view(e.factors[i], x)
+        if inner is None:
+            return None
+        return mul(*e.factors[:i], inner, *e.factors[i + 1 :])
+    if isinstance(e, Frac) and not _depends(e.den, x):
+        inner = derivative_view(e.num, x)
+        return None if inner is None else Frac(inner, e.den)
+    if isinstance(e, At) and not has_indefinite_integral(e.point):
+        # \frac{d}{dx} G(g(x)) = G'(g(x)) g'(x), with G' by this view in G's variable
+        outer = derivative_view(e.expr, e.var)
+        if outer is None:
+            return None
+        if e.point.free_of(x):
+            return Int(0)
+        return mul(At(outer, e.var, e.point), Derivative(e.point, x))
+    return None
+
+
+def _depends(e: Expr, x: Sym) -> bool:
+    return not e.free_of(x) or has_indefinite_integral(e)
+
+
+def equivalent_up_to_constant(
+    a: Expr, b: Expr, x: Sym, symbolic: SymbolicCheck | None = None
+) -> Verification:
+    """Check that ``a`` and ``b`` differ by a constant (in ``x``): their
+    derivatives agree wherever the derivative of ``a`` is real, and a side
+    without indefinite integrals is real there too (see the module
+    docstring)."""
+    if a == b:
+        return Verification(VStatus.PASSED, "identical")
+    da, db = derivative_view(a, x), derivative_view(b, x)
+    if da is None or db is None:
+        return Verification(VStatus.UNKNOWN, "cannot differentiate an indefinite integral here")
+    sides = tuple(e for e in (a, b) if not has_indefinite_integral(e))
+    syms = tuple(
+        sorted(
+            {*_symbols(da, db), *(s for e in sides for s in e.free_symbols())},
+            key=lambda s: (s.name, s.domain.value),
+        )
+    )
+    rng = random.Random(seed_for(a, b))
+    with mpmath.workdps(DPS):
+        agreed, failure = _derivative_check(da, db, sides, syms, rng)
+    if failure is not None:
+        return Verification(VStatus.FAILED, failure)
+    if agreed < 3:
+        return Verification(VStatus.UNKNOWN, f"only {agreed} valid sample points")
+    method = f"derivatives agree: {DPS}-digit evaluation at {agreed} points"
+    if symbolic is not None and symbolic(da, db):
+        return Verification(VStatus.PASSED, f"{method}; symbolic check")
+    return Verification(VStatus.NUMERIC, method)
+
+
+def antiderivative(
+    integrand: Expr, candidate: Expr, x: Sym, symbolic: SymbolicCheck | None = None
+) -> Verification:
+    """Check that ``candidate`` is an antiderivative of ``integrand`` in
+    ``x`` (real wherever the integrand is real; docs/13 §3.5)."""
+    return equivalent_up_to_constant(Integral(integrand, x), candidate, x, symbolic)
+
+
+def _derivative_check(
+    da: Expr,
+    db: Expr,
+    sides: tuple[Expr, ...],
+    syms: tuple[Sym, ...],
+    rng: random.Random,
+) -> tuple[int, str | None]:
+    agreed = 0
+    real_problem = any(s.domain is not Domain.COMPLEX for s in syms)
+    for _ in range(MAX_DRAWS):
+        env_q = {s: _draw(rng, s) for s in syms}
+        env = {s: mpmath.mpf(v.numerator) / v.denominator for s, v in env_q.items()}
+        va = mp_value(da, env)
+        if va is None or (real_problem and not _is_real(va)):
+            continue  # only where the integrand is real (docs/13 §3.5)
+        vb = mp_value(db, env)
+        if vb is None:
+            continue
+        pt = ", ".join(f"{s.name}={env_q[s]}" for s in syms)
+        if real_problem and not _is_real(vb):
+            return agreed, f"the derivative is not real at {pt}, where the integrand is"
+        for side in sides:
+            v = mp_value(side, env)
+            if real_problem and v is not None and not _is_real(v):
+                return agreed, f"the antiderivative is not real at {pt}, where the integrand is"
+        if not _close(va, vb) and not _close_at_higher_precision(da, db, env_q, {}):
+            return agreed, (
+                f"derivatives differ at {pt}: {mpmath.nstr(va, 15)} ≠ {mpmath.nstr(vb, 15)}"
+            )
+        agreed += 1
+        if agreed == SAMPLES:
+            break
+    return agreed, None
+
+
+# -- steps -----------------------------------------------------------------------------
+def step_equivalence(step: Step, symbolic: SymbolicCheck | None = None) -> Verification:
+    """The check a step states: ``before ≡ after`` (up to a constant where
+    indefinite integrals occur), with the step's new variables replaced by
+    their values."""
+    before = _with_bindings(step.before, step.bindings)
+    after = _with_bindings(step.after, step.bindings)
+    x = _integration_variable(step.before, step.after, step.bindings)
+    if x is not None:
+        return equivalent_up_to_constant(before, after, x, symbolic)
+    return equivalent(before, after, symbolic)
+
+
+def _with_bindings(e: Expr, bindings: tuple[tuple[str, Expr], ...]) -> Expr:
+    """``e`` with each bound name ``u`` that occurs in it evaluated at its
+    value: ``At(e, u, value)``."""
+    for name, value in bindings:
+        for s in e.free_symbols():
+            if s.name == name:
+                e = At(e, s, value)
+    return e
+
+
+def _integration_variable(
+    before: Expr, after: Expr, bindings: tuple[tuple[str, Expr], ...]
+) -> Sym | None:
+    """The variable of the indefinite integrals of a step (not one of its
+    new variables), or ``None`` when there are none."""
+    names = {name for name, _ in bindings}
+    found = False
+    for side in (before, after):
+        for _, n in side.walk():
+            if isinstance(n, Integral) and n.lower is None:
+                found = True
+                if n.var.name not in names:
+                    return n.var
+    if not found:
+        return None
+    values = [s for _, v in bindings for s in v.free_symbols()]
+    return values[0] if values else None
+
+
 def verify_step(step: Step, symbolic: SymbolicCheck | None = None) -> Step:
     """Attach verification to a step and, recursively, to its children."""
     children = tuple(verify_step(c, symbolic) for c in step.children)
-    v = equivalent(step.before, step.after, symbolic)
+    v = step_equivalence(step, symbolic)
     return replace(step, children=children, verification=v)
 
 

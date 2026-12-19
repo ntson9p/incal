@@ -31,6 +31,7 @@ from incal.ir.nodes import (
     Expr,
     Frac,
     Int,
+    Integral,
     Mul,
     Neg,
     Pow,
@@ -38,6 +39,8 @@ from incal.ir.nodes import (
     Root,
     Sym,
 )
+from incal.oracle.errors import OracleError
+from incal.oracle.limits import time_limit
 
 SympyExpr = Any  # SymPy is untyped
 
@@ -66,12 +69,23 @@ _FUNCS: dict[str, Any] = {
     "exp": sympy.exp,
     "ln": sympy.log,
     "abs": sympy.Abs,
+    "erf": sympy.erf,
+    "erfc": sympy.erfc,
+    "erfi": sympy.erfi,
+    "Si": sympy.Si,
+    "Ci": sympy.Ci,
+    "Shi": sympy.Shi,
+    "Chi": sympy.Chi,
+    "Ei": sympy.Ei,
+    "li": sympy.li,
+    "Gamma": sympy.gamma,
+    "FresnelS": sympy.fresnels,
+    "FresnelC": sympy.fresnelc,
 }
 _BACK: dict[Any, str] = {v: k for k, v in _FUNCS.items()}
 
-
-class OracleError(ValueError):
-    """The expression cannot be handed to SymPy."""
+INTEGRATE_SECONDS = 8.0
+"""Time limit of one SymPy integration (docs/13 §5: integrals 8 s sync)."""
 
 
 def version() -> str:
@@ -127,6 +141,8 @@ def to_sympy(e: Expr) -> SympyExpr:
         args = [to_sympy(a) for a in e.args]
         if e.fn == "log":
             return sympy.log(args[1], args[0])
+        if e.fn == "polylog":
+            return sympy.polylog(args[0], args[1])
         fn = _FUNCS.get(e.fn)
         if fn is None:
             return sympy.Function(e.fn)(*args)
@@ -135,6 +151,11 @@ def to_sympy(e: Expr) -> SympyExpr:
         return sympy.Derivative(to_sympy(e.expr), (_symbol(e.var), e.order))
     if isinstance(e, At):
         return sympy.Subs(to_sympy(e.expr), _symbol(e.var), to_sympy(e.point))
+    if isinstance(e, Integral):
+        f, x = to_sympy(e.expr), _symbol(e.var)
+        if e.lower is None or e.upper is None:
+            return sympy.Integral(f, x)
+        return sympy.Integral(f, (x, to_sympy(e.lower), to_sympy(e.upper)))
     if isinstance(e, Eq):
         return sympy.Eq(to_sympy(e.lhs), to_sympy(e.rhs), evaluate=False)
     raise OracleError(f"{type(e).__name__} is not supported by the SymPy adapter yet")
@@ -195,6 +216,14 @@ def from_sympy(s: SympyExpr) -> Expr:
     if isinstance(s, sympy.Derivative):
         ((var, order),) = s.variable_count
         return Derivative(from_sympy(s.expr), Sym(var.name, _domain(var)), int(order))
+    if isinstance(s, sympy.polylog):
+        return Apply("polylog", (from_sympy(s.args[0]), from_sympy(s.args[1])))
+    if isinstance(s, sympy.Integral) and len(s.limits) == 1:
+        (limit,) = s.limits
+        var = Sym(limit[0].name, _domain(limit[0]))
+        if len(limit) == 3:
+            return Integral(from_sympy(s.function), var, from_sympy(limit[1]), from_sympy(limit[2]))
+        return Integral(from_sympy(s.function), var)
     raise OracleError(f"cannot convert {type(s).__name__} from SymPy")
 
 
@@ -244,6 +273,36 @@ def differentiate(expr: Expr, var: Sym, order: int = 1) -> Expr:
     return from_sympy(sympy.diff(to_sympy(expr), _symbol(var), order))
 
 
+def integrate(expr: Expr, var: Sym, seconds: float = INTEGRATE_SECONDS) -> Expr:
+    """An antiderivative of ``expr`` in ``var`` (no constant), as readable IR.
+
+    Raises :class:`OracleError` when SymPy leaves the integral unevaluated,
+    answers piecewise (cases on parameters) or runs out of time."""
+    f = to_sympy(expr)
+    with time_limit(seconds):
+        result = sympy.integrate(f, _symbol(var))
+    if result.has(sympy.Integral):
+        raise OracleError("SymPy cannot integrate this")
+    if result.has(sympy.Piecewise):
+        raise OracleError("SymPy answers with cases")
+    return from_sympy(result)
+
+
+def integrate_definite(
+    expr: Expr, var: Sym, lower: Expr, upper: Expr, seconds: float = INTEGRATE_SECONDS
+) -> Expr:
+    """The value of ``\\int_lower^upper expr\\,d(var)`` (``∞`` or ``-∞`` when it
+    diverges to it)."""
+    f, x = to_sympy(expr), _symbol(var)
+    with time_limit(seconds):
+        result = sympy.integrate(f, (x, to_sympy(lower), to_sympy(upper)))
+    if result.has(sympy.Integral) or result.has(sympy.Piecewise):
+        raise OracleError("SymPy cannot integrate this")
+    if result is sympy.nan or result is sympy.zoo:
+        raise OracleError("the integral has no value")
+    return from_sympy(result)
+
+
 def evaluate_task(expr: Expr) -> Expr:
     """Evaluate unevaluated task nodes (derivatives) with SymPy."""
     return from_sympy(to_sympy(expr).doit())
@@ -290,6 +349,8 @@ _TRIG = (sympy.sin, sympy.cos, sympy.tan, sympy.cot, sympy.sec, sympy.csc)
 
 @functools.lru_cache(maxsize=4096)
 def _symbolic_equal(a: Expr, b: Expr) -> bool | None:
+    if any(isinstance(n, Integral) for e in (a, b) for _, n in e.walk()):
+        return None  # doit() would integrate: that is not a zero test
     try:
         diff = to_sympy(a).doit() - to_sympy(b).doit()
         if sympy.expand(diff) == 0:  # fast path: polynomial-like identities

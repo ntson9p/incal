@@ -1,15 +1,19 @@
 """Answer engines ("oracles") behind adapters (docs/02, docs/13, ADR-0012).
 
-Phase 0 has SymPy only; FriCAS, Giac and Maxima adapters arrive in Phase 2.
+SymPy runs in process; FriCAS, Giac and Maxima run as subprocesses
+(:mod:`incal.oracle.engines`, Phase 2).
 Nothing outside this package may import SymPy.
 """
 
+from incal.oracle.errors import OracleError, OracleTimeoutError
+from incal.oracle.limits import time_limit
 from incal.oracle.sympy_adapter import (
-    OracleError,
     differentiate,
     evaluate_task,
     from_sympy,
     implicit_derivative,
+    integrate,
+    integrate_definite,
     line,
     symbolic_equal,
     to_sympy,
@@ -18,12 +22,16 @@ from incal.oracle.sympy_adapter import (
 
 __all__ = [
     "OracleError",
+    "OracleTimeoutError",
     "differentiate",
     "evaluate_task",
     "from_sympy",
     "implicit_derivative",
+    "integrate",
+    "integrate_definite",
     "line",
     "symbolic_equal",
+    "time_limit",
     "to_sympy",
     "version",
 ]

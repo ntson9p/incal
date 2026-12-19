@@ -108,7 +108,8 @@ def _node(e: Expr) -> str:
     if isinstance(e, Apply):
         if is_dependent(e):
             return e.fn
-        return f"{e.fn}({', '.join(_p(a, 0) for a in e.args)})"
+        name = {"Gamma": "gamma", "FresnelS": "fresnelS", "FresnelC": "fresnelC"}.get(e.fn, e.fn)
+        return f"{name}({', '.join(_p(a, 0) for a in e.args)})"
     if isinstance(e, Derivative) and is_dependent(e.expr):
         order = f"^{e.order}" if e.order > 1 else ""
         assert isinstance(e.expr, Apply)

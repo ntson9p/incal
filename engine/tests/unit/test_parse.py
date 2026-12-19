@@ -312,7 +312,9 @@ def test_function_commands(name: str) -> None:
     assert p(f"\\{name}(x)") == apply(name, x)
 
 
-@pytest.mark.parametrize("name", sorted(KNOWN_FUNCTIONS - set(LATEX_FUNCTIONS) - {"log"}), ids=str)
+@pytest.mark.parametrize(
+    "name", sorted(KNOWN_FUNCTIONS - set(LATEX_FUNCTIONS) - {"log", "polylog"}), ids=str
+)
 def test_operatorname_for_other_known_functions(name: str) -> None:
     assert p(f"\\operatorname{{{name}}} x") == apply(name, x)
 

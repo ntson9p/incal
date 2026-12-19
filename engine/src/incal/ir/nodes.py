@@ -351,9 +351,39 @@ KNOWN_FUNCTIONS: frozenset[str] = frozenset(
         "log",
         "abs",
     }
+) | frozenset(
+    {
+        "erf",
+        "erfc",
+        "erfi",
+        "Si",
+        "Ci",
+        "Shi",
+        "Chi",
+        "Ei",
+        "li",
+        "Gamma",
+        "FresnelS",
+        "FresnelC",
+        "polylog",
+    }
 )
-"""Built-in function names. ``log`` takes ``(base, x)``; all others one
-argument. Any other name is a user function (``f``, ``g``, …)."""
+"""Built-in function names. ``log`` takes ``(base, x)`` and ``polylog``
+``(s, z)``; all others one argument. Any other name is a user function
+(``f``, ``g``, …).
+
+The special functions (from ``erf`` on) appear in answers of integrals
+with no elementary antiderivative: the error functions, the sine, cosine,
+hyperbolic and exponential integrals, the logarithmic integral ``li``, the
+gamma function, the Fresnel integrals ``S(x) = \\int_0^x \\sin(πt^2/2)\\,dt``
+and ``C(x)``, and the polylogarithm ``\\operatorname{Li}_s(z)``."""
+
+SPECIAL_FUNCTIONS: frozenset[str] = frozenset(
+    {"erf", "erfc", "erfi", "Si", "Ci", "Shi", "Chi", "Ei", "li", "Gamma"}
+    | {"FresnelS", "FresnelC", "polylog"}
+)
+"""The special functions among :data:`KNOWN_FUNCTIONS`: always printed with
+brackets, ``\\operatorname{erf}(x)``."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -369,6 +399,8 @@ class Apply(Expr):
             raise ValueError("Apply needs at least one argument")
         if self.fn == "log" and len(self.args) != 2:
             raise ValueError("log takes (base, x); use ln for the natural log")
+        if self.fn == "polylog" and len(self.args) != 2:
+            raise ValueError("polylog takes (s, z)")
 
     def children(self) -> tuple[Expr, ...]:
         return self.args
