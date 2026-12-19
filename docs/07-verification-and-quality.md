@@ -88,7 +88,7 @@ Licensing note on corpora: OpenStax and the Lample–Charton dataset are
 non-commercial (CC BY-NC); fine for an open-source project's internal
 evaluation, but check before redistributing derived data.
 
-## 3. Quality metrics (dashboard)
+## 3. Quality metrics (reported by `incal corpus` and `incal stats`)
 
 Per family and per release:
 
