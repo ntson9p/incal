@@ -226,6 +226,16 @@ The first portfolio (`engine/src/incal/oracle/engines/`) has FriCAS, Giac,
 Maxima and SymPy behind the contract of §3.2, for `integral.indefinite`
 and `integral.definite`. Rubi joins in a later work package.
 
+**In the pipeline** (`incal.oracle.answers`): integrals ask the portfolio
+wherever the rules leave one open: a `gap` step inside a derivation, or
+the whole problem (`answer_only`). The pipeline checks the chosen answer
+again and names its engine in the gap step and in the verification note
+("gap closed by FriCAS", "Giac answer; …"). Other tasks still ask SymPy.
+`incal solve --complete` and `incal corpus run --complete` wait for every
+engine; CI runs the integral corpus that way with all four engines
+installed. On the 1,009-problem corpus this changed no native solution and
+turned the two unsolved problems into verified answers (p95 0.5 s).
+
 **Engines and output formats.** Every request is printed from IR with
 every compound sub-expression in parentheses (no engine's precedence
 matters) and with the problem's symbols renamed `incal<domain><k>`

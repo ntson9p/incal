@@ -65,6 +65,7 @@ def _parser() -> argparse.ArgumentParser:
     )
     run.add_argument("--jobs", type=int, default=1, metavar="N", help="solve in N worker processes")
     run.add_argument("--timings", action="store_true", help="record timings")
+    run.add_argument("--complete", action="store_true", help=_COMPLETE_HELP)
     run.add_argument(
         "--p95-ms",
         type=float,
@@ -80,14 +81,23 @@ def _problem_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--task", default="auto", choices=TASKS)
     p.add_argument("--locale", default="en")
     p.add_argument("--timings", action="store_true", help="include timings")
-    p.add_argument("--no-oracle", action="store_true", help="do not consult SymPy")
+    p.add_argument("--no-oracle", action="store_true", help="do not consult the answer engines")
+    p.add_argument("--complete", action="store_true", help=_COMPLETE_HELP)
+
+
+_COMPLETE_HELP = "wait for every answer engine (answers then do not depend on timing)"
 
 
 def _solve(args: argparse.Namespace) -> SolutionDoc:
     from incal.pipeline import solve  # noqa: PLC0415 - keep --help fast
 
     return solve(
-        args.latex, args.task, args.locale, timings=args.timings, use_oracle=not args.no_oracle
+        args.latex,
+        args.task,
+        args.locale,
+        timings=args.timings,
+        use_oracle=not args.no_oracle,
+        complete=args.complete,
     )
 
 
@@ -160,7 +170,7 @@ def _cmd_corpus_run(args: argparse.Namespace) -> int:
         return 2
     corpus = load_corpus(args.file)
     timings = args.timings or args.p95_ms is not None
-    entries = run_corpus(corpus.problems, timings=timings, jobs=args.jobs)
+    entries = run_corpus(corpus.problems, timings=timings, jobs=args.jobs, complete=args.complete)
     golden = load_golden(args.golden) if args.golden is not None else None
 
     if args.html is not None:

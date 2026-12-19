@@ -8,6 +8,10 @@ Status policy (docs/07 §1, docs/09 §1.2):
   the answer agrees with the oracle (when one is available).
 * ``partial_steps``: the rules stop early; a named ``gap`` step closes the
   rest with the oracle's answer, and is verified like any other step.
+
+Integrals ask the oracle portfolio (:mod:`incal.oracle.answers`: FriCAS,
+Giac, Maxima and SymPy, each answer verified and ranked); every other task
+asks SymPy. A solution names the engine whose answer it uses.
 * ``answer_only``: no usable steps (none apply, a step fails, or the steps
   disagree with the oracle); the oracle's answer, verified, is shown alone.
 * ``unsolved`` / ``invalid_input``: no verified answer, or the input does
@@ -87,8 +91,13 @@ def solve(
     *,
     timings: bool = False,
     use_oracle: bool = True,
+    complete: bool = False,
 ) -> SolutionDoc:
-    """Solve a problem given in LaTeX and return the Solution document."""
+    """Solve a problem given in LaTeX and return the Solution document.
+
+    With ``complete`` the oracle portfolio waits for every engine instead of
+    stopping at the first verified answer of the top-priority engine: the
+    corpus uses it, so that answers do not depend on timing."""
     from incal.parse import ParseError, parse_latex  # noqa: PLC0415 - parser loads lazily
 
     bundle = load_bundle(locale)
@@ -115,7 +124,7 @@ def solve(
         doc = _failure(latex, task, "unsolved", _localized(bundle, err.key, str(err)))
         doc["assumptions"] = assumptions
         return doc
-    doc = _solve_problem(latex, problem, bundle, clock, use_oracle)
+    doc = _solve_problem(latex, problem, bundle, clock, use_oracle, complete=complete)
     doc["assumptions"] = assumptions + [
         AssumptionDoc(
             id=key, message_key=key, message=_localized(bundle, key, key), chosen=problem.task
@@ -128,13 +137,19 @@ def solve(
 
 
 def _solve_problem(
-    source: str, problem: Problem, bundle: Bundle, clock: _Clock, use_oracle: bool
+    source: str,
+    problem: Problem,
+    bundle: Bundle,
+    clock: _Clock,
+    use_oracle: bool,
+    *,
+    complete: bool,
 ) -> SolutionDoc:
     ctx = Context(
         variable=problem.variable,
         locale=bundle.locale,
         notation=problem.notation,
-        fallback=_oracle_gap if use_oracle else None,
+        fallback=_gap_closer(complete) if use_oracle else None,
     )
     derivation = _steps(problem, ctx)
     clock.lap("steps")
@@ -144,7 +159,7 @@ def _solve_problem(
     # only cost time.
     integral = problem.kind in ("integral", "definite")
     native = integral and _finished(derivation.result) and not _has_gap(derivation)
-    oracle_answer = _oracle_answer(problem) if use_oracle and not native else None
+    oracle_answer = _oracle_answer(problem, complete) if use_oracle and not native else None
     symbolic = _symbolic_check(integral) if use_oracle else None
     clock.lap("oracle")
 
@@ -174,6 +189,14 @@ def _solve_problem(
         verification=outcome.verification,
         steps=steps,
     )
+
+
+@dataclass(frozen=True)
+class _Found:
+    """An oracle's answer and the engine(s) it came from."""
+
+    value: Expr
+    engine: str
 
 
 @dataclass(frozen=True)
@@ -311,7 +334,7 @@ def _finished(e: Expr) -> bool:
 def _decide(
     goal: Expr | None,
     d: Derivation,
-    oracle_answer: Expr | None,
+    found: _Found | None,
     symbolic: SymbolicCheck | None,
     compare: Callable[[Expr, Expr], Verification] | None = None,
 ) -> _Outcome:
@@ -324,9 +347,10 @@ def _decide(
     steps_ok = step_status is not None and step_status != VStatus.FAILED
     # A part closed by the oracle (a gap step inside a sub-problem) makes the
     # solution partial, however complete the rest is.
-    gaps = any(s.kind == StepKind.GAP for top in d.steps for s in top.walk())
+    gaps = _gap_engines(d)
     status: SolutionStatus = "partial_steps" if gaps else "full_steps"
-    gap_note = f"; gap closed by {ORACLE_NAME}" if gaps else ""
+    gap_note = f"; gap closed by {', '.join(gaps)}" if gaps else ""
+    oracle_answer = None if found is None else found.value
 
     if steps_ok and _finished(d.result):
         if oracle_answer is None and goal is not None:
@@ -339,7 +363,7 @@ def _decide(
                     None,
                     _vdoc(_weakest(step_status, whole.status), f"steps; {whole.method}{gap_note}"),
                 )
-        elif oracle_answer is not None:
+        elif found is not None and oracle_answer is not None:
             agree = compare(d.result, oracle_answer)
             if agree.status != VStatus.FAILED:
                 shown = tidy(oracle_answer)
@@ -351,15 +375,15 @@ def _decide(
                     alt,
                     _vdoc(
                         _weakest(step_status, agree.status),
-                        f"steps; {ORACLE_NAME} agrees ({agree.method}){gap_note}",
+                        f"steps; {found.engine} agrees ({agree.method}){gap_note}",
                     ),
                 )
         # Steps and oracle disagree: show no steps (docs/07 §1).
 
     if oracle_answer is not None:
         oracle_answer = simplified(oracle_answer)  # shown on its own: tidy it fully
-    if steps_ok and oracle_answer is not None and not _finished(d.result):
-        gap = verify_step(_gap_step(d.result, oracle_answer), symbolic)
+    if steps_ok and found is not None and oracle_answer is not None and not _finished(d.result):
+        gap = verify_step(_gap_step(d.result, oracle_answer, found.engine), symbolic)
         if gap.verification is not None and gap.verification.status != VStatus.FAILED:
             steps = (*d.steps, gap)
             return _Outcome(
@@ -367,10 +391,10 @@ def _decide(
                 steps,
                 oracle_answer,
                 None,
-                _vdoc(worst_status(steps), "steps; gap closed by " + ORACLE_NAME),
+                _vdoc(worst_status(steps), "steps; gap closed by " + found.engine),
             )
 
-    if oracle_answer is not None and goal is not None:
+    if found is not None and oracle_answer is not None and goal is not None:
         check = compare(goal, oracle_answer)
         if check.status != VStatus.FAILED:
             return _Outcome(
@@ -378,7 +402,7 @@ def _decide(
                 (),
                 oracle_answer,
                 None,
-                _vdoc(check.status, f"{ORACLE_NAME} answer; {check.method}"),
+                _vdoc(check.status, f"{found.engine} answer; {check.method}"),
             )
     return _Outcome("unsolved", (), None, None, _vdoc(VStatus.UNKNOWN, "no verified answer"))
 
@@ -387,15 +411,24 @@ GAP_COST = 10.0
 """A gap costs more than any rule, so the search prefers real steps."""
 
 
-def _oracle_gap(expr: Expr, _ctx: Context) -> Derivation | None:
+def _gap_closer(complete: bool) -> Callable[[Expr, Context], Derivation | None]:
+    def close(expr: Expr, _ctx: Context) -> Derivation | None:
+        return _oracle_gap(expr, complete)
+
+    return close
+
+
+def _oracle_gap(expr: Expr, complete: bool) -> Derivation | None:
     """Close what the rules leave with the oracle, as one named gap step."""
     from incal import oracle  # noqa: PLC0415 - SymPy loads lazily
 
     if isinstance(expr, Integral) and expr.lower is None:
-        found = _oracle_antiderivative(expr)
+        found = _oracle_antiderivative(expr, complete)
         if found is None:
             return None
-        return Derivation(expr, found, (_gap_step(expr, found),), GAP_COST)
+        return Derivation(
+            expr, found.value, (_gap_step(expr, found.value, found.engine),), GAP_COST
+        )
     try:
         answer = oracle.evaluate_task(expr)
     except (oracle.OracleError, TypeError, ValueError, NotImplementedError):
@@ -403,19 +436,31 @@ def _oracle_gap(expr: Expr, _ctx: Context) -> Derivation | None:
     if has_derivative(answer) or any(isinstance(n, Integral) for _, n in answer.walk()):
         return None
     answer = simplified(answer)
-    return Derivation(expr, answer, (_gap_step(expr, answer),), GAP_COST)
+    return Derivation(expr, answer, (_gap_step(expr, answer, ORACLE_NAME),), GAP_COST)
 
 
-def _gap_step(before: Expr, after: Expr) -> Step:
+def _gap_step(before: Expr, after: Expr, engine: str) -> Step:
     return Step(
         rule_id="core.gap",
         kind=StepKind.GAP,
         level=Level.MAJOR,
         title=Msg.of("core-gap.title"),
-        explanation=Msg.of("core-gap", {"engine": ORACLE_NAME}),
+        explanation=Msg.of("core-gap", {"engine": engine}),
         before=before,
         after=after,
     )
+
+
+def _gap_engines(d: Derivation) -> tuple[str, ...]:
+    """The engines that closed gaps in ``d``, in order of first use."""
+    names: dict[str, None] = {}
+    for top in d.steps:
+        for s in top.walk():
+            if s.kind == StepKind.GAP:
+                params = dict(s.explanation.params) if s.explanation is not None else {}
+                engine = params.get("engine", ORACLE_NAME)
+                names[str(engine)] = None
+    return tuple(names)
 
 
 _ORDER = (VStatus.FAILED, VStatus.UNKNOWN, VStatus.NUMERIC, VStatus.PASSED)
@@ -431,65 +476,74 @@ def _vdoc(status: VStatus, method: str) -> VerificationDoc:
     return verification_doc(Verification(status, method))
 
 
-def _oracle_answer(problem: Problem) -> Expr | None:
+def _oracle_answer(problem: Problem, complete: bool) -> _Found | None:
     from incal import oracle  # noqa: PLC0415 - SymPy loads lazily
+    from incal.oracle import answers  # noqa: PLC0415 - engines start lazily
 
     goal = problem.goal
     if problem.kind == "integral":
-        return _oracle_integrals(goal)
+        return _oracle_integrals(goal, complete)
+    if problem.kind == "definite" and isinstance(goal, Integral):
+        assert goal.lower is not None and goal.upper is not None
+        definite = answers.definite_integral(
+            goal.expr, goal.var, goal.lower, goal.upper, complete=complete
+        )
+        return None if definite is None else _Found(definite.value, definite.engine)
     try:
-        if problem.kind == "definite" and isinstance(goal, Integral):
-            assert goal.lower is not None and goal.upper is not None
-            return oracle.integrate_definite(goal.expr, goal.var, goal.lower, goal.upper)
         if problem.kind == "line" and problem.line is not None:
             ln = problem.line
-            return oracle.line(ln.f, ln.x, ln.a, ln.y, normal=ln.normal)
+            return _sympy(oracle.line(ln.f, ln.x, ln.a, ln.y, normal=ln.normal))
         if problem.kind == "implicit" and problem.implicit is not None:
             imp = problem.implicit
             y = Sym(imp.y.fn)
             frozen = substitute(imp.equation, {imp.y: y})
             assert isinstance(frozen, Eq)
             r = oracle.implicit_derivative(frozen, y, imp.x)
-            return Eq(imp.dydx(), substitute(r, {y: imp.y}))
+            return _sympy(Eq(imp.dydx(), substitute(r, {y: imp.y})))
         if problem.kind == "point":
             value = oracle.evaluate_task(goal)
-            return value if _finished(value) else None
+            return _sympy(value) if _finished(value) else None
         if isinstance(goal, Derivative):
-            return oracle.differentiate(goal.expr, goal.var, goal.order)
+            return _sympy(oracle.differentiate(goal.expr, goal.var, goal.order))
     except (oracle.OracleError, TypeError, ValueError, NotImplementedError):
         return None
     return None
 
 
-def _oracle_integrals(goal: Expr) -> Expr | None:
+def _sympy(value: Expr) -> _Found:
+    return _Found(value, ORACLE_NAME)
+
+
+def _oracle_integrals(goal: Expr, complete: bool) -> _Found | None:
     """``goal`` with every indefinite integral replaced by the oracle's
     antiderivative."""
     out = goal
+    engines: dict[str, None] = {}
     while True:
-        found = next(
+        at = next(
             ((p, n) for p, n in out.walk() if isinstance(n, Integral) and n.lower is None), None
         )
+        if at is None:
+            return _Found(out, ", ".join(engines) or ORACLE_NAME)
+        path, node = at
+        found = _oracle_antiderivative(node, complete)
         if found is None:
-            return out
-        path, node = found
-        value = _oracle_antiderivative(node)
-        if value is None:
             return None
-        out = out.replace_at(path, value)
+        engines[found.engine] = None
+        out = out.replace_at(path, found.value)
 
 
-def _oracle_antiderivative(node: Integral) -> Expr | None:
-    """The oracle's antiderivative, made real where the integrand is real
+def _oracle_antiderivative(node: Integral, complete: bool) -> _Found | None:
+    """The portfolio's antiderivative, made real where the integrand is real
     (``\\ln x`` → ``\\ln|x|``) when it is not already, else ``None``."""
-    from incal import oracle  # noqa: PLC0415 - SymPy loads lazily
+    from incal.oracle import answers  # noqa: PLC0415 - engines start lazily
 
-    try:
-        found = oracle.integrate(node.expr, node.var)
-    except (oracle.OracleError, TypeError, ValueError, NotImplementedError):
+    found = answers.antiderivative(node.expr, node.var, complete=complete)
+    if found is None:
         return None
-    for candidate in dict.fromkeys((found, realify(found))):
+    for candidate in dict.fromkeys((found.value, realify(found.value))):
         if equivalent_up_to_constant(node, candidate, node.var).status != VStatus.FAILED:
-            return candidate
+            return _Found(candidate, found.engine)
     return None
 
 

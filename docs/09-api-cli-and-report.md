@@ -98,7 +98,9 @@ incal stats --since 7d                           # most frequent unsolved proble
 ```
 
 Options mirror the API: `--task`, `--override id=choice`, `--detail
-brief|normal|full`, `--alternatives`.
+brief|normal|full`, `--alternatives`. `--no-oracle` uses the rules alone;
+`--complete` makes the oracle portfolio wait for every engine (answers
+then do not depend on timing; corpus runs in CI use it).
 
 ## 3. Static HTML review report (`incal.report`)
 

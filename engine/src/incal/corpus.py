@@ -82,23 +82,28 @@ def load_corpus(path: Path) -> Corpus:
 
 
 def run_corpus(
-    problems: Iterable[CorpusProblem], *, timings: bool = False, jobs: int = 1
+    problems: Iterable[CorpusProblem],
+    *,
+    timings: bool = False,
+    jobs: int = 1,
+    complete: bool = False,
 ) -> list[CorpusEntry]:
     """Solve every problem; the entries are in file order. With ``jobs > 1``
     the problems are shared among that many worker processes (each problem
     is solved on its own, so the solutions are the same; the timings include
-    whatever the processes cost each other)."""
-    items = [(p, timings) for p in problems]
+    whatever the processes cost each other). With ``complete`` the oracle
+    portfolio waits for every engine (answers then do not depend on timing)."""
+    items = [(p, timings, complete) for p in problems]
     if jobs <= 1:
         return [_solve_one(item) for item in items]
     with ProcessPoolExecutor(max_workers=jobs) as pool:
         return list(pool.map(_solve_one, items, chunksize=4))
 
 
-def _solve_one(item: tuple[CorpusProblem, bool]) -> CorpusEntry:
-    p, timings = item
+def _solve_one(item: tuple[CorpusProblem, bool, bool]) -> CorpusEntry:
+    p, timings, complete = item
     t0 = time.perf_counter()
-    doc = solve(p.latex, p.task, timings=timings)
+    doc = solve(p.latex, p.task, timings=timings, complete=complete)
     elapsed = round((time.perf_counter() - t0) * 1000, 1) if timings else None
     return CorpusEntry(id=p.id, family=p.family, solution=doc, elapsed_ms=elapsed)
 

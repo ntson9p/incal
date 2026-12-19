@@ -79,7 +79,7 @@ jobs:
   # no verification fails, p95 under 4 s, and the native solutions are the
   # same under two hash seeds. Runs beside the engine job.
   integrals:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     defaults:
       run:
@@ -91,15 +91,22 @@ jobs:
         with:
           python-version: "3.13"
 
+      # The pipeline closes what the rules leave with the oracle portfolio
+      # (docs/13 §3); the corpus runs with every engine, in --complete mode.
+      - name: Install the answer engines (xcas provides giac)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends maxima maxima-share fricas xcas
+
       - name: Install
         run: python -m pip install -e '.[dev]'
 
       - name: Integral corpus v1 (status gates, 0 failures, p95 < 4 s, deterministic)
         run: |
-          PYTHONHASHSEED=0 incal corpus run tests/corpora/integrals_v1.toml \
+          PYTHONHASHSEED=0 incal corpus run tests/corpora/integrals_v1.toml --complete \
             --jobs "$(nproc)" --p95-ms 4000 --fingerprint integrals-a.json \
             --html corpus-integrals-report.html
-          PYTHONHASHSEED=12345 incal corpus run tests/corpora/integrals_v1.toml \
+          PYTHONHASHSEED=12345 incal corpus run tests/corpora/integrals_v1.toml --complete \
             --jobs "$(nproc)" --fingerprint integrals-b.json
           cmp integrals-a.json integrals-b.json
 

@@ -8,6 +8,7 @@ import pytest
 
 from incal import engine_version
 from incal.algebra.simplify import simplify
+from incal.core.steps import Derivation
 from incal.core.strategy import attempt, first, first_rule, repeat, seq, somewhere
 from incal.pipeline import problem_hash, solve
 from incal.present.schema import SCHEMA_ID, StepDoc
@@ -157,3 +158,39 @@ def test_timings_on_request() -> None:
 @pytest.mark.parametrize("latex", [r"\frac{d}{dx}\left(3x^2+5x-7\right)", r"\frac{d}{dx}\sqrt{x}"])
 def test_same_input_same_document(latex: str) -> None:
     assert json.dumps(solve(latex)) == json.dumps(solve(latex))
+
+
+ENGINES = ("FriCAS", "Giac", "Maxima", "SymPy")
+
+
+@pytest.fixture
+def no_integral_rules(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The integral rules give up at once, so the oracle portfolio closes
+    the integral."""
+    from incal import pipeline  # noqa: PLC0415
+
+    monkeypatch.setattr(pipeline, "integrate_partial", lambda goal, _ctx: Derivation.identity(goal))
+
+
+@pytest.mark.usefixtures("no_integral_rules")
+def test_an_integral_gap_is_closed_by_the_portfolio() -> None:
+    doc = solve(r"\int x e^{x}\,dx", complete=True)
+    assert doc["status"] == "partial_steps"
+    gap = doc["steps"][0]
+    assert gap["rule_id"] == "core.gap" and gap["verification"]["status"] != "failed"
+    engine = next(e for e in ENGINES if gap["explanation"].startswith(e))
+    assert f"gap closed by {engine}" in doc["verification"]["method"]
+    assert doc["answer"] is not None
+
+
+def test_portfolio_answer_names_its_engine() -> None:
+    from incal.ir.nodes import Sym  # noqa: PLC0415
+    from incal.oracle import answers  # noqa: PLC0415
+    from incal.parse import parse_latex  # noqa: PLC0415
+
+    x = Sym("x")
+    found = answers.antiderivative(parse_latex(r"x\cos x").expr, x, complete=True)
+    assert found is not None
+    assert found.engine in ENGINES and found.engine in found.engines
+    assert not found.divergent
+    assert answers.display_name("giac") == "Giac" and answers.display_name("new") == "new"
