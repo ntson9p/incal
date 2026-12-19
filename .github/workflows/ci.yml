@@ -101,3 +101,36 @@ jobs:
 
       - name: Tests
         run: pytest
+
+  # Answer engines (ADR-0012, docs/13 §3.8): Giac, Maxima and FriCAS
+  # installed, the adapters and the portfolio tested against them. The
+  # engine job above skips these tests (no engines there).
+  engines-live:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: engine
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install the answer engines (xcas provides giac)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends maxima maxima-share fricas xcas
+          giac --version </dev/null | head -1 || true
+          maxima --version
+
+      - name: Install
+        run: python -m pip install -e '.[dev]'
+
+      - name: Live engine tests (fail if an engine is missing)
+        run: |
+          set -o pipefail
+          pytest tests/unit/test_engines_live.py tests/unit/test_engine_process.py \
+            tests/unit/test_portfolio.py -rs | tee live.txt
+          ! grep -q "is not installed" live.txt
