@@ -73,6 +73,16 @@ def _parser() -> argparse.ArgumentParser:
         help="fail if the 95th-percentile time per problem exceeds MS (implies --timings)",
     )
     run.set_defaults(handler=_cmd_corpus_run)
+
+    parity = sub.add_parser("parity", help="parity dashboard (docs/13)").add_subparsers()
+    prun = parity.add_parser("run", help="run the engines on a benchmark sample")
+    prun.add_argument("file", type=Path, help="a sample file (tools/rubi_sample.py)")
+    prun.add_argument("--jobs", type=int, default=1, metavar="N", help="worker processes")
+    prun.add_argument("--limit", type=int, metavar="K", help="only every K-th problem")
+    prun.add_argument("--json", type=Path, help="write every result as JSON")
+    prun.add_argument("--html", type=Path, help="write the dashboard page")
+    prun.add_argument("--markdown", type=Path, help="write the summary tables")
+    prun.set_defaults(handler=_cmd_parity_run)
     return p
 
 
@@ -149,6 +159,30 @@ def _cmd_explain(args: argparse.Namespace) -> int:
     doc = _solve(args)
     args.html.write_text(render_solution_html(doc), "utf-8")
     print(f"wrote {args.html}")
+    return 0
+
+
+def _cmd_parity_run(args: argparse.Namespace) -> int:
+    from incal.bench import parity  # noqa: PLC0415
+
+    problems = parity.load_sample(args.file)
+    if args.limit:
+        problems = problems[:: args.limit]
+
+    def progress(done: int, total: int, row: parity.Row) -> None:
+        best = row.cells.get("incal", parity.Cell())
+        print(f"[{done}/{total}] {row.id}: {best.grade} ({best.status})", file=sys.stderr)
+
+    rows = parity.run(problems, jobs=args.jobs, progress=progress)
+    meta = {"title": f"Parity dashboard: {args.file.stem}", **parity.environment()}
+    if args.json is not None:
+        args.json.write_text(parity.to_json(rows, meta), "utf-8")
+    if args.html is not None:
+        args.html.write_text(parity.to_html(rows, meta), "utf-8")
+    markdown = parity.to_markdown(rows, meta)
+    if args.markdown is not None:
+        args.markdown.write_text(markdown, "utf-8")
+    print(markdown)
     return 0
 
 

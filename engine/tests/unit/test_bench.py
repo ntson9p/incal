@@ -1,0 +1,98 @@
+"""The benchmark readers (incal.bench): Mathematica InputForm and the Rubi
+test-suite files, and the parity grades."""
+
+from __future__ import annotations
+
+import pytest
+
+from incal.bench import parity
+from incal.bench.mathematica import MathematicaError, names, read, to_ir
+from incal.bench.rubi import SuiteError, entries, prepare, renaming, strip_comments
+from incal.ir.build import PI, E, I, apply, frac, mul, power, sqrt
+from incal.ir.nodes import Apply, Expr, Int, Sym
+
+x, a, b = Sym("x"), Sym("a"), Sym("b")
+
+
+def ir(text: str) -> Expr:
+    node = read(text)
+    return to_ir(node, {n: Sym(n) for n in names(node)})
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Sqrt[x]", sqrt(x)),
+        ("E^x", power(E, x)),
+        ("Pi*I", mul(PI, I)),
+        ("Log[x]", apply("ln", x)),
+        ("Log[2, x]", apply("log", Int(2), x)),
+        ("ArcTanh[x]", apply("artanh", x)),
+        ("ArcCoth[x]", Apply("artanh", (frac(Int(1), x),))),
+        ("PolyLog[2, x]", apply("polylog", Int(2), x)),
+        ("SinIntegral[x]", apply("Si", x)),
+    ],
+)
+def test_mathematica_names(text: str, expected: Expr) -> None:
+    assert ir(text) == expected
+
+
+def test_mathematica_precedence() -> None:
+    # -x^2 is -(x^2); a/b*x is (a/b)*x
+    assert ir("-x^2") == ir("-(x^2)")
+    assert ir("a/b*x") == ir("(a/b)*x")
+
+
+@pytest.mark.parametrize("text", ["EllipticF[x, 2]", "Hypergeometric2F1[1, 2, 3, x]", "Foo[x]"])
+def test_functions_without_ir_form_are_errors(text: str) -> None:
+    with pytest.raises(MathematicaError):
+        ir(text)
+
+
+def test_names_are_the_symbols() -> None:
+    assert names(read("a*Sin[b*x] + E^Pi")) == {"a", "b", "x"}
+
+
+SUITE = """(* ::Package:: *)
+(* a comment (* nested *) with {braces, x, 1, x} *)
+{x^2, x, 1, x^3/3}
+{(d + e*x)^2, x, 1, (d + e*x)^3/(3*e)}
+
+{Sqrt[x],
+ x, 1, (2/3)*x^(3/2)}
+"""
+
+
+def test_entries_skip_comments_and_keep_lines() -> None:
+    found = entries(SUITE, "t.m")
+    assert [e.integrand for e in found] == ["x^2", "(d + e*x)^2", "Sqrt[x]"]
+    assert [e.line for e in found] == [3, 4, 6]
+    assert found[2].optimal == "(2/3)*x^(3/2)"
+    assert strip_comments("a(*b*)c") == "a     c"
+
+
+def test_risky_symbols_are_renamed_alike() -> None:
+    p = prepare(entries(SUITE, "t.m")[1])
+    assert dict(p.rename) == {"d": "a", "e": "b"}
+    assert p.integrand == power(sym_sum("a", "b"), 2)
+    assert p.optimal is not None
+    assert renaming({"x", "c"}, "x") == {}
+
+
+def sym_sum(c: str, k: str) -> Expr:
+    return ir(f"{c} + {k}*x")
+
+
+def test_an_integrand_without_ir_form_is_refused() -> None:
+    with pytest.raises(SuiteError):
+        prepare(entries("{EllipticF[x, 2], x, 0, 0}", "t.m")[0])
+
+
+def test_grades() -> None:
+    optimal = ir("x^3/3")
+    assert parity.grade(ir("x^3/3"), ir("x^2"), optimal) == "A"
+    big = ir("(x^3 + x^3 + x^3 + x^3 + x^3 + x^3 - 5*x^3)/3 + 0*Sin[x]*Cos[x]")
+    assert parity.grade(big, ir("x^2"), optimal) == "B"
+    assert parity.grade(ir("x^3/3 + I - I"), ir("x^2"), optimal) == "C"
+    assert parity.grade(ir("Erf[x] - Erf[x] + x^3/3"), ir("x^2"), optimal) == "C"
+    assert parity.grade(ir("x^3/3"), ir("x^2"), None) == "V"
