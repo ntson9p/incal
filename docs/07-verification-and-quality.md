@@ -1,0 +1,110 @@
+# 07 · Verification, testing and quality
+
+Without an LLM there is no "plausible but wrong" text generator in the loop,
+but rules and CAS algorithms still have bugs. The spike found one directly:
+SymPy 1.14 returned an antiderivative of `\frac{\sqrt{x^2-1}}{x}` that is
+undefined everywhere the integrand is real
+([spike](../research/spikes/README.md)). Verification is therefore a pipeline
+stage, not just a test suite.
+
+## 1. Runtime verification
+
+### 1.1 Step-level checks
+
+| Step kind | Check |
+|---|---|
+| Rewrite `A → B` | `A ≡ B` on the step's domain (see §1.3) |
+| Goal step (decomposition) | the combination of sub-results satisfies the goal (e.g. for `∫f = F`: `F' ≡ f`) |
+| Antiderivative | `\frac{d}{dx}F − f ≡ 0` — *not* `F = G` (antiderivatives can differ by a constant, and by different constants on different intervals) |
+| Derivative | equals the oracle's derivative |
+| Limit | equals the oracle's value; numeric approach along `a ± 10^{-k}` agrees |
+| Definite integral | equals high-precision numeric quadrature (`mpmath.quad`) — catches FTC-across-a-singularity bugs |
+| Equation solving | every root satisfies the original equation (exact or numeric); solution set equals the oracle's; extraneous roots removed with a visible step |
+| ODE | residual of the solution is 0 (SymPy `checkodesol` + numeric); initial conditions hold |
+
+### 1.2 Final answer
+
+The step engine's answer and the oracle's answer must agree (two independent
+derivations). If they disagree, the case is logged as an incident; the user
+sees only what can be verified (usually the oracle's answer with an
+"answer only" label, or "we couldn't verify this problem").
+
+### 1.3 How equivalence is tested
+
+Exact zero-testing is undecidable in general (Richardson's theorem), so we use
+a layered approach, cheapest first:
+
+1. **Exact random-point evaluation for rational functions.** Evaluate both
+   sides at random *rational* points with exact arithmetic: no rounding at all.
+   By the Schwartz–Zippel lemma, a few points make a false "equal" extremely
+   unlikely. Covers all polynomial and partial-fraction steps.
+2. **High-precision random-point evaluation** (mpmath, 30–50 digits) at 6–8
+   points sampled inside the step's domain (respecting conditions such as
+   `x > 1`), re-sampling near poles; relative tolerance. Points come from a seed
+   derived from the problem hash, so results are deterministic.
+3. **Interval arithmetic** (optional, python-flint/Arb) to prove
+   "definitely not zero" and so reject a wrong step with certainty.
+4. **Symbolic** check (`simplify(A − B) == 0`) as a bonus; never required,
+   because `simplify` can fail on true identities (the spike's
+   `\sin 3x\cos 5x` case).
+
+Verification status per step: `passed` (exact or symbolic), `numeric`
+(high-precision agreement only), `unknown`, `failed`.
+
+### 1.4 Known pitfalls the verifier must handle
+
+- **Branch cuts and domains:** `\sqrt{x^2} = |x|`, not `x`; `\ln(ab) = \ln a +
+  \ln b` only for positive `a, b`; `\arcsin(\sin x) = x` only on
+  `[−π/2, π/2]`. Sample points inside the declared domain; use complex points
+  only for problems with complex semantics.
+- **Results valid on part of the domain** (the 1.14 bug above): if most sample
+  points of the integrand's real domain give `nan` for the answer, fail.
+- **Piecewise answers and parameters** (`n = −1` cases): sample each branch.
+- **Numerical cancellation** and points on special sets: use enough precision
+  and several points.
+
+### 1.5 Policy
+
+| Outcome | What the user sees |
+|---|---|
+| all steps `passed`/`numeric`, answer agrees with oracle | full solution, "verified" |
+| some steps `unknown`, answer agrees | full solution; unknown steps marked subtly |
+| a step `failed` | steps hidden from that point; verified oracle answer if available; incident logged |
+| oracle and step engine disagree, no way to decide | "We couldn't verify an answer for this problem"; incident logged |
+
+## 2. Test strategy (development time)
+
+| Layer | What | Tooling |
+|---|---|---|
+| Unit | every rule (match/guard/result), every parser ambiguity rule | pytest |
+| Property-based | random expression generators: `d/dx` of random expressions verifies; `∫ f'` returns something whose derivative is `f'`; print→parse round-trip | Hypothesis |
+| Golden step trees | human-approved snapshots of full solutions for curated problems; any change shows up as a reviewable diff | pytest + snapshot files |
+| Corpora | Rubi test suite (72,678 integrals with optimal antiderivatives, MIT); SymPy test problems (BSD); our own curated textbook-style sets per family (written in-house to avoid licensing problems); the 12000.org benchmark for comparison | nightly runner |
+| Cross-CAS | random problems solved by SymPy, Giac and FriCAS; disagreements triaged | nightly |
+| Parser | differential tests against SymPy Lark and CortexJS; fuzzing | CI |
+| Performance | latency per family on fixed corpora; alert on regressions | CI benchmark job |
+
+Licensing note on corpora: OpenStax and the Lample–Charton dataset are
+non-commercial (CC BY-NC); fine for an open-source project's internal
+evaluation, but check before redistributing derived data.
+
+## 3. Quality metrics (dashboard)
+
+Per family and per release:
+
+- **Coverage:** % full steps · % partial steps · % answer only · % unsolved.
+- **Correctness:** verification failures (target: 0 shown to users);
+  user-reported wrong answers.
+- **Readability proxies:** number of major steps; answer size relative to
+  Rubi's optimal antiderivative; special functions or complex numbers in
+  answers to real textbook problems (should be 0).
+- **Human rating:** each month a math teacher rates 50 random solutions on a
+  rubric (correct · clear · appropriate method · not too long) — the only
+  real measure of "human-like".
+- **Latency:** p50 / p95 / timeout rate.
+
+## 4. Release gates
+
+A rule-base release ships only if: no verification failures on the corpora;
+no coverage regression in any family; all golden diffs reviewed and approved;
+latency budgets met.

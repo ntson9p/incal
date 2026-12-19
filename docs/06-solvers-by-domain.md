@@ -1,0 +1,161 @@
+# 06 · Solvers by problem family
+
+Each problem family is a plug-in (`incal.solvers.<family>`) made of: goal
+types, rules, a strategy, message files, an oracle mapping, and tests. This
+document specifies the calculus families in detail (v1 scope,
+[ADR-0007](adr/0007-calculus-first.md)) and outlines the later ones.
+
+## 0. Shared algebra sub-steps (`incal.algebra`)
+
+Every calculus solution ends or pauses with algebra, so these rules come
+first. They are used through target-directed simplification
+([05 §4.1](05-step-engine.md)).
+
+| Group | Rules |
+|---|---|
+| Arithmetic | fold numbers, fraction arithmetic (common denominator, reduce), signs |
+| Polynomials | combine like terms, distribute, special products, long division, synthetic division |
+| Factoring | GCF, difference of squares, trinomials (sum–product, ac-method), grouping, sum/difference of cubes, rational-root theorem + synthetic division; SymPy `factor` as oracle/target |
+| Rational expressions | common denominators, cancel common factors (record excluded values), partial-fraction decomposition (set-up by denominator factors; coefficients by cover-up or by equating coefficients → small linear system with its own steps) |
+| Exponents & radicals | product/quotient/power rules, negative and fractional exponents, rationalize denominators |
+| Logarithms | product/quotient/power rules, change of base, `e^{\ln u}=u` with domain |
+| Trigonometry | reciprocal, Pythagorean, double/half-angle, power-reduction, product-to-sum, sum/difference; special values table |
+| Completing the square | `ax²+bx+c → a(x+h)²+k` |
+
+## 1. Derivatives (Phase 1)
+
+**Strategy.** Recursive descent on the outermost structure; each rule creates
+sub-goals for inner derivatives, which become collapsible sub-steps.
+
+| Structure | Rule (id) | Notes |
+|---|---|---|
+| constant, `x` | `d.const`, `d.identity` | trivial steps folded by default |
+| `c·f` | `d.const_multiple` | |
+| `f ± g` | `d.sum` | |
+| `x^n`, `\sqrt[n]{x}` | `d.power` | rewrite radical to power as a visible step |
+| `f·g`, `f·g·h` | `d.product` | generalized product rule for 3+ factors |
+| `f/g` | `d.quotient` | or "rewrite as product" when the numerator is constant (cheaper) |
+| `f(g(x))` | `d.chain` | shows `u = g(x)`, `du/dx` as a sub-solution |
+| `e^x`, `a^x`, `\ln x`, `\log_a x` | `d.exp`, `d.ln`, … | |
+| trig, inverse trig, hyperbolic | `d.sin` … `d.arctanh` | table-driven |
+| `f^g` (variable base and exponent) | `d.log_diff` | logarithmic differentiation |
+| `|f|` | `d.abs` | `\frac{f}{|f|}f'`, condition `f ≠ 0` |
+
+Then a **"Simplify"** group turns the raw result into a readable form (factor
+out common factors, combine fractions), targeting the oracle's `factor` /
+`cancel` / `together` form with the shortest teaching path.
+
+Variants: higher order (repeat with simplification in between), value at a
+point, tangent/normal line (point-slope form), implicit differentiation
+(differentiate both sides with `y = y(x)`, collect `\frac{dy}{dx}`, solve),
+partial derivatives (other variables treated as constants; stated in a step).
+
+Oracle: SymPy `diff`. Verification: numeric comparison at random points.
+
+## 2. Integrals (Phase 2)
+
+### 2.1 Indefinite integrals: tiers
+
+| Tier | Source | Coverage expectation | Status in design |
+|---|---|---|---|
+| T0 | table of standard integrals + linearity | basics | native rules |
+| T1 | textbook methods: derivative-divides, u-substitution, parts (LIATE, tabular, cyclic), trig powers, product-to-sum, partial fractions, completing the square, trig substitution, rationalizing substitutions, Weierstrass, Euler substitutions | all of a standard Calculus II course | **wrap** SymPy 1.15 `manualintegrate` (81/81 in the spike), then port to native rules |
+| T2 | Rubi (~7,500 rules, MIT) | ≈93% of the 106k-integral benchmark | provider interface; implementation chosen by the Phase-2 spike (below) |
+| T3 | oracle answer only (SymPy Risch/Meijer-G/heurisch, Giac, FriCAS) | whatever they solve | `gap` step: "computed by algorithm X" + verified answer |
+
+**Rubi provider spike (Phase 2).** Candidates, measured on a sample of the
+Rubi test suite for coverage, latency, and step readability:
+
+1. **Symja** (Java; full Rubi; structured `TraceForm` step trees; LGPL/GPL —
+   acceptable under the open-source decision) as a sidecar service.
+2. **`rubi-integrate`** (Python, MIT, pre-alpha, rule trace via
+   `return_trace`; ~22 s first-call load, then cached in a warm worker).
+3. **Own Rubi compiler**: translate the Mathematica rule files into `incal`
+   patterns (needs optional wildcards, AC matching, and ~740 utility
+   functions). Largest effort (estimated 3–6 engineer-months), best long-term
+   control.
+
+Recommended path: ship T0–T1 first; run the spike; adopt the cheapest
+candidate that meets the quality bar; keep the provider interface so the
+implementation can change later.
+
+**Readable answers.** Prefer the antiderivative that a teacher would write:
+`\ln|x|` rather than `\log(x)`, real forms over complex ones, no spurious
+piecewise conditions, smallest size (Rubi's "optimal antiderivative" is a
+useful size reference). Add `+ C` once at the end.
+
+### 2.2 Definite and improper integrals
+
+1. Find the antiderivative `F` (steps from §2.1, as a sub-solution).
+2. **Check continuity of `F` and integrability of `f` on `[a, b]`.** Naive FTC
+   is wrong when `f` has a singularity inside the interval
+   (`\int_{-1}^{1}\frac{dx}{x^2}` diverges; FTC would give −2) or when `F` has
+   a jump (Weierstrass substitution:
+   `\int_0^{2\pi}\frac{dx}{2+\cos x}=\frac{2\pi}{\sqrt3}`, naive FTC gives 0).
+   Singular points split the integral into improper pieces.
+3. Evaluate `F(b) − F(a)` with arithmetic steps; for infinite bounds or
+   singular endpoints, evaluate limits (sub-solutions from the limit solver).
+4. Shortcuts as rules: odd/even symmetry on symmetric intervals, substitution
+   with changed bounds (as an alternative to back-substitution).
+5. Verification: compare with `mpmath.quad` (high precision) and the oracle.
+6. If no antiderivative exists in closed form: numeric value, labelled as
+   approximate, plus special-function form when the oracle has one.
+
+## 3. Limits (Phase 3)
+
+No open-source library provides limit steps, so this solver is fully native.
+The answer oracle is SymPy's Gruntz algorithm, cross-checked by Giac and by
+numeric evaluation.
+
+```mermaid
+flowchart TD
+    S[lim f(x), x→a] --> D{Direct substitution<br/>defined & continuous?}
+    D -- yes --> DONE[Value]
+    D -- "c/0, c≠0" --> SIDE[One-sided analysis<br/>→ ±∞ or does not exist]
+    D -- indeterminate --> F{Form}
+    F -- "0/0" --> Z[factor & cancel · conjugate ·<br/>standard limits · substitution]
+    F -- "∞/∞" --> I[divide by dominant term ·<br/>growth hierarchy]
+    F -- "∞−∞" --> M[common denominator · conjugate]
+    F -- "0·∞" --> Q[rewrite as quotient]
+    F -- "1^∞, 0^0, ∞^0" --> E[y = f^g, take ln,<br/>limit of g·ln f, exponentiate<br/>or standard limit (1+k/x)^x]
+    Z & I & M & Q & E --> L{Still indeterminate?}
+    L -- yes --> H[L'Hôpital<br/>loop guard] --> L
+    L -- "still stuck" --> T[Series expansion<br/>leading terms]
+    T --> DONE
+    F -- bounded × vanishing --> SQ[Squeeze theorem] --> DONE
+```
+
+Details:
+
+- **Order matters for pedagogy:** algebraic methods (factor, conjugate,
+  dominant term) are cheaper in the cost model than L'Hôpital, so they are
+  preferred when they work; L'Hôpital is offered as an alternative method.
+- **Standard limits** table: `\frac{\sin u}{u}`, `\frac{1-\cos u}{u^2}`,
+  `\frac{e^u-1}{u}`, `\frac{\ln(1+u)}{u}`, `(1+\frac{k}{u})^u`, with
+  substitution `u = g(x)` when `g(x) → 0`.
+- **L'Hôpital guard:** stop after *k* applications or when the expression
+  repeats or grows (e.g. `\frac{e^x}{e^x}`-type cycles,
+  `\frac{\sqrt{x^2+1}}{x}` which cycles forever).
+- **Absolute values, piecewise functions, `\lfloor x\rfloor`:** compute both
+  one-sided limits; if they differ, "the limit does not exist" with both
+  values shown.
+- **Sequences** (`n → ∞`, integer `n`): same strategy plus `\sqrt[n]{n} → 1`,
+  ratio arguments, and the growth hierarchy `\ln n ≪ n^p ≪ a^n ≪ n! ≪ n^n`.
+- **Verification:** oracle value(s) must agree; numeric evaluation along
+  `a ± 10^{-k}` (or `10^{k}`) with high precision and extrapolation as a
+  sanity check.
+
+## 4. Later families (outline)
+
+| Family | Strategy outline | Sub-solvers used | Oracle |
+|---|---|---|---|
+| **Equations** (linear, quadratic, polynomial, rational, radical, absolute value, exponential, logarithmic, trigonometric) | isolate by inverse operations; quadratic: factor / formula / completing the square (alternatives); polynomial: rational roots + division; rational: LCD with excluded values; radical: isolate and square + extraneous-root check; abs: cases; exp/log: equal bases or take logs; trig: principal solutions + period | algebra | SymPy `solveset`, substitution check |
+| **Inequalities** | critical points + sign chart; abs: cases; interval notation answer | equations | SymPy `solve_univariate_inequality` |
+| **Systems** | substitution, elimination, Cramer, Gaussian elimination (alternatives) | linear algebra | SymPy `linsolve` / `nonlinsolve` |
+| **Function analysis** | domain (denominators, radicands, log args), range, intercepts, parity, asymptotes (limits), extrema & monotonicity (derivative + sign chart), concavity & inflection (2nd derivative) | derivatives, limits, equations | SymPy `calculus.util` |
+| **Series** | Taylor/Maclaurin from derivative table → general term; convergence: divergence test → geometric / p-series → comparison / limit comparison → ratio (factorials, exponentials) → root (n-th powers) → integral test → alternating series test; sums: telescoping, geometric, power-sum formulas | limits, derivatives, integrals | SymPy `series`, `summation`, `is_convergent`; numeric partial sums |
+| **ODEs** | `classify_ode` picks the method; one template per hint: separable, linear (integrating factor), exact, Bernoulli, homogeneous, 2nd-order constant coefficients (characteristic equation: distinct/repeated/complex roots), undetermined coefficients, variation of parameters (Wronskian), Cauchy–Euler; IVPs apply conditions | integrals, equations, linear algebra | SymPy `dsolve`, residual check `checkodesol` |
+| **Laplace transforms** | linearity + table + shifting theorems; inverse via partial fractions + table; solving ODEs by Laplace | partial fractions | SymPy `laplace_transform` |
+| **Linear algebra** | row operations recorded as named steps (`R_2 ← R_2 − 3R_1`); determinant by cofactor (≤ 3×3) or row reduction; inverse by `[A|I]`; rank/RREF; eigenvalues via `\det(A−λI)` → characteristic polynomial → roots → null spaces | equations | SymPy `Matrix` |
+| **Multivariable** | partial derivatives, gradient, directional derivative, iterated double/triple integrals (inner first, each a sub-solution), polar/cylindrical/spherical changes with Jacobian | derivatives, integrals | SymPy |
+| **Pre-algebra / statistics** | fraction and decimal arithmetic, order of operations, GCD/LCM, prime factorization, percent; mean/median/mode/variance | — | Python exact arithmetic |
