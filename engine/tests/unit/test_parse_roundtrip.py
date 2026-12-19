@@ -291,6 +291,19 @@ FRAGMENTS = [
     st.one_of(st.lists(st.sampled_from(FRAGMENTS), max_size=30).map("".join), st.text(max_size=40))
 )
 def test_fuzz_only_parse_errors(source: str) -> None:
+    elapsed = _timed_parse(source)
+    if elapsed >= FUZZ_SECONDS:
+        # A pathological input is slow every time; one stall of the machine
+        # (a busy CI runner, a garbage collection) is not (CI, 2026-12-19:
+        # 0.91 s once, fast on replay).
+        elapsed = min(elapsed, _timed_parse(source))
+    assert elapsed < FUZZ_SECONDS, source
+
+
+FUZZ_SECONDS = 0.5
+
+
+def _timed_parse(source: str) -> float:
     start = time.perf_counter()
     try:
         result = parse_latex(source)
@@ -302,4 +315,4 @@ def test_fuzz_only_parse_errors(source: str) -> None:
     else:
         # anything that parses can be printed and read back
         parse_latex(to_latex(result.expr))
-    assert time.perf_counter() - start < 0.5
+    return time.perf_counter() - start
