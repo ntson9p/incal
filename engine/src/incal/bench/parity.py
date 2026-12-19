@@ -272,7 +272,9 @@ def _leaves(e: Expr) -> int:
 def _solve_safely(p: SampleProblem) -> Row:
     try:
         return solve_row(p)
-    except Exception as err:  # one problem never stops the run
+    except (KeyboardInterrupt, SystemExit):
+        raise
+    except BaseException as err:  # one problem never stops the run (a stray alarm included)
         row = Row(p.id, p.stratum, p.rubi_steps, p.optimal_leaf_count)
         row.cells["incal"] = Cell(status="crash", detail=repr(err)[:200])
         return row

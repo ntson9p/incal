@@ -9,6 +9,7 @@ perturbations.
 from __future__ import annotations
 
 import signal
+import sys
 import threading
 import time
 
@@ -245,6 +246,32 @@ def test_time_limit_cannot_be_swallowed() -> None:
             except Exception:  # what library code does
                 continue
     assert time.monotonic() - start < 2
+    assert signal.getitimer(signal.ITIMER_REAL)[0] == 0
+
+
+@pytest.mark.skipif(
+    not hasattr(signal, "setitimer") or threading.current_thread() is not threading.main_thread(),
+    reason="needs SIGALRM in the main thread",
+)
+def test_a_repeat_alarm_while_the_limit_ends_is_ignored() -> None:
+    """Unwinding a deep SymPy stack can outlast the repeat interval: an
+    alarm that lands in the limit's own code (turning the first alarm into
+    OracleTimeoutError) is ignored, never raised past the limit."""
+    from incal.oracle import limits  # noqa: PLC0415
+
+    cm = limits.time_limit(30)
+    cm.__enter__()
+    handler = signal.getsignal(signal.SIGALRM)
+    assert callable(handler)
+    handler(signal.SIGALRM, cm.gen.gi_frame)  # inside time_limit itself: ignored
+    try:
+        handler(signal.SIGALRM, sys._getframe())  # inside the block: raised
+    except BaseException as alarm:  # the alarm is a BaseException
+        first = alarm
+    else:
+        pytest.fail("the alarm was not raised inside the block")
+    with pytest.raises(oracle.OracleTimeoutError):
+        cm.__exit__(type(first), first, first.__traceback__)
     assert signal.getitimer(signal.ITIMER_REAL)[0] == 0
 
 

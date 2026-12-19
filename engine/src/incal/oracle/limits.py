@@ -12,6 +12,7 @@ is restored when the inner block ends.
 
 from __future__ import annotations
 
+import contextlib
 import signal
 import threading
 import time
@@ -24,6 +25,14 @@ from incal.oracle.errors import OracleTimeoutError
 REPEAT_SECONDS = 0.5
 """After the limit, the alarm fires again at this interval until the block
 ends (in case code inside swallows it)."""
+
+_BOUNDARY = frozenset({__file__, contextlib.__file__})
+"""Where a repeated alarm is ignored: the code that is already handling the
+first one (:func:`time_limit` turning it into :class:`OracleTimeoutError`,
+``contextlib`` passing it into the block). Unwinding a deep SymPy stack can
+take longer than :data:`REPEAT_SECONDS` on a loaded machine, and a repeat
+raised there would escape as a bare ``_Alarm``. The next repeat comes
+:data:`REPEAT_SECONDS` later, so a limit is never lost."""
 
 
 class _Alarm(BaseException):
@@ -56,7 +65,9 @@ def time_limit(seconds: float) -> Iterator[None]:
 
     token = object()
 
-    def on_alarm(_signum: int, _frame: FrameType | None) -> None:
+    def on_alarm(_signum: int, frame: FrameType | None) -> None:
+        if frame is not None and frame.f_code.co_filename in _BOUNDARY:
+            return
         raise _Alarm(token)
 
     previous = signal.signal(signal.SIGALRM, on_alarm)
