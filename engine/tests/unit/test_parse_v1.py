@@ -957,3 +957,12 @@ def test_frac_hint_is_only_on_slash() -> None:
     e = p("\\frac{a}{b}")
     assert isinstance(e, Frac)
     assert hints(e) == ()
+
+
+def test_plus_infinity() -> None:
+    assert (
+        parse_latex(r"\int_{0}^{+\infty} e^{-x}\,dx").expr
+        == parse_latex(r"\int_{0}^{\infty} e^{-x}\,dx").expr
+    )
+    with pytest.raises(ParseError):
+        parse_latex("+x")

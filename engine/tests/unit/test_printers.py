@@ -195,3 +195,9 @@ def test_number_arguments_are_consistent() -> None:
     assert to_latex(growth) == "1.5^{x}\\ln 1.5"
     for e in (apply("ln", Dec("1.5")), mul(apply("ln", Dec("1.5")), x), growth):
         _round_trips(e)
+
+
+@pytest.mark.parametrize("fn", ["FresnelS", "FresnelC", "Si", "Ci", "erf", "Gamma"])
+def test_special_functions_read_back(fn: str) -> None:
+    e = Apply(fn, (sym("x"),))
+    assert parse_latex(to_latex(e)).expr == e

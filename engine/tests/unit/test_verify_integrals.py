@@ -234,3 +234,33 @@ def test_symbols_named_like_bindings_are_wrapped() -> None:
     # a step written in u is checked with u = x + 1
     st = _step(Sym("u"), p("x+1"), (("u", p("x+1")),))
     assert step_equivalence(st).status == VStatus.PASSED
+
+
+def test_realness_sweep_reaches_beyond_the_derivative_points() -> None:
+    # (x + 4)^{1/3} is the principal (complex) root below -4, where the
+    # integrand x \sqrt[3]{x + 4} is real: a deliberately wrong form of the
+    # antiderivative that agrees with it on [-4, 4].
+    x = Sym("x")
+    f = parse_latex(r"x\sqrt[3]{x+4}").expr
+    wrong = parse_latex(r"\frac{3(x+4)^{7/3}}{7}-3(x+4)^{4/3}").expr
+    assert antiderivative(f, wrong, x).status == VStatus.FAILED
+    real = parse_latex(r"\frac{3\sqrt[3]{x+4}^{7}}{7}-3\sqrt[3]{x+4}^{4}").expr
+    assert antiderivative(f, real, x).status != VStatus.FAILED
+
+
+@pytest.mark.parametrize(
+    "problem",
+    [
+        r"\int_{-\infty}^{0} e^x\,dx",
+        r"\int_{-\infty}^{\infty}\frac{1}{1+x^2}\,dx",
+        r"\int_{-2}^{2}|x|\,dx",
+        r"\int_{-3}^{1}|x+1|\,dx",
+    ],
+)
+def test_quadrature_on_infinite_ranges_and_kinks(problem: str) -> None:
+    goal = parse_latex(problem).expr
+    assert isinstance(goal, Integral)
+    assert goal.lower is not None and goal.upper is not None
+    value = oracle.integrate_definite(goal.expr, goal.var, goal.lower, goal.upper)
+    assert equivalent(goal, value).status == VStatus.NUMERIC
+    assert equivalent(goal, add(value, Int(1))).status == VStatus.FAILED

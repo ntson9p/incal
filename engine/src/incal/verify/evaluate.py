@@ -24,6 +24,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from fractions import Fraction
+from itertools import pairwise
 from typing import Any
 
 import mpmath
@@ -252,13 +253,46 @@ def _definite(e: Integral, env: Mapping[Sym, Mpc], fns: Functions) -> Mpc | None
     dps = mpmath.mp.dps
     try:
         with mpmath.workdps(dps + QUAD_GUARD_DIGITS):
-            value, error = mpmath.quad(f, [a, b], error=True)
+            points = [a, *_kinks(e, env, fns, a, b), b]
+            value, error = mpmath.quad(f, points, error=True)
     except (ValueError, ZeroDivisionError, OverflowError, TypeError):
         return None
     tolerance = mpmath.mpf(10) ** (QUAD_GUARD_DIGITS - dps)
     if not mpmath.isfinite(value) or error > tolerance * max(mpmath.mpf(1), abs(value)):
         return None
     return +value  # rounded to the caller's precision
+
+
+KINK_SAMPLES = 256
+"""Samples of each ``|u|`` argument when looking for its sign changes."""
+
+
+def _kinks(e: Integral, env: Mapping[Sym, Mpc], fns: Functions, a: Mpc, b: Mpc) -> list[Mpc]:
+    """Points inside a finite ``[a, b]`` where the argument of an absolute
+    value changes sign: quadrature converges fast on each smooth piece
+    (``\\int_{-2}^{2}|x|\\,dx`` is split at 0)."""
+    if not (mpmath.isfinite(a) and mpmath.isfinite(b)):
+        return []
+    lo, hi = (a, b) if a <= b else (b, a)
+    found: list[Mpc] = []
+    for _, n in e.expr.walk():
+        if not (isinstance(n, Apply) and n.fn == "abs" and e.var in n.args[0].free_symbols()):
+            continue
+        u = n.args[0]
+
+        def g(t: Mpc, u: Expr = u) -> Mpc:
+            v = _mp(u, {**env, e.var: t}, fns)
+            return mpmath.nan if v is None else mpmath.re(v)
+
+        grid = [lo + (hi - lo) * mpmath.mpf(i) / KINK_SAMPLES for i in range(KINK_SAMPLES + 1)]
+        values = [g(t) for t in grid]
+        for (t0, v0), (t1, v1) in pairwise(zip(grid, values, strict=True)):
+            if v0 == 0 and lo < t0:
+                found.append(t0)
+            elif v0 * v1 < 0:
+                found.append(mpmath.findroot(g, (t0, t1), solver="anderson"))
+    inner = sorted({t for t in found if lo < t < hi})
+    return inner if a <= b else inner[::-1]
 
 
 def _bounds(e: Bounds, env: Mapping[Sym, Mpc], fns: Functions) -> Mpc | None:
@@ -274,6 +308,8 @@ def _bound(e: Expr, env: Mapping[Sym, Mpc], fns: Functions) -> Mpc | None:
     """A bound of a definite integral: a number or ±∞."""
     if isinstance(e, Const) and e.kind in (ConstKind.INF, ConstKind.NEG_INF):
         return mpmath.inf if e.kind is ConstKind.INF else -mpmath.inf
+    if isinstance(e, Neg) and isinstance(e.arg, Const) and e.arg.kind is ConstKind.INF:
+        return -mpmath.inf  # -\\infty as written
     v = _mp(e, env, fns)
     if v is None or mpmath.im(v) != 0:
         return None

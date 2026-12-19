@@ -534,6 +534,12 @@ REALNESS_SWEEP = 24
 in between, and a few sample points can miss that interval."""
 
 
+WIDE_SCALES = (1, 4, 16)
+"""The realness sweep also draws from ``[-16, 16]`` and ``[-64, 64]``: an
+answer can stop being real far from the derivative check's points
+(``(x + 4)^{1/3}`` below ``-4``, where ``x\\sqrt[3]{x + 4}`` is real)."""
+
+
 def _realness_sweep(
     da: Expr,
     sides: tuple[Expr, ...],
@@ -542,8 +548,9 @@ def _realness_sweep(
     conditions: tuple[Expr, ...],
 ) -> str | None:
     checked = 0
-    for _ in range(MAX_DRAWS):
-        env_q = {s: _draw(rng, s) for s in syms}
+    for i in range(MAX_DRAWS):
+        scale = WIDE_SCALES[i % len(WIDE_SCALES)]
+        env_q = {s: _draw(rng, s) * scale for s in syms}
         if not _admissible(conditions, env_q):
             continue
         env = {s: mpmath.mpf(v.numerator) / v.denominator for s, v in env_q.items()}

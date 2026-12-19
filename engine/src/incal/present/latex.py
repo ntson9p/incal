@@ -369,10 +369,10 @@ def is_dependent(e: Expr) -> bool:
 
 _SPECIAL_NAMES = {
     "Gamma": "\\Gamma",
-    "FresnelS": "\\operatorname{S}",
-    "FresnelC": "\\operatorname{C}",
 }
-"""Special functions whose printed name differs from the IR name."""
+"""Special functions whose printed name differs from the IR name. The
+Fresnel integrals keep their full names (``\\operatorname{FresnelS}``):
+``\\operatorname{S}(x)`` would read back as ``S \\cdot x``."""
 
 
 def _fn_name(fn: str) -> str:

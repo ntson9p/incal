@@ -339,6 +339,9 @@ class Parser:
                 op = self._advance()
                 arg = self._expr(BP_NEG)
                 return RNeg(arg, _span(op, arg))
+            if t.text == "+" and self._tok(self._pos + 1).is_cmd("infty"):
+                self._advance()  # +\infty, as in \int_0^{+\infty}: the plus says nothing
+                return self._nud()
         raise self._no_operand(t)
 
     def _starts_operand(self, i: int) -> bool:
