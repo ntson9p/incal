@@ -157,6 +157,26 @@ Python package) can find the target and a raw proof; the raw proof is then
 regrouped into teaching steps. This is an optimization to evaluate, not a
 dependency.
 
+**As built in Phase 1** (`incal.algebra.terms`, `incal.algebra.simplify`):
+the target is not asked of SymPy but computed by a deterministic normal form
+of our own (terms `c·Π bᵢ^eᵢ` with exact rational coefficients), so the
+path is a fixed sequence of verified stages, each shown only if it changes
+something:
+
+| Stage | Rule id | What it does |
+|---|---|---|
+| 1. Simplify each term | `alg.simplify_terms` | multiply numbers, merge powers, negative powers as fractions; odd roots merged (`∛x·∛x² = x`), whole powers out of roots, `\|u\|² = u²` for real `u`, `e^{R ln w} = w^R` |
+| 2. Take out a common factor | `alg.factor_common` | `e^x sin x + e^x cos x → e^x(sin x + cos x)`, clears fractions in a fraction |
+| 3. Expand | `alg.expand` | distribute products over sums; expand small powers of sums when the result is smaller (`(x−1)² + (x+1)² → 2x² + 2`) |
+| 4. Combine like terms | `alg.combine_like_terms` | collect, order polynomials by degree |
+| 5. Cancel common factors | `alg.cancel` | shared powers of a sum's terms, then polynomial GCDs in one variable (`x`, or `sin x`) via exact `Q[x]` arithmetic |
+| 6. Use identities | `trig.identities` | Pythagorean (circular and hyperbolic) and quotient/reciprocal identities (`−sin x/cos x → −tan x`, `1/cos² x → sec² x`) |
+
+Every rewrite is sound for real values (or agrees as principal values, the
+semantics the verifier evaluates); domain-dependent laws are guarded
+(`√(x²)` stays, `(x³)^{1/4}` is not rewritten). Tangent and normal lines end
+in slope-intercept form `y = mx + c` with `c` evaluated separately.
+
 ## 5. The step tree (data model)
 
 ```text
