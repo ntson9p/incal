@@ -2,16 +2,21 @@
 
 You asked to process only LaTeX, and to be told if other formats are worth it
 and what they cost. Short answer: **LaTeX is the right core format**. One
-extra format, **plain-text calculator syntax**, is worth adding early; the
-rest should wait for a concrete demand.
+extra format, **plain-text calculator syntax**, has the best value for its
+cost; the rest should wait for a concrete demand.
 
-## 1. Key point: users do not need to know LaTeX
+> **Decision (2026-12-19):** v1 accepts **LaTeX only**
+> ([ADR-0009](adr/0009-backend-only-scope.md)). The table below stays as the
+> reference for adding formats later.
 
-The web client uses the **MathLive** editor (MIT): users click or type into a
-visual math field with a virtual keyboard (works on phones), and the editor
-produces LaTeX. So "LaTeX-only" in the engine does **not** mean users must
-write LaTeX by hand. Symbolab works the same way (a MathQuill-style editor
-producing LaTeX, rendered with KaTeX).
+## 1. Key point: end users never need to type LaTeX
+
+v1 has no graphical front end, so its callers (developers, the CLI, other
+programs) send LaTeX directly. When a client is built later, it can use the
+**MathLive** editor (MIT): users click or type into a visual math field with a
+virtual keyboard, and the editor produces LaTeX. So "LaTeX-only" in the engine
+never forces end users to write LaTeX by hand. Symbolab works the same way (a
+MathQuill-style editor producing LaTeX, rendered with KaTeX).
 
 ## 2. All formats compared
 
@@ -44,13 +49,14 @@ a hosted OCR API (Mathpix) is a call to an external AI service, though, so if
 the constraint is meant strictly, use a self-hosted open model. This is a
 product decision to take when the mobile app is planned.
 
-## 4. Recommendation
+## 4. Recommendation and decision
 
-1. **Launch:** LaTeX via MathLive + raw LaTeX in the API.
-2. **Phase 1–2:** plain-text calculator syntax (3–4 wk). It reuses the
-   interpretation pass, so it is cheap relative to its reach, and it enables
-   shareable plain URLs such as `/solve?q=int x^2 dx`.
-3. **Phase 6+:** photo OCR with a self-hosted model, when a mobile app exists.
+1. **v1 (decided):** LaTeX only, through the API and the CLI.
+2. **First addition after v1, if wanted:** plain-text calculator syntax
+   (3–4 wk). It reuses the interpretation pass, so it is cheap relative to its
+   reach, and it enables shareable URLs such as `/solve?q=int x^2 dx`.
+3. **With a mobile app, if one is ever built:** photo OCR with a self-hosted
+   model.
 4. **On demand only:** MathJSON, Presentation MathML, OMML, handwriting.
 5. **Skip:** Content MathML, AsciiMath, UnicodeMath.
 
