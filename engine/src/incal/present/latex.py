@@ -1,0 +1,311 @@
+"""LaTeX printer for the IR (docs/03 §8).
+
+* Minimal parentheses from precedence; ``\\left( \\right)`` only around tall
+  content (fractions, big operators).
+* Highlights: ``highlights`` maps a path to a class number; the printed
+  sub-expression is wrapped in ``\\htmlClass{hl-N}{…}`` (KaTeX, with
+  ``trust`` limited to ``\\htmlClass``). ``color=True`` emits
+  ``\\color{…}`` instead, for static exports.
+* The output re-parses to the same tree with ``incal.parse`` (round trip).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+
+from incal.ir.nodes import (
+    Add,
+    Apply,
+    Const,
+    ConstKind,
+    Dec,
+    Derivative,
+    Eq,
+    Expr,
+    Frac,
+    Int,
+    Integral,
+    Limit,
+    Mul,
+    Ne,
+    Neg,
+    Path,
+    Pow,
+    Rat,
+    Root,
+    Sym,
+    Wild,
+    WildSeq,
+)
+
+PREC_REL = 1
+PREC_ADD = 10
+PREC_NEG = 15
+PREC_MUL = 20
+PREC_APPLY = 25
+PREC_POW = 30
+PREC_ATOM = 100
+
+_OPERATOR_NAMES = {
+    "sin",
+    "cos",
+    "tan",
+    "cot",
+    "sec",
+    "csc",
+    "arcsin",
+    "arccos",
+    "arctan",
+    "sinh",
+    "cosh",
+    "tanh",
+    "coth",
+    "ln",
+    "exp",
+}
+_CONSTANTS = {
+    ConstKind.E: "e",
+    ConstKind.PI: "\\pi",
+    ConstKind.I: "i",
+    ConstKind.INF: "\\infty",
+    ConstKind.NEG_INF: "-\\infty",
+    ConstKind.UNDEFINED: "\\text{undefined}",
+}
+_TALL = ("\\frac", "\\int", "\\sum", "\\prod", "\\lim", "\\sqrt")
+_COLORS = ("#1565c0", "#c62828", "#2e7d32", "#6a1b9a", "#ef6c00", "#00838f")
+
+
+def to_latex(
+    expr: Expr, highlights: Mapping[Path, int] | None = None, *, color: bool = False
+) -> str:
+    """Render ``expr`` as LaTeX, wrapping highlighted paths."""
+    return _Printer(dict(highlights or {}), color).p(expr, (), 0)
+
+
+def precedence(expr: Expr) -> int:
+    """Binding strength of the node's outermost operator."""
+    if isinstance(expr, (Eq, Ne)):
+        return PREC_REL
+    if isinstance(expr, Add):
+        return PREC_ADD
+    if isinstance(expr, Neg):
+        return PREC_NEG
+    if isinstance(expr, (Mul, Integral, Limit)):
+        return PREC_MUL
+    if isinstance(expr, Derivative):
+        return PREC_APPLY
+    if isinstance(expr, Apply):
+        return PREC_ATOM if expr.fn == "abs" or not expr.is_known else PREC_APPLY
+    if isinstance(expr, Pow):
+        return PREC_POW
+    if isinstance(expr, Int) and expr.value < 0:
+        return PREC_NEG
+    if isinstance(expr, Rat):
+        return PREC_NEG if expr.p < 0 else PREC_ATOM
+    if isinstance(expr, Const) and expr.kind is ConstKind.NEG_INF:
+        return PREC_NEG
+    return PREC_ATOM
+
+
+def paren(s: str) -> str:
+    """Parenthesize; ``\\left( \\right)`` only for tall content."""
+    if any(t in s for t in _TALL):
+        return f"\\left({s}\\right)"
+    return f"({s})"
+
+
+class _Printer:
+    def __init__(self, highlights: dict[Path, int], color: bool) -> None:
+        self.highlights = highlights
+        self.color = color
+
+    def p(self, e: Expr, path: Path, min_prec: int) -> str:
+        """Print ``e`` at ``path``; parenthesize if it binds weaker than
+        ``min_prec``."""
+        s = self._wrap(path, self._node(e, path))
+        return paren(s) if precedence(e) < min_prec else s
+
+    def _node(self, e: Expr, path: Path) -> str:
+        if isinstance(e, Int):
+            return str(e.value)
+        if isinstance(e, Rat):
+            sign = "-" if e.p < 0 else ""
+            return f"{sign}\\frac{{{abs(e.p)}}}{{{e.q}}}"
+        if isinstance(e, Dec):
+            return e.text
+        if isinstance(e, Sym):
+            return _symbol(e.name)
+        if isinstance(e, Const):
+            return _CONSTANTS[e.kind]
+        if isinstance(e, Add):
+            return self._add(e, path)
+        if isinstance(e, Mul):
+            return self._mul(e, path)
+        if isinstance(e, Neg):
+            inner = self.p(e.arg, (*path, 0), PREC_MUL)
+            return f"-{inner}"
+        if isinstance(e, Frac):
+            num = self.p(e.num, (*path, 0), 0)
+            den = self.p(e.den, (*path, 1), 0)
+            return f"\\frac{{{num}}}{{{den}}}"
+        if isinstance(e, Pow):
+            return self._pow(e, path)
+        if isinstance(e, Root):
+            rad = self.p(e.radicand, (*path, 0), 0)
+            if isinstance(e.index, Int) and e.index.value == 2:
+                return f"\\sqrt{{{rad}}}"
+            return f"\\sqrt[{self.p(e.index, (*path, 1), 0)}]{{{rad}}}"
+        if isinstance(e, Apply):
+            return self._apply(e, path, force_parens=False)
+        if isinstance(e, Derivative):
+            var = self.p(e.var, (*path, 1), PREC_ATOM)
+            if e.order == 1:
+                op = f"\\frac{{d}}{{d{var}}}"
+            else:
+                op = f"\\frac{{d^{{{e.order}}}}}{{d{var}^{{{e.order}}}}}"
+            return f"{op}{paren(self.p(e.expr, (*path, 0), 0))}"
+        if isinstance(e, Integral):
+            body = self.p(e.expr, (*path, 0), PREC_MUL + 1)
+            var = self.p(e.var, (*path, 1), PREC_ATOM)
+            if e.lower is not None and e.upper is not None:
+                lo = self.p(e.lower, (*path, 2), 0)
+                hi = self.p(e.upper, (*path, 3), 0)
+                return f"\\int_{{{lo}}}^{{{hi}}} {body}\\,d{var}"
+            return f"\\int {body}\\,d{var}"
+        if isinstance(e, Limit):
+            var = self.p(e.var, (*path, 1), PREC_ATOM)
+            point = self.p(e.point, (*path, 2), 0)
+            side = f"^{{{e.side}}}" if e.side else ""
+            body = self.p(e.expr, (*path, 0), PREC_MUL + 1)
+            return f"\\lim_{{{var}\\to {point}{side}}} {body}"
+        if isinstance(e, Eq):
+            return f"{self.p(e.lhs, (*path, 0), PREC_ADD)} = {self.p(e.rhs, (*path, 1), PREC_ADD)}"
+        if isinstance(e, Ne):
+            lhs, rhs = self.p(e.lhs, (*path, 0), PREC_ADD), self.p(e.rhs, (*path, 1), PREC_ADD)
+            return f"{lhs} \\neq {rhs}"
+        if isinstance(e, Wild):
+            return f"\\mathtt{{{e.name}}}"
+        if isinstance(e, WildSeq):
+            return f"\\mathtt{{{e.name}\\ldots}}"
+        raise TypeError(f"no LaTeX form for {type(e).__name__}")  # pragma: no cover
+
+    def _add(self, e: Add, path: Path) -> str:
+        parts: list[str] = []
+        for i, t in enumerate(e.terms):
+            tp = (*path, i)
+            if i == 0:
+                parts.append(self.p(t, tp, PREC_ADD))
+            elif isinstance(t, Neg) and tp not in self.highlights:
+                parts.append(f" - {self.p(t.arg, (*tp, 0), PREC_MUL)}")
+            elif isinstance(t, Int) and t.value < 0 and tp not in self.highlights:
+                parts.append(f" - {-t.value}")
+            else:
+                s = self.p(t, tp, PREC_ADD + 1)
+                if s.startswith("-"):
+                    s = paren(s)
+                parts.append(f" + {s}")
+        return "".join(parts)
+
+    def _mul(self, e: Mul, path: Path) -> str:
+        # Operator choices are made on the *plain* rendering, so highlight
+        # markup can never hide a digit that needs a \cdot.
+        plain = _Printer({}, color=False) if self.highlights else self
+        out = ""
+        prev_plain = ""
+        prev: Expr | None = None
+        n = len(e.factors)
+        for i, f in enumerate(e.factors):
+            fp = (*path, i)
+            s, s_plain = self._factor(f, fp, i, n), plain._factor(f, fp, i, n)
+            if i > 0 and s_plain.startswith("-"):
+                s = paren(s)
+            if prev is not None and _needs_cdot(prev, prev_plain, s_plain):
+                out += " \\cdot "
+            out += s
+            prev, prev_plain = f, s_plain
+        return out
+
+    def _factor(self, f: Expr, fp: Path, i: int, n: int) -> str:
+        if isinstance(f, Apply) and f.is_known and i < n - 1:
+            return self._wrap(fp, self._apply(f, fp, force_parens=True))
+        return self.p(f, fp, PREC_MUL + 1 if i > 0 else PREC_MUL)
+
+    def _wrap(self, path: Path, s: str) -> str:
+        if path in self.highlights:
+            k = self.highlights[path]
+            if self.color:
+                return f"{{\\color{{{_COLORS[(k - 1) % len(_COLORS)]}}}{s}}}"
+            return f"\\htmlClass{{hl-{k}}}{{{s}}}"
+        return s
+
+    def _pow(self, e: Pow, path: Path) -> str:
+        exp = self.p(e.exp, (*path, 1), 0)
+        if isinstance(e.base, Const) and e.base.kind is ConstKind.E:
+            return f"e^{{{exp}}}"
+        if isinstance(e.base, Apply) and e.base.is_known and "fn_power" in e.hints():
+            fn = _fn_name(e.base.fn)
+            arg = self.p(e.base.args[0], (*path, 0, 0), PREC_POW)
+            return f"{fn}^{{{exp}}} {arg}"
+        base = self.p(e.base, (*path, 0), PREC_POW + 1)
+        return f"{base}^{{{exp}}}"
+
+    def _apply(self, e: Apply, path: Path, *, force_parens: bool) -> str:
+        args = [self.p(a, (*path, i), 0) for i, a in enumerate(e.args)]
+        if e.fn == "abs":
+            return f"\\left|{args[0]}\\right|"
+        if e.fn == "exp":
+            return f"e^{{{args[0]}}}"
+        if e.fn == "log":
+            return f"\\log_{{{args[0]}}}{paren(args[1])}"
+        if not e.is_known:
+            return f"{_symbol(e.fn)}{paren(', '.join(args))}"
+        fn = _fn_name(e.fn)
+        (arg,) = e.args
+        simple = isinstance(arg, (Sym, Const)) or (isinstance(arg, Int) and arg.value >= 0)
+        if simple and not force_parens:
+            return f"{fn} {args[0]}"
+        return f"{fn}{paren(args[0])}"
+
+
+def _fn_name(fn: str) -> str:
+    return f"\\{fn}" if fn in _OPERATOR_NAMES else f"\\operatorname{{{fn}}}"
+
+
+def _symbol(name: str) -> str:
+    greek = {
+        "alpha",
+        "beta",
+        "gamma",
+        "delta",
+        "epsilon",
+        "theta",
+        "lambda",
+        "mu",
+        "phi",
+        "psi",
+        "omega",
+        "sigma",
+        "tau",
+        "rho",
+        "eta",
+        "zeta",
+        "xi",
+        "nu",
+        "kappa",
+        "chi",
+    }
+    if name in greek:
+        return f"\\{name}"
+    if len(name) == 1:
+        return name
+    return f"\\mathrm{{{name}}}"
+
+
+def _needs_cdot(prev: Expr, prev_plain: str, nxt_plain: str) -> bool:
+    """Juxtaposition would misread: ``3`` ``2`` → 32, ``2`` ``\\frac12`` →
+    a mixed number, an operator followed by a factor."""
+    if isinstance(prev, Derivative):
+        return True
+    if nxt_plain[:1].isdigit() or nxt_plain.startswith("."):
+        return True
+    return nxt_plain.startswith("\\frac") and prev_plain[-1:].isdigit()

@@ -1,0 +1,142 @@
+# Phase 0 corpus: the hand-written derivative rule set (power, sum, constant
+# multiple) end to end. Expected answers are not stored here: the pipeline
+# compares every answer with the SymPy oracle and verifies every step.
+# `expect_status` is a gate on the outcome, not an answer.
+
+title = "Phase 0 derivatives"
+family = "derivative"
+
+[[problem]]
+id = "d001"
+latex = '\frac{d}{dx}\left(3x^2+5x-7\right)'
+expect_status = "full_steps"
+
+[[problem]]
+id = "d002"
+latex = '\frac{d}{dx}\left(x^3-4x^2\right)'
+expect_status = "full_steps"
+
+[[problem]]
+id = "d003"
+latex = '\frac{d}{dx}x^5'
+expect_status = "full_steps"
+
+[[problem]]
+id = "d004"
+latex = '\frac{d}{dx}\left(4x^3\right)'
+expect_status = "full_steps"
+
+[[problem]]
+id = "d005"
+latex = '\frac{d}{dx}\left(x^{-3}\right)'
+expect_status = "full_steps"
+
+[[problem]]
+id = "d006"
+latex = '\frac{d}{dx}\sqrt{x}'
+expect_status = "full_steps"
+
+[[problem]]
+id = "d007"
+latex = '\frac{d}{dx}\frac{1}{x}'
+expect_status = "full_steps"
+
+[[problem]]
+id = "d008"
+latex = '\frac{d}{dx}\frac{3}{x^2}'
+expect_status = "full_steps"
+
+[[problem]]
+id = "d009"
+latex = '\frac{d}{dx}\frac{x^2}{2}'
+expect_status = "full_steps"
+
+[[problem]]
+id = "d010"
+latex = '\frac{d}{dx}\left(-x^4\right)'
+expect_status = "full_steps"
+
+[[problem]]
+id = "d011"
+latex = '\frac{d^2}{dx^2}x^5'
+expect_status = "full_steps"
+
+[[problem]]
+id = "d012"
+latex = '\frac{d}{dx}\left(2x^4-3x^3+x^2-x+1\right)'
+expect_status = "full_steps"
+
+[[problem]]
+id = "d013"
+latex = '\frac{d}{dx}7'
+expect_status = "full_steps"
+
+[[problem]]
+id = "d014"
+latex = '\frac{d}{dx}x'
+expect_status = "full_steps"
+
+[[problem]]
+id = "d015"
+latex = '\frac{d}{dx}\left(x^{\frac{2}{3}}\right)'
+expect_status = "full_steps"
+
+[[problem]]
+id = "d016"
+latex = '\frac{d}{dx}\left(\frac{x^3+x}{4}\right)'
+expect_status = "full_steps"
+
+[[problem]]
+id = "d017"
+latex = '\frac{d}{dt}\left(5t^2-2t\right)'
+expect_status = "full_steps"
+
+[[problem]]
+id = "d018"
+latex = '\frac{d^3}{dx^3}\left(x^4-2x\right)'
+expect_status = "full_steps"
+
+[[problem]]
+id = "d019"
+latex = '\frac{d}{dx}\left(0.5x^2\right)'
+expect_status = "full_steps"
+
+[[problem]]
+id = "d020"
+latex = '\frac{d}{dx}\left(x^2+\pi\right)'
+expect_status = "full_steps"
+
+# Beyond the Phase 0 rules: the oracle closes the gap or answers alone.
+
+[[problem]]
+id = "d021"
+latex = '\frac{d}{dx}\left(\sin x+x^2\right)'
+expect_status = "answer_only"
+
+[[problem]]
+id = "d022"
+latex = '\frac{d}{dx}\left(3\sin x\right)'
+expect_status = "partial_steps"
+
+[[problem]]
+id = "d024"
+latex = '\frac{d}{dx}\left(x^2\sin x\right)'
+expect_status = "answer_only"
+
+[[problem]]
+id = "d023"
+latex = 'x^3+2x'
+task = "differentiate"
+expect_status = "full_steps"
+
+# Errors are part of the contract too.
+
+[[problem]]
+id = "e001"
+latex = '\frac{d}{dx}\left(x^2+'
+expect_status = "invalid_input"
+
+[[problem]]
+id = "e002"
+latex = 'x^2+1'
+expect_status = "unsolved"

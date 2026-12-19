@@ -1,0 +1,102 @@
+{
+  "schema": "incal.solution/1",
+  "status": "full_steps",
+  "engine_version": "0.1.0.dev0+rules.2026.12.0",
+  "problem": {
+    "input": "\\frac{d}{dx}\\left(3x^2+5x-7\\right)",
+    "latex": "\\frac{d}{dx}(3x^{2} + 5x - 7)",
+    "text": "d/dx(3*x^2 + 5*x - 7)",
+    "task": "differentiate",
+    "hash": "3f1c0d9a7b2e4c11"
+  },
+  "assumptions": [
+    {"id": "main-variable", "message_key": "assume-main-variable", "message": "We differentiate with respect to \\(x\\).", "chosen": "x"}
+  ],
+  "answer": {"latex": "6x + 5", "text": "6*x + 5", "alt_forms": []},
+  "conditions": [],
+  "verification": {"status": "passed", "method": "answer agrees with oracle (sympy 1.14.0); every step checked"},
+  "steps": [
+    {
+      "id": "s1", "rule_id": "diff.sum", "kind": "goal", "level": "major",
+      "title": "Sum rule", "title_key": "diff-sum.title",
+      "explanation": "The derivative of a sum is the sum of the derivatives.", "explanation_key": "diff-sum",
+      "method_note": null,
+      "before": "\\htmlClass{hl-1}{\\frac{d}{dx}(3x^{2} + 5x - 7)}",
+      "after": "\\htmlClass{hl-1}{6x + 5 - 0}",
+      "before_text": "d/dx(3*x^2 + 5*x - 7)", "after_text": "6*x + 5 - 0",
+      "bindings": {}, "conditions": [],
+      "verification": {"status": "numeric", "method": "50-digit evaluation at 6 points"},
+      "children": [
+        {
+          "id": "s1.1", "rule_id": "diff.sum", "kind": "rewrite", "level": "major",
+          "title": "Sum rule", "title_key": "diff-sum.title",
+          "explanation": "The derivative of a sum is the sum of the derivatives.", "explanation_key": "diff-sum",
+          "method_note": null,
+          "before": "\\htmlClass{hl-1}{\\frac{d}{dx}(3x^{2} + 5x - 7)}",
+          "after": "\\htmlClass{hl-1}{\\frac{d}{dx}(3x^{2}) + \\frac{d}{dx}(5x) - \\frac{d}{dx}(7)}",
+          "before_text": "d/dx(3*x^2 + 5*x - 7)", "after_text": "d/dx(3*x^2) + d/dx(5*x) - d/dx(7)",
+          "bindings": {}, "conditions": [],
+          "verification": {"status": "numeric", "method": "50-digit evaluation at 6 points"},
+          "children": []
+        },
+        {
+          "id": "s1.2", "rule_id": "core.subproblem", "kind": "subproblem", "level": "minor",
+          "title": "Solve \\(\\frac{d}{dx}(3x^{2})\\)", "title_key": "core-subproblem.title",
+          "explanation": "\\(\\frac{d}{dx}(3x^{2}) = 6x\\)", "explanation_key": "core-subproblem",
+          "method_note": null,
+          "before": "\\frac{d}{dx}(3x^{2})", "after": "6x",
+          "before_text": "d/dx(3*x^2)", "after_text": "6*x",
+          "bindings": {}, "conditions": [],
+          "verification": {"status": "numeric", "method": "50-digit evaluation at 6 points"},
+          "children": [
+            {
+              "id": "s1.2.1", "rule_id": "diff.constant_multiple", "kind": "rewrite", "level": "major",
+              "title": "Constant multiple rule", "title_key": "diff-constant-multiple.title",
+              "explanation": "A constant factor \\(3\\) moves outside the derivative.", "explanation_key": "diff-constant-multiple",
+              "method_note": null,
+              "before": "\\htmlClass{hl-1}{\\frac{d}{dx}(3x^{2})}", "after": "\\htmlClass{hl-1}{3 \\cdot \\frac{d}{dx}(x^{2})}",
+              "before_text": "d/dx(3*x^2)", "after_text": "3*d/dx(x^2)",
+              "bindings": {}, "conditions": [],
+              "verification": {"status": "numeric", "method": "50-digit evaluation at 6 points"},
+              "children": []
+            },
+            {
+              "id": "s1.2.2", "rule_id": "diff.power", "kind": "rewrite", "level": "major",
+              "title": "Power rule", "title_key": "diff-power.title",
+              "explanation": "For \\(x^{n}\\), the derivative is \\(n x^{n-1}\\); here \\(n = 2\\).", "explanation_key": "diff-power",
+              "method_note": null,
+              "before": "3 \\cdot \\htmlClass{hl-1}{\\frac{d}{dx}(x^{2})}", "after": "3 \\cdot \\htmlClass{hl-1}{2x^{2 - 1}}",
+              "before_text": "3*d/dx(x^2)", "after_text": "3*2*x^(2 - 1)",
+              "bindings": {}, "conditions": [],
+              "verification": {"status": "numeric", "method": "50-digit evaluation at 6 points"},
+              "children": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "s2", "rule_id": "group.simplify", "kind": "group", "level": "major",
+      "title": "Simplify", "title_key": "simplify.title",
+      "explanation": "We tidy up the result.", "explanation_key": "simplify",
+      "method_note": null,
+      "before": "6x + 5 - 0", "after": "6x + 5",
+      "before_text": "6*x + 5 - 0", "after_text": "6*x + 5",
+      "bindings": {}, "conditions": [],
+      "verification": {"status": "passed", "method": "exact rational evaluation at 6 points"},
+      "children": [
+        {
+          "id": "s2.1", "rule_id": "alg.sub_zero", "kind": "rewrite", "level": "trivial",
+          "title": "Remove zero", "title_key": "alg-sub-zero.title",
+          "explanation": "Subtracting \\(0\\) changes nothing.", "explanation_key": "alg-sub-zero",
+          "method_note": null,
+          "before": "6x + 5\\htmlClass{hl-1}{ - 0}", "after": "6x + 5",
+          "before_text": "6*x + 5 - 0", "after_text": "6*x + 5",
+          "bindings": {}, "conditions": [],
+          "verification": {"status": "passed", "method": "exact rational evaluation at 6 points"},
+          "children": []
+        }
+      ]
+    }
+  ]
+}

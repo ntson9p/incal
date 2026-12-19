@@ -1,0 +1,244 @@
+"""SymPy behind an adapter (docs/03 §6, ADR-0003, ADR-0012).
+
+This is the ONLY module that imports SymPy (CI policy check). SymPy objects
+are built directly from IR nodes; strings are never parsed (no ``sympify``,
+``parse_expr`` or ``eval``).
+
+* :func:`to_sympy`: IR → SymPy (with evaluation: the oracle wants canonical
+  math).
+* :func:`from_sympy`: SymPy → IR in a readable form (``x**-1`` → ``1/x``,
+  ``-1*a`` → ``-a``, terms by descending degree).
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+import sympy
+
+from incal.ir.build import PI, E, I, add, mul, num
+from incal.ir.nodes import (
+    Add,
+    Apply,
+    Const,
+    ConstKind,
+    Dec,
+    Derivative,
+    Domain,
+    Expr,
+    Frac,
+    Int,
+    Mul,
+    Neg,
+    Pow,
+    Rat,
+    Root,
+    Sym,
+)
+
+SympyExpr = Any  # SymPy is untyped
+
+_FUNCS: dict[str, Any] = {
+    "sin": sympy.sin,
+    "cos": sympy.cos,
+    "tan": sympy.tan,
+    "cot": sympy.cot,
+    "sec": sympy.sec,
+    "csc": sympy.csc,
+    "arcsin": sympy.asin,
+    "arccos": sympy.acos,
+    "arctan": sympy.atan,
+    "arccot": sympy.acot,
+    "arcsec": sympy.asec,
+    "arccsc": sympy.acsc,
+    "sinh": sympy.sinh,
+    "cosh": sympy.cosh,
+    "tanh": sympy.tanh,
+    "coth": sympy.coth,
+    "sech": sympy.sech,
+    "csch": sympy.csch,
+    "arsinh": sympy.asinh,
+    "arcosh": sympy.acosh,
+    "artanh": sympy.atanh,
+    "exp": sympy.exp,
+    "ln": sympy.log,
+    "abs": sympy.Abs,
+}
+_BACK: dict[Any, str] = {v: k for k, v in _FUNCS.items()}
+
+
+class OracleError(ValueError):
+    """The expression cannot be handed to SymPy."""
+
+
+def version() -> str:
+    """Name and version of this oracle."""
+    return f"sympy {sympy.__version__}"
+
+
+def _symbol(s: Sym) -> SympyExpr:
+    flags = {
+        Domain.REAL: {"real": True},
+        Domain.POSITIVE: {"positive": True},
+        Domain.INTEGER: {"integer": True},
+        Domain.NATURAL: {"integer": True, "positive": True},
+        Domain.COMPLEX: {},
+    }[s.domain]
+    return sympy.Symbol(s.name, **flags)
+
+
+def to_sympy(e: Expr) -> SympyExpr:
+    """Convert IR to an (evaluated) SymPy expression."""
+    if isinstance(e, Int):
+        return sympy.Integer(e.value)
+    if isinstance(e, Rat):
+        return sympy.Rational(e.p, e.q)
+    if isinstance(e, Dec):
+        return sympy.Rational(e.text)  # exact: "2.50" -> 5/2 (no float rounding)
+    if isinstance(e, Sym):
+        return _symbol(e)
+    if isinstance(e, Const):
+        table = {
+            ConstKind.E: sympy.E,
+            ConstKind.PI: sympy.pi,
+            ConstKind.I: sympy.I,
+            ConstKind.INF: sympy.oo,
+            ConstKind.NEG_INF: -sympy.oo,
+            ConstKind.UNDEFINED: sympy.nan,
+        }
+        return table[e.kind]
+    if isinstance(e, Add):
+        return sympy.Add(*[to_sympy(t) for t in e.terms])
+    if isinstance(e, Mul):
+        return sympy.Mul(*[to_sympy(f) for f in e.factors])
+    if isinstance(e, Neg):
+        return -to_sympy(e.arg)
+    if isinstance(e, Frac):
+        return to_sympy(e.num) / to_sympy(e.den)
+    if isinstance(e, Pow):
+        return sympy.Pow(to_sympy(e.base), to_sympy(e.exp))
+    if isinstance(e, Root):
+        r, k = to_sympy(e.radicand), to_sympy(e.index)
+        return sympy.real_root(r, k) if k.is_odd else sympy.root(r, k)
+    if isinstance(e, Apply):
+        args = [to_sympy(a) for a in e.args]
+        if e.fn == "log":
+            return sympy.log(args[1], args[0])
+        fn = _FUNCS.get(e.fn)
+        if fn is None:
+            return sympy.Function(e.fn)(*args)
+        return fn(*args)
+    if isinstance(e, Derivative):
+        return sympy.Derivative(to_sympy(e.expr), (_symbol(e.var), e.order))
+    raise OracleError(f"{type(e).__name__} is not supported by the SymPy adapter yet")
+
+
+def from_sympy(s: SympyExpr) -> Expr:
+    """Convert SymPy to readable IR."""
+    if s.is_Integer:
+        return num(int(s))
+    if s.is_Rational:
+        return num(int(s.p)) if s.q == 1 else _signed_frac(int(s.p), int(s.q))
+    if s.is_Symbol:
+        return Sym(s.name, _domain(s))
+    if s is sympy.E:
+        return E
+    if s is sympy.pi:
+        return PI
+    if s is sympy.I:
+        return I
+    if s is sympy.oo:
+        return Const(ConstKind.INF)
+    if s is sympy.S.NegativeInfinity:
+        return Const(ConstKind.NEG_INF)
+    if s.is_Add:
+        terms = list(s.as_ordered_terms())
+        out = [from_sympy(terms[0])]
+        for t in terms[1:]:
+            ir = from_sympy(t)
+            out.append(ir)
+        return add(*out)
+    if s.is_Mul:
+        return _from_mul(s)
+    if s.is_Pow:
+        base, exp = s.as_base_exp()
+        if exp.is_Rational and exp < 0:
+            den = from_sympy(sympy.Pow(base, -exp))
+            return Frac(Int(1), den)
+        if exp == sympy.Rational(1, 2):
+            return Root(from_sympy(base), Int(2))
+        if base is sympy.E:
+            return Pow(E, from_sympy(exp))
+        return Pow(from_sympy(base), from_sympy(exp))
+    if isinstance(s, sympy.exp):
+        return Pow(E, from_sympy(s.args[0]))
+    if isinstance(s, sympy.log) and len(s.args) == 1:
+        return Apply("ln", (from_sympy(s.args[0]),))
+    fn = _BACK.get(s.func)
+    if fn is not None:
+        return Apply(fn, tuple(from_sympy(a) for a in s.args))
+    if isinstance(s, sympy.Derivative):
+        ((var, order),) = s.variable_count
+        return Derivative(from_sympy(s.expr), Sym(var.name, _domain(var)), int(order))
+    raise OracleError(f"cannot convert {type(s).__name__} from SymPy")
+
+
+def _signed_frac(p: int, q: int) -> Expr:
+    node = Frac(Int(abs(p)), Int(q))
+    return Neg(node) if p < 0 else node
+
+
+def _domain(s: SympyExpr) -> Domain:
+    if s.is_positive:
+        return Domain.POSITIVE
+    if s.is_integer:
+        return Domain.INTEGER
+    if s.is_real:
+        return Domain.REAL
+    return Domain.COMPLEX
+
+
+def _from_mul(s: SympyExpr) -> Expr:
+    coeff, rest = s.as_coeff_mul()
+    numer: list[Expr] = []
+    denom: list[Expr] = []
+    for f in rest:
+        base, exp = f.as_base_exp()
+        if exp.is_Rational and exp < 0:
+            denom.append(from_sympy(sympy.Pow(base, -exp)))
+        else:
+            numer.append(from_sympy(f))
+    negative = coeff < 0
+    c = abs(coeff)
+    if c != 1:
+        if c.is_Rational and c.q != 1:
+            denom.insert(0, Int(int(c.q)))
+            if c.p != 1:
+                numer.insert(0, Int(int(c.p)))
+        else:
+            numer.insert(0, from_sympy(c))
+    body: Expr = mul(*numer) if numer else Int(1)
+    if denom:
+        body = Frac(body, mul(*denom))
+    return Neg(body) if negative else body
+
+
+# -- oracle services ---------------------------------------------------------
+def differentiate(expr: Expr, var: Sym, order: int = 1) -> Expr:
+    """The oracle's derivative, in readable IR."""
+    return from_sympy(sympy.diff(to_sympy(expr), _symbol(var), order))
+
+
+def evaluate_task(expr: Expr) -> Expr:
+    """Evaluate unevaluated task nodes (derivatives) with SymPy."""
+    return from_sympy(to_sympy(expr).doit())
+
+
+def symbolic_equal(a: Expr, b: Expr) -> bool | None:
+    """True if SymPy proves ``a - b == 0``; None otherwise (unknown, never
+    'different': simplification can fail on true identities)."""
+    try:
+        diff = sympy.simplify(to_sympy(a).doit() - to_sympy(b).doit())
+    except (OracleError, TypeError, ValueError):
+        return None
+    return True if diff == 0 else None

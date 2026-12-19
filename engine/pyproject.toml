@@ -1,0 +1,74 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "incal"
+version = "0.1.0.dev0"
+description = "Deterministic step-by-step math solver backend: LaTeX in, verified answer and human-style steps out. No LLM at runtime."
+readme = "README.md"
+license = "AGPL-3.0-or-later"
+requires-python = ">=3.13"
+authors = [{ name = "incal contributors" }]
+classifiers = [
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Scientific/Engineering :: Mathematics",
+]
+# Runtime dependencies are an allowlist (docs/12 §3, ADR-0013). Adding one
+# needs an ADR. SymPy 1.15 becomes the floor in Phase 2 (ADR-0003).
+dependencies = [
+  "sympy>=1.14,<1.16",
+  "mpmath>=1.3,<1.5",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8",
+  "pytest-cov>=5",
+  "hypothesis>=6.100",
+  "ruff>=0.6",
+  "mypy>=1.11",
+]
+
+[project.scripts]
+incal = "incal.cli.main:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/incal"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "PL", "N"]
+ignore = [
+  "PLR0911", "PLR0912", "PLR0913", "PLR2004", "PLR0915",
+  "RUF001", "RUF002", "RUF003",  # math text uses Unicode on purpose
+  "N802", "N806",                 # math-style names (D, F, …)
+]
+
+[tool.mypy]
+strict = true
+python_version = "3.13"
+mypy_path = "src"
+packages = ["incal"]
+
+[[tool.mypy.overrides]]
+module = ["sympy", "sympy.*", "mpmath", "mpmath.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --strict-markers"
+markers = ["slow: long-running tests"]
+
+[tool.coverage.run]
+source = ["incal"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 85
+show_missing = true
+skip_covered = true

@@ -1,0 +1,535 @@
+"""Expression nodes of the incal IR (docs/03-math-core-ir.md §2).
+
+Design rules:
+
+* Nodes are immutable and compare structurally.
+* **Nothing is simplified on construction.** ``x + x`` stays ``x + x``;
+  ``2 - 1`` stays ``2 - 1``. Simplification is an explicit, explainable step.
+* ``Add`` and ``Mul`` keep the written order of their operands.
+  Subtraction is ``Add(a, Neg(b))``, written division is ``Frac``,
+  ``\\sqrt{}`` is ``Root``.
+* ``meta`` (print hints, source span, …) never affects equality or hashing.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass, field
+from enum import Enum
+from math import gcd
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+Path = tuple[int, ...]
+"""Address of a sub-expression: child indices from the root."""
+
+
+class Domain(Enum):
+    """Domain of a symbol."""
+
+    COMPLEX = "complex"
+    REAL = "real"
+    POSITIVE = "positive"
+    INTEGER = "integer"
+    NATURAL = "natural"
+
+
+class ConstKind(Enum):
+    """Named mathematical constants."""
+
+    E = "e"
+    PI = "pi"
+    I = "i"  # noqa: E741 - the imaginary unit
+    INF = "inf"
+    NEG_INF = "-inf"
+    UNDEFINED = "undefined"
+
+
+@dataclass(frozen=True, slots=True)
+class Meta:
+    """Metadata that does not affect equality.
+
+    ``hints``: printing hints, e.g. ``"slash"`` (print a ``Frac`` as ``a/b``),
+    ``"fn_power"`` (print ``Pow(Apply(sin, x), 2)`` as ``\\sin^2 x``).
+    ``span``: ``(start, end)`` offsets in the original LaTeX string.
+    """
+
+    hints: tuple[str, ...] = ()
+    span: tuple[int, int] | None = None
+
+
+class Expr:
+    """Base class of all IR nodes."""
+
+    __slots__ = ()
+
+    # -- structure -------------------------------------------------------
+    def children(self) -> tuple[Expr, ...]:
+        """Child expressions, in path order."""
+        return ()
+
+    def rebuild(self, children: tuple[Expr, ...]) -> Expr:
+        """Return a copy of this node with new children (same arity)."""
+        if children:
+            raise ValueError(f"{type(self).__name__} has no children")
+        return self
+
+    def head(self) -> tuple[object, ...]:
+        """Node type plus every non-child field; equal heads + equal children
+        means equal nodes. Used by the matcher and for canonical keys."""
+        return (type(self).__name__,)
+
+    def hints(self) -> tuple[str, ...]:
+        """Printing hints from the metadata."""
+        meta: Meta | None = getattr(self, "meta", None)
+        return meta.hints if meta is not None else ()
+
+    # -- paths -----------------------------------------------------------
+    def at(self, path: Path) -> Expr:
+        """The sub-expression at ``path``."""
+        node: Expr = self
+        for i in path:
+            node = node.children()[i]
+        return node
+
+    def replace_at(self, path: Path, new: Expr) -> Expr:
+        """A new tree with the sub-expression at ``path`` replaced by ``new``."""
+        if not path:
+            return new
+        kids = list(self.children())
+        i = path[0]
+        kids[i] = kids[i].replace_at(path[1:], new)
+        return self.rebuild(tuple(kids))
+
+    def walk(self, order: str = "pre") -> Iterator[tuple[Path, Expr]]:
+        """All ``(path, node)`` pairs; ``order`` is ``"pre"`` (outermost
+        first) or ``"post"`` (innermost first). Children left to right."""
+        yield from _walk(self, (), order)
+
+    # -- queries ---------------------------------------------------------
+    def contains(self, target: Expr) -> bool:
+        """True if ``target`` occurs anywhere in this tree."""
+        return any(node == target for _, node in self.walk())
+
+    def free_symbols(self) -> tuple[Sym, ...]:
+        """Symbols occurring in the tree, sorted by name (deterministic).
+
+        Bound variables (of derivatives, integrals, limits) are included when
+        they occur; callers that need scoping handle it themselves.
+        """
+        found = {node for _, node in self.walk() if isinstance(node, Sym)}
+        return tuple(sorted(found, key=lambda s: (s.name, s.domain.value)))
+
+    def free_of(self, var: Expr) -> bool:
+        """True if ``var`` does not occur in this tree."""
+        return not self.contains(var)
+
+    def size(self) -> int:
+        """Number of nodes."""
+        return sum(1 for _ in self.walk())
+
+
+def _walk(node: Expr, path: Path, order: str) -> Iterator[tuple[Path, Expr]]:
+    if order == "pre":
+        yield path, node
+    for i, child in enumerate(node.children()):
+        yield from _walk(child, (*path, i), order)
+    if order == "post":
+        yield path, node
+
+
+_NO_META: Meta | None = None
+
+
+# ---------------------------------------------------------------------------
+# Numbers and atoms
+# ---------------------------------------------------------------------------
+@dataclass(frozen=True, slots=True)
+class Int(Expr):
+    """An integer literal. Written negatives are ``Neg(Int(n))``; negative
+    values appear only in computed results."""
+
+    value: int
+    meta: Meta | None = field(default=_NO_META, compare=False, hash=False, repr=False)
+
+    def head(self) -> tuple[object, ...]:
+        return ("Int", self.value)
+
+
+@dataclass(frozen=True, slots=True)
+class Rat(Expr):
+    """An exact rational value ``p/q`` in lowest terms with ``q > 1``.
+
+    Produced by computation; a *written* fraction is ``Frac``.
+    """
+
+    p: int
+    q: int
+    meta: Meta | None = field(default=_NO_META, compare=False, hash=False, repr=False)
+
+    def __post_init__(self) -> None:
+        if self.q <= 1 or gcd(self.p, self.q) != 1:
+            raise ValueError(f"Rat({self.p}, {self.q}) is not in lowest terms with q > 1")
+
+    def head(self) -> tuple[object, ...]:
+        return ("Rat", self.p, self.q)
+
+
+@dataclass(frozen=True, slots=True)
+class Dec(Expr):
+    """A decimal literal, keeping the digits as written (``"2.50"``)."""
+
+    text: str
+    meta: Meta | None = field(default=_NO_META, compare=False, hash=False, repr=False)
+
+    def head(self) -> tuple[object, ...]:
+        return ("Dec", self.text)
+
+
+@dataclass(frozen=True, slots=True)
+class Sym(Expr):
+    """A symbol (variable or parameter)."""
+
+    name: str
+    domain: Domain = Domain.REAL
+    meta: Meta | None = field(default=_NO_META, compare=False, hash=False, repr=False)
+
+    def head(self) -> tuple[object, ...]:
+        return ("Sym", self.name, self.domain.value)
+
+
+@dataclass(frozen=True, slots=True)
+class Const(Expr):
+    """A named constant: e, π, i, ±∞, undefined."""
+
+    kind: ConstKind
+    meta: Meta | None = field(default=_NO_META, compare=False, hash=False, repr=False)
+
+    def head(self) -> tuple[object, ...]:
+        return ("Const", self.kind.value)
+
+
+# ---------------------------------------------------------------------------
+# Arithmetic
+# ---------------------------------------------------------------------------
+def _is_seq_pattern(operands: tuple[Expr, ...]) -> bool:
+    """A pattern such as ``Add((WildSeq("ts"),))`` may have one operand: the
+    sequence wildcard stands for all of them."""
+    return any(isinstance(o, WildSeq) for o in operands)
+
+
+@dataclass(frozen=True, slots=True)
+class Add(Expr):
+    """A sum of two or more terms, in written order. ``a - b`` is
+    ``Add(a, Neg(b))``."""
+
+    terms: tuple[Expr, ...]
+    meta: Meta | None = field(default=_NO_META, compare=False, hash=False, repr=False)
+
+    def __post_init__(self) -> None:
+        if len(self.terms) < 2 and not _is_seq_pattern(self.terms):
+            raise ValueError("Add needs at least two terms (use incal.ir.build.add)")
+
+    def children(self) -> tuple[Expr, ...]:
+        return self.terms
+
+    def rebuild(self, children: tuple[Expr, ...]) -> Expr:
+        return Add(children, self.meta)
+
+
+@dataclass(frozen=True, slots=True)
+class Mul(Expr):
+    """A product of two or more factors, in written order."""
+
+    factors: tuple[Expr, ...]
+    meta: Meta | None = field(default=_NO_META, compare=False, hash=False, repr=False)
+
+    def __post_init__(self) -> None:
+        if len(self.factors) < 2 and not _is_seq_pattern(self.factors):
+            raise ValueError("Mul needs at least two factors (use incal.ir.build.mul)")
+
+    def children(self) -> tuple[Expr, ...]:
+        return self.factors
+
+    def rebuild(self, children: tuple[Expr, ...]) -> Expr:
+        return Mul(children, self.meta)
+
+
+@dataclass(frozen=True, slots=True)
+class Neg(Expr):
+    """Unary minus."""
+
+    arg: Expr
+    meta: Meta | None = field(default=_NO_META, compare=False, hash=False, repr=False)
+
+    def children(self) -> tuple[Expr, ...]:
+        return (self.arg,)
+
+    def rebuild(self, children: tuple[Expr, ...]) -> Expr:
+        (arg,) = children
+        return Neg(arg, self.meta)
+
+
+@dataclass(frozen=True, slots=True)
+class Frac(Expr):
+    """A written fraction ``num / den``."""
+
+    num: Expr
+    den: Expr
+    meta: Meta | None = field(default=_NO_META, compare=False, hash=False, repr=False)
+
+    def children(self) -> tuple[Expr, ...]:
+        return (self.num, self.den)
+
+    def rebuild(self, children: tuple[Expr, ...]) -> Expr:
+        num, den = children
+        return Frac(num, den, self.meta)
+
+
+@dataclass(frozen=True, slots=True)
+class Pow(Expr):
+    """A power ``base ^ exp``."""
+
+    base: Expr
+    exp: Expr
+    meta: Meta | None = field(default=_NO_META, compare=False, hash=False, repr=False)
+
+    def children(self) -> tuple[Expr, ...]:
+        return (self.base, self.exp)
+
+    def rebuild(self, children: tuple[Expr, ...]) -> Expr:
+        base, exp = children
+        return Pow(base, exp, self.meta)
+
+
+@dataclass(frozen=True, slots=True)
+class Root(Expr):
+    """A written root ``\\sqrt[index]{radicand}`` (index 2 for ``\\sqrt{}``)."""
+
+    radicand: Expr
+    index: Expr = field(default_factory=lambda: Int(2))
+    meta: Meta | None = field(default=_NO_META, compare=False, hash=False, repr=False)
+
+    def children(self) -> tuple[Expr, ...]:
+        return (self.radicand, self.index)
+
+    def rebuild(self, children: tuple[Expr, ...]) -> Expr:
+        radicand, index = children
+        return Root(radicand, index, self.meta)
+
+
+# ---------------------------------------------------------------------------
+# Functions
+# ---------------------------------------------------------------------------
+KNOWN_FUNCTIONS: frozenset[str] = frozenset(
+    {
+        "sin",
+        "cos",
+        "tan",
+        "cot",
+        "sec",
+        "csc",
+        "arcsin",
+        "arccos",
+        "arctan",
+        "arccot",
+        "arcsec",
+        "arccsc",
+        "sinh",
+        "cosh",
+        "tanh",
+        "coth",
+        "sech",
+        "csch",
+        "arsinh",
+        "arcosh",
+        "artanh",
+        "exp",
+        "ln",
+        "log",
+        "abs",
+    }
+)
+"""Built-in function names. ``log`` takes ``(base, x)``; all others one
+argument. Any other name is a user function (``f``, ``g``, …)."""
+
+
+@dataclass(frozen=True, slots=True)
+class Apply(Expr):
+    """Function application ``fn(args…)``."""
+
+    fn: str
+    args: tuple[Expr, ...]
+    meta: Meta | None = field(default=_NO_META, compare=False, hash=False, repr=False)
+
+    def __post_init__(self) -> None:
+        if not self.args:
+            raise ValueError("Apply needs at least one argument")
+        if self.fn == "log" and len(self.args) != 2:
+            raise ValueError("log takes (base, x); use ln for the natural log")
+
+    def children(self) -> tuple[Expr, ...]:
+        return self.args
+
+    def rebuild(self, children: tuple[Expr, ...]) -> Expr:
+        return Apply(self.fn, children, self.meta)
+
+    def head(self) -> tuple[object, ...]:
+        return ("Apply", self.fn, len(self.args))
+
+    @property
+    def is_known(self) -> bool:
+        """True for built-in functions, False for user functions."""
+        return self.fn in KNOWN_FUNCTIONS
+
+
+# ---------------------------------------------------------------------------
+# Calculus (unevaluated task nodes, also used for intermediate results)
+# ---------------------------------------------------------------------------
+@dataclass(frozen=True, slots=True)
+class Derivative(Expr):
+    """``d^order/dvar^order expr``."""
+
+    expr: Expr
+    var: Sym
+    order: int = 1
+    meta: Meta | None = field(default=_NO_META, compare=False, hash=False, repr=False)
+
+    def __post_init__(self) -> None:
+        if self.order < 1:
+            raise ValueError("derivative order must be >= 1")
+
+    def children(self) -> tuple[Expr, ...]:
+        return (self.expr, self.var)
+
+    def rebuild(self, children: tuple[Expr, ...]) -> Expr:
+        expr, var = children
+        if not isinstance(var, Sym):
+            raise TypeError("the variable of a Derivative must be a Sym")
+        return Derivative(expr, var, self.order, self.meta)
+
+    def head(self) -> tuple[object, ...]:
+        return ("Derivative", self.order)
+
+
+@dataclass(frozen=True, slots=True)
+class Integral(Expr):
+    """``\\int_lower^upper expr d(var)``; bounds are both present or both absent."""
+
+    expr: Expr
+    var: Sym
+    lower: Expr | None = None
+    upper: Expr | None = None
+    meta: Meta | None = field(default=_NO_META, compare=False, hash=False, repr=False)
+
+    def __post_init__(self) -> None:
+        if (self.lower is None) != (self.upper is None):
+            raise ValueError("an Integral has both bounds or none")
+
+    def children(self) -> tuple[Expr, ...]:
+        if self.lower is None or self.upper is None:
+            return (self.expr, self.var)
+        return (self.expr, self.var, self.lower, self.upper)
+
+    def rebuild(self, children: tuple[Expr, ...]) -> Expr:
+        expr, var, *bounds = children
+        if not isinstance(var, Sym):
+            raise TypeError("the variable of an Integral must be a Sym")
+        lower, upper = bounds if bounds else (None, None)
+        return Integral(expr, var, lower, upper, self.meta)
+
+    def head(self) -> tuple[object, ...]:
+        return ("Integral", self.lower is not None)
+
+
+@dataclass(frozen=True, slots=True)
+class Limit(Expr):
+    """``\\lim_{var \\to point^{side}} expr``; ``side`` is ``"+"``, ``"-"`` or None."""
+
+    expr: Expr
+    var: Sym
+    point: Expr
+    side: str | None = None
+    meta: Meta | None = field(default=_NO_META, compare=False, hash=False, repr=False)
+
+    def __post_init__(self) -> None:
+        if self.side not in (None, "+", "-"):
+            raise ValueError("Limit side must be '+', '-' or None")
+
+    def children(self) -> tuple[Expr, ...]:
+        return (self.expr, self.var, self.point)
+
+    def rebuild(self, children: tuple[Expr, ...]) -> Expr:
+        expr, var, point = children
+        if not isinstance(var, Sym):
+            raise TypeError("the variable of a Limit must be a Sym")
+        return Limit(expr, var, point, self.side, self.meta)
+
+    def head(self) -> tuple[object, ...]:
+        return ("Limit", self.side)
+
+
+# ---------------------------------------------------------------------------
+# Relations
+# ---------------------------------------------------------------------------
+@dataclass(frozen=True, slots=True)
+class Eq(Expr):
+    """An equation ``lhs = rhs``."""
+
+    lhs: Expr
+    rhs: Expr
+    meta: Meta | None = field(default=_NO_META, compare=False, hash=False, repr=False)
+
+    def children(self) -> tuple[Expr, ...]:
+        return (self.lhs, self.rhs)
+
+    def rebuild(self, children: tuple[Expr, ...]) -> Expr:
+        lhs, rhs = children
+        return Eq(lhs, rhs, self.meta)
+
+
+@dataclass(frozen=True, slots=True)
+class Ne(Expr):
+    """A condition ``lhs ≠ rhs`` (used for side conditions such as ``x ≠ 0``)."""
+
+    lhs: Expr
+    rhs: Expr
+    meta: Meta | None = field(default=_NO_META, compare=False, hash=False, repr=False)
+
+    def children(self) -> tuple[Expr, ...]:
+        return (self.lhs, self.rhs)
+
+    def rebuild(self, children: tuple[Expr, ...]) -> Expr:
+        lhs, rhs = children
+        return Ne(lhs, rhs, self.meta)
+
+
+# ---------------------------------------------------------------------------
+# Pattern wildcards (only ever appear in rule patterns)
+# ---------------------------------------------------------------------------
+Guard = Callable[[Expr, "Mapping[str, object]"], bool]
+"""A wildcard guard: ``(candidate, bindings so far) -> bool``."""
+
+
+@dataclass(frozen=True, slots=True)
+class Wild(Expr):
+    """Matches one expression; the same name must match equal expressions."""
+
+    name: str
+    guard: Guard | None = field(default=None, compare=False, hash=False, repr=False)
+
+    def head(self) -> tuple[object, ...]:
+        return ("Wild", self.name)
+
+
+@dataclass(frozen=True, slots=True)
+class WildSeq(Expr):
+    """Inside an ``Add``/``Mul`` pattern: matches the remaining operands
+    (possibly none), bound as a tuple in their written order."""
+
+    name: str
+
+    def head(self) -> tuple[object, ...]:
+        return ("WildSeq", self.name)

@@ -163,7 +163,7 @@ dependency.
 Step {
   id               stable within the solution
   rule_id          "int.parts"
-  kind             rewrite | goal | case_split | gap | info
+  kind             rewrite | goal | subproblem | group | gap | info   (case_split: Phase 1)
   level            major | minor | trivial      (default display depth)
   title            {key, params}                (localized)
   explanation      {key, params}                (short; long variant on demand)
@@ -176,7 +176,7 @@ Step {
   case             Condition?                    (for case branches)
   children         [Step]                        (sub-steps / sub-solutions)
   alternatives     [Solution]?                   ("another method")
-  verification     {status: passed | numeric_only | unknown | failed, method}
+  verification     {status: passed | numeric | unknown | failed, method}
 }
 
 Solution {
@@ -189,7 +189,10 @@ Display rules:
 
 - Default view shows `major` steps; `minor` are one click away; `trivial`
   (e.g. `1·x → x`) are folded into the parent's "after" expression.
-- A `label` group renders as a titled, collapsible block ("Simplify",
+- A `goal` step's children are: the problem rewritten in terms of the
+  sub-goals, one `subproblem` step per sub-goal (whose children are that
+  sub-solution's steps), and a final "combine" step.
+- A `label` group (kind `group`) renders as a titled, collapsible block ("Simplify",
   "Find du").
 - A `gap` step means "this transformation was done by an algorithm without
   step-by-step support" and names it, e.g. *"Integrated using the Risch

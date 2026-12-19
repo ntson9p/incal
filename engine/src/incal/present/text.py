@@ -1,0 +1,113 @@
+"""Plain-text printer (copy/paste, accessibility, the API's ``text`` fields).
+
+The format is a conventional calculator syntax: ``3*x^2 + 5*x - 7``,
+``sin(x)``, ``sqrt(x)``, ``d/dx(x^2)``.
+"""
+
+from __future__ import annotations
+
+from incal.ir.nodes import (
+    Add,
+    Apply,
+    Const,
+    ConstKind,
+    Dec,
+    Derivative,
+    Eq,
+    Expr,
+    Frac,
+    Int,
+    Integral,
+    Limit,
+    Mul,
+    Ne,
+    Neg,
+    Pow,
+    Rat,
+    Root,
+    Sym,
+    Wild,
+    WildSeq,
+)
+from incal.present.latex import PREC_ADD, PREC_ATOM, PREC_MUL, PREC_POW, precedence
+
+_CONSTANTS = {
+    ConstKind.E: "e",
+    ConstKind.PI: "pi",
+    ConstKind.I: "i",
+    ConstKind.INF: "oo",
+    ConstKind.NEG_INF: "-oo",
+    ConstKind.UNDEFINED: "undefined",
+}
+
+
+def to_text(expr: Expr) -> str:
+    """Render ``expr`` as plain text."""
+    return _p(expr, 0)
+
+
+def _p(e: Expr, min_prec: int) -> str:
+    s = _node(e)
+    if isinstance(e, Frac):
+        prec = PREC_MUL
+    elif isinstance(e, Apply):
+        prec = PREC_ATOM  # fn(args) binds tightest in text form
+    else:
+        prec = precedence(e)
+    return f"({s})" if prec < min_prec else s
+
+
+def _node(e: Expr) -> str:
+    if isinstance(e, Int):
+        return str(e.value)
+    if isinstance(e, Rat):
+        return f"{e.p}/{e.q}"
+    if isinstance(e, Dec):
+        return e.text
+    if isinstance(e, Sym):
+        return e.name
+    if isinstance(e, Const):
+        return _CONSTANTS[e.kind]
+    if isinstance(e, Add):
+        out = _p(e.terms[0], PREC_ADD)
+        for t in e.terms[1:]:
+            if isinstance(t, Neg):
+                out += f" - {_p(t.arg, PREC_MUL)}"
+            elif isinstance(t, Int) and t.value < 0:
+                out += f" - {-t.value}"
+            else:
+                out += f" + {_p(t, PREC_ADD + 1)}"
+        return out
+    if isinstance(e, Mul):
+        return "*".join(_p(f, PREC_MUL + 1 if i else PREC_MUL) for i, f in enumerate(e.factors))
+    if isinstance(e, Neg):
+        return f"-{_p(e.arg, PREC_MUL + 1)}"
+    if isinstance(e, Frac):
+        return f"{_p(e.num, PREC_MUL + 1)}/{_p(e.den, PREC_POW)}"
+    if isinstance(e, Pow):
+        return f"{_p(e.base, PREC_POW + 1)}^{_p(e.exp, PREC_ATOM)}"
+    if isinstance(e, Root):
+        if isinstance(e.index, Int) and e.index.value == 2:
+            return f"sqrt({_p(e.radicand, 0)})"
+        return f"root({_p(e.radicand, 0)}, {_p(e.index, 0)})"
+    if isinstance(e, Apply):
+        return f"{e.fn}({', '.join(_p(a, 0) for a in e.args)})"
+    if isinstance(e, Derivative):
+        order = f"^{e.order}" if e.order > 1 else ""
+        return f"d{order}/d{e.var.name}{order}({_p(e.expr, 0)})"
+    if isinstance(e, Integral):
+        if e.lower is not None and e.upper is not None:
+            return f"integrate({_p(e.expr, 0)}, {e.var.name}, {_p(e.lower, 0)}, {_p(e.upper, 0)})"
+        return f"integrate({_p(e.expr, 0)}, {e.var.name})"
+    if isinstance(e, Limit):
+        side = f", {e.side!r}" if e.side else ""
+        return f"limit({_p(e.expr, 0)}, {e.var.name}, {_p(e.point, 0)}{side})"
+    if isinstance(e, Eq):
+        return f"{_p(e.lhs, PREC_ADD)} = {_p(e.rhs, PREC_ADD)}"
+    if isinstance(e, Ne):
+        return f"{_p(e.lhs, PREC_ADD)} != {_p(e.rhs, PREC_ADD)}"
+    if isinstance(e, Wild):
+        return f"{e.name}_"
+    if isinstance(e, WildSeq):
+        return f"{e.name}___"
+    raise TypeError(f"no text form for {type(e).__name__}")  # pragma: no cover

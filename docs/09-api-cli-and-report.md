@@ -93,7 +93,7 @@ incal solve '\int x e^{x}\,dx'                 # answer + numbered steps as text
 incal solve '\lim_{x\to 0}\frac{\sin x}{x}' --json   # the API's Solution JSON
 incal explain '\int \frac{dx}{x^2-1}' --trace    # rules tried, search tree, timings
 incal explain '…' --html out.html                # static HTML report for one problem
-incal corpus run corpora/integrals/textbook.yaml --html report.html
+incal corpus run corpora/integrals/textbook.toml --html report.html
 incal stats --since 7d                           # most frequent unsolved problems
 ```
 
