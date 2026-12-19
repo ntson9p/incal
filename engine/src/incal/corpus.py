@@ -171,7 +171,7 @@ def problems_with_issues(
 
 def dump_solution(doc: SolutionDoc) -> str:
     """The golden-file form: stable JSON without timings."""
-    clean = {k: v for k, v in doc.items() if k != "timings_ms"}
+    clean = {k: v for k, v in doc.items() if k not in ("timings_ms", "work_units")}
     return json.dumps(clean, indent=2, ensure_ascii=False) + "\n"
 
 

@@ -34,6 +34,7 @@ from math import gcd, lcm
 from typing import cast
 
 from incal.algebra import poly
+from incal.core.work import charge
 from incal.ir.build import num
 from incal.ir.nodes import (
     Add,
@@ -413,6 +414,7 @@ def _root_index(base: Expr | None) -> int | None:
 
 def _collect(e: Expr, k: Fraction, acc: _Acc, o: Options) -> None:
     """Multiply ``acc`` by ``e^k`` (``k`` an exact rational)."""
+    charge()  # the unit of algebra work (incal.core.work)
     integer = k.denominator == 1
 
     value = _literal_value(e)

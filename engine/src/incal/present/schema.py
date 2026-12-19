@@ -106,3 +106,5 @@ class SolutionDoc(TypedDict):
     steps: list[StepDoc]
     error: NotRequired[str]
     timings_ms: NotRequired[dict[str, float]]
+    work_units: NotRequired[int]
+    """Algebra work units spent (:mod:`incal.core.work`), with the timings."""

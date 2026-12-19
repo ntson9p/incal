@@ -30,6 +30,7 @@ from incal.algebra.simplify import simplified, simplify, tidy
 from incal.core.rules import Context
 from incal.core.search import best
 from incal.core.steps import Derivation, Level, Msg, Step, StepKind, Verification, VStatus
+from incal.core.work import metered
 from incal.ir.build import add, sub
 from incal.ir.nodes import At, Bounds, Derivative, Eq, Expr, Frac, Integral, Neg, Sym
 from incal.ir.normal import canonical_key
@@ -126,7 +127,8 @@ def solve(
         doc = _failure(latex, task, "unsolved", _localized(bundle, err.key, str(err)))
         doc["assumptions"] = assumptions
         return doc
-    doc = _solve_problem(latex, problem, bundle, clock, use_oracle, complete=complete)
+    with metered() as meter:
+        doc = _solve_problem(latex, problem, bundle, clock, use_oracle, complete=complete)
     doc["assumptions"] = assumptions + [
         AssumptionDoc(
             id=key, message_key=key, message=_localized(bundle, key, key), chosen=problem.task
@@ -135,6 +137,7 @@ def solve(
     ]
     if timings:
         doc["timings_ms"] = clock.phases
+        doc["work_units"] = meter.spent
     return doc
 
 

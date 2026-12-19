@@ -33,6 +33,7 @@ from incal.algebra.simplify import COLLECT_LIKE_TERMS, SIMPLIFY_TERMS
 from incal.core.rules import Context
 from incal.core.search import STEP_PENALTY, score
 from incal.core.steps import Derivation, Step
+from incal.core.work import Meter, metered
 from incal.ir.build import mul, num
 from incal.ir.nodes import Add, Expr, Frac, Integral, Mul, Neg, Sym
 from incal.ir.normal import canonical_key, rational_value
@@ -45,6 +46,10 @@ TIDY_ROUNDS = 3
 
 WORK_BUDGET = 400
 """Integrals solved (or attempted) per problem."""
+
+ALGEBRA_BUDGET: int | None = None
+"""Algebra work units (:mod:`incal.core.work`) the search may spend per
+problem; ``None``: no limit."""
 
 
 @dataclass
@@ -63,6 +68,17 @@ class Session:
     max_depth: int = MAX_DEPTH
     derivatives: dict[str, Derivation | None] = field(default_factory=dict)
     """Derivatives worked out so far (by canonical key of ``g`` and ``x``)."""
+    meter: Meter = field(default_factory=Meter)
+    algebra_start: int = 0
+    algebra_budget: int | None = None
+
+    def exhausted(self) -> bool:
+        """The search has attempted as many integrals, or spent as much
+        algebra work, as it may."""
+        if self.work >= self.budget:
+            return True
+        limit = self.algebra_budget
+        return limit is not None and self.meter.spent - self.algebra_start >= limit
 
 
 _CURRENT: ContextVar[Session | None] = ContextVar("incal_integral_session", default=None)
@@ -76,12 +92,19 @@ def session(budget: int = WORK_BUDGET, max_depth: int = MAX_DEPTH) -> Iterator[S
     if current is not None:
         yield current
         return
-    s = Session(budget=budget, max_depth=max_depth)
-    token = _CURRENT.set(s)
-    try:
-        yield s
-    finally:
-        _CURRENT.reset(token)
+    with metered() as meter:
+        s = Session(
+            budget=budget,
+            max_depth=max_depth,
+            meter=meter,
+            algebra_start=meter.spent,
+            algebra_budget=ALGEBRA_BUDGET,
+        )
+        token = _CURRENT.set(s)
+        try:
+            yield s
+        finally:
+            _CURRENT.reset(token)
 
 
 @dataclass(frozen=True)
@@ -146,7 +169,7 @@ def solve(node: Integral, depth: int, ctx: Context) -> Derivation | None:
         remaining = s.max_depth - depth
         if remaining < 0 or s.failed.get(key, -1) >= remaining:
             return None
-        if key in s.active or s.work >= s.budget:
+        if key in s.active or s.exhausted():
             s.hard_cuts += 1
             return None
         s.work += 1
@@ -172,7 +195,7 @@ def deepening(run: Callable[[], Derivation | None]) -> Derivation | None:
         for level in range(top + 1):
             s.max_depth = level
             found = run()
-            if found is not None or s.work >= s.budget:
+            if found is not None or s.exhausted():
                 s.max_depth = top
                 return found
         s.max_depth = top
