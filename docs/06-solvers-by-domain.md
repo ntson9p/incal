@@ -109,7 +109,7 @@ numeric evaluation.
 
 ```mermaid
 flowchart TD
-    S[lim f(x), x→a] --> D{Direct substitution<br/>defined & continuous?}
+    S["lim f(x), x→a"] --> D{Direct substitution<br/>defined & continuous?}
     D -- yes --> DONE[Value]
     D -- "c/0, c≠0" --> SIDE[One-sided analysis<br/>→ ±∞ or does not exist]
     D -- indeterminate --> F{Form}
@@ -117,9 +117,10 @@ flowchart TD
     F -- "∞/∞" --> I[divide by dominant term ·<br/>growth hierarchy]
     F -- "∞−∞" --> M[common denominator · conjugate]
     F -- "0·∞" --> Q[rewrite as quotient]
-    F -- "1^∞, 0^0, ∞^0" --> E[y = f^g, take ln,<br/>limit of g·ln f, exponentiate<br/>or standard limit (1+k/x)^x]
+    F -- "1^∞, 0^0, ∞^0" --> E["y = f^g, take ln,<br/>limit of g·ln f, exponentiate<br/>or standard limit (1+k/x)^x"]
     Z & I & M & Q & E --> L{Still indeterminate?}
     L -- yes --> H[L'Hôpital<br/>loop guard] --> L
+    L -- no --> DONE
     L -- "still stuck" --> T[Series expansion<br/>leading terms]
     T --> DONE
     F -- bounded × vanishing --> SQ[Squeeze theorem] --> DONE

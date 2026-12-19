@@ -66,8 +66,8 @@ flowchart TB
     subgraph Sidecars["Oracle sidecars (separate processes)"]
       SYM[SymPy in-process]
       GIAC[Giac service]
-      FRI[FriCAS (optional, CI)]
-      RUBI[Rubi provider<br/>(Phase 2 spike)]
+      FRI["FriCAS (optional, CI)"]
+      RUBI["Rubi provider<br/>(Phase 2 spike)"]
     end
 
     DB[(PostgreSQL<br/>feedback · unsolved log · analytics)]
