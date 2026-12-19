@@ -7914,6 +7914,7 @@ oracle_answer = '\frac{1}{16}'
 [[problem]]
 id = "def031"
 latex = '\int_3^3 e^{x^2}\,dx'
+expect_status = "full_steps"
 category = "definite-basic"
 difficulty = "easy"
 oracle = "sympy"
@@ -8855,6 +8856,7 @@ oracle_answer = '4'
 [[problem]]
 id = "imp001"
 latex = '\int_1^{\infty}\frac{dx}{x^2}'
+expect_status = "full_steps"
 category = "improper-infinite"
 difficulty = "easy"
 oracle = "sympy"
@@ -8863,6 +8865,7 @@ oracle_answer = '1'
 [[problem]]
 id = "imp002"
 latex = '\int_0^{\infty}e^{-x}\,dx'
+expect_status = "full_steps"
 category = "improper-infinite"
 difficulty = "easy"
 oracle = "sympy"
@@ -8871,6 +8874,7 @@ oracle_answer = '1'
 [[problem]]
 id = "imp003"
 latex = '\int_{-\infty}^{0}e^{x}\,dx'
+expect_status = "full_steps"
 category = "improper-infinite"
 difficulty = "easy"
 oracle = "sympy+giac"
@@ -8879,6 +8883,7 @@ oracle_answer = '1'
 [[problem]]
 id = "imp004"
 latex = '\int_1^{\infty}\frac{dx}{x^3}'
+expect_status = "full_steps"
 category = "improper-infinite"
 difficulty = "easy"
 oracle = "sympy"
@@ -8887,6 +8892,7 @@ oracle_answer = '\frac{1}{2}'
 [[problem]]
 id = "imp005"
 latex = '\int_{-\infty}^{\infty}\frac{dx}{1+x^2}'
+expect_status = "full_steps"
 category = "improper-infinite"
 difficulty = "medium"
 oracle = "sympy+giac"
@@ -8895,6 +8901,7 @@ oracle_answer = '\pi'
 [[problem]]
 id = "imp006"
 latex = '\int_0^{\infty}x e^{-x}\,dx'
+expect_status = "full_steps"
 category = "improper-infinite"
 difficulty = "medium"
 oracle = "sympy"
@@ -8903,6 +8910,7 @@ oracle_answer = '1'
 [[problem]]
 id = "imp007"
 latex = '\int_0^{\infty}\frac{dx}{(x+1)^2}'
+expect_status = "full_steps"
 category = "improper-infinite"
 difficulty = "medium"
 oracle = "sympy"
@@ -8911,6 +8919,7 @@ oracle_answer = '1'
 [[problem]]
 id = "imp008"
 latex = '\int_0^{\infty}e^{-2x}\sin x\,dx'
+expect_status = "full_steps"
 category = "improper-infinite"
 difficulty = "medium"
 oracle = "sympy"
@@ -8919,6 +8928,7 @@ oracle_answer = '\frac{1}{5}'
 [[problem]]
 id = "imp009"
 latex = '\int_0^{\infty}\frac{x}{(1+x^2)^2}\,dx'
+expect_status = "full_steps"
 category = "improper-infinite"
 difficulty = "medium"
 oracle = "sympy"
@@ -8927,6 +8937,7 @@ oracle_answer = '\frac{1}{2}'
 [[problem]]
 id = "imp010"
 latex = '\int_1^{\infty}\frac{\ln x}{x^2}\,dx'
+expect_status = "full_steps"
 category = "improper-infinite"
 difficulty = "medium"
 oracle = "sympy"
@@ -8935,6 +8946,7 @@ oracle_answer = '1'
 [[problem]]
 id = "imp011"
 latex = '\int_0^{\infty}x^2 e^{-x}\,dx'
+expect_status = "full_steps"
 category = "improper-infinite"
 difficulty = "medium"
 oracle = "sympy"
@@ -8943,6 +8955,7 @@ oracle_answer = '2'
 [[problem]]
 id = "imp012"
 latex = '\int_2^{\infty}\frac{dx}{x^2-1}'
+expect_status = "full_steps"
 category = "improper-infinite"
 difficulty = "medium"
 oracle = "sympy"
@@ -8951,6 +8964,7 @@ oracle_answer = '\frac{\ln 3}{2}'
 [[problem]]
 id = "imp013"
 latex = '\int_0^{\infty}\frac{dx}{x^2+4}'
+expect_status = "full_steps"
 category = "improper-infinite"
 difficulty = "medium"
 oracle = "sympy"
@@ -8959,6 +8973,7 @@ oracle_answer = '\frac{\pi}{4}'
 [[problem]]
 id = "imp014"
 latex = '\int_0^{\infty}e^{-x}\cos x\,dx'
+expect_status = "full_steps"
 category = "improper-infinite"
 difficulty = "medium"
 oracle = "sympy"
@@ -8967,6 +8982,7 @@ oracle_answer = '\frac{1}{2}'
 [[problem]]
 id = "imp015"
 latex = '\int_e^{\infty}\frac{dx}{x(\ln x)^2}'
+expect_status = "full_steps"
 category = "improper-infinite"
 difficulty = "medium"
 oracle = "sympy+giac"
@@ -8983,6 +8999,7 @@ oracle_answer = '\frac{\pi}{4}'
 [[problem]]
 id = "imp017"
 latex = '\int_{-\infty}^{\infty}\frac{dx}{x^2+2x+2}'
+expect_status = "full_steps"
 category = "improper-infinite"
 difficulty = "medium"
 oracle = "sympy+giac"
@@ -8991,6 +9008,7 @@ oracle_answer = '\pi'
 [[problem]]
 id = "imp018"
 latex = '\int_{-\infty}^{\infty}e^{-x^2}\,dx'
+expect_status = "full_steps"
 category = "improper-infinite"
 difficulty = "hard"
 oracle = "sympy+giac"
@@ -8999,6 +9017,7 @@ oracle_answer = '\sqrt{\pi}'
 [[problem]]
 id = "imp019"
 latex = '\int_0^{\infty}\frac{\sin x}{x}\,dx'
+expect_status = "full_steps"
 category = "improper-infinite"
 difficulty = "hard"
 oracle = "sympy+giac"
@@ -9007,6 +9026,7 @@ oracle_answer = '\frac{\pi}{2}'
 [[problem]]
 id = "imp020"
 latex = '\int_0^{\infty}\frac{dx}{(x^2+1)^2}'
+expect_status = "full_steps"
 category = "improper-infinite"
 difficulty = "hard"
 oracle = "sympy"
@@ -9015,6 +9035,7 @@ oracle_answer = '\frac{\pi}{4}'
 [[problem]]
 id = "imp021"
 latex = '\int_1^{\infty}\frac{dx}{x\sqrt{x^2-1}}'
+expect_status = "full_steps"
 category = "improper-infinite"
 difficulty = "hard"
 oracle = "sympy"
@@ -9028,6 +9049,7 @@ oracle_answer = '\frac{\pi}{2}'
 [[problem]]
 id = "impend001"
 latex = '\int_0^1 \frac{dx}{\sqrt{x}}'
+expect_status = "full_steps"
 category = "improper-endpoint"
 difficulty = "easy"
 oracle = "sympy"
@@ -9036,6 +9058,7 @@ oracle_answer = '2'
 [[problem]]
 id = "impend002"
 latex = '\int_0^1 \ln x\,dx'
+expect_status = "full_steps"
 category = "improper-endpoint"
 difficulty = "medium"
 oracle = "sympy"
@@ -9044,6 +9067,7 @@ oracle_answer = '-1'
 [[problem]]
 id = "impend003"
 latex = '\int_0^1 \frac{dx}{\sqrt{1-x^2}}'
+expect_status = "full_steps"
 category = "improper-endpoint"
 difficulty = "medium"
 oracle = "sympy"
@@ -9052,6 +9076,7 @@ oracle_answer = '\frac{\pi}{2}'
 [[problem]]
 id = "impend004"
 latex = '\int_0^4\frac{dx}{\sqrt{4-x}}'
+expect_status = "full_steps"
 category = "improper-endpoint"
 difficulty = "medium"
 oracle = "sympy"
@@ -9060,6 +9085,7 @@ oracle_answer = '4'
 [[problem]]
 id = "impend005"
 latex = '\int_0^1 \frac{dx}{\sqrt[3]{x}}'
+expect_status = "full_steps"
 category = "improper-endpoint"
 difficulty = "medium"
 oracle = "sympy"
@@ -9068,6 +9094,7 @@ oracle_answer = '\frac{3}{2}'
 [[problem]]
 id = "impend006"
 latex = '\int_0^1 x\ln x\,dx'
+expect_status = "full_steps"
 category = "improper-endpoint"
 difficulty = "medium"
 oracle = "sympy"
@@ -9076,6 +9103,7 @@ oracle_answer = '-\frac{1}{4}'
 [[problem]]
 id = "impend007"
 latex = '\int_1^2 \frac{dx}{\sqrt{x-1}}'
+expect_status = "full_steps"
 category = "improper-endpoint"
 difficulty = "medium"
 oracle = "sympy"
@@ -9084,6 +9112,7 @@ oracle_answer = '2'
 [[problem]]
 id = "impend008"
 latex = '\int_0^2\frac{x}{\sqrt{4-x^2}}\,dx'
+expect_status = "full_steps"
 category = "improper-endpoint"
 difficulty = "medium"
 oracle = "sympy"
@@ -9092,6 +9121,7 @@ oracle_answer = '2'
 [[problem]]
 id = "impend009"
 latex = '\int_{-1}^1 \frac{dx}{\sqrt{1-x^2}}'
+expect_status = "full_steps"
 category = "improper-endpoint"
 difficulty = "medium"
 oracle = "sympy"
@@ -9100,6 +9130,7 @@ oracle_answer = '\pi'
 [[problem]]
 id = "impend010"
 latex = '\int_0^1 \frac{\ln x}{\sqrt{x}}\,dx'
+expect_status = "full_steps"
 category = "improper-endpoint"
 difficulty = "hard"
 oracle = "giac"
@@ -9108,6 +9139,7 @@ oracle_answer = '-4'
 [[problem]]
 id = "impend011"
 latex = '\int_0^{\pi/2}\frac{\cos x}{\sqrt{\sin x}}\,dx'
+expect_status = "full_steps"
 category = "improper-endpoint"
 difficulty = "hard"
 oracle = "sympy"
@@ -9116,6 +9148,7 @@ oracle_answer = '2'
 [[problem]]
 id = "impend012"
 latex = '\int_0^1 \frac{dx}{\sqrt{x(1-x)}}'
+expect_status = "full_steps"
 category = "improper-endpoint"
 difficulty = "hard"
 oracle = "sympy"
@@ -9129,6 +9162,7 @@ oracle_answer = '\pi'
 [[problem]]
 id = "inner001"
 latex = '\int_{-1}^{1}\frac{dx}{\sqrt{|x|}}'
+expect_status = "full_steps"
 category = "interior-singularity"
 difficulty = "medium"
 split_at = ['0']
@@ -9148,6 +9182,7 @@ oracle_answer = '4'
 [[problem]]
 id = "inner003"
 latex = '\int_{-2}^{2}\ln|x|\,dx'
+expect_status = "full_steps"
 category = "interior-singularity"
 difficulty = "medium"
 split_at = ['0']
@@ -9167,6 +9202,7 @@ oracle_answer = '\frac{16}{3} + 4\sqrt{2}'
 [[problem]]
 id = "inner005"
 latex = '\int_{-1}^{8}\frac{dx}{\sqrt[3]{x}}'
+expect_status = "full_steps"
 category = "interior-singularity"
 difficulty = "hard"
 split_at = ['0']
@@ -9186,6 +9222,7 @@ oracle_answer = '3 + 3 \cdot 2^{\frac{1}{3}}'
 [[problem]]
 id = "inner007"
 latex = '\int_{-\pi}^{\pi}\frac{\sin x}{x}\,dx'
+expect_status = "full_steps"
 category = "interior-singularity"
 difficulty = "hard"
 split_at = ['0']
@@ -9200,6 +9237,7 @@ oracle_answer = '2\operatorname{Si}(\pi)'
 [[problem]]
 id = "div001"
 latex = '\int_1^{\infty}\frac{dx}{x}'
+expect_status = "full_steps"
 category = "divergent"
 difficulty = "easy"
 divergent = true
@@ -9209,6 +9247,7 @@ oracle_answer = '\infty'
 [[problem]]
 id = "div002"
 latex = '\int_0^1\frac{dx}{x}'
+expect_status = "full_steps"
 category = "divergent"
 difficulty = "easy"
 divergent = true
@@ -9218,6 +9257,7 @@ oracle_answer = '\infty'
 [[problem]]
 id = "div003"
 latex = '\int_0^1\frac{dx}{x^2}'
+expect_status = "full_steps"
 category = "divergent"
 difficulty = "easy"
 divergent = true
@@ -9227,6 +9267,7 @@ oracle_answer = '\infty'
 [[problem]]
 id = "div004"
 latex = '\int_1^{\infty}\frac{dx}{\sqrt{x}}'
+expect_status = "full_steps"
 category = "divergent"
 difficulty = "easy"
 divergent = true
@@ -9236,6 +9277,7 @@ oracle_answer = '\infty'
 [[problem]]
 id = "div005"
 latex = '\int_0^{\infty}e^{x}\,dx'
+expect_status = "full_steps"
 category = "divergent"
 difficulty = "easy"
 divergent = true
@@ -9245,6 +9287,7 @@ oracle_answer = '\infty'
 [[problem]]
 id = "div006"
 latex = '\int_{-1}^{1}\frac{dx}{x^2}'
+expect_status = "full_steps"
 category = "divergent"
 difficulty = "medium"
 divergent = true
@@ -9265,6 +9308,7 @@ oracle_answer = '\infty'
 [[problem]]
 id = "div008"
 latex = '\int_0^{\infty}\frac{x}{1+x^2}\,dx'
+expect_status = "full_steps"
 category = "divergent"
 difficulty = "medium"
 divergent = true
@@ -9274,6 +9318,7 @@ oracle_answer = '\infty'
 [[problem]]
 id = "div009"
 latex = '\int_0^1\frac{\ln x}{x}\,dx'
+expect_status = "full_steps"
 category = "divergent"
 difficulty = "medium"
 divergent = true
@@ -9283,6 +9328,7 @@ oracle_answer = '-\infty'
 [[problem]]
 id = "div010"
 latex = '\int_0^3\frac{dx}{(x-1)^2}'
+expect_status = "full_steps"
 category = "divergent"
 difficulty = "medium"
 divergent = true
@@ -9293,6 +9339,7 @@ oracle_answer = '\infty'
 [[problem]]
 id = "div011"
 latex = '\int_2^{\infty}\frac{dx}{x\ln x}'
+expect_status = "full_steps"
 category = "divergent"
 difficulty = "hard"
 divergent = true
@@ -9302,6 +9349,7 @@ oracle_answer = '\infty'
 [[problem]]
 id = "div012"
 latex = '\int_{-1}^{1}\frac{dx}{x}'
+expect_status = "full_steps"
 category = "divergent"
 difficulty = "hard"
 divergent = true
