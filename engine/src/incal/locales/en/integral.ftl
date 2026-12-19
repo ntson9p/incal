@@ -283,6 +283,24 @@ int-evaluate-bounds = We put in the upper bound \({ $x } = { $b }\) and subtract
 int-odd-symmetry = The integrand is odd, { $formula }, and the interval is symmetric about 0. The parts on the two sides of 0 cancel, so the integral is 0.
     .title = Use symmetry: the integrand is odd
 
+int-abs-split = The expression { $g } inside the absolute value changes sign at { $points }. We split the integral there, so that on each part the sign stays the same and the absolute value can be removed.
+    .title = Split where the absolute value changes sign
+
+int-abs-split-several = The expressions { $g } inside the absolute values change sign only at { $points }. We split the integral there, so that on each part every sign stays the same and the absolute values can be removed.
+    .title = Split where the absolute values change sign
+
+int-abs-sign = For { $x } between { $a } and { $b } we have { $sign }, so { $formula }.
+    .title = Remove the absolute value
+
+int-add-parts = We add the values of the parts.
+    .title = Add the parts
+
+int-removable-cancel = The numerator and the denominator have the common factor { $factor }. Cancelling it gives { $formula } for { $points }. Only single points are affected, and they do not change the integral.
+    .title = Cancel the common factor
+
+int-removable-conjugate = We multiply the numerator and the denominator by the conjugate { $conjugate }: { $product }, and cancelling the common factor gives { $result } for { $points }. Only single points are affected, and they do not change the integral.
+    .title = Multiply by the conjugate
+
 ## Finishing
 
 int-constant-of-integration = Every antiderivative differs from this one by a constant, so we add an arbitrary constant { $c }.

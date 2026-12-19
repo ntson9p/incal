@@ -108,6 +108,14 @@ shifted exponent, `\sin u\cos u = \frac12\sin 2u`), substitution (also
    singular endpoints, evaluate limits (sub-solutions from the limit solver).
 4. Shortcuts as rules: odd/even symmetry on symmetric intervals, substitution
    with changed bounds (as an alternative to back-substitution).
+   **Absolute values** (`int.abs_split`, `int.abs_sign`): split `[a, b]` at
+   the zeros of each argument (located exactly: polynomial roots, zeros of
+   `\sin`/`\cos` of a linear argument) where it changes sign, and on each
+   part replace `|g|` by `g` or `−g`; the parts are sub-problems, then added.
+   **Removable singularities** (`int.removable_singularity`): cancel a common
+   factor (after multiplying by a conjugate for `\sqrt{x} − \sqrt{2}`) when the
+   result is continuous on `[a, b]` and the integrand is undefined only at
+   finitely many exactly located points.
 5. Verification: compare with `mpmath.quad` (high precision) and the oracle.
 6. If no antiderivative exists in closed form: numeric value, labelled as
    approximate, plus special-function form when the oracle has one.
