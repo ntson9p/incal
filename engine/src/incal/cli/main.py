@@ -94,6 +94,11 @@ def _parser() -> argparse.ArgumentParser:
         action="store_true",
         help="with --merge: re-run the rows where a column ran out of time",
     )
+    prun.add_argument(
+        "--resume",
+        action="store_true",
+        help="with --merge: run only the rows the earlier run does not have (an interrupted run)",
+    )
     prun.set_defaults(handler=_cmd_parity_run)
     return p
 
@@ -174,12 +179,17 @@ def _cmd_explain(args: argparse.Namespace) -> int:
     return 0
 
 
+CHECKPOINT_ROWS = 50
+"""A parity run writes its JSON every this many rows (when ``--json`` is given)."""
+
+
 def _cmd_parity_run(args: argparse.Namespace) -> int:
     from incal.bench import parity  # noqa: PLC0415
 
     problems = parity.load_sample(args.file)
     if args.limit:
         problems = problems[:: args.limit]
+    order = {p.id: i for i, p in enumerate(problems)}
     old: list[parity.Row] = []
     meta: dict[str, object] = {}
     if args.merge is not None:
@@ -187,26 +197,38 @@ def _cmd_parity_run(args: argparse.Namespace) -> int:
     wanted: set[str] | None = None
     if args.only:
         wanted = {i.strip() for i in args.only.split(",") if i.strip()}
+    if (args.retry_timeouts or args.resume) and args.merge is None:
+        print("--retry-timeouts and --resume need --merge", file=sys.stderr)
+        return 2
     if args.retry_timeouts:
-        if not old:
-            print("--retry-timeouts needs --merge", file=sys.stderr)
-            return 2
         wanted = (wanted or set()) | {r.id for r in old if parity.timed_out(r)}
+    if args.resume:
+        done_ids = {r.id for r in old}
+        wanted = (wanted or set()) | {p.id for p in problems if p.id not in done_ids}
     if wanted is not None:
         problems = [p for p in problems if p.id in wanted]
-
-    def progress(done: int, total: int, row: parity.Row) -> None:
-        best = row.cells.get("incal", parity.Cell())
-        print(f"[{done}/{total}] {row.id}: {best.grade} ({best.status})", file=sys.stderr)
-
-    rows = parity.run(problems, jobs=args.jobs, progress=progress)
     if old:
-        rows = parity.merged(old, rows)
         previous = meta.get("reruns")
         reruns = previous if isinstance(previous, list) else []
         meta = {**meta, "reruns": [*reruns, {"rows": len(problems), **parity.environment()}]}
     else:
         meta = {"title": f"Parity dashboard: {args.file.stem}", **parity.environment()}
+
+    finished: list[parity.Row] = []
+
+    def progress(done: int, total: int, row: parity.Row) -> None:
+        best = row.cells.get("incal", parity.Cell())
+        print(f"[{done}/{total}] {row.id}: {best.grade} ({best.status})", file=sys.stderr)
+        finished.append(row)
+        if args.json is not None and done % CHECKPOINT_ROWS == 0 and done < total:
+            # a long run that is stopped keeps its rows: --merge it with --resume
+            partial = parity.merged(old, finished) if old else finished
+            args.json.write_text(parity.to_json(partial, meta), "utf-8")
+
+    rows = parity.run(problems, jobs=args.jobs, progress=progress)
+    if old:
+        rows = parity.merged(old, rows)
+        rows.sort(key=lambda r: order.get(r.id, len(order)))  # file order
     if args.json is not None:
         args.json.write_text(parity.to_json(rows, meta), "utf-8")
     if args.html is not None:

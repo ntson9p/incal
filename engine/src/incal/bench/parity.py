@@ -386,9 +386,11 @@ def timed_out(row: Row) -> bool:
 
 
 def merged(old: Sequence[Row], new: Sequence[Row]) -> list[Row]:
-    """``old`` with the rows of ``new`` in place of those with the same id."""
+    """``old`` with the rows of ``new`` in place of those with the same id,
+    then the rows of ``new`` that ``old`` does not have (a resumed run)."""
     fresh = {r.id: r for r in new}
-    return [fresh.get(r.id, r) for r in old]
+    known = {r.id for r in old}
+    return [fresh.get(r.id, r) for r in old] + [r for r in new if r.id not in known]
 
 
 def _pct(x: float) -> str:

@@ -108,3 +108,6 @@ def test_parity_json_round_trip_and_merge() -> None:
     assert [r.id for r in rows if timed_out(r)] == ["p1"]
     again = Row("p1", "1 Algebraic", 3, 10, {"giac": Cell("A", "verified", 9, 2.0)})
     assert merged(rows, [again]) == [again, done]
+    # a resumed run adds the rows the earlier one did not have
+    late = Row("p3", "3 Logarithms", 2, 7, {"giac": Cell("B", "verified", 12, 0.3)})
+    assert merged(rows, [late, again]) == [again, done, late]
