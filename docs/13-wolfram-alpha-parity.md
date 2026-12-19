@@ -242,6 +242,15 @@ rules cannot finish. It is checked where the answer's conditions hold
 (ADR-0015). A check that does not verify in full is dropped, so a check
 never decides an answer.
 
+**L2 from `manualintegrate`: measured, deferred.** I sampled 123 rows of
+the Rubi sample where the native rules fail. SymPy's `integral_steps`
+gives a complete rule tree (no `DontKnowRule`) for only 5 of them, within
+8 s each. Only 1 of those 5 verifies. 26 rows time out.
+
+An adapter would need about 60 rule-class templates and would add under 1%
+coverage where it matters, so it is deferred. Steps for those rows come
+from the Rubi provider (L3) or from check derivations (L1).
+
 ### 3.8 Portfolio v1 as built (Phase 2)
 
 The first portfolio (`engine/src/incal/oracle/engines/`) has FriCAS, Giac,

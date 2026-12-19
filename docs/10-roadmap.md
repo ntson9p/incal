@@ -78,7 +78,7 @@ verification failures; p95 < 2 s; developer review of 50 rendered solutions.
 
 | Deliverable | Agent-parallel work packages |
 |---|---|
-| Adapter: SymPy `manualintegrate` rule tree → `incal` steps | ≈ 60 rule classes → templates, in parallel |
+| Adapter: SymPy `manualintegrate` rule tree → `incal` steps — **deferred**: it completes 5 of 123 sampled Rubi rows that the native rules miss, and 1 verifies ([13 §3.7](13-wolfram-alpha-parity.md#37-from-an-answer-to-steps)) | ≈ 60 rule classes → templates, in parallel |
 | Native rules for the most used methods (substitution, parts, partial fractions) | per method |
 | Definite and improper integrals with continuity/singularity checks, symmetry shortcuts, numeric fallback | |
 | **Oracle portfolio v1** ([ADR-0012](adr/0012-oracle-portfolio.md)): FriCAS, Giac and Maxima adapters (warm subprocess pools, reader grammars, normalization), per-task verification, ranking, stop rule, `--complete` mode | one package per engine adapter; one for selection |
