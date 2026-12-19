@@ -19,6 +19,9 @@ core-check-reorder = This is the integrand, with its terms in another order.
 core-check-integrand = This simplifies to the integrand.
     .title = This is the integrand
 
+core-check-common-denominator = We put the fractions over a common denominator and cancel the common factors: this gives { $result }.
+    .title = Use a common denominator
+
 simplify = We tidy up the result.
     .title = Simplify
 

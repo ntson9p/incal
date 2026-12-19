@@ -226,15 +226,21 @@ step there is a `check` derivation, "Check by differentiating"
 (`incal.solvers.check`):
 
 1. the derivative rules work out `d/dx` of the answer, step by step;
-2. the simplifier's stages bring the result to the integrand;
-3. where they cannot, a last step says "This simplifies to the integrand".
+2. the simplifier's stages bring the result to the integrand. A sum of
+   fractions in x with rational coefficients is put over a common
+   denominator and cancelled instead;
+3. where neither works, a last step says "This simplifies to the
+   integrand".
 
 The last step is verified like every other step, but its algebra is not
-shown. Combining partial fractions over a common denominator, and
-rewriting trigonometric terms, are still missing from the simplifier. In
-the probes so far, ∫x eˣ, ∫√(1−x²) and ∫x²/√(x²+4) end with the
-derivative steps alone. ∫1/(a+bx²) needs one reordering step, and ∫sec³x
-and ∫1/(x⁶+1) need the step that is not shown.
+shown. Two things are still missing: a common denominator when the
+coefficients are surds or parameters, and rewriting trigonometric terms.
+In the probes so far:
+- ∫x eˣ, ∫√(1−x²) and ∫x²/√(x²+4) end with the derivative steps alone;
+- ∫1/(a+bx²) needs one reordering step;
+- ∫1/(x³+1) needs a common denominator;
+- ∫sec³x and ∫1/(x⁶+1) (with √3 coefficients) need the step that is not
+  shown.
 
 The same applies to an answer shown on its own (`answer_only`). The check
 is skipped for answers larger than 400 nodes, and when the derivative

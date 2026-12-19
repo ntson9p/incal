@@ -10,8 +10,9 @@ import pytest
 from incal.core.rules import Context
 from incal.core.steps import Level, Msg, Step, StepKind, Verification, VStatus
 from incal.ir.nodes import Expr, Gt, Int, Sym
+from incal.ir.normal import canonical_key
 from incal.parse import parse_latex
-from incal.solvers.check import CHECK_MAX_SIZE, antiderivative_check
+from incal.solvers.check import CHECK_MAX_SIZE, antiderivative_check, common_denominator
 from incal.verify import verify_step, worst_status
 from incal.verify.check import derivation_conditions
 
@@ -42,6 +43,12 @@ def _statuses(step: Step) -> set[VStatus]:
             r" - \frac{\sin x}{2\sin^2 x - 2}",
             "core.check_integrand",
         ),
+        (
+            r"\frac{1}{x^3+1}",
+            r"-\frac{\ln|x^2-x+1|}{6} + \frac{\ln|x+1|}{3}"
+            r" + \frac{\arctan\left(\frac{2x-1}{\sqrt{3}}\right)}{\sqrt{3}}",
+            "core.check_common_denominator",
+        ),
     ],
 )
 def test_the_derivative_of_the_answer_is_the_integrand(
@@ -68,6 +75,26 @@ def test_a_result_written_in_another_order_ends_with_a_reorder_step() -> None:
     assert check is not None and check.children[-1].rule_id == "core.check_reorder"
     where = (Gt(p("ab"), Int(0)),)
     assert _statuses(_verified(check, where)) <= {VStatus.PASSED, VStatus.NUMERIC}
+
+
+@pytest.mark.parametrize(
+    ("latex", "expected"),
+    [
+        (r"\frac{1}{3(x+1)} - \frac{x-2}{3(x^2-x+1)}", r"\frac{1}{x^3+1}"),
+        (r"\frac{1}{x} + \frac{1}{2x}", r"\frac{3}{2x}"),
+        (r"\frac{x}{x+1} + \frac{1}{x+1}", "1"),
+        (r"\frac{1}{x+1} - \frac{1}{x+1}", "0"),
+        (r"\frac{\sqrt{2}}{x+1} + \frac{1}{x}", None),  # a surd coefficient
+        (r"\frac{a}{x+1} + \frac{1}{x}", None),  # a parameter
+        (r"\frac{1}{x+1}", None),  # nothing to combine
+    ],
+)
+def test_common_denominator(latex: str, expected: str | None) -> None:
+    got = common_denominator(p(latex), x)
+    if expected is None:
+        assert got is None
+    else:
+        assert got is not None and canonical_key(got) == canonical_key(p(expected))
 
 
 def test_no_check_for_an_answer_too_large() -> None:

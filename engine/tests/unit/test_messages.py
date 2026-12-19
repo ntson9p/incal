@@ -69,6 +69,7 @@ def test_every_rule_has_its_messages() -> None:
     keys += [*derivative_rules.messages(), *variants.registry.messages(), *variants.MESSAGES]
     keys += ["core-subproblem", "core-combine", "core-gap", "simplify", "evaluate"]
     keys += ["core-check", "core-check-reorder", "core-check-integrand"]
+    keys += ["core-check-common-denominator"]
     missing = [k for key in keys for k in (key, f"{key}.title") if not bundle.has(k)]
     assert not missing
 
