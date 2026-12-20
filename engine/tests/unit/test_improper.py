@@ -215,6 +215,7 @@ LIMITS = [
     (r"\operatorname{Ei}(t)", NEG_INF, None),
     (r"\operatorname{Ci}(t)", INF, None),
     (r"\operatorname{li}(t)", Int(1), "-"),
+    (r"\sqrt{t^2+t}-t", INF, None),  # ∞ - ∞: the conjugate (P3.3)
 ]
 
 
@@ -233,8 +234,8 @@ def test_limit_steps(body: str, point: Expr, side: str | None) -> None:
 @pytest.mark.parametrize(
     ("body", "point"),
     [
-        (r"\sqrt{t^2+t}-t", INF),  # ∞ - ∞: needs a conjugate (Phase 3)
         (r"\sin t", INF),  # no limit
+        (r"\frac{1}{t}-\frac{1}{\sin t}", Int(0)),  # needs L'Hôpital or series (P3.5)
     ],
 )
 def test_limits_the_rules_do_not_decide(body: str, point: Expr) -> None:

@@ -12,6 +12,11 @@ The facts of :mod:`.analysis` become steps:
   sub-steps (``\lim_{t\to\infty}\frac{1}{t} = 0``), each with the facts it
   rests on in turn; then the arithmetic is worked out.
 
+When neither applies, the algebraic methods of :mod:`.methods` rewrite the
+body (factor and cancel, …) into one with the same limit, and the new limit
+is solved the same way, at most :data:`MAX_REWRITES` rewrites deep; the
+cheapest finished derivation wins (ties keep the method tried first).
+
 Every step states ``\lim … = value`` and is verified numerically
 (:mod:`incal.verify.evaluate`).
 """
@@ -27,6 +32,7 @@ from incal.core.steps import Derivation, Level, Msg, Step, StepKind
 from incal.ir.nodes import Expr, Limit
 from incal.ir.subst import substitute
 from incal.solvers.limit.analysis import Approach, Fact, analyze
+from incal.solvers.limit.methods import rewrites
 from incal.verify.limits import infinity_sign
 
 
@@ -40,9 +46,34 @@ def approach_of(goal: Limit) -> Approach | None:
     return Approach(goal.var, goal.point, 1 if goal.side == "+" else -1)
 
 
+MAX_REWRITES = 4
+"""How many rewrites of the body one solution may chain."""
+
+
 def solve_limit(goal: Limit, ctx: Context) -> Derivation | None:
     """Steps from ``goal`` to its value (a number, ``∞`` or ``-∞``), or
     ``None`` when the rules cannot find it."""
+    return _solve(goal, ctx, MAX_REWRITES)
+
+
+def _solve(goal: Limit, ctx: Context, depth: int) -> Derivation | None:
+    direct = _direct(goal, ctx)
+    if direct is not None or depth == 0:
+        return direct
+    found: Derivation | None = None
+    for rewrite in rewrites(goal):
+        assert isinstance(rewrite.result, Limit)
+        rest = _solve(rewrite.result, ctx, depth - 1)
+        if rest is None:
+            continue
+        whole = rewrite.then(rest)
+        if found is None or whole.cost < found.cost:
+            found = whole
+    return found
+
+
+def _direct(goal: Limit, ctx: Context) -> Derivation | None:
+    """By continuity, or by the facts of :mod:`.analysis` about the body."""
     at = approach_of(goal)
     if at is None:
         return _two_sided(goal, ctx)
@@ -140,4 +171,4 @@ def _step(
     )
 
 
-__all__ = ["approach_of", "solve_limit"]
+__all__ = ["MAX_REWRITES", "approach_of", "solve_limit"]

@@ -154,6 +154,18 @@ problems are routed to it (task `limit`, [04 §4.3](04-latex-input.md));
 where it gives no steps, SymPy's value is shown alone, checked against the
 limit evaluated numerically.
 
+**Algebraic methods** (`incal.solvers.limit.methods`, P3.3): when no fact
+applies directly, the body is rewritten into one with the same limit and
+the new limit is solved again (at most four rewrites, cheapest solution
+wins, ties keep the first method):
+
+| Method | When | Steps |
+|---|---|---|
+| factor and cancel | 0/0 at a finite point, polynomial factors | `\frac{x^2-1}{x-1} = \frac{(x-1)(x+1)}{x-1} = x+1` (`t ≠ p` while `t → p`) |
+| conjugate | `A − B` with a square root, → 0 at a point or `∞ − ∞` at `±∞` | times `\frac{A+B}{A+B}`, then the difference of squares |
+| highest power | a quotient at `±∞` that the leading terms cannot decide (roots) | divide by `t^k`, term by term; under a root `t^k = \sqrt{t^{2k}}` for `t > 0`, `-\sqrt{t^{2k}}` for `t < 0`, `k` odd |
+| common denominator | a sum of quotients of polynomials | one quotient, then factor and cancel |
+
 ```mermaid
 flowchart TD
     S["lim f(x), x→a"] --> D{Direct substitution<br/>defined & continuous?}

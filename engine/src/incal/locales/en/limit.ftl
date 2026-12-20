@@ -86,3 +86,28 @@ lim-function-infinity = { $u } tends to { $inner }, so { $f } tends to { $value 
 
 lim-log-pole = { $u } tends to { $inner }, where { $f } has a logarithmic singularity: { $f } tends to { $value }.
     .title = Limit at a logarithmic singularity
+
+lim-factor = Putting in \({ $t } = { $p }\) gives 0/0: the numerator and the denominator are both 0 there, so both have the factor { $factor }. We factor it out of each.
+    .title = Factor out { $factor }
+
+lim-cancel = While \({ $t } \to { $p }\), \({ $t } \ne { $p }\), so { $factor } is not 0 and we can cancel it.
+    .title = Cancel { $factor }
+
+lim-conjugate = A difference with a square root tends to 0 here (or to ∞ − ∞). We multiply the numerator and the denominator by its conjugate { $conjugate }, which does not change the value of the fraction.
+    .title = Multiply by the conjugate
+
+lim-difference-of-squares = The product of a difference and its conjugate is a difference of squares, \((A - B)(A + B) = A^2 - B^2\), so the square root goes away.
+    .title = Use the difference of squares
+
+lim-highest-power = Both the numerator and the denominator grow without bound. We divide both by { $power }, the highest power of { $t } in the denominator, which does not change the value of the fraction.
+    .title = Divide by { $power }
+
+lim-divide-terms = We divide each term by { $power }; every term with a power of { $t } left in its denominator tends to 0.
+    .title = Divide each term
+
+lim-divide-terms-root = We divide each term by { $power }. To divide a square root, we write { $power } as the square root of its square, which holds for \({ $t } > 0\) (for \({ $t } < 0\) and an odd power, it is minus that root); every term with a power of { $t } left in its denominator tends to 0.
+    .title = Divide each term
+
+lim-common-denominator = We put the fractions over the common denominator { $denominator }.
+    .title = Use a common denominator
+

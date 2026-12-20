@@ -130,6 +130,10 @@ powers, L'Hôpital with guards, series, squeeze, one-sided limits, sequences.
 | P3.6 One-sided limits and "does not exist" | both one-sided limits for `\|x\|`, piecewise forms and jumps; "does not exist" as an answer with its reason; squeeze for bounded × vanishing |
 | P3.7 Sequences | integer `n`: `\sqrt[n]{n} → 1`, geometric sequences, the growth hierarchy, sequences that differ from the function's limit |
 
+Status (2026-12-20): P3.0 done; P3.3 has its four methods (factor and
+cancel, conjugate, highest power, common denominator; [06 §3](06-solvers-by-domain.md));
+P3.1 in progress.
+
 Exit criteria: ≥ 90% full steps on a 500-problem limit corpus; 0 verification
 failures; the developer (optionally with a teacher) rates 50 random calculus
 solutions ≥ 4/5. **v1.0: public API for derivatives, integrals and limits.**
