@@ -416,9 +416,9 @@ class Parser:
                 found = self._differential()
         t = self._peek()
         if inner is not None:
-            if t.is_char(","):
+            if t.is_char(",") or _is_separator(t):
                 if not tuples:
-                    raise self._misplaced_comma(t, open_tok)
+                    raise self._misplaced_comma(t, open_tok) if t.is_char(",") else self._reject(t)
                 return self._tuple(open_tok, inner)
             if t.is_char(closer):
                 self._advance()
@@ -434,16 +434,18 @@ class Parser:
         raise self._bad_close(open_tok, closer, t)
 
     def _tuple(self, open_tok: Token, first: Raw) -> RTuple:
-        """``(a, b, …)``: the comma after ``first`` is next."""
+        """``(a, b, …)``: the comma after ``first`` is next (or ``;`` or
+        ``\\mid``, recorded for the special functions)."""
         items = [first]
-        while self._peek().is_char(","):
-            self._advance()
+        seps: list[str] = []
+        while self._peek().is_char(",") or _is_separator(self._peek()):
+            seps.append(vocab.SEPARATORS[self._advance().text])
             items.append(self._expr(0))
         t = self._peek()
         if t.is_char(")"):
             self._advance()
             self._pop()
-            return RTuple(tuple(items), "(", _span(open_tok, t))
+            return RTuple(tuple(items), "(", _span(open_tok, t), tuple(seps))
         if t.kind is Kind.EOF:
             raise ParseError(
                 f"This `{self._show(open_tok)}` is never closed.",
@@ -727,7 +729,7 @@ class Parser:
             t = self._peek()
             if t.is_char("^") or t.is_char("_"):
                 is_sup = t.text == "^"
-                if not is_sup and fn.text not in ("log", "polylog"):
+                if not is_sup and fn.text not in vocab.SUBSCRIPTED:
                     raise ParseError(
                         f"`{self._show(fn)}` does not take a subscript; only `\\log_b` and "
                         "`\\operatorname{Li}_s` do.",
@@ -1023,6 +1025,8 @@ class Parser:
                 return 0
             if c == "/":
                 return BP_MUL
+            if c == ";" and self._delims and self._delims[-1] == "(":
+                return 0  # \\Pi(n; \\varphi \\mid m): an argument separator
             if c == "|":
                 lbp = self._bar_lbp()
                 if lbp != BP_JUXT:
@@ -1037,6 +1041,8 @@ class Parser:
                 return BP_EVAL if not closes and self._tok(self._pos + 1).is_char("_") else 0
             if t.text == "rdot":
                 return 0
+            if t.text == "mid" and self._delims and self._delims[-1] == "(":
+                return 0  # F(\\varphi \\mid m)
             if t.text not in vocab.ATOMS and t.text not in vocab.FACTOR_COMMANDS:
                 raise self._reject(t)
         if fn_arg and t.space:
@@ -1269,6 +1275,11 @@ class Parser:
             return None
         name = "".join(self._tok(k).text for k in range(i + 2, j))
         return name, self._tok(j).end
+
+
+def _is_separator(t: Token) -> bool:
+    """``;`` or ``\\mid`` (argument separators of the special functions)."""
+    return t.is_char(";") or t.is_cmd("mid")
 
 
 def _extend(factors: list[Raw], ops: list[str], op: str, right: Raw) -> None:

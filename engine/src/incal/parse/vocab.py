@@ -59,6 +59,7 @@ FUNCTION_ALIASES: dict[str, str] = {
     "arth": "artanh",
     "cosec": "csc",
     "Li": "polylog",
+    "Pi": "EllipticPi",
 }
 """Other spellings of known functions, accepted as ``\\name`` or
 ``\\operatorname{name}`` and read as the IR name (``\\operatorname{arcsinh}``
@@ -72,11 +73,26 @@ Accepted spellings, as ``\\name`` or ``\\operatorname{name}``: ``sin cos tan
 cot sec csc``, ``arcsin arccos arctan arccot arcsec arccsc``, ``sinh cosh tanh
 coth sech csch``, ``arsinh arcosh artanh`` (also ``arcsinh arccosh arctanh``,
 ``argsinh argcosh argtanh``, ``arsh arch arth``), ``cosec`` (= ``csc``),
-``exp ln log lg``, ``abs``, the special functions, and ``Li`` (the
-polylogarithm ``\\operatorname{Li}_s(z)``, order as a subscript).
-``\\sin^{-1}`` … ``\\csc^{-1}`` and ``\\sinh^{-1} \\cosh^{-1} \\tanh^{-1}``
-are the inverse functions
-(assumption ``inverse-trig-notation``)."""
+``exp ln log lg``, ``abs``, the special functions, ``Li`` (the
+polylogarithm ``\\operatorname{Li}_s(z)``, order as a subscript) and
+``\\Pi`` (the elliptic integral ``\\Pi(n; \\varphi \\mid m)``)."""
+
+OPERATOR_LETTERS: dict[str, str] = {"F": "EllipticF", "E": "EllipticE", "K": "EllipticK"}
+"""``\\operatorname{F}``, ``\\operatorname{E}`` and ``\\operatorname{K}``: the
+elliptic integrals ``F(\\varphi \\mid m)``, ``E(\\varphi \\mid m)``, ``E(m)``
+and ``K(m)`` (parameter ``m = k^2``). Upright, so that ``K(m)`` and
+``E(m)`` are not a product; ``F`` and ``E`` in italics are elliptic
+integrals only with the bar, ``F(\\varphi \\mid m)``."""
+
+SUBSCRIPTED: tuple[str, ...] = ("log", "polylog", "expint")
+"""Functions that take a subscript: ``\\log_b x``, ``\\operatorname{Li}_s(z)``
+and ``E_n(x)`` (the exponential integral; ``E`` followed by ``_`` is read
+as it, since subscripted variables are not supported)."""
+
+SEPARATORS: dict[str, str] = {",": ",", ";": ";", "mid": "|"}
+"""Argument separators inside ``( )`` and how :class:`~incal.parse.raw.RTuple`
+records them: ``;`` and ``\\mid`` only in the special functions
+``\\Pi(n; \\varphi \\mid m)``, ``{}_2F_1(a, b; c; z)``, ``F(\\varphi \\mid m)``."""
 
 MULTIPLY: tuple[str, ...] = ("cdot", "times", "div")
 """Product-level operator commands; ``\\div`` is division, like ``/``."""
@@ -271,7 +287,6 @@ UNSUPPORTED: dict[str, str] = {
             "Theta",
             "Lambda",
             "Xi",
-            "Pi",
             "Sigma",
             "Upsilon",
             "Phi",

@@ -299,7 +299,7 @@ class _Printer:
         if isinstance(e.base, Const) and e.base.kind is ConstKind.E:
             return f"e^{{{exp}}}"
         if isinstance(e.base, Apply) and _is_fn_power(e):
-            fn = _fn_name(e.base.fn)
+            fn = _function_name(e.base.fn)
             a = e.base.args[0]
             arg = self.p(a, (*path, 0, 0), 0)
             # The same rule as for \sin x: brackets unless the argument is a
@@ -327,8 +327,20 @@ class _Printer:
             return f"\\log_{{{args[0]}}}{paren(args[1])}"
         if e.fn == "polylog":
             return f"\\operatorname{{Li}}_{{{args[0]}}}{paren(args[1])}"
+        if e.fn == "expint":
+            return f"E_{{{args[0]}}}{paren(args[1])}"
+        if e.fn == "polygamma":
+            return f"\\psi^{{({args[0]})}}{paren(args[1])}"
+        if e.fn == "hyp2f1":
+            a, b, c, z = args
+            return f"{{}}_{{2}}F_{{1}}{paren(f'{a}, {b}; {c}; {z}')}"
+        if e.fn in ("EllipticF", "EllipticE", "EllipticPi") and len(args) > 1:
+            # F(\varphi \mid m), \Pi(n; \varphi \mid m): the bar marks the
+            # parameter m (a comma is often used for the modulus k)
+            inner = "; ".join(args[:-1]) + " \\mid " + args[-1]
+            return f"{_SPECIAL_NAMES[e.fn]}{paren(inner)}"
         if e.fn in SPECIAL_FUNCTIONS:
-            return f"{_SPECIAL_NAMES.get(e.fn, _fn_name(e.fn))}{paren(args[0])}"
+            return f"{_function_name(e.fn)}{paren(', '.join(args))}"
         if not e.is_known:
             return f"{_symbol(e.fn)}{paren(', '.join(args))}"
         fn = _fn_name(e.fn)
@@ -359,8 +371,14 @@ def _leads_with_function(e: Expr) -> bool:
     bare argument of a function before it: the parser reads ``\\sin x\\cos x``
     as ``\\sin(x)\\cos(x)`` (docs/04 §2)."""
     if isinstance(e, Apply):
-        return e.is_known and e.fn not in ("abs", "exp") and not is_dependent(e)
+        return e.is_known and e.fn not in _NOT_FUNCTION_TOKENS and not is_dependent(e)
     return isinstance(e, Pow) and _is_fn_power(e)
+
+
+_NOT_FUNCTION_TOKENS = frozenset({"abs", "exp", "digamma", "polygamma"})
+"""Known functions whose printed form does not start with a function name:
+``|x|``, ``e^{x}``, and ``\\psi(x)``, which the parser reads as a call of
+the letter ψ (``\\sin x\\psi(x)`` is ``\\sin(x\\psi(x))``)."""
 
 
 def is_dependent(e: Expr) -> bool:
@@ -371,14 +389,27 @@ def is_dependent(e: Expr) -> bool:
 
 _SPECIAL_NAMES = {
     "Gamma": "\\Gamma",
+    "uppergamma": "\\Gamma",
+    "digamma": "\\psi",
+    "EllipticF": "\\operatorname{F}",
+    "EllipticE": "\\operatorname{E}",
+    "EllipticK": "\\operatorname{K}",
+    "EllipticPi": "\\Pi",
 }
 """Special functions whose printed name differs from the IR name. The
 Fresnel integrals keep their full names (``\\operatorname{FresnelS}``):
-``\\operatorname{S}(x)`` would read back as ``S \\cdot x``."""
+``\\operatorname{S}(x)`` would read back as ``S \\cdot x``. The elliptic
+integrals are upright (``\\operatorname{K}(m)``) for the same reason: an
+italic ``K(m)`` is the product ``K \\cdot m``. ``\\Gamma(a, x)`` is the
+upper incomplete gamma function."""
 
 
 def _fn_name(fn: str) -> str:
     return f"\\{fn}" if fn in _OPERATOR_NAMES else f"\\operatorname{{{fn}}}"
+
+
+def _function_name(fn: str) -> str:
+    return _SPECIAL_NAMES.get(fn, _fn_name(fn))
 
 
 def _symbol(name: str) -> str:
@@ -426,7 +457,7 @@ def _is_fn_power(e: Pow) -> bool:
     return (
         isinstance(base, Apply)
         and base.is_known
-        and base.fn != "abs"  # |x|^{2}, never \\operatorname{abs}^{2} x
+        and base.fn not in ("abs", "digamma")  # |x|^{2}; \\psi^{2}(x) is ψ²·x
         and len(base.args) == 1
         and "fn_power" in e.hints()
         and not _is_minus_one(e.exp)
@@ -445,7 +476,8 @@ def _ends_in_control_word(s: str) -> bool:
 
 
 _FUNCTION_LETTERS = frozenset("fghFG")
-"""Letters the parser reads as functions before a bracket (docs/04 §2)."""
+"""Letters the parser reads as functions before a bracket (docs/04 §2); so
+does ``\\psi`` (the digamma function)."""
 
 
 def _needs_cdot(prev: Expr, prev_plain: str, nxt_plain: str) -> bool:
@@ -455,7 +487,7 @@ def _needs_cdot(prev: Expr, prev_plain: str, nxt_plain: str) -> bool:
     if isinstance(prev, (Derivative, Limit)):
         return True
     head = prev.base if isinstance(prev, Pow) else prev
-    calls = isinstance(head, Sym) and head.name in _FUNCTION_LETTERS
+    calls = isinstance(head, Sym) and (head.name in _FUNCTION_LETTERS or head.name == "psi")
     if calls and nxt_plain.startswith(("(", "\\left(")):
         return True
     if nxt_plain[:1].isdigit() or nxt_plain.startswith("."):

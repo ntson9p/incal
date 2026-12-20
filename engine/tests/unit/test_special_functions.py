@@ -15,9 +15,12 @@ import pytest
 from incal import oracle
 from incal.core.rules import Context
 from incal.core.steps import Derivation, VStatus
-from incal.ir.build import add, deriv, power, sym
+from incal.ir.build import add, deriv, mul, power, sym
 from incal.ir.nodes import Apply, Derivative, Expr, Frac, Int, Neg
 from incal.oracle.sympy_adapter import from_sympy, to_sympy
+from incal.parse import ParseError, parse_latex
+from incal.present.latex import to_latex
+from incal.present.text import to_text
 from incal.solvers.derivative import solve_derivative
 from incal.verify import equivalent, verify_derivation, worst_status
 from incal.verify.evaluate import mp_value
@@ -196,3 +199,103 @@ def test_amplitude_of_an_engine_answer() -> None:
 def test_no_table_entry_when_two_arguments_move() -> None:
     d = solve_derivative(deriv(ap("EllipticF", x, x), x), CTX)
     assert d is None or not any(r.startswith("diff.elliptic") for r in d.rule_ids())
+
+
+# -- LaTeX in and out ----------------------------------------------------------------------
+LATEX: list[tuple[str, Expr]] = [
+    ("\\operatorname{F}(x \\mid m)", ap("EllipticF", x, m)),
+    ("\\operatorname{E}(x \\mid m)", ap("EllipticE", x, m)),
+    ("\\operatorname{E}(m)", ap("EllipticE", m)),
+    ("\\operatorname{K}(1 - m)", ap("EllipticK", add(Int(1), Neg(m)))),
+    ("\\Pi(n; x \\mid m)", ap("EllipticPi", n, x, m)),
+    ("\\Pi(n \\mid m)", ap("EllipticPi", n, m)),
+    (
+        "{}_{2}F_{1}\\left(\\frac{1}{2}, 1; \\frac{3}{2}; x^{2}\\right)",
+        ap("hyp2f1", HALF, Int(1), Frac(Int(3), Int(2)), power(x, 2)),
+    ),
+    ("\\Gamma\\left(\\frac{1}{3}, x\\right)", ap("uppergamma", THIRD, x)),
+    ("E_{2}(x)", ap("expint", Int(2), x)),
+    ("E_{n + 1}(2x)", ap("expint", add(n, Int(1)), mul(Int(2), x))),
+    ("\\psi(x)", ap("digamma", x)),
+    ("\\psi^{(1)}(x + 1)", ap("polygamma", Int(1), add(x, Int(1)))),
+    # the bare argument of \sin ends at a function name, but not at \psi
+    ("\\sin x\\operatorname{K}(x)", mul(ap("sin", x), ap("EllipticK", x))),
+    ("\\sin x{}_{2}F_{1}(a, a; a; x)", mul(ap("sin", x), ap("hyp2f1", a, a, a, x))),
+    ("\\sin(x)\\psi(x)", mul(ap("sin", x), ap("digamma", x))),
+    ("\\psi \\cdot (x + 1)", mul(sym("psi"), add(x, Int(1)))),
+    ("\\psi^{2} \\cdot (x + 1)", mul(power(sym("psi"), 2), add(x, Int(1)))),
+    ("(\\psi(x))^{2}", power(ap("digamma", x), 2)),
+    ("2E_{1}(x)", mul(Int(2), ap("expint", Int(1), x))),
+    (
+        "\\operatorname{F}(\\operatorname{F}(x \\mid m) \\mid m)",
+        ap("EllipticF", ap("EllipticF", x, m), m),
+    ),
+]
+
+
+@pytest.mark.parametrize(("source", "e"), LATEX, ids=[s for s, _ in LATEX])
+def test_latex_round_trip(source: str, e: Expr) -> None:
+    assert to_latex(e) == source
+    assert parse_latex(source).expr == e
+
+
+@pytest.mark.parametrize(
+    ("source", "e"),
+    [
+        ("F(\\varphi \\mid m)", ap("EllipticF", sym("varphi"), m)),
+        ("E(\\varphi \\mid m)", ap("EllipticE", sym("varphi"), m)),
+        ("{}_2F_1(a, b; c; z)", ap("hyp2f1", a, sym("b"), sym("c"), sym("z"))),
+        ("E_n(x)", ap("expint", n, x)),
+        ("\\Gamma(a, x)", ap("uppergamma", a, x)),
+        ("\\psi^{(n)}(x)", ap("polygamma", n, x)),
+        ("\\operatorname{polygamma}(1, x)", ap("polygamma", Int(1), x)),
+        ("\\operatorname{digamma}(x)", ap("digamma", x)),
+    ],
+)
+def test_other_spellings(source: str, e: Expr) -> None:
+    assert parse_latex(source).expr == e
+
+
+def test_psi_call_is_an_assumption() -> None:
+    result = parse_latex("\\psi(x + 1)")
+    assert result.expr == ap("digamma", add(x, Int(1)))
+    (assumption,) = result.assumptions
+    assert (assumption.id, assumption.chosen, assumption.alternatives) == (
+        "fn-call",
+        "call",
+        ("product",),
+    )
+    product = parse_latex("\\psi(x + 1)", overrides={"fn-call": "product"}).expr
+    assert product == mul(sym("psi"), add(x, Int(1)))
+
+
+def test_italic_k_is_a_product() -> None:
+    # K(m) and E(m) are products: only \operatorname{K} and \operatorname{E} are calls
+    assert parse_latex("K(m)").expr == mul(sym("K"), m)
+
+
+@pytest.mark.parametrize(
+    ("source", "key"),
+    [
+        ("(x; y)", "parse-misplaced-separator"),
+        ("f(x \\mid y)", "parse-misplaced-separator"),
+        ("\\sin(x; y)", "parse-function-arity"),
+        ("\\Gamma(a; x)", "parse-function-arity"),
+        ("\\operatorname{F}(x, m)", "parse-function-arity"),
+        ("\\operatorname{K}(x \\mid m)", "parse-function-arity"),
+        ("\\Pi(x)", "parse-function-arity"),
+        ("\\Pi(n, x, m)", "parse-function-arity"),
+        ("{}_2F_1(a, b, c, z)", "parse-function-arity"),
+        ("{}_2F_1(x)", "parse-function-arity"),
+        ("E_{2}(x \\mid y)", "parse-function-arity"),
+    ],
+)
+def test_latex_errors(source: str, key: str) -> None:
+    with pytest.raises(ParseError) as err:
+        parse_latex(source)
+    assert err.value.key == key, err.value.message
+
+
+def test_text_names() -> None:
+    assert to_text(ap("uppergamma", a, x)) == "gamma(a, x)"
+    assert to_text(ap("EllipticF", x, m)) == "EllipticF(x, m)"

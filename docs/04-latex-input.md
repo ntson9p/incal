@@ -75,6 +75,11 @@ flowchart LR
 | `\begin{vmatrix}…\end{vmatrix}` | determinant | no |
 | `\begin{cases}…\end{cases}` with relations | system of equations | no |
 | `x^2y` | `x^2·y` | no |
+| `\psi(x)`, `\psi^{(n)}(x)` | the digamma function ψ(x) and the polygamma function ψ⁽ⁿ⁾(x), unless `\psi` is a dependent variable | yes (as for `f(x+1)`) / `\psi\cdot(x)` |
+| `\operatorname{F}(\varphi \mid m)`, `F(\varphi \mid m)`, `\operatorname{E}(\varphi \mid m)`, `\operatorname{E}(m)`, `\operatorname{K}(m)`, `\Pi(n; \varphi \mid m)`, `\Pi(n \mid m)` | elliptic integrals in the parameter m = k² (as in mpmath, SymPy and Mathematica); the bar is required, because a comma is also used for the modulus k; `K(m)` and `E(m)` in italics are products | no |
+| `{}_2F_1(a, b; c; z)` | the Gauss hypergeometric function | no |
+| `\Gamma(a, x)`, `E_n(x)` | the upper incomplete gamma function and the generalized exponential integral; `\Gamma(x)` is the gamma function | no |
+| `;` and `\mid` | separate the arguments of the special functions above only; anywhere else an error | — |
 
 Every rule above has unit tests; the table is the specification.
 

@@ -476,6 +476,7 @@ class _Interpreter:
         return self.ir(r)
 
     def _point(self, raw: RTuple) -> Tuple:
+        _check_commas(raw)
         items: list[Expr] = []
         for item in raw.items:
             s = strip(item)
@@ -545,6 +546,7 @@ class _Interpreter:
                 "parse-misplaced-relation",
             )
         if isinstance(raw, RTuple):
+            _check_commas(raw)
             raise ParseError(
                 "A list or point such as `(1, 2)` cannot be part of an expression; write it "
                 "as an item of a list, as in `x^2,\\ (1, 1)`.",
@@ -689,7 +691,14 @@ class _Interpreter:
         args = group.items if isinstance(group, RTuple) else (group.inner,)
         where = (f.span[0], group.span[1])
         call: Expr
-        if isinstance(f, RPrime):
+        special = self._special_letter_call(f, group, where)
+        if isinstance(group, RTuple) and not group.commas and special is None:
+            _check_commas(group)
+        if special is not None:
+            if special is _PRODUCT:
+                return None
+            call = special
+        elif isinstance(f, RPrime):
             name = _letter_name(f.base)
             if name is None or not self._prime_call(name, args):
                 return None
@@ -733,6 +742,33 @@ class _Interpreter:
             else:
                 call = self._expression_prime(call, wrap.order, around)
         return call
+
+    def _special_letter_call(self, f: Raw, group: RGroup | RTuple, where: Span) -> Expr | None:
+        """``F(\\varphi \\mid m)``, ``E(\\varphi \\mid m)`` (italic letters, with the
+        bar), ``\\psi(x)`` (digamma) and ``\\psi^{(n)}(x)`` (polygamma); the
+        :data:`_PRODUCT` marker when the client chose the product reading of
+        ``\\psi(x)``; None for anything else."""
+        if isinstance(group, RTuple):
+            name = _letter_name(f)
+            if group.seps == ("|",) and name in ("F", "E") and name not in self.deps:
+                phi, m = (self.ir(item) for item in group.items)
+                fn = "EllipticF" if name == "F" else "EllipticE"
+                return Apply(fn, (phi, m), Meta(span=where))
+            return None
+        order: Raw | None = None
+        if isinstance(f, RPow):
+            braced = f.exp.inner if isinstance(f.exp, RGroup) and f.exp.bracket == "{" else f.exp
+            if not (isinstance(braced, RGroup) and braced.bracket == "("):
+                return None
+            order, f = braced.inner, f.base
+        if not (isinstance(f, RAtom) and f.name == "psi") or "psi" in self.deps:
+            return None
+        if self._as_product("psi", (group.inner,), where):
+            return _PRODUCT
+        arg = self.ir(group.inner)
+        if order is None:
+            return Apply("digamma", (arg,), Meta(span=where))
+        return Apply("polygamma", (self.ir(order), arg), Meta(span=where))
 
     def _is_call(self, name: str, args: tuple[Raw, ...]) -> bool:
         if name in vocab.FUNCTION_LETTERS:
@@ -789,9 +825,11 @@ class _Interpreter:
         the call, followed by the factors the ``factor`` reading of
         ``fn-arg-product`` moves out of the argument."""
         if isinstance(raw.arg, RTuple):
+            special = self._special_call(raw, raw.arg)
+            if special is not None:
+                return special
             raise ParseError(
-                f"`{self.source[raw.name_span[0] : raw.name_span[1]] or raw.name}` takes one "
-                "argument.",
+                f"`{self._shown(raw)}` takes one argument.",
                 raw.arg.span,
                 "parse-function-arity",
             )
@@ -835,11 +873,13 @@ class _Interpreter:
                     "parse-polylog-order",
                 )
             base = self.ir(raw.sub)
+        elif name == "expint" and raw.sub is not None:
+            base = self.ir(raw.sub)  # E_n(x)
         arities = ARITIES.get(name)
-        if arities is not None and 1 not in arities:
+        if arities is not None and 1 not in arities and base is None:
             raise ParseError(
-                f"`{self.source[raw.name_span[0] : raw.name_span[1]] or raw.name}` takes "
-                f"{' or '.join(str(k) for k in arities)} arguments.",
+                f"`{self._shown(raw)}` takes {' or '.join(str(k) for k in arities)} arguments"
+                f"{_NOTATION.get(name, '')}.",
                 raw.arg.span,
                 "parse-function-arity",
             )
@@ -851,6 +891,29 @@ class _Interpreter:
             hints = () if reciprocal else ("fn_power",)
             call = Pow(call, exponent, Meta(hints=hints, span=span))
         return [(call, span), *extra]
+
+    def _shown(self, raw: RCall) -> str:
+        return self.source[raw.name_span[0] : raw.name_span[1]] or raw.name
+
+    def _special_call(self, raw: RCall, args: RTuple) -> list[_Factor] | None:
+        """A special function with its argument list (``\\Gamma(a, x)``,
+        ``\\Pi(n; \\varphi \\mid m)``, ``{}_2F_1(a, b; c; z)``), or None when
+        ``raw`` takes one argument. Elliptic integrals need the bar (a comma
+        could mean the modulus ``k``); a wrong list is a ParseError."""
+        name = "uppergamma" if raw.name == "Gamma" else raw.name
+        forms = _ARGUMENT_LISTS.get(name)
+        if forms is None:
+            return None
+        if raw.sub is not None or args.seps not in forms:
+            raise ParseError(
+                f"`{self._shown(raw)}` takes its arguments as in {_NOTATION_EXAMPLES[name]}.",
+                args.span,
+                "parse-function-arity",
+            )
+        call: Expr = Apply(name, tuple(self.ir(item) for item in args.items), Meta(span=raw.span))
+        if raw.sup is not None:
+            call = Pow(call, self.ir(raw.sup), Meta(span=raw.span))
+        return [(call, raw.span)]
 
     def _argument(self, raw: RCall) -> tuple[Expr, int, list[_Factor]]:
         """The argument of ``raw``, where it ends, and the factors moved out
@@ -925,6 +988,45 @@ class _Interpreter:
 
 
 # -- helpers -----------------------------------------------------------------------
+_PRODUCT: Expr = Sym("product reading")
+"""Marker (compared by identity): the product reading of ``\\psi(x)`` was
+chosen."""
+
+_ARGUMENT_LISTS: dict[str, tuple[tuple[str, ...], ...]] = {
+    "EllipticF": (("|",),),
+    "EllipticE": (("|",),),
+    "EllipticPi": (("|",), (";", "|")),
+    "hyp2f1": ((",", ";", ";"),),
+    "uppergamma": ((",",),),
+    "expint": ((",",),),
+    "polygamma": ((",",),),
+}
+"""The separators each special function takes between its arguments."""
+
+_NOTATION_EXAMPLES: dict[str, str] = {
+    "EllipticF": "`\\operatorname{F}(\\varphi \\mid m)`",
+    "EllipticE": "`\\operatorname{E}(\\varphi \\mid m)` or `\\operatorname{E}(m)`",
+    "EllipticPi": "`\\Pi(n; \\varphi \\mid m)` or `\\Pi(n \\mid m)`",
+    "hyp2f1": "`{}_2F_1(a, b; c; z)`",
+    "uppergamma": "`\\Gamma(a, x)`",
+    "expint": "`E_n(x)`",
+    "polygamma": "`\\psi^{(n)}(x)`",
+}
+
+_NOTATION: dict[str, str] = {name: f", as in {ex}" for name, ex in _NOTATION_EXAMPLES.items()}
+
+
+def _check_commas(raw: RTuple) -> None:
+    """``;`` and ``\\mid`` separate only the arguments of special functions."""
+    if not raw.commas:
+        raise ParseError(
+            "`;` and `\\mid` only separate the arguments of special functions, as in "
+            "`\\Pi(n; \\varphi \\mid m)`; use a comma in a list or point.",
+            raw.span,
+            "parse-misplaced-separator",
+        )
+
+
 def _mul(factors: list[_Factor], span: Span | None = None) -> Expr:
     """One factor, or their product (spanning ``span``, by default from the
     first factor to the last)."""

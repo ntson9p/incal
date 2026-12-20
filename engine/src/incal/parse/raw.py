@@ -54,11 +54,19 @@ class RGroup:
 @dataclass(frozen=True, slots=True)
 class RTuple:
     """A comma list: ``(a, b)`` (``bracket`` ``"("``) or the bare top-level
-    list ``x^2,\\ x=1`` (``bracket`` None)."""
+    list ``x^2,\\ x=1`` (``bracket`` None). ``seps``: the separators between
+    the items of a bracketed list, ``","``, ``";"`` or ``"|"`` (``\\mid``),
+    as in ``\\Pi(n; \\varphi \\mid m)``."""
 
     items: tuple[Raw, ...]
     bracket: str | None
     span: Span
+    seps: tuple[str, ...] = ()
+
+    @property
+    def commas(self) -> bool:
+        """Only commas between the items."""
+        return all(sep == "," for sep in self.seps)
 
 
 @dataclass(frozen=True, slots=True)

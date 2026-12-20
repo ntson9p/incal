@@ -24,6 +24,7 @@ key                                     example input
 ``parse-chained-relation``              ``a=b=c``
 ``parse-misplaced-comma``               ``\\sqrt{1,2}``
 ``parse-misplaced-list``                ``(1,2)+1``
+``parse-misplaced-separator``           ``(x; y)``, ``f(x \\mid y)``
 ``parse-adjacent-numbers``              ``2 3``, ``1\\,000``
 ``parse-missing-argument``              ``\\sqrt``, ``\\sin``, ``\\frac{1}``
 ``parse-unclosed-argument``             ``\\frac{1}{``
@@ -44,7 +45,7 @@ key                                     example input
 ``parse-lone-backslash``                ``x\\``
 ``parse-bad-delimiter``                 ``\\left x``
 ``parse-inverse-function``              ``\\ln^{-1} x``
-``parse-function-arity``                ``\\sin(1,2)``
+``parse-function-arity``                ``\\sin(1,2)``, ``\\Pi(x)``, ``\\operatorname{F}(x, m)``
 ``parse-polylog-order``                 ``\\operatorname{Li}(x)`` (no order)
 ``parse-leibniz-unsupported``           ``\\frac{\\partial f}{\\partial x}``
 ``parse-derivative-form``               ``\\frac{d}{dxdy}x``, ``\\frac{dx^2+1}{dx}``

@@ -111,7 +111,7 @@ def _node(e: Expr) -> str:
     if isinstance(e, Apply):
         if is_dependent(e):
             return e.fn
-        name = {"Gamma": "gamma", "FresnelS": "fresnelS", "FresnelC": "fresnelC"}.get(e.fn, e.fn)
+        name = _TEXT_NAMES.get(e.fn, e.fn)
         return f"{name}({', '.join(_p(a, 0) for a in e.args)})"
     if isinstance(e, Derivative) and is_dependent(e.expr):
         order = f"^{e.order}" if e.order > 1 else ""
@@ -145,3 +145,11 @@ def _node(e: Expr) -> str:
     if isinstance(e, WildSeq):
         return f"{e.name}___"
     raise TypeError(f"no text form for {type(e).__name__}")  # pragma: no cover
+
+
+_TEXT_NAMES = {
+    "Gamma": "gamma",
+    "uppergamma": "gamma",  # gamma(a, x), as in Maxima and Giac
+    "FresnelS": "fresnelS",
+    "FresnelC": "fresnelC",
+}
