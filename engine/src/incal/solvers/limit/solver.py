@@ -33,9 +33,10 @@ from incal.core.search import best
 from incal.core.steps import Derivation, Level, Msg, Step, StepKind
 from incal.ir.nodes import Apply, Const, ConstKind, Expr, Int, Limit, Mul, Pow
 from incal.ir.subst import substitute
-from incal.solvers.integral.common import bracketed, depends, rational, rewrite_step
-from incal.solvers.limit.analysis import Approach, Fact, analyze
-from incal.solvers.limit.methods import REWRITE_COST, rewrites
+from incal.solvers.integral.common import bracketed, depends, rewrite_step
+from incal.solvers.limit.analysis import Approach, Fact, analyze, positive_near
+from incal.solvers.limit.forms import FORMS
+from incal.solvers.limit.methods import METHODS, REWRITE_COST
 from incal.verify.limits import infinity_sign
 
 E = Const(ConstKind.E)
@@ -86,6 +87,18 @@ def _solve(goal: Limit, ctx: Context, depth: int, memo: _Memo) -> Derivation | N
     return found
 
 
+REWRITES = (*METHODS, *FORMS)
+"""Every rewrite of a limit's body, in the order they are tried (ties keep
+the first)."""
+
+
+def rewrites(goal: Limit) -> tuple[Derivation, ...]:
+    """The derivations from ``goal`` to another limit with the same value,
+    one per rewrite that applies, in a fixed order."""
+    found = (method(goal) for method in REWRITES)
+    return tuple(d for d in found if d is not None)
+
+
 def _rewritten(goal: Limit, ctx: Context, depth: int, memo: _Memo) -> Derivation | None:
     """The cheapest solution that starts with a rewrite of the body."""
     found: Derivation | None = None
@@ -117,7 +130,7 @@ def _exp_log(goal: Limit, ctx: Context, depth: int, memo: _Memo) -> Derivation |
     f, t = goal.expr, goal.var
     if not isinstance(f, Pow) or not depends(f.base, t) or not depends(f.exp, t):
         return None
-    if not all(_positive_near(f.base, at) for at in _approaches(goal)):
+    if not all(positive_near(f.base, at) for at in _approaches(goal)):
         return None
     exponent = Mul((bracketed(f.exp), Apply("ln", (f.base,))))
     exponential = Pow(E, exponent)
@@ -148,24 +161,6 @@ def _exp_log(goal: Limit, ctx: Context, depth: int, memo: _Memo) -> Derivation |
         cost=REWRITE_COST,
     )
     return Derivation(goal, end, (*d.steps, last), d.cost + last.cost)
-
-
-def _positive_near(e: Expr, at: Approach) -> bool:
-    """``e > 0`` near the point (its limit is positive, ``∞``, or 0 from
-    above)."""
-    fact = analyze(e, at)
-    if fact is None or fact.value is None:
-        return False
-    if fact.infinite:
-        return fact.infinite > 0
-    v = rational(fact.value)
-    if v == 0:
-        return fact.side > 0
-    if v is not None:
-        return v > 0
-    from incal.solvers.limit.analysis import _sign  # noqa: PLC0415
-
-    return _sign(fact.value) == 1
 
 
 def _direct(goal: Limit, ctx: Context) -> Derivation | None:

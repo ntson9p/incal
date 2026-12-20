@@ -86,13 +86,6 @@ TINY = mpmath.mpf(10) ** (10 - DIGITS)
 Method = Callable[[Limit], Derivation | None]
 
 
-def rewrites(goal: Limit) -> tuple[Derivation, ...]:
-    """The derivations from ``goal`` to another limit with the same value,
-    one per method that applies, in a fixed order."""
-    found = (method(goal) for method in METHODS)
-    return tuple(d for d in found if d is not None)
-
-
 def _derivation(goal: Limit, *steps: Step) -> Derivation:
     return Derivation(goal, steps[-1].after, steps, sum(s.cost for s in steps))
 
@@ -836,7 +829,6 @@ __all__ = [
     "factor_and_cancel",
     "highest_power",
     "lhopital",
-    "rewrites",
     "split_fraction",
     "standard_form",
 ]

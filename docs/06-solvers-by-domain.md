@@ -169,6 +169,12 @@ wins, ties keep the first method):
 | split the fraction (P3.4) | a numerator that is a sum of pieces that each have a limit over the denominator (standard factors, bounded or finite pieces) | `\frac{\sin x - \sin 2x}{x} = \frac{\sin x}{x} - \frac{\sin 2x}{x}`, `\frac{x + \sin x}{x} = 1 + \frac{\sin x}{x}` at `∞` |
 | `e^{g \ln f}` (P3.4) | `f^g` with a variable base `f > 0` and exponent (`1^∞`, `0^0`, `∞^0`) | `f^g = e^{g \ln f}`; the exponential is continuous, so the limit goes into the exponent, which is solved on its own |
 | L'Hôpital's rule (P3.5) | `\frac{f}{g}` with `\frac{0}{0}` or `\frac{∞}{∞}` on every side of the approach, and `g' ≠ 0` near the point | `\lim \frac{f}{g} = \lim \frac{f'}{g'}`, the two derivatives shown as subproblems, then the new quotient simplified when that helps; the rewrite stands only once the new limit is found |
+| a product as one quotient (P3.5b) | `0 · ∞` | reciprocal factors go down (`\frac{1}{x}\ln(1+x) = \frac{\ln(1+x)}{x}`, `x e^{-x^2} = \frac{x}{e^{x^2}}`), else an algebraic factor `a` becomes `\frac{1}{1/a}` (`x\left(\frac{\pi}{2} - \arctan x\right) = \frac{\pi/2 - \arctan x}{1/x}`); the quotient must be `\frac{0}{0}` or `\frac{∞}{∞}` |
+| sines and cosines (P3.5b) | `\tan`, `\cot`, `\sec`, `\csc` of the variable | `\cot x = \frac{\cos x}{\sin x}`, `\sec^2 x = \frac{1}{\cos^2 x}`, … (`x \cot 2x`, `\sec x - \tan x`) |
+| one fraction (P3.5b) | a sum with quotients that are not all rational | over the product of the different denominators (`\frac{1}{x} - \frac{1}{\sin x} = \frac{\sin x - x}{x \sin x}`) |
+| logarithms combined (P3.5b) | `\ln A ± \ln B`, in the body or one factor | `\ln A - \ln B = \ln\frac{A}{B}`, `\ln A + \ln B = \ln(AB)`, with `A, B > 0` near the point checked |
+| the dominant term (P3.5b) | `∞ - ∞` where one term has the largest order | `x - \ln x = x\left(1 - \frac{\ln x}{x}\right)`; each other term over it tends to 0 by the growth hierarchy |
+| a root as a power (P3.5b) | `\sqrt[n]{a}` with an index that depends on the variable, `a > 0` | `\sqrt[n]{n} = n^{1/n}`, then `e^{g \ln f}` |
 
 **Standard limits** (`incal.solvers.limit.standard`, P3.4): as `u → 0`
 with `u ≠ 0` near the point, `\frac{N(u)}{u^m} → c` for `\sin u`, `\tan u`,

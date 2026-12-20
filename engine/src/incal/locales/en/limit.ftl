@@ -153,3 +153,21 @@ lim-exp-of-infinity = The exponent tends to { $inner }, so the exponential tends
 
 lim-lhopital = Putting in the limit gives { $form }, so we may use L'Hôpital's rule: the limit of the quotient is the limit of the quotient of the derivatives, if that one exists (the derivative of the denominator is not 0 near { $p }).
     .title = Use L'Hôpital's rule
+
+lim-as-quotient = We write the product as one quotient: its limit has the form { $form }, which L'Hôpital's rule or a standard limit can decide.
+    .title = Write the product as a quotient
+
+lim-as-quotient-reciprocal = We write { $factor } as the reciprocal of its reciprocal, so the product becomes one quotient; its limit has the form { $form }, which L'Hôpital's rule or a standard limit can decide.
+    .title = Write the product as a quotient
+
+lim-sin-cos = We write the trigonometric functions with sines and cosines: { $identities }.
+    .title = Write with sines and cosines
+
+lim-log-combine = We combine the logarithms, using { $laws }; these hold because { $args } are positive as \({ $t } \to { $p }\).
+    .title = Combine the logarithms
+
+lim-factor-dominant = { $term } grows faster than every other term, so we factor it out; each other term divided by { $term } tends to 0.
+    .title = Factor out { $term }
+
+lim-root-as-power = We write the root as a power: { $law } for \(a > 0\).
+    .title = Write the root as a power

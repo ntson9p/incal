@@ -61,7 +61,8 @@ CASES = [
     (r"\lim_{x\to 0}\frac{\cos 2x-1}{\cos x-1}", ["lim.standard_cos"]),
     (r"\lim_{x\to 0}\frac{\arctan 2x}{\arcsin x}", ["lim.standard_arctan", "lim.standard_arcsin"]),
     (r"\lim_{x\to 1}\frac{\sin(x-1)}{x^2-1}", ["lim.standard_sin", "lim.simplify_rest"]),
-    (r"\lim_{x\to\infty}x\sin\frac{1}{x}", ["lim.standard_form", "lim.standard_sin"]),
+    # (written as the quotient \frac{\sin(1/x)}{1/x}, P3.5b)
+    (r"\lim_{x\to\infty}x\sin\frac{1}{x}", ["lim.as_quotient", "lim.standard_sin"]),
     (r"\lim_{x\to\infty}x^2\left(1-\cos\frac{1}{x}\right)", ["lim.standard_cos"]),
     (r"\lim_{x\to 0}\frac{\ln\cos x}{x^2}", ["lim.standard_ln", "lim.standard_cos"]),
     (r"\lim_{x\to 0}\frac{e^{\sin x}-1}{x}", ["lim.standard_exp", "lim.standard_sin"]),

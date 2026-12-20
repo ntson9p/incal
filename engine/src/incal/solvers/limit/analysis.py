@@ -1111,6 +1111,22 @@ class _Analyzer:
 
 
 # -- helpers ---------------------------------------------------------------------------------------
+def positive_near(e: Expr, at: Approach) -> bool:
+    """``e > 0`` near the point (its limit is positive, ``∞``, or 0 from
+    above)."""
+    fact = analyze(e, at)
+    if fact is None or fact.value is None:
+        return False
+    if fact.infinite:
+        return fact.infinite > 0
+    v = rational(fact.value)
+    if v == 0:
+        return fact.side > 0
+    if v is not None:
+        return v > 0
+    return _sign(fact.value) == 1
+
+
 def _same(a: Expr, b: Expr) -> bool:
     """Equal after normalizing (``(2t)^2`` and ``4t^2``)."""
     return a == b or normalize(a, FULL) == normalize(b, FULL)
@@ -1365,4 +1381,4 @@ def _rebuild_power(g: Expr, inner: Expr) -> Expr:
     return Root(inner, g.index)
 
 
-__all__ = ["FLAT", "Approach", "Fact", "Order", "analyze"]
+__all__ = ["FLAT", "Approach", "Fact", "Order", "analyze", "positive_near"]
