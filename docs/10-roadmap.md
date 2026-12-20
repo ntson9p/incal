@@ -140,7 +140,14 @@ the standard limits, two-sided limits from matching one-sided steps, and
 `f^g = e^{g \ln f}` bring the corpus to 339 full steps (64%), 173 answer
 only, 19 unsolved, 0 verification failures, no row worse; trig standard
 limits 30 of 42, exp/log 25 of 32, indeterminate powers 25 of 35 (all 0
-before). L'Hôpital and series (P3.5) are next.
+before). P3.5 in progress: L'Hôpital's rule (form and `g' ≠ 0` checked,
+the derivatives as subproblems), `\cosh u - 1` and `\operatorname{arsinh} u`
+in the table and a general split bring the corpus to 409 full steps (77%),
+103 answer only, 19 unsolved, 0 verification failures, no row worse;
+L'Hôpital 26 of 30 (11 before), series 18 of 24 (0 before), trig 37 of 42,
+exp/log 31 of 32. Next: shifts `h = x - p` for trigonometric limits at
+multiples of `\frac{\pi}{2}`, `0 \cdot ∞` written as a quotient, series
+expansions, symbolic parameters.
 
 Exit criteria: ≥ 90% full steps on a 500-problem limit corpus; 0 verification
 failures; the developer (optionally with a teacher) rates 50 random calculus

@@ -166,13 +166,14 @@ wins, ties keep the first method):
 | highest power | a quotient at `±∞` that the leading terms cannot decide (roots) | divide by `t^k`, term by term; under a root `t^k = \sqrt{t^{2k}}` for `t > 0`, `-\sqrt{t^{2k}}` for `t < 0`, `k` odd |
 | common denominator | a sum of quotients of polynomials | one quotient, then factor and cancel |
 | standard form (P3.4) | a factor `N(u)` of a standard limit with `u → 0` | multiply and divide by `u^m` (`\frac{\sin 3x}{x} = \frac{\sin 3x}{3x} \cdot \frac{3x}{x}`), then simplify the rest, a rational function |
-| split the fraction (P3.4) | a numerator that is a sum of such factors | `\frac{\sin x - \sin 2x}{x} = \frac{\sin x}{x} - \frac{\sin 2x}{x}` |
+| split the fraction (P3.4) | a numerator that is a sum of pieces that each have a limit over the denominator (standard factors, bounded or finite pieces) | `\frac{\sin x - \sin 2x}{x} = \frac{\sin x}{x} - \frac{\sin 2x}{x}`, `\frac{x + \sin x}{x} = 1 + \frac{\sin x}{x}` at `∞` |
 | `e^{g \ln f}` (P3.4) | `f^g` with a variable base `f > 0` and exponent (`1^∞`, `0^0`, `∞^0`) | `f^g = e^{g \ln f}`; the exponential is continuous, so the limit goes into the exponent, which is solved on its own |
+| L'Hôpital's rule (P3.5) | `\frac{f}{g}` with `\frac{0}{0}` or `\frac{∞}{∞}` on every side of the approach, and `g' ≠ 0` near the point | `\lim \frac{f}{g} = \lim \frac{f'}{g'}`, the two derivatives shown as subproblems, then the new quotient simplified when that helps; the rewrite stands only once the new limit is found |
 
 **Standard limits** (`incal.solvers.limit.standard`, P3.4): as `u → 0`
 with `u ≠ 0` near the point, `\frac{N(u)}{u^m} → c` for `\sin u`, `\tan u`,
-`\arcsin u`, `\arctan u`, `\sinh u`, `\tanh u` (`m = 1`, `c = 1`),
-`1 - \cos u` (`m = 2`, `c = \frac{1}{2}`), `e^u - 1` (`c = 1`), `a^u - 1`
+`\arcsin u`, `\arctan u`, `\sinh u`, `\tanh u`, `\operatorname{arsinh} u` (`m = 1`, `c = 1`),
+`1 - \cos u` and `\cosh u - 1` (`m = 2`, `c = \frac{1}{2}`), `e^u - 1` (`c = 1`), `a^u - 1`
 (`c = \ln a`) and `\ln(1 + u)` (`\ln v` is read with `u = v - 1`, a rational
 `v` in lowest terms: `\ln\frac{x+1}{x-1}` has `u = \frac{2}{x-1}`). The
 analysis reads such a quotient, or its reciprocal, as one fact; inside a
@@ -207,14 +208,17 @@ flowchart TD
 Details:
 
 - **Order matters for pedagogy:** algebraic methods (factor, conjugate,
-  dominant term) are cheaper in the cost model than L'Hôpital, so they are
-  preferred when they work; L'Hôpital is offered as an alternative method.
+  dominant term, standard limits) are cheaper in the cost model than
+  L'Hôpital (a rewrite costs 0.3, L'Hôpital 1.5), so
+  they are preferred when they work.
 - **Standard limits** table: `\frac{\sin u}{u}`, `\frac{1-\cos u}{u^2}`,
   `\frac{e^u-1}{u}`, `\frac{\ln(1+u)}{u}`, `(1+\frac{k}{u})^u`, with
   substitution `u = g(x)` when `g(x) → 0`.
-- **L'Hôpital guard:** stop after *k* applications or when the expression
-  repeats or grows (e.g. `\frac{e^x}{e^x}`-type cycles,
-  `\frac{\sqrt{x^2+1}}{x}` which cycles forever).
+- **L'Hôpital guard:** each application checks the form (`\frac{0}{0}` or
+  `\frac{∞}{∞}` from every side), that both derivatives are found and that
+  `g'` is not 0 near the point. The search stops after four rewrites in
+  all, so cycles such as `\frac{\sqrt{x^2+1}}{x} \to \frac{x}{\sqrt{x^2+1}}`
+  end; a limit met again with as many rewrites left is not searched again.
 - **Absolute values, piecewise functions, `\lfloor x\rfloor`:** compute both
   one-sided limits; if they differ, "the limit does not exist" with both
   values shown.

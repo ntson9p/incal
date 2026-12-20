@@ -31,24 +31,32 @@ the two limits numerically, or the two bodies at points of the approach
   that its quotient appears (``\frac{\sin 3x}{x} =
   \frac{\sin 3x}{3x} \cdot \frac{3x}{x}``), and the rest, a rational
   function, is simplified (``\frac{3x}{x} = 3``); in a sum, term by term;
-* **splitting a fraction** whose numerator is a sum of such factors
-  (``\frac{\sin x - \sin 2x}{x} = \frac{\sin x}{x} - \frac{\sin 2x}{x}``).
+* **splitting a fraction** whose numerator is a sum of such factors, or of
+  pieces with a finite limit over the denominator
+  (``\frac{\sin x - \sin 2x}{x} = \frac{\sin x}{x} - \frac{\sin 2x}{x}``);
+* **L'Hôpital's rule** (P3.5) for ``\frac{0}{0}`` and ``\frac{∞}{∞}``:
+  ``\lim \frac{f}{g} = \lim \frac{f'}{g'}`` when ``g' ≠ 0`` near the point
+  and the new limit exists (the solver finds it, or the rewrite is
+  dropped); the derivatives are sub-steps from the derivative solver. It
+  costs more than the methods above, so they are preferred when they work.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from fractions import Fraction
 
 import mpmath
 
 from incal.algebra import poly
 from incal.algebra.terms import normalize
+from incal.core.rules import Context
 from incal.core.steps import Derivation, Param, Step
 from incal.ir.build import num
-from incal.ir.nodes import Add, Apply, Expr, Frac, Int, Limit, Mul, Neg, Pow, Root, Sym
+from incal.ir.nodes import Add, Apply, Derivative, Expr, Frac, Int, Limit, Mul, Neg, Pow, Root, Sym
 from incal.ir.subst import substitute
+from incal.solvers.derivative import solve_derivative
 from incal.solvers.integral.common import (
     FULL,
     as_poly,
@@ -57,6 +65,7 @@ from incal.solvers.integral.common import (
     poly_expr,
     rational,
     rewrite_step,
+    subproblem,
 )
 from incal.solvers.limit.analysis import Approach, analyze
 from incal.solvers.limit.standard import Standard, standard
@@ -66,6 +75,10 @@ from incal.verify.limits import infinity_sign
 REWRITE_COST = 0.3
 """The cost of one rewrite of a limit's body: cheaper than a gap, dearer
 than reading a fact off directly (so direct facts win when they apply)."""
+
+LHOPITAL_COST = 1.5
+"""L'Hôpital's rule costs more than the algebraic methods and the
+standard limits (docs/06 §3: they are preferred when they work)."""
 
 DIGITS = 40
 TINY = mpmath.mpf(10) ** (10 - DIGITS)
@@ -703,8 +716,8 @@ def _listed(items: list[Expr]) -> Expr:
 
 def split_fraction(goal: Limit) -> Derivation | None:
     """``\\frac{A ± B}{C}`` as ``\\frac{A}{C} ± \\frac{B}{C}`` when every
-    piece has a factor of a standard limit (the next step makes its
-    quotient appear)."""
+    piece has a finite limit the analysis finds, or a factor of a standard
+    limit (the next step makes its quotient appear)."""
     f = goal.expr
     if not isinstance(f, Frac) or not isinstance(f.num, Add):
         return None
@@ -720,14 +733,87 @@ def split_fraction(goal: Limit) -> Derivation | None:
 
 
 def _has_standard(piece: Expr, goal: Limit) -> bool:
-    """A quotient of a standard limit, or a product with a factor that
-    can be made one."""
-    if all(
-        (fact := analyze(piece, at)) is not None and fact.rule.startswith("lim.standard_")
-        for at in _approaches(goal)
-    ):
+    """A piece with a finite limit the analysis finds (``\\frac{\\sin x}{x}``,
+    ``\\frac{\\cos x}{x}`` at ``∞``), or a product with a factor of a
+    standard limit that can be made to appear."""
+    if all((fact := analyze(piece, at)) is not None and fact.finite for at in _approaches(goal)):
         return True
     return _standardized(piece, goal) is not None
+
+
+# -- L'Hôpital's rule ------------------------------------------------------------------------------
+def lhopital(goal: Limit) -> Derivation | None:
+    """``\\lim \\frac{f}{g} = \\lim \\frac{f'}{g'}`` for ``\\frac{0}{0}`` or
+    ``\\frac{∞}{∞}`` on every side of the approach, with ``g' ≠ 0`` near
+    the point."""
+    f, t = goal.expr, goal.var
+    if not isinstance(f, Frac):
+        return None
+    form = _indeterminate_quotient(f, goal)
+    if form is None:
+        return None
+    ctx = Context(variable=t)
+    top = solve_derivative(Derivative(f.num, t), ctx)
+    bottom = solve_derivative(Derivative(f.den, t), ctx)
+    if top is None or bottom is None or rational(bottom.result) == 0:
+        return None
+    if not all(_nonzero_near_point(bottom.result, at) for at in _approaches(goal)):
+        return None
+    body = Frac(top.result, bottom.result)
+    after = _same_limit(goal, body)
+    params: dict[str, Param] = {"t": t, "p": goal.point, "form": form}
+    step = rewrite_step("lim.lhopital", "lim-lhopital", goal, after, params, cost=LHOPITAL_COST)
+    children = (subproblem(top.start, top), subproblem(bottom.start, bottom))
+    first = replace(step, children=children)
+    simple = _simplified(body, t)
+    if simple == body:
+        return _derivation(goal, first)
+    second = rewrite_step(
+        "lim.simplify_quotient",
+        "lim-simplify-quotient-infinity" if infinity_sign(goal.point) else "lim-simplify-quotient",
+        after,
+        _same_limit(goal, simple),
+        {"t": t, "p": goal.point, "before": body, "after": simple},
+        cost=REWRITE_COST,
+    )
+    return _derivation(goal, first, second)
+
+
+def _indeterminate_quotient(f: Frac, goal: Limit) -> str | None:
+    """``"0/0"`` or ``"∞/∞"`` when the numerator and the denominator both
+    tend to 0, or both to an infinity, on every side of the approach."""
+    forms = set()
+    for at in _approaches(goal):
+        top, bottom = analyze(f.num, at), analyze(f.den, at)
+        if top is None or bottom is None or top.value is None or bottom.value is None:
+            return None
+        if rational(top.value) == 0 and rational(bottom.value) == 0:
+            forms.add("0/0")
+        elif top.infinite and bottom.infinite:
+            forms.add("∞/∞")
+        else:
+            return None
+    return forms.pop() if len(forms) == 1 else None
+
+
+def _nonzero_near_point(e: Expr, at: Approach) -> bool:
+    """``e ≠ 0`` near the point (``t ≠ p``): a nonzero or infinite limit, or
+    0 approached from one side or at a known speed."""
+    fact = analyze(e, at)
+    if fact is None or fact.value is None:
+        return False
+    if fact.infinite:
+        return True
+    v = rational(fact.value)
+    if v is None or v != 0:
+        return v is not None or _nonzero_number(fact.value)
+    return bool(fact.side) or fact.order is not None
+
+
+def _nonzero_number(e: Expr) -> bool:
+    with mpmath.workdps(DIGITS):
+        v = mp_value(e, {})
+    return v is not None and abs(v) > TINY
 
 
 METHODS: tuple[Method, ...] = (
@@ -737,6 +823,7 @@ METHODS: tuple[Method, ...] = (
     highest_power,
     standard_form,
     split_fraction,
+    lhopital,
 )
 """The methods, in the order they are tried (ties in cost keep the first)."""
 
@@ -748,6 +835,7 @@ __all__ = [
     "conjugate",
     "factor_and_cancel",
     "highest_power",
+    "lhopital",
     "rewrites",
     "split_fraction",
     "standard_form",

@@ -59,7 +59,7 @@ MAX_REWRITES = 4
 def solve_limit(goal: Limit, ctx: Context) -> Derivation | None:
     """Steps from ``goal`` to its value (a number, ``∞`` or ``-∞``), or
     ``None`` when the rules cannot find it."""
-    return _solve(goal, ctx, MAX_REWRITES)
+    return _solve(goal, ctx, MAX_REWRITES, {})
 
 
 COMPRESSED = frozenset({"lim.rational_cancel"})
@@ -67,26 +67,37 @@ COMPRESSED = frozenset({"lim.rational_cancel"})
 methods (factor and cancel) are tried first, the fact is the fallback."""
 
 
-def _solve(goal: Limit, ctx: Context, depth: int) -> Derivation | None:
+_Memo = dict[tuple[Limit, int], Derivation | None]
+"""Solutions already searched, by limit and rewrites left (one search)."""
+
+
+def _solve(goal: Limit, ctx: Context, depth: int, memo: _Memo) -> Derivation | None:
+    key = (goal, depth)
+    if key in memo:
+        return memo[key]
+    memo[key] = None  # a rewrite that comes back here finds nothing
     direct = _direct(goal, ctx)
     if depth == 0 or (direct is not None and direct.steps[0].rule_id not in COMPRESSED):
-        return direct
-    found = _rewritten(goal, ctx, depth)
-    return found if found is not None else direct
+        found = direct
+    else:
+        rewritten = _rewritten(goal, ctx, depth, memo)
+        found = rewritten if rewritten is not None else direct
+    memo[key] = found
+    return found
 
 
-def _rewritten(goal: Limit, ctx: Context, depth: int) -> Derivation | None:
+def _rewritten(goal: Limit, ctx: Context, depth: int, memo: _Memo) -> Derivation | None:
     """The cheapest solution that starts with a rewrite of the body."""
     found: Derivation | None = None
     for rewrite in rewrites(goal):
         assert isinstance(rewrite.result, Limit)
-        rest = _solve(rewrite.result, ctx, depth - 1)
+        rest = _solve(rewrite.result, ctx, depth - 1, memo)
         if rest is None:
             continue
         whole = rewrite.then(rest)
         if found is None or whole.cost < found.cost:
             found = whole
-    power = _exp_log(goal, ctx, depth)
+    power = _exp_log(goal, ctx, depth, memo)
     if power is not None and (found is None or power.cost < found.cost):
         found = power
     return found
@@ -99,7 +110,7 @@ def _approaches(goal: Limit) -> tuple[Approach, ...]:
     return (Approach(goal.var, goal.point, 1), Approach(goal.var, goal.point, -1))
 
 
-def _exp_log(goal: Limit, ctx: Context, depth: int) -> Derivation | None:
+def _exp_log(goal: Limit, ctx: Context, depth: int, memo: _Memo) -> Derivation | None:
     """``f^g`` with a variable base and exponent (``1^∞``, ``0^0``, ``∞^0``):
     ``f^g = e^{g \\ln f}`` where ``f > 0``; the exponential is continuous, so
     the limit goes into the exponent, which is solved on its own."""
@@ -118,7 +129,7 @@ def _exp_log(goal: Limit, ctx: Context, depth: int) -> Derivation | None:
     second = rewrite_step(
         "lim.exp_continuous", "lim-exp-continuous", rewritten, outside, {"t": t}, cost=REWRITE_COST
     )
-    sub = _solve(inner, ctx, depth - 1)
+    sub = _solve(inner, ctx, depth - 1, memo)
     if sub is None:
         return None
     lifted = tuple(step.lifted(outside, (1,)) for step in sub.steps)

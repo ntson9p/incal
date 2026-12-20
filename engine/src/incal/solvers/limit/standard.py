@@ -12,6 +12,8 @@ numerator ``N(u)``          m    c           rule
 ``\arctan u``               1    1           ``lim.standard_arctan``
 ``\sinh u``                 1    1           ``lim.standard_sinh``
 ``\tanh u``                 1    1           ``lim.standard_tanh``
+``\operatorname{arsinh} u``  1    1           ``lim.standard_arsinh``
+``\cosh u - 1``             2    ``1/2``     ``lim.standard_cosh``
 ``1 - \cos u``              2    ``1/2``     ``lim.standard_cos``
 ``e^u - 1``                 1    1           ``lim.standard_exp``
 ``a^u - 1`` (``a > 0``,     1    ``\ln a``   ``lim.standard_exp_base``
@@ -54,7 +56,7 @@ E = Const(ConstKind.E)
 U = Sym("u")
 """The variable of the standard limits as they are quoted in messages."""
 
-_ODD = ("sin", "tan", "arcsin", "arctan", "sinh", "tanh")
+_ODD = ("sin", "tan", "arcsin", "arctan", "sinh", "tanh", "arsinh")
 """Functions with ``f(u) ≈ u`` as ``u → 0``."""
 
 
@@ -109,6 +111,13 @@ def standard(e: Expr, t: Sym) -> Standard | None:
             s = -sign
             value: Expr = Frac(Int(1), Int(2)) if s > 0 else Neg(Frac(Int(1), Int(2)))
             return Standard("cos", h.args[0], 2, value, law, s)
+        return None
+    if isinstance(h, Apply) and h.fn == "cosh" and len(h.args) == 1:
+        # cosh u - 1 (one = -1, sign = 1), or 1 - cosh u = -(cosh u - 1)
+        if one == -sign and depends(h.args[0], t):
+            law = _law(Add((Apply("cosh", (U,)), Neg(Int(1)))), 2, Frac(Int(1), Int(2)))
+            half: Expr = Frac(Int(1), Int(2)) if sign > 0 else Neg(Frac(Int(1), Int(2)))
+            return Standard("cosh", h.args[0], 2, half, law, sign)
         return None
     base, exponent = _exponential(h)
     if base is None or exponent is None or one != -sign or not depends(exponent, t):

@@ -133,6 +133,12 @@ lim-simplify-rest = We simplify what is left: { $before } is { $after } while \(
 lim-simplify-rest-infinity = We simplify what is left: { $before } is { $after } (\({ $t } \ne 0\) for large \(|{ $t }|\)).
     .title = Simplify the rest
 
+lim-simplify-quotient = We simplify the new quotient: { $before } is { $after } while \({ $t } \ne { $p }\).
+    .title = Simplify the quotient
+
+lim-simplify-quotient-infinity = We simplify the new quotient: { $before } is { $after } (\({ $t } \ne 0\) for large \(|{ $t }|\)).
+    .title = Simplify the quotient
+
 lim-split-fraction = We split the fraction into one fraction per term of the numerator; each has a limit we can find.
     .title = Split the fraction
 
@@ -144,3 +150,6 @@ lim-exp-continuous = The exponential function is continuous, so we can take the 
 
 lim-exp-of-infinity = The exponent tends to { $inner }, so the exponential tends to { $value }.
     .title = Limit of the exponential
+
+lim-lhopital = Putting in the limit gives { $form }, so we may use L'Hôpital's rule: the limit of the quotient is the limit of the quotient of the derivatives, if that one exists (the derivative of the denominator is not 0 near { $p }).
+    .title = Use L'Hôpital's rule
