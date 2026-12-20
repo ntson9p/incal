@@ -33,6 +33,7 @@ from incal.ir.nodes import (
     Frac,
     Int,
     Integral,
+    Limit,
     Mul,
     Neg,
     Pow,
@@ -378,8 +379,8 @@ _TRIG = (sympy.sin, sympy.cos, sympy.tan, sympy.cot, sympy.sec, sympy.csc)
 
 @functools.lru_cache(maxsize=4096)
 def _symbolic_equal(a: Expr, b: Expr) -> bool | None:
-    if any(isinstance(n, Integral) for e in (a, b) for _, n in e.walk()):
-        return None  # doit() would integrate: that is not a zero test
+    if any(isinstance(n, (Integral, Limit)) for e in (a, b) for _, n in e.walk()):
+        return None  # doit() would integrate or take the limit: not a zero test
     try:
         with time_limit(SYMBOLIC_SECONDS):
             diff = to_sympy(a).doit() - to_sympy(b).doit()

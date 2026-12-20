@@ -11,7 +11,9 @@ Status policy (docs/07 §1, docs/09 §1.2):
 
 Integrals ask the oracle portfolio (:mod:`incal.oracle.answers`: FriCAS,
 Giac, Maxima and SymPy, each answer verified and ranked); every other task
-asks SymPy. A solution names the engine whose answer it uses.
+asks SymPy. A solution names the engine whose answer it uses. A limit's
+value is checked against the limit evaluated numerically
+(:mod:`incal.verify.evaluate`), never against SymPy's own evaluation of it.
 * ``answer_only``: no usable steps (none apply, a step fails, or the steps
   disagree with the oracle); the oracle's answer, verified, is shown alone:
   an antiderivative as one gap step with its check derivation under it
@@ -35,7 +37,7 @@ from incal.core.search import best
 from incal.core.steps import Derivation, Level, Msg, Step, StepKind, Verification, VStatus
 from incal.core.work import metered
 from incal.ir.build import add, sub
-from incal.ir.nodes import At, Bounds, Derivative, Eq, Expr, Frac, Integral, Neg, Sym
+from incal.ir.nodes import At, Bounds, Derivative, Eq, Expr, Frac, Integral, Limit, Neg, Sym
 from incal.ir.normal import canonical_key
 from incal.ir.subst import substitute
 from incal.present.document import (
@@ -65,6 +67,7 @@ from incal.solvers.derivative.variants import solve_implicit, solve_line, solve_
 from incal.solvers.integral import integrate_partial, realify
 from incal.solvers.integral.definite import solve_definite
 from incal.solvers.integral.improper import is_divergent
+from incal.solvers.limit import solve_limit
 from incal.verify import (
     equivalent,
     equivalent_up_to_constant,
@@ -256,6 +259,8 @@ def _steps(problem: Problem, ctx: Context) -> Derivation:
         return solve_line(problem.line, ctx) or Derivation.identity(goal)
     if problem.kind == "implicit" and problem.implicit is not None:
         return solve_implicit(problem.implicit, ctx) or Derivation.identity(goal)
+    if problem.kind == "limit" and isinstance(goal, Limit):
+        return solve_limit(goal, ctx) or Derivation.identity(goal)
     return solve_derivative_partial(goal, ctx)
 
 
@@ -377,8 +382,8 @@ def _labelled(problem: Problem, answer: Expr) -> Expr:
 
 
 def _finished(e: Expr) -> bool:
-    """No derivative, evaluation or integral left to work out."""
-    unfinished = (At, Bounds, Integral)
+    """No derivative, evaluation, integral or limit left to work out."""
+    unfinished = (At, Bounds, Integral, Limit)
     return not has_derivative(e) and not any(isinstance(n, unfinished) for _, n in e.walk())
 
 
@@ -619,6 +624,8 @@ def _oracle_answer(problem: Problem, complete: bool) -> _Found | None:
             return _sympy(value) if _finished(value) else None
         if isinstance(goal, Derivative):
             return _sympy(oracle.differentiate(goal.expr, goal.var, goal.order))
+        if problem.kind == "limit" and isinstance(goal, Limit):
+            return _sympy(oracle.limit(goal.expr, goal.var, goal.point, goal.side))
     except (oracle.OracleError, TypeError, ValueError, NotImplementedError):
         return None
     return None

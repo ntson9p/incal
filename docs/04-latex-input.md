@@ -172,6 +172,27 @@ hint.
 - Multiple integrals (`\int\int … \,dy\,dx`) parse but are solved from
   Phase 6.
 
+### 4.3 Limit problems: input conventions (Phase 3)
+
+| Problem | LaTeX (examples) | `task` | IR |
+|---|---|---|---|
+| limit at a point | `\lim_{x\to 2}(x^2+1)`, `\lim_{x\rightarrow 0}\frac{\sin x}{x}`, `\lim\limits_{x\to 0}\sin x/x` | `auto` / `limit` | `Limit(f, x, a)` |
+| one-sided limit | `\lim_{x\to 0^+}\ln x`, `\lim_{x\to 0^{-}}\frac{1}{x}` | `auto` / `limit` | `Limit(f, x, a, "+")`, `Limit(f, x, a, "-")` |
+| limit at infinity | `\lim_{x\to\infty}\frac{1}{x}`, `\lim_{x\to +\infty} e^{-x}`, `\lim_{x\to -\infty} e^{x}` | `auto` / `limit` | point `∞` or `-∞` (approached from inside) |
+| limit of a sequence | `\lim_{n\to\infty}\frac{n}{n+1}` | `auto` / `limit` | `Limit(f, n, ∞)`; until the sequence solver (integer `n`), `n` is read as a real variable |
+| limit with parameters | `\lim_{x\to a} x^2`, `\lim_{x\to 0}\frac{\sin kx}{x}` | `auto` | other letters are real constants |
+
+- The limit operator applies to the product of factors that follows it,
+  with the divisions in it: `\lim_{x\to 0}\sin x/x` is the limit of
+  `\frac{\sin x}{x}`; a `+` or `−` at the top level ends it.
+- A two-sided limit exists when both one-sided limits exist and are equal;
+  `\infty` is a value (`\lim_{x\to 0}\frac{1}{x^2} = \infty`), "does not
+  exist" is an answer with both one-sided limits shown (Phase 3 work
+  package P3.6).
+- Not yet: an expression made of several limits (`2\lim_{x\to 0} …`),
+  limits in several variables (`(x,y)\to(0,0)`, Phase 6), `\lfloor x\rfloor`
+  and factorials (`n!`, Phase 7).
+
 ## 5. Errors
 
 Errors are part of the user experience: point at the position, say what was

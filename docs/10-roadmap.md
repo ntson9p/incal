@@ -119,6 +119,17 @@ Native limit solver ([06 §3](06-solvers-by-domain.md)): substitution,
 factor/cancel, conjugates, dominant terms, standard limits, indeterminate
 powers, L'Hôpital with guards, series, squeeze, one-sided limits, sequences.
 
+| Work package | Deliverable |
+|---|---|
+| P3.0 Contracts | `\lim` problems routed end to end (task `limit`, [04 §4.3](04-latex-input.md)): the existing limit layer's steps, else SymPy's value; every value checked against the limit evaluated numerically, never against SymPy's own evaluation of it |
+| P3.1 Corpus | ≈ 500 textbook-style limits with oracle answers (`tests/corpora/limits_v1.toml`), by category of [06 §3](06-solvers-by-domain.md) |
+| P3.2 Portfolio | Giac, Maxima and FriCAS limits next to SymPy; a value is shown when the numeric check passes, or when it cannot decide and two engines agree |
+| P3.3 Algebraic methods | 0/0 by factoring and cancelling, conjugates, dominant terms at `±∞`, common denominators for `∞ − ∞` |
+| P3.4 Standard limits | `\frac{\sin u}{u}`, `\frac{1-\cos u}{u^2}`, `\frac{e^u-1}{u}`, `\frac{\ln(1+u)}{u}`, `(1+\frac{k}{u})^u` with a substitution `u = g(x)`; indeterminate powers through `e^{g\ln f}` |
+| P3.5 L'Hôpital and series | L'Hôpital with its guards (each application checked: 0/0 or ∞/∞, derivatives exist, loop and growth stops); Taylor expansions where it cycles |
+| P3.6 One-sided limits and "does not exist" | both one-sided limits for `\|x\|`, piecewise forms and jumps; "does not exist" as an answer with its reason; squeeze for bounded × vanishing |
+| P3.7 Sequences | integer `n`: `\sqrt[n]{n} → 1`, geometric sequences, the growth hierarchy, sequences that differ from the function's limit |
+
 Exit criteria: ≥ 90% full steps on a 500-problem limit corpus; 0 verification
 failures; the developer (optionally with a teacher) rates 50 random calculus
 solutions ≥ 4/5. **v1.0: public API for derivatives, integrals and limits.**

@@ -6,11 +6,11 @@ import json
 
 import pytest
 
-from incal import engine_version
+from incal import engine_version, pipeline
 from incal.algebra.simplify import simplify
 from incal.core.steps import Derivation
 from incal.core.strategy import attempt, first, first_rule, repeat, seq, somewhere
-from incal.ir.nodes import Integral
+from incal.ir.nodes import Int, Integral
 from incal.pipeline import problem_hash, solve
 from incal.present.schema import SCHEMA_ID, StepDoc
 from incal.solvers.derivative import rules, solver
@@ -260,3 +260,47 @@ def test_portfolio_answer_names_its_engine() -> None:
     assert found.engine in ENGINES and found.engine in found.engines
     assert not found.divergent
     assert answers.display_name("giac") == "Giac" and answers.display_name("new") == "new"
+
+
+# -- limits (Phase 3) ------------------------------------------------------------------------------
+# Values from SymPy 1.14 (``sympy.limit``), 2026-12-20.
+@pytest.mark.parametrize(
+    ("latex", "value", "rule"),
+    [
+        (r"\lim_{x\to 2}(x^2+1)", "5", "lim.substitute"),
+        (r"\lim_{x\to\infty}\frac{1}{x}", "0", None),
+        (r"\lim_{x\to 0^{+}} x\ln x", "0", None),
+    ],
+)
+def test_a_limit_the_rules_finish_has_full_steps(latex: str, value: str, rule: str | None) -> None:
+    doc = solve(latex)
+    assert doc["problem"]["task"] == "limit"
+    assert doc["status"] == "full_steps"
+    assert doc["answer"] is not None and doc["answer"]["latex"] == value
+    assert "SymPy agrees" in doc["verification"]["method"]
+    if rule is not None:
+        assert doc["steps"][0]["rule_id"] == rule
+
+
+@pytest.fixture
+def no_limit_rules(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The pipeline without the limit solver: every limit goes to the oracle."""
+    monkeypatch.setattr(pipeline, "solve_limit", lambda goal, ctx: None)
+
+
+@pytest.mark.usefixtures("no_limit_rules")
+def test_a_limit_without_steps_is_the_oracles_value_checked_numerically() -> None:
+    doc = solve(r"\lim_{x\to 0}\frac{\sin x}{x}")
+    assert doc["status"] == "answer_only"
+    assert doc["answer"] is not None and doc["answer"]["latex"] == "1"
+    assert doc["verification"]["status"] == "numeric"
+    assert doc["verification"]["method"].startswith("SymPy answer")
+
+
+@pytest.mark.usefixtures("no_limit_rules")
+def test_a_wrong_limit_value_is_not_shown(monkeypatch: pytest.MonkeyPatch) -> None:
+    import incal.oracle  # noqa: PLC0415
+
+    monkeypatch.setattr(incal.oracle, "limit", lambda *args, **kwargs: Int(2))
+    doc = solve(r"\lim_{x\to 0}\frac{\sin x}{x}")
+    assert doc["status"] == "unsolved" and doc["answer"] is None

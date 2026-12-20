@@ -149,7 +149,10 @@ dominant terms or cancelled factors, standard limits (`e^u`, `\ln u`,
 laws when no indeterminate form arises, growth comparison for `0·∞`, and the
 squeeze theorem for a bounded factor. Steps: substitution, the limits of the
 parts (`lim.combine`) with their facts as sub-steps, then arithmetic. `∞ − ∞`
-and exact ties of growth orders are left to the full solver below.
+and exact ties of growth orders are left to the full solver below. Limit
+problems are routed to it (task `limit`, [04 §4.3](04-latex-input.md));
+where it gives no steps, SymPy's value is shown alone, checked against the
+limit evaluated numerically.
 
 ```mermaid
 flowchart TD

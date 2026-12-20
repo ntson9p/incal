@@ -19,6 +19,11 @@ Phase 2 adds integrals (docs/04 §4.2):
   ``2\\int x\\,dx``), or a definite integral;
 * ``integrate``: the same, plus a plain expression (integrated with respect
   to its variable).
+
+Phase 3 adds limits (docs/04 §4.3):
+
+* ``auto`` and ``limit``: ``\\lim_{x\\to a} f``, one-sided
+  (``a^{+}``, ``a^{-}``) or at ``\\pm\\infty``.
 """
 
 from __future__ import annotations
@@ -26,7 +31,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from incal.core.steps import VStatus
-from incal.ir.nodes import Apply, At, Derivative, Eq, Expr, Integral, Sym, Tuple
+from incal.ir.nodes import Apply, At, Derivative, Eq, Expr, Integral, Limit, Sym, Tuple
 from incal.ir.subst import substitute
 from incal.solvers.derivative.variants import Implicit, Line, dependent
 from incal.verify import equivalent
@@ -35,6 +40,7 @@ TASKS = (
     "auto",
     "differentiate",
     "integrate",
+    "limit",
     "tangent_line",
     "normal_line",
     "implicit_differentiate",
@@ -61,7 +67,7 @@ class Problem:
     """Print hints for derivatives the rules create (``("partial",)``)."""
     kind: str = "derivative"
     """Which solver: ``derivative``, ``point``, ``line``, ``implicit``,
-    ``integral`` (indefinite) or ``definite``."""
+    ``integral`` (indefinite), ``definite`` or ``limit``."""
     shown: Expr | None = None
     """The problem as the reader wrote it, when that differs from ``goal``."""
     answer_lhs: Expr | None = None
@@ -80,6 +86,10 @@ def route(expr: Expr, task: str = "auto") -> Problem:
         return _line_problem(expr, task)
     if task == "implicit_differentiate":
         return _implicit_problem(expr, task)
+    if isinstance(expr, Limit) and task in ("auto", "limit"):
+        return Problem("limit", expr, expr.var, kind="limit")
+    if task == "limit":
+        raise RouteError("route-limit-form", "write a limit such as \\lim_{x\\to a} f(x)")
     integral = _integral_problem(expr, task)
     if integral is not None:
         return integral

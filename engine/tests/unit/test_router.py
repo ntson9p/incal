@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 
 from incal.ir.build import add, deriv, mul, power, sin, sym
-from incal.ir.nodes import Apply, At, Derivative, Eq, Int, Meta, Tuple
+from incal.ir.nodes import Apply, At, Derivative, Eq, Int, Limit, Meta, Tuple
 from incal.router import RouteError, choose_variable, route
 
 x, t, a, b, y = sym("x"), sym("t"), sym("a"), sym("b"), sym("y")
@@ -84,8 +84,18 @@ def test_tangent_and_normal_lines() -> None:
 
 def test_unknown_and_unsupported() -> None:
     with pytest.raises(RouteError) as err:
-        route(x, "limit")
+        route(x, "solve")  # equations come in Phase 4
     assert err.value.key == "route-unknown-task"
     with pytest.raises(RouteError) as err2:
         route(x)
     assert err2.value.key == "route-unsupported"
+
+
+def test_limits() -> None:
+    lim = Limit(sin(x), x, Int(0), "+")
+    p = route(lim)
+    assert (p.task, p.kind, p.variable, p.goal) == ("limit", "limit", x, lim)
+    assert route(lim, "limit").goal == lim
+    with pytest.raises(RouteError) as err:
+        route(power(x, 2), "limit")
+    assert err.value.key == "route-limit-form"
