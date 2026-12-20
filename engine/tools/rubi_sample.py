@@ -21,16 +21,35 @@ hash of their text (deterministic, independent of their position).
   also real where the integrand is real is recorded (``optimal_real``).
 
 Entries that fail a check are counted, not taken; the counts are printed.
+
+**Refreshing the optimal answers.** When the IR learns new functions, more
+optimal answers have an IR form. Sampling again would change the problems
+(an integrand can become eligible), so instead
+
+    python tools/rubi_sample.py --refresh-optimal SUITE_DIR SAMPLE [OUTPUT]
+
+keeps every problem as it is (the id, the LaTeX, the suite fields and the
+renaming are checked against the suite and must not change) and fills in
+``optimal_latex``, ``optimal_leaf_count``, ``optimal_check`` and
+``optimal_real`` where the optimal answer now has an IR form. Rows that
+had them already keep them; their LaTeX is checked. An optimal answer that
+fails the derivative check keeps an ``optimal_note`` saying so.
 """
 
 from __future__ import annotations
 
 import argparse
+import dataclasses
+import functools
+import re
 import sys
+import time
+import tomllib
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from incal.bench.rubi import Entry, Prepared, SuiteError, entry_key, prepare, read_file
 from incal.core.steps import VStatus
@@ -221,16 +240,129 @@ def _lit_note(note: str) -> str:
     return f"optimal_note = '{clean}'"
 
 
+# -- refreshing the optimal answers of an existing sample ----------------------------------
+SUITE_FIELDS = ("source", "entry", "line", "rubi_steps", "integrand", "variable", "optimal")
+OPTIMAL_FIELDS = (
+    "optimal_latex",
+    "optimal_leaf_count",
+    "optimal_check",
+    "optimal_real",
+    "optimal_note",
+)
+"""The fields a refresh may change; every other field must stay as it is."""
+
+
+@functools.lru_cache(maxsize=8)
+def _file_entries(root: Path, source: str) -> dict[int, Entry]:
+    return {e.index: e for e in read_file(root, root / source)}
+
+
+def _suite_row(e: Entry, rename: tuple[tuple[str, str], ...]) -> dict[str, Any]:
+    return {
+        "source": e.path,
+        "entry": e.index,
+        "line": e.line,
+        "rubi_steps": e.steps,
+        "integrand": e.integrand,
+        "variable": e.var,
+        "optimal": e.optimal,
+        "rename": " ".join(f"{a}={b}" for a, b in rename),
+    }
+
+
+def refresh_row(job: tuple[Path, dict[str, Any]]) -> tuple[Taken, str, float]:
+    """The sample entry for ``row`` with its optimal fields recomputed, the
+    outcome (``kept``, ``new``, ``none`` or a rejection) and the seconds
+    taken. Raises ``ValueError`` if the problem itself would change."""
+    root, row = job
+    start = time.monotonic()
+    e = _file_entries(root, row["source"]).get(row["entry"])
+    if e is None:
+        raise ValueError(f"{row['id']}: no entry {row['entry']} in {row['source']}")
+    p = prepare(e)
+    suite = _suite_row(e, p.rename)
+    for key, value in suite.items():
+        if row[key] != value:
+            raise ValueError(f"{row['id']}: {key} {row[key]!r} is now {value!r}")
+    latex = to_latex(Integral(p.integrand, p.var))
+    if "optimal_leaf_count" in row:
+        # an optimal answer that had an IR form already: it must be the same
+        if (
+            p.optimal is None
+            or to_latex(p.optimal) != row["optimal_latex"]
+            or leaf_count(p.optimal) != row["optimal_leaf_count"]
+        ):
+            raise ValueError(f"{row['id']}: its optimal answer reads differently now")
+        taken = Taken(
+            id=row["id"],
+            latex=latex,
+            prepared=p,
+            optimal_latex=row["optimal_latex"],
+            optimal_leaf_count=leaf_count(p.optimal),
+            optimal_check=row["optimal_check"],
+            optimal_real=row["optimal_real"],
+        )
+        outcome = "kept"
+    elif p.optimal is None:
+        taken = Taken(row["id"], latex, p, "", None, "none", None)
+        outcome = "none"
+    else:
+        result = check(p)
+        if isinstance(result, str):
+            note = dataclasses.replace(p, optimal=None, optimal_note=result)
+            taken, outcome = Taken(row["id"], latex, note, "", None, "none", None), result
+        else:
+            taken, outcome = result, "new"
+    if taken.id != row["id"] or taken.latex != row["latex"]:
+        raise ValueError(f"{row['id']}: the problem reads as {taken.id} {taken.latex!r} now")
+    return taken, outcome, time.monotonic() - start
+
+
+def refresh(root: Path, sample: Path, output: Path, jobs: int) -> int:
+    """Rewrite ``sample`` to ``output`` with refreshed optimal fields."""
+    text = sample.read_text("utf-8")
+    found = re.search(r"\(commit (\w+)\)", text)
+    commit = found.group(1) if found else "unknown"
+    rows: list[dict[str, Any]] = tomllib.loads(text)["problem"]
+    with ProcessPoolExecutor(max_workers=jobs) as pool:
+        results = list(pool.map(refresh_row, [(root, row) for row in rows], chunksize=4))
+    write(output, [t for t, _, _ in results], commit)
+    new_rows: list[dict[str, Any]] = tomllib.loads(output.read_text("utf-8"))["problem"]
+    if [r["id"] for r in new_rows] != [r["id"] for r in rows]:
+        print("the ids changed", file=sys.stderr)
+        return 1
+    for old, new in zip(rows, new_rows, strict=True):
+        keep = {k: v for k, v in old.items() if k not in OPTIMAL_FIELDS}
+        if keep != {k: v for k, v in new.items() if k not in OPTIMAL_FIELDS}:
+            print(f"{old['id']}: a problem field changed", file=sys.stderr)
+            return 1
+    outcomes = Counter(outcome for _, outcome, _ in results)
+    print(f"{len(rows)} problems, all problem fields unchanged")
+    for outcome, n in outcomes.most_common():
+        print(f"  {n}: {outcome}")
+    for t, _, seconds in sorted(results, key=lambda r: -r[2])[:5]:
+        print(f"  slowest: {t.id} {seconds:.1f}s")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("suite", type=Path)
-    p.add_argument("output", type=Path)
+    p.add_argument("output", type=Path, help="the sample file (read with --refresh-optimal)")
+    p.add_argument("refreshed", type=Path, nargs="?", help="--refresh-optimal: write here")
     p.add_argument("--total", type=int, default=DEFAULT_TOTAL)
     p.add_argument("--jobs", type=int, default=4)
     p.add_argument("--commit", default="unknown", help="the suite's git commit")
+    p.add_argument(
+        "--refresh-optimal",
+        action="store_true",
+        help="recompute the optimal fields of an existing sample; keep its problems",
+    )
     args = p.parse_args(argv)
 
     root = args.suite.resolve()
+    if args.refresh_optimal:
+        return refresh(root, args.output, args.refreshed or args.output, args.jobs)
     files = sorted(root.rglob("*.m"), key=lambda q: q.relative_to(root).as_posix())
     with ProcessPoolExecutor(max_workers=args.jobs) as pool:
         sizes = list(pool.map(_count, [(root, f) for f in files]))
