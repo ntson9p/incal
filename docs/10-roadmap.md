@@ -113,6 +113,14 @@ item alone blocks, or helps with.
 Exit criteria: dashboard v2 on the same sample with no row lost; 0
 verification failures on every corpus; latency budget unchanged.
 
+Status (2026-12-20): special functions in the IR, real forms, Maxima's sign
+questions as cases and narrow-domain sampling are done (P2.5a–d);
+FriCAS's Weierstrass forms (P2.5e) remain. Dashboard v2
+([rubi_sample_v2.md](../research/parity/rubi_sample_v2.md)): 748 of 1,200
+verified (62.3%, 691 in v1), 201 with full native steps (198), no row
+lost; Rubi's answer is gradable on 1,105 rows (879). 0 verification
+failures on every corpus; latency budget unchanged.
+
 ## Phase 3 — Limits (≈ 6–8 weeks) → v1.0
 
 Native limit solver ([06 §3](06-solvers-by-domain.md)): substitution,

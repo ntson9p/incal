@@ -517,6 +517,12 @@ some parameter signs, and 65 have a real one that incal misses. On the
 741 rows of the first, interrupted run, grade A or B went from 46% to 59%
 with no row lost.
 
+**Dashboard v2** ([research/parity/rubi_sample_v2.md](../research/parity/rubi_sample_v2.md),
+2026-12-20, after Phase 2.5 P2.5a–d): incal verifies **748 (62.3%)**, no
+row lost; native full steps on 201. FriCAS verifies 666, Giac 540, Maxima
+510 (its sign questions now answered case by case), SymPy 152. Rubi's
+optimal answer has an IR form on 1,105 rows (879 in v1).
+
 ## 7. Where we can beat Wolfram|Alpha
 
 | Wolfram\|Alpha weakness ([research 04 §5](research/04-wolfram-alpha-math-gap.md)) | incal answer |
