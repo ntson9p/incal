@@ -49,6 +49,7 @@ from incal.oracle.engine import (
     Case,
     NoAnswer,
     NoAnswerReason,
+    Side,
     Task,
     TaskId,
 )
@@ -82,9 +83,10 @@ class PrintError(Exception):
 
 
 def task_symbols(task: Task) -> tuple[Sym, ...]:
-    """Every symbol of the task (integrand, variable, bounds), sorted."""
+    """Every symbol of the task (integrand or body, variable, bounds or
+    limit point), sorted."""
     found: set[Sym] = {task.var}
-    for e in (task.expr, task.lower, task.upper):
+    for e in (task.expr, task.lower, task.upper, task.point):
         if e is not None:
             found.update(e.free_symbols())
     return tuple(sorted(found, key=lambda s: (s.name, s.domain.value)))
@@ -194,6 +196,58 @@ def odd_index(e: Root) -> int | None:
     if isinstance(e.index, Int) and e.index.value > 0 and e.index.value % 2 == 1:
         return e.index.value
     return None
+
+
+# -- limits ---------------------------------------------------------------------------------
+def principal_powers(e: Expr) -> Expr:
+    """Roots with a symbolic index ``\\sqrt[n]{u}`` as powers ``u^{1/n}``
+    (the principal root, as SymPy and the verifier read them), which the
+    engines' printers can write; other nodes are kept."""
+    kids = e.children()
+    if kids:
+        new = tuple(principal_powers(k) for k in kids)
+        if new != kids:
+            e = e.rebuild(new)
+    if isinstance(e, Root) and not isinstance(e.index, Int):
+        return Pow(e.radicand, Frac(Int(1), e.index))
+    return e
+
+
+def infinity_sign(e: Expr) -> int:
+    """``1`` for ``∞``, ``-1`` for ``-∞`` (also written ``-(∞)``), else 0."""
+    if isinstance(e, Neg):
+        return -infinity_sign(e.arg)
+    if isinstance(e, Const) and e.kind is ConstKind.INF:
+        return 1
+    if isinstance(e, Const) and e.kind is ConstKind.NEG_INF:
+        return -1
+    return 0
+
+
+@dataclass(frozen=True)
+class LimitRequest:
+    """A limit task in one engine's syntax."""
+
+    body: str
+    var: str
+    point: str
+    side: Side | None
+    """``"+"``, ``"-"`` or ``None`` (two-sided, or a limit at ``±∞``, which
+    is approached from inside)."""
+
+
+def limit_request(task: Task, printer: Printer) -> LimitRequest:
+    """The parts of a ``limit`` request, printed (raises :class:`PrintError`).
+    A root with a symbolic index in the body is sent as the principal power
+    (:func:`principal_powers`)."""
+    assert task.point is not None
+    point = task.point
+    return LimitRequest(
+        body=printer.print(principal_powers(task.expr)),
+        var=printer.print(task.var),
+        point=printer.print(point),
+        side=None if infinity_sign(point) else task.side,
+    )
 
 
 # -- the engine ----------------------------------------------------------------------------
@@ -325,7 +379,7 @@ class ProcessEngine(ABC):
                     self._version = version
 
     def capabilities(self) -> frozenset[TaskId]:
-        """Indefinite and definite integrals."""
+        """Indefinite and definite integrals, and limits."""
         return frozenset(TASK_IDS)
 
     def solve(self, task: Task, seconds: float) -> Candidate | NoAnswer:
@@ -387,12 +441,16 @@ class ProcessEngine(ABC):
 
 
 __all__ = [
+    "LimitRequest",
     "Outcome",
     "PrintError",
     "Printer",
     "ProcessEngine",
     "ReadError",
     "engine_names",
+    "infinity_sign",
+    "limit_request",
     "odd_index",
+    "principal_powers",
     "task_symbols",
 ]

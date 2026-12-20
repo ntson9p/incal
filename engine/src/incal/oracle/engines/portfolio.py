@@ -3,13 +3,16 @@ candidate, rank the verified ones and choose (docs/13 §3.4–3.6, ADR-0012).
 
 **Scheduling.** Subprocess engines (FriCAS, Giac, Maxima) run in parallel
 threads, each within the budget; SymPy runs in the calling thread (its time
-limit needs ``SIGALRM``). SymPy starts after a short grace period
-(:data:`SYMPY_GRACE`) so that, most of the time, a top-priority engine
-has already answered and SymPy is not needed. **Stop rule:** the portfolio
-stops when the highest-priority engine that can still answer has a
-verified answer, when every engine has finished, or when the budget is
-spent; engines still running are cancelled (their processes killed). With
-``complete=True`` it waits for every engine (the corpus and CI use it: the
+limit needs ``SIGALRM``). For integrals SymPy comes last in priority and
+starts after a short grace period (:data:`SYMPY_GRACE`) so that, most of
+the time, a top-priority engine has already answered and SymPy is not
+needed. Where SymPy comes first (limits), it answers first, and the
+subprocess engines are started only when its answer does not settle the
+task. **Stop rule:** the portfolio stops when the highest-priority engine
+that can still answer has a verified answer, when every engine has
+finished, or when the budget is spent; engines still running are
+cancelled (their processes killed). With ``complete=True`` it asks every
+engine at once and waits for all of them (the corpus and CI use it: the
 result is then a function of the engines' answers alone, byte-identical
 between runs).
 
@@ -38,7 +41,22 @@ between runs).
 * divergence: an engine's ``±∞`` or "divergent" is a vote, and so is a
   non-integrable singularity found by the scan. With no verified finite
   value and at least two votes the integral is divergent; ``±∞`` is the
-  answer when every infinite answer has the same sign.
+  answer when every infinite answer has the same sign;
+* limits (:meth:`_State._check_limit`): a value must be a number or
+  ``±∞`` (no ``undefined``, no infinity inside an expression), free of the
+  variable and real (:func:`.checks.real_value`); it is accepted when
+  :func:`~incal.verify.equivalent` of the limit and the value passes, which
+  evaluates the limit numerically along a sequence towards the point.
+  Where that evaluation cannot decide (``UNKNOWN``: slow convergence,
+  cancellation, one-sided limits that differ), the value is accepted only
+  if **two engines agree** on it and nothing speaks against it: every
+  engine that gives a value gives the same one and the numeric check
+  rules none out, no engine says that there is no limit or that the
+  one-sided limits differ (nor, for a finite value, answers an unsigned
+  infinity), and at a finite point neither one-sided limit evaluated
+  numerically contradicts it. A value accepted by agreement does not stop
+  the portfolio early: it waits for every engine, so that their answers
+  are all considered.
 
 **Ranking** (docs/13 §3.6): ``score = weighted leaf count + penalties`` for
 ``i`` in a real problem, special functions that the input does not have
@@ -47,6 +65,9 @@ an antiderivative on the real line where the integrand is continuous, and
 ``u/|u|`` (a piecewise sign) where the input has no absolute value. Ties go
 to the engine priority (integrals: Rubi > FriCAS > Giac > Maxima > SymPy),
 then to the engine name and the answer's canonical key (a total order).
+Every verified value of a limit is the same number, so limits are ranked
+by priority first (SymPy > Giac > Maxima > FriCAS): the value shown is
+SymPy's whenever SymPy's verifies, in complete mode too.
 """
 
 from __future__ import annotations
@@ -59,6 +80,7 @@ import time
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from fractions import Fraction
+from itertools import takewhile
 
 from incal.core.steps import Verification, VStatus
 from incal.ir.nodes import (
@@ -71,19 +93,21 @@ from incal.ir.nodes import (
     Frac,
     Int,
     Integral,
+    Limit,
     Pow,
     Rat,
     Root,
 )
 from incal.ir.normal import canonical_key
-from incal.oracle.engine import Candidate, Case, Engine, NoAnswer, Task, TaskId
-from incal.oracle.engines.base import ProcessEngine
+from incal.oracle.engine import Candidate, Case, Engine, NoAnswer, Side, Task, TaskId
+from incal.oracle.engines.base import ProcessEngine, infinity_sign
 from incal.oracle.engines.checks import (
     abs_logs,
     abs_repair_text,
     jump,
     nonintegrable_singularity,
     parameter_conditions,
+    real_value,
 )
 from incal.oracle.engines.fricas import FricasEngine
 from incal.oracle.engines.giac import GiacEngine
@@ -96,9 +120,11 @@ from incal.verify.check import SymbolicCheck
 PRIORITY: dict[TaskId, tuple[str, ...]] = {
     "integral.indefinite": ("rubi", "fricas", "giac", "maxima", "sympy"),
     "integral.definite": ("rubi", "fricas", "giac", "maxima", "sympy"),
+    "limit": ("sympy", "giac", "maxima", "fricas"),
 }
 """Engine priority per task (docs/13 §3.6); engines not listed come last,
-by name."""
+by name. Limits: SymPy first (Gruntz; the limit layer's steps are checked
+against its forms), then the order of the limit corpus (P3.1)."""
 
 DEFAULT_SECONDS = 8.0
 """Per-engine budget (docs/13 §5: integrals 8 s synchronous)."""
@@ -138,6 +164,10 @@ class Verified:
     conditions: tuple[Expr, ...] = ()
     """Conditions on the parameters under which the answer was verified
     (``a b > 0``), to be shown with it; empty when it holds for all."""
+    agreed: tuple[str, ...] = ()
+    """The other engines whose value agrees, when a limit's value was
+    accepted because engines agree (the numeric check could not decide);
+    empty otherwise."""
 
     @property
     def engine(self) -> str:
@@ -246,17 +276,18 @@ class Portfolio:
         asked = self.available(task.id)
         threaded = [e for e in asked if isinstance(e, ProcessEngine)]
         inline: list[Engine] = [e for e in asked if not isinstance(e, ProcessEngine)]
+        state = _State(task, tuple(e.name for e in asked), self.symbolic)
+        # In-process engines ahead of every subprocess engine in priority
+        # (SymPy for limits) answer first; when that settles the task, no
+        # process is started.
+        lead = [] if complete else list(takewhile(_in_process, asked))
+        for e in lead:
+            if state.stop():
+                break
+            state.add(_solve(e, task, budget))
         cancel = threading.Event()
         results: queue.Queue[tuple[str, Outcome]] = queue.Queue()
-        for p in threaded:
-            threading.Thread(
-                target=_work,
-                args=(p, task, budget, cancel, results),
-                name=f"incal-portfolio-{p.name}",
-                daemon=True,
-            ).start()
-        state = _State(task, tuple(e.name for e in asked), self.symbolic)
-        waiting = {p.name for p in threaded}
+        waiting: set[str] = set()
 
         def drain(until: float) -> None:
             while waiting and (complete or not state.stop()):
@@ -270,17 +301,30 @@ class Portfolio:
                 waiting.discard(name)
                 state.add(outcome)
 
-        drain(start + (0.0 if complete else min(self.sympy_grace, budget)))
-        for e in inline:
-            if not complete and state.stop():
-                break
-            remaining = max(0.05, start + budget - time.monotonic())
-            state.add(_solve(e, task, remaining))
-        drain(start + budget + STRAGGLER_SECONDS)
+        if not (lead and state.stop()):
+            begun = time.monotonic()
+            for p in threaded:
+                threading.Thread(
+                    target=_work,
+                    args=(p, task, budget, cancel, results),
+                    name=f"incal-portfolio-{p.name}",
+                    daemon=True,
+                ).start()
+            waiting.update(p.name for p in threaded)
+            grace = 0.0 if complete or lead else min(self.sympy_grace, budget)
+            drain(begun + grace)
+            for e in inline:
+                if e.name in state.outcomes:
+                    continue
+                if not complete and state.stop():
+                    break
+                remaining = max(0.05, begun + budget - time.monotonic())
+                state.add(_solve(e, task, remaining))
+            drain(begun + budget + STRAGGLER_SECONDS)
         cancel.set()
         for name in sorted(waiting):
             state.add(NoAnswer(name, "timeout", "not waited for: the portfolio had stopped"))
-        for e in inline:
+        for e in asked:
             if e.name not in state.outcomes:
                 state.add(NoAnswer(e.name, "timeout", "not asked: the portfolio had stopped"))
         versions = tuple((e.name, _version(e)) for e in asked)
@@ -304,6 +348,10 @@ def _version(e: Engine) -> str:
     """The version for the result, without waiting for a process to start."""
     known = e.known_version() if isinstance(e, ProcessEngine) else e.version()
     return known or ""
+
+
+def _in_process(e: Engine) -> bool:
+    return not isinstance(e, ProcessEngine)
 
 
 def _installed(e: Engine) -> bool:
@@ -341,6 +389,7 @@ class _Check:
     verification: Verification
     repairs: tuple[str, ...] = ()
     conditions: tuple[Expr, ...] = ()
+    agreed: tuple[str, ...] = ()
 
 
 @dataclass
@@ -380,6 +429,8 @@ class _State:
     # -- per-candidate checks --------------------------------------------------------
     def _check(self, c: Candidate) -> _Check:
         task = self.task
+        if task.id == "limit":
+            return self._check_limit(c)
         if task.id == "integral.definite":
             if _infinite(c.answer):
                 return _Check(c, c.answer, Verification(VStatus.UNKNOWN, "an infinite value"))
@@ -402,6 +453,19 @@ class _State:
         method = f"{v.method}; case {k} of {len(cases)}"
         repairs = (*best.repairs, f"case-{k}")
         return replace(best, verification=Verification(v.status, method), repairs=repairs)
+
+    def _check_limit(self, c: Candidate) -> _Check:
+        """A limit value: a number or ``±∞``, free of the variable and real
+        (on a real problem), checked against the limit evaluated
+        numerically."""
+        task, value = self.task, c.answer
+        if not infinity_sign(value) and _has_const(value, (*_INFINITE, ConstKind.UNDEFINED)):
+            return _Check(c, value, Verification(VStatus.FAILED, "not a number"))
+        if task.var in value.free_symbols():
+            return _Check(c, value, Verification(VStatus.FAILED, "depends on the variable"))
+        if _real_problem(task) and not real_value(value):
+            return _Check(c, value, Verification(VStatus.FAILED, "not a real number"))
+        return _Check(c, value, equivalent(_limit_of(task), value, self.symbolic))
 
     def _antiderivative(self, c: Candidate, answer: Expr, given: tuple[Expr, ...] = ()) -> _Check:
         """``answer`` verified where the engine's conditions ``given`` hold
@@ -454,7 +518,9 @@ class _State:
     # -- settling ------------------------------------------------------------------------
     def settle(self) -> _Settled:
         if self._settled is None:
-            if self.task.id == "integral.definite":
+            if self.task.id == "limit":
+                self._settled = self._settle_limit()
+            elif self.task.id == "integral.definite":
                 self._settled = self._settle_definite()
             else:
                 self._settled = self._settle_indefinite()
@@ -539,11 +605,72 @@ class _State:
                 out.rejected.append(_rejected(c, "unverified: no other evidence of divergence"))
         return out
 
+    def _settle_limit(self) -> _Settled:
+        out = _Settled()
+        unknown: list[_Check] = []
+        for c in self._in_order():
+            if c.verification.status in _OK:
+                out.verified.append(c)
+            elif c.verification.status is VStatus.FAILED:
+                out.rejected.append(_rejected(c, "failed verification"))
+            else:
+                unknown.append(c)
+        why = "another value is verified" if out.verified else self._disagreement(unknown)
+        if why is not None:
+            for c in unknown:
+                out.rejected.append(_rejected(c, f"unverified ({why})"))
+            return out
+        for c in unknown:
+            others = tuple(d.candidate.engine for d in unknown if d is not c)
+            method = "the numeric evaluation cannot decide it; agrees with " + ", ".join(others)
+            v = Verification(VStatus.NUMERIC, method)
+            out.verified.append(_Check(c.candidate, c.answer, v, agreed=others))
+        return out
+
+    def _disagreement(self, unknown: list[_Check]) -> str | None:
+        """Why the values the numeric check cannot decide are not accepted
+        by agreement (see the module docstring), or ``None`` when they are."""
+        if not unknown:
+            return "no value"
+        if len(unknown) < 2:
+            return "no other engine gives it"
+        first = unknown[0]
+        for c in self._in_order():
+            if c.verification.status is VStatus.FAILED:
+                return f"{c.candidate.engine}'s value is ruled out"
+            if c is not first and not self._agrees(first, c):
+                return f"{first.candidate.engine} and {c.candidate.engine} differ"
+        finite = not infinity_sign(first.answer)
+        for name in self._names():
+            o = self.outcomes.get(name)
+            if not isinstance(o, NoAnswer):
+                continue
+            if o.reason in ("no_limit", "sides_differ") or (finite and o.reason == "divergent"):
+                return f"{name} says otherwise: {o.detail}"
+        return self._one_sided_refutes(first.answer)
+
+    def _one_sided_refutes(self, value: Expr) -> str | None:
+        """At a finite point from both sides: why a one-sided limit,
+        evaluated numerically, rules ``value`` out (``None`` when neither
+        does)."""
+        task = self.task
+        assert task.point is not None
+        if task.side is not None or infinity_sign(task.point):
+            return None
+        sides: tuple[Side, ...] = ("-", "+")
+        for side in sides:
+            lim = Limit(task.expr, task.var, task.point, side)
+            v = equivalent(lim, value, self.symbolic)
+            if v.status is VStatus.FAILED:
+                return f"the limit from the {'left' if side == '-' else 'right'}: {v.method}"
+        return None
+
     def stop(self) -> bool:
         """The stop rule: the highest-priority engine that can still answer
-        has a verified answer (or every engine has finished)."""
+        has a verified answer (or every engine has finished). A limit value
+        that rests on agreement alone does not stop the run."""
         settled = self.settle()
-        good = {c.candidate.engine for c in settled.verified}
+        good = {c.candidate.engine for c in settled.verified if not c.agreed}
         for name in self.order:
             if name not in self.outcomes:
                 return False
@@ -601,6 +728,11 @@ def _rejected(c: _Check, why: str) -> Rejected:
 
 def _infinite(e: Expr) -> bool:
     return isinstance(e, Const) and e.kind in _INFINITE
+
+
+def _limit_of(task: Task) -> Limit:
+    assert task.point is not None
+    return Limit(task.expr, task.var, task.point, task.side)
 
 
 def _has_const(e: Expr, kinds: tuple[ConstKind, ...]) -> bool:
@@ -663,17 +795,17 @@ def _rank_all(task: Task, checks: list[_Check], names: list[str]) -> tuple[Verif
                 penalties=tuple(penalties),
                 repairs=c.repairs,
                 conditions=c.conditions,
+                agreed=c.agreed,
             )
         )
     order = {name: i for i, name in enumerate(names)}
-    scored.sort(
-        key=lambda v: (
-            v.score,
-            order.get(v.engine, len(order)),
-            v.engine,
-            canonical_key(v.answer),
-        )
-    )
+
+    def key(v: Verified) -> tuple[int, int, str, str]:
+        rank = order.get(v.engine, len(order))
+        first, second = (rank, v.score) if task.id == "limit" else (v.score, rank)
+        return (first, second, v.engine, canonical_key(v.answer))
+
+    scored.sort(key=key)
     return tuple(scored)
 
 
@@ -701,7 +833,7 @@ def _special(e: Expr) -> set[str]:
 
 
 def _real_problem(task: Task) -> bool:
-    parts = [p for p in (task.expr, task.lower, task.upper) if p is not None]
+    parts = [p for p in (task.expr, task.lower, task.upper, task.point) if p is not None]
     if any(_has_const(p, (ConstKind.I,)) for p in parts):
         return False
     return all(s.domain is not Domain.COMPLEX for p in parts for s in p.free_symbols())

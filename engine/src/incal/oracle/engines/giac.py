@@ -20,6 +20,15 @@ is ψ⁽ⁿ⁾ (checked against mpmath in ``test_engines_live``);
 ``sum`` mean unevaluated; ``when``/``piecewise``/``Heaviside``,
 ``euler_gamma``, ``Zeta``, ``rootof``, … have no IR form.
 
+**Limits** (:func:`limit_outcome`): ``limit(f, x, a)``, from the right
+``limit(f, x, a, 1)``, from the left ``limit(f, x, a, -1)``. A whole answer
+``+infinity``/``-infinity`` is ±∞; ``infinity`` (no sign: ``1/x`` at 0)
+is no value (``divergent``); ``undef`` (``e^{1/x}`` at 0, ``x sin x`` at
+∞) and ``bounded_function(k)`` (``sin(1/x)`` at 0: bounded, no limit) say
+there is no limit (``no_limit``); the error "Unidirectional limits are
+distinct -1,1" (``|x|/x`` at 0) says that the one-sided limits differ
+(``sides_differ``).
+
 **Pitfalls handled.** For some definite integrals Giac prints "Error while
 checking exact value with approximate value, returning both!" and answers
 ``[exact, numeric]``: its exact value failed its own numeric check (the
@@ -35,7 +44,14 @@ from collections.abc import Callable, Mapping
 from incal.ir.build import PI, E, I
 from incal.ir.nodes import Add, Apply, Const, ConstKind, Domain, Expr, Int, Neg, Root, Sym
 from incal.oracle.engine import Task
-from incal.oracle.engines.base import Outcome, Printer, PrintError, ProcessEngine, odd_index
+from incal.oracle.engines.base import (
+    Outcome,
+    Printer,
+    PrintError,
+    ProcessEngine,
+    limit_request,
+    odd_index,
+)
 from incal.oracle.engines.process import CHUNK, Markers, payload, tagged
 from incal.oracle.engines.syntax import (
     COMMON_CALLS,
@@ -167,6 +183,7 @@ DIALECT = Dialect(
 )
 
 _PAIR_WARNING = "returning both"
+_SIDES = "Unidirectional limits are distinct"
 
 
 def _version(startup: str, markers: Markers) -> str | None:
@@ -210,12 +227,18 @@ class GiacEngine(ProcessEngine):
 
     def request(self, task: Task, names: Mapping[Sym, str]) -> Callable[[Markers], str]:
         printer = GiacPrinter(names)
-        f, v = printer.print(task.expr), printer.print(task.var)
-        if task.id == "integral.definite":
-            assert task.lower is not None and task.upper is not None
-            call = f"integrate({f},{v},{printer.print(task.lower)},{printer.print(task.upper)})"
+        if task.id == "limit":
+            r = limit_request(task, printer)
+            side = {"+": ",1", "-": ",-1", None: ""}[r.side]
+            call = f"limit({r.body},{r.var},{r.point}{side})"
         else:
-            call = f"integrate({f},{v})"
+            f, v = printer.print(task.expr), printer.print(task.var)
+            if task.id == "integral.definite":
+                assert task.lower is not None and task.upper is not None
+                lo, hi = printer.print(task.lower), printer.print(task.upper)
+                call = f"integrate({f},{v},{lo},{hi})"
+            else:
+                call = f"integrate({f},{v})"
         assumptions = [
             f"assume({name}>0):;" if s.domain is Domain.POSITIVE else f"assume({name},integer):;"
             for s, name in sorted(names.items(), key=lambda kv: kv[1])
@@ -245,8 +268,12 @@ class GiacEngine(ProcessEngine):
         if answer is None:
             return Outcome(reason="error", detail=f"giac gave no answer: {messages}", raw=text)
         if answer == "!error":
+            if task.id == "limit" and _SIDES in messages:
+                return Outcome(reason="sides_differ", detail=f"giac: {messages}", raw=messages)
             return Outcome(reason="error", detail=f"giac: {messages}", raw=messages)
         raw = answer
+        if task.id == "limit":
+            return limit_outcome(answer, reader)
         if task.id == "integral.definite":
             whole = answer.strip()
             if whole in ("+infinity", "-infinity"):
@@ -268,13 +295,37 @@ class GiacEngine(ProcessEngine):
         return Outcome(answer=expr, raw=raw)
 
 
+def limit_outcome(text: str, reader: Reader) -> Outcome:
+    """Giac's ``string(r)`` of a limit: ``±infinity``, ``infinity`` (no
+    sign), ``undef`` and ``bounded_function(…)`` (no limit), or a value."""
+    whole = text.strip()
+    if whole in ("+infinity", "-infinity"):
+        kind = ConstKind.INF if whole[0] == "+" else ConstKind.NEG_INF
+        return Outcome(answer=Const(kind), raw=text)
+    if whole == "infinity":
+        return Outcome(reason="divergent", detail="giac: unsigned infinity", raw=text)
+    if whole == "undef" or whole.startswith("bounded_function"):
+        return Outcome(reason="no_limit", detail=f"giac: {whole}", raw=text)
+    try:
+        expr = reader.read(whole)
+    except ReadError as err:
+        return Outcome(reason=err.reason, detail=f"giac: {err.detail}", raw=text)
+    return Outcome(answer=expr, raw=text)
+
+
 def _messages(markers: Markers, text: str) -> str:
     """The engine's own messages in a transcript (echoes, prompts and our
-    tagged lines removed), for the log."""
+    tagged lines removed), for the log. A caught error is printed as
+    ``incale<nonce>:<message>``: its message is kept."""
     keep: list[str] = []
+    caught = f"incale{markers.nonce}:"
     for raw in text.splitlines():
         line = raw.strip()
-        if not line or markers.nonce in line or re.match(r"^\d+>>", line):
+        if line.startswith(caught):
+            line = line.removeprefix(caught).strip()
+        elif markers.nonce in line:
+            continue
+        if not line or re.match(r"^\d+>>", line):
             continue
         if line.startswith("//") or line in ('"Done"', "0", "Done"):
             continue
@@ -282,4 +333,4 @@ def _messages(markers: Markers, text: str) -> str:
     return " ".join(keep)[:2000]
 
 
-__all__ = ["DIALECT", "GiacEngine", "GiacPrinter"]
+__all__ = ["DIALECT", "GiacEngine", "GiacPrinter", "limit_outcome"]

@@ -280,13 +280,15 @@ from the Rubi provider (L3) or from check derivations (L1).
 
 The first portfolio (`engine/src/incal/oracle/engines/`) has FriCAS, Giac,
 Maxima and SymPy behind the contract of §3.2, for `integral.indefinite`
-and `integral.definite`. Rubi joins in a later work package.
+and `integral.definite`, and (P3.2) `limit`. Rubi joins in a later work
+package.
 
 **In the pipeline** (`incal.oracle.answers`): integrals ask the portfolio
 wherever the rules leave one open: a `gap` step inside a derivation, or
 the whole problem (`answer_only`). The pipeline checks the chosen answer
 again and names its engine in the gap step and in the verification note
-("gap closed by FriCAS", "Giac answer; …"). Other tasks still ask SymPy.
+("gap closed by FriCAS", "Giac answer; …"). Every limit value comes from
+the portfolio too (P3.2, below). Other tasks still ask SymPy.
 `incal solve --complete` and `incal corpus run --complete` wait for every
 engine; CI runs the integral corpus that way with all four engines
 installed. On the 1,009-problem corpus this changed no native solution and
@@ -309,6 +311,8 @@ wrapping can never be read as an answer.
 | Questions | — | `retrieve` (the Lisp function that asks "Is n positive?") looks the question up in a table of replies; an unanswered one ends the run and is answered case by case (below) | — |
 | Symbols | real by default; `assume(p > 0)`, `assume(n, integer)` | `declare(…, real)`, `assume(p > 0)`, `declare(n, integer)`, `forget(facts())` first | no assumption mechanism |
 | Definite results | value, `±infinity`, `infinity` (unsigned: divergent) | value, `inf`/`minf`, `infinity` (divergent) | a union: value, list, `"failed"`, `"potentialPole"` (asked again with `"noPole"`) |
+| Limit request | `limit(f, x, a[, 1\|-1])` | `limit(f, x, a[, plus\|minus])` | `limit(f::Expression(Integer), x = a[, "right"\|"left"])`, the union turned into a status string |
+| Limit results | value, `±infinity`; `infinity` (unsigned); `undef`, `bounded_function(…)` (no limit); error "Unidirectional limits are distinct" (sides differ) | value, `inf`/`minf`; `infinity` (complex infinity); `und`, `ind` (no limit) | `value:` + value, `plusInfinity()`/`minusInfinity()`; `"failed"` (no limit); a record of two one-sided limits (sides differ) |
 
 **Normalization tables** (`DIALECT` in each adapter; a name in no table is
 `unsupported`, never guessed):
@@ -431,6 +435,60 @@ All six rejections are right: FriCAS's `π/√3`, SymPy's imaginary part on
 `∫₀¹ ln x/(1+x)`, and the principal value 0 of `∫₀^π tan x` (FriCAS, Giac,
 Maxima) and `∫₋₁¹ dx/x` (Giac). Not solved: `∫₀^π x sin x/(1+cos²x)` (no
 engine) and `∫₀^∞ e^{−x} ln x = −γ` (Euler's constant has no IR form yet).
+
+**Limits as built (P3.2).** `incal.oracle.answers.limit` asks the
+portfolio for the task `limit` (a point, and a side `+`, `-` or none). The
+adapters print the request like an integral's (a root with a symbolic
+index goes as the principal power `u^{1/n}`; towards `±∞` no side is
+sent) and read the result with the conventions in the table above. `±∞`
+is a value. An unsigned or complex infinity (`divergent`), "no limit"
+(`no_limit`: Giac `undef`, `bounded_function(…)`; Maxima `und`, `ind`;
+FriCAS `"failed"`; SymPy's `NoLimitError`) and "the one-sided limits
+differ" (`sides_differ`) are not values. "Does not exist" as an answer
+comes from the limit layer's steps (P3.6); SymPy's "no limit" still
+confirms them, the other engines' claims do not.
+
+- *Scheduling:* priority SymPy > Giac > Maxima > FriCAS. SymPy answers
+  first, in process; when its value passes the numeric check, no engine
+  process is started. Otherwise the three engines run in parallel with the
+  same 8 s budget, so a run in which SymPy times out can take two budgets.
+  SymPy goes first because it answers almost every limit (523 of the 531
+  corpus values), and starting three processes for each limit would add
+  latency for nothing. The engines are fallbacks (SymPy has no value, or a
+  wrong one) and confirmations (the numeric check cannot decide).
+- *Verification:* a value must be a number or `±∞`, free of the variable,
+  and real on a real problem. Then `equivalent(limit, value)` evaluates the
+  limit numerically (§3.5): passed accepts it, failed rejects it. Where the
+  evaluation cannot decide (`(\ln\ln x)/\ln x` at `∞` converges too slowly),
+  the value is accepted only when at least two engines give it (the
+  verifier finds them equal) and nothing speaks against it: no engine gives
+  another value or one the check rules out, none says "no limit" or "the
+  sides differ", none answers an unsigned infinity for a finite value,
+  and at a finite point neither one-sided limit, evaluated numerically,
+  contradicts it. Such a value is `numeric` with "agrees with …" in the
+  portfolio's result (the solution's own check of it stays `unknown`, and
+  names the engines), and it does not stop the run early.
+- *Ranking:* priority first (every verified value is the same number), so
+  SymPy's form is shown whenever it verifies, in complete mode too. The
+  solution names the engine: "Giac answer; …", "steps; Giac agrees (…)",
+  "SymPy, confirmed by Giac, Maxima, FriCAS answer; …".
+- *Measured* on limits_v1 (531 problems, `--jobs 2`, after P3.6): 470 full
+  steps, 61 answer only, 0 unsolved, 0 verification failures, no row worse
+  and no answer changed. SymPy's value passes the numeric check on 59 of
+  the 61 answer-only rows. The other two (`grow022`, `ser004`) used to be
+  shown on SymPy's word with the check undecided; now Giac, Maxima and
+  FriCAS confirm them. p95 0.51 s. With SymPy left out
+  (`INCAL_ORACLE_ENGINES=giac,maxima,fricas`), the engines give the same
+  value on every row: 57 answer-only values from Giac, 1 from Maxima, 2
+  from Giac confirmed by Maxima and FriCAS; 452 step solutions agree with
+  Giac, and the 18 that find "does not exist" stand on their own checks.
+  Only `side023` is lost: its "does not exist" needs SymPy's
+  confirmation. Measured again after P3.5c (480 full steps, 51 answer
+  only, every engine): no row worse, no answer changed, p95 0.49 s; only
+  `grow022` and `ser004` change, to the confirmation note. A full
+  `--recompute` of
+  `tools/limit_corpus_check.py`, which now asks the engines through these
+  adapters, rewrites the corpus unchanged.
 
 ## 4. Numerics
 

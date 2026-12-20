@@ -138,8 +138,13 @@ shifted exponent, `\sin u\cos u = \frac12\sin 2u`), substitution (also
 ## 3. Limits (Phase 3)
 
 No open-source library provides limit steps, so this solver is fully native.
-The answer oracle is SymPy's Gruntz algorithm, cross-checked by Giac and by
-numeric evaluation.
+Limit values come from the oracle portfolio (`incal.oracle.answers.limit`,
+P3.2, [13 §3.8](13-wolfram-alpha-parity.md)): SymPy's Gruntz algorithm
+first, then Giac, Maxima and FriCAS when SymPy's value does not pass the
+numeric check. A value is used when the limit evaluated numerically agrees
+with it, or, where that evaluation cannot decide, when two engines give it
+and no engine says otherwise. "No limit" from an engine is never a value;
+SymPy's still confirms steps that find none (P3.6, below).
 
 **In place now** (`incal.solvers.limit`, used by improper integrals): an
 exact bottom-up analysis gives each part a fact (limit, side of approach,
@@ -151,8 +156,8 @@ squeeze theorem for a bounded factor. Steps: substitution, the limits of the
 parts (`lim.combine`) with their facts as sub-steps, then arithmetic. `∞ − ∞`
 and exact ties of growth orders are left to the full solver below. Limit
 problems are routed to it (task `limit`, [04 §4.3](04-latex-input.md));
-where it gives no steps, SymPy's value is shown alone, checked against the
-limit evaluated numerically.
+where it gives no steps, the portfolio's value is shown alone, naming its
+engine, and checked again against the limit evaluated numerically.
 
 **Algebraic methods** (`incal.solvers.limit.methods`, P3.3): when no fact
 applies directly, the body is rewritten into one with the same limit and

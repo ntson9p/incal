@@ -31,6 +31,7 @@ from incal.ir.nodes import (
     Frac,
     Gt,
     Int,
+    Limit,
     Lt,
     Mul,
     Ne,
@@ -40,6 +41,7 @@ from incal.ir.nodes import (
     Root,
     Sym,
 )
+from incal.oracle.answers import limit_task
 from incal.oracle.engine import Candidate, Case, NoAnswer, Task
 from incal.oracle.engines import FricasEngine, GiacEngine, MaximaEngine
 from incal.oracle.engines import fricas as fricas_mod
@@ -1111,6 +1113,130 @@ def test_fricas_recorded_transcripts() -> None:
     for task in (indefinite("x"), cos2):
         out = interpret(f, task, "(9) -> ")
         assert out.answer is None and out.reason == "error"
+
+
+# -- limits: requests and recorded transcripts ----------------------------------------------------
+def limit_of(latex: str) -> Task:
+    lim = p(latex)
+    assert isinstance(lim, Limit)
+    return limit_task(lim.expr, lim.var, lim.point, lim.side)
+
+
+def limit_line(engine: ProcessEngine, task: Task) -> str:
+    """The line of the request script that asks for the limit."""
+    return next(ln for ln in script(engine, task).splitlines() if "limit(" in ln)
+
+
+def test_limit_requests() -> None:
+    g, m, f = GiacEngine(), MaximaEngine(), FricasEngine()
+    two = limit_of(r"\lim_{x\to 0}\frac{|x|}{x}")
+    assert "limit((abs(incalr0)/incalr0),incalr0,0);" in limit_line(g, two)
+    assert "errcatch(limit((abs(incalr0)/incalr0),incalr0,0))$" in limit_line(m, two)
+    assert "limit(((abs(incalr0)/incalr0))::Expression(Integer), incalr0 = 0)" in limit_line(f, two)
+    left = limit_of(r"\lim_{x\to 0^{-}}\frac{1}{x}")
+    assert "limit((1/incalr0),incalr0,0,-1);" in limit_line(g, left)
+    assert "limit((1/incalr0),incalr0,0,minus))$" in limit_line(m, left)
+    assert 'limit(((1/incalr0))::Expression(Integer), incalr0 = 0, "left")' in limit_line(f, left)
+    right = limit_of(r"\lim_{x\to 0^{+}}x\ln x")
+    assert "limit((incalr0*ln(incalr0)),incalr0,0,1);" in limit_line(g, right)
+    assert "limit((incalr0*log(incalr0)),incalr0,0,plus))$" in limit_line(m, right)
+    assert 'incalr0 = 0, "right")' in limit_line(f, right)
+    # towards ±∞ there is no side; a root with a symbolic index is the
+    # principal power
+    root = limit_of(r"\lim_{n\to\infty}\sqrt[n]{n}")
+    assert "limit((incalr0^(1/incalr0)),incalr0,+infinity);" in limit_line(g, root)
+    assert "limit((incalr0^(1/incalr0)),incalr0,inf))$" in limit_line(m, root)
+    assert "incalr0 = %plusInfinity)" in limit_line(f, root)
+    below = limit_of(r"\lim_{x\to -\infty}e^{x}")
+    assert "limit(exp(incalr0),incalr0,-infinity);" in limit_line(g, below)
+    assert "limit(exp(incalr0),incalr0,minf))$" in limit_line(m, below)
+    assert "incalr0 = %minusInfinity)" in limit_line(f, below)
+    # Maxima: the problem's symbols are declared, as for integrals
+    with_a = limit_of(r"\lim_{x\to 0}\frac{\sin(ax)}{x}")
+    text = script(m, with_a)
+    assert "declare(incalr0,real)$" in text and "declare(incalr1,real)$" in text
+
+
+# Giac 1.9.0, Maxima 5.46.0 and FriCAS 1.3.10 on limits (recorded):
+GIAC_SIDES = "incaleN:Unidirectional limits are distinct -1,1 Error: Bad Argument Value"
+FRICAS_DIVISION = (
+    "   >> Error detected within library code:\n   catdef: division by zero\n\n(9) ->  \n"
+    "   case is only used for Unions and the object on the left-hand side "
+    "does not belong to a union."
+)
+
+
+def test_giac_limit_transcripts() -> None:
+    g = GiacEngine()
+    sin_x = limit_of(r"\lim_{x\to 0}\frac{\sin x}{x}")
+    assert interpret(g, sin_x, giac_transcript("1")).answer == Int(1)
+    e = interpret(g, sin_x, giac_transcript("exp(-1/6)")).answer
+    assert e is not None and close(e, complex(mpmath.exp(mpmath.mpf(-1) / 6)))
+    assert interpret(g, sin_x, giac_transcript("+infinity")).answer == Const(ConstKind.INF)
+    assert interpret(g, sin_x, giac_transcript("-infinity")).answer == Const(ConstKind.NEG_INF)
+    out = interpret(g, sin_x, giac_transcript("infinity"))  # 1/x at 0: no sign
+    assert out.answer is None and out.reason == "divergent"
+    for text in ("undef", "bounded_function(1)", "bounded_function(2)"):  # e^{1/x}, sin(1/x)
+        out = interpret(g, sin_x, giac_transcript(text))
+        assert out.answer is None and out.reason == "no_limit" and text in out.detail
+    out = interpret(g, sin_x, giac_transcript("!error", GIAC_SIDES))  # |x|/x at 0
+    assert out.answer is None and out.reason == "sides_differ"
+    assert "Unidirectional limits are distinct" in out.detail
+    # 1/(1+e^{1/x}) at 0 (Giac's spelling)
+    french = "incaleN:Unidirectional limits are distincts 1,0 Error: Bad Argument Value"
+    assert interpret(g, sin_x, giac_transcript("!error", french)).reason == "sides_differ"
+    other = "incaleN:Try unidirectional series Error: Bad Argument Value"  # ln x at 0
+    out = interpret(g, sin_x, giac_transcript("!error", other))
+    assert out.answer is None and out.reason == "error" and "Try unidirectional" in out.detail
+    # an integral's caught error keeps its message too
+    errored = giac_transcript("!error", "incaleN:Bad Argument Type")
+    out = interpret(g, indefinite("x"), errored)
+    assert out.reason == "error" and out.detail.endswith("Bad Argument Type")
+
+
+def test_maxima_limit_transcripts() -> None:
+    m = MaximaEngine()
+    sin_x = limit_of(r"\lim_{x\to 0}\frac{\sin x}{x}")
+    assert interpret(m, sin_x, maxima_transcript("a", "1")).answer == Int(1)
+    out = interpret(m, sin_x, maxima_transcript("a", "%e^-(1/6)"))
+    assert out.answer is not None and close(out.answer, complex(mpmath.exp(mpmath.mpf(-1) / 6)))
+    assert interpret(m, sin_x, maxima_transcript("a", "inf")).answer == Const(ConstKind.INF)
+    assert interpret(m, sin_x, maxima_transcript("a", "minf")).answer == Const(ConstKind.NEG_INF)
+    out = interpret(m, sin_x, maxima_transcript("a", "infinity"))  # complex infinity
+    assert out.answer is None and out.reason == "divergent"
+    for text in ("und", "ind"):  # |x|/x at 0; sin(1/x) at 0
+        out = interpret(m, sin_x, maxima_transcript("a", text))
+        assert out.answer is None and out.reason == "no_limit" and text in out.detail
+    with_a = limit_of(r"\lim_{x\to 0}\frac{\sin(ax)}{x}")
+    out = interpret(m, with_a, maxima_transcript("a", "incalr0"))
+    assert out.answer == sym("a")
+    # a "divergent" error is not a divergent limit
+    divergent = maxima_transcript("e", '["defint: integral is divergent."]')
+    assert interpret(m, sin_x, divergent).reason == "error"
+
+
+def test_fricas_limit_transcripts() -> None:
+    f = FricasEngine()
+    sin_x = limit_of(r"\lim_{x\to 0}\frac{\sin x}{x}")
+    assert interpret(f, sin_x, fricas_transcript("a", "value:1")).answer == Int(1)
+    out = interpret(f, sin_x, fricas_transcript("a", "value:exp(1)"))
+    assert out.answer is not None and close(out.answer, complex(mpmath.e))
+    out = interpret(f, sin_x, fricas_transcript("a", "value:1/exp(1/6)"))
+    assert out.answer is not None and close(out.answer, complex(mpmath.exp(mpmath.mpf(-1) / 6)))
+    out = interpret(f, sin_x, fricas_transcript("a", "value:plusInfinity()"))
+    assert out.answer == Const(ConstKind.INF)
+    out = interpret(f, sin_x, fricas_transcript("a", "value:minusInfinity()"))
+    assert out.answer == Const(ConstKind.NEG_INF)
+    out = interpret(f, sin_x, fricas_transcript("a", "failed"))  # sin(1/x) at 0
+    assert out.answer is None and out.reason == "no_limit"
+    out = interpret(f, sin_x, fricas_transcript("a", "sides"))  # 1/x at 0
+    assert out.answer is None and out.reason == "sides_differ"
+    out = interpret(f, sin_x, fricas_transcript("a", "!error", FRICAS_DIVISION))  # |x|/x
+    assert out.answer is None and out.reason == "error" and "division by zero" in out.detail
+    out = interpret(f, sin_x, fricas_transcript("a", "incalRN"))  # never assigned
+    assert out.answer is None and out.reason == "error"
+    out = interpret(f, sin_x, "(9) -> ")
+    assert out.answer is None and out.reason == "error"
 
 
 def test_candidates_carry_the_engine_and_raw_text() -> None:

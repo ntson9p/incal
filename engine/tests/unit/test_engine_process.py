@@ -350,7 +350,7 @@ def test_process_engine_answers() -> None:
     e = ShellEngine("2*VAR")
     try:
         assert e.version() == "fake 1.0"
-        assert e.capabilities() == frozenset({"integral.indefinite", "integral.definite"})
+        assert e.capabilities() == frozenset({"integral.indefinite", "integral.definite", "limit"})
         out = e.solve(TASK, 5.0)
         assert isinstance(out, Candidate)
         assert out.engine == "shell" and out.raw == "2*incalr0" and out.seconds > 0

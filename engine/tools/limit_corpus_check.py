@@ -6,13 +6,14 @@ A development tool, not engine code. For every problem of a limit corpus
 1. parses the LaTeX with :func:`incal.parse.parse_latex`; the result must be
    a ``Limit``;
 2. asks every oracle: SymPy in process (:func:`incal.oracle.limit`), then
-   Giac, Maxima and FriCAS through the warm process pools of
-   :mod:`incal.oracle.engines` (their processes, framing, printers and
-   output readers; only the ``limit`` request is written here). A root with
-   a symbolic index ``\sqrt[n]{u}``, which the engines' printers do not
-   write, is sent as the principal power ``u^{1/n}`` (as SymPy and the
-   verifier read it). An engine's answer is tried first as SymPy reads it
-   back (folded constants, ordered terms), then as received;
+   Giac, Maxima and FriCAS for the library's ``limit`` task
+   (:func:`incal.oracle.answers.limit_task`) through the warm process pools
+   of :mod:`incal.oracle.engines`. The library writes each engine's request
+   and reads its answer, conventions included (``±infinity``, ``inf``/
+   ``minf``, ``plusInfinity()``, "no limit", unsigned infinity, one-sided
+   limits that differ; docs/13 §3.8); this tool only maps those outcomes
+   to its :class:`Answer`. An engine's answer is tried first as SymPy
+   reads it back (folded constants, ordered terms), then as received;
 3. accepts a value (a number, ``\infty`` or ``-\infty``) only in the form
    that is stored (printed with :func:`incal.present.latex.to_latex` and
    parsed back), and only when
@@ -47,8 +48,12 @@ A development tool, not engine code. For every problem of a limit corpus
 
 A value is not accepted when any oracle contradicts it: it gives another
 value (the verifier does not pass their equality), says there is no limit,
-says that the one-sided limits differ (FriCAS), or answers an unsigned
-infinity (Giac ``infinity``, Maxima ``infinity``) for a finite value.
+says that the one-sided limits differ (FriCAS's record, Giac's
+"Unidirectional limits are distinct"), or answers an unsigned infinity
+(Giac ``infinity``, Maxima ``infinity``) for a finite value. (This tool's
+acceptance rule is stricter than the pipeline's,
+:mod:`incal.oracle.engines.portfolio`: a stored answer needs a second
+oracle.)
 Oracles that disagree drop the problem.
 
 Problems that already store a verified answer keep it (``--recompute``
@@ -88,7 +93,7 @@ from typing import Any
 import mpmath
 
 from incal.core.steps import VStatus
-from incal.ir.nodes import Const, ConstKind, Domain, Expr, Frac, Int, Limit, Neg, Pow, Root, Sym
+from incal.ir.nodes import Expr, Limit, Sym
 from incal.oracle import (
     OracleError,
     OracleTimeoutError,
@@ -98,12 +103,15 @@ from incal.oracle import (
     time_limit,
     to_sympy,
 )
-from incal.oracle.engines.base import Printer, PrintError, ProcessEngine
-from incal.oracle.engines.fricas import FricasEngine, FricasPrinter
-from incal.oracle.engines.giac import GiacEngine, GiacPrinter
-from incal.oracle.engines.maxima import MaximaEngine, MaximaPrinter
-from incal.oracle.engines.process import Markers, ProcessError, payload
-from incal.oracle.engines.syntax import Reader, ReadError
+from incal.oracle.answers import limit_task
+from incal.oracle.engine import Candidate, NoAnswer, Task
+from incal.oracle.engines.base import ProcessEngine
+from incal.oracle.engines.base import infinity_sign as infinity
+from incal.oracle.engines.checks import real_value
+from incal.oracle.engines.fricas import FricasEngine
+from incal.oracle.engines.giac import GiacEngine
+from incal.oracle.engines.maxima import MaximaEngine
+from incal.oracle.engines.process import ProcessError
 from incal.parse import ParseError, parse_latex
 from incal.present.latex import to_latex
 from incal.verify import equivalent
@@ -217,17 +225,6 @@ def one_sided(lim: Limit, side: str) -> Limit:
     return Limit(lim.expr, lim.var, lim.point, side)
 
 
-def infinity(e: Expr) -> int:
-    """``1`` for ``∞``, ``-1`` for ``-∞`` (also ``-(∞)``), else 0."""
-    if isinstance(e, Neg):
-        return -infinity(e.arg)
-    if isinstance(e, Const) and e.kind is ConstKind.INF:
-        return 1
-    if isinstance(e, Const) and e.kind is ConstKind.NEG_INF:
-        return -1
-    return 0
-
-
 # -- verification ----------------------------------------------------------------------
 def timed_symbolic(a: Expr, b: Expr) -> bool | None:
     """The oracle's symbolic zero test with a time limit (``None`` on timeout)."""
@@ -246,16 +243,6 @@ def stored_form(answer: Expr) -> tuple[str, Expr] | None:
         return latex, read_answer(latex)
     except ParseError:
         return None
-
-
-def real_value(e: Expr) -> bool:
-    """True if ``e`` is ``±∞``, depends on parameters (the verifier samples
-    them), or has a finite real value."""
-    if infinity(e) or e.free_symbols():
-        return True
-    with mpmath.workdps(30):
-        v = mp_value(e, {})
-    return v is not None and mpmath.isfinite(v) and abs(mpmath.im(v)) < mpmath.mpf(10) ** -25
 
 
 def same_value(a: Expr, b: Expr) -> VStatus:
@@ -361,8 +348,6 @@ class Answer:
     no_limit: bool = False
     """The oracle says the limit does not exist (``und``, ``undef``, …)."""
     reason: str = ""
-    recycle: bool = False
-    """Restart the engine process before its next request."""
     claim: str = ""
     """A claim without a value: :data:`UNSIGNED_INFINITY` or
     :data:`SIDES_DIFFER`."""
@@ -383,8 +368,28 @@ def contradicts(answer: Answer, value: Expr) -> bool:
     return answer.claim == UNSIGNED_INFINITY and not infinity(value)
 
 
+def answer_of(found: Candidate | NoAnswer) -> Answer:
+    """The library's outcome of a limit task as this tool's :class:`Answer`
+    (the engines' conventions are read in :mod:`incal.oracle.engines`)."""
+    if isinstance(found, Candidate):
+        return Answer(value=found.answer)
+    prefix = f"{found.engine}:"
+    detail = found.detail if found.detail.startswith(prefix) else f"{prefix} {found.detail}"
+    if found.reason == "no_limit":
+        return Answer(no_limit=True, reason=detail[:160])
+    if found.reason == "sides_differ":
+        return Answer(reason=detail[:160], claim=SIDES_DIFFER)
+    if found.reason == "divergent":
+        return Answer(reason=detail[:160], claim=UNSIGNED_INFINITY)
+    rest = found.detail.removeprefix(prefix).strip()
+    return Answer(reason=f"{prefix} {found.reason}: {rest}"[:160])
+
+
 def ask_sympy(lim: Limit) -> Answer:
-    """Ask SymPy (through :func:`incal.oracle.limit`)."""
+    """Ask SymPy (through :func:`incal.oracle.limit`). Any refusal that
+    starts with :data:`SYMPY_NO_LIMIT` counts as "no limit" here (wider
+    than the portfolio's :class:`~incal.oracle.NoLimitError`: this tool
+    checks such claims further before it stores "does not exist")."""
     try:
         value = limit(lim.expr, lim.var, lim.point, lim.side, SYMPY_SECONDS)
     except OracleTimeoutError:
@@ -397,186 +402,10 @@ def ask_sympy(lim: Limit) -> Answer:
     return Answer(value=value)
 
 
-_DOMAIN_LETTER = {
-    Domain.REAL: "r",
-    Domain.POSITIVE: "p",
-    Domain.COMPLEX: "c",
-    Domain.INTEGER: "i",
-    Domain.NATURAL: "n",
-}
-
-
-def engine_names(lim: Limit) -> dict[Sym, str]:
-    """Engine-side names of the problem's symbols (as the adapters name
-    them: ``incal`` + domain letter + position)."""
-    found = {lim.var, *lim.expr.free_symbols(), *lim.point.free_symbols()}
-    ordered = sorted(found, key=lambda s: (s.name, s.domain.value))
-    return {s: f"incal{_DOMAIN_LETTER[s.domain]}{k}" for k, s in enumerate(ordered)}
-
-
-@dataclass(frozen=True)
-class Request:
-    """A limit written in one engine's syntax."""
-
-    body: str
-    var: str
-    point: str
-    side: str | None
-    """``"+"``, ``"-"`` or ``None`` (two-sided, or a limit at ``±∞``)."""
-    names: Mapping[Sym, str]
-
-
-def giac_script(r: Request) -> Callable[[Markers], str]:
-    """Giac: ``limit(f, x, a[, 1|-1])`` under ``try … catch``, the result
-    emitted by the adapter's ``incalemit`` helper."""
-    side = {"+": ",1", "-": ",-1", None: ""}[r.side]
-    call = f"limit({r.body},{r.var},{r.point}{side})"
-
-    def script(m: Markers) -> str:
-        head, n = m.head, m.nonce
-        pre, suf = f'"{head}"+"{n}:"', f'":{n}>>"'
-        return "\n".join(
-            [
-                f'print("{head}"+"{n}:begin>>"):;',
-                f"try {{ incalq{n}:={call}; incals{n}:=string(incalq{n}); }} "
-                f'catch(incale{n}) {{ incals{n}:="!error"; print(incale{n}); }}:;',
-                f'incalemit({pre},{suf},"a",incals{n}):;',
-                f'print("{head}"+"{n}:end>>"):;',
-                "",
-            ]
-        )
-
-    return script
-
-
-def giac_answer(text: str, reader: Reader) -> Answer:
-    """Giac's ``string(r)``: ``±infinity``, ``infinity`` (no sign),
-    ``undef`` and ``bounded_function(…)`` (no limit), or a value."""
-    whole = text.strip()
-    if whole == "!error":
-        return Answer(reason="giac: error", recycle=True)
-    if whole in ("+infinity", "-infinity"):
-        kind = ConstKind.INF if whole[0] == "+" else ConstKind.NEG_INF
-        return Answer(value=Const(kind))
-    if whole == "infinity":
-        return Answer(reason=f"giac: {UNSIGNED_INFINITY}", claim=UNSIGNED_INFINITY)
-    if whole == "undef" or whole.startswith("bounded_function"):
-        return Answer(no_limit=True, reason=f"giac: {whole}")
-    return read_engine("giac", whole, reader)
-
-
-def maxima_script(r: Request) -> Callable[[Markers], str]:
-    """Maxima: ``limit(f, x, a[, plus|minus])`` under ``errcatch``, the
-    problem's symbols declared real (as the adapter does)."""
-    side = {"+": ",plus", "-": ",minus", None: ""}[r.side]
-    call = f"limit({r.body},{r.var},{r.point}{side})"
-    declarations = [f"declare({name},real)$" for name in sorted(r.names.values())]
-
-    def script(m: Markers) -> str:
-        head, n = m.head, m.nonce
-        pre, suf = f'sconcat("{head}","{n}:")', f'":{n}>>"'
-        return "\n".join(
-            [
-                f'print(sconcat("{head}","{n}:begin>>"))$',
-                "forget(facts())$",
-                *declarations,
-                f"incalr:errcatch({call})$",
-                f'if incalr = [] then incalemit({pre},{suf},"e",string(error))'
-                f' else incalemit({pre},{suf},"a",string(first(incalr)))$',
-                f'print(sconcat("{head}","{n}:end>>"))$',
-                "",
-            ]
-        )
-
-    return script
-
-
-def maxima_answer(text: str, reader: Reader) -> Answer:
-    """Maxima's ``string(r)``: ``inf``/``minf``, ``infinity`` (complex
-    infinity), ``und``/``ind`` (no limit), a noun form, or a value."""
-    whole = text.strip()
-    if whole in ("inf", "minf"):
-        return Answer(value=Const(ConstKind.INF if whole == "inf" else ConstKind.NEG_INF))
-    if whole == "infinity":
-        return Answer(reason="maxima: complex infinity", claim=UNSIGNED_INFINITY)
-    if whole in ("und", "ind"):
-        return Answer(no_limit=True, reason=f"maxima: {whole}")
-    return read_engine("maxima", whole, reader)
-
-
-_FRICAS_TYPE = "OrderedCompletion(Expression(Integer))"
-
-
-def fricas_script(r: Request) -> Callable[[Markers], str]:
-    """FriCAS: ``limit(f::Expression(Integer), x = a[, "right"|"left"])``;
-    the union it answers becomes a status string (``value:…``, ``sides``
-    for a record of two different one-sided limits, ``failed``)."""
-    side = {"+": ', "right"', "-": ', "left"', None: ""}[r.side]
-    call = f"limit(({r.body})::Expression(Integer), {r.var} = {r.point}{side})"
-
-    def script(m: Markers) -> str:
-        head, n = m.head, m.nonce
-        emit = f'incalEmit(concat ["{head}", "{n}:"], ":{n}>>", '
-        res = f"incalR{n}"
-        value = f'concat("value:", unparse(({res}::{_FRICAS_TYPE})::InputForm))'
-        status = (
-            f'if {res} case "failed" then "failed" else if {res} case {_FRICAS_TYPE} '
-            f'then {value} else "sides"'
-        )
-        return "\n".join(
-            [
-                f'output(concat ["{head}", "{n}:begin>>"])',
-                f'incalA{n} := "!error"',
-                f"{res} := {call}",
-                f"incalA{n} := {status}",
-                f'{emit}"a", incalA{n})',
-                f'output(concat ["{head}", "{n}:end>>"])',
-                "",
-            ]
-        )
-
-    return script
-
-
-def fricas_answer(text: str, reader: Reader) -> Answer:
-    """FriCAS's status string (see :func:`fricas_script`)."""
-    whole = text.strip()
-    if whole == "!error" or whole.startswith("incalR"):
-        return Answer(reason="fricas: error", recycle=True)
-    if whole == "failed":
-        return Answer(no_limit=True, reason="fricas: failed")
-    if whole == "sides":
-        return Answer(reason=f"fricas: {SIDES_DIFFER}", claim=SIDES_DIFFER)
-    value = whole.removeprefix("value:")
-    if value in ("plusInfinity()", "minusInfinity()"):
-        return Answer(value=Const(ConstKind.INF if value[0] == "p" else ConstKind.NEG_INF))
-    return read_engine("fricas", value, reader)
-
-
-def read_engine(name: str, text: str, reader: Reader) -> Answer:
-    """An engine's value read by incal's grammar for that engine."""
-    try:
-        return Answer(value=reader.read(text))
-    except ReadError as err:
-        return Answer(reason=f"{name}: {err.reason}: {err.detail}"[:160])
-    except RecursionError:
-        return Answer(reason=f"{name}: unreadable (too deep)")
-
-
-@dataclass(frozen=True)
-class EngineKind:
-    """How to ask one engine for a limit."""
-
-    make: Callable[[], ProcessEngine]
-    printer: Callable[[Mapping[Sym, str]], Printer]
-    script: Callable[[Request], Callable[[Markers], str]]
-    answer: Callable[[str, Reader], Answer]
-
-
-KINDS: dict[str, EngineKind] = {
-    "giac": EngineKind(GiacEngine, GiacPrinter, giac_script, giac_answer),
-    "maxima": EngineKind(MaximaEngine, MaximaPrinter, maxima_script, maxima_answer),
-    "fricas": EngineKind(FricasEngine, FricasPrinter, fricas_script, fricas_answer),
+KINDS: dict[str, Callable[[], ProcessEngine]] = {
+    "giac": lambda: GiacEngine(start_seconds=START_SECONDS),
+    "maxima": lambda: MaximaEngine(start_seconds=START_SECONDS),
+    "fricas": lambda: FricasEngine(start_seconds=START_SECONDS),
 }
 _RUNNING: dict[str, ProcessEngine] = {}
 """The engines started in this process (one warm process each)."""
@@ -587,7 +416,7 @@ def engine(name: str) -> ProcessEngine:
     if name not in _RUNNING:
         if not _RUNNING:
             multiprocessing.util.Finalize(None, close_engines, exitpriority=10)
-        _RUNNING[name] = KINDS[name].make()
+        _RUNNING[name] = KINDS[name]()
     return _RUNNING[name]
 
 
@@ -598,63 +427,29 @@ def close_engines() -> None:
     _RUNNING.clear()
 
 
-def principal_powers(e: Expr) -> Expr:
-    """Roots with a symbolic index ``\\sqrt[n]{u}`` as powers ``u^{1/n}``
-    (the principal root, as SymPy and the verifier read them), which the
-    engines' printers can write; other nodes are kept."""
-    kids = e.children()
-    if kids:
-        new = tuple(principal_powers(k) for k in kids)
-        if new != kids:
-            e = e.rebuild(new)
-    if isinstance(e, Root) and not isinstance(e.index, Int):
-        return Pow(e.radicand, Frac(Int(1), e.index))
-    return e
-
-
 def ask_engine(name: str, lim: Limit) -> Answer:
-    """Ask Giac, Maxima or FriCAS for the limit."""
-    kind = KINDS[name]
-    names = engine_names(lim)
-    printer = kind.printer(names)
-    try:
-        request = Request(
-            printer.print(principal_powers(lim.expr)),
-            names[lim.var],
-            printer.print(lim.point),
-            None if infinity(lim.point) else lim.side,
-            names,
-        )
-    except PrintError as err:
-        return Answer(reason=f"{name}: unsupported: {err}")
+    """Ask Giac, Maxima or FriCAS for the limit: the engine's own limit task
+    (:meth:`~incal.oracle.engines.base.ProcessEngine.solve`), on a process
+    started first within :data:`START_SECONDS` so that the start does not
+    count towards :data:`ENGINE_SECONDS`."""
     running = engine(name)
     if running.spec.executable() is None:
         return Answer(reason=f"{name}: not installed")
     try:
-        proc = running.pool.acquire(time.monotonic() + START_SECONDS)
-    except ProcessError as err:
-        return Answer(reason=f"{name}: {err}")
-    recycle = True
-    try:
-        markers, text = proc.run(kind.script(request), time.monotonic() + ENGINE_SECONDS)
-        found = payload(markers, text, "a")
-        if found is None:
-            error = payload(markers, text, "e")
-            detail = "asks a question" if error and "asks a question" in error else error
-            return Answer(reason=f"{name}: {detail or 'no answer'}"[:160])
-        reader = Reader(running.dialect(), {v: k for k, v in names.items()})
-        answer = kind.answer(found, reader)
-        recycle = answer.recycle
-        return answer
+        running.pool.release(running.pool.acquire(time.monotonic() + START_SECONDS))
     except ProcessError as err:
         return Answer(reason=f"{name}: {err}"[:160])
-    finally:
-        running.pool.release(proc, recycle=recycle)
+    return answer_of(running.solve(task_of(lim), ENGINE_SECONDS))
 
 
 def ask(name: str, lim: Limit) -> Answer:
     """Ask one oracle."""
     return ask_sympy(lim) if name == "sympy" else ask_engine(name, lim)
+
+
+def task_of(lim: Limit) -> Task:
+    """The oracle task of a limit."""
+    return limit_task(lim.expr, lim.var, lim.point, lim.side)
 
 
 # -- solving and checking one problem -------------------------------------------------------

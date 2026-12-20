@@ -17,6 +17,15 @@ interval); such answers are often wrong (the spike's
 ``∫_0^{2π} dx/(cos x + 2) = π/√3``) and are only kept if the portfolio
 verifies them.
 
+**Limits** (:func:`limit_outcome`): ``limit(f::Expression(Integer), x =
+a)``, from one side with ``"right"`` or ``"left"``. FriCAS answers a union
+too, which the request turns into a status string: ``value:…`` (a value;
+``plusInfinity()``/``minusInfinity()`` are ±∞), ``sides`` (a record of the
+two one-sided limits, which differ: ``1/x`` at 0, ``e^{1/x}`` at 0; no
+value, ``sides_differ``) or ``failed`` (``sin(1/x)`` at 0: there is no limit,
+``no_limit``). An error ("catdef: division by zero" for ``|x|/x`` at 0)
+leaves the status unset.
+
 **Cases on the parameters.** An antiderivative may come as a list, one
 per case on the signs of the parameters (``∫dx/(a + b x²)``: a ``log``
 form for ``ab < 0`` and an ``atan`` form for ``ab > 0``). Every case is
@@ -58,7 +67,14 @@ from collections.abc import Callable, Mapping
 from incal.ir.build import PI, E, I
 from incal.ir.nodes import Add, Apply, Const, ConstKind, Expr, Int, Mul, Neg, Root, Sym
 from incal.oracle.engine import Case, Task
-from incal.oracle.engines.base import Outcome, Printer, PrintError, ProcessEngine
+from incal.oracle.engines.base import (
+    LimitRequest,
+    Outcome,
+    Printer,
+    PrintError,
+    ProcessEngine,
+    limit_request,
+)
 from incal.oracle.engines.process import CHUNK, Markers, payload
 from incal.oracle.engines.syntax import (
     COMMON_CALLS,
@@ -300,6 +316,8 @@ class FricasEngine(ProcessEngine):
 
     def request(self, task: Task, names: Mapping[Sym, str]) -> Callable[[Markers], str]:
         printer = FricasPrinter(names)
+        if task.id == "limit":
+            return _limit_script(limit_request(task, printer))
         f, v = printer.print(task.expr), printer.print(task.var)
         definite = task.id == "integral.definite"
         if definite:
@@ -335,6 +353,14 @@ class FricasEngine(ProcessEngine):
 
     def interpret(self, task: Task, markers: Markers, text: str, reader: Reader) -> Outcome:
         messages = _messages(markers, text)
+        if task.id == "limit":
+            status = payload(markers, text, "a")
+            if status is None:
+                detail = f"fricas gave no status: {messages}"
+                return Outcome(reason="error", detail=detail, raw=text)
+            if status == "!error" or status.startswith("incalR"):
+                return Outcome(reason="error", detail=f"fricas: {messages}", raw=messages)
+            return limit_outcome(status, reader)
         if task.id == "integral.definite":
             status = payload(markers, text, "s")
             if status is None:
@@ -385,6 +411,58 @@ class FricasEngine(ProcessEngine):
         return Outcome(reason="error", detail=f"fricas: {messages}", raw=messages)
 
 
+_LIMIT_TYPE = "OrderedCompletion(Expression(Integer))"
+
+
+def _limit_script(r: LimitRequest) -> Callable[[Markers], str]:
+    """``limit(f::Expression(Integer), x = a[, "right"|"left"])``; the union
+    it answers becomes a status string (``value:…``, ``sides`` for a record
+    of the two one-sided limits, ``failed``)."""
+    side = {"+": ', "right"', "-": ', "left"', None: ""}[r.side]
+    call = f"limit(({r.body})::Expression(Integer), {r.var} = {r.point}{side})"
+
+    def script(m: Markers) -> str:
+        head, n = m.head, m.nonce
+        emit = f'incalEmit(concat ["{head}", "{n}:"], ":{n}>>", '
+        res = f"incalR{n}"
+        value = f'concat("value:", unparse(({res}::{_LIMIT_TYPE})::InputForm))'
+        status = (
+            f'if {res} case "failed" then "failed" else if {res} case {_LIMIT_TYPE} '
+            f'then {value} else "sides"'
+        )
+        return "\n".join(
+            [
+                f'output(concat ["{head}", "{n}:begin>>"])',
+                f'incalA{n} := "!error"',
+                f"{res} := {call}",
+                f"incalA{n} := {status}",
+                f'{emit}"a", incalA{n})',
+                f'output(concat ["{head}", "{n}:end>>"])',
+                "",
+            ]
+        )
+
+    return script
+
+
+def limit_outcome(status: str, reader: Reader) -> Outcome:
+    """FriCAS's status string of a limit (see :func:`_limit_script`):
+    ``failed`` (no limit), ``sides`` (the one-sided limits differ), or
+    ``value:`` and ``plusInfinity()``, ``minusInfinity()`` or a value."""
+    whole = status.strip()
+    if whole == "failed":
+        return Outcome(reason="no_limit", detail="fricas: failed", raw=status)
+    if whole == "sides":
+        return Outcome(
+            reason="sides_differ", detail="fricas: the one-sided limits differ", raw=status
+        )
+    value = whole.removeprefix("value:")
+    if value in ("plusInfinity()", "minusInfinity()"):
+        kind = ConstKind.INF if value.startswith("plus") else ConstKind.NEG_INF
+        return Outcome(answer=Const(kind), raw=status)
+    return _read(reader, value, raw=status)
+
+
 def _read(reader: Reader, text: str, raw: str | None = None) -> Outcome:
     try:
         expr = reader.read(text)
@@ -427,4 +505,4 @@ def _messages(markers: Markers, text: str) -> str:
     return " ".join(keep)[:2000]
 
 
-__all__ = ["DIALECT", "FricasEngine", "FricasPrinter"]
+__all__ = ["DIALECT", "FricasEngine", "FricasPrinter", "limit_outcome"]

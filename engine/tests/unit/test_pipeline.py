@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import shutil
+from collections.abc import Iterator
 
 import pytest
 
@@ -299,8 +301,94 @@ def test_a_limit_without_steps_is_the_oracles_value_checked_numerically() -> Non
 
 @pytest.mark.usefixtures("no_limit_rules")
 def test_a_wrong_limit_value_is_not_shown(monkeypatch: pytest.MonkeyPatch) -> None:
-    import incal.oracle  # noqa: PLC0415
+    """The pipeline checks the oracles' value itself before showing it."""
+    from incal.oracle import answers  # noqa: PLC0415
 
-    monkeypatch.setattr(incal.oracle, "limit", lambda *args, **kwargs: Int(2))
+    wrong = answers.LimitVerdict(answers.OracleAnswer(Int(2), "SymPy", ("SymPy",)))
+    monkeypatch.setattr(answers, "limit_verdict", lambda *args, **kwargs: wrong)
     doc = solve(r"\lim_{x\to 0}\frac{\sin x}{x}")
     assert doc["status"] == "unsolved" and doc["answer"] is None
+
+
+@pytest.fixture
+def sympy_only(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """The oracle portfolio with SymPy as its only engine."""
+    from incal.oracle.engines import portfolio  # noqa: PLC0415
+    from incal.oracle.engines.sympy_engine import SympyEngine  # noqa: PLC0415
+
+    portfolio.close()
+    monkeypatch.setattr(portfolio, "default_engines", lambda: (SympyEngine(),))
+    yield
+    portfolio.close()
+
+
+def broken_sympy(monkeypatch: pytest.MonkeyPatch, how: str) -> None:
+    """SymPy's limits fail (``"fails"``) or answer a wrong value (``"wrong"``)."""
+    from incal.oracle import OracleError  # noqa: PLC0415
+    from incal.oracle.engines import sympy_engine  # noqa: PLC0415
+
+    def limit(*_args: object) -> Int:
+        if how == "wrong":
+            return Int(2)
+        raise OracleError("SymPy answers with cases")
+
+    monkeypatch.setattr(sympy_engine, "limit", limit)
+
+
+@pytest.mark.usefixtures("no_limit_rules", "sympy_only")
+@pytest.mark.parametrize("how", ["fails", "wrong"])
+def test_without_sympy_a_limit_has_no_answer(monkeypatch: pytest.MonkeyPatch, how: str) -> None:
+    broken_sympy(monkeypatch, how)
+    doc = solve(r"\lim_{x\to 0}\frac{\sin x}{x}", complete=True)
+    assert doc["status"] == "unsolved" and doc["answer"] is None
+
+
+SUBPROCESS_ENGINES = {"fricas": "FriCAS", "giac": "Giac", "maxima": "Maxima"}
+
+
+def installed_engines() -> list[str]:
+    """Display names of the installed subprocess engines (skips without one)."""
+    found = [shown for name, shown in SUBPROCESS_ENGINES.items() if shutil.which(name)]
+    if not found:
+        pytest.skip("no subprocess engine is installed")
+    return found
+
+
+@pytest.mark.usefixtures("no_limit_rules")
+@pytest.mark.parametrize("how", ["fails", "wrong"])
+def test_an_engine_answers_a_limit_when_sympy_cannot(
+    monkeypatch: pytest.MonkeyPatch, how: str
+) -> None:
+    installed = installed_engines()
+    broken_sympy(monkeypatch, how)
+    doc = solve(r"\lim_{x\to 0}\frac{\sin x}{x}", complete=True)
+    assert doc["status"] == "answer_only"
+    assert doc["answer"] is not None and doc["answer"]["latex"] == "1"
+    assert doc["verification"]["status"] == "numeric"
+    method = doc["verification"]["method"]
+    assert any(method.startswith(f"{engine} answer; ") for engine in installed), method
+
+
+def test_limit_steps_are_compared_with_an_engine_when_sympy_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    installed = installed_engines()
+    broken_sympy(monkeypatch, "fails")
+    doc = solve(r"\lim_{x\to 2}(x^2+1)", complete=True)
+    assert doc["status"] == "full_steps"
+    assert doc["answer"] is not None and doc["answer"]["latex"] == "5"
+    method = doc["verification"]["method"]
+    assert any(f"{engine} agrees" in method for engine in installed), method
+
+
+@pytest.mark.usefixtures("no_limit_rules")
+def test_a_limit_value_confirmed_by_engines_names_them() -> None:
+    # (ln ln x)/ln x → 0 too slowly for the numeric check; SymPy, Giac,
+    # Maxima and FriCAS all answer 0
+    installed = installed_engines()
+    doc = solve(r"\lim_{x\to\infty}\frac{\ln\ln x}{\ln x}", complete=True)
+    assert doc["status"] == "answer_only"
+    assert doc["answer"] is not None and doc["answer"]["latex"] == "0"
+    assert doc["verification"]["status"] == "unknown"
+    confirmed = ", ".join(sorted(installed, key=["Giac", "Maxima", "FriCAS"].index))
+    assert doc["verification"]["method"].startswith(f"SymPy, confirmed by {confirmed} answer")

@@ -15,10 +15,14 @@ from typing import Literal, Protocol
 
 from incal.ir.nodes import Expr, Sym
 
-TaskId = Literal["integral.indefinite", "integral.definite"]
-"""Tasks of Phase 2. Limits, sums, equations, … are added by later phases."""
+TaskId = Literal["integral.indefinite", "integral.definite", "limit"]
+"""Integrals (Phase 2) and limits (Phase 3). Sums, equations, … are added
+by later phases."""
 
-TASK_IDS: tuple[TaskId, ...] = ("integral.indefinite", "integral.definite")
+TASK_IDS: tuple[TaskId, ...] = ("integral.indefinite", "integral.definite", "limit")
+
+Side = Literal["+", "-"]
+"""The side of a one-sided limit: from above (``+``) or from below (``-``)."""
 
 
 @dataclass(frozen=True)
@@ -28,7 +32,11 @@ class Task:
     * ``integral.indefinite``: an antiderivative of ``expr`` in ``var``
       (without the constant of integration);
     * ``integral.definite``: the value of ``\\int_lower^upper expr\\,d(var)``;
-      ``lower``/``upper`` may be ``Const(INF)``/``Const(NEG_INF)``.
+      ``lower``/``upper`` may be ``Const(INF)``/``Const(NEG_INF)``;
+    * ``limit``: the value of ``\\lim_{var \\to point} expr`` (a number,
+      ``∞`` or ``-∞``), from the ``side`` ``"+"`` or ``"-"``, or from both
+      sides for ``None``; ``point`` may be ``±∞`` (approached from inside:
+      the side is then ignored).
     """
 
     id: TaskId
@@ -36,11 +44,17 @@ class Task:
     var: Sym
     lower: Expr | None = None
     upper: Expr | None = None
+    point: Expr | None = None
+    side: Side | None = None
 
     def __post_init__(self) -> None:
         definite = self.id == "integral.definite"
         if definite != (self.lower is not None and self.upper is not None):
             raise ValueError("a definite integral task has both bounds; an indefinite one none")
+        if (self.id == "limit") != (self.point is not None):
+            raise ValueError("a limit task has a point; an integral task none")
+        if self.side is not None and (self.id != "limit" or self.side not in ("+", "-")):
+            raise ValueError("only a limit task has a side, '+' or '-'")
 
 
 @dataclass(frozen=True)
@@ -64,7 +78,7 @@ class Candidate:
     engine: str
     answer: Expr
     """The answer in ``incal.ir``; ``Const(INF)``/``Const(NEG_INF)`` for a
-    definite integral that diverges to ±∞."""
+    definite integral that diverges to ±∞ and for an infinite limit."""
     conditions: tuple[Expr, ...] = ()
     """Conditions the engine attached to ``answer`` (``a > 0``), as IR
     relations (see :attr:`Case.conditions`)."""
@@ -89,7 +103,9 @@ NoAnswerReason = Literal[
     "unavailable",  # the engine is not installed or did not start
     "unsupported",  # the task or a function in it is outside the engine
     "unevaluated",  # the engine returned the problem unevaluated
-    "divergent",  # the engine says the integral diverges (no finite value)
+    "divergent",  # no finite value: the integral diverges, or the limit is an unsigned ∞
+    "no_limit",  # the engine says the limit does not exist (und, ind, undef, "failed")
+    "sides_differ",  # the engine says the one-sided limits differ (FriCAS)
     "timeout",
     "error",  # the engine reported an error or crashed
     "unreadable",  # output our reader grammar does not accept
@@ -141,6 +157,7 @@ __all__ = [
     "Engine",
     "NoAnswer",
     "NoAnswerReason",
+    "Side",
     "Task",
     "TaskId",
 ]

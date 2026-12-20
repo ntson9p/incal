@@ -9,11 +9,15 @@ Status policy (docs/07 §1, docs/09 §1.2):
 * ``partial_steps``: the rules stop early; a named ``gap`` step closes the
   rest with the oracle's answer, and is verified like any other step.
 
-Integrals ask the oracle portfolio (:mod:`incal.oracle.answers`: FriCAS,
-Giac, Maxima and SymPy, each answer verified and ranked); every other task
-asks SymPy. A solution names the engine whose answer it uses. A limit's
-value is checked against the limit evaluated numerically
-(:mod:`incal.verify.evaluate`), never against SymPy's own evaluation of it.
+Integrals and limits ask the oracle portfolio (:mod:`incal.oracle.answers`:
+FriCAS, Giac, Maxima and SymPy, each answer verified and ranked); every
+other task asks SymPy. A solution names the engine whose answer it uses. A
+limit's value is checked against the limit evaluated numerically
+(:mod:`incal.verify.evaluate`), never against SymPy's own evaluation of
+it: SymPy's value when it passes that check, else Giac's, Maxima's or
+FriCAS's; where the check cannot decide, a value that two engines agree on
+(named in the verification note). SymPy's "no limit" confirms steps that
+find none.
 * ``answer_only``: no usable steps (none apply, a step fails, or the steps
   disagree with the oracle); the oracle's answer, verified, is shown alone:
   an antiderivative as one gap step with its check derivation under it
@@ -234,6 +238,23 @@ class _Found:
     engine: str
     conditions: tuple[Expr, ...] = ()
     """Conditions on the parameters under which the answer holds."""
+    agreed: tuple[str, ...] = ()
+    """Other engines that give the same value, when it was accepted
+    because engines agree (a limit the numeric check cannot decide)."""
+
+    @property
+    def source(self) -> str:
+        """The engine, and the engines that confirm its value: ``SymPy,
+        confirmed by Giac, Maxima``."""
+        if not self.agreed:
+            return self.engine
+        return f"{self.engine}, confirmed by {', '.join(self.agreed)}"
+
+    @property
+    def also(self) -> str:
+        """``; so do Giac, Maxima`` after "SymPy agrees" (empty when no
+        engine confirms the value)."""
+        return f"; so do {', '.join(self.agreed)}" if self.agreed else ""
 
 
 @dataclass(frozen=True)
@@ -452,7 +473,7 @@ def _decide(
                     alt,
                     _vdoc(
                         _weakest(step_status, agree.status),
-                        f"steps; {found.engine} agrees ({agree.method}){gap_note}",
+                        f"steps; {found.engine} agrees ({agree.method}){found.also}{gap_note}",
                     ),
                     extra,
                 )
@@ -481,7 +502,7 @@ def _decide(
                 _checked(goal, oracle_answer, found, symbolic, checker),
                 oracle_answer,
                 None,
-                _vdoc(check.status, f"{found.engine} answer; {check.method}"),
+                _vdoc(check.status, f"{found.source} answer; {check.method}"),
                 found.conditions,
             )
     return _Outcome("unsolved", (), None, None, _vdoc(VStatus.UNKNOWN, "no verified answer"))
@@ -614,6 +635,16 @@ def _oracle_answer(problem: Problem, complete: bool) -> _Found | None:
         if definite is None:
             return None
         return _Found(definite.value, definite.engine, definite.conditions)
+    if problem.kind == "limit" and isinstance(goal, Limit):
+        verdict = answers.limit_verdict(
+            goal.expr, goal.var, goal.point, goal.side, complete=complete
+        )
+        found = verdict.answer
+        if found is not None:
+            return _Found(found.value, found.engine, found.conditions, found.agreed)
+        # SymPy's "no limit" (NoLimitError) confirms steps that find none;
+        # the other engines' claims are not used
+        return _sympy(NO_LIMIT) if ORACLE_NAME in verdict.no_limit else None
     try:
         if problem.kind == "line" and problem.line is not None:
             ln = problem.line
@@ -630,11 +661,6 @@ def _oracle_answer(problem: Problem, complete: bool) -> _Found | None:
             return _sympy(value) if _finished(value) else None
         if isinstance(goal, Derivative):
             return _sympy(oracle.differentiate(goal.expr, goal.var, goal.order))
-        if problem.kind == "limit" and isinstance(goal, Limit):
-            try:
-                return _sympy(oracle.limit(goal.expr, goal.var, goal.point, goal.side))
-            except oracle.NoLimitError:
-                return _sympy(NO_LIMIT)
     except (oracle.OracleError, TypeError, ValueError, NotImplementedError):
         return None
     return None

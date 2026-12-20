@@ -26,6 +26,7 @@ from incal.ir.nodes import (
     Frac,
     Gt,
     Int,
+    Limit,
     Lt,
     Mul,
     Ne,
@@ -33,7 +34,8 @@ from incal.ir.nodes import (
     Rat,
     Root,
 )
-from incal.oracle import errors
+from incal.oracle import answers, errors
+from incal.oracle.answers import limit_task
 from incal.oracle.engine import TASK_IDS, Candidate, Case, NoAnswer, NoAnswerReason, Task, TaskId
 from incal.oracle.engines import portfolio as pf
 from incal.oracle.engines import sympy_engine
@@ -433,6 +435,150 @@ def test_minus_infinity_bounds() -> None:
     assert names(r.rejected) == ["giac"]
 
 
+# -- limits ----------------------------------------------------------------------------------------
+def limit(latex: str) -> Task:
+    r"""The portfolio task of a ``\lim`` problem."""
+    lim = p(latex)
+    assert isinstance(lim, Limit)
+    return limit_task(lim.expr, lim.var, lim.point, lim.side)
+
+
+SLOW_ZERO = r"\lim_{x\to\infty}\frac{\ln\ln x}{\ln x}"
+"""A limit whose value the numeric evaluation cannot decide (it converges
+too slowly); SymPy, Giac, Maxima and FriCAS all answer 0."""
+
+SIDES = (
+    r"\lim_{x\to 0}\left(\frac{x+|x|}{2x}\cdot\frac{\ln\ln\frac{1}{|x|}}{\ln\frac{1}{|x|}}"
+    r" + 5\cdot\frac{x-|x|}{2x}\right)"
+)
+"""``5`` from the left, the slow zero of :data:`SLOW_ZERO` (in ``1/|x|``)
+from the right: the two-sided value cannot be decided numerically, the
+left-hand limit can."""
+
+
+def test_limit_tasks() -> None:
+    task = limit(r"\lim_{x\to 0^{-}}\frac{1}{x}")
+    assert (task.id, task.point, task.side) == ("limit", Int(0), "-")
+    with pytest.raises(ValueError, match="a limit task has a point"):
+        Task("limit", x, x)
+    with pytest.raises(ValueError, match="a limit task has a point"):
+        Task("integral.indefinite", x, x, point=Int(0))
+    with pytest.raises(ValueError, match="only a limit task has a side"):
+        Task("limit", x, x, point=Int(0), side="up")  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="side"):
+        limit_task(x, x, Int(0), "left")
+
+
+def test_a_limit_value_is_checked_numerically() -> None:
+    task = limit(r"\lim_{x\to 0}\frac{\sin x}{x}")
+    r = run(task, Fixed("sympy", Int(1)), Fixed("giac", Int(2)), Fixed("maxima", Int(1)))
+    assert names(r.verified) == ["sympy", "maxima"]
+    assert r.chosen is not None and r.chosen.verification.status is VStatus.NUMERIC
+    assert r.chosen.agreed == () and not r.divergent
+    assert names(r.rejected) == ["giac"]
+    assert r.rejected[0].reason.startswith("failed verification")
+
+
+def test_limit_values_must_be_real_numbers() -> None:
+    task = limit(r"\lim_{x\to 0}\frac{\sin x}{x}")
+    r = run(
+        task,
+        Fixed("giac", p(r"1+\infty")),
+        Fixed("maxima", x),
+        Fixed("fricas", p(r"\sqrt{-1}")),
+    )
+    assert r.chosen is None
+    reasons = {j.engine: j.reason for j in r.rejected}
+    assert reasons["giac"].endswith("not a number")
+    assert reasons["maxima"].endswith("depends on the variable")
+    assert reasons["fricas"].endswith("not a real number")
+
+
+def test_infinite_limits() -> None:
+    task = limit(r"\lim_{x\to 0^{-}}\frac{1}{x}")
+    r = run(task, Fixed("giac", INF), Fixed("fricas", NEG_INF))
+    assert r.chosen is not None and r.chosen.engine == "fricas" and r.chosen.answer == NEG_INF
+    assert names(r.rejected) == ["giac"]
+    assert not r.divergent  # an infinite limit is a value, not a divergent integral
+
+
+def test_limits_rank_by_priority_before_size() -> None:
+    task = limit(r"\lim_{x\to\infty}\left(1+\frac{1}{x}\right)^{x}")
+    r = run(task, Fixed("fricas", p("e")), Fixed("giac", p(r"\frac{e^{2}}{e}")))
+    assert names(r.verified) == ["giac", "fricas"]
+
+
+def test_a_value_the_numeric_check_cannot_decide_needs_two_engines() -> None:
+    task = limit(SLOW_ZERO)
+    r = run(task, Fixed("sympy", Int(0)), Fixed("giac", Int(0)), Fixed("maxima", Int(0)))
+    assert r.chosen is not None and r.chosen.engine == "sympy" and r.chosen.answer == Int(0)
+    assert r.chosen.agreed == ("giac", "maxima")
+    assert r.chosen.verification.status is VStatus.NUMERIC
+    assert "agrees with giac, maxima" in r.chosen.verification.method
+    r = run(task, Fixed("sympy", Int(0)))
+    assert r.chosen is None and "no other engine gives it" in r.rejected[0].reason
+
+
+@pytest.mark.parametrize(
+    ("others", "why"),
+    [
+        ((Fixed("giac", Int(1)),), "sympy and giac differ"),
+        ((Fixed("giac", Int(0)), Fixed("maxima", x)), "maxima's value is ruled out"),
+        ((Fixed("giac", Int(0)), Fixed("fricas", ("no_limit", "failed"))), "fricas says"),
+        ((Fixed("giac", Int(0)), Fixed("fricas", ("sides_differ", "sides"))), "fricas says"),
+        ((Fixed("giac", Int(0)), Fixed("maxima", ("divergent", "infinity"))), "maxima says"),
+    ],
+)
+def test_agreement_is_vetoed(others: tuple[Fixed, ...], why: str) -> None:
+    r = run(limit(SLOW_ZERO), Fixed("sympy", Int(0)), *others)
+    assert r.chosen is None
+    assert all(why in j.reason for j in r.rejected if j.engine in ("sympy", "giac"))
+
+
+def test_a_one_sided_limit_refutes_agreement() -> None:
+    r = run(limit(SIDES), Fixed("sympy", Int(0)), Fixed("giac", Int(0)))
+    assert r.chosen is None
+    assert all("the limit from the left" in j.reason for j in r.rejected)
+
+
+def test_agreement_does_not_stop_the_run() -> None:
+    sympy_, giac, maxima = (Fixed(n, Int(0)) for n in ("sympy", "giac", "maxima"))
+    r = run(limit(SLOW_ZERO), sympy_, giac, maxima, complete=False)
+    assert (sympy_.calls, giac.calls, maxima.calls) == (1, 1, 1)
+    assert r.chosen is not None and r.chosen.agreed == ("giac", "maxima")
+    # a value that passes the numeric check stops it at SymPy
+    sympy_ = Fixed("sympy", Int(1))
+    giac = Fixed("giac", Int(1))
+    r = run(limit(r"\lim_{x\to 0}\frac{\sin x}{x}"), sympy_, giac, complete=False)
+    assert (sympy_.calls, giac.calls) == (1, 0)
+    assert [(n.engine, n.reason) for n in r.no_answers] == [("giac", "timeout")]
+
+
+def test_limit_verdicts_name_the_engines_that_say_there_is_no_limit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    engines = (
+        Fixed("sympy", ("no_limit", "sympy: the limit has no value")),
+        Fixed("giac", ("divergent", "giac: unsigned infinity")),
+        Fixed("maxima", ("error", "maxima: boom")),
+        Fixed("fricas", ("sides_differ", "fricas: the one-sided limits differ")),
+    )
+    monkeypatch.setattr(pf, "default_engines", lambda: engines)
+    pf.close()
+    try:
+        verdict = answers.limit_verdict(p(r"\frac{1}{x}"), x, Int(0), complete=True)
+        assert verdict.answer is None and verdict.no_limit == ("SymPy", "FriCAS")
+        assert answers.limit(p(r"\frac{1}{x}"), x, Int(0), complete=True) is None
+        monkeypatch.setattr(pf, "default_engines", lambda: (Fixed("sympy", Int(1)),))
+        pf.close()
+        verdict = answers.limit_verdict(p(r"\frac{\sin x}{x}"), x, Int(0))
+        assert verdict.answer is not None and verdict.answer.engine == "SymPy"
+        assert verdict.answer.value == Int(1) and verdict.no_limit == ()
+        assert not verdict.answer.divergent
+    finally:
+        pf.close()
+
+
 # -- scheduling ------------------------------------------------------------------------------------
 def test_stop_rule_skips_lower_priority_engines() -> None:
     fricas, giac, sympy_ = Fixed("fricas", p("x^2")), Fixed("giac", p("x^2")), Fixed("sympy", x)
@@ -616,4 +762,37 @@ def test_sympy_engine_failures(
 
     monkeypatch.setattr(sympy_engine, "integrate", fail)
     out = SympyEngine().solve(indefinite("x"), 1.0)
+    assert isinstance(out, NoAnswer) and out.reason == reason
+
+
+def test_sympy_engine_limits() -> None:
+    # values and refusals from SymPy 1.14 itself
+    e = SympyEngine()
+    out = e.solve(limit(r"\lim_{x\to 0}\frac{\sin x}{x}"), 10.0)
+    assert isinstance(out, Candidate) and out.answer == Int(1)
+    out = e.solve(limit(r"\lim_{x\to 0^{-}}\frac{1}{x}"), 10.0)
+    assert isinstance(out, Candidate) and out.answer == NEG_INF
+    for latex in (r"\lim_{x\to 0}\sin\frac{1}{x}", r"\lim_{x\to 0}\frac{1}{x}"):
+        out = e.solve(limit(latex), 10.0)
+        assert isinstance(out, NoAnswer) and out.reason == "no_limit", out
+
+
+@pytest.mark.parametrize(
+    ("error", "reason"),
+    [
+        (errors.NoLimitError("SymPy finds no limit (the values oscillate)"), "no_limit"),
+        (errors.NoLimitError("The limit does not exist since left hand limit = -1"), "no_limit"),
+        (errors.OracleError("SymPy finds no limit"), "unsupported"),  # an unevaluated Limit
+        (errors.OracleError("SymPy answers with cases"), "unsupported"),
+        (errors.OracleTimeoutError("slow"), "timeout"),
+    ],
+)
+def test_sympy_engine_limit_failures(
+    monkeypatch: pytest.MonkeyPatch, error: BaseException, reason: str
+) -> None:
+    def fail(*_args: object) -> Expr:
+        raise error
+
+    monkeypatch.setattr(sympy_engine, "limit", fail)
+    out = SympyEngine().solve(limit(r"\lim_{x\to 0}\frac{\sin x}{x}"), 1.0)
     assert isinstance(out, NoAnswer) and out.reason == reason

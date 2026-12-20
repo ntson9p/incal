@@ -171,9 +171,17 @@ infinite 21 of 21. P3.5c: exponentials with other bases (an exact rate
 dominant exponential, `\frac{3^x + 2^x}{3^x - 2^x}`) bring the corpus to
 480 full steps (**90.4%**, the exit target), 51 answer only, 0 unsolved,
 0 verification failures, no row worse; growth 23 of 25, sequences 27 of
-30, indeterminate powers 33 of 35. Next: series expansions, symbolic
-parameters (16 rows), and the review of 50 solutions for the exit
-criteria.
+30, indeterminate powers 33 of 35. P3.2 done: limit values come from the
+oracle portfolio (SymPy first, then Giac, Maxima and FriCAS;
+[13 §3.8](13-wolfram-alpha-parity.md)). A value is used when the numeric
+check passes, or when it cannot decide and two engines agree with no
+engine against (the solution then names them, and its check stays
+"unknown"). On the corpus: no row worse and no answer changed; the two
+answer-only rows that the numeric check cannot decide (`grow022`,
+`ser004`) are now confirmed by Giac, Maxima and FriCAS. With SymPy left
+out, the engines give the same value on every row except one "does not
+exist". Next: series expansions, symbolic parameters (16 rows), and the
+review of 50 solutions for the exit criteria.
 
 Exit criteria: ≥ 90% full steps on a 500-problem limit corpus; 0 verification
 failures; the developer (optionally with a teacher) rates 50 random calculus

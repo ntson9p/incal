@@ -68,6 +68,15 @@ and its ``_lower``/``_regularized``/``_generalized`` forms,
 ``'integrate(…)``, ``'limit(…)`` (noun forms) are unevaluated; ``%gamma``,
 ``atan2``, postfix ``n!``, ``lsum``/``rootsof``, … have no IR form.
 
+**Limits** (:func:`limit_outcome`): ``limit(f, x, a)``, from the right
+``limit(f, x, a, plus)``, from the left ``limit(f, x, a, minus)``, with the
+symbols declared as for integrals. A whole answer ``inf``/``minf`` is ±∞;
+``infinity`` (complex infinity: ``1/x`` at 0, and ``log x`` at 0 from both
+sides) is no value (``divergent``); ``und`` (``|x|/x`` and ``e^{1/x}`` at
+0) and ``ind`` (bounded: ``sin(1/x)`` at 0) say there is no limit
+(``no_limit``); the noun ``'limit(…)`` is unevaluated. A question about a
+parameter is not answered (``unsupported``).
+
 **Pitfalls handled.** "defint: integral is divergent." is a divergence
 claim, not an answer; "Principal Value" means Maxima returned a Cauchy
 principal value of a divergent integral (``∫_0^3 dx/(x-1) = ln 2``), which
@@ -107,7 +116,13 @@ from incal.ir.nodes import (
 )
 from incal.ir.normal import canonical_key
 from incal.oracle.engine import Case, Task
-from incal.oracle.engines.base import Outcome, Printer, PrintError, ProcessEngine
+from incal.oracle.engines.base import (
+    Outcome,
+    Printer,
+    PrintError,
+    ProcessEngine,
+    limit_request,
+)
 from incal.oracle.engines.process import (
     CHUNK,
     EngineProcess,
@@ -549,7 +564,7 @@ class MaximaEngine(ProcessEngine):
                     raw=key or error,
                     recycle=True,
                 )
-            if "divergent" in error:
+            if "divergent" in error and task.id != "limit":
                 return Outcome(
                     reason="divergent", detail=f"maxima: {error}", raw=error, recycle=True
                 )
@@ -558,6 +573,8 @@ class MaximaEngine(ProcessEngine):
         if answer is None:
             return Outcome(reason="error", detail="maxima gave no answer", raw=text[-2000:])
         raw = answer
+        if task.id == "limit":
+            return limit_outcome(answer, reader)
         if "Principal Value" in text:
             return Outcome(
                 reason="divergent",
@@ -578,14 +595,37 @@ class MaximaEngine(ProcessEngine):
         return Outcome(answer=expr, raw=raw)
 
 
+def limit_outcome(text: str, reader: Reader) -> Outcome:
+    """Maxima's ``string(r)`` of a limit: ``inf``/``minf``, ``infinity``
+    (complex infinity), ``und``/``ind`` (no limit), a noun form, or a value."""
+    whole = text.strip()
+    if whole in ("inf", "minf"):
+        kind = ConstKind.INF if whole == "inf" else ConstKind.NEG_INF
+        return Outcome(answer=Const(kind), raw=text)
+    if whole == "infinity":
+        return Outcome(reason="divergent", detail="maxima: complex infinity", raw=text)
+    if whole in ("und", "ind"):
+        return Outcome(reason="no_limit", detail=f"maxima: {whole}", raw=text)
+    try:
+        expr = reader.read(whole)
+    except ReadError as err:
+        return Outcome(reason=err.reason, detail=f"maxima: {err.detail}", raw=text)
+    return Outcome(answer=expr, raw=text)
+
+
 def _call(task: Task, names: Mapping[Sym, str]) -> _Call:
     printer = MaximaPrinter(names)
-    f, v = printer.print(task.expr), printer.print(task.var)
-    if task.id == "integral.definite":
+    if task.id == "limit":
+        r = limit_request(task, printer)
+        side = {"+": ",plus", "-": ",minus", None: ""}[r.side]
+        call, logabs = f"limit({r.body},{r.var},{r.point}{side})", "false"
+    elif task.id == "integral.definite":
         assert task.lower is not None and task.upper is not None
+        f, v = printer.print(task.expr), printer.print(task.var)
         lo, hi = printer.print(task.lower), printer.print(task.upper)
         call, logabs = f"integrate({f},{v},{lo},{hi})", "false"
     else:
+        f, v = printer.print(task.expr), printer.print(task.var)
         call, logabs = f"integrate({f},{v})", "true"
     declarations: list[str] = []
     for s, name in sorted(names.items(), key=lambda kv: kv[1]):
@@ -699,6 +739,7 @@ __all__ = [
     "MaximaPrinter",
     "Question",
     "Reply",
+    "limit_outcome",
     "path_conditions",
     "read_question",
 ]

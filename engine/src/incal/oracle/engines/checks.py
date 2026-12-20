@@ -19,6 +19,9 @@ randomness) and run in the calling thread (mpmath's precision is global).
   principal value ``0`` for ``∫_0^π tan x dx``, which diverges. Where the
   integrand blows up like ``|x − c|^{-p}`` with ``p ≥ 0.95``, agreement
   does not count, and the singularity is a divergence vote.
+* :func:`real_value` — whether a limit value is a real number (or ``±∞``):
+  ``\\sqrt{x}`` at ``x = -1`` has the limit ``i`` in Giac, which is no
+  answer to a real limit.
 """
 
 from __future__ import annotations
@@ -400,10 +403,34 @@ def _grows(fn: Fn, c: Mpc, side: int, w: Mpc) -> bool:
     return bool(p >= _P_MIN)
 
 
+# -- limit values --------------------------------------------------------------------------
+REAL_DIGITS = 30
+"""Digits of the evaluation in :func:`real_value`."""
+
+
+def real_value(e: Expr) -> bool:
+    """True if ``e`` is ``±∞``, depends on parameters (the verifier samples
+    them), or has a finite real value (its imaginary part below
+    ``10^{-25}``); False for a complex number or an expression without a
+    numeric value."""
+    if _infinity(e) or e.free_symbols():
+        return True
+    with mpmath.workdps(REAL_DIGITS):
+        v = mp_value(e, {})
+        return v is not None and mpmath.isfinite(v) and abs(mpmath.im(v)) < mpmath.mpf(10) ** -25
+
+
+def _infinity(e: Expr) -> bool:
+    if isinstance(e, Neg):
+        return _infinity(e.arg)
+    return isinstance(e, Const) and e.kind in (ConstKind.INF, ConstKind.NEG_INF)
+
+
 __all__ = [
     "abs_logs",
     "abs_repair_text",
     "jump",
     "nonintegrable_singularity",
     "parameter_conditions",
+    "real_value",
 ]

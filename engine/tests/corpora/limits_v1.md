@@ -105,13 +105,15 @@ the TOML file.
 
 1. It parses each problem with `incal.parse.parse_latex`. The result must be
    a `Limit`.
-2. It asks every oracle: SymPy (`incal.oracle.limit`), then Giac, Maxima and
-   FriCAS through the warm process pools, printers and output readers of
-   `incal.oracle.engines` (only the `limit` request itself is written in the
-   tool). Engine output is read into incal IR by incal's own readers;
-   nothing is passed to `eval`, `sympify` or `parse_expr`. A root with a
-   symbolic index (`\sqrt[n]{n}`), which the engines' printers do not
-   write, is sent to the engines as the principal power `n^{1/n}`.
+2. It asks every oracle the library's `limit` task: SymPy in process, then
+   Giac, Maxima and FriCAS through the warm process pools of
+   `incal.oracle.engines`, whose adapters write the `limit` request and read
+   the answer (P3.2; before, the tool wrote the requests itself, and a full
+   `--recompute` through the library rewrote this file unchanged). Engine
+   output is read into incal IR by incal's own readers; nothing is passed
+   to `eval`, `sympify` or `parse_expr`. A root with a symbolic index
+   (`\sqrt[n]{n}`), which the engines' printers do not write, is sent to
+   the engines as the principal power `n^{1/n}`.
 3. It accepts a value only in the stored form (printed with
    `incal.present.latex.to_latex` and parsed back) and only when
    - `incal.verify.equivalent(limit, value)` says `passed` or `numeric`
@@ -124,7 +126,8 @@ the TOML file.
      that sign seen numerically.
 
    No oracle may contradict the value: another value, a "no limit" claim,
-   FriCAS's "the one-sided limits differ", or an unsigned infinity (Giac and
+   "the one-sided limits differ" (FriCAS's record, Giac's error
+   "Unidirectional limits are distinct"), or an unsigned infinity (Giac and
    Maxima `infinity`) for a finite value drops the problem.
 4. It stores "does not exist" only as
    - `dne = "sides"`: at a finite point, SymPy says there is no two-sided

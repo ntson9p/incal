@@ -29,11 +29,13 @@ from incal.ir.nodes import (
     Frac,
     Int,
     Integral,
+    Limit,
     Mul,
     Ne,
     Neg,
     Pow,
 )
+from incal.oracle.answers import limit_task
 from incal.oracle.engine import Candidate, NoAnswer, Task
 from incal.oracle.engines import FricasEngine, GiacEngine, MaximaEngine, Portfolio, SympyEngine
 from incal.oracle.engines.base import ProcessEngine
@@ -484,5 +486,98 @@ def test_complete_mode_is_deterministic() -> None:
         # every answer to ∫dx/(x√(x²−1)) shown is real and right for x < −1 too
         assert first[0].chosen is not None
         assert antiderivative(tasks[0].expr, first[0].chosen.answer, x).status in OK
+    finally:
+        pf.close()
+
+
+# -- limits (P3.2) ------------------------------------------------------------------------------
+# Every value is compared with SymPy's (``oracle.limit``); where SymPy says
+# there is no limit, no engine may give a value.
+def limit_of(latex: str) -> Task:
+    lim = p(latex)
+    assert isinstance(lim, Limit)
+    return limit_task(lim.expr, lim.var, lim.point, lim.side)
+
+
+@pytest.mark.parametrize(
+    "latex",
+    [
+        r"\lim_{x\to 0}\frac{\sin x}{x}",
+        r"\lim_{x\to\infty}\left(1+\frac{1}{x}\right)^{x}",
+        r"\lim_{x\to 0}(1-x)^{\frac{1}{6x}}",
+        r"\lim_{x\to 0^{+}}x\ln x",
+        r"\lim_{x\to 0}\frac{\sin(ax)}{x}",
+        r"\lim_{x\to\infty}x^2",
+        r"\lim_{x\to 0^{-}}\frac{1}{x}",
+        r"\lim_{x\to -\infty}e^{-x}",
+    ],
+)
+def test_limit_values_agree_with_sympy(engine: ProcessEngine, latex: str) -> None:
+    task = limit_of(latex)
+    assert task.point is not None
+    reference = oracle.limit(task.expr, task.var, task.point, task.side)
+    out = engine.solve(task, SECONDS)
+    assert isinstance(out, Candidate), out
+    assert equivalent(out.answer, reference).status in OK, (out.answer, reference)
+
+
+@pytest.mark.parametrize(
+    "latex",
+    [
+        r"\lim_{x\to 0}\sin\frac{1}{x}",
+        r"\lim_{x\to\infty}\sin x",
+        r"\lim_{x\to 0}\frac{1}{x}",
+        r"\lim_{x\to 0}\frac{|x|}{x}",
+        r"\lim_{x\to 0}e^{\frac{1}{x}}",
+    ],
+)
+def test_no_limit_is_not_a_value(engine: ProcessEngine, latex: str) -> None:
+    task = limit_of(latex)
+    sympy_says = SympyEngine().solve(task, SECONDS)
+    assert isinstance(sympy_says, NoAnswer) and sympy_says.reason == "no_limit", sympy_says
+    out = engine.solve(task, SECONDS)
+    assert isinstance(out, NoAnswer), out
+    assert out.reason in ("no_limit", "sides_differ", "divergent", "error"), out
+
+
+# Each engine's own way of saying there is no value (docs/13 §3.8).
+LIMIT_CONVENTIONS: list[tuple[str, str, str]] = [
+    ("giac", r"\lim_{x\to 0}\frac{1}{x}", "divergent"),  # infinity (unsigned)
+    ("maxima", r"\lim_{x\to 0}\frac{1}{x}", "divergent"),  # infinity (complex)
+    ("fricas", r"\lim_{x\to 0}\frac{1}{x}", "sides_differ"),  # a record of two sides
+    ("giac", r"\lim_{x\to 0}\frac{|x|}{x}", "sides_differ"),  # "Unidirectional limits …"
+    ("maxima", r"\lim_{x\to 0}\frac{|x|}{x}", "no_limit"),  # und
+    ("giac", r"\lim_{x\to 0}\sin\frac{1}{x}", "no_limit"),  # bounded_function(…)
+    ("maxima", r"\lim_{x\to 0}\sin\frac{1}{x}", "no_limit"),  # ind
+    ("fricas", r"\lim_{x\to 0}\sin\frac{1}{x}", "no_limit"),  # "failed"
+    ("giac", r"\lim_{x\to 0}e^{\frac{1}{x}}", "no_limit"),  # undef
+]
+
+
+@pytest.mark.parametrize(("name", "latex", "reason"), LIMIT_CONVENTIONS)
+def test_limit_conventions(
+    request: pytest.FixtureRequest, name: str, latex: str, reason: str
+) -> None:
+    engine: ProcessEngine = request.getfixturevalue(name)
+    out = engine.solve(limit_of(latex), SECONDS)
+    assert isinstance(out, NoAnswer) and out.reason == reason, out
+
+
+def test_engines_agree_where_the_numeric_check_cannot_decide() -> None:
+    # (ln ln x)/ln x → 0 too slowly for the numeric evaluation of the limit
+    pf = portfolio("giac", "maxima", "fricas")
+    try:
+        task = limit_of(r"\lim_{x\to\infty}\frac{\ln\ln x}{\ln x}")
+        assert task.point is not None
+        reference = oracle.limit(task.expr, task.var, task.point, task.side)
+        lim = Limit(task.expr, task.var, task.point, task.side)
+        assert equivalent(lim, reference).status is VStatus.UNKNOWN
+        r = pf.run(task, complete=True)
+        assert r.chosen is not None and r.chosen.engine == "sympy"
+        assert equivalent(r.chosen.answer, reference).status in OK
+        assert r.chosen.agreed == ("giac", "maxima", "fricas")
+        # SymPy's value alone is not accepted
+        r = Portfolio([SympyEngine()], seconds=SECONDS).run(task, complete=True)
+        assert r.chosen is None
     finally:
         pf.close()
