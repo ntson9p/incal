@@ -45,9 +45,11 @@ A development tool, not engine code. For every problem of a limit corpus
    not exist", ``dne``/``left``/``right`` back into the TOML file, next to
    the problem's other keys.
 
-A problem where any oracle gives a value that differs from the accepted
-one (the verifier fails their equality) is not accepted: oracles that
-disagree drop the problem.
+A value is not accepted when any oracle contradicts it: it gives another
+value (the verifier does not pass their equality), says there is no limit,
+says that the one-sided limits differ (FriCAS), or answers an unsigned
+infinity (Giac ``infinity``, Maxima ``infinity``) for a finite value.
+Oracles that disagree drop the problem.
 
 Problems that already store a verified answer keep it (``--recompute``
 asks the oracles again). ``--check`` only verifies what is stored and exits
@@ -361,6 +363,24 @@ class Answer:
     reason: str = ""
     recycle: bool = False
     """Restart the engine process before its next request."""
+    claim: str = ""
+    """A claim without a value: :data:`UNSIGNED_INFINITY` or
+    :data:`SIDES_DIFFER`."""
+
+
+UNSIGNED_INFINITY = "unsigned infinity"
+SIDES_DIFFER = "the one-sided limits differ"
+
+
+def contradicts(answer: Answer, value: Expr) -> bool:
+    """Whether an answer without a value rules ``value`` out: it says there
+    is no limit or that the one-sided limits differ, or it is an unsigned
+    infinity and ``value`` is finite."""
+    if answer.value is not None:
+        return False
+    if answer.no_limit or answer.claim == SIDES_DIFFER:
+        return True
+    return answer.claim == UNSIGNED_INFINITY and not infinity(value)
 
 
 def ask_sympy(lim: Limit) -> Answer:
@@ -439,7 +459,7 @@ def giac_answer(text: str, reader: Reader) -> Answer:
         kind = ConstKind.INF if whole[0] == "+" else ConstKind.NEG_INF
         return Answer(value=Const(kind))
     if whole == "infinity":
-        return Answer(reason="giac: unsigned infinity")
+        return Answer(reason=f"giac: {UNSIGNED_INFINITY}", claim=UNSIGNED_INFINITY)
     if whole == "undef" or whole.startswith("bounded_function"):
         return Answer(no_limit=True, reason=f"giac: {whole}")
     return read_engine("giac", whole, reader)
@@ -478,7 +498,7 @@ def maxima_answer(text: str, reader: Reader) -> Answer:
     if whole in ("inf", "minf"):
         return Answer(value=Const(ConstKind.INF if whole == "inf" else ConstKind.NEG_INF))
     if whole == "infinity":
-        return Answer(reason="maxima: complex infinity")
+        return Answer(reason="maxima: complex infinity", claim=UNSIGNED_INFINITY)
     if whole in ("und", "ind"):
         return Answer(no_limit=True, reason=f"maxima: {whole}")
     return read_engine("maxima", whole, reader)
@@ -526,7 +546,7 @@ def fricas_answer(text: str, reader: Reader) -> Answer:
     if whole == "failed":
         return Answer(no_limit=True, reason="fricas: failed")
     if whole == "sides":
-        return Answer(reason="fricas: the one-sided limits differ")
+        return Answer(reason=f"fricas: {SIDES_DIFFER}", claim=SIDES_DIFFER)
     value = whole.removeprefix("value:")
     if value in ("plusInfinity()", "minusInfinity()"):
         return Answer(value=Const(ConstKind.INF if value[0] == "p" else ConstKind.NEG_INF))
@@ -663,7 +683,21 @@ class Value:
 
 def accept_value(lim: Limit, answers: Mapping[str, Answer], notes: list[str]) -> Value | None:
     """The value of ``lim`` from ``answers`` (see the module docstring, 3.),
-    or ``None`` (the reasons go to ``notes``)."""
+    or ``None`` (the reasons go to ``notes``): no oracle may contradict it."""
+    found = _verified_value(lim, answers, notes)
+    if found is None:
+        return None
+    value = read_answer(found.latex)
+    for name, answer in answers.items():
+        if contradicts(answer, value):
+            notes.append(f"{name} disagrees: {answer.reason}")
+            return None
+    return found
+
+
+def _verified_value(lim: Limit, answers: Mapping[str, Answer], notes: list[str]) -> Value | None:
+    """The value that 3. of the module docstring accepts, before the
+    claims without a value are compared with it."""
     values = [(name, a.value) for name, a in answers.items() if a.value is not None]
     chosen: tuple[str, str, Expr, str] | None = None
     unknown: list[tuple[str, Expr, str]] = []
@@ -745,7 +779,11 @@ def solve_problem(p: Problem) -> Outcome:
         return Outcome(
             p.id, True, found.oracle, found.latex, found.status, found.confirmed_by, notes=notes
         )
-    notes.extend(f"{n}: {a.reason}" for n, a in answers.items() if a.value is None and a.reason)
+    notes.extend(
+        a.reason if a.reason.startswith(f"{n}:") else f"{n}: {a.reason}"
+        for n, a in answers.items()
+        if a.value is None and a.reason
+    )
     if any(a.value is not None for a in answers.values()):
         return Outcome(p.id, False, notes=notes)
     if not answers["sympy"].no_limit:

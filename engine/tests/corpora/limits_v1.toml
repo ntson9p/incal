@@ -954,12 +954,12 @@ confirmed_by = ["giac", "maxima", "fricas"]
 
 [[problem]]
 id = "conj021"
-latex = '\lim_{x\to 8}\frac{\sqrt[3]{x}-2}{x-8}'
+latex = '\lim_{x\to 1}\frac{\sqrt[3]{x}-1}{\sqrt{x}-1}'
 category = "conjugate"
 difficulty = "hard"
 oracle = "sympy"
-oracle_answer = '\frac{1}{12}'
-confirmed_by = ["maxima", "fricas"]
+oracle_answer = '\frac{2}{3}'
+confirmed_by = ["giac", "maxima", "fricas"]
 
 [[problem]]
 id = "conj022"
