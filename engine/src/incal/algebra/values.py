@@ -443,6 +443,21 @@ def _special_value(e: Expr) -> Expr | None:
     return None
 
 
+_AMPLITUDE = {("EllipticF", 2): 0, ("EllipticE", 2): 0, ("EllipticPi", 3): 1}
+"""The position of the amplitude φ in the incomplete elliptic integrals."""
+
+
+def _elliptic_value(e: Expr) -> Expr | None:
+    """``F(0 | m) = E(0 | m) = Π(n; 0 | m) = 0``: integrals from 0 to the
+    amplitude (for every parameter: the integrand is finite at θ = 0)."""
+    if not isinstance(e, Apply):
+        return None
+    k = _AMPLITUDE.get((e.fn, len(e.args)))
+    if k is None or rational_value(e.args[k]) != 0:
+        return None
+    return Int(0)
+
+
 # -- rules --------------------------------------------------------------------------
 def _value_rule(
     rule_id: str, message: str, value: Callable[[Expr], Expr | None], cost: float = 0.5
@@ -481,6 +496,7 @@ EXP_LOG = _value_rule("val.exp_log", "val-exp-log", _exp_log_value)
 HYPERBOLIC = _value_rule("val.hyperbolic", "val-hyperbolic", _hyperbolic_value)
 ABS = _value_rule("val.abs", "val-abs", _abs_value)
 SPECIAL = _value_rule("val.special", "val-special", _special_value)
+ELLIPTIC = _value_rule("val.elliptic", "val-elliptic", _elliptic_value)
 
 VALUE_RULES: tuple[RewriteRule, ...] = (
     TRIG,
@@ -491,6 +507,7 @@ VALUE_RULES: tuple[RewriteRule, ...] = (
     HYPERBOLIC,
     ABS,
     SPECIAL,
+    ELLIPTIC,
 )
 
 _some_value = somewhere(first_rule(*VALUE_RULES))

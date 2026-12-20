@@ -36,7 +36,15 @@ and ``%e``, ``%i`` and ``complex(a, b) = a + b i``; ``log`` is the natural
 log; ``a^(p/q)`` with odd ``q`` is the real root (FriCAS's roots are
 algebraic: the real branch is the one that makes a real antiderivative);
 ``nthRoot(a, n)``; ``dilog(z) = Li₂(1 − z)`` (FriCAS's convention);
-``fresnelS``/``fresnelC`` are ``∫_0^x sin(πt²/2)dt``/``cos``;
+``fresnelS``/``fresnelC`` are ``∫_0^x sin(πt²/2)dt``/``cos``; the elliptic
+integrals take the sine of the amplitude, ``ellipticF(z, m) = F(arcsin z |
+m)``, ``ellipticE(z, m)``, ``ellipticPi(z, n, m) = Π(n; arcsin z | m)``,
+with the parameter ``m = k²``, and ``ellipticK(m)``, ``ellipticE(m)`` are
+the complete ones (checked against mpmath in ``test_engines_live``; FriCAS's
+own float values of ``ellipticE`` for ``m > 1`` and of ``ellipticPi`` for
+``m < 0`` are wrong, so only the symbolic answers are used);
+``Gamma(a, x)`` is the upper incomplete gamma function, ``polygamma(n, x)``
+is ``ψ⁽ⁿ⁾(x)``, ``hypergeometricF([a, b], [c], z)`` is ``₂F₁``;
 ``plusInfinity()``/``minusInfinity()`` (a whole definite answer) are ±∞;
 ``integral(…)`` is unevaluated; ``rootOf``/``rootSum`` (``%%U0``
 symbols), ``float(…)`` and functions without an IR form are unsupported.
@@ -55,12 +63,16 @@ from incal.oracle.engines.process import CHUNK, Markers, payload
 from incal.oracle.engines.syntax import (
     COMMON_CALLS,
     Dialect,
+    Handler,
     ListNode,
     Node,
     Reader,
     ReadError,
+    gamma_handler,
+    hypergeometric_handler,
     parse,
     root_handler,
+    special,
     unary,
 )
 
@@ -106,7 +118,36 @@ class FricasPrinter(Printer):
     def apply(self, e: Apply) -> str:
         if e.fn == "erfc" and len(e.args) == 1:  # FriCAS 1.3 has no erfc
             return f"(1-erf({self.print(e.args[0])}))"
+        special = self.special(e)
+        if special is not None:
+            return special
         return super().apply(e)
+
+    def special(self, e: Apply) -> str | None:
+        """The special functions FriCAS has, in its conventions (see the
+        module docstring); ``None`` for everything else."""
+        args = [self.print(a) for a in e.args]
+        if e.fn in ("EllipticK", "digamma") or (e.fn == "EllipticE" and len(args) == 1):
+            name = {"EllipticK": "ellipticK", "EllipticE": "ellipticE", "digamma": "digamma"}
+            return f"{name[e.fn]}({args[0]})"
+        if e.fn in ("EllipticF", "EllipticE", "EllipticPi"):
+            # FriCAS takes the sine of the amplitude, F(arcsin z | m)
+            if e.fn == "EllipticPi" and len(args) == 2:
+                return f"ellipticPi(1,{args[0]},{args[1]})"  # Π(n | m) = Π(n; π/2 | m)
+            amplitude = e.args[-2]
+            if not (isinstance(amplitude, Apply) and amplitude.fn == "arcsin"):
+                raise PrintError(f"{e.fn} with an amplitude that is not arcsin(z)")
+            z = self.print(amplitude.args[0])
+            if e.fn == "EllipticPi":
+                return f"ellipticPi({z},{args[0]},{args[2]})"
+            return f"{'ellipticF' if e.fn == 'EllipticF' else 'ellipticE'}({z},{args[1]})"
+        if e.fn == "hyp2f1":
+            return f"hypergeometricF([{args[0]},{args[1]}],[{args[2]}],{args[3]})"
+        if e.fn == "uppergamma":
+            return f"Gamma({args[0]},{args[1]})"
+        if e.fn == "polygamma":
+            return f"polygamma({args[0]},{args[1]})"
+        return None
 
     def odd_root(self, e: Root) -> str:
         if isinstance(e.index, Int) and e.index.value > 0:
@@ -143,9 +184,22 @@ def _polylog(r: Reader, nodes: tuple[Node, ...]) -> Expr:
     return Apply("polylog", (s, z))
 
 
-def _gamma(r: Reader, nodes: tuple[Node, ...]) -> Expr:
-    (u,) = r.args(nodes, 1, "Gamma")
-    return Apply("Gamma", (u,))
+def _elliptic(fn: str, name: str) -> Handler:
+    """``ellipticF(z, m) = F(arcsin z | m)``, ``ellipticE(z, m) = E(arcsin z | m)``
+    and ``ellipticPi(z, n, m) = Π(n; arcsin z | m)``: FriCAS integrates
+    from 0 to ``z`` in the variable ``t = sin θ``. One argument: ``K(m)``,
+    ``E(m)``."""
+
+    def build(r: Reader, nodes: tuple[Node, ...]) -> Expr:
+        if fn == "EllipticE" and len(nodes) == 1:
+            return Apply("EllipticE", (r.convert(nodes[0]),))
+        if fn == "EllipticPi":
+            z, n, m = r.args(nodes, 3, name)
+            return Apply("EllipticPi", (n, Apply("arcsin", (z,)), m))
+        z, m = r.args(nodes, 2, name)
+        return Apply(fn, (Apply("arcsin", (z,)), m))
+
+    return build
 
 
 DIALECT = Dialect(
@@ -164,7 +218,14 @@ DIALECT = Dialect(
         "Chi": unary("Chi"),
         "Ei": unary("Ei"),
         "li": unary("li"),
-        "Gamma": _gamma,
+        "Gamma": gamma_handler("Gamma"),
+        "digamma": special("digamma", "digamma"),
+        "polygamma": special("polygamma", "polygamma"),
+        "ellipticF": _elliptic("EllipticF", "ellipticF"),
+        "ellipticE": _elliptic("EllipticE", "ellipticE"),
+        "ellipticPi": _elliptic("EllipticPi", "ellipticPi"),
+        "ellipticK": special("EllipticK", "ellipticK"),
+        "hypergeometricF": hypergeometric_handler("hypergeometricF"),
         "fresnelS": unary("FresnelS"),
         "fresnelC": unary("FresnelC"),
         "dilog": _dilog,
@@ -182,17 +243,11 @@ DIALECT = Dialect(
         "float": "an inexact number",
         "atan2": "atan2 has no IR form",
         "sign": "sign has no IR form in FriCAS output",
-        "polygamma": "the polygamma functions have no IR form",
-        "digamma": "the digamma function has no IR form",
         "Beta": "the beta function has no IR form",
         "besselJ": "Bessel functions have no IR form",
         "besselY": "Bessel functions have no IR form",
         "besselI": "Bessel functions have no IR form",
         "besselK": "Bessel functions have no IR form",
-        "ellipticE": "elliptic integrals have no IR form",
-        "ellipticF": "elliptic integrals have no IR form",
-        "ellipticK": "elliptic integrals have no IR form",
-        "ellipticPi": "elliptic integrals have no IR form",
         "lambertW": "the Lambert W function has no IR form",
     },
     real_odd_roots=True,

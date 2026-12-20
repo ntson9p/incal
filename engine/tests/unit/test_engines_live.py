@@ -8,9 +8,12 @@ and the spike's known wrong answers must be rejected (docs/13 §9).
 
 from __future__ import annotations
 
+import re
 import shutil
+import subprocess
 from collections.abc import Iterator
 
+import mpmath
 import pytest
 
 from incal import oracle
@@ -18,6 +21,7 @@ from incal.core.steps import VStatus
 from incal.ir.build import INF, E, sym
 from incal.ir.nodes import (
     Add,
+    Apply,
     Const,
     ConstKind,
     Domain,
@@ -34,8 +38,13 @@ from incal.oracle.engine import Candidate, NoAnswer, Task
 from incal.oracle.engines import FricasEngine, GiacEngine, MaximaEngine, Portfolio, SympyEngine
 from incal.oracle.engines.base import ProcessEngine
 from incal.oracle.engines.checks import abs_logs
+from incal.oracle.engines.fricas import DIALECT as FRICAS_DIALECT
+from incal.oracle.engines.giac import DIALECT as GIAC_DIALECT
+from incal.oracle.engines.maxima import DIALECT as MAXIMA_DIALECT
+from incal.oracle.engines.syntax import Reader
 from incal.parse import parse_latex
 from incal.verify import antiderivative, equivalent
+from incal.verify.evaluate import mp_value
 
 x = sym("x")
 OK = (VStatus.PASSED, VStatus.NUMERIC)
@@ -186,11 +195,9 @@ SPECIAL: list[tuple[str, str]] = [
     ("giac", r"\frac{1}{\ln x}"),  # Li = li
     ("giac", r"e^{-x^2}"),  # erf
     ("maxima", r"e^{x^2}"),  # erfi
-    ("maxima", r"\frac{\sinh x}{x}"),  # expintegral_shi
     ("maxima", r"\frac{\cos x}{x}"),  # expintegral_ci
     ("maxima", r"\sin\left(\frac{\pi x^2}{2}\right)"),  # fresnel_s
     ("maxima", r"\frac{\ln(1-x)}{x}"),  # li[2]
-    ("maxima", r"\frac{1}{\ln x}"),  # expintegral_li or gamma_incomplete
     ("fricas", r"\frac{e^x}{x}"),  # Ei
     ("fricas", r"\frac{\ln(1-x)}{x}"),  # dilog(z) = Li2(1 - z)
     ("fricas", r"\sin\left(\frac{\pi x^2}{2}\right)"),  # fresnelS
@@ -214,6 +221,137 @@ def test_special_function_answers_verify(
         assert out.reason in ("unsupported", "unevaluated"), out
         return
     assert verified_antiderivative(task, out), out
+
+
+# Maxima answers these with gamma_incomplete(0, -u), which is complex where
+# u > 0 (Γ(0, −u) = −Ei(u) − iπ there, mpmath's and Maxima's principal
+# branch): the answer is read as it is meant and rejected as not real.
+COMPLEX_ANSWERS: list[tuple[str, str]] = [
+    ("maxima", r"\frac{\sinh x}{x}"),
+    ("maxima", r"\frac{1}{\ln x}"),
+]
+
+
+@pytest.mark.parametrize(("name", "integrand"), COMPLEX_ANSWERS)
+def test_complex_special_function_answers_are_rejected(
+    request: pytest.FixtureRequest, name: str, integrand: str
+) -> None:
+    e: ProcessEngine = request.getfixturevalue(name)
+    task = indefinite(integrand)
+    out = e.solve(task, SECONDS)
+    assert isinstance(out, Candidate), out
+    assert "uppergamma" in _functions(out.answer), out.answer
+    assert not verified_antiderivative(task, out)
+    v = antiderivative(task.expr, out.answer, task.var)
+    assert v.status is VStatus.FAILED and "not real" in v.method, v
+
+
+def _functions(e: Expr) -> set[str]:
+    found = {e.fn} if isinstance(e, Apply) else set()
+    for child in e.children():
+        found |= _functions(child)
+    return found
+
+
+# the answer must use the function (read in the engine's convention) and verify
+SPECIAL_ANSWERS: list[tuple[str, str, str]] = [
+    ("fricas", r"\frac{1}{\sqrt{1-x^4}}", "EllipticF"),  # ellipticF(x, -1)
+    ("fricas", r"\frac{1}{(1+x^2)\sqrt{1-x^4}}", "EllipticE"),  # ellipticE(x, -1)
+    ("fricas", r"x^{1/3}e^{-x}", "uppergamma"),  # Gamma(1/3, x)
+    ("maxima", r"x^{1/3}e^{-x}", "uppergamma"),  # gamma_incomplete(4/3, x)
+    ("maxima", r"\frac{e^{-x}}{x^{3/2}}", "uppergamma"),  # gamma_incomplete(-1/2, x)
+    ("maxima", r"e^{-x}\ln x", "uppergamma"),  # gamma_incomplete(0, x)
+    ("giac", r"x^{1/3}e^{-x}", "uppergamma"),  # igamma(4/3, x)
+]
+
+
+@pytest.mark.parametrize(("name", "integrand", "fn"), SPECIAL_ANSWERS)
+def test_special_function_conventions_in_answers(
+    request: pytest.FixtureRequest, name: str, integrand: str, fn: str
+) -> None:
+    e: ProcessEngine = request.getfixturevalue(name)
+    task = indefinite(integrand)
+    out = e.solve(task, SECONDS)
+    assert isinstance(out, Candidate), out
+    assert fn in _functions(out.answer), out.answer
+    assert verified_antiderivative(task, out), out
+
+
+# The engines' own floating-point values of the special functions, against
+# mpmath's values of our reading of the same exact call (the normalization
+# table): this pins each engine's convention (amplitude or its sine, the
+# parameter m = k², argument order). FriCAS evaluates only calls with Float
+# arguments, so its calls come twice. FriCAS's floats of ellipticE for m > 1
+# and of ellipticPi for m < 0 are wrong (not used: only symbolic answers are).
+CONVENTIONS: dict[str, list[tuple[str, str]]] = {
+    "fricas": [
+        ("ellipticF(3/10,1/2)", "ellipticF(0.3::Float,0.5::Float)"),
+        ("ellipticF(1/2,-1)", "ellipticF(0.5::Float,-1.0::Float)"),
+        ("ellipticE(3/10,1/2)", "ellipticE(0.3::Float,0.5::Float)"),
+        ("ellipticPi(3/10,1/2,1/4)", "ellipticPi(0.3::Float,0.5::Float,0.25::Float)"),
+        ("ellipticK(1/2)", "ellipticK(0.5::Float)"),
+        ("ellipticE(1/2)", "ellipticE(0.5::Float)"),
+        ("digamma(17/10)", "digamma(1.7::Float)"),
+        ("polygamma(1,17/10)", "polygamma(1,1.7::Float)"),
+    ],
+    "maxima": [
+        ("elliptic_f(3/10,1/2)", ""),
+        ("elliptic_f(2,1/2)", ""),  # an amplitude past π/2
+        ("elliptic_e(3/10,1/2)", ""),
+        ("elliptic_pi(1/4,3/10,1/2)", ""),
+        ("elliptic_kc(1/2)", ""),
+        ("elliptic_ec(1/2)", ""),
+        ("hypergeometric([1/2,1],[3/2],3/10)", ""),
+        ("gamma_incomplete(1/3,1/2)", ""),
+        ("gamma_incomplete(-1,1/2)", ""),
+        ("gamma_incomplete_lower(1/3,1/2)", ""),
+        ("expintegral_e(2,1/2)", ""),
+        ("expintegral_e1(1/2)", ""),
+        ("psi[0](17/10)", ""),
+        ("psi[1](17/10)", ""),
+    ],
+    "giac": [
+        ("Gamma(1/3,1/2)", ""),
+        ("ugamma(1/3,1/2)", ""),
+        ("igamma(1/3,1/2)", ""),
+        ("Psi(17/10)", ""),
+        ("Psi(17/10,1)", ""),
+    ],
+}
+
+
+def _engine_floats(name: str, calls: list[str]) -> list[float]:
+    """The engine's double-precision values of ``calls``, in one batch run."""
+    if name == "fricas":
+        lines = [")set output algebra off"]
+        lines += [f'output("incal:", unparse(({c})::DoubleFloat::InputForm))' for c in calls]
+        argv, stdin = ["fricas", "-nosman"], "\n".join([*lines, ")quit", ""])
+    elif name == "maxima":
+        batch = "display2d:false$ " + " ".join(f'print("incal:", float({c}))$' for c in calls)
+        argv, stdin = ["maxima", "--very-quiet", f"--batch-string={batch}"], ""
+    else:
+        argv, stdin = ["giac"], "".join(f'print("incal:"+string(evalf({c})));\n' for c in calls)
+    done = subprocess.run(
+        argv, input=stdin, capture_output=True, text=True, timeout=120, check=False
+    )
+    found = re.findall(r'incal:\s*"?(-?[0-9.]+(?:[eE][-+]?[0-9]+)?)', done.stdout + done.stderr)
+    assert len(found) == len(calls), done.stdout + done.stderr
+    return [float(v) for v in found]
+
+
+@pytest.mark.parametrize("name", sorted(CONVENTIONS))
+def test_special_function_conventions_numerically(name: str) -> None:
+    if shutil.which(name) is None:
+        pytest.skip(f"{name} is not installed")
+    dialect = {"fricas": FRICAS_DIALECT, "maxima": MAXIMA_DIALECT, "giac": GIAC_DIALECT}[name]
+    exact = [text for text, _ in CONVENTIONS[name]]
+    floats = _engine_floats(name, [f or text for text, f in CONVENTIONS[name]])
+    for text, value in zip(exact, floats, strict=True):
+        ir = Reader(dialect, {}).read(text)
+        with mpmath.workdps(30):
+            expected = mp_value(ir, {})
+            assert expected is not None and mpmath.im(expected) == 0, text
+            assert mpmath.almosteq(value, mpmath.re(expected), 1e-9), (text, value, expected)
 
 
 # -- pitfalls -----------------------------------------------------------------------------------

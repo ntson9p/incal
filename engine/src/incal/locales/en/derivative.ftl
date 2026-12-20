@@ -133,6 +133,41 @@ diff-abs = The derivative of the absolute value is the variable divided by its a
 diff-odd-root = We use the derivative of an odd root, which is real for negative values too: { $formula }.
     .title = Derivative of a root
 
+## Special functions (differentiated by the one argument that depends on the variable)
+
+diff-gamma = We use the derivative of the gamma function, which is the gamma function times the digamma function \(\psi = \Gamma'/\Gamma\): { $formula }.
+    .title = Derivative of the gamma function
+
+diff-digamma = The derivative of the digamma function is the next polygamma function: { $formula }.
+    .title = Derivative of the digamma function
+
+diff-polygamma = The derivative of a polygamma function is the polygamma function of the next order: { $formula }.
+    .title = Derivative of a polygamma function
+
+diff-elliptic-f = The elliptic integral of the first kind is an integral up to its amplitude, so its derivative by the amplitude is the integrand there: { $formula }.
+    .title = Derivative of the elliptic integral F
+
+diff-elliptic-e = The elliptic integral of the second kind is an integral up to its amplitude, so its derivative by the amplitude is the integrand there: { $formula }.
+    .title = Derivative of the elliptic integral E
+
+diff-elliptic-pi = The elliptic integral of the third kind is an integral up to its amplitude, so its derivative by the amplitude is the integrand there: { $formula }.
+    .title = Derivative of the elliptic integral Π
+
+diff-elliptic-k = We use the derivative of the complete elliptic integral of the first kind by its parameter: { $formula }.
+    .title = Derivative of the elliptic integral K
+
+diff-elliptic-e-complete = We use the derivative of the complete elliptic integral of the second kind by its parameter: { $formula }.
+    .title = Derivative of the elliptic integral E
+
+diff-hyp2f1 = Differentiating the hypergeometric series term by term raises each of its three parameters by one: { $formula }.
+    .title = Derivative of the hypergeometric function
+
+diff-uppergamma = The upper incomplete gamma function is an integral from its argument to infinity, so its derivative is minus the integrand there: { $formula }.
+    .title = Derivative of the incomplete gamma function
+
+diff-expint = The derivative of the exponential integral of order n is minus the one of order n − 1, which for n = 1 is an exponential divided by the variable: { $formula }.
+    .title = Derivative of the exponential integral
+
 ## The value at a point, tangent and normal lines, implicit differentiation
 
 diff-at-point = We find the derivative first, then evaluate it at { $point }.

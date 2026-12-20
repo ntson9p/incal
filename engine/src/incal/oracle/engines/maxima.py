@@ -55,11 +55,18 @@ fails, and a reply "not an integer" is a global declaration).
 ``%phi``; ``log`` is the natural log; ``a^(p/q)`` with odd ``q`` is the
 *real* root (Maxima's ``domain: real``, e.g. ``(-8)^(1/3) = -2``);
 ``expintegral_si/ci/shi/chi/ei/li``, ``fresnel_s/c``, ``gamma``,
-``li[s](z) = Li_s(z)``; ``signum(u) = u/|u|``; ``inf``/``minf`` (a whole
-definite answer) are ±∞; ``infinity`` (complex infinity), ``und`` and
-``ind`` are no value; ``'integrate(…)``, ``'limit(…)`` (noun forms) are
-unevaluated; ``%gamma``, ``gamma_incomplete``, ``atan2``, ``psi[n]``,
-postfix ``n!``, ``lsum``/``rootsof``, … have no IR form.
+``li[s](z) = Li_s(z)``; ``signum(u) = u/|u|``; the special functions
+in their own conventions, which are the IR's (checked against mpmath in
+``test_engines_live``): ``elliptic_f(φ, m)``, ``elliptic_e(φ, m)``,
+``elliptic_pi(n, φ, m)`` with the amplitude φ and the parameter
+``m = k²``, ``elliptic_kc(m)``, ``elliptic_ec(m)``,
+``hypergeometric([a, b], [c], z) = ₂F₁``, ``gamma_incomplete(a, x)`` (upper)
+and its ``_lower``/``_regularized``/``_generalized`` forms,
+``expintegral_e(n, x)``, ``expintegral_e1(x)``, ``psi[0](x) = ψ(x)``,
+``psi[n](x) = ψ⁽ⁿ⁾(x)``; ``inf``/``minf`` (a whole definite answer) are
+±∞; ``infinity`` (complex infinity), ``und`` and ``ind`` are no value;
+``'integrate(…)``, ``'limit(…)`` (noun forms) are unevaluated; ``%gamma``,
+``atan2``, postfix ``n!``, ``lsum``/``rootsof``, … have no IR form.
 
 **Pitfalls handled.** "defint: integral is divergent." is a divergence
 claim, not an answer; "Principal Value" means Maxima returned a Cauchy
@@ -94,6 +101,7 @@ from incal.ir.nodes import (
     Int,
     Lt,
     Ne,
+    Neg,
     Root,
     Sym,
 )
@@ -117,8 +125,10 @@ from incal.oracle.engines.syntax import (
     Reader,
     ReadError,
     Str,
+    hypergeometric_handler,
     parse,
     sign_handler,
+    special,
     unary,
 )
 from incal.present.text import to_text
@@ -174,6 +184,36 @@ class MaximaPrinter(Printer):
             return f"li[{s.value}]({self.print(z)})"
         raise PrintError("polylog of a non-integer order")
 
+    def apply(self, e: Apply) -> str:
+        args = [self.print(a) for a in e.args]
+        if e.fn == "EllipticPi" and len(args) == 2:  # Π(n | m) = Π(n; π/2 | m)
+            return f"elliptic_pi({args[0]},%pi/2,{args[1]})"
+        if e.fn == "hyp2f1":
+            return f"hypergeometric([{args[0]},{args[1]}],[{args[2]}],{args[3]})"
+        if e.fn == "digamma":
+            return f"psi[0]({args[0]})"
+        if e.fn == "polygamma":
+            order = e.args[0]
+            if not (isinstance(order, Int) and order.value >= 0):
+                raise PrintError("psi[n] with an order that is not an integer ≥ 0")
+            return f"psi[{order.value}]({args[1]})"
+        name = _SPECIAL_NAMES.get((e.fn, len(args)))
+        if name is not None:
+            return f"{name}({','.join(args)})"
+        return super().apply(e)
+
+
+_SPECIAL_NAMES = {
+    ("EllipticF", 2): "elliptic_f",
+    ("EllipticE", 2): "elliptic_e",
+    ("EllipticE", 1): "elliptic_ec",
+    ("EllipticK", 1): "elliptic_kc",
+    ("EllipticPi", 3): "elliptic_pi",
+    ("uppergamma", 2): "gamma_incomplete",
+    ("expint", 2): "expintegral_e",
+}
+"""Special functions with the same arguments in Maxima and IR."""
+
 
 def _polylog(r: Reader, nodes: tuple[Node, ...]) -> Expr:
     s, z = r.args(nodes, 2, "li[s]")
@@ -183,6 +223,35 @@ def _polylog(r: Reader, nodes: tuple[Node, ...]) -> Expr:
 def _gamma(r: Reader, nodes: tuple[Node, ...]) -> Expr:
     (u,) = r.args(nodes, 1, "gamma")
     return Apply("Gamma", (u,))
+
+
+def _psi(r: Reader, nodes: tuple[Node, ...]) -> Expr:
+    """``psi[0](x) = ψ(x)``, ``psi[n](x) = ψ⁽ⁿ⁾(x)``."""
+    n, x = r.args(nodes, 2, "psi[n]")
+    return Apply("digamma", (x,)) if n == Int(0) else Apply("polygamma", (n, x))
+
+
+def _lower_gamma(r: Reader, nodes: tuple[Node, ...]) -> Expr:
+    """``gamma_incomplete_lower(a, x) = Γ(a) − Γ(a, x)``."""
+    a, x = r.args(nodes, 2, "gamma_incomplete_lower")
+    return Add((Apply("Gamma", (a,)), Neg(Apply("uppergamma", (a, x)))))
+
+
+def _regularized_gamma(r: Reader, nodes: tuple[Node, ...]) -> Expr:
+    """``gamma_incomplete_regularized(a, x) = Γ(a, x)/Γ(a)``."""
+    a, x = r.args(nodes, 2, "gamma_incomplete_regularized")
+    return Frac(Apply("uppergamma", (a, x)), Apply("Gamma", (a,)))
+
+
+def _generalized_gamma(r: Reader, nodes: tuple[Node, ...]) -> Expr:
+    """``gamma_incomplete_generalized(a, x₁, x₂) = Γ(a, x₁) − Γ(a, x₂)``."""
+    a, x1, x2 = r.args(nodes, 3, "gamma_incomplete_generalized")
+    return Add((Apply("uppergamma", (a, x1)), Neg(Apply("uppergamma", (a, x2)))))
+
+
+def _e1(r: Reader, nodes: tuple[Node, ...]) -> Expr:
+    (x,) = r.args(nodes, 1, "expintegral_e1")
+    return Apply("expint", (Int(1), x))
 
 
 DIALECT = Dialect(
@@ -207,8 +276,20 @@ DIALECT = Dialect(
         "gamma": _gamma,
         "fresnel_s": unary("FresnelS"),
         "fresnel_c": unary("FresnelC"),
+        "elliptic_f": special("EllipticF", "elliptic_f"),
+        "elliptic_e": special("EllipticE", "elliptic_e", (2,)),
+        "elliptic_ec": special("EllipticE", "elliptic_ec", (1,)),
+        "elliptic_kc": special("EllipticK", "elliptic_kc"),
+        "elliptic_pi": special("EllipticPi", "elliptic_pi", (3,)),
+        "hypergeometric": hypergeometric_handler("hypergeometric"),
+        "gamma_incomplete": special("uppergamma", "gamma_incomplete"),
+        "gamma_incomplete_lower": _lower_gamma,
+        "gamma_incomplete_regularized": _regularized_gamma,
+        "gamma_incomplete_generalized": _generalized_gamma,
+        "expintegral_e": special("expint", "expintegral_e"),
+        "expintegral_e1": _e1,
     },
-    subscripted={"li": _polylog},
+    subscripted={"li": _polylog, "psi": _psi},
     unevaluated=frozenset({"integrate", "limit", "sum", "diff", "und", "ind"}),
     unsupported={
         "inf": "an infinite value inside an expression",
@@ -216,11 +297,7 @@ DIALECT = Dialect(
         "infinity": "complex infinity",
         "%gamma": "Euler's constant has no IR form yet",
         "%catalan": "Catalan's constant has no IR form yet",
-        "gamma_incomplete": "the incomplete gamma function has no IR form",
-        "expintegral_e1": "the exponential integral E1 has no IR form",
-        "expintegral_e": "the exponential integral E_n has no IR form",
         "atan2": "atan2 has no IR form",
-        "psi": "the polygamma functions have no IR form",
         "beta": "the beta function has no IR form",
         "zeta": "the zeta function has no IR form",
         "lambert_w": "the Lambert W function has no IR form",

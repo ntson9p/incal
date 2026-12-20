@@ -28,6 +28,7 @@ from dataclasses import dataclass, field
 
 from incal.ir.build import ONE, E
 from incal.ir.nodes import (
+    ARITIES,
     Add,
     Apply,
     Expr,
@@ -537,6 +538,56 @@ def via(fn: Callable[..., Expr], arity: int, name: str) -> Handler:
     return build
 
 
+def special(fn: str, name: str, arities: tuple[int, ...] | None = None) -> Handler:
+    """A special function with the IR name ``fn`` whose arguments come in
+    the IR's order (``elliptic_f(φ, m)``, ``ExpIntegralE[n, x]``); the
+    argument counts default to the IR's (:data:`~incal.ir.nodes.ARITIES`)."""
+    counts = arities if arities is not None else ARITIES[fn]
+
+    def build(r: Reader, nodes: tuple[Node, ...]) -> Expr:
+        if len(nodes) not in counts:
+            raise ReadError(
+                "unsupported",
+                f"{r.dialect.engine} {name} with {len(nodes)} argument(s) has no IR form",
+            )
+        return Apply(fn, tuple(r.convert(a) for a in nodes))
+
+    return build
+
+
+def gamma_handler(name: str) -> Handler:
+    """``Gamma(z)``, and ``Gamma(a, x)``: the upper incomplete gamma
+    function ``Γ(a, x) = ∫_x^∞ t^{a−1} e^{−t} dt`` (FriCAS, Giac and
+    Mathematica use one name for both)."""
+
+    def build(r: Reader, nodes: tuple[Node, ...]) -> Expr:
+        if len(nodes) == 1:
+            return Apply("Gamma", (r.convert(nodes[0]),))
+        a, x = r.args(nodes, 2, name)
+        return Apply("uppergamma", (a, x))
+
+    return build
+
+
+def hypergeometric_handler(name: str) -> Handler:
+    """``name([a, b], [c], z)``: the Gauss function ``₂F₁(a, b; c; z)``
+    (Maxima's ``hypergeometric``, FriCAS's ``hypergeometricF``); other
+    ``pFq`` have no IR form."""
+
+    def build(r: Reader, nodes: tuple[Node, ...]) -> Expr:
+        top, bottom = nodes[:2] if len(nodes) == 3 else (None, None)
+        if (
+            isinstance(top, ListNode)
+            and isinstance(bottom, ListNode)
+            and (len(top.items), len(bottom.items)) == (2, 1)
+        ):
+            a, b, c, z = (r.convert(item) for item in (*top.items, *bottom.items, nodes[2]))
+            return Apply("hyp2f1", (a, b, c, z))
+        raise ReadError("unsupported", f"{r.dialect.engine} {name}: only 2F1 has an IR form")
+
+    return build
+
+
 def _exp(r: Reader, nodes: tuple[Node, ...]) -> Expr:
     (u,) = r.args(nodes, 1, "exp")
     return E if u == ONE else Pow(E, u)
@@ -617,10 +668,13 @@ __all__ = [
     "Str",
     "Token",
     "Unary",
+    "gamma_handler",
+    "hypergeometric_handler",
     "parse",
     "reciprocal",
     "root_handler",
     "sign_handler",
+    "special",
     "tokenize",
     "unary",
     "via",

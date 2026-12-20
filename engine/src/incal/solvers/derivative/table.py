@@ -9,14 +9,21 @@ Every formula holds for the principal values the verifier computes, not only
 on the textbook domain (``\\operatorname{arcosh}`` uses
 ``\\frac{1}{\\sqrt{u-1}\\sqrt{u+1}}``, which equals ``\\frac{1}{\\sqrt{u^2-1}}``
 for ``u > 1`` and stays right for ``u < -1``).
+
+The special functions of several arguments (:data:`SPECIAL_TABLE`) are
+differentiated by one argument, the only one that depends on ``x``: the
+amplitude of an incomplete elliptic integral, the parameter of a complete
+one, the last argument of ``{}_2F_1``, ``Γ(a, ·)`` and ``E_n``. When more
+than one argument depends on ``x`` there is no table entry.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from fractions import Fraction
 
-from incal.ir.build import E
+from incal.ir.build import E, num
 from incal.ir.nodes import (
     Add,
     Apply,
@@ -113,6 +120,120 @@ FUNCTION_TABLE: dict[str, Callable[[Expr], Expr]] = {
 """``F'(u)`` for the one-argument built-in functions."""
 
 
+def _sin_sq(u: Expr) -> Expr:
+    return squared_fn("sin", u)
+
+
+def _delta(m: Expr, u: Expr) -> Expr:
+    """``1 - m\\sin^2 u``."""
+    return Add((Int(1), Neg(product(m, _sin_sq(u)))))
+
+
+def _shifted(e: Expr, k: int) -> Expr:
+    """``e + k`` as a number when ``e`` is one (``n + 1``, ``2``)."""
+    value = rational_value(e)
+    if value is not None:
+        return num(value + k)
+    return Add((e, Int(k) if k > 0 else Neg(Int(-k))))
+
+
+def _ratio(top: tuple[Expr, ...], bottom: Expr) -> Expr:
+    """``\\frac{ab}{c}`` (a number when all are numbers)."""
+    values = [rational_value(t) for t in (*top, bottom)]
+    if all(v is not None for v in values) and values[-1] != 0:
+        result = Fraction(1)
+        for v in values[:-1]:
+            assert v is not None
+            result *= v
+        assert values[-1] is not None
+        return num(result / values[-1])
+    return Frac(product(*top), bottom)
+
+
+def _elliptic_k_derivative(args: tuple[Expr, ...]) -> Expr:
+    """``K'(m) = \\frac{E(m) - (1 - m)K(m)}{2m(1 - m)}``."""
+    (m,) = args
+    one_minus = Add((Int(1), Neg(m)))
+    top = Add((fn("EllipticE", m), Neg(product(one_minus, fn("EllipticK", m)))))
+    return Frac(top, product(Int(2), m, one_minus))
+
+
+def _elliptic_e_derivative(args: tuple[Expr, ...]) -> Expr:
+    """``E'(m) = \\frac{E(m) - K(m)}{2m}``."""
+    (m,) = args
+    return Frac(Add((fn("EllipticE", m), Neg(fn("EllipticK", m)))), product(Int(2), m))
+
+
+def _expint_derivative(args: tuple[Expr, ...]) -> Expr:
+    """``\\frac{d}{dx}E_n(x) = -E_{n-1}(x)``; ``E_0(x) = \\frac{e^{-x}}{x}``."""
+    n, u = args
+    if rational_value(n) == 1:
+        return Neg(Frac(Pow(E, Neg(u)), u))
+    return Neg(Apply("expint", (_shifted(n, -1), u)))
+
+
+@dataclass(frozen=True)
+class Special:
+    """A derivative formula of a special function: by the argument at
+    ``index``, with the conditions it needs (removable singularities of the
+    formula), under the message suffix ``kind``."""
+
+    kind: str
+    index: int
+    formula: Callable[[tuple[Expr, ...]], Expr]
+    conditions: Callable[[tuple[Expr, ...]], tuple[Expr, ...]] = lambda _args: ()
+
+
+SPECIAL_TABLE: dict[tuple[str, int], tuple[Special, ...]] = {
+    ("Gamma", 1): (Special("gamma", 0, lambda a: Mul((fn("Gamma", a[0]), fn("digamma", a[0])))),),
+    ("digamma", 1): (Special("digamma", 0, lambda a: Apply("polygamma", (Int(1), a[0]))),),
+    ("polygamma", 2): (
+        Special("polygamma", 1, lambda a: Apply("polygamma", (_shifted(a[0], 1), a[1]))),
+    ),
+    ("EllipticF", 2): (Special("elliptic_f", 0, lambda a: _one_over(_sqrt(_delta(a[1], a[0])))),),
+    ("EllipticE", 2): (Special("elliptic_e", 0, lambda a: _sqrt(_delta(a[1], a[0]))),),
+    ("EllipticPi", 3): (
+        Special(
+            "elliptic_pi",
+            1,
+            lambda a: _one_over(product(_delta(a[0], a[1]), _sqrt(_delta(a[2], a[1])))),
+        ),
+    ),
+    ("EllipticK", 1): (
+        Special(
+            "elliptic_k",
+            0,
+            _elliptic_k_derivative,
+            lambda a: (Ne(a[0], Int(0)), Ne(a[0], Int(1))),
+        ),
+    ),
+    ("EllipticE", 1): (
+        Special("elliptic_e_complete", 0, _elliptic_e_derivative, lambda a: (Ne(a[0], Int(0)),)),
+    ),
+    ("hyp2f1", 4): (
+        Special(
+            "hyp2f1",
+            3,
+            lambda a: product(
+                _ratio((a[0], a[1]), a[2]),
+                Apply("hyp2f1", (_shifted(a[0], 1), _shifted(a[1], 1), _shifted(a[2], 1), a[3])),
+            ),
+        ),
+    ),
+    ("uppergamma", 2): (
+        Special(
+            "uppergamma",
+            1,
+            lambda a: Neg(Mul((Pow(a[1], _shifted(a[0], -1)), Pow(E, Neg(a[1]))))),
+        ),
+    ),
+    ("expint", 2): (Special("expint", 1, _expint_derivative),),
+}
+"""``\\frac{∂}{∂u}`` of the special functions by one argument ``u``, keyed by
+the function and its number of arguments. ``Π(n|m)`` (complete, third
+kind) has no entry: its derivative by ``m`` is not short."""
+
+
 @dataclass(frozen=True)
 class Outer:
     """``F(u)`` split for differentiation: inner part, ``F'(u)``, the table
@@ -134,6 +255,9 @@ def outer_derivative(e: Expr, x: Sym) -> Outer | None:
     ``\\sqrt[k]{u}``. Even roots are first rewritten as powers by a rule.
     """
     if isinstance(e, Apply) and e.is_known:
+        special = _special_outer(e, x)
+        if special is not None or (e.fn, len(e.args)) in SPECIAL_TABLE:
+            return special
         if e.fn == "log":
             base, u = e.args
             if not base.free_of(x):
@@ -178,12 +302,37 @@ def outer_derivative(e: Expr, x: Sym) -> Outer | None:
     return None
 
 
+def _special_outer(e: Apply, x: Sym) -> Outer | None:
+    """``F(…, u, …)`` for a function of :data:`SPECIAL_TABLE` whose only
+    argument that depends on ``x`` is ``u``, or ``None``."""
+    entries = SPECIAL_TABLE.get((e.fn, len(e.args)), ())
+    moving = [i for i, a in enumerate(e.args) if not a.free_of(x)]
+    if len(moving) != 1:
+        return None
+    for entry in entries:
+        if entry.index == moving[0]:
+            return Outer(
+                e.args[entry.index],
+                entry.formula(e.args),
+                entry.kind,
+                (entry.index,),
+                entry.conditions(e.args),
+            )
+    return None
+
+
+SPECIAL_KINDS: tuple[str, ...] = tuple(
+    dict.fromkeys(entry.kind for entries in SPECIAL_TABLE.values() for entry in entries)
+)
+"""Message suffixes of the special-function entries, each once."""
+
 TABLE_KINDS: tuple[str, ...] = (
     *FUNCTION_TABLE,
     "ln_abs",
     "log",
     "exp_base",
     "odd_root",
+    *SPECIAL_KINDS,
 )
 """Message suffixes of the table rules (``diff-sin``, ``diff-exp-base``, …);
 ``power`` and ``exp`` (``e^x``) have rules of their own."""

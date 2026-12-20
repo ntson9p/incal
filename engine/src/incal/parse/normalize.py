@@ -21,7 +21,12 @@ of everything it replaces (``\\left(`` → ``(`` with the span of
   ``\\mathrm{e}``/``\\mathrm{i}`` → the constants (no assumption needed);
   ``\\operatorname{name}`` → a function token for a known name;
 * function commands (``\\sin``, ``\\log``, …) → function tokens, other
-  spellings (``\\operatorname{arcsinh}``) → the IR name (``arsinh``).
+  spellings (``\\operatorname{arcsinh}``) → the IR name (``arsinh``);
+  ``\\operatorname{F}``, ``\\operatorname{E}``, ``\\operatorname{K}`` and
+  ``\\Pi`` → the elliptic integrals;
+* ``{}_2F_1`` (also ``{}_{2}F_{1}``) → one function token for Gauss's
+  hypergeometric function, and ``E`` before ``_`` → the exponential
+  integral ``E_n`` (its subscript is the order).
 """
 
 from __future__ import annotations
@@ -56,7 +61,52 @@ def normalize(tokens: Sequence[Token]) -> list[Token]:
             out[before] = replace(out[before], space=True)
             space = False
     out.append(tokens[i])
+    return _special_names(out)
+
+
+def _special_names(tokens: list[Token]) -> list[Token]:
+    """``{}_2F_1`` → the function token ``hyp2f1``; ``E`` before ``_`` → the
+    function token ``expint`` (``E_n(x)``)."""
+    out: list[Token] = []
+    i = 0
+    while i < len(tokens):
+        t = tokens[i]
+        end = _hypergeometric_end(tokens, i)
+        if end is not None:
+            out.append(Token(Kind.FN, "hyp2f1", t.start, tokens[end - 1].end, t.space))
+            i = end
+            continue
+        if t.kind is Kind.LETTER and t.text == "E" and tokens[i + 1].is_char("_"):
+            out.append(Token(Kind.FN, "expint", t.start, t.end, t.space))
+        else:
+            out.append(t)
+        i += 1
     return out
+
+
+def _hypergeometric_end(tokens: list[Token], i: int) -> int | None:
+    """The index after ``{}_2F_1`` / ``{}_{2}F_{1}`` starting at ``i``, or None."""
+    if not (tokens[i].is_char("{") and tokens[i + 1].is_char("}")):
+        return None
+    j = i + 2
+    for digit in ("2", "1"):
+        if not tokens[j].is_char("_"):
+            return None
+        j += 1
+        braced = tokens[j].is_char("{")
+        j += braced
+        if not (tokens[j].kind is Kind.NUM and tokens[j].text == digit):
+            return None
+        j += 1
+        if braced:
+            if not tokens[j].is_char("}"):
+                return None
+            j += 1
+        if digit == "2":
+            if not (tokens[j].kind is Kind.LETTER and tokens[j].text == "F"):
+                return None
+            j += 1
+    return j
 
 
 def _is_prime(tokens: Sequence[Token], i: int) -> bool:
@@ -203,6 +253,8 @@ def _name_token(cmd: Token, name: str, end: int) -> Token:
         return Token(Kind.CMD, "exponentialE", cmd.start, end)
     if name == "i":
         return Token(Kind.CMD, "imaginaryI", cmd.start, end)
+    if cmd.text == "operatorname" and name in vocab.OPERATOR_LETTERS:
+        return Token(Kind.FN, vocab.OPERATOR_LETTERS[name], cmd.start, end)
     if len(name) == 1:
         return Token(Kind.LETTER, name, cmd.start, end)
     if name in vocab.FUNCTIONS:

@@ -323,9 +323,22 @@ wrapping can never be read as an answer.
 | erf, erfc, erfi | `erf`, `erfc`, — | `erf`, `erfc`, `erfi` | `erf`, printed `1 − erf`, `erfi` |
 | Γ, Fresnel S/C | `Gamma`, — | `gamma`, `fresnel_s/c` | `Gamma`, `fresnelS/C` |
 | Li₂(z), Liₛ(z) | — | `li[2](z)`, `li[s](z)` | `dilog(1 − z)`, `polylog(s, z)` |
+| F(φ\|m), E(φ\|m), Π(n; φ\|m) (parameter m = k²) | — | `elliptic_f(φ, m)`, `elliptic_e(φ, m)`, `elliptic_pi(n, φ, m)` | the sine of the amplitude: `ellipticF(z, m) = F(arcsin z\|m)`, `ellipticE(z, m)`, `ellipticPi(z, n, m)`; printed only for φ = arcsin z |
+| K(m), E(m), Π(n\|m) | — | `elliptic_kc(m)`, `elliptic_ec(m)`, printed `elliptic_pi(n, %pi/2, m)` | `ellipticK(m)`, `ellipticE(m)`, printed `ellipticPi(1, n, m)` |
+| ₂F₁(a, b; c; z) | — (`hypergeom` is not evaluated) | `hypergeometric([a, b], [c], z)` | `hypergeometricF([a, b], [c], z)` |
+| Γ(a, x) (upper), γ(a, x) | `Gamma(a, x)`, `ugamma(a, x)`; `igamma(a, x)` = Γ(a) − Γ(a, x) | `gamma_incomplete(a, x)`, `gamma_incomplete_lower/_regularized/_generalized` | `Gamma(a, x)` |
+| Eₙ(x) | — | `expintegral_e(n, x)`, `expintegral_e1(x)` | — |
+| ψ(x), ψ⁽ⁿ⁾(x) | `Psi(x)`, `Psi(x, n)` (order last) | `psi[0](x)`, `psi[n](x)` | `digamma(x)`, `polygamma(n, x)` |
 | ±∞ (whole answer) | `+infinity`, `-infinity` | `inf`, `minf` | `plusInfinity()`, `minusInfinity()` |
 | unevaluated | `integrate(…)`, `undef` | `'integrate(…)` (noun), `und`, `ind` | `integral(…)`, `"failed"` |
-| no IR form yet | `euler_gamma`, `when`/`piecewise`, `Heaviside`, `rootof`, `LambertW`, `Psi`, `Zeta` | `%gamma`, `%catalan`, `gamma_incomplete`, `psi[n]`, `n!`, `rootsof`, `lambert_w` | `rootOf`, `rootSum`, `float`, `polygamma`, Bessel and elliptic functions |
+| no IR form yet | `euler_gamma`, `when`/`piecewise`, `Heaviside`, `rootof`, `LambertW`, `Zeta` | `%gamma`, `%catalan`, `n!`, `rootsof`, `lambert_w`, other `hypergeometric` | `rootOf`, `rootSum`, `float`, Bessel and Weierstrass functions, other `hypergeometricF` |
+
+The special-function conventions were measured against mpmath with the
+engines' own float values, and `test_engines_live` pins them. FriCAS's
+floats are wrong for `ellipticE` with m > 1 and for `ellipticPi` with
+m < 0; only its symbolic answers are used. Mathematica's (Rubi's) names
+read the same way (`incal.bench.mathematica`); `AppellF1` has no IR form,
+because mpmath takes seconds per value.
 
 Pitfalls handled: Giac's `[exact, numeric]` pair ("returning both": its
 exact value failed its own check) is an error, not an answer; Maxima's
