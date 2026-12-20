@@ -16,7 +16,20 @@ import pytest
 from incal import oracle
 from incal.core.steps import VStatus
 from incal.ir.build import INF, E, sym
-from incal.ir.nodes import Add, Const, ConstKind, Domain, Expr, Frac, Int, Integral, Mul, Neg, Pow
+from incal.ir.nodes import (
+    Add,
+    Const,
+    ConstKind,
+    Domain,
+    Expr,
+    Frac,
+    Int,
+    Integral,
+    Mul,
+    Ne,
+    Neg,
+    Pow,
+)
 from incal.oracle.engine import Candidate, NoAnswer, Task
 from incal.oracle.engines import FricasEngine, GiacEngine, MaximaEngine, Portfolio, SympyEngine
 from incal.oracle.engines.base import ProcessEngine
@@ -229,6 +242,30 @@ def test_maxima_questions_and_principal_values(maxima: ProcessEngine) -> None:
     assert isinstance(out, NoAnswer) and out.reason == "divergent"
     out = maxima.solve(indefinite(r"\frac{1}{x}"), SECONDS)
     assert isinstance(out, Candidate) and out.answer == p(r"\ln|x|")  # logabs: true
+
+
+def test_maxima_answers_by_cases_verify_under_their_conditions(maxima: ProcessEngine) -> None:
+    # "Is a*b positive or negative?": one case per reply, each with its condition
+    task = indefinite(r"\frac{1}{a+bx^2}")
+    out = maxima.solve(task, SECONDS)
+    assert isinstance(out, Candidate) and len(out.cases) == 2
+    for case in out.cases:
+        assert [type(c).__name__ for c in case.conditions] in (["Gt"], ["Lt"])
+        v = antiderivative(task.expr, case.answer, x, None, case.conditions)
+        assert v.status in OK, (case, v)
+    # "Is k equal to -1?": no
+    k = sym("k")
+    out = maxima.solve(Task("integral.indefinite", Pow(x, k), x), SECONDS)
+    assert isinstance(out, Candidate) and out.conditions == (Ne(k, Neg(Int(1))),)
+    assert antiderivative(Pow(x, k), out.answer, x).status in OK
+    # the portfolio keeps the case for positive parameters
+    pf = Portfolio([MaximaEngine()], seconds=SECONDS)
+    try:
+        r = pf.run(task, complete=True)
+    finally:
+        pf.close()
+    assert r.chosen is not None and r.chosen.engine == "maxima"
+    assert [str(type(c).__name__) for c in r.chosen.conditions] == ["Gt"]
 
 
 @pytest.mark.parametrize(

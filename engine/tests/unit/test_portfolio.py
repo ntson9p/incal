@@ -11,6 +11,8 @@ ones deliberate perturbations. The portfolio's verdicts are what is tested.
 
 from __future__ import annotations
 
+from fractions import Fraction
+
 import pytest
 
 from incal.core.steps import VStatus
@@ -24,7 +26,9 @@ from incal.ir.nodes import (
     Frac,
     Gt,
     Int,
+    Lt,
     Mul,
+    Ne,
     Neg,
     Rat,
     Root,
@@ -40,9 +44,12 @@ from incal.oracle.engines.checks import (
     nonintegrable_singularity,
     parameter_conditions,
 )
+from incal.oracle.engines.maxima import DIALECT as MAXIMA_DIALECT
 from incal.oracle.engines.portfolio import Portfolio, PortfolioResult, leaf_count
 from incal.oracle.engines.sympy_engine import SympyEngine
+from incal.oracle.engines.syntax import Reader
 from incal.parse import parse_latex
+from incal.verify import conditions_hold
 
 x = sym("x")
 NEG_INF = Const(ConstKind.NEG_INF)
@@ -185,6 +192,76 @@ def test_cases_on_the_parameters() -> None:
     wrong = Fixed("fricas", p("2" + LOG_CASE), alternatives=(Case(p("2" + ATAN_CASE)),))
     r = run(indefinite(r"\frac{1}{a+bx^2}"), wrong)
     assert r.chosen is None and "none of the 2 cases verifies" in r.rejected[0].reason
+
+
+# Maxima 5.46 on ∫dx/(a + b x²) (a = incalr0, b = incalr1, x = incalr2), told
+# that a b is positive, then that it is negative
+MAXIMA_POSITIVE = "atan((incalr1*incalr2)/sqrt(incalr0*incalr1))/sqrt(incalr0*incalr1)"
+MAXIMA_NEGATIVE = (
+    "log(abs(2*incalr1*incalr2-2*sqrt(-incalr0*incalr1))"
+    "/abs(2*incalr1*incalr2+2*sqrt(-incalr0*incalr1)))/(2*sqrt(-incalr0*incalr1))"
+)
+
+
+def maxima(text: str, *symbols: str) -> Expr:
+    """Maxima output read by the adapter's own reader (``incalr0`` is the
+    first of ``symbols``, and so on)."""
+    names = {f"incalr{k}": sym(s) for k, s in enumerate(symbols)}
+    return Reader(MAXIMA_DIALECT, names).read(text)
+
+
+def test_cases_are_verified_under_the_conditions_they_were_given() -> None:
+    task = indefinite(r"\frac{1}{a+bx^2}")
+    positive = maxima(MAXIMA_POSITIVE, "a", "b", "x")
+    negative = maxima(MAXIMA_NEGATIVE, "a", "b", "x")
+    above, below = gt("ab"), Lt(p("ab"), Int(0))
+    # one case per sign of ab; the one for positive parameters wins, in either order
+    for first, second in (
+        ((positive, above), (negative, below)),
+        ((negative, below), (positive, above)),
+    ):
+        other = Case(second[0], (second[1],))
+        engine = Fixed("maxima", first[0], conditions=(first[1],), alternatives=(other,))
+        r = run(task, engine)
+        assert r.chosen is not None and r.chosen.answer == positive
+        assert r.chosen.conditions == (above,)  # given, and derived from √(ab): said once
+        assert "where a*b > 0" in r.chosen.verification.method
+    # the other case alone holds where it was given, and is shown with it
+    r = run(task, Fixed("maxima", negative, conditions=(below,)))
+    assert r.chosen is not None and r.chosen.conditions == (below,)
+    assert ("not for positive parameters", pf.PENALTY_UNUSUAL_CASE) in r.chosen.penalties
+    # told the wrong sign, a right formula is not verified: the engine's
+    # conditions always count
+    r = run(task, Fixed("maxima", positive, conditions=(below,)))
+    assert r.chosen is None and names(r.rejected) == ["maxima"]
+    # the same answer with and without conditions is verified for each
+    r = run(task, Fixed("giac", positive), Fixed("maxima", positive, conditions=(below,)))
+    assert names(r.verified) == ["giac"] and names(r.rejected) == ["maxima"]
+
+
+def test_conditions_that_no_point_satisfies_verify_nothing() -> None:
+    a = p("a")
+    never = (Gt(a, Int(0)), Lt(a, Int(0)))
+    r = run(indefinite("a"), Fixed("maxima", p("ax"), conditions=never))
+    assert r.chosen is None and "valid sample points" in r.rejected[0].reason
+
+
+def test_unequal_conditions() -> None:
+    n = sym("n")
+    task = Task("integral.indefinite", p("x^n"), x)
+    answer = maxima("incalr1^(incalr0+1)/(incalr0+1)", "n", "x")  # Maxima 5.46, told n ≠ -1
+    unequal = Ne(n, Neg(Int(1)))
+    r = run(task, Fixed("maxima", answer, conditions=(unequal,)))
+    assert r.chosen is not None and r.chosen.conditions == (unequal,)
+    assert "where n != -1" in r.chosen.verification.method
+    assert r.chosen.penalties == (("conditions on the parameters", pf.PENALTY_CONDITION),)
+    assert conditions_hold((unequal,), {n: Fraction(2)})
+    assert not conditions_hold((unequal,), {n: Fraction(-1)})
+    b = sym("b")
+    ratio = Ne(Frac(n, b), Neg(Int(1)))
+    assert conditions_hold((ratio, gt("b")), {n: Fraction(1), b: Fraction(2)})
+    assert not conditions_hold((ratio,), {n: Fraction(1), b: Fraction(0)})  # undefined
+    assert not conditions_hold((ratio, gt("b")), {n: Fraction(-2), b: Fraction(2)})
 
 
 def test_identical_answers_are_verified_once() -> None:

@@ -10,6 +10,11 @@ checked by value, the reference is mpmath (an independent numeric oracle).
 
 from __future__ import annotations
 
+import re
+import time
+from collections.abc import Callable
+from typing import cast
+
 import mpmath
 import pytest
 
@@ -24,8 +29,11 @@ from incal.ir.nodes import (
     Domain,
     Expr,
     Frac,
+    Gt,
     Int,
+    Lt,
     Mul,
+    Ne,
     Neg,
     Pow,
     Rat,
@@ -45,7 +53,14 @@ from incal.oracle.engines.base import (
     engine_names,
     task_symbols,
 )
-from incal.oracle.engines.process import CHUNK, Markers, payload, tagged
+from incal.oracle.engines.process import (
+    CHUNK,
+    EngineProcess,
+    Markers,
+    ProcessTimeoutError,
+    payload,
+    tagged,
+)
 from incal.oracle.engines.syntax import (
     MAX_DEPTH,
     MAX_TEXT,
@@ -64,6 +79,7 @@ from incal.oracle.engines.syntax import (
     tokenize,
 )
 from incal.parse import parse_latex
+from incal.present.text import to_text
 from incal.verify.evaluate import mp_value
 
 x = sym("x")
@@ -654,6 +670,221 @@ def test_maxima_recorded_transcripts() -> None:
     assert out.answer == Frac(Mul((Int(3), Pow(Root(x, Int(3)), Int(4)))), Int(4))
     out = interpret(m, indefinite("x"), " \n")
     assert out.answer is None and out.reason == "error"
+
+
+# -- Maxima's questions --------------------------------------------------------------------------
+def maxima_question(key: str) -> str:
+    """A run of integrate that stopped at a question (Maxima 5.46)."""
+    return "\n".join(
+        [
+            " ",
+            "incal: Maxima asks a question",
+            N.line("qlen", str(len(key))) + " ",
+            *(N.line(f"q{k}", key[k : k + CHUNK]) + " " for k in range(0, len(key), CHUNK)),
+            N.line("elen", "33") + " ",
+            N.line("e0", '["incal: Maxima asks a question"]') + " ",
+            "",
+        ]
+    )
+
+
+class Recorded:
+    """Stands in for a Maxima process: the transcript of each run, by the
+    replies the run gives (``("pos", "neg")``); a run it has no transcript
+    for times out."""
+
+    def __init__(self, runs: dict[tuple[str, ...], str]) -> None:
+        self.runs = runs
+        self.scripts: list[str] = []
+
+    def run(
+        self, script: Callable[[Markers], str], deadline: float, cancel: object = None
+    ) -> tuple[Markers, str]:
+        text = script(N)
+        self.scripts.append(text)
+        line = next(s for s in text.splitlines() if s.startswith("incalanswers:"))
+        replies = tuple(re.findall(r",'(\w+)\]", line))
+        if replies not in self.runs:
+            raise ProcessTimeoutError("no answer before the deadline")
+        return N, self.runs[replies]
+
+
+def search(task: Task, runs: dict[tuple[str, ...], str]) -> tuple[Outcome, Recorded]:
+    return exchange(task, Recorded(runs))
+
+
+def exchange[R: Recorded](task: Task, proc: R) -> tuple[Outcome, R]:
+    engine, names = MaximaEngine(), engine_names(task)
+    script = engine.request(task, names)
+    deadline = time.monotonic() + 60
+    fake = cast("EngineProcess", proc)
+    return engine.exchange(task, names, script, fake, deadline=deadline, cancel=None), proc
+
+
+# Maxima 5.46 on ∫dx/(a + b x²) (a = incalr0, b = incalr1, x = incalr2)
+AB = '["Is ",incalr0*incalr1," positive or negative?"]'
+AB_POSITIVE = "atan((incalr1*incalr2)/sqrt(incalr0*incalr1))/sqrt(incalr0*incalr1)"
+AB_NEGATIVE = (
+    "log(abs(2*incalr1*incalr2-2*sqrt(-incalr0*incalr1))"
+    "/abs(2*incalr1*incalr2+2*sqrt(-incalr0*incalr1)))/(2*sqrt(-incalr0*incalr1))"
+)
+
+
+def test_maxima_questions_are_answered_case_by_case() -> None:
+    task = indefinite(r"\frac{1}{a+bx^2}")
+    ab = Mul((sym("a"), sym("b")))
+    runs = {
+        (): maxima_question(AB),
+        ("pos",): maxima_transcript("a", AB_POSITIVE),
+        ("neg",): maxima_transcript("a", AB_NEGATIVE),
+    }
+    out, proc = search(task, runs)
+    r = reader(maxima_mod, {"incalr0": sym("a"), "incalr1": sym("b"), "incalr2": x})
+    assert out.answer == r.read(AB_POSITIVE) and out.conditions == (Gt(ab, Int(0)),)
+    assert out.alternatives == (Case(r.read(AB_NEGATIVE), (Lt(ab, Int(0)),)),)
+    assert out.recycle  # Maxima's facts may have leaked
+    assert out.raw.startswith("Is a*b positive or negative? positive: atan(")
+    # the reply is sent back with Maxima's own text of the question
+    assert len(proc.scripts) == 3
+    sent = '["[\\"Is \\",incalr0*incalr1,\\" positive or negative?\\"]",\'pos]'
+    assert f"incalanswers:[{sent}]$" in proc.scripts[1]
+
+
+# Maxima 5.46 on ∫dx/√(a − b x²): a question about b, then one about a
+A = '["Is ",incalr0," positive or negative?"]'
+B = '["Is ",incalr1," positive or negative?"]'
+
+
+def test_nested_questions_give_one_case_per_reply() -> None:
+    task = indefinite(r"\frac{1}{\sqrt{a-bx^2}}")
+    runs = {
+        (): maxima_question(B),
+        ("pos",): maxima_question(A),
+        ("pos", "pos"): maxima_transcript(
+            "a", "asin((sqrt(incalr1)*incalr2)/sqrt(incalr0))/sqrt(incalr1)"
+        ),
+        ("pos", "neg"): maxima_transcript(
+            "a", "-(%i*asinh((sqrt(incalr1)*incalr2)/sqrt(-incalr0)))/sqrt(incalr1)"
+        ),
+        ("neg",): maxima_question(A),
+        ("neg", "pos"): maxima_transcript(
+            "a", "-asinh((incalr1*incalr2)/(sqrt(incalr0)*sqrt(-incalr1)))/sqrt(-incalr1)"
+        ),
+        ("neg", "neg"): maxima_transcript(
+            "a",
+            "log(2*sqrt(-incalr1)*sqrt(incalr0-incalr1*incalr2^2)-2*incalr1*incalr2)/sqrt(-incalr1)",
+        ),
+    }
+    out, proc = search(task, runs)
+    a_, b_ = sym("a"), sym("b")
+    signs = [
+        [(type(c).__name__, c.lhs) for c in case.conditions]
+        for case in (Case(out.answer or x, out.conditions), *out.alternatives)
+    ]
+    assert signs == [
+        [("Gt", b_), ("Gt", a_)],
+        [("Gt", b_), ("Lt", a_)],
+        [("Lt", b_), ("Gt", a_)],
+        [("Lt", b_), ("Lt", a_)],
+    ]
+    assert len(proc.scripts) == 7 == maxima_mod.MAX_CASES + 3
+
+
+def test_maxima_equal_to_questions_get_no() -> None:
+    task = Task("integral.indefinite", Pow(x, sym("n")), x)  # n = incalr0, x = incalr1
+    runs = {
+        (): maxima_question('["Is ",incalr0," equal to ",-1,"?"]'),
+        ("no",): maxima_transcript("a", "incalr1^(incalr0+1)/(incalr0+1)"),
+    }
+    out, _ = search(task, runs)
+    assert out.answer is not None and out.conditions == (Ne(sym("n"), Neg(Int(1))),)
+
+
+def test_search_bounds_and_dead_ends() -> None:
+    task = indefinite(r"\frac{1}{a+bx^2}")
+    # a case is kept when a later run times out (the process is then gone)
+    runs = {(): maxima_question(AB), ("pos",): maxima_transcript("a", AB_POSITIVE)}
+    out, proc = search(task, runs)
+    assert out.answer is not None and out.alternatives == () and len(proc.scripts) == 3
+    # a timeout before any case is a timeout
+    with pytest.raises(ProcessTimeoutError):
+        search(task, {(): maxima_question(AB)})
+    # a reply that leads to no answer: the first dead end, with the replies
+    # given (Maxima 5.46 on ∫√(a + a csc x) dx, a = incalr0, x = incalr1)
+    noun = maxima_transcript("a", "'integrate(sqrt(incalr0*csc(incalr1)+incalr0),incalr1)")
+    runs = {(): maxima_question('["Is ",incalr0," zero or nonzero?"]'), ("nonzero",): noun}
+    out, _ = search(indefinite(r"\sqrt{a+a\csc x}"), runs)
+    assert out.answer is None and out.reason == "unevaluated" and out.recycle
+    assert out.detail.endswith("(after: Is a zero or nonzero? nonzero)")
+    # a question incal does not answer ends the search (Maxima's askinteger)
+    even = '["Is ",incalr0," an ",even," ",number,"?"]'
+    out, proc = search(task, {(): maxima_question(even)})
+    assert out.answer is None and out.reason == "unsupported" and len(proc.scripts) == 1
+    assert out.detail == f"maxima asks for a property of a parameter: {even}"
+
+    # questions without end: at most MAX_QUESTIONS nested, MAX_ROUNDS runs
+    class Endless(Recorded):
+        def run(
+            self, script: Callable[[Markers], str], deadline: float, cancel: object = None
+        ) -> tuple[Markers, str]:
+            depth = len(re.findall(r",'(\w+)\]", script(N)))
+            self.scripts.append("")
+            return N, maxima_question(f'["Is ",incalr0+{depth}," zero or nonzero?"]')
+
+    out, endless = exchange(task, Endless({}))
+    assert out.answer is None and out.reason == "unsupported"
+    assert len(endless.scripts) == maxima_mod.MAX_QUESTIONS + 1 <= maxima_mod.MAX_ROUNDS
+    # definite integrals are not searched
+    out, proc = search(definite(r"\frac{1}{a+bx^2}", "0", "1"), {(): maxima_question(AB)})
+    assert out.answer is None and len(proc.scripts) == 1
+    assert out.detail == "maxima asks for a property of a parameter: Is a*b positive or negative?"
+
+
+@pytest.mark.parametrize(
+    ("key", "text", "replies"),
+    [
+        (AB, "Is a*b positive or negative?", ["pos a*b > 0", "neg a*b < 0"]),
+        (
+            '["Is ",4*incalr0*incalr2-incalr1^2," positive, negative or zero?"]',
+            "Is 4*a*x - b^2 positive, negative or zero?",
+            [],  # x is the variable here
+        ),
+        ('["Is ",incalr0," zero or nonzero?"]', "Is a zero or nonzero?", ["nonzero a != 0"]),
+        (
+            '["Is ",4*incalr1^2+4*incalr0^2," positive or zero?"]',
+            "Is 4*b^2 + 4*a^2 positive or zero?",
+            ["pos 4*b^2 + 4*a^2 > 0"],
+        ),
+        ('["Is ",incalr1," negative or zero?"]', "Is b negative or zero?", ["neg b < 0"]),
+        (
+            '["Is ",incalr1/incalr0," equal to ",-1,"?"]',
+            "Is b/a equal to -1?",
+            ["no b/a != -1"],
+        ),
+        ('["Is ",incalr0," an ",integer,"?"]', "Is a an integer?", ["no -"]),
+        ('["Is ",incalr0," an ",even," ",number,"?"]', None, []),
+        ('["Is ",foo(incalr0)," positive or negative?"]', None, []),
+        ('["Is ",2," positive or negative?"]', "Is 2 positive or negative?", []),
+        ('"Answer 1, 2, 3 or 4 : "', None, []),
+        ('["Is ",incalr0', None, []),
+    ],
+)
+def test_maxima_questions_are_read(key: str, text: str | None, replies: list[str]) -> None:
+    r = reader(maxima_mod, {"incalr0": sym("a"), "incalr1": sym("b"), "incalr2": x})
+    q = maxima_mod.read_question(key, r, x)
+    assert q.key == key and q.text == (text or key)
+    found = [f"{r.word} {'-' if r.condition is None else to_text(r.condition)}" for r in q.replies]
+    assert found == replies
+
+
+def test_path_conditions_say_each_thing_once() -> None:
+    r = reader(maxima_mod, {"incalr0": sym("a"), "incalr1": sym("b"), "incalr2": x})
+    zero = maxima_mod.read_question('["Is ",incalr0," zero or nonzero?"]', r, x)
+    sign = maxima_mod.read_question(A, r, x)
+    other = maxima_mod.read_question('["Is ",incalr1," zero or nonzero?"]', r, x)
+    path = ((zero, zero.replies[0]), (sign, sign.replies[1]), (other, other.replies[0]))
+    texts = [to_text(c) for c in maxima_mod.path_conditions((*path, path[1]))]
+    assert texts == ["a < 0", "b != 0"]  # a != 0 says less than a < 0
 
 
 def fricas_transcript(name: str, text: str, before: str = "") -> str:
