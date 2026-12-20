@@ -61,3 +61,51 @@ Options considered:
   document, so the restriction is never silent.
 - The native rules still have no case analysis on parameter signs
   (docs/06 §2); this ADR covers oracle answers only.
+
+### Addendum (2026-12-20): Maxima's questions, answered case by case
+- Maxima asks when `integrate` needs a fact about a parameter ("Is a*b
+  positive or negative?", "Is k zero or nonzero?", "Is m equal to -1?").
+  This used to end in "unsupported" (197 of the 1,200 sample problems).
+  The adapter now answers: its `retrieve` looks the question up in a table
+  of replies, and an unanswered question ends the run with the question
+  emitted. The adapter then runs `integrate` again for each reply, depth
+  first, positive before negative. Each answer becomes a **case** whose
+  conditions are the replies on its path: `u > 0`, `u < 0`, `u ≠ 0`, or
+  `u ≠ v` for "equal to". "Zero" and "equal" are never chosen, since they
+  hold only on a set of measure zero; "not an integer" is chosen, with no
+  condition, for the same reason. A question of any other kind, or one
+  about the variable, ends the search. The question text is engine
+  output: it is used as the lookup key and read with incal's own Maxima
+  reader, never evaluated.
+- Bounds:
+  - 16 runs, 4 cases and 8 nested questions, all within the engine's
+    deadline;
+  - a run that times out ends the search with the cases found so far;
+  - the process is recycled after any question.
+
+  Definite integrals are not searched: their check has no per-case
+  conditions.
+- The contract carries the given conditions: `Case(answer, conditions)`,
+  with `Candidate.conditions` for the answer and `Candidate.alternatives`
+  for the other cases. FriCAS's case lists are cases with no conditions.
+  - The portfolio verifies each case under its given conditions, then
+    under those plus the derived ones of the Decision (after the `ln|u|`
+    repair).
+  - Inequalities restrict the sample points, so a case whose conditions
+    no point satisfies verifies nothing. `u ≠ v` does not restrict the
+    points (it fails on a set of measure zero), but it does count in
+    ranking.
+  - Ranking is unchanged: `PENALTY_CONDITION` for each condition, given
+    or derived, and `PENALTY_UNUSUAL_CASE` when the conditions fail with
+    every parameter positive.
+- Measured on the 197 rows (8 s per engine, complete mode):
+  - Maxima verifies 128, up from 0.
+  - 17 of the 61 problems with no verified answer now have one (11 grade
+    A, 6 B).
+  - No row is worse in any column.
+  - The portfolio now chooses Maxima's shorter conditional answer on 48
+    rows where it chose FriCAS or Giac.
+- Of the 20 rows where Maxima's answer is rejected, 8 verify when the run
+  uses `logabs: false`: `logabs: true` turns `i·ln((A − iB)/(A + iB))`
+  into a real but wrong `i·ln|…|`. This is a follow-up, not part of this
+  change.

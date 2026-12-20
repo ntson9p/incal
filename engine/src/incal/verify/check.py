@@ -90,6 +90,7 @@ from incal.ir.nodes import (
     Limit,
     Lt,
     Mul,
+    Ne,
     Neg,
     Pow,
     Rat,
@@ -933,9 +934,26 @@ def _relevant(conditions: tuple[Expr, ...], syms: tuple[Sym, ...]) -> tuple[Expr
 
 
 def conditions_hold(conditions: tuple[Expr, ...], point: Mapping[Sym, Fraction]) -> bool:
-    """True if every inequality among ``conditions`` holds strictly at the
-    exact ``point`` (a condition that cannot be evaluated there fails)."""
-    return _admissible(tuple(conditions), dict(point))
+    """True if every condition holds at the exact ``point``: inequalities
+    strictly, ``u ≠ v`` where both sides are real and differ (a condition
+    that cannot be evaluated there fails)."""
+    env = dict(point)
+    unequal = [c for c in conditions if isinstance(c, Ne)]
+    others = tuple(c for c in conditions if not isinstance(c, Ne))
+    return _admissible(others, env) and all(_differ(c, env) for c in unequal)
+
+
+def _differ(c: Ne, env_q: dict[Sym, Fraction]) -> bool:
+    """``c.lhs ≠ c.rhs`` at the exact point (exactly for rational values)."""
+    lq, rq = exact_value(c.lhs, env_q), exact_value(c.rhs, env_q)
+    if lq is not None and rq is not None:
+        return lq != rq
+    with mpmath.workdps(30):
+        env = {s: mpmath.mpf(v.numerator) / v.denominator for s, v in env_q.items()}
+        lhs, rhs = mp_value(c.lhs, env), mp_value(c.rhs, env)
+        if lhs is None or rhs is None or not _is_real(lhs) or not _is_real(rhs):
+            return False
+        return bool(mpmath.re(lhs) != mpmath.re(rhs))
 
 
 def _admissible(conditions: tuple[Expr, ...], env_q: dict[Sym, Fraction]) -> bool:

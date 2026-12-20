@@ -5,16 +5,51 @@ linear input syntax, read by our grammar (:mod:`.syntax`). It is emitted in
 tagged chunks by a helper defined at start-up (``incalemit``); Maxima's
 ``\\``-newline continuation can therefore never split an answer.
 
-**Questions.** Maxima asks the user ("Is a positive, negative or zero?")
-and would read the next request as the answer. At start-up the Lisp
-function ``retrieve`` that asks is replaced by one that signals a Maxima
-error, so a question becomes ``NoAnswer("unsupported")``. Every request
-runs under ``errcatch``; the error message is emitted too.
+**Questions, answered case by case** (ADR-0015). Maxima asks the user
+("Is a*b positive or negative?", "Is n equal to -1?") and would read the
+next request as the reply. At start-up the Lisp function ``retrieve`` that
+asks is replaced: it looks the question up in a table of replies
+(``incalanswers``, keyed by Maxima's own text of the question, printed
+with ``stringdisp: true``), and a question it has no reply for is stored
+(``incalq``, emitted as the ``q`` payload) and becomes a Maxima error.
+Replies go through Maxima's own bookkeeping (``asksign`` records them as
+facts for the rest of that ``integrate``).
+
+For an indefinite integral the adapter then searches the replies depth
+first, one run of ``integrate`` per node, each run giving the replies on
+its path (:class:`_Search`). The question text is read by our grammar
+(:func:`read_question`), never evaluated, and each reply carries an IR
+condition:
+
+* "Is u positive, negative or zero?", "… positive or negative?":
+  ``positive`` (``u > 0``), then ``negative`` (``u < 0``); "… positive or
+  zero?" and "… negative or zero?" only the sign; "… zero or nonzero?"
+  ``nonzero`` (``u ≠ 0``). "Zero" holds on a set of measure zero and is
+  never chosen;
+* "Is u equal to v?": ``no`` (``u ≠ v``);
+* "Is n an integer?": ``no``, without a condition: like "zero", the
+  integers are a set of measure zero (the verifier's sample points are
+  mostly not integers, so an answer is not checked there reliably);
+* anything else ("Is n an even number?"), a question about the variable
+  of integration or about no parameter: no reply, the search ends there.
+
+Every answer found is a :class:`~incal.oracle.engine.Case` with the
+conditions of its path (``u ≠ 0`` is left out where ``u > 0`` or ``u < 0``
+says more); the first is the candidate, the others its alternatives. The
+portfolio verifies each case only where its conditions hold. Bounds:
+:data:`MAX_ROUNDS` runs (16), :data:`MAX_CASES` answers (4),
+:data:`MAX_QUESTIONS` nested questions (8), all within the request's
+deadline (a run that times out ends the search with the cases found so
+far); a reply Maxima does not accept (it asks again) stops the run after
+100 replies. Definite integrals are not searched: a question there is
+``NoAnswer("unsupported")`` with the question in its detail. Every
+request runs under ``errcatch``; the error message is emitted too.
 
 **Assumptions.** The problem's symbols are declared ``real``; positive
-ones ``assume(… > 0)``, integer ones ``integer``. Each request starts with
-``forget(facts())``, and the process is recycled after any error (facts
-that ``integrate`` makes internally can leak when it fails).
+ones ``assume(… > 0)``, integer ones ``integer``. Each run starts with
+``forget(facts())``, and the process is recycled after any error or
+question (facts that ``integrate`` makes internally can leak when it
+fails, and a reply "not an integer" is a global declaration).
 
 **Normalization table** (:data:`DIALECT`): ``%pi``, ``%e``, ``%i``,
 ``%phi``; ``log`` is the natural log; ``a^(p/q)`` with odd ``q`` is the
@@ -42,22 +77,51 @@ certify it and the singularity scan bars it from agreement
 
 from __future__ import annotations
 
+import threading
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass, replace
 
 from incal.ir.build import PI, E, I
-from incal.ir.nodes import Add, Apply, Const, ConstKind, Domain, Expr, Frac, Int, Root, Sym
-from incal.oracle.engine import Task
+from incal.ir.nodes import (
+    Add,
+    Apply,
+    Const,
+    ConstKind,
+    Domain,
+    Expr,
+    Frac,
+    Gt,
+    Int,
+    Lt,
+    Ne,
+    Root,
+    Sym,
+)
+from incal.ir.normal import canonical_key
+from incal.oracle.engine import Case, Task
 from incal.oracle.engines.base import Outcome, Printer, PrintError, ProcessEngine
-from incal.oracle.engines.process import CHUNK, Markers, payload, tagged
+from incal.oracle.engines.process import (
+    CHUNK,
+    EngineProcess,
+    Markers,
+    ProcessError,
+    payload,
+    tagged,
+)
 from incal.oracle.engines.syntax import (
     COMMON_CALLS,
     Dialect,
+    ListNode,
+    Name,
     Node,
     Reader,
     ReadError,
+    Str,
+    parse,
     sign_handler,
     unary,
 )
+from incal.present.text import to_text
 
 
 class MaximaPrinter(Printer):
@@ -175,11 +239,169 @@ DIALECT = Dialect(
 )
 
 _QUESTION = "incal: Maxima asks a question"
+_NOT_ACCEPTED = "incal: Maxima did not accept an answer"
+
+MAX_ROUNDS = 16
+"""Runs of ``integrate`` for one problem, the first included: each answers
+the questions asked so far and may ask one more."""
+MAX_CASES = 4
+"""Answers collected for one problem (one per case on the parameters)."""
+MAX_QUESTIONS = 8
+"""Nested questions answered on the way to one case."""
+_MAX_REPLIES = 100
+"""Replies given in one run of ``integrate``; more means that Maxima asks
+the same question again and again (it did not accept the reply)."""
+
+_RETRIEVE = (
+    # Maxima's own RETRIEVE reads the user's reply. This one looks the
+    # question up in $INCALANSWERS (pairs [text, reply], the text printed
+    # with stringdisp: true); a question it has no reply for is stored in
+    # $INCALQ and becomes an error.
+    ":lisp (progn (defvar $incalanswers '((mlist))) (defvar $incalq nil)"
+    " (defvar $incalreplies 0)"
+    " (defun retrieve (msg flag) (declare (ignore flag))"
+    " (let* ((q (if (and (consp msg) (consp (car msg)) (eq (caar msg) 'mtext))"
+    " (cons '(mlist) (cdr msg)) msg))"
+    " (key (let (($stringdisp t)) (coerce (mstring q) 'string)))"
+    " (hit (find key (cdr $incalanswers) :key #'cadr :test #'equal)))"
+    f' (cond ((null hit) (setq $incalq key) (merror "{_QUESTION}"))'
+    f' ((> (incf $incalreplies) {_MAX_REPLIES}) (merror "{_NOT_ACCEPTED}"))'
+    " (t (caddr hit))))))"
+)
 
 
+# -- questions ------------------------------------------------------------------------------
+@dataclass(frozen=True)
+class Reply:
+    """A reply to one of Maxima's questions, and what it means for the
+    parameters."""
+
+    word: str
+    """What Maxima is told: ``pos``, ``neg``, ``nonzero``, ``no``."""
+    label: str
+    """The reply for people (``positive``)."""
+    condition: Expr | None
+    """The condition on the parameters (``a b > 0``); None when it
+    restricts the parameters only on a set of measure zero (``n`` is not
+    an integer)."""
+
+
+@dataclass(frozen=True)
+class Question:
+    """A question Maxima asked while integrating."""
+
+    key: str
+    """Maxima's text of the question (a list of strings and expressions,
+    printed with ``stringdisp: true``), sent back with the reply."""
+    text: str
+    """The question for people: ``Is a*b positive or negative?``."""
+    replies: tuple[Reply, ...]
+    """The replies to try, in order; none when incal does not answer it."""
+
+
+_SIGN_REPLIES: Mapping[str, tuple[tuple[str, str], ...]] = {
+    " positive, negative or zero?": (("pos", "positive"), ("neg", "negative")),
+    " positive or negative?": (("pos", "positive"), ("neg", "negative")),
+    " positive or zero?": (("pos", "positive"),),
+    " negative or zero?": (("neg", "negative"),),
+    " zero or nonzero?": (("nonzero", "nonzero"),),
+}
+"""Generic replies to the sign questions of Maxima's ``asksign``: the
+"zero" case holds only on a set of measure zero and is never chosen."""
+
+
+def _sign_condition(word: str, e: Expr) -> Expr:
+    zero = Int(0)
+    return {"pos": Gt(e, zero), "neg": Lt(e, zero)}.get(word, Ne(e, zero))
+
+
+def read_question(key: str, reader: Reader, var: Sym) -> Question:
+    """What Maxima asks in ``key``, read by our grammar (never evaluated).
+
+    * ``Is u positive, negative or zero?`` (and the narrower sign
+      questions): ``u > 0``, then ``u < 0``; ``u ≠ 0`` for "zero or
+      nonzero";
+    * ``Is u equal to v?``: no, ``u ≠ v``;
+    * ``Is n an integer?``: no, without a condition (the integers are a
+      set of measure zero, like the "zero" reply that is never chosen).
+
+    A question about the variable of integration, about no parameter at
+    all, or of any other kind gets no reply."""
+    try:
+        node = parse(key)
+    except ReadError:
+        return Question(key, key, ())
+    items = node.items if isinstance(node, ListNode) else ()
+    words = [i.text if isinstance(i, Str) else "" for i in items]
+    try:
+        if len(items) == 3 and words[0] == "Is " and words[2] in _SIGN_REPLIES:
+            u, kind = reader.convert(items[1]), words[2]
+            replies = tuple(
+                Reply(word, label, _sign_condition(word, u)) for word, label in _SIGN_REPLIES[kind]
+            )
+            return _question(key, f"Is {to_text(u)}{kind}", replies, (u,), var)
+        if len(items) == 5 and words[0::2] == ["Is ", " equal to ", "?"]:
+            u, v = reader.convert(items[1]), reader.convert(items[3])
+            text = f"Is {to_text(u)} equal to {to_text(v)}?"
+            return _question(key, text, (Reply("no", "no", Ne(u, v)),), (u, v), var)
+        if len(items) == 5 and words[0::2] == ["Is ", " an ", "?"] and items[3] == Name("integer"):
+            u = reader.convert(items[1])
+            text = f"Is {to_text(u)} an integer?"
+            return _question(key, text, (Reply("no", "no", None),), (u,), var)
+    except ReadError:
+        pass
+    return Question(key, key, ())
+
+
+def _question(
+    key: str, text: str, replies: tuple[Reply, ...], about: tuple[Expr, ...], var: Sym
+) -> Question:
+    """The question, with replies only when it is about the parameters."""
+    symbols = {s for e in about for s in e.free_symbols()}
+    return Question(key, text, replies if symbols and var not in symbols else ())
+
+
+Step = tuple[Question, Reply]
+"""A question and the reply given to it."""
+
+
+def path_conditions(path: tuple[Step, ...]) -> tuple[Expr, ...]:
+    """The conditions of the replies on ``path``, each once, in order;
+    ``u ≠ 0`` is left out where ``u > 0`` or ``u < 0`` says more."""
+    conditions = [r.condition for _, r in path if r.condition is not None]
+    signed = {
+        canonical_key(c.lhs) for c in conditions if isinstance(c, (Gt, Lt)) and c.rhs == Int(0)
+    }
+    out: dict[str, Expr] = {}
+    for c in conditions:
+        if isinstance(c, Ne) and c.rhs == Int(0) and canonical_key(c.lhs) in signed:
+            continue
+        out.setdefault(canonical_key(c), c)
+    return tuple(out.values())
+
+
+def _said(path: tuple[Step, ...]) -> str:
+    return "; ".join(f"{q.text} {r.label}" for q, r in path)
+
+
+def _string(text: str) -> str:
+    """``text`` as a Maxima string literal."""
+    return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+# -- the engine -----------------------------------------------------------------------------
 def _version(startup: str, markers: Markers) -> str | None:
     text = tagged(markers, startup).get("version")
     return None if text is None else f"maxima {text.strip()}"
+
+
+@dataclass(frozen=True)
+class _Call:
+    """The parts of a request that do not change between runs."""
+
+    call: str
+    logabs: str
+    declarations: tuple[str, ...]
 
 
 class MaximaEngine(ProcessEngine):
@@ -197,9 +419,7 @@ class MaximaEngine(ProcessEngine):
         head, n = markers.head, markers.nonce
         return "\n".join(
             [
-                # Must be the very first input: ':lisp' is only seen at the start.
-                ":lisp (defun retrieve (msg flag) (declare (ignore msg flag))"
-                f' (merror "{_QUESTION}"))',
+                _RETRIEVE,  # must be the very first input: ':lisp' is only seen at the start
                 "display2d:false$ linel:100000$ stringdisp:false$ ratprint:false$",
                 f'print(sconcat("{head}","{n}:begin>>"))$',
                 # incalemit(prefix, suffix, name, text): the text in tagged chunks
@@ -217,52 +437,39 @@ class MaximaEngine(ProcessEngine):
         return _version(startup, markers)
 
     def request(self, task: Task, names: Mapping[Sym, str]) -> Callable[[Markers], str]:
-        printer = MaximaPrinter(names)
-        f, v = printer.print(task.expr), printer.print(task.var)
-        if task.id == "integral.definite":
-            assert task.lower is not None and task.upper is not None
-            lo, hi = printer.print(task.lower), printer.print(task.upper)
-            call, logabs = f"integrate({f},{v},{lo},{hi})", "false"
-        else:
-            call, logabs = f"integrate({f},{v})", "true"
-        declarations: list[str] = []
-        for s, name in sorted(names.items(), key=lambda kv: kv[1]):
-            if s.domain is Domain.POSITIVE:
-                declarations += [f"declare({name},real)$", f"assume({name}>0)$"]
-            elif s.domain in (Domain.INTEGER, Domain.NATURAL):
-                declarations.append(f"declare({name},integer)$")
-                if s.domain is Domain.NATURAL:
-                    declarations.append(f"assume({name}>0)$")
-            elif s.domain is Domain.REAL:
-                declarations.append(f"declare({name},real)$")
+        return _script(_call(task, names), ())
 
-        def script(m: Markers) -> str:
-            head, n = m.head, m.nonce
-            pre, suf = f'sconcat("{head}","{n}:")', f'":{n}>>"'
-            return "\n".join(
-                [
-                    f'print(sconcat("{head}","{n}:begin>>"))$',
-                    "forget(facts())$",
-                    *declarations,
-                    f"logabs:{logabs}$",
-                    f"incalr:errcatch({call})$",
-                    f'if incalr = [] then incalemit({pre},{suf},"e",string(error))'
-                    f' else incalemit({pre},{suf},"a",string(first(incalr)))$',
-                    f'print(sconcat("{head}","{n}:end>>"))$',
-                    "",
-                ]
-            )
-
-        return script
+    def exchange(
+        self,
+        task: Task,
+        names: Mapping[Sym, str],
+        script: Callable[[Markers], str],
+        proc: EngineProcess,
+        *,
+        deadline: float,
+        cancel: threading.Event | None,
+    ) -> Outcome:
+        """One run; when Maxima asks about the parameters of an indefinite
+        integral, more runs that answer its questions, case by case."""
+        reader = self.reader(names)
+        markers, text = proc.run(script, deadline, cancel)
+        outcome = self.interpret(task, markers, text, reader)
+        key = payload(markers, text, "q")
+        if outcome.answer is not None or key is None or task.id != "integral.indefinite":
+            return outcome
+        search = _Search(self, task, _call(task, names), proc, reader)
+        return search.run(read_question(key, reader, task.var), outcome, deadline, cancel)
 
     def interpret(self, task: Task, markers: Markers, text: str, reader: Reader) -> Outcome:
         error = payload(markers, text, "e")
         if error is not None:
             if _QUESTION in error:
+                key = payload(markers, text, "q")
+                asked = "" if key is None else f": {read_question(key, reader, task.var).text}"
                 return Outcome(
                     reason="unsupported",
-                    detail="maxima asks for a property of a parameter (sign, integer, …)",
-                    raw=error,
+                    detail=f"maxima asks for a property of a parameter{asked}",
+                    raw=key or error,
                     recycle=True,
                 )
             if "divergent" in error:
@@ -294,4 +501,127 @@ class MaximaEngine(ProcessEngine):
         return Outcome(answer=expr, raw=raw)
 
 
-__all__ = ["DIALECT", "MaximaEngine", "MaximaPrinter"]
+def _call(task: Task, names: Mapping[Sym, str]) -> _Call:
+    printer = MaximaPrinter(names)
+    f, v = printer.print(task.expr), printer.print(task.var)
+    if task.id == "integral.definite":
+        assert task.lower is not None and task.upper is not None
+        lo, hi = printer.print(task.lower), printer.print(task.upper)
+        call, logabs = f"integrate({f},{v},{lo},{hi})", "false"
+    else:
+        call, logabs = f"integrate({f},{v})", "true"
+    declarations: list[str] = []
+    for s, name in sorted(names.items(), key=lambda kv: kv[1]):
+        if s.domain is Domain.POSITIVE:
+            declarations += [f"declare({name},real)$", f"assume({name}>0)$"]
+        elif s.domain in (Domain.INTEGER, Domain.NATURAL):
+            declarations.append(f"declare({name},integer)$")
+            if s.domain is Domain.NATURAL:
+                declarations.append(f"assume({name}>0)$")
+        elif s.domain is Domain.REAL:
+            declarations.append(f"declare({name},real)$")
+    return _Call(call, logabs, tuple(declarations))
+
+
+def _script(c: _Call, path: tuple[Step, ...]) -> Callable[[Markers], str]:
+    """One run of ``integrate`` that gives the replies on ``path``."""
+    replies = ",".join(f"[{_string(q.key)},'{r.word}]" for q, r in path)
+
+    def script(m: Markers) -> str:
+        head, n = m.head, m.nonce
+        pre, suf = f'sconcat("{head}","{n}:")', f'":{n}>>"'
+        return "\n".join(
+            [
+                f'print(sconcat("{head}","{n}:begin>>"))$',
+                "forget(facts())$",
+                *c.declarations,
+                f"logabs:{c.logabs}$",
+                f"incalanswers:[{replies}]$ incalq:false$ incalreplies:0$",
+                f"incalr:errcatch({c.call})$",
+                f'if incalr = [] and stringp(incalq) then incalemit({pre},{suf},"q",incalq)$',
+                f'if incalr = [] then incalemit({pre},{suf},"e",string(error))'
+                f' else incalemit({pre},{suf},"a",string(first(incalr)))$',
+                f'print(sconcat("{head}","{n}:end>>"))$',
+                "",
+            ]
+        )
+
+    return script
+
+
+class _Search:
+    """Maxima's questions answered case by case: a depth-first search over
+    the replies (``positive`` before ``negative``, so the case where every
+    parameter is positive tends to come first), one run of ``integrate``
+    per node, within :data:`MAX_ROUNDS` runs, :data:`MAX_CASES` answers,
+    :data:`MAX_QUESTIONS` nested questions and the request's deadline."""
+
+    def __init__(
+        self, engine: MaximaEngine, task: Task, call: _Call, proc: EngineProcess, reader: Reader
+    ) -> None:
+        self.engine = engine
+        self.task = task
+        self.call = call
+        self.proc = proc
+        self.reader = reader
+
+    def run(
+        self, first: Question, asked: Outcome, deadline: float, cancel: threading.Event | None
+    ) -> Outcome:
+        stack: list[tuple[Step, ...]] = [((first, r),) for r in reversed(first.replies)]
+        cases: list[Case] = []
+        raws: list[str] = []
+        ends: list[Outcome] = []  # dead ends, in the order they were found
+        if not first.replies:
+            ends.append(asked)
+        rounds = 1
+        while stack and rounds < MAX_ROUNDS and len(cases) < MAX_CASES:
+            path = stack.pop()
+            rounds += 1
+            try:
+                markers, text = self.proc.run(_script(self.call, path), deadline, cancel)
+            except ProcessError:
+                if not cases:
+                    raise
+                break  # the process is gone; keep the cases found so far
+            out = self.engine.interpret(self.task, markers, text, self.reader)
+            if out.answer is not None:
+                cases.append(Case(out.answer, path_conditions(path)))
+                raws.append(f"{_said(path)}: {out.raw}")
+                continue
+            key = payload(markers, text, "q")
+            question = None if key is None else read_question(key, self.reader, self.task.var)
+            if question is None or not question.replies or len(path) >= MAX_QUESTIONS:
+                ends.append(replace(out, detail=f"{out.detail} (after: {_said(path)})"))
+                continue
+            stack.extend((*path, (question, r)) for r in reversed(question.replies))
+        if cases:
+            return Outcome(
+                answer=cases[0].answer,
+                conditions=cases[0].conditions,
+                alternatives=tuple(cases[1:]),
+                raw="\n".join(raws),
+                recycle=True,
+            )
+        if ends:
+            return replace(ends[0], recycle=True)
+        return Outcome(
+            reason="unsupported",
+            detail=f"maxima asks more questions than incal answers ({rounds} runs): {first.text}",
+            raw=asked.raw,
+            recycle=True,
+        )
+
+
+__all__ = [
+    "DIALECT",
+    "MAX_CASES",
+    "MAX_QUESTIONS",
+    "MAX_ROUNDS",
+    "MaximaEngine",
+    "MaximaPrinter",
+    "Question",
+    "Reply",
+    "path_conditions",
+    "read_question",
+]

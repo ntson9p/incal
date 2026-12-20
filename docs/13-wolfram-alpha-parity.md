@@ -306,7 +306,7 @@ wrapping can never be read as an answer.
 |---|---|---|---|
 | Output | `string(r)`: linear input syntax | `string(r)` with `display2d: false` | `unparse(r::InputForm)` (Fortran, TeX, MathML and OpenMath were worse to read) |
 | Errors | `try … catch`: status `!error` | `errcatch`; the error text is emitted | preset status strings, fresh variable names per request (a failed assignment leaves no stale value) |
-| Questions | — | `retrieve` (the Lisp function that asks "Is n positive?") signals an error instead: `unsupported` | — |
+| Questions | — | `retrieve` (the Lisp function that asks "Is n positive?") looks the question up in a table of replies; an unanswered one ends the run and is answered case by case (below) | — |
 | Symbols | real by default; `assume(p > 0)`, `assume(n, integer)` | `declare(…, real)`, `assume(p > 0)`, `declare(n, integer)`, `forget(facts())` first | no assumption mechanism |
 | Definite results | value, `±infinity`, `infinity` (unsigned: divergent) | value, `inf`/`minf`, `infinity` (divergent) | a union: value, list, `"failed"`, `"potentialPole"` (asked again with `"noPole"`) |
 
@@ -333,6 +333,30 @@ exact value failed its own check) is an error, not an answer; Maxima's
 claims; Maxima's indefinite integrals run with `logabs: true`; FriCAS's
 "pole in path of integration" is `unevaluated`; FriCAS's `"noPole"` values
 are kept only if they verify (the §9 `π/√3` is rejected).
+
+**Maxima's questions, answered case by case** (ADR-0015, addendum). When
+`integrate` needs a fact about a parameter, Maxima asks: "Is a*b positive
+or negative?", "Is k zero or nonzero?", "Is m equal to -1?". The adapter
+reads the question with incal's own Maxima reader and runs `integrate`
+again with each reply, depth first:
+
+- `positive` (`u > 0`) before `negative` (`u < 0`), `nonzero` (`u ≠ 0`),
+  and `no` to "equal to" (`u ≠ v`) or to "an integer" (no condition);
+- each answer is a case with the conditions of its path, verified only
+  where they hold (an inequality no point satisfies verifies nothing);
+- other questions, and questions about the variable, end the search;
+- at most 16 runs, 4 cases and 8 nested questions, within the 8 s per
+  engine; a timeout keeps the cases found so far;
+- definite integrals are not searched (a question there stays
+  `unsupported`).
+
+On the 197 problems of the Rubi sample where Maxima asks (8 s per engine,
+complete mode), Maxima now verifies 128, up from 0. 17 of the 61 problems
+with no verified answer now have one, and no problem got worse. The
+portfolio now prefers Maxima's shorter conditional answer to FriCAS's or
+Giac's on 48 problems. Of Maxima's other answers, 35 are noun forms after
+the replies, 20 are rejected and 9 time out. 8 of the 20 rejected ones
+verify with `logabs: false` (a follow-up).
 
 **Process model as built.** One warm process per engine by default
 (configurable), started in the background so a cold start that outlasts a
