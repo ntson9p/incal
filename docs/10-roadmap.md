@@ -130,9 +130,14 @@ powers, L'Hôpital with guards, series, squeeze, one-sided limits, sequences.
 | P3.6 One-sided limits and "does not exist" | both one-sided limits for `\|x\|`, piecewise forms and jumps; "does not exist" as an answer with its reason; squeeze for bounded × vanishing |
 | P3.7 Sequences | integer `n`: `\sqrt[n]{n} → 1`, geometric sequences, the growth hierarchy, sequences that differ from the function's limit |
 
-Status (2026-12-20): P3.0 done; P3.3 has its four methods (factor and
-cancel, conjugate, highest power, common denominator; [06 §3](06-solvers-by-domain.md));
-P3.1 in progress.
+Status (2026-12-20): P3.0 and P3.1 done (531 limits in
+`tests/corpora/limits_v1.toml`, every answer from the oracles, [limits_v1.md](../engine/tests/corpora/limits_v1.md));
+P3.3 has its four methods (factor and cancel, conjugate, highest power, common
+denominator; [06 §3](06-solvers-by-domain.md)). Baseline on the corpus:
+220 full steps (41%), 292 answer only, 19 unsolved (18 of them one-sided
+limits and "does not exist"); 0 verification failures. The standard limits,
+indeterminate powers, L'Hôpital and series rows have no full steps yet
+(P3.4, P3.5).
 
 Exit criteria: ≥ 90% full steps on a 500-problem limit corpus; 0 verification
 failures; the developer (optionally with a teacher) rates 50 random calculus

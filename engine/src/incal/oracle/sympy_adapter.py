@@ -325,7 +325,10 @@ def limit(
     else:
         direction = "+-" if side is None else side
     with time_limit(seconds):
-        result = sympy.limit(f, x, p, dir=direction)
+        try:
+            result = sympy.limit(f, x, p, dir=direction)
+        except ValueError as err:  # "The limit does not exist since left hand limit = ..."
+            raise OracleError(str(err)) from err
     if result.has(sympy.Limit) or result.has(sympy.AccumBounds):
         raise OracleError("SymPy finds no limit")
     if result is sympy.nan or result is sympy.zoo:

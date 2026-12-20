@@ -299,6 +299,8 @@ changed.
 5. **SymPy adapter.** `incal.oracle.limit` lets SymPy's `ValueError` ("The
    limit does not exist since left hand limit = … and right hand limit =
    …") through instead of raising `OracleError`. The tool catches both.
+   *Fixed after the merge:* the adapter now raises `OracleError` with
+   SymPy's text (`test_oracle.py`).
 6. **Giac 1.9.0 is wrong for cube roots that do not tend to 1.**
    `limit((x^(1/3)-2)/(x-8),x,8)` and `limit(((8+x)^(1/3)-2)/x,x,0)` answer
    `infinity`, `limit((x-27)/(x^(1/3)-3),x,27)` answers `0`, each after
@@ -307,6 +309,35 @@ changed.
    ("Temporary replacing surd/NTHROOT by fractional powers"), with the same
    answer. An oracle portfolio that trusts Giac's limits needs a
    cross-check here.
+
+## Baseline (2026-12-20)
+
+`incal corpus run tests/corpora/limits_v1.toml` with P3.0 and P3.3 in place:
+220 full steps (41%), 292 answer only, 19 unsolved, 0 verification failures.
+
+| category | n | full steps | answer only | unsolved |
+|---|---:|---:|---:|---:|
+| direct | 30 | 28 | 2 | 0 |
+| factor-cancel | 50 | 45 | 5 | 0 |
+| conjugate | 33 | 25 | 8 | 0 |
+| rational-infinity | 40 | 39 | 1 | 0 |
+| radical-infinity | 30 | 23 | 7 | 0 |
+| trig-standard | 42 | 0 | 42 | 0 |
+| exp-log-standard | 32 | 0 | 32 | 0 |
+| indeterminate-power | 35 | 0 | 35 | 0 |
+| product-difference | 30 | 8 | 22 | 0 |
+| growth | 25 | 16 | 9 | 0 |
+| lhopital | 30 | 1 | 29 | 0 |
+| series | 24 | 0 | 24 | 0 |
+| squeeze | 15 | 6 | 9 | 0 |
+| one-sided | 32 | 7 | 7 | 18 |
+| infinite | 21 | 11 | 9 | 1 |
+| sequences | 30 | 8 | 22 | 0 |
+| inverse-hyperbolic | 16 | 3 | 13 | 0 |
+| parameters | 16 | 0 | 16 | 0 |
+
+The 19 unsolved are the limits that do not exist: the answer "does not
+exist" comes with P3.6.
 
 ## Checks done
 
