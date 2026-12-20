@@ -25,7 +25,14 @@ the two limits numerically, or the two bodies at points of the approach
   ``k`` odd);
 * **a common denominator** for a sum of quotients of polynomials
   (``\frac{1}{x-1} - \frac{2}{x^2-1} = \frac{x-1}{x^2-1}``), before the
-  common factor is cancelled.
+  common factor is cancelled;
+* **standard limits** (P3.4, :mod:`.standard`): a factor ``N(u)`` of a
+  standard limit with ``u → 0`` is multiplied and divided by ``u^m``, so
+  that its quotient appears (``\frac{\sin 3x}{x} =
+  \frac{\sin 3x}{3x} \cdot \frac{3x}{x}``), and the rest, a rational
+  function, is simplified (``\frac{3x}{x} = 3``); in a sum, term by term;
+* **splitting a fraction** whose numerator is a sum of such factors
+  (``\frac{\sin x - \sin 2x}{x} = \frac{\sin x}{x} - \frac{\sin 2x}{x}``).
 """
 
 from __future__ import annotations
@@ -40,7 +47,7 @@ from incal.algebra import poly
 from incal.algebra.terms import normalize
 from incal.core.steps import Derivation, Param, Step
 from incal.ir.build import num
-from incal.ir.nodes import Add, Expr, Frac, Int, Limit, Mul, Neg, Pow, Root, Sym
+from incal.ir.nodes import Add, Apply, Expr, Frac, Int, Limit, Mul, Neg, Pow, Root, Sym
 from incal.ir.subst import substitute
 from incal.solvers.integral.common import (
     FULL,
@@ -52,6 +59,7 @@ from incal.solvers.integral.common import (
     rewrite_step,
 )
 from incal.solvers.limit.analysis import Approach, analyze
+from incal.solvers.limit.standard import Standard, standard
 from incal.verify.evaluate import mp_value
 from incal.verify.limits import infinity_sign
 
@@ -476,7 +484,260 @@ def _poly_quotient(term: Expr, t: Sym) -> tuple[poly.Poly, poly.Poly] | None:
     return None if n is None else (n, (Fraction(1),))
 
 
-METHODS: tuple[Method, ...] = (factor_and_cancel, conjugate, common_denominator, highest_power)
+# -- standard limits -------------------------------------------------------------------------------
+@dataclass(frozen=True)
+class _Standardized:
+    """A term written with the quotients of standard limits."""
+
+    body: Expr
+    """The quotients times the rest, as first written."""
+    simplified: Expr
+    """The same with the rest simplified."""
+    rest: Expr
+    rest_simplified: Expr
+    found: tuple[Standard, ...]
+
+
+def standard_form(goal: Limit) -> Derivation | None:
+    """Each factor ``N(u)`` of a standard limit with ``u → 0`` multiplied
+    and divided by ``u^m``; then the rest simplified."""
+    f = goal.expr
+    terms = f.terms if isinstance(f, Add) else (f,)
+    done = [_standardized(term, goal) for term in terms]
+    if all(d is None for d in done):
+        return None
+    body = [term if d is None else d.body for term, d in zip(terms, done, strict=True)]
+    simple = [term if d is None else d.simplified for term, d in zip(terms, done, strict=True)]
+    found = [s for d in done if d is not None for s in d.found]
+    us = list(dict.fromkeys(s.u for s in found))
+    powers = list(dict.fromkeys(s.power() for s in found))
+    params: dict[str, Param] = {
+        "t": goal.var,
+        "p": goal.point,
+        "u": _listed(us),
+        "power": _listed(powers),
+    }
+    rule = "lim.standard_form" if len(found) == 1 else "lim.standard_form_many"
+    written = _same_limit(goal, _summed(body))
+    first = rewrite_step(
+        rule,
+        "lim-standard-form-one" if len(found) == 1 else "lim-standard-form",
+        goal,
+        written,
+        params,
+        cost=REWRITE_COST,
+    )
+    if simple == body:
+        return _derivation(goal, first)
+    rests = [d.rest for d in done if d is not None and d.rest != d.rest_simplified]
+    simpler = [d.rest_simplified for d in done if d is not None and d.rest != d.rest_simplified]
+    simplified = _same_limit(goal, _summed(simple))
+    second = rewrite_step(
+        "lim.simplify_rest",
+        "lim-simplify-rest-infinity" if infinity_sign(goal.point) else "lim-simplify-rest",
+        written,
+        simplified,
+        {"t": goal.var, "p": goal.point, "before": _listed(rests), "after": _listed(simpler)},
+        cost=REWRITE_COST,
+    )
+    return _derivation(goal, first, second)
+
+
+def _standardized(e: Expr, goal: Limit) -> _Standardized | None:
+    """``e`` (a product or a quotient) with the quotients of its standard
+    limits made to appear, and everything else put into one fraction;
+    ``None`` when it has none, or is one already."""
+    t = goal.var
+    negative = isinstance(e, Neg)
+    inner = e.arg if isinstance(e, Neg) else e
+    up: list[tuple[Expr, int]] = []
+    down: list[tuple[Expr, int]] = []
+    ratios: list[Expr] = []
+    coef = _flatten(inner, 1, up, down, known=ratios, is_known=lambda f: _known_ratio(f, goal))
+    found: list[Standard] = []
+    top: list[tuple[Expr, int]] = []
+    bottom: list[tuple[Expr, int]] = []
+    for factors, here, flip in ((up, top, False), (down, bottom, True)):
+        for base, k in factors:
+            s = standard(base, t)
+            ratio = (
+                None if s is None else (Frac(s.power(), base) if flip else Frac(base, s.power()))
+            )
+            if s is None or ratio is None or not _is_standard(ratio, goal, s):
+                here.append((base, k))
+                continue
+            ratios.append(ratio if k == 1 else Pow(ratio, Int(k)))
+            here.append((s.power(), k))
+            found.append(s)
+    if not found:
+        return None
+    rest = _quotient(_Product(coef, tuple(top)), _Product(Fraction(1), tuple(bottom)))
+    simpler = _simplified(rest, t)
+
+    def product(r: Expr) -> Expr:
+        one = rational(r) == 1
+        parts = ratios if one else [*ratios, bracketed(r) if isinstance(r, Add) else r]
+        whole = parts[0] if len(parts) == 1 else Mul(tuple(parts))
+        return Neg(whole) if negative else whole
+
+    return _Standardized(product(rest), product(simpler), rest, simpler, tuple(found))
+
+
+def _flatten(
+    e: Expr,
+    k: int,
+    up: list[tuple[Expr, int]],
+    down: list[tuple[Expr, int]],
+    *,
+    known: list[Expr],
+    is_known: Callable[[Expr], bool],
+) -> Fraction:
+    """The factors of ``e^k`` into ``up`` (numerator) and ``down``
+    (denominator), in written order, and quotients of standard limits that
+    are already there into ``known``; returns the numeric coefficient."""
+    c = rational(e)
+    if c is not None:
+        return c**k if c else Fraction(0)
+    if k > 0 and is_known(e):
+        known.append(e)
+        return Fraction(1)
+    if isinstance(e, Neg):
+        return -_flatten(e.arg, k, up, down, known=known, is_known=is_known)
+    if isinstance(e, Mul):
+        coef = Fraction(1)
+        for f in e.factors:
+            coef *= _flatten(f, k, up, down, known=known, is_known=is_known)
+        return coef
+    if isinstance(e, Frac):
+        top = _flatten(e.num, k, up, down, known=known, is_known=is_known)
+        return top * _flatten(e.den, -k, up, down, known=known, is_known=is_known)
+    if isinstance(e, Pow):
+        n = rational(e.exp)
+        if n is not None and n.denominator == 1 and n > 0 and not isinstance(e.base, Frac):
+            (up if k > 0 else down).append((e.base, int(n)))
+            return Fraction(1)
+    (up if k > 0 else down).append((e, 1))
+    return Fraction(1)
+
+
+def _known_ratio(e: Expr, goal: Limit) -> bool:
+    """A quotient the analysis already reads as a standard limit."""
+    if not isinstance(e, Frac):
+        return False
+    for at in _approaches(goal):
+        fact = analyze(e, at)
+        if fact is None or not fact.rule.startswith("lim.standard_"):
+            return False
+    return True
+
+
+def _simplified(rest: Expr, t: Sym) -> Expr:
+    """``rest`` simplified when that helps: a rational function in lowest
+    terms; otherwise a shorter form with no new functions
+    (``\\frac{x}{\\sqrt{x}} = \\sqrt{x}``)."""
+    simple = normalize(rest, FULL)
+    if _rational_function(rest, t):
+        return simple
+
+    def functions(e: Expr) -> set[str]:
+        return {n.fn for _, n in e.walk() if isinstance(n, Apply)}
+
+    if _size(simple) < _size(rest) and functions(simple) <= functions(rest):
+        return simple
+    return rest
+
+
+def _size(e: Expr) -> int:
+    return sum(1 for _ in e.walk())
+
+
+def _power_of(b: Expr, k: int) -> Expr:
+    """``b^k``, a negative power as a quotient."""
+    if k < 0:
+        return Frac(Int(1), _power_of(b, -k))
+    return b if k == 1 else Pow(b, Int(k))
+
+
+def _is_standard(ratio: Expr, goal: Limit, s: Standard) -> bool:
+    """The analysis reads ``ratio`` as the standard limit ``s`` (so ``u → 0``
+    and ``u ≠ 0`` near the point) on every side of the approach."""
+    for at in _approaches(goal):
+        fact = analyze(ratio, at)
+        if fact is None or fact.rule != s.rule:
+            return False
+    return True
+
+
+def _approaches(goal: Limit) -> tuple[Approach, ...]:
+    d = infinity_sign(goal.point)
+    if d:
+        return (Approach(goal.var, goal.point, d),)
+    if goal.side is not None:
+        return (Approach(goal.var, goal.point, 1 if goal.side == "+" else -1),)
+    return (Approach(goal.var, goal.point, 1), Approach(goal.var, goal.point, -1))
+
+
+def _rational_function(e: Expr, t: Sym) -> bool:
+    """Built from ``t`` and rational numbers by arithmetic and integer
+    powers."""
+    for _, n in e.walk():
+        if isinstance(n, Pow):
+            if rational(n.exp) is None or rational(n.exp) != int(rational(n.exp) or 0):
+                return False
+        elif isinstance(n, (Add, Mul, Frac, Neg, Int)) or n == t:
+            continue
+        elif rational(n) is None:
+            return False
+    return True
+
+
+def _summed(terms: list[Expr]) -> Expr:
+    return terms[0] if len(terms) == 1 else Add(tuple(terms))
+
+
+def _listed(items: list[Expr]) -> Expr:
+    from incal.ir.nodes import Meta, Tuple  # noqa: PLC0415 - only for messages
+
+    return items[0] if len(items) == 1 else Tuple(tuple(items), Meta(hints=("bare",)))
+
+
+def split_fraction(goal: Limit) -> Derivation | None:
+    """``\\frac{A ± B}{C}`` as ``\\frac{A}{C} ± \\frac{B}{C}`` when every
+    piece has a factor of a standard limit (the next step makes its
+    quotient appear)."""
+    f = goal.expr
+    if not isinstance(f, Frac) or not isinstance(f.num, Add):
+        return None
+    pieces: list[Expr] = []
+    for term in f.num.terms:
+        negative = isinstance(term, Neg)
+        piece: Expr = Frac(term.arg if isinstance(term, Neg) else term, f.den)
+        if not _has_standard(piece, goal):
+            return None
+        pieces.append(Neg(piece) if negative else piece)
+    body = _same_limit(goal, Add(tuple(pieces)))
+    return _derivation(goal, _step("lim.split_fraction", goal, body, {"t": goal.var}))
+
+
+def _has_standard(piece: Expr, goal: Limit) -> bool:
+    """A quotient of a standard limit, or a product with a factor that
+    can be made one."""
+    if all(
+        (fact := analyze(piece, at)) is not None and fact.rule.startswith("lim.standard_")
+        for at in _approaches(goal)
+    ):
+        return True
+    return _standardized(piece, goal) is not None
+
+
+METHODS: tuple[Method, ...] = (
+    factor_and_cancel,
+    conjugate,
+    common_denominator,
+    highest_power,
+    standard_form,
+    split_fraction,
+)
 """The methods, in the order they are tried (ties in cost keep the first)."""
 
 
@@ -488,4 +749,6 @@ __all__ = [
     "factor_and_cancel",
     "highest_power",
     "rewrites",
+    "split_fraction",
+    "standard_form",
 ]

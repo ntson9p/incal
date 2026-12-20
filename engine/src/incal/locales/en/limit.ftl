@@ -111,3 +111,36 @@ lim-divide-terms-root = We divide each term by { $power }. To divide a square ro
 lim-common-denominator = We put the fractions over the common denominator { $denominator }.
     .title = Use a common denominator
 
+
+lim-standard = Since \({ $u } \to 0\), this is the standard limit { $law } with \(u = { $u }\).
+    .title = Use a standard limit
+
+lim-standard-negative = Since \({ $u } \to 0\), this is minus the quotient in the standard limit { $law } with \(u = { $u }\), so it tends to { $value }.
+    .title = Use a standard limit
+
+lim-standard-reciprocal = Since \({ $u } \to 0\), its reciprocal tends to { $inverse } by the standard limit { $law } with \(u = { $u }\), so it tends to { $value }.
+    .title = Use a standard limit
+
+lim-standard-form = { $u } all tend to 0. We multiply and divide by each of { $power }, so that every such factor appears as the quotient of a standard limit, which we know.
+    .title = Make standard limits appear
+
+lim-standard-form-one = { $u } tends to 0. We multiply and divide by { $power }, so that the factor appears as the quotient of a standard limit, which we know.
+    .title = Make a standard limit appear
+
+lim-simplify-rest = We simplify what is left: { $before } is { $after } while \({ $t } \ne { $p }\).
+    .title = Simplify the rest
+
+lim-simplify-rest-infinity = We simplify what is left: { $before } is { $after } (\({ $t } \ne 0\) for large \(|{ $t }|\)).
+    .title = Simplify the rest
+
+lim-split-fraction = We split the fraction into one fraction per term of the numerator; each has a limit we can find.
+    .title = Split the fraction
+
+lim-exp-log = Both the base and the exponent depend on { $t }. Since \({ $f } > 0\) near { $p }, we write the power with base e: \({ $power } = { $exponential }\).
+    .title = Write the power as an exponential
+
+lim-exp-continuous = The exponential function is continuous, so we can take the limit in the exponent.
+    .title = Take the limit in the exponent
+
+lim-exp-of-infinity = The exponent tends to { $inner }, so the exponential tends to { $value }.
+    .title = Limit of the exponential

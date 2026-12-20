@@ -10,7 +10,9 @@ The facts of :mod:`.analysis` become steps:
   ``lim.combine``), or by its value when that is infinite or comes from a
   standard limit or a growth comparison. The facts it uses are its
   sub-steps (``\lim_{t\to\infty}\frac{1}{t} = 0``), each with the facts it
-  rests on in turn; then the arithmetic is worked out.
+  rests on in turn; then the arithmetic is worked out. A two-sided limit
+  at a finite point is read this way when the right and the left give the
+  same steps.
 
 When neither applies, the algebraic methods of :mod:`.methods` rewrite the
 body (factor and cancel, …) into one with the same limit, and the new limit
@@ -29,11 +31,15 @@ from incal.algebra.values import evaluate
 from incal.core.rules import Context
 from incal.core.search import best
 from incal.core.steps import Derivation, Level, Msg, Step, StepKind
-from incal.ir.nodes import Expr, Limit
+from incal.ir.nodes import Apply, Const, ConstKind, Expr, Int, Limit, Mul, Pow
 from incal.ir.subst import substitute
+from incal.solvers.integral.common import bracketed, depends, rational, rewrite_step
 from incal.solvers.limit.analysis import Approach, Fact, analyze
-from incal.solvers.limit.methods import rewrites
+from incal.solvers.limit.methods import REWRITE_COST, rewrites
 from incal.verify.limits import infinity_sign
+
+E = Const(ConstKind.E)
+INF = Const(ConstKind.INF)
 
 
 def approach_of(goal: Limit) -> Approach | None:
@@ -56,10 +62,21 @@ def solve_limit(goal: Limit, ctx: Context) -> Derivation | None:
     return _solve(goal, ctx, MAX_REWRITES)
 
 
+COMPRESSED = frozenset({"lim.rational_cancel"})
+"""Facts about a whole body that skip work a student should see: the
+methods (factor and cancel) are tried first, the fact is the fallback."""
+
+
 def _solve(goal: Limit, ctx: Context, depth: int) -> Derivation | None:
     direct = _direct(goal, ctx)
-    if direct is not None or depth == 0:
+    if depth == 0 or (direct is not None and direct.steps[0].rule_id not in COMPRESSED):
         return direct
+    found = _rewritten(goal, ctx, depth)
+    return found if found is not None else direct
+
+
+def _rewritten(goal: Limit, ctx: Context, depth: int) -> Derivation | None:
+    """The cheapest solution that starts with a rewrite of the body."""
     found: Derivation | None = None
     for rewrite in rewrites(goal):
         assert isinstance(rewrite.result, Limit)
@@ -69,7 +86,75 @@ def _solve(goal: Limit, ctx: Context, depth: int) -> Derivation | None:
         whole = rewrite.then(rest)
         if found is None or whole.cost < found.cost:
             found = whole
+    power = _exp_log(goal, ctx, depth)
+    if power is not None and (found is None or power.cost < found.cost):
+        found = power
     return found
+
+
+def _approaches(goal: Limit) -> tuple[Approach, ...]:
+    at = approach_of(goal)
+    if at is not None:
+        return (at,)
+    return (Approach(goal.var, goal.point, 1), Approach(goal.var, goal.point, -1))
+
+
+def _exp_log(goal: Limit, ctx: Context, depth: int) -> Derivation | None:
+    """``f^g`` with a variable base and exponent (``1^∞``, ``0^0``, ``∞^0``):
+    ``f^g = e^{g \\ln f}`` where ``f > 0``; the exponential is continuous, so
+    the limit goes into the exponent, which is solved on its own."""
+    f, t = goal.expr, goal.var
+    if not isinstance(f, Pow) or not depends(f.base, t) or not depends(f.exp, t):
+        return None
+    if not all(_positive_near(f.base, at) for at in _approaches(goal)):
+        return None
+    exponent = Mul((bracketed(f.exp), Apply("ln", (f.base,))))
+    exponential = Pow(E, exponent)
+    rewritten = Limit(exponential, t, goal.point, goal.side)
+    params = {"f": f.base, "power": f, "exponential": exponential, "t": t, "p": goal.point}
+    first = rewrite_step("lim.exp_log", "lim-exp-log", goal, rewritten, params, cost=REWRITE_COST)
+    inner = Limit(exponent, t, goal.point, goal.side)
+    outside = Pow(E, inner)
+    second = rewrite_step(
+        "lim.exp_continuous", "lim-exp-continuous", rewritten, outside, {"t": t}, cost=REWRITE_COST
+    )
+    sub = _solve(inner, ctx, depth - 1)
+    if sub is None:
+        return None
+    lifted = tuple(step.lifted(outside, (1,)) for step in sub.steps)
+    value = Pow(E, sub.result)
+    d = Derivation(goal, value, (first, second, *lifted), first.cost + second.cost + sub.cost)
+    sign = infinity_sign(sub.result)
+    if not sign:
+        return _then_evaluate(d, ctx)
+    end = INF if sign > 0 else Int(0)
+    last = rewrite_step(
+        "lim.exp_of_infinity",
+        "lim-exp-of-infinity",
+        value,
+        end,
+        {"inner": sub.result, "value": end},
+        cost=REWRITE_COST,
+    )
+    return Derivation(goal, end, (*d.steps, last), d.cost + last.cost)
+
+
+def _positive_near(e: Expr, at: Approach) -> bool:
+    """``e > 0`` near the point (its limit is positive, ``∞``, or 0 from
+    above)."""
+    fact = analyze(e, at)
+    if fact is None or fact.value is None:
+        return False
+    if fact.infinite:
+        return fact.infinite > 0
+    v = rational(fact.value)
+    if v == 0:
+        return fact.side > 0
+    if v is not None:
+        return v > 0
+    from incal.solvers.limit.analysis import _sign  # noqa: PLC0415
+
+    return _sign(fact.value) == 1
 
 
 def _direct(goal: Limit, ctx: Context) -> Derivation | None:
@@ -77,6 +162,12 @@ def _direct(goal: Limit, ctx: Context) -> Derivation | None:
     at = approach_of(goal)
     if at is None:
         return _two_sided(goal, ctx)
+    return _from_facts(goal, ctx, at)
+
+
+def _from_facts(goal: Limit, ctx: Context, at: Approach) -> Derivation | None:
+    """The steps the facts about the body give as ``at`` describes the
+    approach (the limits shown are those of ``goal``)."""
     fact = analyze(goal.expr, at)
     if fact is None or fact.value is None:
         return None
@@ -98,12 +189,17 @@ def _direct(goal: Limit, ctx: Context) -> Derivation | None:
 
 
 def _two_sided(goal: Limit, ctx: Context) -> Derivation | None:
-    """A two-sided limit at a finite point: only by continuity here."""
-    for direction in (1, -1):
-        fact = analyze(goal.expr, Approach(goal.var, goal.point, direction))
-        if fact is None or not fact.continuous:
-            return None
-    return _substitute(goal, ctx)
+    """A two-sided limit at a finite point: by continuity, or when the
+    facts from the right and from the left give the same steps (every
+    part shown has the same limit from both sides, so its two-sided limit
+    is that value)."""
+    facts = [analyze(goal.expr, Approach(goal.var, goal.point, d)) for d in (1, -1)]
+    if all(f is not None and f.continuous for f in facts):
+        return _substitute(goal, ctx)
+    if any(f is None or f.value is None for f in facts):
+        return None
+    right, left = (_from_facts(goal, ctx, Approach(goal.var, goal.point, d)) for d in (1, -1))
+    return right if right is not None and right == left else None
 
 
 def _substitute(goal: Limit, ctx: Context) -> Derivation:
@@ -171,4 +267,4 @@ def _step(
     )
 
 
-__all__ = ["MAX_REWRITES", "approach_of", "solve_limit"]
+__all__ = ["COMPRESSED", "MAX_REWRITES", "approach_of", "solve_limit"]

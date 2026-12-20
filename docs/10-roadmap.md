@@ -135,9 +135,12 @@ Status (2026-12-20): P3.0 and P3.1 done (531 limits in
 P3.3 has its four methods (factor and cancel, conjugate, highest power, common
 denominator; [06 §3](06-solvers-by-domain.md)). Baseline on the corpus:
 220 full steps (41%), 292 answer only, 19 unsolved (18 of them one-sided
-limits and "does not exist"); 0 verification failures. The standard limits,
-indeterminate powers, L'Hôpital and series rows have no full steps yet
-(P3.4, P3.5).
+limits and "does not exist"); 0 verification failures. P3.4 in progress:
+the standard limits, two-sided limits from matching one-sided steps, and
+`f^g = e^{g \ln f}` bring the corpus to 339 full steps (64%), 173 answer
+only, 19 unsolved, 0 verification failures, no row worse; trig standard
+limits 30 of 42, exp/log 25 of 32, indeterminate powers 25 of 35 (all 0
+before). L'Hôpital and series (P3.5) are next.
 
 Exit criteria: ≥ 90% full steps on a 500-problem limit corpus; 0 verification
 failures; the developer (optionally with a teacher) rates 50 random calculus

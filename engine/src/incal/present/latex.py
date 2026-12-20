@@ -271,7 +271,9 @@ class _Printer:
                 s, s_plain = self._factor(f, fp, i, closed), plain._factor(f, fp, i, closed)
             if i > 0 and s_plain.startswith("-"):
                 s, s_plain = paren(s), paren(s_plain)
-            if prev is not None and _needs_cdot(prev, prev_plain, s_plain):
+            if prev is not None and (
+                _needs_cdot(prev, prev_plain, s_plain) or _fractions_side_by_side(prev, f)
+            ):
                 out += " \\cdot "
             elif _ends_in_control_word(prev_plain) and s_plain[:1].isalpha():
                 out += " "  # \pi x, not \pix
@@ -446,6 +448,17 @@ def _ends_in_control_word(s: str) -> bool:
 
 _FUNCTION_LETTERS = frozenset("fghFG")
 """Letters the parser reads as functions before a bracket (docs/04 §2)."""
+
+
+def _fractions_side_by_side(prev: Expr, nxt: Expr) -> bool:
+    """Two quotients in a row, the first not a number:
+    ``\\frac{\\sin 4x}{4x} \\cdot \\frac{7x}{\\sin 7x}`` reads better with the dot
+    (a numeric coefficient, ``\\frac{1}{2}\\frac{x}{3}``, does not need it)."""
+    return isinstance(prev, Frac) and isinstance(nxt, Frac) and not _is_number(prev)
+
+
+def _is_number(e: Expr) -> bool:
+    return not any(isinstance(n, Sym) for _, n in e.walk())
 
 
 def _needs_cdot(prev: Expr, prev_plain: str, nxt_plain: str) -> bool:

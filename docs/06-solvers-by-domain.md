@@ -165,6 +165,25 @@ wins, ties keep the first method):
 | conjugate | `A − B` with a square root, → 0 at a point or `∞ − ∞` at `±∞` | times `\frac{A+B}{A+B}`, then the difference of squares |
 | highest power | a quotient at `±∞` that the leading terms cannot decide (roots) | divide by `t^k`, term by term; under a root `t^k = \sqrt{t^{2k}}` for `t > 0`, `-\sqrt{t^{2k}}` for `t < 0`, `k` odd |
 | common denominator | a sum of quotients of polynomials | one quotient, then factor and cancel |
+| standard form (P3.4) | a factor `N(u)` of a standard limit with `u → 0` | multiply and divide by `u^m` (`\frac{\sin 3x}{x} = \frac{\sin 3x}{3x} \cdot \frac{3x}{x}`), then simplify the rest, a rational function |
+| split the fraction (P3.4) | a numerator that is a sum of such factors | `\frac{\sin x - \sin 2x}{x} = \frac{\sin x}{x} - \frac{\sin 2x}{x}` |
+| `e^{g \ln f}` (P3.4) | `f^g` with a variable base `f > 0` and exponent (`1^∞`, `0^0`, `∞^0`) | `f^g = e^{g \ln f}`; the exponential is continuous, so the limit goes into the exponent, which is solved on its own |
+
+**Standard limits** (`incal.solvers.limit.standard`, P3.4): as `u → 0`
+with `u ≠ 0` near the point, `\frac{N(u)}{u^m} → c` for `\sin u`, `\tan u`,
+`\arcsin u`, `\arctan u`, `\sinh u`, `\tanh u` (`m = 1`, `c = 1`),
+`1 - \cos u` (`m = 2`, `c = \frac{1}{2}`), `e^u - 1` (`c = 1`), `a^u - 1`
+(`c = \ln a`) and `\ln(1 + u)` (`\ln v` is read with `u = v - 1`, a rational
+`v` in lowest terms: `\ln\frac{x+1}{x-1}` has `u = \frac{2}{x-1}`). The
+analysis reads such a quotient, or its reciprocal, as one fact; inside a
+product it stays one factor, and so does a rational function (its
+parts' orders could cancel). Such a numerator that tends to 0 has the
+order of `u^m`. `u ≠ 0` near the point holds when `u` keeps one sign,
+has a known order, or is continuous there (hence analytic) and not 0 at a
+nearby point. A two-sided limit at a finite point is read from the facts
+when the right and the left give the same steps. When the only direct
+reading of the body is the compressed fact "cancel the common factor", the
+methods are tried first, so factor and cancel is shown.
 
 ```mermaid
 flowchart TD

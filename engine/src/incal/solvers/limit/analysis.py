@@ -35,7 +35,12 @@ The rules, cheapest first:
   exponentials dominate powers, which dominate logarithms
   (``t^2 e^{-t} → 0``, ``\frac{\ln t}{t} → 0``, ``s \ln s → 0``);
 * **squeeze**: a bounded part (``2\sin t + \cos t``, ``|…| ≤ 3``) times a part
-  that tends to 0 tends to 0.
+  that tends to 0 tends to 0;
+* **the standard limits** of :mod:`.standard` (P3.4): a quotient
+  ``\frac{N(u)}{u^m}`` or ``\frac{u^m}{N(u)}`` with ``u → 0`` and ``u ≠ 0``
+  near the point (``\frac{\sin 3t}{3t} → 1``,
+  ``\frac{1 - \cos t}{t^2} → \frac{1}{2}``); inside a product such a
+  quotient is one factor.
 
 ``∞ - ∞`` and growth orders that cancel exactly are not resolved here
 (Phase 3 adds common denominators, conjugates and L'Hôpital's rule).
@@ -72,6 +77,7 @@ from incal.ir.nodes import (
 )
 from incal.ir.subst import substitute
 from incal.solvers.integral.common import FULL, as_poly, depends, rational
+from incal.solvers.limit.standard import standard
 from incal.verify.evaluate import mp_value
 from incal.verify.limits import infinity_sign
 
@@ -186,9 +192,35 @@ class _Analyzer:
     def fact(self, g: Expr) -> Fact | None:
         if g in self.memo:
             return self.memo[g]
+        self.memo[g] = None  # no cycles
         found = self._fact(g)
+        if found is not None and found.value is not None and rational(found.value) == 0:
+            found = self._refined(g, found)
         self.memo[g] = found
         return found
+
+    def _refined(self, g: Expr, found: Fact) -> Fact:
+        """A part that tends to 0 and is the numerator of a standard limit,
+        ``N(u) ≈ c u^m``: its order is ``m`` times that of ``u``, and its
+        side that of ``c u^m`` (``e^t - 1`` tends to 0 like ``t``)."""
+        if found.order is not None and found.side:
+            return found
+        s = standard(g, self.at.var)
+        if s is None:
+            return found
+        inner = self.fact(s.u)
+        if inner is None or inner.value is None or rational(inner.value) != 0:
+            return found
+        c = _sign(_exact(s.value))
+        if not c:
+            return found
+        side = c * (inner.side if s.m % 2 else 1)
+        order = None if inner.order is None else inner.order.times(Fraction(s.m))
+        return replace(
+            found,
+            side=found.side or (side if inner.side or s.m % 2 == 0 else 0),
+            order=found.order or order,
+        )
 
     # -- dispatch --------------------------------------------------------------------------------
     def _fact(self, g: Expr) -> Fact | None:
@@ -200,6 +232,10 @@ class _Analyzer:
         found = self._rational(g)
         if found is not None:
             return found
+        if isinstance(g, Frac):
+            found = self._standard_ratio(g)
+            if found is not None:
+                return found
         if isinstance(g, Neg):
             return self._negation(g)
         if isinstance(g, Add):
@@ -209,6 +245,8 @@ class _Analyzer:
         if isinstance(g, Pow):
             if g.base == E and depends(g.exp, t):
                 return self._exponential(g, g.exp)
+            if not depends(g.base, t):
+                return self._constant_base(g)
             k = rational(g.exp)
             if k is None or depends(g.base, t) is False:
                 return None
@@ -472,7 +510,7 @@ class _Analyzer:
     def _product(self, g: Expr) -> Fact | None:
         t = self.at.var
         factors: list[tuple[Expr, int]] = []
-        if not _factors(g, 1, factors):
+        if not _factors(g, 1, factors, keep=lambda e: e is not g and self._kept_whole(e)):
             return None
         constants = [f for f, k in factors if not depends(f, t)]
         if any(k < 0 for f, k in factors if f in constants and rational(f) == 0):
@@ -688,6 +726,67 @@ class _Analyzer:
             parts=tuple(p for fact, _k in moving for p in _shown(fact)),
         )
 
+    # -- standard limits -----------------------------------------------------------------------
+    def _is_ratio(self, e: Expr) -> bool:
+        return isinstance(e, Frac) and self._standard_ratio(e) is not None
+
+    def _kept_whole(self, e: Expr) -> bool:
+        """A quotient inside a product that is read as one factor: a
+        standard limit, or a rational function (whose limit and order the
+        rational rule knows; split up, its parts' orders could cancel)."""
+        if not isinstance(e, Frac):
+            return False
+        t = self.at.var
+        if depends(e.num, t) and depends(e.den, t):
+            n, d = as_poly(e.num, t), as_poly(e.den, t)
+            if n is not None and d is not None:
+                return True
+        return self._is_ratio(e)
+
+    def _standard_ratio(self, g: Frac) -> Fact | None:
+        """``\\frac{N(u)}{u^m}`` (or its reciprocal) for a standard limit
+        (:mod:`.standard`) with ``u → 0``, ``u ≠ 0`` near the point."""
+        t = self.at.var
+        for top, bottom, flip in ((g.num, g.den, False), (g.den, g.num, True)):
+            s = standard(top, t)
+            if s is None or not _same(bottom, s.power()):
+                continue
+            inner = self._vanishing(s.u)
+            if inner is None:
+                continue
+            params: dict[str, Param] = {"f": g, "u": s.u, "law": s.law}
+            if flip:
+                value = _exact(Frac(Int(1), s.value))
+                message = "lim-standard-reciprocal"
+                params["inverse"] = s.value
+            else:
+                value = s.value
+                message = "lim-standard" if s.sign > 0 else "lim-standard-negative"
+            params["value"] = value
+            return Fact(
+                g,
+                value,
+                order=FLAT,
+                rule=s.rule,
+                message=message,
+                params=_params(params),
+                parts=_shown(inner),
+            )
+        return None
+
+    def _vanishing(self, u: Expr) -> Fact | None:
+        """The fact for ``u`` when ``u → 0`` and ``u ≠ 0`` near the point
+        (it keeps one sign, its order is known, or it is continuous there,
+        hence analytic, and not identically 0)."""
+        inner = self.fact(u)
+        if inner is None or inner.value is None or rational(inner.value) != 0:
+            return None
+        if inner.side or inner.order is not None:
+            return inner
+        if inner.continuous and _nonzero_near(u, self.at):
+            return inner
+        return None
+
     # -- powers and exponentials ---------------------------------------------------------------
     def _power(self, g: Expr, base: Expr, k: Fraction, *, odd_root: bool) -> Fact | None:
         inner = self.fact(base)
@@ -799,6 +898,43 @@ class _Analyzer:
             order=order,
             rule="lim.exp_infinity" if inner.infinite > 0 else "lim.exp_minus_infinity",
             message="lim-exp-infinity" if inner.infinite > 0 else "lim-exp-minus-infinity",
+            params=_params({"u": u, "f": g, "value": value, "inner": inner.value}),
+            parts=_shown(inner),
+        )
+
+    def _constant_base(self, g: Pow) -> Fact | None:
+        """``a^u`` with a constant ``a > 0``, ``a ≠ 1``: continuous, and
+        like ``e^{u \\ln a}`` as ``u → ±∞``."""
+        a, u = g.base, g.exp
+        if _sign(a) != 1:
+            return None
+        big = _compare_one(a) is None  # a > 1 (a ≠ 1 is checked below)
+        if _compare_one(a) == 1:
+            return None
+        inner = self.fact(u)
+        if inner is None or inner.value is None:
+            return None
+        if inner.finite:
+            rebuilt = Pow(a, _combo(inner))
+            return Fact(
+                g,
+                _exact(rebuilt),
+                combo=rebuilt,
+                side=inner.side if big else -inner.side,
+                order=FLAT,
+                continuous=inner.continuous,
+                skeleton=True,
+                parts=_parts_of(inner),
+                shown=False,
+            )
+        grows = inner.infinite > 0 if big else inner.infinite < 0
+        value: Expr = INF if grows else Int(0)
+        return Fact(
+            g,
+            value,
+            side=0 if grows else 1,
+            rule="lim.exp_infinity" if grows else "lim.exp_minus_infinity",
+            message="lim-exp-infinity" if grows else "lim-exp-minus-infinity",
             params=_params({"u": u, "f": g, "value": value, "inner": inner.value}),
             parts=_shown(inner),
         )
@@ -943,6 +1079,14 @@ class _Analyzer:
                 side=0 if slope is None else slope * inner.side,
                 order=FLAT if vs else order,
             )
+        elif g.fn == "tan":
+            if _near_zero(Apply("cos", (L,))):
+                return None  # a pole of tan (P3.6)
+            value = _exact(rebuilt)
+            vs = _sign(value)
+            # increasing on each branch; tan u ≈ u at u = 0
+            order = inner.order if s == 0 else (FLAT if vs else None)
+            base = Fact(g, value, side=inner.side, order=order)
         elif g.fn in ("arcsin", "arccos"):
             limit = _compare_one(L)
             if limit is None:
@@ -967,6 +1111,32 @@ class _Analyzer:
 
 
 # -- helpers ---------------------------------------------------------------------------------------
+def _same(a: Expr, b: Expr) -> bool:
+    """Equal after normalizing (``(2t)^2`` and ``4t^2``)."""
+    return a == b or normalize(a, FULL) == normalize(b, FULL)
+
+
+def _near_zero(e: Expr) -> bool:
+    """A constant that is 0, or too close to 0 to tell."""
+    with mpmath.workdps(DIGITS):
+        v = mp_value(e, {})
+    return v is None or abs(v) < TINY
+
+
+NEAR = Fraction(1, 10**6)
+"""How far from the point :func:`_nonzero_near` looks."""
+
+
+def _nonzero_near(u: Expr, at: Approach) -> bool:
+    """``u`` is not 0 at one point close to the point, on the side of the
+    approach."""
+    step = num(NEAR * at.direction)
+    point = num(at.direction / NEAR) if at.infinite else Add((at.point, step))
+    with mpmath.workdps(DIGITS):
+        v = mp_value(substitute(u, {at.var: point}), {})
+    return v is not None and abs(v) > TINY
+
+
 def _params(params: dict[str, Param]) -> tuple[tuple[str, Param], ...]:
     return tuple(sorted(params.items()))
 
@@ -1093,15 +1263,21 @@ def _kind(f: Fact, k: int) -> str | None:
     return "finite"
 
 
-def _factors(e: Expr, k: int, out: list[tuple[Expr, int]]) -> bool:
-    """``e`` as a product of factors with exponents ``±1``."""
+def _factors(
+    e: Expr, k: int, out: list[tuple[Expr, int]], keep: Callable[[Expr], bool] | None = None
+) -> bool:
+    """``e`` as a product of factors with exponents ``±1``; a part for which
+    ``keep`` holds (a standard quotient) stays one factor."""
+    if keep is not None and keep(e):
+        out.append((e, k))
+        return True
     if isinstance(e, Mul):
-        return all(_factors(f, k, out) for f in e.factors)
+        return all(_factors(f, k, out, keep) for f in e.factors)
     if isinstance(e, Frac):
-        return _factors(e.num, k, out) and _factors(e.den, -k, out)
+        return _factors(e.num, k, out, keep) and _factors(e.den, -k, out, keep)
     if isinstance(e, Neg):
         out.append((Neg(Int(1)), 1))
-        return _factors(e.arg, k, out)
+        return _factors(e.arg, k, out, keep)
     out.append((e, k))
     return True
 
