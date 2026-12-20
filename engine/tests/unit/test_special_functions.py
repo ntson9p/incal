@@ -105,6 +105,20 @@ def test_no_value_at_singularities(e: Expr) -> None:
     assert mp_value(e, {x: T}) is None
 
 
+def test_hyp2f1_parameters_that_are_integers_up_to_rounding() -> None:
+    # at n = -1/3, 1/n is -3 only up to the rounding of the sample point
+    inverse = Frac(Int(1), n)
+    with mpmath.workdps(50):
+        env = {n: mpmath.mpf(-1) / 3, x: T}
+        # c = 1 + 1/n = -2 is a pole that b = 1/n = -3 does not cut short
+        pole = ap("hyp2f1", Int(1), inverse, add(Int(1), inverse), x)
+        assert mp_value(pole, env) is None
+        assert mp_value(Derivative(pole, x), env) is None
+        # a = c = 1/n = -3: the series ends first, a polynomial
+        ends = mp_value(ap("hyp2f1", inverse, Int(1), inverse, x), env)
+        assert mpmath.almosteq(ends, mpmath.hyp2f1(-3, 1, -3, T), 1e-40)
+
+
 # -- SymPy, both ways ---------------------------------------------------------------------
 SYMPY: list[Expr] = [
     ap("EllipticF", x, m),

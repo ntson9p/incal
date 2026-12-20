@@ -34,6 +34,27 @@ object, so structural equality and hashing are cheap and memoization is easy).
 | Structures | `Tuple`, `Matrix(rows)`, `Vector`, `Piecewise((expr, cond)…)` | |
 | Special | `ConstOfIntegration(C, index)`, `Hole` (placeholder used in templates) | |
 
+**Special functions.** Besides the elementary functions, `Apply` knows the
+special functions that engine and Rubi answers use. Their values are
+mpmath's (the verifier's reference, principal branches), and every engine
+reader maps its own convention to these, pinned by live tests
+(`test_engines_live`).
+
+| IR function | Meaning | LaTeX |
+|---|---|---|
+| `erf`, `erfc`, `erfi`, `Si`, `Ci`, `Shi`, `Chi`, `Ei`, `li`, `FresnelS`, `FresnelC`, `Gamma` | as in mpmath; `FresnelS(x) = ∫₀ˣ sin(πt²/2) dt` | `\operatorname{erf}(x)`, …, `\Gamma(x)` |
+| `polylog(s, z)` | Li_s(z) | `\operatorname{Li}_{s}(z)` |
+| `EllipticF(φ, m)`, `EllipticE(φ, m)`, `EllipticPi(n, φ, m)` | incomplete elliptic integrals of the first, second and third kind, amplitude φ, **parameter m = k²** (mpmath, SymPy, Mathematica); quasi-periodic in φ | `\operatorname{F}(\varphi \mid m)`, `\operatorname{E}(\varphi \mid m)`, `\Pi(n; \varphi \mid m)` |
+| `EllipticK(m)`, `EllipticE(m)`, `EllipticPi(n, m)` | complete elliptic integrals | `\operatorname{K}(m)`, `\operatorname{E}(m)`, `\Pi(n \mid m)` |
+| `hyp2f1(a, b, c, z)` | Gauss's ₂F₁(a, b; c; z) | `{}_{2}F_{1}(a, b; c; z)` |
+| `uppergamma(a, x)` | upper incomplete gamma Γ(a, x) = ∫ₓ^∞ t^{a−1}e^{−t} dt (the lower one is `Gamma(a) − uppergamma(a, x)`) | `\Gamma(a, x)` |
+| `expint(n, x)` | generalized exponential integral Eₙ(x) = ∫₁^∞ e^{−xt}t^{−n} dt | `E_{n}(x)` |
+| `digamma(x)`, `polygamma(n, x)` | ψ(x) = Γ′(x)/Γ(x) and ψ⁽ⁿ⁾(x) | `\psi(x)`, `\psi^{(n)}(x)` |
+
+`Apply` checks the number of arguments of these (`ARITIES` in
+`incal.ir.nodes`). Appell's F₁ is left out: mpmath needs seconds per value,
+too slow for the verifier.
+
 Each node can carry **metadata** that does not affect equality: source span
 (for parser errors), print hints (`\sin^2 x` vs `(\sin x)^2`, `\frac` vs `/`,
 `\mathrm{d}x`), and highlight tags.

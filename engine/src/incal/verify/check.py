@@ -768,9 +768,8 @@ Every other special function can stop being real next to a real point
 where it is real, so it is not listed: ``F(φ|m)``, ``E(φ|m)`` and
 ``Π(n; φ|m)`` where ``m\\sin^2 φ`` (or ``n\\sin^2 φ``) passes 1, ``K(m)``
 and ``E(m)`` at ``m = 1``, ``{}_2F_1(a, b; c; z)`` at ``z = 1``,
-``Γ(a, x)`` and ``E_n(x)`` at ``x = 0`` (non-integer ``a`` or ``n``),
-``F_1`` at ``x = 1`` or ``y = 1``. ``ψ^{(n)}(x)`` is left out because its
-order can be any expression."""
+``Γ(a, x)`` and ``E_n(x)`` at ``x = 0`` (non-integer ``a`` or ``n``).
+``ψ^{(n)}(x)`` is left out because its order can be any expression."""
 
 
 def may_have_edges(e: Expr) -> bool:

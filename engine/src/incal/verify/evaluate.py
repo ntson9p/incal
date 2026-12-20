@@ -172,6 +172,33 @@ def _uppergamma(a: Mpc, x: Mpc) -> Mpc:
     return mpmath.gammainc(a, x)  # the upper incomplete gamma function: ∫_x^∞
 
 
+INTEGER_TOLERANCE = mpmath.mpf(10) ** -20
+"""A parameter this close to an integer (relative) is that integer."""
+
+
+def _integer_or_itself(p: Mpc) -> Mpc:
+    """``p`` as the integer it is up to rounding, or ``p``. Sample points
+    are small rationals, so a parameter such as ``1 + 1/n`` at ``n = -1/3``
+    is an integer up to the rounding of the sample (at the caller's
+    precision, while ``mpmath.diff`` works at a higher one: hence a fixed
+    tolerance, or half the working precision if that is coarser)."""
+    if mpmath.im(p) != 0:
+        return p
+    n = mpmath.nint(mpmath.re(p))
+    tolerance = max(INTEGER_TOLERANCE, mpmath.mpf(2) ** (-(mpmath.mp.prec // 2)))
+    return n if abs(p - n) <= tolerance * max(1, abs(n)) else p
+
+
+def _hyp2f1(a: Mpc, b: Mpc, c: Mpc, z: Mpc) -> Mpc:
+    """``₂F₁(a, b; c; z)``. Its parameters are taken as integers where they
+    are integers up to rounding: a non-positive integer ``c`` is a pole (no
+    value) unless ``a`` or ``b`` ends the series first, and next to the pole
+    mpmath's value is only noise (``₂F₁(1, b; c; z)`` with
+    ``b + 17 ≈ c + 16 ≈ 10^{-50}``)."""
+    a, b, c = (_integer_or_itself(p) for p in (a, b, c))
+    return mpmath.hyp2f1(a, b, c, z)
+
+
 @functools.lru_cache(maxsize=64)
 def _complete_pi(n: Mpc, m: Mpc, prec: int) -> Mpc:
     with mpmath.workprec(prec):
@@ -201,7 +228,7 @@ _SPECIAL: dict[str, Callable[..., Mpc]] = {
     "EllipticE": mpmath.ellipe,  # (m) or (φ, m)
     "EllipticPi": _elliptic_pi,  # (n, m) or (n, φ, m)
     "EllipticK": mpmath.ellipk,  # (m)
-    "hyp2f1": mpmath.hyp2f1,  # (a, b, c, z)
+    "hyp2f1": _hyp2f1,  # (a, b, c, z)
     "uppergamma": _uppergamma,  # (a, x)
     "expint": mpmath.expint,  # (n, x): E_n(x)
     "digamma": mpmath.digamma,  # (x)
