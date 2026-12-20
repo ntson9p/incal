@@ -67,7 +67,9 @@ from incal.solvers.integral.common import (
     rewrite_step,
     subproblem,
 )
+from incal.solvers.limit import parametric
 from incal.solvers.limit.analysis import Approach, analyze
+from incal.solvers.limit.parametric import as_ppoly, divide_linear, ppoly_expr
 from incal.solvers.limit.standard import Standard, standard
 from incal.verify.evaluate import mp_value
 from incal.verify.limits import infinity_sign
@@ -166,6 +168,46 @@ def _split_at(p: _Product, t: Sym, a: Fraction) -> tuple[_Product, int]:
     return _Product(coef, _merge(out)), total
 
 
+def _split_at_parametric(p: _Product, t: Sym, a: Expr) -> tuple[_Product, int]:
+    """:func:`_split_at` for coefficients and a point that may hold
+    parameters (:mod:`.parametric`)."""
+    linear = _minus(t, a)
+    coef, out, total = p.coef, [], 0
+    for base, e in p.factors:
+        q = as_ppoly(base, t) if depends(base, t) else None
+        if q is None or parametric.degree(q) < 1:
+            out.append((base, e))
+            continue
+        m = 0
+        while parametric.degree(q) >= 1:
+            quotient, rest = divide_linear(q, a)
+            if not parametric.is_zero(rest):
+                break
+            q, m = quotient, m + 1
+        if m == 0:
+            out.append((base, e))
+            continue
+        total += m * e
+        out.append((linear, m * e))
+        if parametric.degree(q) == 0:
+            c = rational(q[0])
+            if c is not None:
+                coef *= c**e
+            else:
+                out.append((q[0], e))
+        else:
+            out.append((ppoly_expr(q, t), e))
+    return _Product(coef, _merge(out)), total
+
+
+def _minus(t: Sym, a: Expr) -> Expr:
+    """``t - a`` as written: ``x - a``, ``x + a`` for ``a = -b``, ``h`` at 0."""
+    c = rational(a)
+    if c is not None:
+        return poly_expr((-c, Fraction(1)), t)
+    return Add((t, a.arg)) if isinstance(a, Neg) else Add((t, Neg(a)))
+
+
 def _merge(factors: list[tuple[Expr, int]]) -> tuple[tuple[Expr, int], ...]:
     """Equal bases combined (first occurrence keeps its place)."""
     order: dict[Expr, int] = {}
@@ -204,17 +246,26 @@ def _quotient(top: _Product, bottom: _Product) -> Expr:
 # -- factor and cancel -----------------------------------------------------------------------------
 def factor_and_cancel(goal: Limit) -> Derivation | None:
     """``\\frac{N}{D}`` with a power of ``t - p`` in both, at a finite
-    rational point ``p``: factor it out, then cancel it."""
+    point ``p``: factor it out, then cancel it. The point and the
+    coefficients may hold parameters (``\\frac{x^2 - a^2}{x - a}`` at
+    ``a``, ``\\frac{(x + h)^2 - x^2}{h}`` at 0)."""
     f, t, p = goal.expr, goal.var, goal.point
-    a = rational(p)
-    if a is None or infinity_sign(p) or not isinstance(f, Frac):
+    if infinity_sign(p) or depends(p, t) or not isinstance(f, Frac):
         return None
-    top, m = _split_at(_product(f.num), t, a)
-    bottom, n = _split_at(_product(f.den), t, a)
-    k = min(m, n)
+    a = rational(p)
+    k = 0
+    if a is not None:
+        top, m = _split_at(_product(f.num), t, a)
+        bottom, n = _split_at(_product(f.den), t, a)
+        k = min(m, n)
+        linear = poly_expr((-a, Fraction(1)), t)
+    if k == 0:
+        top, m = _split_at_parametric(_product(f.num), t, p)
+        bottom, n = _split_at_parametric(_product(f.den), t, p)
+        k = min(m, n)
+        linear = _minus(t, p)
     if k == 0:
         return None
-    linear = poly_expr((-a, Fraction(1)), t)
     factor: Expr = linear if k == 1 else Pow(linear, Int(k))
     params: dict[str, Param] = {"t": t, "p": p, "factor": factor}
     factored = _same_limit(goal, Frac(top.expr(), bottom.expr()))
@@ -363,6 +414,8 @@ def _degree(e: Expr, t: Sym) -> Fraction | None:
         pr = _product(inner)
         total = Fraction(0)
         for base, exp in pr.factors:
+            if not depends(base, t):
+                continue  # a parameter: degree 0
             if isinstance(base, Root) and rational(base.index) == 2:
                 q = as_poly(base.radicand, t)
                 if q is None or not q:
@@ -403,7 +456,7 @@ def _divide_term(term: Expr, t: Sym, k: int, d: int) -> list[Expr] | None:
     ]
     if not roots:
         q = as_poly(term, t)
-        return None if q is None else _over_power(q, k, t)
+        return _monomial_over_power(term, k, t) if q is None else _over_power(q, k, t)
     pr = _product(term)
     if len(roots) != 1 or (roots[0], 1) not in pr.factors:
         return None
@@ -421,6 +474,32 @@ def _divide_term(term: Expr, t: Sym, k: int, d: int) -> list[Expr] | None:
         value = _Product(rest.coef, (*rest.factors, (value, 1))).expr()
     sign = d if k % 2 else 1
     return [_negated(value) if sign < 0 else value]
+
+
+def _monomial_over_power(term: Expr, k: int, t: Sym) -> list[Expr] | None:
+    """``c t^j / t^k`` for a term ``c t^j`` whose coefficient ``c`` holds
+    parameters (``a x → a`` for ``k = 1``)."""
+    pr = _product(term)
+    j = 0
+    rest: list[tuple[Expr, int]] = []
+    for base, e in pr.factors:
+        if base == t:
+            j += e
+        elif depends(base, t):
+            return None
+        else:
+            rest.append((base, e))
+    if not rest:
+        return None  # a number times a power: the rational reading
+    m = j - k
+    c = _Product(abs(pr.coef), tuple(rest)).expr()
+    if m == 0:
+        piece: Expr = c
+    elif m > 0:
+        piece = Mul((c, t if m == 1 else Pow(t, Int(m))))
+    else:
+        piece = Frac(c, t if m == -1 else Pow(t, Int(-m)))
+    return [Neg(piece) if pr.coef < 0 else piece]
 
 
 def _over_power(q: poly.Poly, k: int, t: Sym) -> list[Expr]:

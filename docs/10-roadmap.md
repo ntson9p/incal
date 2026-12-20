@@ -137,6 +137,7 @@ powers, L'Hôpital with guards, series, squeeze, one-sided limits, sequences.
 | P3.5 L'Hôpital and series | L'Hôpital with its guards (each application checked: 0/0 or ∞/∞, derivatives exist, loop and growth stops); Taylor expansions where it cycles |
 | P3.6 One-sided limits and "does not exist" | both one-sided limits for `\|x\|`, piecewise forms and jumps; "does not exist" as an answer with its reason; squeeze for bounded × vanishing |
 | P3.7 Sequences | integer `n`: `\sqrt[n]{n} → 1`, geometric sequences, the growth hierarchy, sequences that differ from the function's limit |
+| P3.8 Parameters | limits with symbols other than the variable (`\frac{\sin ax}{x}`, `x \to a`, difference quotients in `h`): no sign guessed, nothing divided by a parameter; L'Hôpital's rule, factor and cancel with parameters in the coefficients and the point |
 
 Status (2026-12-20): P3.0 and P3.1 done (531 limits in
 `tests/corpora/limits_v1.toml`, every answer from the oracles, [limits_v1.md](../engine/tests/corpora/limits_v1.md));
@@ -180,8 +181,13 @@ engine against (the solution then names them, and its check stays
 answer-only rows that the numeric check cannot decide (`grow022`,
 `ser004`) are now confirmed by Giac, Maxima and FriCAS. With SymPy left
 out, the engines give the same value on every row except one "does not
-exist". Next: series expansions, symbolic parameters (16 rows), and the
-review of 50 solutions for the exit criteria.
+exist". P3.8: limits with parameters (never divided by, their sign never
+guessed; L'Hôpital's rule, and factor and cancel over polynomials with
+parameters in the coefficients and the point) bring the corpus to 495 full
+steps (**93.2%**), 36 answer only, 0 unsolved, 0 verification failures,
+no row worse; parameters 15 of 16 (0 before; `\frac{\sin ax}{\sin bx}`
+needs the condition `b ≠ 0`). Next: series expansions, and the review of
+50 solutions for the exit criteria.
 
 Exit criteria: ≥ 90% full steps on a 500-problem limit corpus; 0 verification
 failures; the developer (optionally with a teacher) rates 50 random calculus

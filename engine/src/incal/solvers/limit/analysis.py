@@ -360,6 +360,8 @@ class _Analyzer:
             if not depends(g.base, t):
                 return self._constant_base(g)
             k = rational(g.exp)
+            if k is None and not depends(g.exp, t):
+                return self._parametric_power(g)
             if k is None or depends(g.base, t) is False:
                 return None
             return self._power(g, g.base, k, odd_root=False)
@@ -389,12 +391,13 @@ class _Analyzer:
                 shown=False,
             )
         zero = rational(at.point) == 0
+        order = Order(b=Fraction(-1)) if zero else (None if _parametric(at.point) else FLAT)
         return Fact(
             t,
             at.point,
             combo=at.point,
             side=at.direction,
-            order=Order(b=Fraction(-1)) if zero else FLAT,
+            order=order,
             continuous=True,
             skeleton=True,
             shown=False,
@@ -604,7 +607,7 @@ class _Analyzer:
                 if all(rational(f.value or INF) == 0 for f in moving)
                 else None
             )
-        elif value != INF:
+        elif value != INF and not _unknown(value):
             order = FLAT
         return Fact(
             g,
@@ -628,9 +631,14 @@ class _Analyzer:
         if any(k < 0 for f, k in factors if f in constants and rational(f) == 0):
             return None
         sign = 1
-        for f, _k in factors:
+        for f, k in factors:
             if not depends(f, t):
                 s = _sign(f)
+                if s is None and k > 0 and _parametric(f):
+                    # a parameter of unknown sign (possibly 0): the side of
+                    # the product and the sign of an infinite one are unknown
+                    sign = 0
+                    continue
                 if s is None or s == 0:
                     return None if s is None else self._zero_product(g)
                 sign *= s
@@ -671,6 +679,8 @@ class _Analyzer:
             return self._growth(g, moving, kinds, orders, total_sign)
         known = [o for o in orders if o is not None]
         total = _sum_orders(known) if len(known) == len(orders) else None
+        if sign == 0:
+            total = None  # a parameter that may be 0: maybe 0 near the point
         parts = tuple(p for (fact, _k) in moving for p in _shown(fact))
         if zeros:
             denominator = any(k < 0 for (_f, k), kind in zip(moving, kinds, strict=True))
@@ -731,7 +741,10 @@ class _Analyzer:
         value = _exact(combo)
         side = 0
         order: Order | None = FLAT
-        if _sign(value) == 0:
+        unknown = sign == 0 or any(_unknown(fact.value) for fact, _k in moving)
+        if unknown or _unknown(value):
+            order = None  # possibly 0, for some values of the parameters
+        elif _sign(value) == 0:
             # the factors that tend to 0 decide the side and the speed
             side = sign
             orders: list[Order] = []
@@ -745,7 +758,7 @@ class _Analyzer:
                         orders.append(fact.order)
             if order is not None:
                 order = _sum_orders(orders)
-        elif len(moving) == 1:
+        elif len(moving) == 1 and not unknown:
             fact, k = moving[0]
             side = sign * fact.side * (1 if k > 0 else -1)
         return Fact(
@@ -928,7 +941,20 @@ class _Analyzer:
         assert inner.value is not None
         v_sign = _sign(inner.value)
         if v_sign is None:
-            return None
+            if not (_parametric(inner.value) and k.denominator == 1 and k > 0):
+                return None
+            # a positive integer power of a value with parameters: continuous,
+            # sign and side unknown
+            rebuilt = _rebuild_power(g, _combo(inner))
+            return Fact(
+                g,
+                _exact(rebuilt),
+                combo=rebuilt,
+                continuous=inner.continuous,
+                skeleton=True,
+                parts=_parts_of(inner),
+                shown=False,
+            )
         if v_sign < 0 and even:
             return None
         rebuilt = _rebuild_power(g, _combo(inner))
@@ -1012,6 +1038,24 @@ class _Analyzer:
             message="lim-exp-infinity" if inner.infinite > 0 else "lim-exp-minus-infinity",
             params=_params({"u": u, "f": g, "value": value, "inner": inner.value}),
             parts=_shown(inner),
+        )
+
+    def _parametric_power(self, g: Pow) -> Fact | None:
+        """``u^n`` with an exponent ``n`` that is not a number (a
+        parameter): continuous where ``u`` tends to a positive number."""
+        inner = self.fact(g.base)
+        if inner is None or not inner.finite or inner.value is None or _sign(inner.value) != 1:
+            return None
+        rebuilt = Pow(_combo(inner), g.exp)
+        return Fact(
+            g,
+            _exact(rebuilt),
+            combo=rebuilt,
+            order=FLAT,  # a positive number to any real power is not 0
+            continuous=inner.continuous,
+            skeleton=True,
+            parts=_parts_of(inner),
+            shown=False,
         )
 
     def _constant_base(self, g: Pow) -> Fact | None:
@@ -1139,9 +1183,21 @@ class _Analyzer:
         assert inner.value is not None
         L = inner.value
         s = _sign(L)
-        if s is None:
-            return None
         rebuilt = Apply(g.fn, (_combo(inner),))
+        if s is None:
+            if not (_parametric(L) and g.fn in _CONTINUOUS_EVERYWHERE):
+                return None
+            # a value with parameters: continuous at every real number, but
+            # its sign (and the side of approach) is not known
+            return Fact(
+                g,
+                _exact(rebuilt),
+                combo=rebuilt,
+                continuous=inner.continuous,
+                skeleton=True,
+                parts=_parts_of(inner),
+                shown=False,
+            )
         base: Fact | None = None
         if g.fn == "ln":
             if s > 0:
@@ -1321,6 +1377,17 @@ def _exact(e: Expr) -> Expr:
     return d.result if d is not None else normalize(e, FULL)
 
 
+def _parametric(e: Expr) -> bool:
+    """``e`` holds parameters (symbols other than the variable, whose
+    values are not known)."""
+    return bool(e.free_symbols())
+
+
+def _unknown(e: Expr | None) -> bool:
+    """A limit with parameters whose sign is not known (it may be 0)."""
+    return e is not None and _parametric(e) and _sign(e) is None
+
+
 def _sign(e: Expr) -> int | None:
     """The sign of a number (``None`` when it is not a real number or too
     close to 0 to tell)."""
@@ -1357,6 +1424,10 @@ def _compare_one(e: Expr) -> int | None:
 
 _INCREASING = frozenset({"arctan", "erf", "tanh", "sinh", "arsinh", "erfi", "Shi"})
 """Odd increasing functions, 0 only at 0."""
+
+_CONTINUOUS_EVERYWHERE = frozenset({"sin", "cos", "cosh", "Si", "erfc", "exp", *_INCREASING})
+"""Functions continuous at every real number (no pole, no edge of the
+domain): their limit at a value with parameters is their value there."""
 
 
 def _log_pole(fn: str, at: Expr, sign: int) -> bool:
@@ -1403,7 +1474,8 @@ def _kind(f: Fact, k: int) -> str | None:
         return "inf" if k > 0 else "zero"
     s = _sign(f.value)
     if s is None:
-        return None
+        # a limit with parameters (possibly 0): only as a factor, never divided by
+        return "finite" if k > 0 and _parametric(f.value) else None
     if s == 0:
         return "zero" if k > 0 else "inf"
     return "finite"

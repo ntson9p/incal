@@ -543,6 +543,8 @@ def _collect_pow(e: Pow, k: Fraction, acc: _Acc, o: Options) -> None:
         return
     # Symbolic exponent: b^x.
     base = e.base
+    if rational_value(base) == 1:
+        return  # 1^x = 1 for every real x
     if isinstance(base, Const) and base.kind is ConstKind.E:
         log = _log_power(e.exp)
         if log is not None:

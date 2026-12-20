@@ -183,6 +183,7 @@ wins, ties keep the first method):
 | absolute values on one side (P3.6) | `\|u\|` as `t → p^{+}`, `t → p^{-}` or `t → ±∞`, where `u` keeps one sign | `\|u\| = u` where `u > 0`, `\|u\| = -u` where `u < 0` (`\frac{\|x\|}{x} = \frac{x}{x}` as `x → 0^{+}`) |
 | `\sqrt{u^2}` (P3.6) | the square root of a square | `\sqrt{u^2} = \|u\|`, then absolute values on one side |
 | the dominant exponential (P3.5c) | a quotient at `±∞` whose denominator has one fastest-growing term, an exponential (a term with a finite limit counts as order zero), and whose numerator has no finite limit | divide both by it, term by term (one step when the denominator is that exponential alone), each quotient of exponentials written as one power base by base over the primes: `\frac{3^x + 2^x}{3^x - 2^x} = \frac{1 + (2/3)^x}{1 - (2/3)^x}`, `\frac{5}{2^{2x+1}} = \frac{5}{2 \cdot 4^x}` |
+| parameters (P3.8) | a limit with symbols other than the variable (`\frac{e^{ax} - e^{bx}}{x}`, `\frac{(x+h)^3 - x^3}{h}`, `x \to a`) | the same methods, none of which divides by a parameter or needs its sign: L'Hôpital's rule, factor and cancel with parameters in the coefficients and the point |
 
 **Standard limits** (`incal.solvers.limit.standard`, P3.4): as `u → 0`
 with `u ≠ 0` near the point, `\frac{N(u)}{u^m} → c` for `\sin u`, `\tan u`,
@@ -270,6 +271,21 @@ Details:
   rate is 0 only when every coefficient is: ties are exact (`4^T` and
   `2^{2T}`), and the sign of a nonzero rate is read numerically, with more
   digits until it is clear.
+- **Parameters** (P3.8): a symbol other than the variable (`a` in
+  `\frac{\sin ax}{x}`, `x` in `\frac{(x+h)^2 - x^2}{h}`) is a number whose
+  value is not known, so it may be 0 or negative. Its sign is never
+  guessed: a parameter times parts with finite limits has a finite limit
+  (continuity, the limit laws, functions continuous on all of ℝ, positive
+  integer powers, `u^n` for `u` tending to a positive number), but its side
+  and speed are not known, and anything that needs them (an infinite
+  product, a parameter in a denominator, `\ln`, `\sqrt{}`) is left alone.
+  The methods hold for every value of the parameter: L'Hôpital's rule, and
+  factor and cancel over polynomials whose coefficients and point hold
+  parameters (`\frac{x^2 - a^2}{x - a} = x + a`, division by `t - p` with
+  Horner's scheme, a remainder 0 only when its normal form is 0). A
+  standard limit with `u = ax` is not used: dividing by `a` needs `a ≠ 0`.
+  `\frac{\sin ax}{\sin bx}` (it needs `b ≠ 0`) waits for conditions on
+  parameters in limit steps.
 - **Sequences** (`n → ∞`, integer `n`): same strategy plus `\sqrt[n]{n} → 1`,
   ratio arguments, and the growth hierarchy `\ln n ≪ n^p ≪ a^n ≪ n! ≪ n^n`.
 - **Verification:** oracle value(s) must agree; numeric evaluation along
