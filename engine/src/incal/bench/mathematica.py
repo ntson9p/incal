@@ -12,7 +12,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from incal.ir.build import PI, E, I
-from incal.ir.nodes import Apply, Expr, Int, Root, Sym
+from incal.ir.nodes import Add, Apply, Expr, Int, Neg, Root, Sym
 from incal.oracle.engines.syntax import (
     COMMON_CALLS,
     Call,
@@ -22,9 +22,11 @@ from incal.oracle.engines.syntax import (
     Node,
     Reader,
     ReadError,
+    gamma_handler,
     parse,
     reciprocal,
     sign_handler,
+    special,
     unary,
     via,
 )
@@ -42,6 +44,23 @@ def _log(r: Reader, nodes: tuple[Node, ...]) -> Expr:
         return Apply("ln", (r.convert(nodes[0]),))
     base, z = r.args(nodes, 2, "Log")
     return Apply("log", (base, z))
+
+
+def _gamma(r: Reader, nodes: tuple[Node, ...]) -> Expr:
+    if len(nodes) == 3:
+        a, x0, x1 = r.args(nodes, 3, "Gamma")
+        return Add((Apply("uppergamma", (a, x0)), Neg(Apply("uppergamma", (a, x1)))))
+    return _gamma_one_or_two(r, nodes)
+
+
+_gamma_one_or_two = gamma_handler("Gamma")
+
+
+def _polygamma(r: Reader, nodes: tuple[Node, ...]) -> Expr:
+    if len(nodes) == 1:
+        return Apply("digamma", (r.convert(nodes[0]),))
+    n, z = r.args(nodes, 2, "PolyGamma")
+    return Apply("digamma", (z,)) if n == Int(0) else Apply("polygamma", (n, z))
 
 
 _FUNCTIONS = {
@@ -76,7 +95,6 @@ _FUNCTIONS = {
     "CoshIntegral": "Chi",
     "ExpIntegralEi": "Ei",
     "LogIntegral": "li",
-    "Gamma": "Gamma",
     "FresnelS": "FresnelS",
     "FresnelC": "FresnelC",
 }
@@ -96,7 +114,21 @@ _CALLS: dict[str, Handler] = {
     "Sqrt": via(lambda u: Root(u, Int(2)), 1, "Sqrt"),
     "Sign": sign_handler,
     "PolyLog": via(lambda s, z: Apply("polylog", (s, z)), 2, "PolyLog"),
+    "Gamma": _gamma,
+    "PolyGamma": _polygamma,
+    "EllipticF": special("EllipticF", "EllipticF"),
+    "EllipticE": special("EllipticE", "EllipticE"),
+    "EllipticPi": special("EllipticPi", "EllipticPi"),
+    "EllipticK": special("EllipticK", "EllipticK"),
+    "Hypergeometric2F1": special("hyp2f1", "Hypergeometric2F1"),
+    "ExpIntegralE": special("expint", "ExpIntegralE"),
 }
+"""The special functions have Mathematica's argument order and conventions
+in IR: ``EllipticF[φ, m]``, ``EllipticE[m]``, ``EllipticE[φ, m]``,
+``EllipticPi[n, m]``, ``EllipticPi[n, φ, m]`` and ``EllipticK[m]`` take the
+parameter ``m = k²``; ``Gamma[a, x]`` is the upper incomplete gamma
+function and ``Gamma[a, x₀, x₁] = Γ(a, x₀) − Γ(a, x₁)``; ``PolyGamma[z]``
+is ψ and ``PolyGamma[n, z]`` is ψ⁽ⁿ⁾."""
 
 DIALECT = Dialect(
     engine="mathematica",
@@ -106,16 +138,10 @@ DIALECT = Dialect(
     unsupported={
         "EulerGamma": "Euler's constant has no IR form yet",
         "Catalan": "Catalan's constant has no IR form yet",
-        "Hypergeometric2F1": "hypergeometric functions have no IR form",
-        "HypergeometricPFQ": "hypergeometric functions have no IR form",
+        "HypergeometricPFQ": "hypergeometric functions other than 2F1 have no IR form",
+        # mpmath takes seconds per value of F1, too slow for the verifier
         "AppellF1": "Appell functions have no IR form",
-        "EllipticF": "elliptic integrals have no IR form",
-        "EllipticE": "elliptic integrals have no IR form",
-        "EllipticPi": "elliptic integrals have no IR form",
-        "EllipticK": "elliptic integrals have no IR form",
         "ProductLog": "the Lambert W function has no IR form",
-        "ExpIntegralE": "generalized exponential integrals have no IR form",
-        "PolyGamma": "polygamma functions have no IR form",
         "LogGamma": "the log-gamma function has no IR form",
         "Zeta": "the zeta function has no IR form",
         "If": "piecewise answers have no IR form",

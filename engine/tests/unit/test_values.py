@@ -106,6 +106,9 @@ def test_inverse_trigonometric_values_agree_with_sympy(fn: str) -> None:
         Apply("arcosh", (Int(1),)),
         Apply("abs", (Neg(frac(sqrt(Int(2)), Int(2))),)),
         Apply("abs", (Neg(PI),)),
+        Apply("EllipticF", (Int(0), sym("m"))),
+        Apply("EllipticE", (Int(0), Int(2))),
+        Apply("EllipticPi", (sym("n"), Int(0), Int(-1))),
     ],
     ids=str,
 )
@@ -125,6 +128,9 @@ def test_values_that_do_not_exist_or_are_not_special() -> None:
         Apply("ln", (Int(2),)),
         Apply("log", (x, Int(8))),
         Pow(E, Apply("ln", (x,))),  # e^{ln x} = x needs x > 0
+        Apply("EllipticE", (Int(0),)),  # complete: E(0) = π/2
+        Apply("EllipticPi", (Int(0), Int(2))),  # complete
+        Apply("EllipticF", (x, Int(0))),
     ):
         assert _value(e) is None, str(e)
 

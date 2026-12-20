@@ -8,7 +8,7 @@ import pytest
 from incal.bench import parity
 from incal.bench.mathematica import MathematicaError, names, read, to_ir
 from incal.bench.rubi import SuiteError, entries, prepare, renaming, strip_comments
-from incal.ir.build import PI, E, I, apply, frac, mul, power, sqrt
+from incal.ir.build import PI, E, I, add, apply, frac, mul, neg, power, sqrt
 from incal.ir.nodes import Apply, Expr, Int, Sym
 
 x, a, b = Sym("x"), Sym("a"), Sym("b")
@@ -31,6 +31,20 @@ def ir(text: str) -> Expr:
         ("ArcCoth[x]", Apply("artanh", (frac(Int(1), x),))),
         ("PolyLog[2, x]", apply("polylog", Int(2), x)),
         ("SinIntegral[x]", apply("Si", x)),
+        ("EllipticF[x, 2]", apply("EllipticF", x, Int(2))),
+        ("EllipticE[x]", apply("EllipticE", x)),
+        ("EllipticE[x, a]", apply("EllipticE", x, a)),
+        ("EllipticPi[a, x]", apply("EllipticPi", a, x)),
+        ("EllipticPi[a, x, b]", apply("EllipticPi", a, x, b)),
+        ("EllipticK[x]", apply("EllipticK", x)),
+        ("Hypergeometric2F1[1, 2, 3, x]", apply("hyp2f1", Int(1), Int(2), Int(3), x)),
+        ("Gamma[x]", apply("Gamma", x)),
+        ("Gamma[a, x]", apply("uppergamma", a, x)),
+        ("Gamma[a, 0, x]", add(apply("uppergamma", a, Int(0)), neg(apply("uppergamma", a, x)))),
+        ("ExpIntegralE[2, x]", apply("expint", Int(2), x)),
+        ("PolyGamma[x]", apply("digamma", x)),
+        ("PolyGamma[0, x]", apply("digamma", x)),
+        ("PolyGamma[2, x]", apply("polygamma", Int(2), x)),
     ],
 )
 def test_mathematica_names(text: str, expected: Expr) -> None:
@@ -43,7 +57,16 @@ def test_mathematica_precedence() -> None:
     assert ir("a/b*x") == ir("(a/b)*x")
 
 
-@pytest.mark.parametrize("text", ["EllipticF[x, 2]", "Hypergeometric2F1[1, 2, 3, x]", "Foo[x]"])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "AppellF1[1, 2, 3, 4, x, x]",
+        "HypergeometricPFQ[{1}, {2, 3}, x]",
+        "EllipticF[x]",
+        "Gamma[a, b, x, x]",
+        "Foo[x]",
+    ],
+)
 def test_functions_without_ir_form_are_errors(text: str) -> None:
     with pytest.raises(MathematicaError):
         ir(text)
@@ -85,7 +108,7 @@ def sym_sum(c: str, k: str) -> Expr:
 
 def test_an_integrand_without_ir_form_is_refused() -> None:
     with pytest.raises(SuiteError):
-        prepare(entries("{EllipticF[x, 2], x, 0, 0}", "t.m")[0])
+        prepare(entries("{AppellF1[1, 2, 3, 4, x, x], x, 0, 0}", "t.m")[0])
 
 
 def test_grades() -> None:

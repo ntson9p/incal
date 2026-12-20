@@ -211,10 +211,17 @@ def test_rational_exponents() -> None:
         (giac_mod, "[1,2]", "unsupported", "list"),
         (giac_mod, "incalr0=1", "unsupported", "relation"),
         (maxima_mod, "'integrate(incalr0^incalr0,incalr0)", "unevaluated", "noun form"),
-        (maxima_mod, "-gamma_incomplete(0,-incalr0)", "unsupported", "incomplete gamma"),
+        (maxima_mod, "hypergeometric([1,2,3],[4,5],incalr0)", "unsupported", "only 2F1"),
+        (maxima_mod, "hypergeometric([1,2],3,incalr0)", "unsupported", "only 2F1"),
+        (maxima_mod, "elliptic_e(incalr0)", "unsupported", "1 argument"),
         (maxima_mod, "%gamma", "unsupported", "Euler"),
         (maxima_mod, "incalr0!", "unsupported", "factorial"),
-        (maxima_mod, "psi[0](incalr0)", "unsupported", "psi"),
+        (maxima_mod, "psi[0](incalr0,incalr0)", "unsupported", "3 argument"),
+        (giac_mod, "igamma(1,incalr0,1)", "unsupported", "3 argument"),
+        (giac_mod, "Gamma(1,incalr0,1)", "unsupported", "3 argument"),
+        (fricas_mod, "hypergeometricF([1],[2],incalr0)", "unsupported", "only 2F1"),
+        (fricas_mod, "ellipticPi(incalr0,1)", "unsupported", "2 argument"),
+        (fricas_mod, "weierstrassP(1,2,incalr0)", "unsupported", "unknown fricas function"),
         (maxima_mod, "foo[2](incalr0)", "unsupported", "foo[…]"),
         (maxima_mod, "a[1]", "unsupported", "subscripted"),
         (maxima_mod, "sin(incalr0,incalr0)", "unsupported", "2 argument"),
@@ -260,6 +267,12 @@ T = 0.3
         (giac_mod, "acsch(incalr0)", complex(mpmath.acsch(T))),
         (giac_mod, "acot(incalr0)+asec(incalr0+2)", complex(mpmath.acot(T) + mpmath.asec(T + 2))),
         (giac_mod, "erf(incalr0)+erfc(incalr0)", 1),
+        # Giac: Gamma(a, x) = ugamma(a, x) is the upper incomplete gamma, igamma the lower
+        (giac_mod, "Gamma(1/3,incalr0)", complex(mpmath.gammainc(mpmath.mpf(1) / 3, T))),
+        (giac_mod, "ugamma(1/3,incalr0)", complex(mpmath.gammainc(mpmath.mpf(1) / 3, T))),
+        (giac_mod, "igamma(1/3,incalr0)", complex(mpmath.gammainc(mpmath.mpf(1) / 3, 0, T))),
+        # Psi(x, n) is the n-th polygamma: the order comes last
+        (giac_mod, "Psi(incalr0)+Psi(incalr0,2)", complex(mpmath.digamma(T) + mpmath.psi(2, T))),
         # Maxima
         (maxima_mod, "log(abs(incalr0))", complex(mpmath.log(T))),
         (maxima_mod, "%e^incalr0+%pi", complex(mpmath.exp(T) + mpmath.pi)),
@@ -290,6 +303,46 @@ T = 0.3
         (maxima_mod, "gamma(incalr0)", complex(mpmath.gamma(T))),
         (maxima_mod, "fresnel_s(incalr0)", complex(mpmath.fresnels(T))),
         (maxima_mod, "fresnel_c(incalr0)", complex(mpmath.fresnelc(T))),
+        # Maxima: the amplitude φ and the parameter m = k², as in mpmath
+        (maxima_mod, "elliptic_f(incalr0,1/2)", complex(mpmath.ellipf(T, 0.5))),
+        (maxima_mod, "elliptic_e(incalr0,1/2)", complex(mpmath.ellipe(T, 0.5))),
+        (maxima_mod, "elliptic_pi(1/4,incalr0,1/2)", complex(mpmath.ellippi(0.25, T, 0.5))),
+        (
+            maxima_mod,
+            "elliptic_kc(incalr0)+elliptic_ec(incalr0)",
+            complex(mpmath.ellipk(T) + mpmath.ellipe(T)),
+        ),
+        (
+            maxima_mod,
+            "hypergeometric([1/2,1],[3/2],incalr0)",
+            complex(mpmath.hyp2f1(0.5, 1, 1.5, T)),
+        ),
+        (maxima_mod, "gamma_incomplete(-1,incalr0)", complex(mpmath.gammainc(-1, T))),
+        (
+            maxima_mod,
+            "gamma_incomplete_lower(1/3,incalr0)",
+            complex(mpmath.gammainc(mpmath.mpf(1) / 3, 0, T)),
+        ),
+        (
+            maxima_mod,
+            "gamma_incomplete_regularized(1/3,incalr0)",
+            complex(mpmath.gammainc(mpmath.mpf(1) / 3, T, regularized=True)),
+        ),
+        (
+            maxima_mod,
+            "gamma_incomplete_generalized(1/3,incalr0,1)",
+            complex(mpmath.gammainc(mpmath.mpf(1) / 3, T, 1)),
+        ),
+        (
+            maxima_mod,
+            "expintegral_e(2,incalr0)+expintegral_e1(incalr0)",
+            complex(mpmath.expint(2, T) + mpmath.e1(T)),
+        ),
+        (
+            maxima_mod,
+            "psi[0](incalr0)+psi[1](incalr0)",
+            complex(mpmath.digamma(T) + mpmath.psi(1, T)),
+        ),
         # FriCAS
         (fricas_mod, "log(incalr0)", complex(mpmath.log(T))),
         (fricas_mod, "pi()/(3^(1/2))", complex(mpmath.pi / mpmath.sqrt(3))),
@@ -318,6 +371,30 @@ T = 0.3
         (fricas_mod, "Shi(incalr0)+Chi(incalr0)", complex(mpmath.shi(T) + mpmath.chi(T))),
         (fricas_mod, "li(incalr0+2)+Ei(incalr0)", complex(mpmath.li(T + 2) + mpmath.ei(T))),
         (fricas_mod, "Gamma(incalr0)+erfi(incalr0)", complex(mpmath.gamma(T) + mpmath.erfi(T))),
+        # FriCAS's elliptic integrals take the sine of the amplitude
+        (fricas_mod, "ellipticF(incalr0,-1)", complex(mpmath.ellipf(mpmath.asin(T), -1))),
+        (fricas_mod, "ellipticE(incalr0,1/2)", complex(mpmath.ellipe(mpmath.asin(T), 0.5))),
+        (
+            fricas_mod,
+            "ellipticPi(incalr0,1/2,1/4)",
+            complex(mpmath.ellippi(0.5, mpmath.asin(T), 0.25)),
+        ),
+        (
+            fricas_mod,
+            "ellipticK(incalr0)+ellipticE(incalr0)",
+            complex(mpmath.ellipk(T) + mpmath.ellipe(T)),
+        ),
+        (fricas_mod, "Gamma(1/3,incalr0)", complex(mpmath.gammainc(mpmath.mpf(1) / 3, T))),
+        (
+            fricas_mod,
+            "digamma(incalr0)+polygamma(2,incalr0)",
+            complex(mpmath.digamma(T) + mpmath.psi(2, T)),
+        ),
+        (
+            fricas_mod,
+            "hypergeometricF([1/2,1],[3/2],incalr0)",
+            complex(mpmath.hyp2f1(0.5, 1, 1.5, T)),
+        ),
     ],
 )
 def test_normalization_tables_by_value(module: object, text: str, expected: complex) -> None:
@@ -364,7 +441,37 @@ ROUND_TRIP = [
     r"\frac{3}{4} x - \pi",
     r"\operatorname{erf}(x)",
     r"\Gamma(x+1)",
+    r"\Gamma\left(\frac{1}{3}, x\right) + \psi(x+1)",
+    r"\psi^{(2)}(x+1)",
 ]
+SPECIAL_ROUND_TRIP: list[tuple[type[Printer], object, str]] = [
+    (maxima_mod.MaximaPrinter, maxima_mod, latex)
+    for latex in (
+        r"\operatorname{F}(x \mid \frac{1}{2}) + \operatorname{E}(x \mid \frac{1}{2})",
+        r"\Pi(\frac{1}{4}; x \mid \frac{1}{2}) + \Pi(\frac{1}{4} \mid x)",
+        r"\operatorname{K}(x) + \operatorname{E}(x)",
+        r"{}_2F_1(\frac{1}{2}, 1; \frac{3}{2}; x) + E_{2}(x)",
+    )
+] + [
+    (fricas_mod.FricasPrinter, fricas_mod, latex)
+    for latex in (
+        r"\operatorname{F}(\arcsin x \mid \frac{1}{2})",
+        r"\operatorname{E}(\arcsin x \mid \frac{1}{2}) + \operatorname{E}(x)",
+        r"\Pi(\frac{1}{4}; \arcsin x \mid \frac{1}{2}) + \operatorname{K}(x)",
+    )
+]
+
+
+@pytest.mark.parametrize(("printer", "module", "latex"), SPECIAL_ROUND_TRIP)
+def test_special_functions_round_trip_through_readers(
+    printer: type[Printer], module: object, latex: str
+) -> None:
+    e = p(latex)
+    task = Task("integral.indefinite", e, x)
+    names = engine_names(task)
+    text = printer(names).print(e)
+    back = Reader(module.DIALECT, {v: k for k, v in names.items()}).read(text)  # type: ignore[attr-defined]
+    assert close(back, value(e, 0.3), 0.3), (text, back)
 
 
 @pytest.mark.parametrize(("printer", "module"), PRINTERS)
@@ -403,6 +510,19 @@ def test_printers_round_trip_through_readers(
         ),
         (Apply("li", (x,)), "Li(incalr0)", "expintegral_li(incalr0)", "li(incalr0)"),
         (Apply("erfc", (x,)), "erfc(incalr0)", "erfc(incalr0)", "(1-erf(incalr0))"),
+        (
+            Apply("uppergamma", (Int(2), x)),
+            "Gamma(2,incalr0)",
+            "gamma_incomplete(2,incalr0)",
+            "Gamma(2,incalr0)",
+        ),
+        (Apply("digamma", (x,)), "Psi(incalr0)", "psi[0](incalr0)", "digamma(incalr0)"),
+        (
+            Apply("polygamma", (Int(1), x)),
+            "Psi(incalr0,1)",
+            "psi[1](incalr0)",
+            "polygamma(1,incalr0)",
+        ),
     ],
 )
 def test_printed_forms(e: Expr, giac: str, maxima: str, fricas: str) -> None:
@@ -438,6 +558,11 @@ def test_polylog_printing() -> None:
         (maxima_mod.MaximaPrinter, Derivative(x, x)),
         (maxima_mod.MaximaPrinter, sym("y")),
         (maxima_mod.MaximaPrinter, Const(ConstKind.UNDEFINED)),
+        (maxima_mod.MaximaPrinter, Apply("polygamma", (sym("k"), x))),
+        (fricas_mod.FricasPrinter, Apply("EllipticF", (x, Int(2)))),  # not arcsin(z)
+        (fricas_mod.FricasPrinter, Apply("expint", (Int(2), x))),
+        (giac_mod.GiacPrinter, Apply("EllipticK", (x,))),
+        (giac_mod.GiacPrinter, Apply("hyp2f1", (x, x, x, x))),
     ],
 )
 def test_what_an_engine_cannot_take_is_a_print_error(printer: type[Printer], e: Expr) -> None:
@@ -658,6 +783,9 @@ def test_maxima_recorded_transcripts() -> None:
     assert out.answer is None and out.reason == "unevaluated"
     gamma = maxima_transcript("a", "-gamma_incomplete(0,-incalr0)")
     out = interpret(m, indefinite(r"\frac{e^x}{x}"), gamma)
+    assert out.answer == Neg(Apply("uppergamma", (Int(0), Neg(x))))
+    beta = maxima_transcript("a", "beta(incalr0,2)")
+    out = interpret(m, indefinite("x"), beta)
     assert out.answer is None and out.reason == "unsupported"
     for text, kind in (("inf", ConstKind.INF), ("minf", ConstKind.NEG_INF)):
         out = interpret(m, definite("e^x", "0", r"\infty"), maxima_transcript("a", text))

@@ -12,10 +12,13 @@ status, so a failed integration never leaves a stale value behind.
 ``sqrt``/``surd(a, n)`` are roots (``surd`` is the real root, ``a^(1/3)``
 the principal one, as in Giac); ``Li`` is the logarithmic integral;
 ``sign(u) = u/|u|``; ``acoth``/``asech``/``acsch`` through reciprocals;
+``Gamma(a, x)`` and ``ugamma(a, x)`` are the upper incomplete gamma
+function, ``igamma(a, x)`` the lower one, ``Psi(x)`` is ψ and ``Psi(x, n)``
+is ψ⁽ⁿ⁾ (checked against mpmath in ``test_engines_live``);
 ``+infinity``/``-infinity`` (a whole definite answer) are ±∞, ``infinity``
 (unsigned) and ``undef`` are no value; ``integrate``/``int``/``limit``/
 ``sum`` mean unevaluated; ``when``/``piecewise``/``Heaviside``,
-``euler_gamma``, ``Psi``, ``Zeta``, ``rootof``, … have no IR form.
+``euler_gamma``, ``Zeta``, ``rootof``, … have no IR form.
 
 **Pitfalls handled.** For some definite integrals Giac prints "Error while
 checking exact value with approximate value, returning both!" and answers
@@ -30,17 +33,20 @@ import re
 from collections.abc import Callable, Mapping
 
 from incal.ir.build import PI, E, I
-from incal.ir.nodes import Apply, Const, ConstKind, Domain, Int, Root, Sym
+from incal.ir.nodes import Add, Apply, Const, ConstKind, Domain, Expr, Int, Neg, Root, Sym
 from incal.oracle.engine import Task
 from incal.oracle.engines.base import Outcome, Printer, PrintError, ProcessEngine, odd_index
 from incal.oracle.engines.process import CHUNK, Markers, payload, tagged
 from incal.oracle.engines.syntax import (
     COMMON_CALLS,
     Dialect,
+    Node,
     Reader,
     ReadError,
+    gamma_handler,
     root_handler,
     sign_handler,
+    special,
     unary,
     via,
 )
@@ -78,9 +84,20 @@ class GiacPrinter(Printer):
         "Ei": "Ei",
         "li": "Li",
         "Gamma": "Gamma",
+        "digamma": "Psi",
     }
-    """Giac 1.9 has no ``erfi``, ``Shi``, ``Chi``, Fresnel integrals or
-    ``polylog`` with a value: those problems are not given to it."""
+    """Giac 1.9 has no ``erfi``, ``Shi``, ``Chi``, Fresnel integrals,
+    elliptic integrals or ``polylog`` with a value, and does not evaluate
+    ``hypergeom``: those problems are not given to it."""
+
+    def apply(self, e: Apply) -> str:
+        if e.fn == "uppergamma":
+            a, x = (self.print(arg) for arg in e.args)
+            return f"Gamma({a},{x})"
+        if e.fn == "polygamma":  # Psi(x, n) = ψ⁽ⁿ⁾(x): the order comes last
+            n, x = (self.print(arg) for arg in e.args)
+            return f"Psi({x},{n})"
+        return super().apply(e)
 
     def odd_root(self, e: Root) -> str:
         n = odd_index(e)
@@ -89,6 +106,21 @@ class GiacPrinter(Printer):
                 return f"({self.print(e.radicand)}^(1/{e.index.value}))"  # principal
             raise PrintError("a root with a symbolic index")
         return f"surd({self.print(e.radicand)},{n})"
+
+
+def _igamma(r: Reader, nodes: tuple[Node, ...]) -> Expr:
+    """``igamma(a, x) = γ(a, x) = Γ(a) − Γ(a, x)``, the lower incomplete
+    gamma function (``igamma(a, x, 1)`` is regularized: not read)."""
+    a, x = r.args(nodes, 2, "igamma")
+    return Add((Apply("Gamma", (a,)), Neg(Apply("uppergamma", (a, x)))))
+
+
+def _psi(r: Reader, nodes: tuple[Node, ...]) -> Expr:
+    """``Psi(x) = ψ(x)``; ``Psi(x, n) = ψ⁽ⁿ⁾(x)``, the order last."""
+    if len(nodes) == 1:
+        return Apply("digamma", (r.convert(nodes[0]),))
+    x, n = r.args(nodes, 2, "Psi")
+    return Apply("digamma", (x,)) if n == Int(0) else Apply("polygamma", (n, x))
 
 
 DIALECT = Dialect(
@@ -105,7 +137,10 @@ DIALECT = Dialect(
         "Ci": unary("Ci"),
         "Ei": unary("Ei"),
         "Li": unary("li"),
-        "Gamma": unary("Gamma"),
+        "Gamma": gamma_handler("Gamma"),
+        "ugamma": special("uppergamma", "ugamma"),
+        "igamma": _igamma,
+        "Psi": _psi,
     },
     unevaluated=frozenset({"integrate", "int", "Int", "limit", "sum", "undef"}),
     unsupported={
@@ -116,7 +151,6 @@ DIALECT = Dialect(
         "ifte": "piecewise answers have no IR form",
         "Heaviside": "the step function has no IR form",
         "Dirac": "the delta function has no IR form",
-        "Psi": "the digamma function has no IR form",
         "Zeta": "the zeta function has no IR form",
         "Beta": "the beta function has no IR form",
         "rootof": "an implicit algebraic number",
