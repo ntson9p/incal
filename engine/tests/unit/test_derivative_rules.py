@@ -106,6 +106,24 @@ def test_dependent_variable_stays_as_dy_dx() -> None:
     assert d.result.contains(Derivative(yx, x))
 
 
+_HALF, _THIRD = frac(Int(1), Int(2)), frac(Int(1), Int(3))
+SPECIAL: list[Expr] = [
+    Apply("Gamma", (x,)),
+    Apply("digamma", (x,)),
+    Apply("polygamma", (Int(1), x)),
+    Apply("EllipticF", (x, _HALF)),
+    Apply("EllipticE", (x, _HALF)),
+    Apply("EllipticPi", (_THIRD, x, _HALF)),
+    Apply("EllipticK", (x,)),
+    Apply("EllipticE", (x,)),
+    Apply("hyp2f1", (_HALF, _THIRD, Int(2), x)),
+    Apply("uppergamma", (_HALF, x)),
+    Apply("expint", (Int(2), x)),
+]
+"""One problem for each special-function entry (tested in depth in
+test_special_functions.py)."""
+
+
 def test_every_rule_is_used_and_renders() -> None:
     bundle = load_bundle("en")
     used: set[str] = set()
@@ -113,6 +131,7 @@ def test_every_rule_is_used_and_renders() -> None:
         *PROBLEMS,
         *(deriv(Apply(fn, (x,)), x) for fn in FUNCTION_TABLE),
         *(deriv(Apply(fn, (INNER,)), x) for fn in FUNCTION_TABLE),
+        *(deriv(f, x) for f in SPECIAL),
     ]
     for p in problems:
         d = _solve(p)

@@ -83,6 +83,15 @@ _FUNCS: dict[str, Any] = {
     "Gamma": sympy.gamma,
     "FresnelS": sympy.fresnels,
     "FresnelC": sympy.fresnelc,
+    # the same arguments in the same order (parameter m = k^2 for the
+    # elliptic integrals, as in IR; checked against mpmath in the tests)
+    "EllipticF": sympy.elliptic_f,
+    "EllipticE": sympy.elliptic_e,
+    "EllipticPi": sympy.elliptic_pi,
+    "EllipticK": sympy.elliptic_k,
+    "uppergamma": sympy.uppergamma,
+    "expint": sympy.expint,
+    "polygamma": sympy.polygamma,
 }
 _BACK: dict[Any, str] = {v: k for k, v in _FUNCS.items()}
 
@@ -149,6 +158,11 @@ def to_sympy(e: Expr) -> SympyExpr:
             return sympy.log(args[1], args[0])
         if e.fn == "polylog":
             return sympy.polylog(args[0], args[1])
+        if e.fn == "hyp2f1":
+            a, b, c, z = args
+            return sympy.hyper([a, b], [c], z)
+        if e.fn == "digamma":
+            return sympy.polygamma(0, args[0])  # SymPy's digamma is polygamma(0, ·)
         fn = _FUNCS.get(e.fn)
         if fn is None:
             return sympy.Function(e.fn)(*args)
@@ -219,6 +233,9 @@ def from_sympy(s: SympyExpr) -> Expr:
         # A point mass from differentiating sign(u): zero wherever the
         # classical derivative exists.
         return Int(0)
+    special = _special_from_sympy(s)
+    if special is not None:
+        return special
     fn = _BACK.get(s.func)
     if fn is not None:
         return Apply(fn, tuple(from_sympy(a) for a in s.args))
@@ -234,6 +251,22 @@ def from_sympy(s: SympyExpr) -> Expr:
             return Integral(from_sympy(s.function), var, from_sympy(limit[1]), from_sympy(limit[2]))
         return Integral(from_sympy(s.function), var)
     raise OracleError(f"cannot convert {type(s).__name__} from SymPy")
+
+
+def _special_from_sympy(s: SympyExpr) -> Expr | None:
+    """``hyper([a, b], [c], z)`` → ``hyp2f1``; ``polygamma(0, x)`` (SymPy's
+    ``digamma``) → ``digamma``; ``lowergamma(a, x) = Γ(a) - Γ(a, x)``."""
+    if isinstance(s, sympy.hyper):
+        if len(s.ap) != 2 or len(s.bq) != 1:
+            raise OracleError(f"cannot convert {len(s.ap)}F{len(s.bq)} from SymPy")
+        a, b = (from_sympy(t) for t in s.ap)
+        return Apply("hyp2f1", (a, b, from_sympy(s.bq[0]), from_sympy(s.argument)))
+    if isinstance(s, sympy.polygamma) and s.args[0] == 0:
+        return Apply("digamma", (from_sympy(s.args[1]),))
+    if isinstance(s, sympy.lowergamma):
+        a, x = (from_sympy(t) for t in s.args)
+        return add(Apply("Gamma", (a,)), Neg(Apply("uppergamma", (a, x))))
+    return None
 
 
 def _signed_frac(p: int, q: int) -> Expr:

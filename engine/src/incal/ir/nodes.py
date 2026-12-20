@@ -323,64 +323,117 @@ class Root(Expr):
 # ---------------------------------------------------------------------------
 # Functions
 # ---------------------------------------------------------------------------
-KNOWN_FUNCTIONS: frozenset[str] = frozenset(
-    {
-        "sin",
-        "cos",
-        "tan",
-        "cot",
-        "sec",
-        "csc",
-        "arcsin",
-        "arccos",
-        "arctan",
-        "arccot",
-        "arcsec",
-        "arccsc",
-        "sinh",
-        "cosh",
-        "tanh",
-        "coth",
-        "sech",
-        "csch",
-        "arsinh",
-        "arcosh",
-        "artanh",
-        "exp",
-        "ln",
-        "log",
-        "abs",
-    }
-) | frozenset(
-    {
-        "erf",
-        "erfc",
-        "erfi",
-        "Si",
-        "Ci",
-        "Shi",
-        "Chi",
-        "Ei",
-        "li",
-        "Gamma",
-        "FresnelS",
-        "FresnelC",
-        "polylog",
-    }
+KNOWN_FUNCTIONS: frozenset[str] = (
+    frozenset(
+        {
+            "sin",
+            "cos",
+            "tan",
+            "cot",
+            "sec",
+            "csc",
+            "arcsin",
+            "arccos",
+            "arctan",
+            "arccot",
+            "arcsec",
+            "arccsc",
+            "sinh",
+            "cosh",
+            "tanh",
+            "coth",
+            "sech",
+            "csch",
+            "arsinh",
+            "arcosh",
+            "artanh",
+            "exp",
+            "ln",
+            "log",
+            "abs",
+        }
+    )
+    | frozenset(
+        {
+            "erf",
+            "erfc",
+            "erfi",
+            "Si",
+            "Ci",
+            "Shi",
+            "Chi",
+            "Ei",
+            "li",
+            "Gamma",
+            "FresnelS",
+            "FresnelC",
+            "polylog",
+        }
+    )
+    | frozenset(
+        {
+            "EllipticF",
+            "EllipticE",
+            "EllipticPi",
+            "EllipticK",
+            "hyp2f1",
+            "uppergamma",
+            "expint",
+            "digamma",
+            "polygamma",
+        }
+    )
 )
 """Built-in function names. ``log`` takes ``(base, x)`` and ``polylog``
-``(s, z)``; all others one argument. Any other name is a user function
+``(s, z)``; the functions in :data:`ARITIES` take the numbers of arguments
+listed there; all others one argument. Any other name is a user function
 (``f``, ``g``, …).
 
 The special functions (from ``erf`` on) appear in answers of integrals
 with no elementary antiderivative: the error functions, the sine, cosine,
 hyperbolic and exponential integrals, the logarithmic integral ``li``, the
 gamma function, the Fresnel integrals ``S(x) = \\int_0^x \\sin(πt^2/2)\\,dt``
-and ``C(x)``, and the polylogarithm ``\\operatorname{Li}_s(z)``."""
+and ``C(x)``, the polylogarithm ``\\operatorname{Li}_s(z)``, and:
+
+* the elliptic integrals with the **parameter** ``m = k^2`` (as Mathematica,
+  mpmath, Maxima and SymPy write them): ``EllipticF(φ, m)`` is
+  ``F(φ|m) = \\int_0^φ (1 - m\\sin^2 t)^{-1/2}\\,dt``, ``EllipticE(φ, m)``
+  is ``E(φ|m)`` (the square root in the numerator), ``EllipticPi(n, φ, m)``
+  is ``Π(n; φ|m)`` (an extra factor ``(1 - n\\sin^2 t)^{-1}``); with the
+  amplitude left out (``EllipticK(m)``, ``EllipticE(m)``,
+  ``EllipticPi(n, m)``) they are the complete integrals, ``φ = π/2``.
+  Outside ``|Re φ| ≤ π/2`` they extend quasi-periodically (mpmath's and
+  Mathematica's convention): ``F(φ + kπ|m) = F(φ|m) + 2kK(m)``;
+* ``hyp2f1(a, b, c, z)``: Gauss's hypergeometric function
+  ``{}_2F_1(a, b; c; z)``, principal branch (cut ``z ≥ 1``);
+* ``uppergamma(a, x)``: the upper incomplete gamma function
+  ``Γ(a, x) = \\int_x^∞ t^{a-1}e^{-t}\\,dt``, principal branch;
+* ``expint(n, x)``: the generalized exponential integral
+  ``E_n(x) = \\int_1^∞ e^{-xt}t^{-n}\\,dt``;
+* ``digamma(x)``: ``ψ(x) = Γ'(x)/Γ(x)``, and ``polygamma(n, x)``: its
+  ``n``-th derivative ``ψ^{(n)}(x)``.
+
+Their values are mpmath's (:mod:`incal.verify.evaluate`)."""
+
+ARITIES: dict[str, tuple[int, ...]] = {
+    "EllipticF": (2,),
+    "EllipticE": (1, 2),
+    "EllipticPi": (2, 3),
+    "EllipticK": (1,),
+    "hyp2f1": (4,),
+    "uppergamma": (2,),
+    "expint": (2,),
+    "digamma": (1,),
+    "polygamma": (2,),
+}
+"""Numbers of arguments of the built-in functions with more than one, or
+with a choice (``EllipticE(m)`` and ``EllipticE(φ, m)``); ``log`` and
+``polylog`` have their own checks."""
 
 SPECIAL_FUNCTIONS: frozenset[str] = frozenset(
     {"erf", "erfc", "erfi", "Si", "Ci", "Shi", "Chi", "Ei", "li", "Gamma"}
     | {"FresnelS", "FresnelC", "polylog"}
+    | set(ARITIES)
 )
 """The special functions among :data:`KNOWN_FUNCTIONS`: always printed with
 brackets, ``\\operatorname{erf}(x)``."""
@@ -401,6 +454,10 @@ class Apply(Expr):
             raise ValueError("log takes (base, x); use ln for the natural log")
         if self.fn == "polylog" and len(self.args) != 2:
             raise ValueError("polylog takes (s, z)")
+        arities = ARITIES.get(self.fn)
+        if arities is not None and len(self.args) not in arities:
+            counts = " or ".join(str(n) for n in arities)
+            raise ValueError(f"{self.fn} takes {counts} arguments, not {len(self.args)}")
 
     def children(self) -> tuple[Expr, ...]:
         return self.args

@@ -36,6 +36,7 @@ and the check cannot use it.
 
 from __future__ import annotations
 
+import functools
 from collections.abc import Callable, Mapping
 from fractions import Fraction
 from itertools import pairwise
@@ -167,7 +168,50 @@ _FUNCTIONS: dict[str, Callable[[Mpc], Mpc]] = {
 }
 
 
-KNOWN_FUNCTIONS = frozenset({*_FUNCTIONS, "log", "polylog"})
+def _uppergamma(a: Mpc, x: Mpc) -> Mpc:
+    return mpmath.gammainc(a, x)  # the upper incomplete gamma function: ∫_x^∞
+
+
+@functools.lru_cache(maxsize=64)
+def _complete_pi(n: Mpc, m: Mpc, prec: int) -> Mpc:
+    with mpmath.workprec(prec):
+        return mpmath.ellippi(n, m)
+
+
+def _elliptic_pi(*args: Mpc) -> Mpc:
+    """mpmath's ``Π(n|m)`` and ``Π(n; φ|m)``, with the complete integral of
+    the quasi-periodic part (``|Re φ| > π/2``) remembered: where it is not
+    real mpmath integrates numerically (seconds), and a numeric derivative
+    needs it at every step for the same ``n`` and ``m``."""
+    if len(args) == 2:
+        return _complete_pi(args[0], args[1], mpmath.mp.prec)
+    n, phi, m = args
+    with mpmath.extraprec(max(0, mpmath.mag(mpmath.re(phi)))):
+        k = mpmath.nint(mpmath.re(phi) / mpmath.pi)
+        if abs(mpmath.re(phi)) <= mpmath.pi / 2 or k == 0:
+            return mpmath.ellippi(n, phi, m)
+        shift = 2 * k * _complete_pi(n, m, mpmath.mp.prec)
+        if mpmath.isinf(shift):
+            return mpmath.inf
+        return mpmath.ellippi(n, phi - mpmath.pi * k, m) + shift
+
+
+_SPECIAL: dict[str, Callable[..., Mpc]] = {
+    "EllipticF": mpmath.ellipf,  # (φ, m)
+    "EllipticE": mpmath.ellipe,  # (m) or (φ, m)
+    "EllipticPi": _elliptic_pi,  # (n, m) or (n, φ, m)
+    "EllipticK": mpmath.ellipk,  # (m)
+    "hyp2f1": mpmath.hyp2f1,  # (a, b, c, z)
+    "uppergamma": _uppergamma,  # (a, x)
+    "expint": mpmath.expint,  # (n, x): E_n(x)
+    "digamma": mpmath.digamma,  # (x)
+    "polygamma": mpmath.psi,  # (n, x): ψ^{(n)}(x)
+}
+"""The special functions of more than one argument (and ψ), with mpmath's
+conventions, which are the IR's (:data:`incal.ir.nodes.KNOWN_FUNCTIONS`):
+parameter ``m = k^2`` for the elliptic integrals, principal branches."""
+
+KNOWN_FUNCTIONS = frozenset({*_FUNCTIONS, *_SPECIAL, "log", "polylog"})
 """Functions with a value; any other name is an unknown function."""
 
 
@@ -427,6 +471,13 @@ def _apply(e: Apply, env: Mapping[Sym, Mpc], fns: Functions) -> Mpc | None:
     if e.fn == "polylog":
         order, z = args
         value = mpmath.polylog(order, z)
+        return value if mpmath.isfinite(value) else None
+    special = _SPECIAL.get(e.fn)
+    if special is not None:
+        try:
+            value = special(*args)
+        except mpmath.libmp.NoConvergence:
+            return None  # a series that mpmath cannot sum to the working precision
         return value if mpmath.isfinite(value) else None
     fn = _FUNCTIONS.get(e.fn) or fns.get(e.fn)
     if fn is None or len(args) != 1:

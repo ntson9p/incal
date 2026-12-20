@@ -26,6 +26,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 
 from incal.ir.nodes import (
+    ARITIES,
     Add,
     Apply,
     At,
@@ -834,6 +835,14 @@ class _Interpreter:
                     "parse-polylog-order",
                 )
             base = self.ir(raw.sub)
+        arities = ARITIES.get(name)
+        if arities is not None and 1 not in arities:
+            raise ParseError(
+                f"`{self.source[raw.name_span[0] : raw.name_span[1]] or raw.name}` takes "
+                f"{' or '.join(str(k) for k in arities)} arguments.",
+                raw.arg.span,
+                "parse-function-arity",
+            )
         exponent = None if raw.sup is None or (inverse and not reciprocal) else self.ir(raw.sup)
         arg, end, extra = self._argument(raw)
         span = (raw.span[0], end)

@@ -758,9 +758,19 @@ REAL_WHERE_DEFINED = frozenset(
     {
         "sin", "cos", "tan", "cot", "sec", "csc", "arctan", "arccot",
         "sinh", "cosh", "tanh", "coth", "sech", "csch", "arsinh", "exp", "abs",
+        "digamma",
     }
 )  # fmt: skip
-"""Functions that are real at every real point where they are defined."""
+"""Functions that are real at every real point where they are defined
+(``ψ`` has poles at ``0, -1, -2, …`` and is real everywhere else).
+
+Every other special function can stop being real next to a real point
+where it is real, so it is not listed: ``F(φ|m)``, ``E(φ|m)`` and
+``Π(n; φ|m)`` where ``m\\sin^2 φ`` (or ``n\\sin^2 φ``) passes 1, ``K(m)``
+and ``E(m)`` at ``m = 1``, ``{}_2F_1(a, b; c; z)`` at ``z = 1``,
+``Γ(a, x)`` and ``E_n(x)`` at ``x = 0`` (non-integer ``a`` or ``n``),
+``F_1`` at ``x = 1`` or ``y = 1``. ``ψ^{(n)}(x)`` is left out because its
+order can be any expression."""
 
 
 def may_have_edges(e: Expr) -> bool:

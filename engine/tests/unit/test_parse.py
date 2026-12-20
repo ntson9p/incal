@@ -32,7 +32,7 @@ from incal.ir.build import (
     sub,
     sym,
 )
-from incal.ir.nodes import KNOWN_FUNCTIONS, Add, Dec, Eq, Expr, Int, Mul, Neg, Pow, Root
+from incal.ir.nodes import ARITIES, KNOWN_FUNCTIONS, Add, Dec, Eq, Expr, Int, Mul, Neg, Pow, Root
 from incal.parse import MAX_DEPTH, Assumption, ParseError, ParseResult, parse_latex
 from incal.parse.vocab import GREEK
 from incal.present.latex import to_latex
@@ -312,11 +312,23 @@ def test_function_commands(name: str) -> None:
     assert p(f"\\{name}(x)") == apply(name, x)
 
 
+ONE_ARGUMENT = {f for f in KNOWN_FUNCTIONS if 1 in ARITIES.get(f, (1,))}
+
+
 @pytest.mark.parametrize(
-    "name", sorted(KNOWN_FUNCTIONS - set(LATEX_FUNCTIONS) - {"log", "polylog"}), ids=str
+    "name", sorted(ONE_ARGUMENT - set(LATEX_FUNCTIONS) - {"log", "polylog"}), ids=str
 )
 def test_operatorname_for_other_known_functions(name: str) -> None:
     assert p(f"\\operatorname{{{name}}} x") == apply(name, x)
+
+
+@pytest.mark.parametrize(
+    "name", sorted(f for f in KNOWN_FUNCTIONS - ONE_ARGUMENT - {"log", "polylog"} if f.isalpha())
+)
+def test_functions_of_several_arguments_need_them(name: str) -> None:
+    with pytest.raises(ParseError) as err:
+        parse_latex(f"\\operatorname{{{name}}} x")
+    assert err.value.key == "parse-function-arity"
 
 
 def test_argument_is_the_following_product() -> None:

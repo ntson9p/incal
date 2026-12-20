@@ -1,0 +1,198 @@
+"""The special functions of Phase 2.5 (ADR-0016): elliptic integrals,
+``{}_2F_1``, ``Γ(a, x)``, ``E_n``, ``ψ`` and ``ψ^{(n)}``.
+
+Expected numbers come from mpmath (the IR's reference, docs/03) or from
+SymPy, never from here; expected derivatives from the SymPy oracle.
+"""
+
+from __future__ import annotations
+
+from fractions import Fraction
+
+import mpmath
+import pytest
+
+from incal import oracle
+from incal.core.rules import Context
+from incal.core.steps import Derivation, VStatus
+from incal.ir.build import add, deriv, power, sym
+from incal.ir.nodes import Apply, Derivative, Expr, Frac, Int, Neg
+from incal.oracle.sympy_adapter import from_sympy, to_sympy
+from incal.solvers.derivative import solve_derivative
+from incal.verify import equivalent, verify_derivation, worst_status
+from incal.verify.evaluate import mp_value
+
+x, m, n, a = sym("x"), sym("m"), sym("n"), sym("a")
+HALF, THIRD = Frac(Int(1), Int(2)), Frac(Int(1), Int(3))
+INNER = add(power(x, 2), Int(1))
+
+
+def ap(fn: str, *args: Expr) -> Apply:
+    return Apply(fn, args)
+
+
+@pytest.mark.parametrize(
+    ("fn", "count"),
+    [
+        ("EllipticF", 1),
+        ("EllipticF", 3),
+        ("EllipticE", 3),
+        ("EllipticPi", 1),
+        ("EllipticK", 2),
+        ("hyp2f1", 3),
+        ("uppergamma", 1),
+        ("expint", 1),
+        ("digamma", 2),
+        ("polygamma", 1),
+    ],
+)
+def test_arity_is_checked(fn: str, count: int) -> None:
+    with pytest.raises(ValueError, match=fn):
+        Apply(fn, (x,) * count)
+
+
+# -- values: mpmath's conventions (parameter m = k^2, principal branches) ----------------
+T = mpmath.mpf(3) / 10  # x = 3/10 below
+VALUES: list[tuple[Expr, object]] = [
+    (ap("EllipticF", x, HALF), lambda: mpmath.ellipf(T, 0.5)),
+    (ap("EllipticE", x, HALF), lambda: mpmath.ellipe(T, 0.5)),
+    (ap("EllipticE", x), lambda: mpmath.ellipe(T)),
+    (ap("EllipticK", x), lambda: mpmath.ellipk(T)),
+    (ap("EllipticPi", HALF, x, THIRD), lambda: mpmath.ellippi(0.5, T, mpmath.mpf(1) / 3)),
+    (ap("EllipticPi", x, THIRD), lambda: mpmath.ellippi(T, mpmath.mpf(1) / 3)),
+    (ap("hyp2f1", HALF, THIRD, Int(2), x), lambda: mpmath.hyp2f1(0.5, mpmath.mpf(1) / 3, 2, T)),
+    (ap("uppergamma", HALF, x), lambda: mpmath.gammainc(0.5, T)),
+    (ap("expint", Int(3), x), lambda: mpmath.expint(3, T)),
+    (ap("digamma", x), lambda: mpmath.digamma(T)),
+    (ap("polygamma", Int(2), x), lambda: mpmath.psi(2, T)),
+]
+
+
+@pytest.mark.parametrize(("e", "expected"), VALUES, ids=lambda v: getattr(v, "fn", ""))
+def test_values_are_mpmaths(e: Expr, expected: object) -> None:
+    with mpmath.workdps(30):
+        assert callable(expected)
+        assert mpmath.almosteq(mp_value(e, {x: T}), expected(), 1e-25)
+
+
+def test_quasi_periodic_amplitude() -> None:
+    # F(φ + π|m) = F(φ|m) + 2K(m), as mpmath and Mathematica extend it
+    with mpmath.workdps(30):
+        phi = mpmath.mpf(4)
+        for fn, complete in (("EllipticF", mpmath.ellipk), ("EllipticE", mpmath.ellipe)):
+            value = mp_value(ap(fn, x, HALF), {x: phi})
+            assert mpmath.almosteq(
+                value, mp_value(ap(fn, x, HALF), {x: phi - mpmath.pi}) + 2 * complete(0.5)
+            )
+        pi_value = mp_value(ap("EllipticPi", THIRD, x, HALF), {x: phi})
+        assert mpmath.almosteq(pi_value, mpmath.ellippi(mpmath.mpf(1) / 3, phi, 0.5))
+
+
+@pytest.mark.parametrize(
+    "e",
+    [
+        ap("EllipticK", Int(1)),  # logarithmic singularity
+        ap("digamma", Neg(Int(2))),  # pole
+        ap("uppergamma", Int(0), Int(0)),
+        ap("expint", Int(1), Int(0)),
+        ap("hyp2f1", Int(1), Int(1), Neg(Int(2)), x),  # c a non-positive integer
+    ],
+)
+def test_no_value_at_singularities(e: Expr) -> None:
+    assert mp_value(e, {x: T}) is None
+
+
+# -- SymPy, both ways ---------------------------------------------------------------------
+SYMPY: list[Expr] = [
+    ap("EllipticF", x, m),
+    ap("EllipticE", x, m),
+    ap("EllipticE", m),
+    ap("EllipticK", m),
+    ap("EllipticPi", n, x, m),
+    ap("EllipticPi", n, m),
+    ap("hyp2f1", HALF, a, Int(3), x),  # SymPy orders a and b (2F1 is symmetric in them)
+    ap("uppergamma", a, x),
+    ap("expint", n, x),
+    ap("digamma", x),
+    ap("polygamma", Int(2), x),
+]
+
+
+@pytest.mark.parametrize("e", SYMPY, ids=lambda e: e.fn)
+def test_sympy_round_trip(e: Apply) -> None:
+    assert from_sympy(to_sympy(e)) == e
+
+
+@pytest.mark.parametrize("e", SYMPY, ids=lambda e: e.fn)
+def test_sympy_agrees_with_mpmath(e: Apply) -> None:
+    point = {x: Fraction(3, 10), m: Fraction(1, 3), n: Fraction(1, 5), a: Fraction(3, 2)}
+    s = to_sympy(e)
+    subs = {
+        to_sympy(k): to_sympy(Frac(Int(v.numerator), Int(v.denominator))) for k, v in point.items()
+    }
+    theirs = complex(s.subs(subs).evalf(30))
+    with mpmath.workdps(30):
+        ours = mp_value(e, {k: mpmath.mpf(v.numerator) / v.denominator for k, v in point.items()})
+        assert mpmath.almosteq(ours, theirs, 1e-14)
+
+
+def test_sympy_lowergamma_is_gamma_minus_uppergamma() -> None:
+    import sympy  # noqa: PLC0415 - SymPy only to build the oracle's own form
+
+    e = from_sympy(sympy.lowergamma(sympy.Rational(1, 3), sympy.Symbol("x", real=True)))
+    with mpmath.workdps(30):
+        assert mpmath.almosteq(mp_value(e, {x: T}), mpmath.gammainc(mpmath.mpf(1) / 3, 0, T))
+
+
+# -- derivatives ------------------------------------------------------------------------------
+CTX = Context(variable=x)
+
+DERIVATIVES: list[tuple[Expr, str]] = [
+    (ap("EllipticF", x, m), "diff.elliptic_f"),
+    (ap("EllipticE", x, m), "diff.elliptic_e"),
+    (ap("EllipticPi", HALF, x, THIRD), "diff.elliptic_pi"),
+    (ap("EllipticK", x), "diff.elliptic_k"),
+    (ap("EllipticE", x), "diff.elliptic_e_complete"),
+    (ap("hyp2f1", HALF, Int(2), Int(3), x), "diff.hyp2f1"),
+    (ap("uppergamma", a, x), "diff.uppergamma"),
+    (ap("expint", Int(1), x), "diff.expint"),
+    (ap("expint", n, x), "diff.expint"),
+    (ap("digamma", x), "diff.digamma"),
+    (ap("polygamma", Int(2), x), "diff.polygamma"),
+    (ap("Gamma", x), "diff.gamma"),
+]
+
+
+def _checked(p: Derivative) -> Derivation:
+    d = solve_derivative(p, CTX)
+    assert d is not None, f"no derivation for {p}"
+    d = verify_derivation(d, oracle.symbolic_equal)
+    assert worst_status(d.steps) in (VStatus.PASSED, VStatus.NUMERIC)
+    expected = oracle.differentiate(p.expr, p.var, p.order)
+    agree = equivalent(d.result, expected, oracle.symbolic_equal)
+    assert agree.status in (VStatus.PASSED, VStatus.NUMERIC), agree.method
+    return d
+
+
+@pytest.mark.parametrize(("f", "rule"), DERIVATIVES, ids=lambda v: getattr(v, "fn", v))
+def test_derivative_by_the_table(f: Expr, rule: str) -> None:
+    assert _checked(deriv(f, x)).rule_ids()[0] == rule
+
+
+@pytest.mark.parametrize(("f", "rule"), DERIVATIVES, ids=lambda v: getattr(v, "fn", v))
+def test_derivative_with_the_chain_rule(f: Apply, rule: str) -> None:
+    i = next(k for k, arg in enumerate(f.args) if arg == x)
+    inner = f.replace_at((i,), INNER)
+    d = _checked(deriv(inner, x))
+    assert d.rule_ids()[0] == "diff.chain"
+    assert rule not in d.rule_ids()
+
+
+def test_amplitude_of_an_engine_answer() -> None:
+    # FriCAS's ellipticF(x, -1) is read as F(arcsin x | -1)
+    _checked(deriv(ap("EllipticF", ap("arcsin", x), Neg(Int(1))), x))
+
+
+def test_no_table_entry_when_two_arguments_move() -> None:
+    d = solve_derivative(deriv(ap("EllipticF", x, x), x), CTX)
+    assert d is None or not any(r.startswith("diff.elliptic") for r in d.rule_ids())
