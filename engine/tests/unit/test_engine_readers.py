@@ -32,7 +32,7 @@ from incal.ir.nodes import (
     Root,
     Sym,
 )
-from incal.oracle.engine import Candidate, NoAnswer, Task
+from incal.oracle.engine import Candidate, Case, NoAnswer, Task
 from incal.oracle.engines import FricasEngine, GiacEngine, MaximaEngine
 from incal.oracle.engines import fricas as fricas_mod
 from incal.oracle.engines import giac as giac_mod
@@ -487,7 +487,8 @@ def test_init_scripts_frame_with_split_markers() -> None:
         text = engine.init_script(N)
         assert "<<incal:N:begin>>" not in text and "<<incal:N:end>>" not in text
         assert "N:begin>>" in text and "N:end>>" in text
-    assert MaximaEngine().init_script(N).startswith(":lisp (defun retrieve")
+    maxima = MaximaEngine().init_script(N)
+    assert maxima.startswith(":lisp (progn") and "(defun retrieve" in maxima.split("\n")[0]
 
 
 def test_versions_from_startup_transcripts() -> None:
@@ -681,7 +682,9 @@ def test_fricas_cases_on_the_parameters() -> None:
     out = interpret(f, task, fricas_transcript("a", CASES))
     assert out.answer is not None and len(out.alternatives) == 1
     assert {n.fn for _, n in out.answer.walk() if isinstance(n, Apply)} == {"ln"}
-    assert {n.fn for _, n in out.alternatives[0].walk() if isinstance(n, Apply)} == {"arctan"}
+    alternative = out.alternatives[0]
+    assert alternative.conditions == ()  # FriCAS does not say which case is which
+    assert {n.fn for _, n in alternative.answer.walk() if isinstance(n, Apply)} == {"arctan"}
     # a case without an IR form is left out; with none left there is no answer
     out = interpret(f, task, fricas_transcript("a", "[rootOf(incalr2^5+1),log(incalr2)]"))
     assert out.answer == Apply("ln", (x,)) and out.alternatives == ()
@@ -743,7 +746,7 @@ def test_fricas_recorded_transcripts() -> None:
     assert out.answer is not None and close(out.answer, complex(-mpmath.polylog(2, 0.3)))
     cases = fricas_transcript("a", "[incalr0, incalr0^2]")
     out = interpret(f, indefinite("x"), cases)  # every case is read (and verified later)
-    assert out.answer == x and out.alternatives == (Pow(x, Int(2)),)
+    assert out.answer == x and out.alternatives == (Case(Pow(x, Int(2))),)
     out = interpret(f, indefinite("x"), fricas_transcript("a", "!error", "   >> Error: boom"))
     assert out.answer is None and out.reason == "error"
     for task in (indefinite("x"), cos2):

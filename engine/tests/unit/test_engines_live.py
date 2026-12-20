@@ -217,8 +217,10 @@ def test_giac_pair_is_no_answer(giac: ProcessEngine) -> None:
 
 def test_maxima_questions_and_principal_values(maxima: ProcessEngine) -> None:
     k = sym("k")
-    out = maxima.solve(Task("integral.indefinite", Pow(x, k), x), SECONDS)
+    out = maxima.solve(Task("integral.definite", Pow(x, k), x, Int(1), Int(2)), SECONDS)
     assert isinstance(out, NoAnswer) and out.reason == "unsupported"  # "Is k equal to -1?"
+    # definite integrals are not answered by cases: the question is reported
+    assert out.detail.startswith("maxima asks for a property of a parameter: Is ")
     task = indefinite("x^2")
     assert verified_antiderivative(task, maxima.solve(task, SECONDS))  # the next one works
     out = maxima.solve(definite(r"\frac{1}{x-1}", "0", "3"), SECONDS)

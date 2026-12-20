@@ -44,6 +44,20 @@ class Task:
 
 
 @dataclass(frozen=True)
+class Case:
+    """One of several answers an engine gave to the same problem, for some
+    values of the parameters (ADR-0015)."""
+
+    answer: Expr
+    conditions: tuple[Expr, ...] = ()
+    """The conditions under which the engine gave it (``a b > 0`` when
+    Maxima was told that ``a b`` is positive), as IR relations; empty when
+    the engine does not say (FriCAS). The portfolio verifies the answer
+    where they hold, together with the conditions it derives from the
+    answer itself."""
+
+
+@dataclass(frozen=True)
 class Candidate:
     """An answer from one engine, before verification."""
 
@@ -52,15 +66,23 @@ class Candidate:
     """The answer in ``incal.ir``; ``Const(INF)``/``Const(NEG_INF)`` for a
     definite integral that diverges to ±∞."""
     conditions: tuple[Expr, ...] = ()
-    """Conditions the engine attached (``a > 0``), as IR relations."""
+    """Conditions the engine attached to ``answer`` (``a > 0``), as IR
+    relations (see :attr:`Case.conditions`)."""
     seconds: float = 0.0
     raw: str = ""
     """The engine's output as received: kept for the log, never shown."""
-    alternatives: tuple[Expr, ...] = ()
-    """Other answers the engine gave to the same problem, in its order
-    (FriCAS: one antiderivative per case on the parameters, ``answer``
-    being the first). The portfolio verifies them in order when
-    ``answer`` fails."""
+    alternatives: tuple[Case, ...] = ()
+    """Other answers the engine gave to the same problem, in its order,
+    each with its own conditions (FriCAS: one antiderivative per case on
+    the parameters, ``answer`` being the first; Maxima: one per answer to
+    its questions about the parameters). The portfolio verifies every case
+    when ``answer`` does not verify for all values of the parameters, and
+    keeps the best."""
+
+    @property
+    def cases(self) -> tuple[Case, ...]:
+        """``answer`` with its conditions, then the alternatives."""
+        return (Case(self.answer, self.conditions), *self.alternatives)
 
 
 NoAnswerReason = Literal[
@@ -115,6 +137,7 @@ class Engine(Protocol):
 __all__ = [
     "TASK_IDS",
     "Candidate",
+    "Case",
     "Engine",
     "NoAnswer",
     "NoAnswerReason",

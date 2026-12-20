@@ -30,7 +30,7 @@ from incal.ir.nodes import (
     Root,
 )
 from incal.oracle import errors
-from incal.oracle.engine import TASK_IDS, Candidate, NoAnswer, NoAnswerReason, Task, TaskId
+from incal.oracle.engine import TASK_IDS, Candidate, Case, NoAnswer, NoAnswerReason, Task, TaskId
 from incal.oracle.engines import portfolio as pf
 from incal.oracle.engines import sympy_engine
 from incal.oracle.engines.checks import (
@@ -68,11 +68,13 @@ class Fixed:
         name: str,
         answer: Answer,
         version: str | None = "1.0",
-        alternatives: tuple[Expr, ...] = (),
+        alternatives: tuple[Case, ...] = (),
+        conditions: tuple[Expr, ...] = (),
     ) -> None:
         self.name = name
         self.answer = answer
         self.alternatives = alternatives
+        self.conditions = conditions
         self._version = version
         self.calls = 0
         self.closed = False
@@ -95,6 +97,7 @@ class Fixed:
             self.answer,
             seconds=0.01,
             raw=str(self.answer),
+            conditions=self.conditions,
             alternatives=self.alternatives,
         )
 
@@ -168,7 +171,7 @@ def test_an_answer_real_for_some_parameters_holds_where_it_is_real() -> None:
 
 def test_cases_on_the_parameters() -> None:
     # each case is real for one sign of ab; the one for positive parameters wins
-    fricas = Fixed("fricas", p(LOG_CASE), alternatives=(p(ATAN_CASE),))
+    fricas = Fixed("fricas", p(LOG_CASE), alternatives=(Case(p(ATAN_CASE)),))
     r = run(indefinite(r"\frac{1}{a+bx^2}"), fricas)
     assert r.chosen is not None and r.chosen.answer == p(ATAN_CASE)
     assert r.chosen.conditions == (gt("ab"),) and r.chosen.repairs == ("case-2",)
@@ -179,7 +182,7 @@ def test_cases_on_the_parameters() -> None:
     assert r.chosen.repairs == ("ln-abs",)
     assert ("not for positive parameters", pf.PENALTY_UNUSUAL_CASE) in r.chosen.penalties
     # no case verifies: rejected, with the first case's reason
-    wrong = Fixed("fricas", p("2" + LOG_CASE), alternatives=(p("2" + ATAN_CASE),))
+    wrong = Fixed("fricas", p("2" + LOG_CASE), alternatives=(Case(p("2" + ATAN_CASE)),))
     r = run(indefinite(r"\frac{1}{a+bx^2}"), wrong)
     assert r.chosen is None and "none of the 2 cases verifies" in r.rejected[0].reason
 

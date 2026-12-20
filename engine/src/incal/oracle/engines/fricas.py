@@ -49,7 +49,7 @@ from collections.abc import Callable, Mapping
 
 from incal.ir.build import PI, E, I
 from incal.ir.nodes import Add, Apply, Const, ConstKind, Expr, Int, Mul, Neg, Root, Sym
-from incal.oracle.engine import Task
+from incal.oracle.engine import Case, Task
 from incal.oracle.engines.base import Outcome, Printer, PrintError, ProcessEngine
 from incal.oracle.engines.process import CHUNK, Markers, payload
 from incal.oracle.engines.syntax import (
@@ -358,7 +358,7 @@ def _cases(reader: Reader, text: str) -> Outcome:
         assert first_error is not None
         detail = f"fricas: no case of {len(tree.items)} reads: {first_error.detail}"
         return Outcome(reason=first_error.reason, detail=detail, raw=text)
-    return Outcome(answer=read[0], alternatives=tuple(read[1:]), raw=text)
+    return Outcome(answer=read[0], alternatives=tuple(Case(e) for e in read[1:]), raw=text)
 
 
 def _messages(markers: Markers, text: str) -> str:

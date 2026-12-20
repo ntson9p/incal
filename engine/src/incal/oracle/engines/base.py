@@ -43,7 +43,15 @@ from incal.ir.nodes import (
     Root,
     Sym,
 )
-from incal.oracle.engine import TASK_IDS, Candidate, NoAnswer, NoAnswerReason, Task, TaskId
+from incal.oracle.engine import (
+    TASK_IDS,
+    Candidate,
+    Case,
+    NoAnswer,
+    NoAnswerReason,
+    Task,
+    TaskId,
+)
 from incal.oracle.engines.process import (
     DEFAULT_CPU_SECONDS,
     DEFAULT_MAX_PROBLEMS,
@@ -199,7 +207,10 @@ class Outcome:
     raw: str = ""
     recycle: bool = False
     """Restart the process before the next problem (state may have leaked)."""
-    alternatives: tuple[Expr, ...] = ()
+    conditions: tuple[Expr, ...] = ()
+    """Conditions under which the engine gave ``answer`` (see
+    :attr:`Candidate.conditions`)."""
+    alternatives: tuple[Case, ...] = ()
     """Other answers to the same problem (see :attr:`Candidate.alternatives`)."""
 
 
@@ -257,6 +268,27 @@ class ProcessEngine(ABC):
     @abstractmethod
     def interpret(self, task: Task, markers: Markers, text: str, reader: Reader) -> Outcome:
         """Turn a request transcript into an :class:`Outcome`."""
+
+    def exchange(
+        self,
+        task: Task,
+        names: Mapping[Sym, str],
+        script: Callable[[Markers], str],
+        proc: EngineProcess,
+        *,
+        deadline: float,
+        cancel: threading.Event | None,
+    ) -> Outcome:
+        """Run the request ``script`` on ``proc`` and interpret the
+        transcript. An engine that needs further requests to answer the
+        task (Maxima's questions) overrides this; :class:`ProcessError`
+        from ``proc.run`` may propagate."""
+        markers, text = proc.run(script, deadline, cancel)
+        return self.interpret(task, markers, text, self.reader(names))
+
+    def reader(self, names: Mapping[Sym, str]) -> Reader:
+        """The reader of this engine's output for a task with ``names``."""
+        return Reader(self.dialect(), {v: k for k, v in names.items()})
 
     # -- the Engine contract ---------------------------------------------------------------
     def version(self) -> str | None:
@@ -328,9 +360,7 @@ class ProcessEngine(ABC):
         self._record_version(proc)
         recycle = True
         try:
-            markers, text = proc.run(script, deadline, cancel)
-            reader = Reader(self.dialect(), {v: k for k, v in names.items()})
-            outcome = self.interpret(task, markers, text, reader)
+            outcome = self.exchange(task, names, script, proc, deadline=deadline, cancel=cancel)
             recycle = outcome.recycle or (outcome.answer is None and outcome.reason == "error")
         except ProcessTimeoutError as err:
             return no("timeout", f"no answer within {seconds:g} s", err.output[-2000:])
@@ -347,6 +377,7 @@ class ProcessEngine(ABC):
             answer=outcome.answer,
             seconds=time.monotonic() - start,
             raw=outcome.raw,
+            conditions=outcome.conditions,
             alternatives=outcome.alternatives,
         )
 

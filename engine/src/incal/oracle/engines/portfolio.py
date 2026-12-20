@@ -24,8 +24,10 @@ between runs).
   real only for some values of the parameters (``arctan(x√(ab)/a)/√(ab)``)
   is verified under the conditions where it can be (``ab > 0``,
   :func:`.checks.parameter_conditions`) and carries them (ADR-0015). An
-  engine's cases on the parameters (FriCAS) are each verified, and the
-  best verified case is kept;
+  engine's cases on the parameters (FriCAS's case lists, Maxima's answers
+  to its questions) are each verified, under the conditions the engine
+  gave with the case and those derived from it, and the best verified
+  case is kept;
 * definite integrals: :func:`~incal.verify.equivalent` against the
   integral by quadrature. Where quadrature cannot certify a value
   (``UNKNOWN``: oscillating tails, singular points), a value is accepted
@@ -74,7 +76,7 @@ from incal.ir.nodes import (
     Root,
 )
 from incal.ir.normal import canonical_key
-from incal.oracle.engine import Candidate, Engine, NoAnswer, Task, TaskId
+from incal.oracle.engine import Candidate, Case, Engine, NoAnswer, Task, TaskId
 from incal.oracle.engines.base import ProcessEngine
 from incal.oracle.engines.checks import (
     abs_logs,
@@ -358,7 +360,7 @@ class _State:
         self.symbolic = symbolic
         self.outcomes: dict[str, Outcome] = {}
         self._checks: dict[str, _Check] = {}
-        self._by_answer: dict[Expr, _Check] = {}  # identical answers verify alike
+        self._by_answer: dict[_Answer, _Check] = {}  # identical answers verify alike
         self._agree: dict[tuple[str, str], bool] = {}
         self._singular: str | bool | None = False  # False: not scanned yet
         self._settled: _Settled | None = None
@@ -367,9 +369,10 @@ class _State:
         self.outcomes[outcome.engine] = outcome
         self._settled = None
         if isinstance(outcome, Candidate):
-            same = self._by_answer.get(outcome.answer)
+            key = (outcome.answer, outcome.conditions, outcome.alternatives)
+            same = self._by_answer.get(key)
             if same is None:
-                check = self._by_answer[outcome.answer] = self._check(outcome)
+                check = self._by_answer[key] = self._check(outcome)
             else:
                 check = replace(same, candidate=outcome)
             self._checks[outcome.engine] = check
@@ -385,10 +388,11 @@ class _State:
             assert task.lower is not None and task.upper is not None
             integral = Integral(task.expr, task.var, task.lower, task.upper)
             return _Check(c, c.answer, equivalent(integral, c.answer, self.symbolic))
-        first = self._antiderivative(c, c.answer)
+        first = self._antiderivative(c, c.answer, c.conditions)
         if not c.alternatives or (first.verification.status in _OK and not first.conditions):
             return first
-        cases = [first, *(self._antiderivative(c, a) for a in c.alternatives)]
+        rest = (self._antiderivative(c, a.answer, a.conditions) for a in c.alternatives)
+        cases = [first, *rest]
         verified = [(k, ch) for k, ch in enumerate(cases, 1) if ch.verification.status in _OK]
         if not verified:
             method = f"{first.verification.method}; none of the {len(cases)} cases verifies"
@@ -399,22 +403,28 @@ class _State:
         repairs = (*best.repairs, f"case-{k}")
         return replace(best, verification=Verification(v.status, method), repairs=repairs)
 
-    def _antiderivative(self, c: Candidate, answer: Expr) -> _Check:
+    def _antiderivative(self, c: Candidate, answer: Expr, given: tuple[Expr, ...] = ()) -> _Check:
+        """``answer`` verified where the engine's conditions ``given`` hold
+        (everywhere when there are none); if it is not real there, after
+        the ``ln|u|`` repair, then also where the conditions derived from
+        it hold (ADR-0015). The check carries the conditions it used."""
         task = self.task
         if _has_const(answer, (*_INFINITE, ConstKind.UNDEFINED)):
-            return _Check(c, answer, Verification(VStatus.FAILED, "not a function"))
-        v = antiderivative(task.expr, answer, task.var, self.symbolic)
+            failed = Verification(VStatus.FAILED, "not a function")
+            return _Check(c, answer, _where(failed, given), (), given)
+        v = antiderivative(task.expr, answer, task.var, self.symbolic, given)
         if v.status is not VStatus.FAILED or "not real" not in v.method:
-            return _Check(c, answer, v)
-        repaired = abs_logs(answer, task.var)
+            return _Check(c, answer, _where(v, given), (), given)
+        repaired = abs_logs(answer, task.var, given)
         if repaired != answer:
-            w = antiderivative(task.expr, repaired, task.var, self.symbolic)
+            w = antiderivative(task.expr, repaired, task.var, self.symbolic, given)
             if w.status in _OK:
                 method = f"{w.method}; after {abs_repair_text(answer, repaired)} ({v.method})"
-                return _Check(c, repaired, Verification(w.status, method), ("ln-abs",))
+                w = _where(Verification(w.status, method), given)
+                return _Check(c, repaired, w, ("ln-abs",), given)
         # real only for some values of the parameters: verified where it is
-        conditions = parameter_conditions(answer, task.var)
-        if conditions:
+        conditions = _joined(given, parameter_conditions(answer, task.var))
+        if len(conditions) > len(given):
             fixed = abs_logs(answer, task.var, conditions)
             for form, repairs in ((answer, ()), (fixed, ("ln-abs",))):
                 if repairs and fixed == answer:
@@ -424,7 +434,7 @@ class _State:
                     where = ", ".join(to_text(cond) for cond in conditions)
                     method = f"{w.method}, where {where} ({v.method} otherwise)"
                     return _Check(c, form, Verification(w.status, method), repairs, conditions)
-        return _Check(c, answer, v)
+        return _Check(c, answer, _where(v, given), (), given)
 
     def _agrees(self, a: _Check, b: _Check) -> bool:
         key = (a.candidate.engine, b.candidate.engine)
@@ -565,6 +575,24 @@ class _State:
             complete=complete,
             seconds=seconds,
         )
+
+
+_Answer = tuple[Expr, tuple[Expr, ...], tuple[Case, ...]]
+"""A candidate's answer, its conditions and its other cases."""
+
+
+def _where(v: Verification, conditions: tuple[Expr, ...]) -> Verification:
+    """``v`` with the conditions it was checked under in its method."""
+    if not conditions:
+        return v
+    where = ", ".join(to_text(c) for c in conditions)
+    return Verification(v.status, f"{v.method}, where {where}")
+
+
+def _joined(given: tuple[Expr, ...], derived: tuple[Expr, ...]) -> tuple[Expr, ...]:
+    """The engine's conditions, then the derived ones it does not have."""
+    seen = {canonical_key(c) for c in given}
+    return (*given, *(c for c in derived if canonical_key(c) not in seen))
 
 
 def _rejected(c: _Check, why: str) -> Rejected:
