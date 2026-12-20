@@ -35,6 +35,7 @@ from incal.oracle.engines import portfolio as pf
 from incal.oracle.engines import sympy_engine
 from incal.oracle.engines.checks import (
     abs_logs,
+    abs_repair_text,
     jump,
     nonintegrable_singularity,
     parameter_conditions,
@@ -139,6 +140,14 @@ def test_every_candidate_is_verified_and_logs_are_repaired() -> None:
     assert r.versions == (("fricas", "1.0"), ("giac", "1.0"), ("maxima", "1.0"), ("sympy", "1.0"))
     assert r.complete and not r.divergent
     assert r.alternates() == ()  # the same form twice is one answer
+
+
+def test_ci_of_a_negative_argument_is_repaired_like_a_logarithm() -> None:
+    # FriCAS 1.3.10 and Giac 1.9.0 both answer Ci(2x) (recorded 2026-12-20)
+    r = run(indefinite(r"\frac{\cos(2x)}{x}"), Fixed("fricas", p(r"\operatorname{Ci}(2x)")))
+    assert r.chosen is not None and r.chosen.answer == p(r"\operatorname{Ci}(|2x|)")
+    assert r.chosen.repairs == ("ln-abs",)
+    assert "after Ci u → Ci|u|" in r.chosen.verification.method
 
 
 # FriCAS's two cases of ∫dx/(a + b x²) (recorded; see test_engine_readers.CASES)
@@ -412,10 +421,21 @@ def test_default_portfolio(monkeypatch: pytest.MonkeyPatch) -> None:
         (r"\frac{x \ln x - \ln(x^2+1)}{x}", r"\frac{x \ln|x| - \ln(x^2+1)}{x}"),
         (r"\sin(\ln(x-1))", r"\sin(\ln|x-1|)"),
         (r"\ln 2 + x", r"\ln 2 + x"),
+        # Ci and Chi are not real for negative arguments either (Si is odd, real)
+        (r"\operatorname{Ci}(2x)", r"\operatorname{Ci}(|2x|)"),
+        (r"\operatorname{Chi}(x-1)", r"\operatorname{Chi}(|x-1|)"),
+        (r"\operatorname{Ci}(x^2+1)", r"\operatorname{Ci}(x^2+1)"),
+        (r"\operatorname{Si}(x)", r"\operatorname{Si}(x)"),
     ],
 )
 def test_abs_logs(before: str, after: str) -> None:
     assert abs_logs(p(before), x) == p(after)
+
+
+def test_abs_repair_text() -> None:
+    before = p(r"\ln x + \operatorname{Ci}(2x) + \ln|x+1|")
+    after = abs_logs(before, x)
+    assert abs_repair_text(before, after) == "Ci u → Ci|u|, ln u → ln|u|"
 
 
 def test_abs_logs_in_every_sign_pattern_of_the_parameters() -> None:

@@ -349,9 +349,15 @@ calls; the container provides both).
 - *Antiderivatives:* the derivative check of [07](07-verification-and-quality.md).
   A candidate that fails only because a logarithm is not real (FriCAS and
   SymPy write `ln x` for `∫dx/x`) is repaired once — `ln u → ln|u|` for
-  each logarithm whose argument is negative somewhere on the real line —
-  and verified again in full. Sample points at an edge of the integrand's
-  real domain (x = ±1 for `√(1−x²)`) are skipped.
+  each logarithm whose argument is negative somewhere on the real line,
+  and `Ci u → Ci|u|`, `Chi u → Chi|u|` the same way (FriCAS and Giac write
+  `Ci(2x)` for `∫cos 2x/x dx`) — and verified again in full. Sample points
+  at an edge of the integrand's real domain (x = ±1 for `√(1−x²)`) are
+  skipped. An integrand written with `i` that is real nowhere
+  (`∫dx/(a + ia tan x)`: a wide search finds no real value) leaves nothing
+  to keep real; its derivatives are compared as complex values (principal
+  branches). Without `i` this is not done, since sampling cannot rule out
+  a narrow interval where the integrand is real (`√(1/100 − x²)`).
 - *Definite integrals:* quadrature must agree on two node sets (the
   interval split at an irrational point): tanh-sinh returns 10³⁷–10⁷³ with a
   small error estimate for `∫₀^∞ cos x² dx` and across the pole of

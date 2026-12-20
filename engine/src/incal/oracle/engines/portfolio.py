@@ -18,8 +18,9 @@ between runs).
 * antiderivatives: :func:`~incal.verify.antiderivative` (derivatives agree
   where the integrand is real, and the candidate is real there). A
   candidate that fails only because a logarithm is not real gets one
-  repair, ``ln u → ln|u|`` for logarithms that occur linearly
-  (:func:`.checks.abs_logs`), and is verified again in full. One that is
+  repair, ``ln u → ln|u|`` for logarithms that occur linearly (and
+  ``Ci u → Ci|u|``, ``Chi u → Chi|u|``: :func:`.checks.abs_logs`), and is
+  verified again in full. One that is
   real only for some values of the parameters (``arctan(x√(ab)/a)/√(ab)``)
   is verified under the conditions where it can be (``ab > 0``,
   :func:`.checks.parameter_conditions`) and carries them (ADR-0015). An
@@ -77,6 +78,7 @@ from incal.oracle.engine import Candidate, Engine, NoAnswer, Task, TaskId
 from incal.oracle.engines.base import ProcessEngine
 from incal.oracle.engines.checks import (
     abs_logs,
+    abs_repair_text,
     jump,
     nonintegrable_singularity,
     parameter_conditions,
@@ -408,7 +410,7 @@ class _State:
         if repaired != answer:
             w = antiderivative(task.expr, repaired, task.var, self.symbolic)
             if w.status in _OK:
-                method = f"{w.method}; after ln u → ln|u| ({v.method})"
+                method = f"{w.method}; after {abs_repair_text(answer, repaired)} ({v.method})"
                 return _Check(c, repaired, Verification(w.status, method), ("ln-abs",))
         # real only for some values of the parameters: verified where it is
         conditions = parameter_conditions(answer, task.var)

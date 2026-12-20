@@ -2,10 +2,11 @@
 (docs/13 §3.5–3.6). All of them are deterministic (fixed grids, no
 randomness) and run in the calling thread (mpmath's precision is global).
 
-* :func:`abs_logs` — the ``ln u → ln|u|`` repair of an antiderivative that
-  is not real where the integrand is (FriCAS, SymPy and Giac write
-  ``ln(x)`` for ``∫dx/x``). It only proposes a new candidate, which is then
-  verified in full like any other.
+* :func:`abs_logs` — the ``ln u → ln|u|`` repair (and ``Ci u → Ci|u|``,
+  ``Chi u → Chi|u|``) of an antiderivative that is not real where the
+  integrand is (FriCAS, SymPy and Giac write ``ln(x)`` for ``∫dx/x``). It
+  only proposes a new candidate, which is then verified in full like any
+  other.
 * :func:`jump` — sampling an antiderivative along the real line for jumps
   where the integrand is continuous (Weierstrass-substitution answers jump
   at ``x = π``; docs/13 §3.6 penalty).
@@ -22,6 +23,7 @@ randomness) and run in the calling thread (mpmath's precision is global).
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Callable, Mapping
 from fractions import Fraction
 
@@ -44,7 +46,12 @@ def abs_logs(e: Expr, x: Sym, conditions: tuple[Expr, ...] = ()) -> Expr:
     an engine's complex constant on part of the line. The result is only a
     proposal: the portfolio verifies it in full like any other candidate
     (the repair is right when the coefficient of ``ln u`` is constant,
-    which the verifier confirms)."""
+    which the verifier confirms).
+
+    ``\\operatorname{Ci} u`` and ``\\operatorname{Chi} u`` get the same
+    repair: they are not real for ``u < 0``, while ``\\operatorname{Ci}|u|``
+    has the same derivative (``\\cos`` is even), incal's convention
+    (docs/06 §2.1)."""
     envs = _sign_patterns(tuple(s for s in e.free_symbols() if s != x), conditions)
     memo: dict[Expr, bool] = {}
 
@@ -61,7 +68,7 @@ def abs_logs(e: Expr, x: Sym, conditions: tuple[Expr, ...] = ()) -> Expr:
             new_kids = tuple(walk(k) for k in kids)
             if new_kids != kids:
                 n = n.rebuild(new_kids)
-        if isinstance(n, Apply) and n.fn in ("ln", "log"):
+        if isinstance(n, Apply) and n.fn in _EVEN_DERIVATIVE_ARGUMENT:
             u = n.args[-1]
             if (
                 not (isinstance(u, Apply) and u.fn == "abs")
@@ -73,6 +80,28 @@ def abs_logs(e: Expr, x: Sym, conditions: tuple[Expr, ...] = ()) -> Expr:
 
     return walk(e)
 
+
+def abs_repair_text(before: Expr, after: Expr) -> str:
+    """What :func:`abs_logs` did to ``before``, for a verification report:
+    ``ln u → ln|u|``, ``Ci u → Ci|u|``, … (in a fixed order)."""
+
+    def counts(e: Expr) -> Counter[str]:
+        return Counter(
+            n.fn
+            for _, n in e.walk()
+            if isinstance(n, Apply)
+            and n.fn in _EVEN_DERIVATIVE_ARGUMENT
+            and isinstance(n.args[-1], Apply)
+            and n.args[-1].fn == "abs"
+        )
+
+    was, now = counts(before), counts(after)
+    changed = sorted(g for g in now if now[g] > was[g])
+    return ", ".join(f"{g} u → {g}|u|" for g in changed)
+
+
+_EVEN_DERIVATIVE_ARGUMENT = frozenset({"ln", "log", "Ci", "Chi"})
+"""Functions ``g`` with ``g(|u|)' = g(u)'`` wherever ``g(u)`` is real."""
 
 _LOG_GRID = tuple(mpmath.mpf(k) / 4 + mpmath.mpf(1) / 97 for k in range(-32, 33))
 """``[-8, 8]`` in steps of 1/4, shifted off the simple points."""
@@ -371,4 +400,10 @@ def _grows(fn: Fn, c: Mpc, side: int, w: Mpc) -> bool:
     return bool(p >= _P_MIN)
 
 
-__all__ = ["abs_logs", "jump", "nonintegrable_singularity", "parameter_conditions"]
+__all__ = [
+    "abs_logs",
+    "abs_repair_text",
+    "jump",
+    "nonintegrable_singularity",
+    "parameter_conditions",
+]
