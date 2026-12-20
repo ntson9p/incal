@@ -166,8 +166,14 @@ shown by two sequences of points that the verifier evaluates, and SymPy's
 "no limit" as a confirmation (never against steps that find a value) bring
 the corpus to 470 full steps (88.5%), 61 answer only, 0 unsolved, 0
 verification failures, no row worse; one-sided 30 of 32 (9 before),
-infinite 21 of 21. Next: series expansions, symbolic parameters (16 rows),
-exponentials with different bases (`\frac{3^x + 2^x}{3^x - 2^x}`).
+infinite 21 of 21. P3.5c: exponentials with other bases (an exact rate
+`q + Σ k_p \ln p` in the growth order, and a quotient divided by its
+dominant exponential, `\frac{3^x + 2^x}{3^x - 2^x}`) bring the corpus to
+480 full steps (**90.4%**, the exit target), 51 answer only, 0 unsolved,
+0 verification failures, no row worse; growth 23 of 25, sequences 27 of
+30, indeterminate powers 33 of 35. Next: series expansions, symbolic
+parameters (16 rows), and the review of 50 solutions for the exit
+criteria.
 
 Exit criteria: ≥ 90% full steps on a 500-problem limit corpus; 0 verification
 failures; the developer (optionally with a teacher) rates 50 random calculus

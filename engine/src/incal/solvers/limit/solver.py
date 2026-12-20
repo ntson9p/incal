@@ -42,6 +42,7 @@ from incal.ir.nodes import Apply, Const, ConstKind, Expr, Int, Limit, Mul, Pow, 
 from incal.ir.subst import substitute
 from incal.solvers.integral.common import bracketed, depends, rewrite_step, subproblem
 from incal.solvers.limit.analysis import Approach, Fact, analyze, approach_of, positive_near
+from incal.solvers.limit.exponentials import EXPONENTIALS
 from incal.solvers.limit.forms import FORMS
 from incal.solvers.limit.methods import METHODS, REWRITE_COST
 from incal.solvers.limit.sides import oscillation
@@ -149,7 +150,7 @@ def _by_sides(goal: Limit, ctx: Context, depth: int, memo: _Memo) -> Derivation 
     return Derivation(goal, value, (step,), right.cost + left.cost + REWRITE_COST)
 
 
-REWRITES = (*METHODS, *FORMS)
+REWRITES = (*METHODS, *FORMS, *EXPONENTIALS)
 """Every rewrite of a limit's body, in the order they are tried (ties keep
 the first)."""
 

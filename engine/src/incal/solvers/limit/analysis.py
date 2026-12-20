@@ -51,6 +51,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from fractions import Fraction
+from functools import total_ordering
 
 import mpmath
 
@@ -106,12 +107,122 @@ class Approach:
         return infinity_sign(self.point) != 0
 
 
+MAX_FACTORED = 10**6
+"""The largest base whose logarithm a rate takes apart into primes."""
+
+
+@total_ordering
+@dataclass(frozen=True)
+class Rate:
+    """An exponential rate ``q + Σ k_p \\ln p`` (``q`` and ``k_p`` rational,
+    ``p`` prime): ``e^{qT}`` grows like ``e^{qT}``, ``3^T`` like
+    ``e^{T \\ln 3}``. The logarithms of the primes and 1 are independent
+    over the rationals (``e^q`` is transcendental for a rational ``q ≠ 0``),
+    so a rate is 0 only when every coefficient is: equality is exact
+    (``4^T`` and ``2^{2T}`` have the same rate), and the sign of a nonzero
+    rate is read numerically."""
+
+    q: Fraction = Fraction(0)
+    logs: tuple[tuple[int, Fraction], ...] = ()
+    """``(p, k_p)`` by increasing prime, no zero coefficient."""
+
+    @staticmethod
+    def of(q: Fraction | int) -> Rate:
+        return Rate(Fraction(q))
+
+    @staticmethod
+    def log(a: Fraction) -> Rate | None:
+        """``\\ln a`` for a rational ``a > 0`` (``None`` when ``a`` is too
+        large to take apart)."""
+        if a <= 0 or max(a.numerator, a.denominator) > MAX_FACTORED:
+            return None
+        logs: dict[int, Fraction] = {}
+        for n, sign in ((a.numerator, 1), (a.denominator, -1)):
+            for prime, k in prime_powers(n):
+                logs[prime] = logs.get(prime, Fraction(0)) + sign * k
+        return Rate(Fraction(0), _sorted_logs(logs))
+
+    def __add__(self, other: Rate) -> Rate:
+        logs = dict(self.logs)
+        for prime, k in other.logs:
+            logs[prime] = logs.get(prime, Fraction(0)) + k
+        return Rate(self.q + other.q, _sorted_logs(logs))
+
+    def __mul__(self, k: Fraction | int) -> Rate:
+        return Rate(self.q * k, _sorted_logs({p: c * k for p, c in self.logs}))
+
+    def __neg__(self) -> Rate:
+        return self * -1
+
+    def __bool__(self) -> bool:
+        return bool(self.q) or bool(self.logs)
+
+    def sign(self) -> int:
+        """``1``, ``-1`` or ``0``."""
+        if not self.logs:
+            return (self.q > 0) - (self.q < 0)
+        digits = 30
+        while True:  # nonzero: enough digits show its sign
+            with mpmath.workdps(digits):
+                v = mpmath.mpf(self.q.numerator) / self.q.denominator
+                for prime, k in self.logs:
+                    v += mpmath.mpf(k.numerator) / k.denominator * mpmath.log(prime)
+                if abs(v) > mpmath.mpf(10) ** (10 - digits):
+                    return 1 if v > 0 else -1
+            digits *= 2
+
+    def __lt__(self, other: object) -> bool:
+        other_rate = _as_rate(other)
+        if other_rate is None:
+            return NotImplemented
+        return (self + -other_rate).sign() < 0
+
+    def __eq__(self, other: object) -> bool:
+        other_rate = _as_rate(other)
+        if other_rate is None:
+            return NotImplemented
+        return self.q == other_rate.q and self.logs == other_rate.logs
+
+    def __hash__(self) -> int:
+        return hash((self.q, self.logs))
+
+
+def _as_rate(e: object) -> Rate | None:
+    if isinstance(e, Rate):
+        return e
+    if isinstance(e, (int, Fraction)):
+        return Rate.of(e)
+    return None
+
+
+def _sorted_logs(logs: dict[int, Fraction]) -> tuple[tuple[int, Fraction], ...]:
+    return tuple((p, k) for p, k in sorted(logs.items()) if k)
+
+
+def prime_powers(n: int) -> list[tuple[int, int]]:
+    """``n = ∏ p^k`` (trial division; ``n ≤`` :data:`MAX_FACTORED`)."""
+    out: list[tuple[int, int]] = []
+    p = 2
+    while p * p <= n:
+        k = 0
+        while n % p == 0:
+            n //= p
+            k += 1
+        if k:
+            out.append((p, k))
+        p += 1
+    if n > 1:
+        out.append((n, 1))
+    return out
+
+
 @dataclass(frozen=True, order=True)
 class Order:
     """``|g| ≈ C e^{aT} T^b (\\ln T)^c`` as ``T → ∞`` (compared
-    lexicographically: exponentials, then powers, then logarithms)."""
+    lexicographically: exponentials, then powers, then logarithms; the
+    exponential rate ``a`` may hold logarithms, ``3^T = e^{T \\ln 3}``)."""
 
-    a: Fraction = Fraction(0)
+    a: Rate = Rate()
     b: Fraction = Fraction(0)
     c: Fraction = Fraction(0)
 
@@ -886,7 +997,7 @@ class _Analyzer:
         order: Order | None = None
         line = as_poly(u, self.at.var) if self.at.infinite else None
         if line is not None and poly.degree(line) == 1:
-            order = Order(a=line[1] * self.at.direction)
+            order = Order(a=Rate.of(line[1] * self.at.direction))
         if inner.infinite > 0:
             value: Expr = INF
             side = 0
@@ -930,10 +1041,17 @@ class _Analyzer:
             )
         grows = inner.infinite > 0 if big else inner.infinite < 0
         value: Expr = INF if grows else Int(0)
+        order: Order | None = None
+        line = as_poly(u, self.at.var) if self.at.infinite else None
+        r = rational(a)
+        rate = None if r is None else Rate.log(r)
+        if line is not None and poly.degree(line) == 1 and rate is not None:
+            order = Order(a=rate * (line[1] * self.at.direction))  # a^u = e^{u \ln a}
         return Fact(
             g,
             value,
             side=0 if grows else 1,
+            order=order,
             rule="lim.exp_infinity" if grows else "lim.exp_minus_infinity",
             message="lim-exp-infinity" if grows else "lim-exp-minus-infinity",
             params=_params({"u": u, "f": g, "value": value, "inner": inner.value}),
@@ -1000,9 +1118,9 @@ class _Analyzer:
         slope = line[1] * self.at.direction if line is not None and poly.degree(line) == 1 else None
         grows: Expr = INF if sign > 0 else NEG_INF
         if g.fn == "sinh":
-            return grows, 0, None if slope is None else Order(a=abs(slope))
+            return grows, 0, None if slope is None else Order(a=Rate.of(abs(slope)))
         if g.fn == "cosh":
-            return INF, 0, None if slope is None else Order(a=abs(slope))
+            return INF, 0, None if slope is None else Order(a=Rate.of(abs(slope)))
         if g.fn in ("arsinh", "erfi", "Shi"):
             return grows, 0, None
         if g.fn == "erfc":
@@ -1412,4 +1530,15 @@ def _rebuild_power(g: Expr, inner: Expr) -> Expr:
     return Root(inner, g.index)
 
 
-__all__ = ["FLAT", "Approach", "Fact", "Order", "analyze", "approach_of", "positive_near"]
+__all__ = [
+    "FLAT",
+    "MAX_FACTORED",
+    "Approach",
+    "Fact",
+    "Order",
+    "Rate",
+    "analyze",
+    "approach_of",
+    "positive_near",
+    "prime_powers",
+]

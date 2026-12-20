@@ -143,7 +143,7 @@ numeric evaluation.
 
 **In place now** (`incal.solvers.limit`, used by improper integrals): an
 exact bottom-up analysis gives each part a fact (limit, side of approach,
-growth order `e^{aT}T^b(\ln T)^c`) from continuity, rational functions by
+growth order `e^{aT}T^b(\ln T)^c`, with an exact rate `a = q + Σ k_p \ln p` so that `3^T = e^{T \ln 3}` compares with `e^T` and `2^T`, P3.5c) from continuity, rational functions by
 dominant terms or cancelled factors, standard limits (`e^u`, `\ln u`,
 `\arctan u`, `\operatorname{erf} u`, `\operatorname{Si} u`, …), the limit
 laws when no indeterminate form arises, growth comparison for `0·∞`, and the
@@ -177,6 +177,7 @@ wins, ties keep the first method):
 | a root as a power (P3.5b) | `\sqrt[n]{a}` with an index that depends on the variable, `a > 0` | `\sqrt[n]{n} = n^{1/n}`, then `e^{g \ln f}` |
 | absolute values on one side (P3.6) | `\|u\|` as `t → p^{+}`, `t → p^{-}` or `t → ±∞`, where `u` keeps one sign | `\|u\| = u` where `u > 0`, `\|u\| = -u` where `u < 0` (`\frac{\|x\|}{x} = \frac{x}{x}` as `x → 0^{+}`) |
 | `\sqrt{u^2}` (P3.6) | the square root of a square | `\sqrt{u^2} = \|u\|`, then absolute values on one side |
+| the dominant exponential (P3.5c) | a quotient at `±∞` whose denominator has one fastest-growing term, an exponential (a term with a finite limit counts as order zero), and whose numerator has no finite limit | divide both by it, term by term (one step when the denominator is that exponential alone), each quotient of exponentials written as one power base by base over the primes: `\frac{3^x + 2^x}{3^x - 2^x} = \frac{1 + (2/3)^x}{1 - (2/3)^x}`, `\frac{5}{2^{2x+1}} = \frac{5}{2 \cdot 4^x}` |
 
 **Standard limits** (`incal.solvers.limit.standard`, P3.4): as `u → 0`
 with `u ≠ 0` near the point, `\frac{N(u)}{u^m} → c` for `\sin u`, `\tan u`,
@@ -258,6 +259,12 @@ Details:
   written without bars; at the point both one-sided limits are found, and
   when they differ "the limit does not exist" with both values shown.
   Piecewise functions and `\lfloor x\rfloor` will take the same route.
+- **Exponential rates** (P3.5c): `a^T` with a rational `a > 0` grows like
+  `e^{T \ln a}`, and `\ln a` is kept as a sum over the primes of `a`. The
+  logarithms of the primes and 1 are independent over the rationals, so a
+  rate is 0 only when every coefficient is: ties are exact (`4^T` and
+  `2^{2T}`), and the sign of a nonzero rate is read numerically, with more
+  digits until it is clear.
 - **Sequences** (`n → ∞`, integer `n`): same strategy plus `\sqrt[n]{n} → 1`,
   ratio arguments, and the growth hierarchy `\ln n ≪ n^p ≪ a^n ≪ n! ≪ n^n`.
 - **Verification:** oracle value(s) must agree; numeric evaluation along

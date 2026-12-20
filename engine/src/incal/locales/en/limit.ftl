@@ -192,3 +192,9 @@ lim-oscillates = As \({ $t } \to { $p }\), { $u } tends to { $u_limit }, so { $g
 
 lim-oscillates-product = As \({ $t } \to { $p }\), { $u } tends to { $u_limit }, so { $g } keeps taking every value from \(-1\) to \(1\), while { $h } does not tend to 0. Along the points { $first } (\({ $k } = 1, 2, 3, \dots\)) the function tends to { $a }, and along { $second } to { $b }; both sequences of points tend to { $p }. Two sequences that tend to { $p } give different limits, so the limit does not exist.
     .title = The function oscillates
+
+lim-divide-dominant = Both the numerator and the denominator grow without bound, and in the denominator { $term } grows faster than every other term. We divide both by { $term }, which does not change the value of the fraction.
+    .title = Divide by { $term }
+
+lim-divide-terms-exp = We divide each term by { $term } and write each quotient of exponentials as one power, as in { $law }.
+    .title = Divide each term by { $term }
