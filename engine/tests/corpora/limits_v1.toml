@@ -1,0 +1,4931 @@
+# Phase 3 limit corpus v1: textbook-style limit problems (first-year
+# calculus), written in-house by an AI agent from a brief; provenance, the
+# category table, the difficulty mix, oracle usage and the dropped problems
+# are in limits_v1.md.
+#
+# Inputs follow docs/04-latex-input.md: `\lim_{x\to a}`, `\lim_{x\to a^{+}}`,
+# `\lim_{x\to a^{-}}`, `\lim_{x\to\infty}`, `\lim_{x\to -\infty}` and
+# `\lim_{n\to\infty}` for sequences (n is read as a real variable). The limit
+# variable is the one under `\lim`; every other letter is a real constant
+# (category "parameters"). `\log x` would be the base-10 logarithm (docs/04
+# section 2); the corpus writes `\ln`. The operand of `\lim` ends at a `+`,
+# `-` or `\cdot` at its top level (as a function argument does), so sums are
+# written in brackets: `\lim_{x\to\infty}\left(\sqrt{x^2+x}-x\right)`.
+#
+# Keys besides id/latex (the loader ignores unknown keys):
+#   category, difficulty  informational ("easy" | "medium" | "hard");
+#   oracle, oracle_answer the accepted reference answer and the oracle that
+#                         gave it ("sympy", "giac", "maxima", "fricas"). The
+#                         answer is a number, '\infty' or '-\infty', or
+#                         '\text{DNE}' when the limit does not exist. Written
+#                         by tools/limit_corpus_check.py and accepted only
+#                         after incal's verifier passed it (numeric evaluation
+#                         of the limit). "a+b": the numeric evaluation cannot
+#                         settle and the two oracles agree. For '\text{DNE}':
+#                         the oracle(s) of the one-sided values ("a/b" when
+#                         they differ), or the engines that say there is no
+#                         limit ("giac+maxima+fricas");
+#   confirmed_by          the other oracles that give the same value (every
+#                         accepted value is confirmed by at least one other
+#                         oracle; for dne = "sides", both one-sided values);
+#   dne                   "sides": the one-sided limits differ (stored as
+#                         left/right); "oscillation": at least two engines say
+#                         there is no limit and the values keep oscillating;
+#   left, right           the one-sided limits of a dne = "sides" problem.
+#
+# No `expect_status` gates yet: they are set after triage of the limit
+# solver. LaTeX is written in TOML literal strings ('...'), so a backslash is
+# a single backslash.
+
+title = "Phase 3 limits v1"
+family = "limit"
+
+# ---------------------------------------------------------------------------
+# direct (dir, 30): Direct substitution: polynomials, rational, root, trigonometric, exponential and logarithmic functions at points of continuity.
+# ---------------------------------------------------------------------------
+
+[[problem]]
+id = "dir001"
+latex = '\lim_{x\to 2}\left(3x^2-5x+1\right)'
+category = "direct"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '3'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "dir002"
+latex = '\lim_{x\to -1}\left(x^3+2x^2-x+4\right)'
+category = "direct"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '6'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "dir003"
+latex = '\lim_{x\to 3}\frac{x^2+1}{x+2}'
+category = "direct"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '2'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "dir004"
+latex = '\lim_{x\to 0}\frac{2x+5}{x^2-3}'
+category = "direct"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '-\frac{5}{3}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "dir005"
+latex = '\lim_{x\to 4}\sqrt{2x+1}'
+category = "direct"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '3'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "dir006"
+latex = '\lim_{x\to\pi}\cos x'
+category = "direct"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '-1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "dir007"
+latex = '\lim_{x\to \frac{\pi}{6}}\sin x'
+category = "direct"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\frac{1}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "dir008"
+latex = '\lim_{x\to 1}e^{x^2-1}'
+category = "direct"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "dir009"
+latex = '\lim_{x\to e}\ln x'
+category = "direct"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "dir010"
+latex = '\lim_{t\to 2}\left(t^2-4t\right)^3'
+category = "direct"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '-64'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "dir011"
+latex = '\lim_{x\to 8}\sqrt[3]{x}'
+category = "direct"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '2'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "dir012"
+latex = '\lim_{x\to -2}\left|x^2-9\right|'
+category = "direct"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '5'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "dir013"
+latex = '\lim_{x\to 1}\frac{\ln x+1}{x}'
+category = "direct"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "dir014"
+latex = '\lim_{x\to \frac{\pi}{4}}\tan x'
+category = "direct"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "dir015"
+latex = '\lim_{x\to 0}\arctan(x+1)'
+category = "direct"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\frac{\pi}{4}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "dir016"
+latex = '\lim_{x\to 3}\frac{\sqrt{x+1}}{x-1}'
+category = "direct"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "dir017"
+latex = '\lim_{x\to -3}\frac{x^2-2x}{x+1}'
+category = "direct"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '-\frac{15}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "dir018"
+latex = '\lim_{x\to \frac{1}{2}}\left(4x^2-1\right)'
+category = "direct"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "dir019"
+latex = '\lim_{x\to 2}2^{x}'
+category = "direct"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '4'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "dir020"
+latex = '\lim_{x\to 0}\frac{e^{x}+e^{-x}}{2}'
+category = "direct"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "dir021"
+latex = '\lim_{x\to\pi/2}x\sin x'
+category = "direct"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\frac{\pi}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "dir022"
+latex = '\lim_{x\to 1}\left(\frac{x+1}{x+3}\right)^{2}'
+category = "direct"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\frac{1}{4}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "dir023"
+latex = '\lim_{x\to 0}\sqrt{9-x^2}'
+category = "direct"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '3'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "dir024"
+latex = '\lim_{h\to 0}(3+h)^2'
+category = "direct"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '9'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "dir025"
+latex = '\lim_{x\to 2}\ln\left(x^2-3\right)'
+category = "direct"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "dir026"
+latex = '\lim_{x\to 0}\frac{1+\sin x}{2+\cos x}'
+category = "direct"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\frac{1}{3}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "dir027"
+latex = '\lim_{x\to\pi}\frac{\sin x}{x}'
+category = "direct"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "dir028"
+latex = '\lim_{x\to 1}\frac{e^{x}}{x+1}'
+category = "direct"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\frac{e}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "dir029"
+latex = '\displaystyle\lim_{x\to 3}\left(x^{2}-2\right)\left(x+1\right)'
+category = "direct"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '28'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "dir030"
+latex = '\lim_{x\to 0}\cos\left(\pi e^{x}\right)'
+category = "direct"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '-1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+# ---------------------------------------------------------------------------
+# factor-cancel (fac, 50): 0/0 at a point for rational functions: factor and cancel, including difference quotients and complex fractions.
+# ---------------------------------------------------------------------------
+
+[[problem]]
+id = "fac001"
+latex = '\lim_{x\to 2}\frac{x^2-4}{x-2}'
+category = "factor-cancel"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '4'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "fac002"
+latex = '\lim_{x\to 3}\frac{x^2-9}{x-3}'
+category = "factor-cancel"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '6'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "fac003"
+latex = '\lim_{x\to 1}\frac{x^2-3x+2}{x-1}'
+category = "factor-cancel"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '-1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "fac004"
+latex = '\lim_{x\to 2}\frac{x^2-5x+6}{x^2-4}'
+category = "factor-cancel"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '-\frac{1}{4}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "fac005"
+latex = '\lim_{x\to -3}\frac{x^2+5x+6}{x^2-9}'
+category = "factor-cancel"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\frac{1}{6}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "fac006"
+latex = '\lim_{x\to 4}\frac{x^2-16}{x^2-3x-4}'
+category = "factor-cancel"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\frac{8}{5}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "fac007"
+latex = '\lim_{x\to 1}\frac{x^3-1}{x-1}'
+category = "factor-cancel"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '3'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "fac008"
+latex = '\lim_{x\to 2}\frac{x^3-8}{x-2}'
+category = "factor-cancel"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '12'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "fac009"
+latex = '\lim_{x\to -2}\frac{x^3+8}{x+2}'
+category = "factor-cancel"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '12'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "fac010"
+latex = '\lim_{x\to 1}\frac{x^4-1}{x-1}'
+category = "factor-cancel"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '4'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "fac011"
+latex = '\lim_{x\to 1}\frac{x^3-1}{x^2-1}'
+category = "factor-cancel"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\frac{3}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "fac012"
+latex = '\lim_{x\to -1}\frac{x^3+1}{x^2-1}'
+category = "factor-cancel"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '-\frac{3}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "fac013"
+latex = '\lim_{x\to 0}\frac{2x^3-5x^2}{x^2}'
+category = "factor-cancel"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '-5'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "fac014"
+latex = '\lim_{x\to 0}\frac{x^3+x^2}{2x^2-x}'
+category = "factor-cancel"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "fac015"
+latex = '\lim_{h\to 0}\frac{(1+h)^2-1}{h}'
+category = "factor-cancel"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '2'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "fac016"
+latex = '\lim_{h\to 0}\frac{(2+h)^3-8}{h}'
+category = "factor-cancel"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '12'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "fac017"
+latex = '\lim_{x\to 3}\frac{2x^2-5x-3}{x-3}'
+category = "factor-cancel"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '7'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "fac018"
+latex = '\lim_{x\to \frac{1}{2}}\frac{2x^2+x-1}{2x-1}'
+category = "factor-cancel"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\frac{3}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "fac019"
+latex = '\lim_{x\to -\frac{1}{3}}\frac{3x^2-2x-1}{3x+1}'
+category = "factor-cancel"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '-\frac{4}{3}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "fac020"
+latex = '\lim_{x\to 2}\frac{x^4-16}{x-2}'
+category = "factor-cancel"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '32'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "fac021"
+latex = '\lim_{x\to 1}\frac{x^5-1}{x-1}'
+category = "factor-cancel"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '5'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "fac022"
+latex = '\lim_{x\to 2}\frac{x^2-4x+4}{x^2-x-2}'
+category = "factor-cancel"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "fac023"
+latex = '\lim_{x\to 1}\frac{x^2-2x+1}{x^3-x}'
+category = "factor-cancel"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "fac024"
+latex = '\lim_{x\to 3}\frac{x^3-27}{x^2-9}'
+category = "factor-cancel"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\frac{9}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "fac025"
+latex = '\lim_{x\to -2}\frac{x^2+x-2}{x^2+5x+6}'
+category = "factor-cancel"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '-3'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "fac026"
+latex = '\lim_{x\to 1}\frac{x^3-3x+2}{x^2-1}'
+category = "factor-cancel"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "fac027"
+latex = '\lim_{x\to 1}\frac{x^3-3x+2}{x^4-4x+3}'
+category = "factor-cancel"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '\frac{1}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "fac028"
+latex = '\lim_{x\to 2}\frac{x^3-2x^2-4x+8}{x^2-4x+4}'
+category = "factor-cancel"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '4'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "fac029"
+latex = '\lim_{t\to 1}\frac{t^4-1}{t^3-1}'
+category = "factor-cancel"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\frac{4}{3}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "fac030"
+latex = '\lim_{x\to 0}\frac{(x+3)^2-9}{x}'
+category = "factor-cancel"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '6'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "fac031"
+latex = '\lim_{x\to 0}\frac{\frac{1}{x+2}-\frac{1}{2}}{x}'
+category = "factor-cancel"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '-\frac{1}{4}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "fac032"
+latex = '\lim_{x\to 3}\frac{\frac{1}{x}-\frac{1}{3}}{x-3}'
+category = "factor-cancel"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '-\frac{1}{9}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "fac033"
+latex = '\lim_{x\to 1}\frac{\frac{1}{x^2}-1}{x-1}'
+category = "factor-cancel"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '-2'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "fac034"
+latex = '\lim_{h\to 0}\frac{\frac{1}{(2+h)^2}-\frac{1}{4}}{h}'
+category = "factor-cancel"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '-\frac{1}{4}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "fac035"
+latex = '\lim_{x\to 2}\frac{3x^2-x-10}{x^2-4}'
+category = "factor-cancel"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\frac{11}{4}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "fac036"
+latex = '\lim_{x\to -1}\frac{2x^2+3x+1}{x^2-2x-3}'
+category = "factor-cancel"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\frac{1}{4}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "fac037"
+latex = '\lim_{x\to 0}\frac{(1+x)^3-1}{x}'
+category = "factor-cancel"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '3'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "fac038"
+latex = '\lim_{x\to 0}\frac{(2-x)^2-4}{x}'
+category = "factor-cancel"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '-4'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "fac039"
+latex = '\lim_{x\to 1}\frac{x^6-1}{x^4-1}'
+category = "factor-cancel"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\frac{3}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "fac040"
+latex = '\lim_{x\to -2}\frac{x^4-16}{x^3+8}'
+category = "factor-cancel"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '-\frac{8}{3}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "fac041"
+latex = '\lim_{x\to 1}\frac{2x^3-x^2-1}{x-1}'
+category = "factor-cancel"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '4'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "fac042"
+latex = '\lim_{x\to 3}\frac{x^3-5x^2+3x+9}{x^3-8x^2+21x-18}'
+category = "factor-cancel"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '4'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "fac043"
+latex = '\lim_{x\to 2}\frac{x^2-x-2}{x^3-8}'
+category = "factor-cancel"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\frac{1}{4}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "fac044"
+latex = '\lim_{x\to -3}\frac{x^3+27}{x+3}'
+category = "factor-cancel"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '27'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "fac045"
+latex = '\lim_{x\to \frac{2}{3}}\frac{9x^2-4}{3x-2}'
+category = "factor-cancel"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '4'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "fac046"
+latex = '\lim_{x\to 1}\frac{x^{3}+x-2}{x^2-1}'
+category = "factor-cancel"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '2'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "fac047"
+latex = '\lim_{x\to 0}\frac{x^4-2x^2}{x^3+x^2}'
+category = "factor-cancel"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '-2'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "fac048"
+latex = '\lim_{x\to 2}\frac{\frac{1}{x}-\frac{1}{2}}{x^2-4}'
+category = "factor-cancel"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '-\frac{1}{16}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "fac049"
+latex = '\lim_{x\rightarrow 6}\frac{x^2-7x+6}{x-6}'
+category = "factor-cancel"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '5'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "fac050"
+latex = '\lim_{x\to -1}\frac{(x+1)^2}{x^2+4x+3}'
+category = "factor-cancel"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+# ---------------------------------------------------------------------------
+# conjugate (conj, 33): 0/0 with square or cube roots: multiply by the conjugate (or the cube-root identity).
+# ---------------------------------------------------------------------------
+
+[[problem]]
+id = "conj001"
+latex = '\lim_{x\to 4}\frac{\sqrt{x}-2}{x-4}'
+category = "conjugate"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\frac{1}{4}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "conj002"
+latex = '\lim_{x\to 9}\frac{x-9}{\sqrt{x}-3}'
+category = "conjugate"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '6'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "conj003"
+latex = '\lim_{x\to 0}\frac{\sqrt{x+1}-1}{x}'
+category = "conjugate"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\frac{1}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "conj004"
+latex = '\lim_{x\to 0}\frac{\sqrt{4+x}-2}{x}'
+category = "conjugate"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\frac{1}{4}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "conj005"
+latex = '\lim_{x\to 0}\frac{\sqrt{9-x}-3}{x}'
+category = "conjugate"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '-\frac{1}{6}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "conj006"
+latex = '\lim_{x\to 0}\frac{x}{\sqrt{x+4}-2}'
+category = "conjugate"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '4'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "conj007"
+latex = '\lim_{x\to 1}\frac{\sqrt{x}-1}{x-1}'
+category = "conjugate"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\frac{1}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "conj008"
+latex = '\lim_{x\to 3}\frac{\sqrt{x+1}-2}{x-3}'
+category = "conjugate"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\frac{1}{4}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "conj009"
+latex = '\lim_{x\to 2}\frac{\sqrt{x+2}-2}{x^2-4}'
+category = "conjugate"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\frac{1}{16}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "conj010"
+latex = '\lim_{x\to 0}\frac{\sqrt{1+x}-\sqrt{1-x}}{x}'
+category = "conjugate"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "conj011"
+latex = '\lim_{x\to 0}\frac{\sqrt{x^2+9}-3}{x^2}'
+category = "conjugate"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\frac{1}{6}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "conj012"
+latex = '\lim_{h\to 0}\frac{\sqrt{9+h}-3}{h}'
+category = "conjugate"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\frac{1}{6}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "conj013"
+latex = '\lim_{x\to 16}\frac{4-\sqrt{x}}{16x-x^2}'
+category = "conjugate"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\frac{1}{128}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "conj014"
+latex = '\lim_{x\to 1}\frac{x-1}{\sqrt{x+3}-2}'
+category = "conjugate"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '4'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "conj015"
+latex = '\lim_{x\to 0}\frac{\sqrt{2x+1}-1}{3x}'
+category = "conjugate"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\frac{1}{3}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "conj016"
+latex = '\lim_{x\to 4}\frac{x^2-16}{\sqrt{x}-2}'
+category = "conjugate"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '32'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "conj017"
+latex = '\lim_{x\to 0}\frac{2-\sqrt{4-x}}{x}'
+category = "conjugate"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\frac{1}{4}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "conj018"
+latex = '\lim_{x\to 3}\frac{\sqrt{x+6}-x}{x-3}'
+category = "conjugate"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '-\frac{5}{6}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "conj019"
+latex = '\lim_{x\to 1}\frac{\sqrt{x+8}-3}{\sqrt{x+3}-2}'
+category = "conjugate"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '\frac{2}{3}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "conj020"
+latex = '\lim_{x\to 0}\frac{\sqrt{1+3x}-1}{\sqrt{4+x}-2}'
+category = "conjugate"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '6'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "conj021"
+latex = '\lim_{x\to 8}\frac{\sqrt[3]{x}-2}{x-8}'
+category = "conjugate"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '\frac{1}{12}'
+confirmed_by = ["maxima", "fricas"]
+
+[[problem]]
+id = "conj022"
+latex = '\lim_{x\to 1}\frac{\sqrt[3]{x}-1}{x-1}'
+category = "conjugate"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\frac{1}{3}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "conj023"
+latex = '\lim_{x\to 0}\frac{\sqrt[3]{1+x}-1}{x}'
+category = "conjugate"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\frac{1}{3}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "conj024"
+latex = '\lim_{x\to 2}\frac{\sqrt{3x-2}-\sqrt{x+2}}{x-2}'
+category = "conjugate"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '\frac{1}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "conj025"
+latex = '\lim_{x\to 1}\frac{\sqrt{5-x}-2}{\sqrt{2-x}-1}'
+category = "conjugate"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '\frac{1}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "conj026"
+latex = '\lim_{x\to 0}\frac{x^2}{\sqrt{1+x^2}-1}'
+category = "conjugate"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '2'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "conj027"
+latex = '\lim_{x\to 4}\frac{\sqrt{2x+1}-3}{\sqrt{x}-2}'
+category = "conjugate"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '\frac{4}{3}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "conj028"
+latex = '\lim_{x\to 0}\frac{\sqrt{x+1}-\sqrt{2x+1}}{x}'
+category = "conjugate"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '-\frac{1}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "conj029"
+latex = '\lim_{x\to 9}\frac{\sqrt{x}-3}{x^2-81}'
+category = "conjugate"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\frac{1}{108}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "conj030"
+latex = '\lim_{x\to 0}\frac{3x}{\sqrt{1+x}-\sqrt{1-x}}'
+category = "conjugate"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '3'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "conj031"
+latex = '\lim_{x\to 0}\frac{\sqrt{x^2+x+1}-1}{x}'
+category = "conjugate"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\frac{1}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "conj032"
+latex = '\lim_{x\to 1}\frac{\sqrt{x^2+3}-2}{x-1}'
+category = "conjugate"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\frac{1}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "conj033"
+latex = '\lim_{x\to 0}\frac{\sqrt[4]{1+x}-1}{x}'
+category = "conjugate"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '\frac{1}{4}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+# ---------------------------------------------------------------------------
+# rational-infinity (ratinf, 40): Polynomials and rational functions at ±∞: dominant terms, finite, zero and infinite limits.
+# ---------------------------------------------------------------------------
+
+[[problem]]
+id = "ratinf001"
+latex = '\lim_{x\to\infty}\frac{3x+1}{2x-5}'
+category = "rational-infinity"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\frac{3}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ratinf002"
+latex = '\lim_{x\to\infty}\frac{x^2+1}{3x^2-x}'
+category = "rational-infinity"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\frac{1}{3}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ratinf003"
+latex = '\lim_{x\to\infty}\frac{5x^3-2x}{x^3+4}'
+category = "rational-infinity"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '5'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ratinf004"
+latex = '\lim_{x\to\infty}\frac{x+3}{x^2+1}'
+category = "rational-infinity"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ratinf005"
+latex = '\lim_{x\to\infty}\frac{x^2}{x+1}'
+category = "rational-infinity"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\infty'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ratinf006"
+latex = '\lim_{x\to -\infty}\frac{x^3}{x^2+1}'
+category = "rational-infinity"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '-\infty'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ratinf007"
+latex = '\lim_{x\to -\infty}\frac{2x^2-x}{5x^2+3}'
+category = "rational-infinity"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\frac{2}{5}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ratinf008"
+latex = '\lim_{x\to\infty}\frac{4-x}{2x+7}'
+category = "rational-infinity"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '-\frac{1}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ratinf009"
+latex = '\lim_{x\to\infty}\left(x^3-100x^2\right)'
+category = "rational-infinity"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\infty'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ratinf010"
+latex = '\lim_{x\to-\infty}\left(x^3+2x\right)'
+category = "rational-infinity"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '-\infty'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ratinf011"
+latex = '\lim_{x\to-\infty}\left(2x^4-x^3\right)'
+category = "rational-infinity"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\infty'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ratinf012"
+latex = '\lim_{x\to\infty}\frac{(2x+1)^2}{x^2+4}'
+category = "rational-infinity"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '4'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ratinf013"
+latex = '\lim_{x\to\infty}\frac{(x-1)(x+2)}{(2x+3)(x-4)}'
+category = "rational-infinity"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\frac{1}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ratinf014"
+latex = '\lim_{x\to\infty}\frac{x^4-3x}{2x^4+x^2+1}'
+category = "rational-infinity"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\frac{1}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ratinf015"
+latex = '\lim_{x\to\infty}\frac{7x^5}{x^6-1}'
+category = "rational-infinity"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ratinf016"
+latex = '\lim_{x\to -\infty}\frac{3x^5-x}{x^4+2}'
+category = "rational-infinity"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '-\infty'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ratinf017"
+latex = '\lim_{x\to\infty}\frac{(1-2x)^3}{x^3+1}'
+category = "rational-infinity"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '-8'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ratinf018"
+latex = '\lim_{x\to\infty}\frac{x^2-x+1}{1-x^2}'
+category = "rational-infinity"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '-1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ratinf019"
+latex = '\lim_{t\to\infty}\frac{t^2+2t}{t^3-1}'
+category = "rational-infinity"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ratinf020"
+latex = '\lim_{x\to-\infty}\frac{x+1}{x-1}'
+category = "rational-infinity"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ratinf021"
+latex = '\lim_{x\to\infty}\frac{x^3+x}{x^2-x+1}'
+category = "rational-infinity"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\infty'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ratinf022"
+latex = '\lim_{x\to-\infty}\frac{1-x^2}{x+3}'
+category = "rational-infinity"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\infty'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ratinf023"
+latex = '\lim_{x\to\infty}\frac{3x^2+2x}{\left(x+1\right)^2}'
+category = "rational-infinity"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '3'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ratinf024"
+latex = '\lim_{x\to\infty}\left(\frac{2x+3}{3x-1}\right)^2'
+category = "rational-infinity"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\frac{4}{9}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ratinf025"
+latex = '\lim_{x\to\infty}\frac{(x+1)^4}{(2x-1)^4}'
+category = "rational-infinity"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\frac{1}{16}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ratinf026"
+latex = '\lim_{x\to\infty}\frac{6x^2+5}{(1-3x)(2x+1)}'
+category = "rational-infinity"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '-1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ratinf027"
+latex = '\lim_{x\to-\infty}\frac{4x^3-x^2}{2x^3+5}'
+category = "rational-infinity"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '2'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ratinf028"
+latex = '\lim_{x\to\infty}\left(1-\frac{3}{x}+\frac{2}{x^2}\right)'
+category = "rational-infinity"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ratinf029"
+latex = '\lim_{x\to\infty}\frac{2x-1}{\left(x+3\right)\left(x-2\right)}'
+category = "rational-infinity"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ratinf030"
+latex = '\lim_{x\to\infty}\frac{x^{4}+1}{x^{2}-5}'
+category = "rational-infinity"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\infty'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ratinf031"
+latex = '\lim_{x\to-\infty}\left(5-x^2\right)'
+category = "rational-infinity"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '-\infty'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ratinf032"
+latex = '\lim_{x\to-\infty}\frac{2x^5+x}{3x^5-x^2+7}'
+category = "rational-infinity"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\frac{2}{3}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ratinf033"
+latex = '\lim_{x\to\infty}\frac{\frac{1}{x}+2}{\frac{3}{x}-1}'
+category = "rational-infinity"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '-2'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ratinf034"
+latex = '\lim_{x\to\infty}\frac{(3x-1)(x+2)(2x+5)}{x^3}'
+category = "rational-infinity"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '6'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ratinf035"
+latex = '\lim_{x\to\infty}\frac{x^2(x+1)}{(x^2+1)(x-1)}'
+category = "rational-infinity"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ratinf036"
+latex = '\lim_{x\to-\infty}\frac{x^4-x}{2x^3+x^2}'
+category = "rational-infinity"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '-\infty'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ratinf037"
+latex = '\lim_{x\to\infty}\frac{-x^3+2}{4x^2+x}'
+category = "rational-infinity"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '-\infty'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ratinf038"
+latex = '\lim_{x\to\infty}\frac{(x+1)^{10}}{(x^{2}+1)^{5}}'
+category = "rational-infinity"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ratinf039"
+latex = '\lim_{x\to+\infty}\frac{x^{3}-2x^{2}+1}{5x^{3}+x}'
+category = "rational-infinity"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\frac{1}{5}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ratinf040"
+latex = '\lim_{x\to\infty}\frac{(2x^{2}-1)^{3}}{(x^{3}+1)^{2}}'
+category = "rational-infinity"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '8'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+# ---------------------------------------------------------------------------
+# radical-infinity (radinf, 30): Roots at ±∞, including ∞ − ∞ removed with a conjugate and the sign of √(x²) for x → −∞.
+# ---------------------------------------------------------------------------
+
+[[problem]]
+id = "radinf001"
+latex = '\lim_{x\to\infty}\left(\sqrt{x^2+x}-x\right)'
+category = "radical-infinity"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\frac{1}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "radinf002"
+latex = '\lim_{x\to\infty}\left(\sqrt{x^2+4x}-x\right)'
+category = "radical-infinity"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '2'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "radinf003"
+latex = '\lim_{x\to\infty}\left(\sqrt{x+1}-\sqrt{x}\right)'
+category = "radical-infinity"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "radinf004"
+latex = '\lim_{x\to\infty}\left(\sqrt{x^2+1}-\sqrt{x^2-1}\right)'
+category = "radical-infinity"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "radinf005"
+latex = '\lim_{x\to\infty}\frac{\sqrt{x^2+1}}{x}'
+category = "radical-infinity"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "radinf006"
+latex = '\lim_{x\to -\infty}\frac{\sqrt{x^2+1}}{x}'
+category = "radical-infinity"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '-1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "radinf007"
+latex = '\lim_{x\to\infty}\frac{\sqrt{4x^2+3}}{2x-1}'
+category = "radical-infinity"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "radinf008"
+latex = '\lim_{x\to-\infty}\frac{\sqrt{9x^2-x}}{3x+2}'
+category = "radical-infinity"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '-1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "radinf009"
+latex = '\lim_{x\to\infty}\frac{x}{\sqrt{x^2+5}}'
+category = "radical-infinity"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "radinf010"
+latex = '\lim_{x\to\infty}\left(x-\sqrt{x^2-3x}\right)'
+category = "radical-infinity"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\frac{3}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "radinf011"
+latex = '\lim_{x\to-\infty}\left(x+\sqrt{x^2+2x}\right)'
+category = "radical-infinity"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '-1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "radinf012"
+latex = '\lim_{x\to\infty}\left(\sqrt{x^2+3x+1}-\sqrt{x^2-x}\right)'
+category = "radical-infinity"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '2'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "radinf013"
+latex = '\lim_{x\to\infty}\left(\sqrt{4x^2+x}-2x\right)'
+category = "radical-infinity"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\frac{1}{4}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "radinf014"
+latex = '\lim_{x\to\infty}\frac{\sqrt{x}+1}{\sqrt{x}-1}'
+category = "radical-infinity"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "radinf015"
+latex = '\lim_{x\to\infty}\frac{\sqrt{x}}{x+1}'
+category = "radical-infinity"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "radinf016"
+latex = '\lim_{x\to\infty}\frac{\sqrt{x^3+1}}{x}'
+category = "radical-infinity"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\infty'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "radinf017"
+latex = '\lim_{x\to\infty}\frac{\sqrt[3]{x^3+2x}}{x+1}'
+category = "radical-infinity"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "radinf018"
+latex = '\lim_{x\to\infty}\left(\sqrt[3]{x^3+x^2}-x\right)'
+category = "radical-infinity"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '\frac{1}{3}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "radinf019"
+latex = '\lim_{x\to\infty}x\left(\sqrt{x^2+1}-x\right)'
+category = "radical-infinity"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '\frac{1}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "radinf020"
+latex = '\lim_{x\to\infty}\sqrt{x}\left(\sqrt{x+1}-\sqrt{x}\right)'
+category = "radical-infinity"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\frac{1}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "radinf021"
+latex = '\lim_{x\to-\infty}\frac{2x-1}{\sqrt{x^2+x}}'
+category = "radical-infinity"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '-2'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "radinf022"
+latex = '\lim_{x\to\infty}\left(\sqrt{x^2+2x}-\sqrt{x^2-2x}\right)'
+category = "radical-infinity"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '2'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "radinf023"
+latex = '\lim_{x\to\infty}\frac{\sqrt{x+\sqrt{x}}}{\sqrt{x+1}}'
+category = "radical-infinity"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "radinf024"
+latex = '\lim_{x\to\infty}\left(\sqrt{x+\sqrt{x}}-\sqrt{x}\right)'
+category = "radical-infinity"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '\frac{1}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "radinf025"
+latex = '\lim_{x\to -\infty}\left(\sqrt{x^2-x}+x\right)'
+category = "radical-infinity"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '\frac{1}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "radinf026"
+latex = '\lim_{x\to\infty}\frac{3x+\sqrt{x}}{x-\sqrt{x}}'
+category = "radical-infinity"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '3'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "radinf027"
+latex = '\lim_{x\to\infty}\left(\sqrt{9x^2+x}-3x\right)'
+category = "radical-infinity"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\frac{1}{6}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "radinf028"
+latex = '\lim_{x\to\infty}\left(2x-\sqrt{4x^2-5x+1}\right)'
+category = "radical-infinity"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\frac{5}{4}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "radinf029"
+latex = '\lim_{x\to\infty}\frac{\sqrt{x^4+1}}{x^2+1}'
+category = "radical-infinity"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "radinf030"
+latex = '\lim_{x\to-\infty}\frac{\sqrt{4x^2+1}-x}{x}'
+category = "radical-infinity"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '-3'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+# ---------------------------------------------------------------------------
+# trig-standard (trig, 42): Standard trigonometric limits: sin u/u, tan u/u, (1 − cos u)/u² with linear and non-linear u, shifts to other points, products with cot.
+# ---------------------------------------------------------------------------
+
+[[problem]]
+id = "trig001"
+latex = '\lim_{x\to 0}\frac{\sin x}{x}'
+category = "trig-standard"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "trig002"
+latex = '\lim_{x\to 0}\frac{\sin 3x}{x}'
+category = "trig-standard"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '3'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "trig003"
+latex = '\lim_{x\to 0}\frac{\sin 5x}{2x}'
+category = "trig-standard"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\frac{5}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "trig004"
+latex = '\lim_{x\to 0}\frac{\sin 4x}{\sin 7x}'
+category = "trig-standard"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\frac{4}{7}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "trig005"
+latex = '\lim_{x\to 0}\frac{\tan x}{x}'
+category = "trig-standard"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "trig006"
+latex = '\lim_{x\to 0}\frac{\tan 2x}{3x}'
+category = "trig-standard"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\frac{2}{3}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "trig007"
+latex = '\lim_{x\to 0}\frac{1-\cos x}{x^2}'
+category = "trig-standard"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\frac{1}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "trig008"
+latex = '\lim_{x\to 0}\frac{1-\cos x}{x}'
+category = "trig-standard"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "trig009"
+latex = '\lim_{x\to 0}\frac{1-\cos 2x}{x^2}'
+category = "trig-standard"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '2'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "trig010"
+latex = '\lim_{x\to 0}\frac{x}{\sin x}'
+category = "trig-standard"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "trig011"
+latex = '\lim_{x\to 0}\frac{\sin^2 3x}{x^2}'
+category = "trig-standard"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '9'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "trig012"
+latex = '\lim_{x\to 0}\frac{\sin(x^2)}{x}'
+category = "trig-standard"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "trig013"
+latex = '\lim_{x\to 0}\frac{\sin(x^2)}{x^2}'
+category = "trig-standard"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "trig014"
+latex = '\lim_{x\to 0}\frac{\tan 3x}{\sin 2x}'
+category = "trig-standard"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\frac{3}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "trig015"
+latex = '\lim_{x\to 0}x\cot x'
+category = "trig-standard"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "trig016"
+latex = '\lim_{x\to 0}\frac{\sin x}{x+\tan x}'
+category = "trig-standard"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\frac{1}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "trig017"
+latex = '\lim_{x\to 0}\frac{1-\cos x}{\sin^2 x}'
+category = "trig-standard"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\frac{1}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "trig018"
+latex = '\lim_{x\to 0}\frac{1-\cos 4x}{x\sin x}'
+category = "trig-standard"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '8'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "trig019"
+latex = '\lim_{x\to 0}\frac{\cos x-\cos 3x}{x^2}'
+category = "trig-standard"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '4'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "trig020"
+latex = '\lim_{x\to 0}\frac{\tan x-\sin x}{x^3}'
+category = "trig-standard"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '\frac{1}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "trig021"
+latex = '\lim_{x\to\pi}\frac{\sin x}{x-\pi}'
+category = "trig-standard"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '-1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "trig022"
+latex = '\lim_{x\to \frac{\pi}{2}}\frac{\cos x}{x-\frac{\pi}{2}}'
+category = "trig-standard"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '-1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "trig023"
+latex = '\lim_{x\to \frac{\pi}{2}}\frac{1-\sin x}{\left(x-\frac{\pi}{2}\right)^2}'
+category = "trig-standard"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '\frac{1}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "trig024"
+latex = '\lim_{x\to 1}\frac{\sin(x-1)}{x^2-1}'
+category = "trig-standard"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\frac{1}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "trig025"
+latex = '\lim_{x\to -2}\frac{\tan(x+2)}{x^2+2x}'
+category = "trig-standard"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '-\frac{1}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "trig026"
+latex = '\lim_{x\to 0}\frac{\sin(\sin x)}{x}'
+category = "trig-standard"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "trig027"
+latex = '\lim_{x\to 0}\frac{x^2}{1-\cos x}'
+category = "trig-standard"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '2'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "trig028"
+latex = '\lim_{x\to 0}\frac{\sec x-1}{x^2}'
+category = "trig-standard"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '\frac{1}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "trig029"
+latex = '\lim_{x\to 0}\frac{\tan^2 x}{x}'
+category = "trig-standard"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "trig030"
+latex = '\lim_{x\to 0}\frac{\sin x-\sin 2x}{x}'
+category = "trig-standard"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '-1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "trig031"
+latex = '\lim_{x\to 0}\frac{\sin 5x-\sin 3x}{\sin x}'
+category = "trig-standard"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '2'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "trig032"
+latex = '\lim_{x\to\pi}\frac{1+\cos x}{(x-\pi)^2}'
+category = "trig-standard"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '\frac{1}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "trig033"
+latex = '\lim_{x\to 0}\frac{\cos 2x-1}{\cos x-1}'
+category = "trig-standard"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '4'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "trig034"
+latex = '\lim_{x\to 0}\frac{1-\cos^3 x}{x\sin x}'
+category = "trig-standard"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '\frac{3}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "trig035"
+latex = '\lim_{x\to 0^{+}}\frac{\sin\sqrt{x}}{\sqrt{x}}'
+category = "trig-standard"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "trig036"
+latex = '\lim_{x\to\infty}x\sin\frac{1}{x}'
+category = "trig-standard"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "trig037"
+latex = '\lim_{x\to\infty}x\tan\frac{2}{x}'
+category = "trig-standard"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '2'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "trig038"
+latex = '\lim_{x\to\infty}x^2\left(1-\cos\frac{1}{x}\right)'
+category = "trig-standard"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '\frac{1}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "trig039"
+latex = '\lim_{x\to 0}\frac{\csc x-\cot x}{x}'
+category = "trig-standard"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '\frac{1}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "trig040"
+latex = '\lim_{\theta\to 0}\frac{\theta}{\tan 4\theta}'
+category = "trig-standard"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\frac{1}{4}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "trig041"
+latex = '\lim_{x\to 0^{+}}\frac{\tan x}{\sqrt{x}}'
+category = "trig-standard"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "trig042"
+latex = '\lim_{x\to 0}\frac{1-\cos x\cos 2x}{x^2}'
+category = "trig-standard"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '\frac{5}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+# ---------------------------------------------------------------------------
+# exp-log-standard (explog, 32): Standard limits (e^u − 1)/u, ln(1 + u)/u, (a^u − 1)/u, with linear and non-linear u, at 0, at other points and at ∞.
+# ---------------------------------------------------------------------------
+
+[[problem]]
+id = "explog001"
+latex = '\lim_{x\to 0}\frac{e^x-1}{x}'
+category = "exp-log-standard"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "explog002"
+latex = '\lim_{x\to 0}\frac{e^{3x}-1}{x}'
+category = "exp-log-standard"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '3'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "explog003"
+latex = '\lim_{x\to 0}\frac{e^{2x}-1}{\sin x}'
+category = "exp-log-standard"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '2'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "explog004"
+latex = '\lim_{x\to 0}\frac{\ln(1+x)}{x}'
+category = "exp-log-standard"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "explog005"
+latex = '\lim_{x\to 0}\frac{\ln(1-2x)}{3x}'
+category = "exp-log-standard"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '-\frac{2}{3}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "explog006"
+latex = '\lim_{x\to 0}\frac{2^x-1}{x}'
+category = "exp-log-standard"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\ln 2'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "explog007"
+latex = '\lim_{x\to 0}\frac{3^x-1}{x}'
+category = "exp-log-standard"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\ln 3'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "explog008"
+latex = '\lim_{x\to 0}\frac{5^x-3^x}{x}'
+category = "exp-log-standard"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '-\ln 3 + \ln 5'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "explog009"
+latex = '\lim_{x\to 0}\frac{e^x-e^{-x}}{x}'
+category = "exp-log-standard"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '2'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "explog010"
+latex = '\lim_{x\to 0}\frac{e^{x^2}-1}{x^2}'
+category = "exp-log-standard"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "explog011"
+latex = '\lim_{x\to 0}\frac{e^{\sin x}-1}{x}'
+category = "exp-log-standard"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "explog012"
+latex = '\lim_{x\to 1}\frac{\ln x}{x-1}'
+category = "exp-log-standard"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "explog013"
+latex = '\lim_{x\to e}\frac{\ln x-1}{x-e}'
+category = "exp-log-standard"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = 'e^{-1}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "explog014"
+latex = '\lim_{x\to 0}\frac{\ln(1+\sin x)}{x}'
+category = "exp-log-standard"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "explog015"
+latex = '\lim_{x\to 0}\frac{e^{x}-1}{\ln(1+x)}'
+category = "exp-log-standard"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "explog016"
+latex = '\lim_{x\to 0}\frac{x}{e^{x}-1}'
+category = "exp-log-standard"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "explog017"
+latex = '\lim_{x\to 1}\frac{e^{x}-e}{x-1}'
+category = "exp-log-standard"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = 'e'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "explog018"
+latex = '\lim_{x\to 0}\frac{\ln(1+3x)}{\ln(1+5x)}'
+category = "exp-log-standard"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\frac{3}{5}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "explog019"
+latex = '\lim_{x\to 0}\frac{\log_2(1+x)}{x}'
+category = "exp-log-standard"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\frac{1}{\ln 2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "explog020"
+latex = '\lim_{x\to\infty}x\left(e^{1/x}-1\right)'
+category = "exp-log-standard"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "explog021"
+latex = '\lim_{x\to\infty}x\ln\left(1+\frac{1}{x}\right)'
+category = "exp-log-standard"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "explog022"
+latex = '\lim_{x\to\infty}x\ln\left(1+\frac{3}{x}\right)'
+category = "exp-log-standard"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '3'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "explog023"
+latex = '\lim_{x\to 0^{+}}\frac{e^{x}-1}{\sqrt{x}}'
+category = "exp-log-standard"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "explog024"
+latex = '\lim_{x\to 0}\frac{e^{\tan x}-1}{\sin x}'
+category = "exp-log-standard"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "explog025"
+latex = '\lim_{x\to 2}\frac{\ln(x-1)}{x-2}'
+category = "exp-log-standard"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "explog026"
+latex = '\lim_{x\to 0}\frac{\ln\cos x}{x^2}'
+category = "exp-log-standard"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '-\frac{1}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "explog027"
+latex = '\lim_{x\to 0}\frac{\ln(1+x)-\ln(1-x)}{x}'
+category = "exp-log-standard"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '2'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "explog028"
+latex = '\lim_{x\to 0}\frac{e^{5x}-e^{2x}}{x}'
+category = "exp-log-standard"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '3'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "explog029"
+latex = '\lim_{x\to 0}\frac{\exp(2x)-1}{\tan x}'
+category = "exp-log-standard"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '2'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "explog030"
+latex = '\lim_{x\to 0}\frac{\ln(2+x)-\ln 2}{x}'
+category = "exp-log-standard"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\frac{1}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "explog031"
+latex = '\lim_{x\to 3}\frac{e^{x-3}-1}{x^2-9}'
+category = "exp-log-standard"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\frac{1}{6}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "explog032"
+latex = '\lim_{x\to 0}\frac{\mathrm{e}^{-x}-1}{x}'
+category = "exp-log-standard"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '-1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+# ---------------------------------------------------------------------------
+# indeterminate-power (ipow, 35): Indeterminate powers 1^∞, 0^0 and ∞^0: (1 + k/x)^x, (1 + sin x)^{1/x}, x^x, x^{1/x}, through e^{ln}.
+# ---------------------------------------------------------------------------
+
+[[problem]]
+id = "ipow001"
+latex = '\lim_{x\to -\infty}\left(1+\frac{1}{x}\right)^{x}'
+category = "indeterminate-power"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = 'e'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ipow002"
+latex = '\lim_{x\to\infty}\left(1+\frac{2}{x}\right)^{x}'
+category = "indeterminate-power"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = 'e^{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ipow003"
+latex = '\lim_{x\to\infty}\left(1-\frac{1}{x}\right)^{x}'
+category = "indeterminate-power"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = 'e^{-1}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ipow004"
+latex = '\lim_{x\to\infty}\left(1+\frac{3}{x}\right)^{2x}'
+category = "indeterminate-power"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = 'e^{6}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ipow005"
+latex = '\lim_{x\to 0}(1+x)^{1/x}'
+category = "indeterminate-power"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = 'e'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ipow006"
+latex = '\lim_{x\to 0}(1+2x)^{1/x}'
+category = "indeterminate-power"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = 'e^{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ipow007"
+latex = '\lim_{x\to 0}(1-3x)^{1/x}'
+category = "indeterminate-power"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = 'e^{-3}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ipow008"
+latex = '\lim_{x\to 0}(1+\sin x)^{1/x}'
+category = "indeterminate-power"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = 'e'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ipow009"
+latex = '\lim_{x\to 0}(\cos x)^{1/x^2}'
+category = "indeterminate-power"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = 'e^{-\frac{1}{2}}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ipow010"
+latex = '\lim_{x\to\infty}\left(\frac{x+1}{x-1}\right)^{x}'
+category = "indeterminate-power"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = 'e^{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ipow011"
+latex = '\lim_{x\to\infty}\left(\frac{x}{x+2}\right)^{x}'
+category = "indeterminate-power"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = 'e^{-2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ipow012"
+latex = '\lim_{x\to\infty}\left(1+\frac{1}{x^2}\right)^{x}'
+category = "indeterminate-power"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ipow013"
+latex = '\lim_{x\to\infty}\left(1+\frac{1}{x}\right)^{x^2}'
+category = "indeterminate-power"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '\infty'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ipow014"
+latex = '\lim_{x\to 0}\left(1+x^2\right)^{1/x}'
+category = "indeterminate-power"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ipow015"
+latex = '\lim_{x\to 1}x^{1/(x-1)}'
+category = "indeterminate-power"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = 'e'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ipow016"
+latex = '\lim_{x\to 0}(1+\tan 2x)^{\cot x}'
+category = "indeterminate-power"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = 'e^{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ipow017"
+latex = '\lim_{x\to 0}\left(e^{x}+x\right)^{1/x}'
+category = "indeterminate-power"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = 'e^{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ipow018"
+latex = '\lim_{x\to\infty}\left(\frac{2x+3}{2x+1}\right)^{x+1}'
+category = "indeterminate-power"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = 'e'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ipow019"
+latex = '\lim_{x\to\infty}\left(\cos\frac{1}{x}\right)^{x^2}'
+category = "indeterminate-power"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = 'e^{-\frac{1}{2}}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ipow020"
+latex = '\lim_{x\to 0}\left(\frac{\sin x}{x}\right)^{1/x^2}'
+category = "indeterminate-power"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = 'e^{-\frac{1}{6}}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ipow021"
+latex = '\lim_{x\to\frac{\pi}{4}}(\tan x)^{\tan 2x}'
+category = "indeterminate-power"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = 'e^{-1}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ipow022"
+latex = '\lim_{x\to 0^{+}}x^{x}'
+category = "indeterminate-power"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ipow023"
+latex = '\lim_{x\to 0^{+}}x^{\sin x}'
+category = "indeterminate-power"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ipow024"
+latex = '\lim_{x\to 0^{+}}(\sin x)^{x}'
+category = "indeterminate-power"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ipow025"
+latex = '\lim_{x\to 0^{+}}x^{\sqrt{x}}'
+category = "indeterminate-power"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ipow026"
+latex = '\lim_{x\to 0^{+}}(\tan x)^{\sin x}'
+category = "indeterminate-power"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ipow027"
+latex = '\lim_{x\to 0^{+}}x^{1/\ln x}'
+category = "indeterminate-power"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = 'e'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ipow028"
+latex = '\lim_{x\to 0^{+}}\left(e^{x}-1\right)^{x}'
+category = "indeterminate-power"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ipow029"
+latex = '\lim_{x\to\infty}x^{1/x}'
+category = "indeterminate-power"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ipow030"
+latex = '\lim_{x\to\infty}\left(x^2+1\right)^{1/\ln x}'
+category = "indeterminate-power"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = 'e^{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ipow031"
+latex = '\lim_{x\to\infty}\left(e^{x}+x\right)^{1/x}'
+category = "indeterminate-power"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = 'e'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ipow032"
+latex = '\lim_{x\to 0^{+}}\left(\frac{1}{x}\right)^{x}'
+category = "indeterminate-power"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ipow033"
+latex = '\lim_{x\to\infty}(\ln x)^{1/x}'
+category = "indeterminate-power"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ipow034"
+latex = '\lim_{x\to\infty}\left(2^x+3^x\right)^{1/x}'
+category = "indeterminate-power"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '3'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ipow035"
+latex = '\lim_{x\to 0^{+}}(\cot x)^{x}'
+category = "indeterminate-power"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+# ---------------------------------------------------------------------------
+# product-difference (pd, 30): 0·∞ and ∞ − ∞: common denominators (1/x − 1/sin x), rewriting a product as a quotient, logarithms of quotients.
+# ---------------------------------------------------------------------------
+
+[[problem]]
+id = "pd001"
+latex = '\lim_{x\to 0}\left(\frac{1}{x}-\frac{1}{\sin x}\right)'
+category = "product-difference"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "pd002"
+latex = '\lim_{x\to 0}\left(\frac{1}{x}-\frac{1}{e^x-1}\right)'
+category = "product-difference"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '\frac{1}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "pd003"
+latex = '\lim_{x\to 0}\left(\frac{1}{x^2}-\frac{1}{x\sin x}\right)'
+category = "product-difference"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '-\frac{1}{6}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "pd004"
+latex = '\lim_{x\to 1}\left(\frac{1}{x-1}-\frac{2}{x^2-1}\right)'
+category = "product-difference"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\frac{1}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "pd005"
+latex = '\lim_{x\to 1}\left(\frac{1}{\ln x}-\frac{1}{x-1}\right)'
+category = "product-difference"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '\frac{1}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "pd006"
+latex = '\lim_{x\to 0}\left(\cot x-\frac{1}{x}\right)'
+category = "product-difference"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "pd007"
+latex = '\lim_{x\to 2}\left(\frac{1}{x-2}-\frac{4}{x^2-4}\right)'
+category = "product-difference"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\frac{1}{4}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "pd008"
+latex = '\lim_{x\to\infty}\left(\frac{x^2}{x+1}-x\right)'
+category = "product-difference"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '-1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "pd009"
+latex = '\lim_{x\to\infty}\left(\frac{x^3}{x^2-1}-x\right)'
+category = "product-difference"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "pd010"
+latex = '\lim_{x\to\infty}\left(x-\ln x\right)'
+category = "product-difference"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\infty'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "pd011"
+latex = '\lim_{x\to\frac{\pi}{2}^{-}}\left(\sec x-\tan x\right)'
+category = "product-difference"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "pd012"
+latex = '\lim_{x\to 0}x\cot 2x'
+category = "product-difference"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\frac{1}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "pd013"
+latex = '\lim_{x\to\infty}x\left(\frac{\pi}{2}-\arctan x\right)'
+category = "product-difference"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "pd014"
+latex = '\lim_{x\to 1^{-}}(1-x)\tan\frac{\pi x}{2}'
+category = "product-difference"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '\frac{2}{\pi}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "pd015"
+latex = '\lim_{x\to -\infty}x\left(e^{1/x}-1\right)'
+category = "product-difference"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "pd016"
+latex = '\lim_{x\to 0^{+}}\left(\frac{1}{x}-\frac{1}{\sqrt{x}}\right)'
+category = "product-difference"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\infty'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "pd017"
+latex = '\lim_{x\to 0}\left(\frac{1}{\sin^2 x}-\frac{1}{x^2}\right)'
+category = "product-difference"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '\frac{1}{3}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "pd018"
+latex = '\lim_{x\to 0}\left(\frac{1}{x}-\frac{1}{\ln(1+x)}\right)'
+category = "product-difference"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '-\frac{1}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "pd019"
+latex = '\lim_{x\to 3}\left(\frac{1}{x-3}-\frac{6}{x^2-9}\right)'
+category = "product-difference"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\frac{1}{6}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "pd020"
+latex = '\lim_{x\to\infty}\left(\frac{x^2+1}{x}-\frac{x^2-1}{x+1}\right)'
+category = "product-difference"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "pd021"
+latex = '\lim_{x\to 0^{+}}\sin x\ln x'
+category = "product-difference"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "pd022"
+latex = '\lim_{x\to\infty}\left(\sqrt{x}-\ln x\right)'
+category = "product-difference"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\infty'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "pd023"
+latex = '\lim_{x\to\frac{\pi}{2}}\left(x-\frac{\pi}{2}\right)\tan x'
+category = "product-difference"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '-1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "pd024"
+latex = '\lim_{x\to 0}\left(\csc x-\cot x\right)'
+category = "product-difference"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "pd025"
+latex = '\lim_{x\to 1}\left(\frac{x}{x-1}-\frac{1}{\ln x}\right)'
+category = "product-difference"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '\frac{1}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "pd026"
+latex = '\lim_{x\to 0^{+}}\tan x\ln x'
+category = "product-difference"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "pd027"
+latex = '\lim_{x\to\infty}\left(\ln(x+1)-\ln x\right)'
+category = "product-difference"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "pd028"
+latex = '\lim_{x\to\infty}\left(\ln(2x+1)-\ln(x+3)\right)'
+category = "product-difference"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\ln 2'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "pd029"
+latex = '\lim_{x\to\infty}\left(x-\sqrt{x}\right)'
+category = "product-difference"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\infty'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "pd030"
+latex = '\lim_{x\to 0}\left(\frac{1}{x}-\frac{1}{\tan x}\right)'
+category = "product-difference"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+# ---------------------------------------------------------------------------
+# growth (grow, 25): Growth hierarchy: powers against exponentials and logarithms (x^n e^{−x}, ln x / x^p, x ln x at 0⁺), exponentials of different bases.
+# ---------------------------------------------------------------------------
+
+[[problem]]
+id = "grow001"
+latex = '\lim_{x\to\infty}x^2e^{-x}'
+category = "growth"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "grow002"
+latex = '\lim_{x\to\infty}\frac{x^3}{e^{x}}'
+category = "growth"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "grow003"
+latex = '\lim_{x\to\infty}\frac{e^{x}}{x^5}'
+category = "growth"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\infty'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "grow004"
+latex = '\lim_{x\to\infty}\frac{\ln x}{x}'
+category = "growth"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "grow005"
+latex = '\lim_{x\to\infty}\frac{\ln x}{\sqrt{x}}'
+category = "growth"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "grow006"
+latex = '\lim_{x\to\infty}\frac{(\ln x)^2}{x}'
+category = "growth"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "grow007"
+latex = '\lim_{x\to\infty}\frac{x}{\ln x}'
+category = "growth"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\infty'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "grow008"
+latex = '\lim_{x\to 0^{+}}x\ln x'
+category = "growth"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "grow009"
+latex = '\lim_{x\to 0^{+}}x^2\ln x'
+category = "growth"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "grow010"
+latex = '\lim_{x\to 0^{+}}x\ln^{2}x'
+category = "growth"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "grow011"
+latex = '\lim_{x\to\infty}\frac{2^{x}}{x^{10}}'
+category = "growth"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\infty'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "grow012"
+latex = '\lim_{x\to\infty}\frac{x^{100}}{e^{x}}'
+category = "growth"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "grow013"
+latex = '\lim_{x\to\infty}\frac{\ln(x^2+1)}{x}'
+category = "growth"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "grow014"
+latex = '\lim_{x\to\infty}\frac{\ln x}{\ln(\ln x)}'
+category = "growth"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '\infty'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "grow015"
+latex = '\lim_{x\to\infty}xe^{-x^2}'
+category = "growth"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "grow016"
+latex = '\lim_{x\to -\infty}x^{3}e^{x}'
+category = "growth"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "grow017"
+latex = '\lim_{x\to\infty}\frac{e^{x}+x}{e^{x}-x^2}'
+category = "growth"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "grow018"
+latex = '\lim_{x\to\infty}\frac{3^{x}+2^{x}}{3^{x}-2^{x}}'
+category = "growth"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "grow019"
+latex = '\lim_{x\to\infty}\frac{4^{x}+5}{2^{2x+1}}'
+category = "growth"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\frac{1}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "grow020"
+latex = '\lim_{x\to\infty}\frac{\ln x}{\sqrt[3]{x}}'
+category = "growth"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "grow021"
+latex = '\lim_{x\to\infty}\frac{e^{2x}}{e^{x}+x^4}'
+category = "growth"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\infty'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "grow022"
+latex = '\lim_{x\to\infty}\frac{\ln(\ln x)}{\ln x}'
+category = "growth"
+difficulty = "hard"
+oracle = "sympy+giac"
+oracle_answer = '0'
+confirmed_by = ["maxima", "fricas"]
+
+[[problem]]
+id = "grow023"
+latex = '\lim_{x\to 0^{+}}xe^{1/x}'
+category = "growth"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '\infty'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "grow024"
+latex = '\lim_{x\to 0^{+}}\frac{e^{-1/x}}{x}'
+category = "growth"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "grow025"
+latex = '\lim_{x\to 0^{+}}\sqrt{x}\ln x'
+category = "growth"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+# ---------------------------------------------------------------------------
+# lhopital (lh, 30): 0/0 and ∞/∞ quotients where L'Hôpital's rule (once or twice) is the natural method.
+# ---------------------------------------------------------------------------
+
+[[problem]]
+id = "lh001"
+latex = '\lim_{x\to 0}\frac{e^{x}-\cos x}{x}'
+category = "lhopital"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "lh002"
+latex = '\lim_{x\to 0}\frac{\sin x-x\cos x}{x^3}'
+category = "lhopital"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '\frac{1}{3}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "lh003"
+latex = '\lim_{x\to 1}\frac{x^{3}-1}{\ln x}'
+category = "lhopital"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '3'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "lh004"
+latex = '\lim_{x\to\infty}\frac{\ln(1+e^{x})}{x}'
+category = "lhopital"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "lh005"
+latex = '\lim_{x\to 1}\frac{x\ln x}{x^2-1}'
+category = "lhopital"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\frac{1}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "lh006"
+latex = '\lim_{x\to 0}\frac{e^{x}-e^{\sin x}}{x^3}'
+category = "lhopital"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '\frac{1}{6}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "lh007"
+latex = '\lim_{x\to 0}\frac{\ln(\cos 3x)}{\ln(\cos x)}'
+category = "lhopital"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '9'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "lh008"
+latex = '\lim_{x\to\pi}\frac{\sin 3x}{\sin 2x}'
+category = "lhopital"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '-\frac{3}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "lh009"
+latex = '\lim_{x\to 0}\frac{\tan x-x}{x-\sin x}'
+category = "lhopital"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '2'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "lh010"
+latex = '\lim_{x\to 0}\frac{x-\arctan x}{x^3}'
+category = "lhopital"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '\frac{1}{3}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "lh011"
+latex = '\lim_{x\to 2}\frac{x^{2}-4}{\ln(x-1)}'
+category = "lhopital"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '4'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "lh012"
+latex = '\lim_{x\to 1}\frac{\sqrt{x}-1}{\ln x}'
+category = "lhopital"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\frac{1}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "lh013"
+latex = '\lim_{x\to\infty}\frac{\ln x}{\ln(x+1)}'
+category = "lhopital"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "lh014"
+latex = '\lim_{x\to 1}\frac{1-x+\ln x}{1+\cos(\pi x)}'
+category = "lhopital"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '-\frac{1}{\pi^{2}}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "lh015"
+latex = '\lim_{x\to 0}\frac{x\sin x}{1-\cos x}'
+category = "lhopital"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '2'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "lh016"
+latex = '\lim_{x\to 1}\frac{x^{x}-1}{x-1}'
+category = "lhopital"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "lh017"
+latex = '\lim_{x\to 0}\frac{e^{x}-1}{x^{2}+x}'
+category = "lhopital"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "lh018"
+latex = '\lim_{x\to 0}\frac{x^{2}}{\ln(\sec x)}'
+category = "lhopital"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '2'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "lh019"
+latex = '\lim_{x\to 0}\frac{\arcsin x-x}{x^{3}}'
+category = "lhopital"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '\frac{1}{6}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "lh020"
+latex = '\lim_{x\to 4}\frac{\ln(x-3)}{\sqrt{x}-2}'
+category = "lhopital"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '4'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "lh021"
+latex = '\lim_{x\to 0}\frac{\sin 3x-3\sin x}{x^3}'
+category = "lhopital"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '-4'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "lh022"
+latex = '\lim_{x\to\frac{\pi}{2}}\frac{\ln\sin x}{\left(\pi-2x\right)^{2}}'
+category = "lhopital"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '-\frac{1}{8}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "lh023"
+latex = '\lim_{x\to 0}\frac{\cos x-e^{x^2}}{x^2}'
+category = "lhopital"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '-\frac{3}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "lh024"
+latex = '\lim_{x\to 1}\frac{x^{4}-1}{\sin(\pi x)}'
+category = "lhopital"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '-\frac{4}{\pi}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "lh025"
+latex = '\lim_{x\to 0}\frac{2\sin x-\sin 2x}{x-\sin x}'
+category = "lhopital"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '6'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "lh026"
+latex = '\lim_{x\to 3}\frac{\ln(x-2)}{x^{2}-9}'
+category = "lhopital"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\frac{1}{6}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "lh027"
+latex = '\lim_{x\to 0}\frac{x-\ln(1+x)}{x\sin x}'
+category = "lhopital"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\frac{1}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "lh028"
+latex = '\lim_{x\to\infty}\frac{x^{2}}{e^{x/2}}'
+category = "lhopital"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "lh029"
+latex = '\lim_{x\to 0}\frac{\cos 2x-\cos x}{\sin^{2}x}'
+category = "lhopital"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '-\frac{3}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "lh030"
+latex = '\lim_{x\to 1}\frac{\ln(x^{2})}{x^{2}-1}'
+category = "lhopital"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+# ---------------------------------------------------------------------------
+# series (ser, 24): Limits where a Taylor expansion is the natural method: (sin x − x)/x³, (e^x − 1 − x)/x², higher orders and compositions.
+# ---------------------------------------------------------------------------
+
+[[problem]]
+id = "ser001"
+latex = '\lim_{x\to 0}\frac{\sin x-x}{x^3}'
+category = "series"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '-\frac{1}{6}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ser002"
+latex = '\lim_{x\to 0}\frac{e^{x}-1-x}{x^{2}}'
+category = "series"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\frac{1}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ser003"
+latex = '\lim_{x\to 0}\frac{\ln(1+x)-x}{x^2}'
+category = "series"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '-\frac{1}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ser004"
+latex = '\lim_{x\to 0}\frac{\cos x-1+\frac{x^2}{2}}{x^4}'
+category = "series"
+difficulty = "hard"
+oracle = "sympy+giac"
+oracle_answer = '\frac{1}{24}'
+confirmed_by = ["maxima", "fricas"]
+
+[[problem]]
+id = "ser005"
+latex = '\lim_{x\to 0}\frac{e^{x}-1-x-\frac{x^2}{2}}{x^3}'
+category = "series"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '\frac{1}{6}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ser006"
+latex = '\lim_{x\to 0}\frac{\tan x-x}{x^3}'
+category = "series"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '\frac{1}{3}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ser007"
+latex = '\lim_{x\to 0}\frac{x-\sin x}{x\left(1-\cos x\right)}'
+category = "series"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '\frac{1}{3}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ser008"
+latex = '\lim_{x\to 0}\frac{\arctan x-x}{x^3}'
+category = "series"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '-\frac{1}{3}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ser009"
+latex = '\lim_{x\to 0}\frac{\sqrt{1+x}-1-\frac{x}{2}}{x^2}'
+category = "series"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '-\frac{1}{8}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ser010"
+latex = '\lim_{x\to 0}\frac{e^{x^2}-\cos x}{x^2}'
+category = "series"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\frac{3}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ser011"
+latex = '\lim_{x\to 0}\frac{\sin 2x-2x}{x^{3}}'
+category = "series"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '-\frac{4}{3}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ser012"
+latex = '\lim_{x\to 0}\frac{e^{x}\sin x-x-x^2}{x^3}'
+category = "series"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '\frac{1}{3}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ser013"
+latex = '\lim_{x\to 0}\frac{e^{x}-e^{-x}-2x}{x^{3}}'
+category = "series"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '\frac{1}{3}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ser014"
+latex = '\lim_{x\to 0}\frac{\sinh x-x}{x^3}'
+category = "series"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\frac{1}{6}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ser015"
+latex = '\lim_{x\to 0}\frac{e^{\sin x}-1-x}{x^2}'
+category = "series"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '\frac{1}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ser016"
+latex = '\lim_{x\to 0}\frac{\sqrt{1+2x}-1-x}{x^{2}}'
+category = "series"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '-\frac{1}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ser017"
+latex = '\lim_{x\to 0}\frac{(1+x)^{1/x}-e}{x}'
+category = "series"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '-\frac{e}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ser018"
+latex = '\lim_{x\to\infty}x^{2}\left(1-x\sin\frac{1}{x}\right)'
+category = "series"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '\frac{1}{6}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ser019"
+latex = '\lim_{x\to\infty}x\left(\left(1+\frac{1}{x}\right)^{x}-e\right)'
+category = "series"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '-\frac{e}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ser020"
+latex = '\lim_{x\to 0}\frac{x^2-\sin^2 x}{x^4}'
+category = "series"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '\frac{1}{3}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ser021"
+latex = '\lim_{x\to 0}\frac{2e^{x}-2-2x-x^2}{x^3}'
+category = "series"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\frac{1}{3}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ser022"
+latex = '\lim_{x\to 0}\frac{\ln(1+x)-\sin x}{x^2}'
+category = "series"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '-\frac{1}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ser023"
+latex = '\lim_{x\to 0}\frac{\sqrt[3]{1+3x}-1-x}{x^2}'
+category = "series"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '-1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "ser024"
+latex = '\lim_{x\to\infty}x^{2}\left(e^{1/x}-1-\frac{1}{x}\right)'
+category = "series"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '\frac{1}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+# ---------------------------------------------------------------------------
+# squeeze (sq, 15): The squeeze theorem: a bounded factor times one that tends to 0 (x sin(1/x), sin x / x at ∞).
+# ---------------------------------------------------------------------------
+
+[[problem]]
+id = "sq001"
+latex = '\lim_{x\to 0}x\sin\frac{1}{x}'
+category = "squeeze"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "sq002"
+latex = '\lim_{x\to 0}x^{2}\sin\frac{1}{x}'
+category = "squeeze"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "sq003"
+latex = '\lim_{x\to 0}x^2\cos\frac{1}{x^2}'
+category = "squeeze"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "sq004"
+latex = '\lim_{x\to\infty}\frac{\sin x}{x}'
+category = "squeeze"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "sq005"
+latex = '\lim_{x\to\infty}\frac{\cos x}{x^2}'
+category = "squeeze"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "sq006"
+latex = '\lim_{x\to\infty}\frac{x+\sin x}{x}'
+category = "squeeze"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "sq007"
+latex = '\lim_{x\to\infty}\frac{2x-\cos x}{x+1}'
+category = "squeeze"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '2'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "sq008"
+latex = '\lim_{x\to 0}\sqrt{|x|}\cos\frac{1}{x}'
+category = "squeeze"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima"]
+
+[[problem]]
+id = "sq009"
+latex = '\lim_{x\to\infty}\frac{\sin(x^2)}{x}'
+category = "squeeze"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "sq010"
+latex = '\lim_{x\to\infty}e^{-x}\cos x'
+category = "squeeze"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "sq011"
+latex = '\lim_{x\to 0^{+}}\sqrt{x}\,e^{\sin(1/x)}'
+category = "squeeze"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["maxima", "fricas"]
+
+[[problem]]
+id = "sq012"
+latex = '\lim_{x\to\infty}\frac{3+2\sin x}{x}'
+category = "squeeze"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "sq013"
+latex = '\lim_{x\to 0}x^{4}\cos\frac{2}{x}'
+category = "squeeze"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "sq014"
+latex = '\lim_{x\to\infty}\frac{\sin x+\cos x}{\sqrt{x}}'
+category = "squeeze"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "sq015"
+latex = '\lim_{x\to\infty}\frac{x\sin x}{x^{2}+1}'
+category = "squeeze"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+# ---------------------------------------------------------------------------
+# one-sided (side, 32): One-sided limits, |x| and sign-like quotients, functions defined on one side, and limits that do not exist (different one-sided values, oscillation).
+# ---------------------------------------------------------------------------
+
+[[problem]]
+id = "side001"
+latex = '\lim_{x\to 0^{+}}\frac{|x|}{x}'
+category = "one-sided"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "side002"
+latex = '\lim_{x\to 0^{-}}\frac{|x|}{x}'
+category = "one-sided"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '-1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "side003"
+latex = '\lim_{x\to 0}\frac{|x|}{x}'
+category = "one-sided"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\text{DNE}'
+confirmed_by = ["giac", "maxima", "fricas"]
+dne = "sides"
+left = '-1'
+right = '1'
+
+[[problem]]
+id = "side004"
+latex = '\lim_{x\to 2^{+}}\frac{|x-2|}{x-2}'
+category = "one-sided"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "side005"
+latex = '\lim_{x\to 3}\frac{x^2-9}{|x-3|}'
+category = "one-sided"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\text{DNE}'
+confirmed_by = ["giac", "maxima", "fricas"]
+dne = "sides"
+left = '-6'
+right = '6'
+
+[[problem]]
+id = "side006"
+latex = '\lim_{x\to 0^{+}}\sqrt{x}'
+category = "one-sided"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "side007"
+latex = '\lim_{x\to 1^{-}}\sqrt{1-x^2}'
+category = "one-sided"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "side008"
+latex = '\lim_{x\to 0^{+}}e^{-1/x}'
+category = "one-sided"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "side009"
+latex = '\lim_{x\to 0^{-}}e^{-1/x}'
+category = "one-sided"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\infty'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "side010"
+latex = '\lim_{x\to 0}e^{1/x}'
+category = "one-sided"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\text{DNE}'
+confirmed_by = ["giac", "maxima", "fricas"]
+dne = "sides"
+left = '0'
+right = '\infty'
+
+[[problem]]
+id = "side011"
+latex = '\lim_{x\to 0^{+}}\arctan\frac{1}{x}'
+category = "one-sided"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\frac{\pi}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "side012"
+latex = '\lim_{x\to 0}\arctan\frac{1}{x}'
+category = "one-sided"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\text{DNE}'
+confirmed_by = ["giac", "maxima", "fricas"]
+dne = "sides"
+left = '-\frac{\pi}{2}'
+right = '\frac{\pi}{2}'
+
+[[problem]]
+id = "side013"
+latex = '\lim_{x\to 0}\frac{1}{1+e^{1/x}}'
+category = "one-sided"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '\text{DNE}'
+confirmed_by = ["giac", "maxima", "fricas"]
+dne = "sides"
+left = '1'
+right = '0'
+
+[[problem]]
+id = "side014"
+latex = '\lim_{x\to 0^{-}}\frac{1}{1+e^{1/x}}'
+category = "one-sided"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "side015"
+latex = '\lim_{x\to 0}\sin\frac{1}{x}'
+category = "one-sided"
+difficulty = "medium"
+oracle = "giac+maxima+fricas"
+oracle_answer = '\text{DNE}'
+dne = "oscillation"
+
+[[problem]]
+id = "side016"
+latex = '\lim_{x\to 0}\cos\frac{1}{x}'
+category = "one-sided"
+difficulty = "medium"
+oracle = "giac+maxima+fricas"
+oracle_answer = '\text{DNE}'
+dne = "oscillation"
+
+[[problem]]
+id = "side017"
+latex = '\lim_{x\to\infty}\sin x'
+category = "one-sided"
+difficulty = "easy"
+oracle = "giac+maxima+fricas"
+oracle_answer = '\text{DNE}'
+dne = "oscillation"
+
+[[problem]]
+id = "side018"
+latex = '\lim_{x\to\infty}\cos 2x'
+category = "one-sided"
+difficulty = "easy"
+oracle = "giac+maxima+fricas"
+oracle_answer = '\text{DNE}'
+dne = "oscillation"
+
+[[problem]]
+id = "side019"
+latex = '\lim_{x\to 0}\frac{x+|x|}{2x}'
+category = "one-sided"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\text{DNE}'
+confirmed_by = ["giac", "maxima", "fricas"]
+dne = "sides"
+left = '0'
+right = '1'
+
+[[problem]]
+id = "side020"
+latex = '\lim_{x\to 1^{+}}\frac{x^2-1}{|x-1|}'
+category = "one-sided"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '2'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "side021"
+latex = '\lim_{x\to 0}\frac{\sqrt{x^2}}{x}'
+category = "one-sided"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\text{DNE}'
+confirmed_by = ["giac", "maxima", "fricas"]
+dne = "sides"
+left = '-1'
+right = '1'
+
+[[problem]]
+id = "side022"
+latex = '\lim_{x\to 0^{-}}\frac{\sqrt{1-\cos 2x}}{x}'
+category = "one-sided"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '-\sqrt{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "side023"
+latex = '\lim_{x\to 0}\frac{\sqrt{1-\cos 2x}}{x}'
+category = "one-sided"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '\text{DNE}'
+confirmed_by = ["giac", "maxima", "fricas"]
+dne = "sides"
+left = '-\sqrt{2}'
+right = '\sqrt{2}'
+
+[[problem]]
+id = "side024"
+latex = '\lim_{x\to 0}\frac{|x|}{\sin x}'
+category = "one-sided"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\text{DNE}'
+confirmed_by = ["giac", "maxima", "fricas"]
+dne = "sides"
+left = '-1'
+right = '1'
+
+[[problem]]
+id = "side025"
+latex = '\lim_{x\to\infty}x\sin x'
+category = "one-sided"
+difficulty = "medium"
+oracle = "giac+maxima+fricas"
+oracle_answer = '\text{DNE}'
+dne = "oscillation"
+
+[[problem]]
+id = "side026"
+latex = '\lim_{x\to 0}\frac{1}{x}\sin\frac{1}{x}'
+category = "one-sided"
+difficulty = "hard"
+oracle = "maxima+fricas"
+oracle_answer = '\text{DNE}'
+dne = "oscillation"
+
+[[problem]]
+id = "side027"
+latex = '\lim_{x\to 0}\frac{2^{1/x}-1}{2^{1/x}+1}'
+category = "one-sided"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '\text{DNE}'
+confirmed_by = ["giac", "maxima", "fricas"]
+dne = "sides"
+left = '-1'
+right = '1'
+
+[[problem]]
+id = "side028"
+latex = '\lim_{x\to 0^{+}}\frac{2^{1/x}-1}{2^{1/x}+1}'
+category = "one-sided"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "side029"
+latex = '\lim_{x\to 3^{+}}\left(\sqrt{x-3}+x\right)'
+category = "one-sided"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '3'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "side030"
+latex = '\lim_{x\to 1}\frac{|x-1|}{x^{2}-1}'
+category = "one-sided"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\text{DNE}'
+confirmed_by = ["giac", "maxima", "fricas"]
+dne = "sides"
+left = '-\frac{1}{2}'
+right = '\frac{1}{2}'
+
+[[problem]]
+id = "side031"
+latex = '\lim_{x\to 0}\frac{x^2+|x|}{x}'
+category = "one-sided"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\text{DNE}'
+confirmed_by = ["giac", "maxima", "fricas"]
+dne = "sides"
+left = '-1'
+right = '1'
+
+[[problem]]
+id = "side032"
+latex = '\lim_{x\to\pi^{-}}\frac{\sin x}{1+\cos x}'
+category = "one-sided"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '\infty'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+# ---------------------------------------------------------------------------
+# infinite (inf, 21): Infinite limits and vertical asymptotes: ±∞, one-sided and two-sided.
+# ---------------------------------------------------------------------------
+
+[[problem]]
+id = "inf001"
+latex = '\lim_{x\to 0}\frac{1}{x^2}'
+category = "infinite"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\infty'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "inf002"
+latex = '\lim_{x\to 0^{+}}\frac{1}{x}'
+category = "infinite"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\infty'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "inf003"
+latex = '\lim_{x\to 0^{-}}\frac{1}{x}'
+category = "infinite"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '-\infty'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "inf004"
+latex = '\lim_{x\to 3^{+}}\frac{2}{x-3}'
+category = "infinite"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\infty'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "inf005"
+latex = '\lim_{x\to 1}\frac{1}{(x-1)^2}'
+category = "infinite"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\infty'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "inf006"
+latex = '\lim_{x\to -2^{+}}\frac{x}{x+2}'
+category = "infinite"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '-\infty'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "inf007"
+latex = '\lim_{x\to 0^{+}}\ln x'
+category = "infinite"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '-\infty'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "inf008"
+latex = '\lim_{x\to\frac{\pi}{2}^{-}}\tan x'
+category = "infinite"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\infty'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "inf009"
+latex = '\lim_{x\to\frac{\pi}{2}^{+}}\tan x'
+category = "infinite"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '-\infty'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "inf010"
+latex = '\lim_{x\to 0^{+}}\cot x'
+category = "infinite"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\infty'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "inf011"
+latex = '\lim_{x\to 0}\frac{\cos x}{x^2}'
+category = "infinite"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\infty'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "inf012"
+latex = '\lim_{x\to 2^{-}}\frac{x^2+1}{x^2-4}'
+category = "infinite"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '-\infty'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "inf013"
+latex = '\lim_{x\to 1^{+}}\frac{x+1}{x^2-1}'
+category = "infinite"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\infty'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "inf014"
+latex = '\lim_{x\to 0^{+}}\frac{e^{x}}{x^{3}}'
+category = "infinite"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\infty'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "inf015"
+latex = '\lim_{x\to 0}\left(-\frac{1}{x^4}\right)'
+category = "infinite"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '-\infty'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "inf016"
+latex = '\lim_{x\to 0^{-}}\frac{1}{\sin x}'
+category = "infinite"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '-\infty'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "inf017"
+latex = '\lim_{x\to 5^{-}}\frac{x}{5-x}'
+category = "infinite"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\infty'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "inf018"
+latex = '\lim_{x\to 0}\frac{1}{|x|}'
+category = "infinite"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\infty'
+confirmed_by = ["giac", "maxima"]
+
+[[problem]]
+id = "inf019"
+latex = '\lim_{x\to 4^{-}}\frac{1}{\sqrt{4-x}}'
+category = "infinite"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\infty'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "inf020"
+latex = '\lim_{x\to -1}\frac{x^2}{(x+1)^2}'
+category = "infinite"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\infty'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "inf021"
+latex = '\lim_{x\to 0}\frac{1}{x}'
+category = "infinite"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\text{DNE}'
+confirmed_by = ["giac", "maxima", "fricas"]
+dne = "sides"
+left = '-\infty'
+right = '\infty'
+
+# ---------------------------------------------------------------------------
+# sequences (seq, 30): Sequences n → ∞ (n read as a real variable): rational sequences, n-th roots, (1 + 1/n)^n, geometric sequences, roots and logarithms.
+# ---------------------------------------------------------------------------
+
+[[problem]]
+id = "seq001"
+latex = '\lim_{n\to\infty}\frac{n}{n+1}'
+category = "sequences"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "seq002"
+latex = '\lim_{n\to\infty}\frac{3n^2+1}{n^2-n}'
+category = "sequences"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '3'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "seq003"
+latex = '\lim_{n\to\infty}\left(1+\frac{1}{n}\right)^{n}'
+category = "sequences"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = 'e'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "seq004"
+latex = '\lim_{n\to\infty}\left(1+\frac{2}{n}\right)^{3n}'
+category = "sequences"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = 'e^{6}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "seq005"
+latex = '\lim_{n\to\infty}\sqrt[n]{n}'
+category = "sequences"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "seq006"
+latex = '\lim_{n\to\infty}\sqrt[n]{5}'
+category = "sequences"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "seq007"
+latex = '\lim_{n\to\infty}\sqrt[n]{n^2}'
+category = "sequences"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "seq008"
+latex = '\lim_{n\to\infty}\left(\frac{2}{3}\right)^{n}'
+category = "sequences"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "seq009"
+latex = '\lim_{n\to\infty}\frac{2^{n}}{3^{n}+1}'
+category = "sequences"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "seq010"
+latex = '\lim_{n\to\infty}\frac{3^{n}+2^{n}}{3^{n+1}}'
+category = "sequences"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\frac{1}{3}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "seq011"
+latex = '\lim_{n\to\infty}\left(\sqrt{n^{2}+3n}-n\right)'
+category = "sequences"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\frac{3}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "seq012"
+latex = '\lim_{n\to\infty}\frac{n^{2}}{2^{n}}'
+category = "sequences"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "seq013"
+latex = '\lim_{n\to\infty}\frac{\ln(n^{2}+1)}{\ln n}'
+category = "sequences"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '2'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "seq014"
+latex = '\lim_{n\to\infty}n\sin\frac{\pi}{n}'
+category = "sequences"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\pi'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "seq015"
+latex = '\lim_{n\to\infty}\frac{\cos n}{n}'
+category = "sequences"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "seq016"
+latex = '\lim_{n\to\infty}\left(\frac{n+3}{n+1}\right)^{n}'
+category = "sequences"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = 'e^{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "seq017"
+latex = '\lim_{n\to\infty}\frac{n^{3}+2n}{(2n+1)^{3}}'
+category = "sequences"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\frac{1}{8}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "seq018"
+latex = '\lim_{n\to\infty}n\left(\sqrt[n]{2}-1\right)'
+category = "sequences"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '\ln 2'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "seq019"
+latex = '\lim_{n\to\infty}\sqrt[n]{2^{n}+3^{n}}'
+category = "sequences"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '3'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "seq020"
+latex = '\lim_{n\to\infty}\left(1+\frac{1}{2n}\right)^{n}'
+category = "sequences"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = 'e^{\frac{1}{2}}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "seq021"
+latex = '\lim_{n\to\infty}\frac{\sqrt{n^{2}+1}}{2n+3}'
+category = "sequences"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\frac{1}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "seq022"
+latex = '\lim_{n\to\infty}\frac{5n-\sqrt{n}}{n+2\sqrt{n}}'
+category = "sequences"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '5'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "seq023"
+latex = '\lim_{n\to\infty}\frac{e^{n}}{n^{n}}'
+category = "sequences"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "seq024"
+latex = '\lim_{n\to\infty}\frac{2^{n}+n}{2^{n}-n}'
+category = "sequences"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "seq025"
+latex = '\lim_{n\to\infty}\left(\frac{n}{n+1}\right)^{2n}'
+category = "sequences"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = 'e^{-2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "seq026"
+latex = '\lim_{n\to\infty}\frac{1}{n}\ln\left(1+e^{n}\right)'
+category = "sequences"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "seq027"
+latex = '\lim_{n\to\infty}\left(\sqrt[3]{n+1}-\sqrt[3]{n}\right)'
+category = "sequences"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "seq028"
+latex = '\lim_{n\to\infty}\frac{4^{n}-1}{2^{2n}+n}'
+category = "sequences"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "seq029"
+latex = '\lim_{n\to\infty}n\left(\ln(n+1)-\ln n\right)'
+category = "sequences"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "seq030"
+latex = '\lim_{n\to\infty}\frac{\sin n}{\sqrt{n}}'
+category = "sequences"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '0'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+# ---------------------------------------------------------------------------
+# inverse-hyperbolic (invhyp, 16): Inverse trigonometric and hyperbolic functions: arcsin u/u, arctan at ±∞, sinh, cosh and tanh standard limits, arsinh.
+# ---------------------------------------------------------------------------
+
+[[problem]]
+id = "invhyp001"
+latex = '\lim_{x\to 0}\frac{\arcsin x}{x}'
+category = "inverse-hyperbolic"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "invhyp002"
+latex = '\lim_{x\to 0}\frac{\arctan 2x}{x}'
+category = "inverse-hyperbolic"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '2'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "invhyp003"
+latex = '\lim_{x\to 0}\frac{\arcsin 3x}{\arctan 2x}'
+category = "inverse-hyperbolic"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\frac{3}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "invhyp004"
+latex = '\lim_{x\to\infty}\arctan x'
+category = "inverse-hyperbolic"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '\frac{\pi}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "invhyp005"
+latex = '\lim_{x\to-\infty}\arctan x'
+category = "inverse-hyperbolic"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '-\frac{\pi}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "invhyp006"
+latex = '\lim_{x\to 0}\frac{\sinh x}{x}'
+category = "inverse-hyperbolic"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "invhyp007"
+latex = '\lim_{x\to 0}\frac{\tanh x}{x}'
+category = "inverse-hyperbolic"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "invhyp008"
+latex = '\lim_{x\to 0}\frac{\cosh x-1}{x^2}'
+category = "inverse-hyperbolic"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\frac{1}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "invhyp009"
+latex = '\lim_{x\to\infty}\tanh x'
+category = "inverse-hyperbolic"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "invhyp010"
+latex = '\lim_{x\to\infty}\frac{\cosh x}{e^{x}}'
+category = "inverse-hyperbolic"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\frac{1}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "invhyp011"
+latex = '\lim_{x\to\infty}\frac{\ln(\cosh x)}{x}'
+category = "inverse-hyperbolic"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "invhyp012"
+latex = '\lim_{x\to 0}\frac{\operatorname{arsinh} x}{x}'
+category = "inverse-hyperbolic"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "invhyp013"
+latex = '\lim_{x\to\infty}\left(\operatorname{arsinh} x-\ln x\right)'
+category = "inverse-hyperbolic"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '\ln 2'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "invhyp014"
+latex = '\lim_{x\to 0}\frac{\tan^{-1}x}{\sin x}'
+category = "inverse-hyperbolic"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '1'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "invhyp015"
+latex = '\lim_{x\to 1^{-}}\frac{\arccos x}{\sqrt{1-x}}'
+category = "inverse-hyperbolic"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '\sqrt{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "invhyp016"
+latex = '\lim_{x\to 0}\frac{\sinh 3x}{\sin x}'
+category = "inverse-hyperbolic"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '3'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+# ---------------------------------------------------------------------------
+# parameters (param, 16): Letters other than the variable are real constants; answers without case splits on the parameters (derivative-type difference quotients, standard limits with a constant).
+# ---------------------------------------------------------------------------
+
+[[problem]]
+id = "param001"
+latex = '\lim_{x\to 0}\frac{\sin(ax)}{x}'
+category = "parameters"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = 'a'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "param002"
+latex = '\lim_{x\to 0}\frac{\sin ax}{\sin bx}'
+category = "parameters"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\frac{a}{b}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "param003"
+latex = '\lim_{x\to\infty}\left(1+\frac{a}{x}\right)^{x}'
+category = "parameters"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = 'e^{a}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "param004"
+latex = '\lim_{x\to 0}\frac{e^{ax}-1}{x}'
+category = "parameters"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = 'a'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "param005"
+latex = '\lim_{x\to a}\frac{x^2-a^2}{x-a}'
+category = "parameters"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '2a'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "param006"
+latex = '\lim_{h\to 0}\frac{(x+h)^2-x^2}{h}'
+category = "parameters"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = '2x'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "param007"
+latex = '\lim_{h\to 0}\frac{(x+h)^{3}-x^{3}}{h}'
+category = "parameters"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '3x^{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "param008"
+latex = '\lim_{x\to 0}\frac{\ln(1+kx)}{x}'
+category = "parameters"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = 'k'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "param009"
+latex = '\lim_{x\to 1}\frac{x^{n}-1}{x-1}'
+category = "parameters"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = 'n'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "param010"
+latex = '\lim_{x\to a}\frac{x^{3}-a^{3}}{x-a}'
+category = "parameters"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '3a^{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "param011"
+latex = '\lim_{x\to 0}\frac{1-\cos(ax)}{x^2}'
+category = "parameters"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = '\frac{a^{2}}{2}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "param012"
+latex = '\lim_{x\to 0}\frac{\tan(kx)}{x}'
+category = "parameters"
+difficulty = "easy"
+oracle = "sympy"
+oracle_answer = 'k'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "param013"
+latex = '\lim_{h\to 0}\frac{\sin(x+h)-\sin x}{h}'
+category = "parameters"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = '\cos x'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "param014"
+latex = '\lim_{x\to\infty}\left(1+\frac{1}{x}\right)^{kx}'
+category = "parameters"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = 'e^{k}'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "param015"
+latex = '\lim_{x\to 0}\frac{e^{ax}-e^{bx}}{x}'
+category = "parameters"
+difficulty = "medium"
+oracle = "sympy"
+oracle_answer = 'a - b'
+confirmed_by = ["giac", "maxima", "fricas"]
+
+[[problem]]
+id = "param016"
+latex = '\lim_{x\to 0}\frac{(1+x)^{m}-1}{x}'
+category = "parameters"
+difficulty = "hard"
+oracle = "sympy"
+oracle_answer = 'm'
+confirmed_by = ["giac", "maxima", "fricas"]
