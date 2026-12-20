@@ -57,7 +57,10 @@ Verification status per step: `passed` (exact or symbolic), `numeric`
 - **Branch cuts and domains:** `\sqrt{x^2} = |x|`, not `x`; `\ln(ab) = \ln a +
   \ln b` only for positive `a, b`; `\arcsin(\sin x) = x` only on
   `[−π/2, π/2]`. Sample points inside the declared domain; use complex points
-  only for problems with complex semantics.
+  only for problems with complex semantics. An integrand written with `i`
+  that is real nowhere (`\frac{1}{a + ia\tan x}`) is the one exception:
+  with nothing to keep real, its derivatives are compared as complex values
+  on principal branches ([13 §3.8](13-wolfram-alpha-parity.md#38-portfolio-v1-as-built-phase-2)).
 - **Results valid on part of the domain** (the 1.14 bug above): if most sample
   points of the integrand's real domain give `nan` for the answer, fail.
 - **Piecewise answers and parameters** (`n = −1` cases): sample each branch.

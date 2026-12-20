@@ -28,7 +28,12 @@ equal. :func:`equivalent_up_to_constant` compares the derivatives
 (``\frac{d}{dx}\int f\,dx = f``; everything else differentiated
 numerically), only at points where the integrand side is real, and requires
 an integral-free side (an antiderivative) to be real there too: ``\ln x``
-is not accepted for ``\int \frac{dx}{x}``. A step whose ``bindings`` name
+is not accepted for ``\int \frac{dx}{x}``. An integrand written with the
+imaginary unit that is real nowhere (``\int \frac{dx}{a + ia\tan x}``; a
+wide search finds no real value) leaves nothing to keep real: the
+derivatives are compared as complex values (principal branches). Without
+``i`` in the integrand this is not done: sampling cannot rule out a narrow
+interval where it is real, as ``\sqrt{1/100 - x^2}`` is. A step whose ``bindings`` name
 a new variable (``u = x^2`` in a substitution) is checked with ``u``
 replaced by its value; an indefinite integral in ``u`` becomes the
 antiderivative evaluated at ``u = x^2`` (differentiated by the chain rule).
@@ -573,14 +578,23 @@ def equivalent_up_to_constant(
             key=lambda s: (s.name, s.domain.value),
         )
     )
-    rng = random.Random(seed_for(a, b))
+    seed = seed_for(a, b)
+    relevant = _relevant(conditions, syms)
+    complex_values = False
     with mpmath.workdps(DPS):
-        agreed, failure = _derivative_check(da, db, sides, syms, rng, _relevant(conditions, syms))
+        agreed, failure = _derivative_check(da, db, sides, syms, random.Random(seed), relevant)
+        if failure is None and agreed == 0 and _nowhere_real(da, syms, seed, relevant):
+            complex_values = True
+            agreed, failure = _derivative_check(
+                da, db, sides, syms, random.Random(seed), relevant, complex_values=True
+            )
     if failure is not None:
         return Verification(VStatus.FAILED, failure)
     if agreed < 3:
         return Verification(VStatus.UNKNOWN, f"only {agreed} valid sample points")
     method = f"derivatives agree: {DPS}-digit evaluation at {agreed} points"
+    if complex_values:
+        method += " (complex values: the integrand is real nowhere)"
     if symbolic is not None and symbolic(da, db):
         return Verification(VStatus.PASSED, f"{method}; symbolic check")
     return Verification(VStatus.NUMERIC, method)
@@ -605,9 +619,11 @@ def _derivative_check(  # noqa: PLR0917 - one sampling loop
     syms: tuple[Sym, ...],
     rng: random.Random,
     conditions: tuple[Expr, ...] = (),
+    *,
+    complex_values: bool = False,
 ) -> tuple[int, str | None]:
     agreed = 0
-    real_problem = any(s.domain is not Domain.COMPLEX for s in syms)
+    real_problem = not complex_values and any(s.domain is not Domain.COMPLEX for s in syms)
     edges = may_have_edges(da)
     poles = _denominators(da, db, *sides)
     for _ in range(MAX_DRAWS):
@@ -642,6 +658,38 @@ def _derivative_check(  # noqa: PLR0917 - one sampling loop
         if failure is not None:
             return agreed, failure
     return agreed, None
+
+
+NOWHERE_REAL_POINTS = 12
+"""An integrand with ``i`` in it counts as real nowhere when it has a
+value at this many points of a wide search, and is real at none."""
+
+_TOO_LARGE_TO_JUDGE = mpmath.mpf(10) ** 15
+"""Above this size the search skips a value: next to its real part its
+imaginary part can fall below the relative tolerance of :func:`_is_real`
+(``(1 + i\\sinh 88)^2`` is about ``-6.8\\cdot 10^{75} + 1.7\\cdot 10^{38} i``)."""
+
+
+def _nowhere_real(da: Expr, syms: tuple[Sym, ...], seed: int, conditions: tuple[Expr, ...]) -> bool:
+    if not any(s.domain is not Domain.COMPLEX for s in syms):
+        return False
+    if not any(isinstance(n, Const) and n.kind is ConstKind.I for _, n in da.walk()):
+        return False  # without i, a narrow real interval could be missed
+    rng = random.Random(seed ^ 0x5EA4C4)  # its own points: the check's stay as they were
+    valued = 0
+    for i in range(MAX_DRAWS):
+        scale = WIDE_SCALES[i % len(WIDE_SCALES)]
+        env_q = {s: _draw(rng, s) * scale for s in syms}
+        if not _admissible(conditions, env_q):
+            continue
+        env = {s: mpmath.mpf(v.numerator) / v.denominator for s, v in env_q.items()}
+        va = mp_value(da, env)
+        if va is None or abs(va) > _TOO_LARGE_TO_JUDGE:
+            continue
+        if _is_real(va) and not _on_boundary(da, env):
+            return False  # real here and next to here
+        valued += 1
+    return valued >= NOWHERE_REAL_POINTS
 
 
 REALNESS_SWEEP = 24
@@ -717,12 +765,15 @@ REAL_WHERE_DEFINED = frozenset(
 def may_have_edges(e: Expr) -> bool:
     """Whether ``e`` may stop being real right next to a real point where it
     is real (an endpoint of its real domain, as ``x = -1`` for
-    ``\\sqrt{1 - x^2}``). Without even roots, non-integer or symbolic
-    powers, logarithms (but ``\\ln|u|``), other inverse functions,
-    integrals or limits it cannot: it is then real wherever it is defined, and
-    :func:`_on_boundary` (numeric derivatives at every sample point) is
-    skipped."""
+    ``\\sqrt{1 - x^2}``, or an isolated real point, as ``x = 0`` for
+    ``\\frac{1}{1 + i\\tan x}``). Without even roots, non-integer or symbolic
+    powers, logarithms (but ``\\ln|u|``), other inverse functions, the
+    imaginary unit, integrals or limits it cannot: it is then real wherever
+    it is defined, and :func:`_on_boundary` (numeric derivatives at every
+    sample point) is skipped."""
     for _, n in e.walk():
+        if isinstance(n, Const) and n.kind is ConstKind.I:
+            return True
         if isinstance(n, Apply) and n.fn not in REAL_WHERE_DEFINED and not _log_of_abs(n):
             return True
         if isinstance(n, Root):

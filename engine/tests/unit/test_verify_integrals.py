@@ -92,6 +92,35 @@ def test_antiderivative_valid_on_one_interval_only_fails() -> None:
     assert v.status == VStatus.FAILED
 
 
+@pytest.mark.parametrize(
+    "integrand",
+    [
+        r"\frac{1}{i+\cot x}",
+        r"e^{ix}",
+        r"\frac{x}{(1+ix)^{2}}",
+        # real at the isolated points where tan(c + x) = 0, which rational
+        # points hit (c = 2, x = -2)
+        r"\frac{\cos(c+x)}{1+i\tan(c+x)}",
+    ],
+)
+def test_an_integrand_with_i_that_is_real_nowhere_is_checked_with_complex_values(
+    integrand: str,
+) -> None:
+    f = p(integrand)
+    F = oracle.integrate(f, x)
+    v = antiderivative(f, F, x, oracle.symbolic_equal)
+    assert v.status in (VStatus.PASSED, VStatus.NUMERIC), v.method
+    assert "real nowhere" in v.method
+    assert antiderivative(f, add(F, x), x).status is VStatus.FAILED
+
+
+def test_without_i_a_nowhere_real_integrand_stays_unverified() -> None:
+    # sampling cannot rule out a narrow interval where it is real
+    f = p(r"\frac{1}{\sqrt{-9-4x^2}}")
+    v = antiderivative(f, oracle.integrate(f, x), x)
+    assert v.status is VStatus.UNKNOWN, v.method
+
+
 def test_only_points_where_the_integrand_is_real_count() -> None:
     # arcsin x is real only on [-1, 1], where 1/√(1−x²) is real
     v = antiderivative(p(r"\frac{1}{\sqrt{1-x^2}}"), apply("arcsin", x), x)
