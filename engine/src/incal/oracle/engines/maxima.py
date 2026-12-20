@@ -5,16 +5,51 @@ linear input syntax, read by our grammar (:mod:`.syntax`). It is emitted in
 tagged chunks by a helper defined at start-up (``incalemit``); Maxima's
 ``\\``-newline continuation can therefore never split an answer.
 
-**Questions.** Maxima asks the user ("Is a positive, negative or zero?")
-and would read the next request as the answer. At start-up the Lisp
-function ``retrieve`` that asks is replaced by one that signals a Maxima
-error, so a question becomes ``NoAnswer("unsupported")``. Every request
-runs under ``errcatch``; the error message is emitted too.
+**Questions, answered case by case** (ADR-0015). Maxima asks the user
+("Is a*b positive or negative?", "Is n equal to -1?") and would read the
+next request as the reply. At start-up the Lisp function ``retrieve`` that
+asks is replaced: it looks the question up in a table of replies
+(``incalanswers``, keyed by Maxima's own text of the question, printed
+with ``stringdisp: true``), and a question it has no reply for is stored
+(``incalq``, emitted as the ``q`` payload) and becomes a Maxima error.
+Replies go through Maxima's own bookkeeping (``asksign`` records them as
+facts for the rest of that ``integrate``).
+
+For an indefinite integral the adapter then searches the replies depth
+first, one run of ``integrate`` per node, each run giving the replies on
+its path (:class:`_Search`). The question text is read by our grammar
+(:func:`read_question`), never evaluated, and each reply carries an IR
+condition:
+
+* "Is u positive, negative or zero?", "… positive or negative?":
+  ``positive`` (``u > 0``), then ``negative`` (``u < 0``); "… positive or
+  zero?" and "… negative or zero?" only the sign; "… zero or nonzero?"
+  ``nonzero`` (``u ≠ 0``). "Zero" holds on a set of measure zero and is
+  never chosen;
+* "Is u equal to v?": ``no`` (``u ≠ v``);
+* "Is n an integer?": ``no``, without a condition: like "zero", the
+  integers are a set of measure zero (the verifier's sample points are
+  mostly not integers, so an answer is not checked there reliably);
+* anything else ("Is n an even number?"), a question about the variable
+  of integration or about no parameter: no reply, the search ends there.
+
+Every answer found is a :class:`~incal.oracle.engine.Case` with the
+conditions of its path (``u ≠ 0`` is left out where ``u > 0`` or ``u < 0``
+says more); the first is the candidate, the others its alternatives. The
+portfolio verifies each case only where its conditions hold. Bounds:
+:data:`MAX_ROUNDS` runs (16), :data:`MAX_CASES` answers (4),
+:data:`MAX_QUESTIONS` nested questions (8), all within the request's
+deadline (a run that times out ends the search with the cases found so
+far); a reply Maxima does not accept (it asks again) stops the run after
+100 replies. Definite integrals are not searched: a question there is
+``NoAnswer("unsupported")`` with the question in its detail. Every
+request runs under ``errcatch``; the error message is emitted too.
 
 **Assumptions.** The problem's symbols are declared ``real``; positive
-ones ``assume(… > 0)``, integer ones ``integer``. Each request starts with
-``forget(facts())``, and the process is recycled after any error (facts
-that ``integrate`` makes internally can leak when it fails).
+ones ``assume(… > 0)``, integer ones ``integer``. Each run starts with
+``forget(facts())``, and the process is recycled after any error or
+question (facts that ``integrate`` makes internally can leak when it
+fails, and a reply "not an integer" is a global declaration).
 
 **Normalization table** (:data:`DIALECT`): ``%pi``, ``%e``, ``%i``,
 ``%phi``; ``log`` is the natural log; ``a^(p/q)`` with odd ``q`` is the
@@ -247,8 +282,8 @@ class Reply:
     """The reply for people (``positive``)."""
     condition: Expr | None
     """The condition on the parameters (``a b > 0``); None when it
-    restricts no value that matters (``n`` is not an integer: sample
-    points are not integers anyway)."""
+    restricts the parameters only on a set of measure zero (``n`` is not
+    an integer)."""
 
 
 @dataclass(frozen=True)
@@ -287,8 +322,8 @@ def read_question(key: str, reader: Reader, var: Sym) -> Question:
       questions): ``u > 0``, then ``u < 0``; ``u ≠ 0`` for "zero or
       nonzero";
     * ``Is u equal to v?``: no, ``u ≠ v``;
-    * ``Is n an integer?``: no (no condition: a non-integer answer holds,
-      or fails, at integer sample points too, and the verifier decides).
+    * ``Is n an integer?``: no, without a condition (the integers are a
+      set of measure zero, like the "zero" reply that is never chosen).
 
     A question about the variable of integration, about no parameter at
     all, or of any other kind gets no reply."""
