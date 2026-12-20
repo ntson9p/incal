@@ -100,7 +100,7 @@ from incal.ir.nodes import (
 from incal.ir.normal import canonical_key, rational_value
 from incal.ir.subst import substitute
 from incal.verify.evaluate import KNOWN_FUNCTIONS, Functions, Mpc, exact_value, mp_value
-from incal.verify.limits import structural_check
+from incal.verify.limits import is_no_limit, structural_check, witnessed_no_limit
 
 SAMPLES = 6
 MAX_DRAWS = 80
@@ -818,7 +818,11 @@ def step_equivalence(
 ) -> Verification:
     """The check a step states: ``before ≡ after`` (up to a constant where
     indefinite integrals occur), with the step's new variables replaced by
-    their values, where the step's conditions (and ``conditions``) hold."""
+    their values, where the step's conditions (and ``conditions``) hold.
+    A step that says a limit does not exist and names sequences in its
+    bindings is checked along them (:func:`.limits.witnessed_no_limit`)."""
+    if isinstance(step.before, Limit) and is_no_limit(step.after) and step.bindings:
+        return witnessed_no_limit(step.before, step.bindings)
     before = _with_bindings(step.before, step.bindings)
     after = _with_bindings(step.after, step.bindings)
     x = _integration_variable(step.before, step.after, step.bindings)

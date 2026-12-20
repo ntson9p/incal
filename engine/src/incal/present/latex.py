@@ -155,6 +155,8 @@ class _Printer:
         if isinstance(e, Const):
             if e.kind is ConstKind.UNDEFINED and e.meta is not None and "divergent" in e.meta.hints:
                 return "\\text{diverges}"
+            if e.kind is ConstKind.UNDEFINED and e.meta is not None and "no_limit" in e.meta.hints:
+                return "\\text{does not exist}"
             return _CONSTANTS[e.kind]
         if isinstance(e, Add):
             return self._add(e, path)

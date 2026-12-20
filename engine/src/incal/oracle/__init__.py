@@ -5,7 +5,7 @@ SymPy runs in process; FriCAS, Giac and Maxima run as subprocesses
 Nothing outside this package may import SymPy.
 """
 
-from incal.oracle.errors import OracleError, OracleTimeoutError
+from incal.oracle.errors import NoLimitError, OracleError, OracleTimeoutError
 from incal.oracle.limits import time_limit
 from incal.oracle.sympy_adapter import (
     differentiate,
@@ -22,6 +22,7 @@ from incal.oracle.sympy_adapter import (
 )
 
 __all__ = [
+    "NoLimitError",
     "OracleError",
     "OracleTimeoutError",
     "differentiate",

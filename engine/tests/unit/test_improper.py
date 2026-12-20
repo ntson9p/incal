@@ -22,6 +22,7 @@ from incal.solvers.integral.improper import DIVERGES
 from incal.solvers.limit import solve_limit
 from incal.verify import equivalent, verify_derivation, worst_status
 from incal.verify.evaluate import mp_value
+from incal.verify.limits import NO_LIMIT
 
 x, t = Sym("x"), Sym("t")
 INF = Const(ConstKind.INF)
@@ -235,12 +236,19 @@ def test_limit_steps(body: str, point: Expr, side: str | None) -> None:
 @pytest.mark.parametrize(
     ("body", "point"),
     [
-        (r"\sin t", INF),  # no limit
+        (r"\sin t", INF),  # it oscillates (P3.6)
     ],
 )
-def test_limits_the_rules_do_not_decide(body: str, point: Expr) -> None:
-    goal = Limit(parse_latex(body).expr, t, point)
-    assert solve_limit(goal, Context(variable=t)) is None
+def test_limits_that_do_not_exist(body: str, point: Expr) -> None:
+    e = parse_latex(body).expr
+    with pytest.raises(oracle.NoLimitError):
+        oracle.limit(e, t, point, None)
+    goal = Limit(e, t, point)
+    d = solve_limit(goal, Context(variable=t))
+    assert d is not None
+    assert d.result == NO_LIMIT
+    d = verify_derivation(d)
+    assert worst_status(d.steps) in (VStatus.PASSED, VStatus.NUMERIC)
 
 
 # -- numerical limits -----------------------------------------------------------------------------

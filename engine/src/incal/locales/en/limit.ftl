@@ -171,3 +171,24 @@ lim-factor-dominant = { $term } grows faster than every other term, so we factor
 
 lim-root-as-power = We write the root as a power: { $law } for \(a > 0\).
     .title = Write the root as a power
+
+lim-abs-sign = Near \({ $p }\), on the side of the approach, the sign inside each absolute value is known: { $facts }.
+    .title = Remove the absolute values
+
+lim-abs-sign-infinity = For large \(|{ $t }|\), on the side of the approach, the sign inside each absolute value is known: { $facts }.
+    .title = Remove the absolute values
+
+lim-sqrt-square = We use { $law }.
+    .title = Write the root of a square as an absolute value
+
+lim-sides-differ = The limit from the right is { $right } and the limit from the left is { $left }. They are different, so the limit as \({ $t } \to { $p }\) does not exist.
+    .title = Compare the one-sided limits
+
+lim-sides-agree = The limit from the right and the limit from the left are both { $right }, so the limit as \({ $t } \to { $p }\) is { $right }.
+    .title = Compare the one-sided limits
+
+lim-oscillates = As \({ $t } \to { $p }\), { $u } tends to { $u_limit }, so { $g } keeps taking every value from \(-1\) to \(1\). At the points { $first } (\({ $k } = 1, 2, 3, \dots\)) it is { $a }, and at the points { $second } it is { $b }; both sequences of points tend to { $p }. Two sequences that tend to { $p } give different limits, so the limit does not exist.
+    .title = The function oscillates
+
+lim-oscillates-product = As \({ $t } \to { $p }\), { $u } tends to { $u_limit }, so { $g } keeps taking every value from \(-1\) to \(1\), while { $h } does not tend to 0. Along the points { $first } (\({ $k } = 1, 2, 3, \dots\)) the function tends to { $a }, and along { $second } to { $b }; both sequences of points tend to { $p }. Two sequences that tend to { $p } give different limits, so the limit does not exist.
+    .title = The function oscillates

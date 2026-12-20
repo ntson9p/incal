@@ -23,7 +23,10 @@ solver then finishes the new limit or rewrites it again:
 * **the dominant term factored out** of ``∞ - ∞`` when one term grows
   faster than every other (``x - \ln x = x\left(1 - \frac{\ln x}{x}\right)``);
 * **a root with a variable index** as a power (``\sqrt[n]{a} = a^{1/n}``
-  where ``a > 0``), so that ``f^g = e^{g \ln f}`` applies.
+  where ``a > 0``), so that ``f^g = e^{g \ln f}`` applies;
+* **absolute values** with a known sign (P3.6): ``|u| = u`` where ``u > 0``
+  near the point on the side of the approach, ``|u| = -u`` where ``u < 0``;
+  and ``\sqrt{u^2} = |u|``.
 """
 
 from __future__ import annotations
@@ -32,8 +35,8 @@ from incal.core.steps import Derivation, Param
 from incal.ir.build import num
 from incal.ir.nodes import Add, Apply, Eq, Expr, Frac, Int, Limit, Mul, Neg, Pow, Root, Sym
 from incal.ir.subst import substitute
-from incal.solvers.integral.common import as_poly, depends, rational, rewrite_step
-from incal.solvers.limit.analysis import Order, analyze, positive_near
+from incal.solvers.integral.common import as_poly, bracketed, depends, rational, rewrite_step
+from incal.solvers.limit.analysis import Order, analyze, approach_of, positive_near
 from incal.solvers.limit.methods import (
     REWRITE_COST,
     Method,
@@ -44,6 +47,7 @@ from incal.solvers.limit.methods import (
     _same_limit,
     _summed,
 )
+from incal.verify.limits import infinity_sign
 
 
 def _rewritten(
@@ -341,6 +345,59 @@ def root_as_power(goal: Limit) -> Derivation | None:
     return _rewritten(goal, body, "lim.root_as_power", "lim-root-as-power", {"law": law})
 
 
+# -- absolute values -----------------------------------------------------------------------------
+def abs_sign(goal: Limit) -> Derivation | None:
+    """``|u| = u`` where ``u > 0`` near the point, ``|u| = -u`` where
+    ``u < 0``, on the one side of the approach (or for large ``|t|``)."""
+    f, t = goal.expr, goal.var
+    at = approach_of(goal)
+    if at is None:
+        return None
+    mapping: dict[Expr, Expr] = {}
+    facts: list[Expr] = []
+    for _, node in f.walk():
+        if not (isinstance(node, Apply) and node.fn == "abs" and depends(node, t)):
+            continue
+        if node in mapping:
+            continue
+        u = node.args[0]
+        if positive_near(u, at):
+            mapping[node] = bracketed(u)
+        elif positive_near(Neg(u), at):
+            mapping[node] = Neg(bracketed(u))
+        else:
+            return None
+        facts.append(Eq(node, mapping[node]))
+    if not mapping:
+        return None
+    body = substitute(f, mapping)
+    params: dict[str, Param] = {"t": t, "p": goal.point, "facts": _listed(facts)}
+    message = "lim-abs-sign-infinity" if infinity_sign(goal.point) else "lim-abs-sign"
+    return _rewritten(goal, body, "lim.abs_sign", message, params)
+
+
+def sqrt_square(goal: Limit) -> Derivation | None:
+    """``\\sqrt{u^2} = |u|``."""
+    f, t = goal.expr, goal.var
+    mapping: dict[Expr, Expr] = {}
+    for _, node in f.walk():
+        if (
+            isinstance(node, Root)
+            and node.index == Int(2)
+            and isinstance(node.radicand, Pow)
+            and node.radicand.exp == Int(2)
+            and depends(node, t)
+        ):
+            mapping.setdefault(node, Apply("abs", (node.radicand.base,)))
+    if not mapping:
+        return None
+    a = Sym("a")
+    law = Eq(Root(Pow(a, Int(2))), Apply("abs", (a,)))
+    return _rewritten(
+        goal, substitute(f, mapping), "lim.sqrt_square", "lim-sqrt-square", {"law": law}
+    )
+
+
 FORMS: tuple[Method, ...] = (
     as_quotient,
     sin_cos,
@@ -348,16 +405,20 @@ FORMS: tuple[Method, ...] = (
     log_combine,
     factor_dominant,
     root_as_power,
+    abs_sign,
+    sqrt_square,
 )
 """The rewrites of this module, in the order they are tried (after those
 of :mod:`.methods`; the cheapest solution wins)."""
 
 __all__ = [
     "FORMS",
+    "abs_sign",
     "as_quotient",
     "factor_dominant",
     "log_combine",
     "one_fraction",
     "root_as_power",
     "sin_cos",
+    "sqrt_square",
 ]

@@ -19,6 +19,13 @@ body (factor and cancel, …) into one with the same limit, and the new limit
 is solved the same way, at most :data:`MAX_REWRITES` rewrites deep; the
 cheapest finished derivation wins (ties keep the method tried first).
 
+When nothing finds the limit, it may not exist (P3.6): an oscillating body
+(:mod:`.sides`), or, for the problem itself, a two-sided limit at a finite
+point whose one-sided limits are found and differ (``lim.sides_differ``);
+when they agree, that is the limit (``lim.sides_agree``). Where the body has
+``|u|`` or ``\sqrt{u^2}``, the one-sided limits are compared in any case, and
+the cheaper solution wins. L'Hôpital's rule never ends in "does not exist".
+
 Every step states ``\lim … = value`` and is verified numerically
 (:mod:`incal.verify.evaluate`).
 """
@@ -30,27 +37,19 @@ from collections.abc import Mapping
 from incal.algebra.values import evaluate
 from incal.core.rules import Context
 from incal.core.search import best
-from incal.core.steps import Derivation, Level, Msg, Step, StepKind
-from incal.ir.nodes import Apply, Const, ConstKind, Expr, Int, Limit, Mul, Pow
+from incal.core.steps import Derivation, Level, Msg, Param, Step, StepKind, VStatus
+from incal.ir.nodes import Apply, Const, ConstKind, Expr, Int, Limit, Mul, Pow, Root
 from incal.ir.subst import substitute
-from incal.solvers.integral.common import bracketed, depends, rewrite_step
-from incal.solvers.limit.analysis import Approach, Fact, analyze, positive_near
+from incal.solvers.integral.common import bracketed, depends, rewrite_step, subproblem
+from incal.solvers.limit.analysis import Approach, Fact, analyze, approach_of, positive_near
 from incal.solvers.limit.forms import FORMS
 from incal.solvers.limit.methods import METHODS, REWRITE_COST
-from incal.verify.limits import infinity_sign
+from incal.solvers.limit.sides import oscillation
+from incal.verify import equivalent
+from incal.verify.limits import NO_LIMIT, infinity_sign, is_no_limit, sides_differ
 
 E = Const(ConstKind.E)
 INF = Const(ConstKind.INF)
-
-
-def approach_of(goal: Limit) -> Approach | None:
-    """The approach of a one-sided limit or a limit at ``±∞``."""
-    sign = infinity_sign(goal.point)
-    if sign:
-        return Approach(goal.var, goal.point, sign)
-    if goal.side is None:
-        return None
-    return Approach(goal.var, goal.point, 1 if goal.side == "+" else -1)
 
 
 MAX_REWRITES = 4
@@ -83,8 +82,71 @@ def _solve(goal: Limit, ctx: Context, depth: int, memo: _Memo) -> Derivation | N
     else:
         rewritten = _rewritten(goal, ctx, depth, memo)
         found = rewritten if rewritten is not None else direct
+    if found is None:
+        found = oscillation(goal)
+    # Both sides are solved wherever the body changes form across the point,
+    # and for the problem itself when nothing else finds it and the
+    # one-sided limits differ numerically (the numbers only choose what to
+    # try; doing it for every limit the search meets would multiply the work).
+    top = found is None and depth == MAX_REWRITES
+    if _sign_sensitive(goal) or (top and sides_differ(goal)):
+        sides = _by_sides(goal, ctx, depth, memo)
+        if sides is not None and (found is None or sides.cost < found.cost):
+            found = sides
     memo[key] = found
     return found
+
+
+def _sign_sensitive(goal: Limit) -> bool:
+    """Whether the body changes form across the point (``|u|``, ``\\sqrt{u^2}``),
+    so that the two one-sided limits are worth comparing."""
+    return any(
+        (isinstance(n, Apply) and n.fn == "abs")
+        or (isinstance(n, Root) and isinstance(n.radicand, Pow) and n.radicand.exp == Int(2))
+        for _, n in goal.expr.walk()
+    )
+
+
+def _by_sides(goal: Limit, ctx: Context, depth: int, memo: _Memo) -> Derivation | None:
+    """A two-sided limit at a finite point from its two one-sided limits:
+    it does not exist when they differ, and is their value when they agree."""
+    if goal.side is not None or infinity_sign(goal.point):
+        return None
+    goals = [Limit(goal.expr, goal.var, goal.point, side) for side in ("+", "-")]
+    found = [_solve(g, ctx, depth, memo) for g in goals]
+    right, left = found
+    if right is None or left is None or is_no_limit(right.result) or is_no_limit(left.result):
+        return None
+    same = equivalent(right.result, left.result).status
+    if same is VStatus.UNKNOWN:
+        return None
+    agree = same in (VStatus.PASSED, VStatus.NUMERIC)
+    rule, message = (
+        ("lim.sides_agree", "lim-sides-agree")
+        if agree
+        else ("lim.sides_differ", "lim-sides-differ")
+    )
+    value = right.result if agree else NO_LIMIT
+    params: dict[str, Param] = {
+        "t": goal.var,
+        "p": goal.point,
+        "right": right.result,
+        "left": left.result,
+    }
+    step = Step(
+        rule_id=rule,
+        kind=StepKind.REWRITE,
+        level=Level.MAJOR,
+        title=Msg.of(f"{message}.title", params),
+        explanation=Msg.of(message, params),
+        before=goal,
+        after=value,
+        focus_before=((),),
+        focus_after=((),),
+        children=(subproblem(goals[0], right), subproblem(goals[1], left)),
+        cost=REWRITE_COST,
+    )
+    return Derivation(goal, value, (step,), right.cost + left.cost + REWRITE_COST)
 
 
 REWRITES = (*METHODS, *FORMS)
@@ -105,7 +167,7 @@ def _rewritten(goal: Limit, ctx: Context, depth: int, memo: _Memo) -> Derivation
     for rewrite in rewrites(goal):
         assert isinstance(rewrite.result, Limit)
         rest = _solve(rewrite.result, ctx, depth - 1, memo)
-        if rest is None:
+        if rest is None or (is_no_limit(rest.result) and _needs_limit(rewrite)):
             continue
         whole = rewrite.then(rest)
         if found is None or whole.cost < found.cost:
@@ -114,6 +176,16 @@ def _rewritten(goal: Limit, ctx: Context, depth: int, memo: _Memo) -> Derivation
     if power is not None and (found is None or power.cost < found.cost):
         found = power
     return found
+
+
+NEEDS_LIMIT = frozenset({"lim.lhopital"})
+"""Rewrites that hold only when the new limit exists: L'Hôpital's rule says
+nothing when the quotient of the derivatives has no limit. The others are
+equalities near the point, so "no limit" carries back through them."""
+
+
+def _needs_limit(rewrite: Derivation) -> bool:
+    return any(step.rule_id in NEEDS_LIMIT for step in rewrite.steps)
 
 
 def _approaches(goal: Limit) -> tuple[Approach, ...]:
@@ -143,7 +215,7 @@ def _exp_log(goal: Limit, ctx: Context, depth: int, memo: _Memo) -> Derivation |
         "lim.exp_continuous", "lim-exp-continuous", rewritten, outside, {"t": t}, cost=REWRITE_COST
     )
     sub = _solve(inner, ctx, depth - 1, memo)
-    if sub is None:
+    if sub is None or is_no_limit(sub.result):
         return None
     lifted = tuple(step.lifted(outside, (1,)) for step in sub.steps)
     value = Pow(E, sub.result)

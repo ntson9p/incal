@@ -21,6 +21,7 @@ from incal.solvers.limit.analysis import Approach, analyze
 from incal.solvers.limit.solver import solve_limit
 from incal.solvers.limit.standard import standard, together
 from incal.verify import equivalent
+from incal.verify.limits import NO_LIMIT
 
 
 def _rules(steps: list[StepDoc]) -> list[str]:
@@ -99,9 +100,16 @@ def test_standard_limits_give_verified_steps(latex: str, rules: list[str]) -> No
 
 def test_a_two_sided_limit_needs_the_same_steps_from_both_sides() -> None:
     """``\\frac{1}{x}`` tends to ``∞`` from the right and ``-∞`` from the
-    left: no two-sided steps (the one-sided ones exist)."""
+    left: no two-sided value; comparing the sides (P3.6) shows that the
+    limit does not exist, as SymPy says."""
     t = sym("x")
-    assert solve_limit(Limit(Frac(Int(1), t), t, Int(0)), Context(variable=t)) is None
+    goal = Limit(Frac(Int(1), t), t, Int(0))
+    with pytest.raises(oracle.NoLimitError):
+        oracle.limit(goal.expr, goal.var, goal.point, goal.side)
+    d = solve_limit(goal, Context(variable=t))
+    assert d is not None
+    assert d.result == NO_LIMIT
+    assert [s.rule_id for s in d.steps] == ["lim.sides_differ"]
     assert solve_limit(Limit(Frac(Int(1), t), t, Int(0), "+"), Context(variable=t)) is not None
 
 

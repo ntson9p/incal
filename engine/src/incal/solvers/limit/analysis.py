@@ -69,6 +69,7 @@ from incal.ir.nodes import (
     Expr,
     Frac,
     Int,
+    Limit,
     Mul,
     Neg,
     Pow,
@@ -301,8 +302,8 @@ class _Analyzer:
         if at.infinite:
             return self._rational_at_infinity(g, p, q, linear=linear)
         point = rational(at.point)
-        if point is None:
-            return None
+        if point is None or _inner_pole((top, bottom), t, point):
+            return None  # x/x reads as 1, but it is undefined at 0
         return self._rational_at_point(g, p, q, point, linear=linear)
 
     def _rational_at_infinity(self, g: Expr, p: poly.Poly, q: poly.Poly, *, linear: bool) -> Fact:
@@ -1111,6 +1112,17 @@ class _Analyzer:
 
 
 # -- helpers ---------------------------------------------------------------------------------------
+def approach_of(goal: Limit) -> Approach | None:
+    """The approach of a one-sided limit or a limit at ``±∞`` (``None`` for
+    a two-sided limit at a finite point)."""
+    sign = infinity_sign(goal.point)
+    if sign:
+        return Approach(goal.var, goal.point, sign)
+    if goal.side is None:
+        return None
+    return Approach(goal.var, goal.point, 1 if goal.side == "+" else -1)
+
+
 def positive_near(e: Expr, at: Approach) -> bool:
     """``e > 0`` near the point (its limit is positive, ``∞``, or 0 from
     above)."""
@@ -1357,6 +1369,25 @@ def _divide_out(p: poly.Poly, point: Fraction) -> tuple[int, poly.Poly]:
     return m, p
 
 
+def _inner_pole(parts: tuple[Expr, ...], t: Sym, point: Fraction) -> bool:
+    """Whether a denominator inside ``parts`` (a fraction or a negative
+    power) may vanish at ``point``: reading them as polynomials cancels it."""
+    for part in parts:
+        for _, n in part.walk():
+            if isinstance(n, Frac):
+                inner = n.den
+            elif isinstance(n, Pow) and (rational(n.exp) or 0) < 0:
+                inner = n.base
+            else:
+                continue
+            if not depends(inner, t):
+                continue
+            q = as_poly(inner, t)
+            if q is None or _at(q, point) == 0:
+                return True
+    return False
+
+
 def _at(p: poly.Poly, x: Fraction) -> Fraction:
     total = Fraction(0)
     for c in reversed(p):
@@ -1381,4 +1412,4 @@ def _rebuild_power(g: Expr, inner: Expr) -> Expr:
     return Root(inner, g.index)
 
 
-__all__ = ["FLAT", "Approach", "Fact", "Order", "analyze", "positive_near"]
+__all__ = ["FLAT", "Approach", "Fact", "Order", "analyze", "approach_of", "positive_near"]

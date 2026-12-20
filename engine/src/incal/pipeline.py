@@ -76,6 +76,7 @@ from incal.verify import (
     worst_status,
 )
 from incal.verify.check import SymbolicCheck, algebraic_view, derivation_conditions
+from incal.verify.limits import NO_LIMIT, is_no_limit
 
 ORACLE_NAME = "SymPy"
 
@@ -401,6 +402,11 @@ def _decide(
         def compare(a: Expr, b: Expr, where: tuple[Expr, ...]) -> Verification:
             return equivalent(a, b, symbolic, where)
 
+    if found is not None and is_no_limit(found.value) and _finished(d.result):
+        # "No limit" from the oracle confirms steps that find none; it never
+        # overrides steps that find a value (an interval answer can be too
+        # wide): those are judged on their own.
+        found = found if is_no_limit(d.result) else None
     stated = derivation_conditions(d.steps)
     extra = () if found is None else tuple(c for c in found.conditions if c not in stated)
     where = (*stated, *extra)
@@ -625,7 +631,10 @@ def _oracle_answer(problem: Problem, complete: bool) -> _Found | None:
         if isinstance(goal, Derivative):
             return _sympy(oracle.differentiate(goal.expr, goal.var, goal.order))
         if problem.kind == "limit" and isinstance(goal, Limit):
-            return _sympy(oracle.limit(goal.expr, goal.var, goal.point, goal.side))
+            try:
+                return _sympy(oracle.limit(goal.expr, goal.var, goal.point, goal.side))
+            except oracle.NoLimitError:
+                return _sympy(NO_LIMIT)
     except (oracle.OracleError, TypeError, ValueError, NotImplementedError):
         return None
     return None

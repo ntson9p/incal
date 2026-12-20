@@ -12,4 +12,9 @@ class OracleTimeoutError(OracleError):
     """The oracle ran out of time."""
 
 
-__all__ = ["OracleError", "OracleTimeoutError"]
+class NoLimitError(OracleError):
+    """The oracle says the limit does not exist: the one-sided limits
+    differ, or the values oscillate (SymPy answers with an interval)."""
+
+
+__all__ = ["NoLimitError", "OracleError", "OracleTimeoutError"]

@@ -175,6 +175,8 @@ wins, ties keep the first method):
 | logarithms combined (P3.5b) | `\ln A ± \ln B`, in the body or one factor | `\ln A - \ln B = \ln\frac{A}{B}`, `\ln A + \ln B = \ln(AB)`, with `A, B > 0` near the point checked |
 | the dominant term (P3.5b) | `∞ - ∞` where one term has the largest order | `x - \ln x = x\left(1 - \frac{\ln x}{x}\right)`; each other term over it tends to 0 by the growth hierarchy |
 | a root as a power (P3.5b) | `\sqrt[n]{a}` with an index that depends on the variable, `a > 0` | `\sqrt[n]{n} = n^{1/n}`, then `e^{g \ln f}` |
+| absolute values on one side (P3.6) | `\|u\|` as `t → p^{+}`, `t → p^{-}` or `t → ±∞`, where `u` keeps one sign | `\|u\| = u` where `u > 0`, `\|u\| = -u` where `u < 0` (`\frac{\|x\|}{x} = \frac{x}{x}` as `x → 0^{+}`) |
+| `\sqrt{u^2}` (P3.6) | the square root of a square | `\sqrt{u^2} = \|u\|`, then absolute values on one side |
 
 **Standard limits** (`incal.solvers.limit.standard`, P3.4): as `u → 0`
 with `u ≠ 0` near the point, `\frac{N(u)}{u^m} → c` for `\sin u`, `\tan u`,
@@ -191,6 +193,33 @@ nearby point. A two-sided limit at a finite point is read from the facts
 when the right and the left give the same steps. When the only direct
 reading of the body is the compressed fact "cancel the common factor", the
 methods are tried first, so factor and cancel is shown.
+
+**One-sided limits and "does not exist"** (`incal.solvers.limit.sides`,
+P3.6): a two-sided limit at a finite point is also solved from both sides
+when its body has an absolute value or a `\sqrt{u^2}`, or when nothing else
+finds a limit; the cheaper solution wins. When the one-sided limits agree,
+that is the limit (`lim.sides_agree`); when they differ, the limit does not
+exist (`lim.sides_differ`); both one-sided limits are subproblems.
+`h \sin u` and `h \cos u` with `u → ±∞` and `h` tending to a nonzero number
+or to `±∞` oscillate (`lim.oscillates`): the step names two sequences of
+points `t_k → p` (from `u = c + 2πk`) along which the body tends to
+different values (`\sin\frac{1}{x}` at 0: along `\frac{2}{π + 4πk}` it is 1,
+along `\frac{2}{3π + 4πk}` it is −1). L'Hôpital's rule never concludes "does
+not exist": it says nothing when the new quotient has no limit, so such a
+chain is refused. The other rewrites are equalities near the point, so "does
+not exist" carries back through them. A rational body is read as one only
+when no fraction inside it is undefined at the point (`2x + \frac{x}{x}`
+reads as `2x + 1`, but it is not continuous at 0).
+
+"Does not exist" is verified like a value: for a jump or a pole, from both
+sides numerically; for an oscillation, by evaluating the body along the
+step's sequences at `k = 10^3, …, 10^8` (each must tend to the point, from
+the side of the approach, and the two must give different values). A
+number against "does not exist" fails. SymPy's "no limit" (the sides
+differ, an interval answer, or complex infinity from both sides of a
+finite point) confirms steps that find none, and is shown alone, checked
+numerically, when there are no steps; it never overrides steps that find a
+value.
 
 ```mermaid
 flowchart TD
@@ -225,9 +254,10 @@ Details:
   `g'` is not 0 near the point. The search stops after four rewrites in
   all, so cycles such as `\frac{\sqrt{x^2+1}}{x} \to \frac{x}{\sqrt{x^2+1}}`
   end; a limit met again with as many rewrites left is not searched again.
-- **Absolute values, piecewise functions, `\lfloor x\rfloor`:** compute both
-  one-sided limits; if they differ, "the limit does not exist" with both
-  values shown.
+- **Absolute values** (P3.6): on one side of the point an absolute value is
+  written without bars; at the point both one-sided limits are found, and
+  when they differ "the limit does not exist" with both values shown.
+  Piecewise functions and `\lfloor x\rfloor` will take the same route.
 - **Sequences** (`n → ∞`, integer `n`): same strategy plus `\sqrt[n]{n} → 1`,
   ratio arguments, and the growth hierarchy `\ln n ≪ n^p ≪ a^n ≪ n! ≪ n^n`.
 - **Verification:** oracle value(s) must agree; numeric evaluation along

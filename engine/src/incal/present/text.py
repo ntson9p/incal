@@ -83,6 +83,8 @@ def _node(e: Expr) -> str:
     if isinstance(e, Const):
         if e.kind is ConstKind.UNDEFINED and e.meta is not None and "divergent" in e.meta.hints:
             return "diverges"
+        if e.kind is ConstKind.UNDEFINED and e.meta is not None and "no_limit" in e.meta.hints:
+            return "does not exist"
         return _CONSTANTS[e.kind]
     if isinstance(e, Add):
         out = _p(e.terms[0], PREC_ADD)

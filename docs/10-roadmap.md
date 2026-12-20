@@ -151,9 +151,15 @@ one fraction of non-rational quotients, logarithms combined, the dominant
 term factored out, roots with a variable index as powers) bring the corpus
 to 448 full steps (84%), 64 answer only, 19 unsolved, 0 verification
 failures, no row worse; products and differences 26 of 30 (10 before),
-indeterminate powers 31 of 35, sequences 23 of 30. Next: one-sided limits
-and "does not exist" (P3.6, the 19 unsolved), series expansions, symbolic
-parameters, exponentials with different bases (`\frac{3^x + 2^x}{3^x - 2^x}`).
+indeterminate powers 31 of 35, sequences 23 of 30. P3.6 in progress:
+absolute values written without bars on one side, `\sqrt{u^2} = |u|`, both
+one-sided limits compared ("does not exist" when they differ), oscillation
+shown by two sequences of points that the verifier evaluates, and SymPy's
+"no limit" as a confirmation (never against steps that find a value) bring
+the corpus to 470 full steps (88.5%), 61 answer only, 0 unsolved, 0
+verification failures, no row worse; one-sided 30 of 32 (9 before),
+infinite 21 of 21. Next: series expansions, symbolic parameters (16 rows),
+exponentials with different bases (`\frac{3^x + 2^x}{3^x - 2^x}`).
 
 Exit criteria: ≥ 90% full steps on a 500-problem limit corpus; 0 verification
 failures; the developer (optionally with a teacher) rates 50 random calculus

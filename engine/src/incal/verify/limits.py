@@ -29,7 +29,14 @@ kinds, and each place is checked on its own:
   how an integral with an interior singularity is defined;
 * **no value**: a sum of numbers with both ``\infty`` and ``-\infty`` in it
   has no value, the same as ``\text{undefined}`` (two parts of a divergent
-  integral that diverge with opposite signs).
+  integral that diverge with opposite signs);
+* **no limit** (:data:`NO_LIMIT`, P3.6): a two-sided limit at a finite point
+  does not exist when its one-sided limits (evaluated numerically) both
+  settle, to different values. A step that claims a limit does not exist
+  because it oscillates names two sequences of points that tend to the
+  point (its bindings, in an integer ``k``): :func:`witnessed_no_limit`
+  checks that they tend to the point, from the side of the approach, and
+  that the body settles along them to two different values.
 """
 
 from __future__ import annotations
@@ -47,11 +54,14 @@ from incal.ir.nodes import (
     Add,
     Const,
     ConstKind,
+    Derivative,
+    Domain,
     Expr,
     Frac,
     Int,
     Integral,
     Limit,
+    Meta,
     Neg,
     Pow,
     Sym,
@@ -69,6 +79,22 @@ MAX_DRAWS = 24
 DIGITS = 30
 
 _ORDER = (VStatus.FAILED, VStatus.UNKNOWN, VStatus.NUMERIC, VStatus.PASSED)
+
+NO_LIMIT = Const(ConstKind.UNDEFINED, Meta(hints=("no_limit",)))
+"""The value of a limit that does not exist (printed "does not exist")."""
+
+WITNESS_INDEX = Sym("k", Domain.INTEGER)
+"""The index of the sequences that witness a limit that does not exist."""
+
+
+def is_no_limit(e: Expr) -> bool:
+    """``e`` is :data:`NO_LIMIT`."""
+    return (
+        isinstance(e, Const)
+        and e.kind is ConstKind.UNDEFINED
+        and e.meta is not None
+        and ("no_limit" in e.meta.hints)
+    )
 
 
 def structural_check(a: Expr, b: Expr, compare: Compare) -> Verification | None:
@@ -119,7 +145,7 @@ def _check_place(a: Expr, b: Expr, compare: Compare) -> Verification | None:
         return _same_limit(a, b, compare)
     for x, y in ((a, b), (b, a)):
         if isinstance(y, Const) and y.kind is ConstKind.UNDEFINED:
-            return _no_value(x)
+            return _sides_differ(x) if isinstance(x, Limit) else _no_value(x) or _a_value(x)
         if isinstance(x, Integral) and isinstance(y, Limit):
             return _definition(x, y)
         if isinstance(x, Integral) and isinstance(y, Add):
@@ -277,6 +303,137 @@ def _no_value(e: Expr) -> Verification | None:
     return Verification(VStatus.PASSED, "∞ - ∞ has no value")
 
 
+def _a_value(e: Expr) -> Verification | None:
+    """``e`` is a number or ``±∞``, which is not "no value"."""
+    if e.free_symbols():
+        return None
+    for _, n in e.walk():
+        if isinstance(n, (Limit, Integral, Derivative)) or (
+            isinstance(n, Const) and n.kind is ConstKind.UNDEFINED
+        ):
+            return None
+    with mpmath.workdps(DIGITS):
+        if mp_value(e, {}) is None:
+            return None
+    return Verification(VStatus.FAILED, "a value against no value")
+
+
+# -- limits that do not exist ---------------------------------------------------------------------
+SETTLE = mpmath.mpf(10) ** -12
+"""Relative agreement of the last values along a sequence (or of two
+one-sided limits) to count as one value."""
+
+
+def sides_differ(lim: Limit) -> bool | None:
+    """Whether the one-sided limits of a two-sided limit at a finite point,
+    evaluated numerically, differ (``None`` when either has no value)."""
+    if lim.side is not None or infinity_sign(lim.point):
+        return None
+    with mpmath.workdps(DIGITS):
+        right = _settled(mp_value(Limit(lim.expr, lim.var, lim.point, "+"), {}))
+        left = _settled(mp_value(Limit(lim.expr, lim.var, lim.point, "-"), {}))
+        if right is None or left is None:
+            return None
+        return not _same_value(right, left)
+
+
+def _sides_differ(lim: Limit) -> Verification | None:
+    """A two-sided limit at a finite point whose one-sided limits both have
+    numerical values, different ones."""
+    differ = sides_differ(lim)
+    if differ is None:
+        return None
+    if not differ:
+        return Verification(VStatus.FAILED, "the one-sided limits agree")
+    return Verification(VStatus.NUMERIC, "the one-sided limits differ")
+
+
+WITNESS_INDICES = tuple(10**j for j in range(3, 9))
+"""The indices ``k`` at which a witness sequence is evaluated."""
+
+GROWTH = 2
+"""How many times larger each of the last values along a witness must be
+than the one before, to read the sequence as tending to ``±∞``."""
+
+
+def witnessed_no_limit(lim: Limit, witnesses: tuple[tuple[str, Expr], ...]) -> Verification:
+    """``\\lim f`` does not exist: two of the sequences ``t_k`` named in
+    ``witnesses`` tend to the point (from the side of the approach), and
+    ``f(t_k)`` settles along them to different values."""
+    values: list[Mpc] = []
+    with mpmath.workdps(DIGITS):
+        for _, w in witnesses:
+            if w.free_symbols() != (WITNESS_INDEX,):
+                return Verification(VStatus.UNKNOWN, "a witness is not a sequence in k")
+            if not _tends_to(w, lim):
+                return Verification(VStatus.FAILED, "a witness sequence does not tend to the point")
+            body = substitute(lim.expr, {lim.var: w})
+            along = [mp_value(body, {WITNESS_INDEX: mpmath.mpf(k)}) for k in WITNESS_INDICES]
+            value = _sequence_limit(along)
+            if value is None:
+                return Verification(VStatus.UNKNOWN, "the function does not settle along a witness")
+            values.append(value)
+        for i, a in enumerate(values):
+            if any(not _same_value(a, b) for b in values[i + 1 :]):
+                return Verification(
+                    VStatus.NUMERIC, "two sequences that tend to the point give different limits"
+                )
+    return Verification(VStatus.FAILED, "the witness sequences give the same limit")
+
+
+def _tends_to(w: Expr, lim: Limit) -> bool:
+    """The sequence ``w(k)`` tends to the point of ``lim``, on its side."""
+    points = [mp_value(w, {WITNESS_INDEX: mpmath.mpf(k)}) for k in WITNESS_INDICES]
+    if any(v is None or mpmath.im(v) != 0 for v in points):
+        return False
+    xs = [mpmath.re(v) for v in points if v is not None]
+    sign = infinity_sign(lim.point)
+    if sign:
+        return all(sign * b > sign * a for a, b in pairwise(xs)) and sign * xs[-1] > 10**6
+    p = _real(lim.point)
+    if p is None:
+        return False
+    gaps = [x - p for x in xs]
+    if any(g == 0 for g in gaps) or abs(gaps[-1]) > mpmath.mpf(10) ** -6:
+        return False
+    if not all(abs(b) < abs(a) for a, b in pairwise(gaps)):
+        return False
+    if lim.side == "+":
+        return all(g > 0 for g in gaps)
+    if lim.side == "-":
+        return all(g < 0 for g in gaps)
+    return True
+
+
+def _sequence_limit(values: list[Mpc | None]) -> Mpc | None:
+    """The value a sequence settles to (``±∞`` when it grows without bound
+    with one sign: at least doubling at each of the last indices, which are
+    ten times apart, so a power ``k^a`` with ``a ≥ 0.31``), or ``None``."""
+    if any(v is None or mpmath.im(v) != 0 for v in values):
+        return None
+    xs = [mpmath.re(v) for v in values if v is not None]
+    last, before = xs[-1], xs[-2]
+    if all(abs(b) > GROWTH * abs(a) for a, b in pairwise(xs[-3:])) and abs(last) > 10**6:
+        if mpmath.sign(last) == mpmath.sign(before) == mpmath.sign(xs[-3]):
+            return mpmath.inf * mpmath.sign(last)
+        return None
+    if abs(last - before) <= SETTLE * max(1, abs(last)):
+        return last
+    return None
+
+
+def _settled(v: Mpc | None) -> Mpc | None:
+    if v is None or mpmath.im(v) != 0:
+        return None
+    return mpmath.re(v)
+
+
+def _same_value(a: Mpc, b: Mpc) -> bool:
+    if mpmath.isinf(a) or mpmath.isinf(b):
+        return bool(a == b)
+    return bool(abs(a - b) <= SETTLE * max(1, abs(a), abs(b)))
+
+
 # -- points ------------------------------------------------------------------------------------
 def infinity_sign(e: Expr) -> int:
     """``1`` for ``∞``, ``-1`` for ``-∞`` (also ``-(∞)``), else 0."""
@@ -318,4 +475,13 @@ def _real(e: Expr) -> Mpc | None:
     return mpmath.re(v)
 
 
-__all__ = ["approach", "infinity_sign", "structural_check"]
+__all__ = [
+    "NO_LIMIT",
+    "WITNESS_INDEX",
+    "approach",
+    "infinity_sign",
+    "is_no_limit",
+    "sides_differ",
+    "structural_check",
+    "witnessed_no_limit",
+]

@@ -41,7 +41,7 @@ from incal.ir.nodes import (
     Root,
     Sym,
 )
-from incal.oracle.errors import OracleError
+from incal.oracle.errors import NoLimitError, OracleError
 from incal.oracle.limits import time_limit
 
 SympyExpr = Any  # SymPy is untyped
@@ -350,8 +350,10 @@ def limit(
 ) -> Expr:
     """The value of ``\\lim_{var \\to point} expr`` from the ``side``
     ``"+"`` or ``"-"`` (both sides for ``None``; towards ``±∞`` from inside):
-    a number, ``∞`` or ``-∞``. Raises :class:`OracleError` when there is no
-    limit or SymPy cannot find it."""
+    a number, ``∞`` or ``-∞``. Raises :class:`NoLimitError` when SymPy says
+    there is none (the one-sided limits differ, it answers with an interval:
+    the values oscillate, or with complex infinity from both sides of a
+    finite point), :class:`OracleError` when it cannot find it."""
     f, x, p = to_sympy(expr), _symbol(var), to_sympy(point)
     if p is sympy.oo or p is -sympy.oo:
         direction = "-" if p is sympy.oo else "+"
@@ -361,12 +363,34 @@ def limit(
         try:
             result = sympy.limit(f, x, p, dir=direction)
         except ValueError as err:  # "The limit does not exist since left hand limit = ..."
+            if str(err).startswith("The limit does not exist"):
+                raise NoLimitError(str(err)) from err
             raise OracleError(str(err)) from err
+    if _oscillates(result):
+        raise NoLimitError("SymPy finds no limit (the values oscillate)")
     if result.has(sympy.Limit) or result.has(sympy.AccumBounds):
         raise OracleError("SymPy finds no limit")
+    # A pole of odd order: ∞ on one side of the point, -∞ on the other.
+    if result is sympy.zoo and direction == "+-":
+        raise NoLimitError("the limit has no value (the one-sided limits are ∞ and -∞)")
     if result is sympy.nan or result is sympy.zoo:
         raise OracleError("the limit has no value")
     return from_sympy(result)
+
+
+def _oscillates(result: sympy.Expr) -> bool:
+    """SymPy's answer for values that oscillate: an interval, or ``±∞``
+    times the sign of an interval around 0 (``x \\sin x`` at ``∞``)."""
+    if isinstance(result, sympy.AccumBounds):
+        return True
+    if not isinstance(result, sympy.Mul) or len(result.args) != 2:
+        return False
+    infinite = [a for a in result.args if a in (sympy.oo, -sympy.oo)]
+    signs = [a for a in result.args if isinstance(a, sympy.sign)]
+    if len(infinite) != 1 or len(signs) != 1:
+        return False
+    bounds = signs[0].args[0]
+    return isinstance(bounds, sympy.AccumBounds) and bool(bounds.min < 0) and bool(bounds.max > 0)
 
 
 def evaluate_task(expr: Expr) -> Expr:
