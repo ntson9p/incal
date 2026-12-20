@@ -21,3 +21,4 @@ Short records of the decisions that shape `incal`. Each has a status:
 | [0013](0013-phase-0-dependencies.md) | Phase 0 dependency set: SymPy, mpmath; own Fluent subset; vendored KaTeX; TOML corpora | Accepted |
 | [0014](0014-service-dependencies.md) | HTTP service in a separate package: FastAPI, Pydantic, Uvicorn; SQLite cache; process pool with limits | Accepted |
 | [0015](0015-answers-under-parameter-conditions.md) | Answers real only for some parameter values are verified under derived conditions and shown with them | Accepted |
+| [0016](0016-no-runtime-rubi-provider.md) | No Rubi provider at runtime for now; groundwork (special functions, real forms, sign cases) first | Accepted |

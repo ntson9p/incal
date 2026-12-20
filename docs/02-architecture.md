@@ -66,7 +66,7 @@ flowchart TB
       FRI[FriCAS pool]
       MAX["Maxima pool<br/>(+ maxima-share)"]
       PARI["PARI/GP pool<br/>(Phase 7)"]
-      RUBI["Rubi rules<br/>(Phase 2 spike)"]
+      RUBI["Rubi rules<br/>(measured; not at runtime, ADR-0016)"]
     end
 
     LOG[(SQLite<br/>unsolved log · feedback · stats)]
@@ -186,7 +186,7 @@ balancer, Redis for a shared cache and job queue, PostgreSQL for the logs.
 | Engine language | **Python 3.13** | Largest permissive CAS ecosystem; fastest path to breadth; easy for mathematicians to contribute rules. ([ADR-0003](adr/0003-python-sympy-core.md)) | Rust/C++ CAS from scratch (years of work); TypeScript + CortexJS (weak at integrals/limits/ODEs) |
 | Main CAS / oracle | **SymPy ≥ 1.15** (BSD) | Risch + heuristics + Meijer-G integration, Gruntz limits, `dsolve` with ~50 hints, factoring, series; `manualintegrate` gives full textbook step trees for 81/81 test integrals ([spike](../research/spikes/README.md)). | — |
 | Oracle portfolio | **FriCAS** (BSD), **Giac** (GPL-3+), **Maxima** (GPL-2) and later **PARI/GP** (GPL-2+), each as a warm subprocess pool ([ADR-0012](adr/0012-oracle-portfolio.md)) | No single open engine is close to Mathematica; their union is (98.3% vs 97.4% of 106,812 integrals with Rubi). Independent code bases also strengthen cross-checking. | SymPy only (42%); Sage as a framework (replaces our IR); Wolfram Engine (proprietary) |
-| Breadth of integration steps | **Rubi** rules (MIT, ~7,500 rules, 93% on the benchmark) via a provider interface; implementation chosen by a Phase-2 spike. | Rule-based by construction, so every rule application is a step. | Symja `TraceForm` (Java sidecar), `rubi-integrate` (Python, pre-alpha), own rule compiler |
+| Breadth of integration steps | **Native rules** grown from the parity dashboard's failures; other answers get an L1 check derivation. No Rubi provider at runtime for now ([ADR-0016](adr/0016-no-runtime-rubi-provider.md)). | The Phase 2 spike measured all three Rubi candidates: each adds 2–3% answers to the portfolio, and each is costly (a JVM sidecar, a slow pre-alpha port, or 195–390 person-days for our own compiler). | Symja sidecar, `rubi-integrate`, own rule compiler; a narrow compiled pack is to be revisited after the groundwork |
 | Numerics | **mpmath** (BSD), optionally python-flint/Arb (LGPL) for interval checks | High-precision evaluation for verification. | — |
 | LaTeX parsing | **Own Pratt parser** | SymPy's parsers mis-read `e`/`i`, evaluate eagerly and (ANTLR) fail silently ([spike](../research/spikes/README.md)). ([ADR-0005](adr/0005-own-latex-parser.md)) | SymPy Lark backend; CortexJS Compute Engine (TypeScript) |
 | API | **FastAPI** + Pydantic | Typed, OpenAPI schema generated for clients. | Flask, Django |

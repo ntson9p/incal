@@ -60,11 +60,16 @@ Oracle: SymPy `diff`. Verification: numeric comparison at random points.
 |---|---|---|---|
 | T0 | table of standard integrals + linearity | basics | native rules |
 | T1 | textbook methods: derivative-divides, u-substitution, parts (LIATE, tabular, cyclic), trig powers, product-to-sum, partial fractions, completing the square, trig substitution, rationalizing substitutions, Weierstrass, Euler substitutions | all of a standard Calculus II course | **wrap** SymPy 1.15 `manualintegrate` (81/81 in the spike), then port to native rules |
-| T2 | Rubi (~7,500 rules, MIT) | ≈93% of the 106k-integral benchmark | provider interface; implementation chosen by the Phase-2 spike (below) |
+| T2 | Rubi (~7,500 rules, MIT) | ≈93% of the 106k-integral benchmark | **measured, not used at runtime for now** ([ADR-0016](adr/0016-no-runtime-rubi-provider.md)); the provider interface stays |
 | T3 | oracle answer only (SymPy Risch/Meijer-G/heurisch, Giac, FriCAS) | whatever they solve | `gap` step: "computed by algorithm X" + verified answer |
 
-**Rubi provider spike (Phase 2).** Candidates, measured on a sample of the
-Rubi test suite for coverage, latency, and step readability:
+**Rubi provider spike (Phase 2): done.** The three candidates below were
+built and measured on a 1,200-problem sample of the Rubi test suite
+([research/spikes/rubi](../research/spikes/rubi/README.md)): Symja
+verifies 33.5%, `rubi-integrate` 23.3%, a 471-rule compiler prototype
+6.5%, and each adds only 2–3% to what the oracle portfolio verifies. The
+decision ([ADR-0016](adr/0016-no-runtime-rubi-provider.md)) is no provider
+at runtime for now, and groundwork first. The candidates as planned:
 
 1. **Symja** (Java; full Rubi; structured `TraceForm` step trees; LGPL/GPL —
    acceptable under the open-source decision) as a sidecar service.

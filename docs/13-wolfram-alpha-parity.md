@@ -39,7 +39,7 @@ The phases are those of the [roadmap](10-roadmap.md).
 | Area | Gap | Plan | Phase |
 |---|---|---|---|
 | Derivatives | none | own rules (100% steps) | 1 |
-| Indefinite integrals | small with a Rubi port (98.3% union vs 97.4%), large without (83%) | Rubi rules compiled into `incal` rules (steps for free) + FriCAS + Giac + Maxima + SymPy | 2 / 5 |
+| Indefinite integrals | small with a Rubi port (98.3% union vs 97.4%), large without (83%) | FriCAS + Giac + Maxima + SymPy, native steps, L1 check derivations; Rubi measured, not at runtime ([ADR-0016](adr/0016-no-runtime-rubi-provider.md)) | 2 / 5 |
 | Definite and improper integrals | moderate (conditions, branch cuts) | antiderivative + continuity checks; Maxima `defint`, SymPy `meijerint`; rigorous numeric value always | 2 |
 | Limits and series | small | own limit rules; SymPy Gruntz, FriCAS MRV, Maxima, Giac; numeric confirmation | 3 / 5 |
 | Equations, inequalities, systems | about even for polynomials; moderate for transcendental | own rules; SymPy `solveset`, Giac; later msolve | 4 |
@@ -68,7 +68,7 @@ add verification and ranking.
 | Engine | Licence | How it runs | Strongest at | From phase |
 |---|---|---|---|---|
 | SymPy ≥ 1.15 | BSD-3 | in the worker process | broad baseline: limits (Gruntz), sums, series, ODEs, solving, matrices | 0 |
-| Rubi rules 4.17.3 | MIT | **compiled into `incal` rules** (interim: `rubi-integrate`, MIT) | indefinite integrals, optimal forms, steps | 2 (spike) / 5 |
+| Rubi rules 4.17.3 | MIT | measured in the Phase 2 spike; **not used at runtime** for now ([ADR-0016](adr/0016-no-runtime-rubi-provider.md)); its test suite grades our answers | indefinite integrals, optimal forms, steps | 2 (spike) / revisit |
 | FriCAS ≥ 1.3 | BSD-3 | subprocess pool | integration (Risch, algebraic functions), MRV limits, finite sums, `guess` | 2 |
 | Giac ≥ 1.9 | GPL-3+ | subprocess pool | fast integrals, sums, limits, solving | 2 |
 | Maxima ≥ 5.46 (+ `maxima-share`) | GPL-2 | subprocess pool | definite integrals, `simplify_sum`, `zeilberger`, `solve_rec`, Laplace | 2 |
@@ -208,7 +208,7 @@ verified answer comes with steps**, at one of four levels:
 
 | Level | Meaning | Source |
 |---|---|---|
-| L3 | full human method | step engine; **compiled Rubi rules** (each Rubi rule application is a step, explained by one template per rule section) |
+| L3 | full human method | step engine (native rules); a compiled Rubi pack is to be revisited after the groundwork ([ADR-0016](adr/0016-no-runtime-rubi-provider.md)) |
 | L2 | method outline + verified intermediate results | traced oracles: SymPy `manualintegrate` rules, SymPy ODE hints (`classify_ode`), Gosper/Zeilberger certificates (the WZ certificate turns an identity into checkable rational-function algebra), PARI factorization ("ECM found p; check p·q = N") |
 | L1 | answer + **verification derivation** | for any oracle answer we can fully explain the check: differentiate the antiderivative, substitute the solution into the ODE or equation, expand the partial-sum formula. These are tasks the step engine covers completely |
 | L0 | answer only | not allowed for tasks in the registry |
@@ -234,6 +234,10 @@ what that is worth in incal:
   2–3% verified answers over the portfolio. The gap is steps on the ~40% of
   the sample that has an engine's answer and an L1 check, and special
   functions in the IR (63% of the failures).
+
+Decision ([ADR-0016](adr/0016-no-runtime-rubi-provider.md)): no Rubi
+provider at runtime for now; the groundwork every candidate needs comes
+first (Phase 2.5 in docs/10).
 
 **L1 as built (Phase 2, indefinite integrals).** Every antiderivative an
 engine supplies is shown as a `gap` step that names the engine. Under that

@@ -87,7 +87,7 @@ Difficulty: ★ easy to give human-like steps, ★★ medium, ★★★ hard.
 | Implicit differentiation | `x^2+y^2=25,\ \frac{dy}{dx}` | own rules | SymPy `idiff` | ★★ | 1 |
 | Partial derivatives | `\frac{\partial}{\partial y}(x^2y^3)` | own rules | SymPy | ★ | 1 |
 | Indefinite integral (textbook methods) | `\int x e^x\,dx` | SymPy `manualintegrate` tree → own rules | SymPy `integrate`, Giac | ★★ | 2 |
-| Indefinite integral (beyond textbook) | `\int \frac{1}{x^4+1}dx` | Rubi rules (via provider) | SymPy, Giac, FriCAS | ★★★ | 2–3 |
+| Indefinite integral (beyond textbook) | `\int \frac{1}{x^4+1}dx` | native rules; else an engine's answer with a check derivation ([ADR-0016](adr/0016-no-runtime-rubi-provider.md)) | SymPy, Giac, FriCAS | ★★★ | 2–3 |
 | Definite integral (FTC) | `\int_0^1 x^2\,dx` | antiderivative + evaluation + discontinuity check | SymPy, mpmath quadrature | ★★ | 2 |
 | Improper integral | `\int_1^\infty \frac{dx}{x^2}` | limit of definite integral | SymPy, mpmath | ★★ | 2 |
 | Area between curves, volume of revolution, arc length | `\int_0^1 (x-x^2)dx` (generated) | set-up template + integral steps | SymPy | ★★ | 4 |

@@ -96,5 +96,7 @@ provider.**
 
 ## Decision
 
-docs/10 leaves the choice to the developer. Options and the
-recommendation are in docs/13 §3.7.
+The developer chose (2026-12-20, [ADR-0016](../../../docs/adr/0016-no-runtime-rubi-provider.md)):
+no Rubi provider at runtime for now, and the groundwork above first
+(special functions in the IR, real forms, Maxima's sign questions),
+before Phase 3. A compiled narrow pack is to be revisited afterwards.

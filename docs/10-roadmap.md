@@ -82,12 +82,36 @@ verification failures; p95 < 2 s; developer review of 50 rendered solutions.
 | Native rules for the most used methods (substitution, parts, partial fractions) | per method |
 | Definite and improper integrals with continuity/singularity checks, symmetry shortcuts, numeric fallback | |
 | **Oracle portfolio v1** ([ADR-0012](adr/0012-oracle-portfolio.md)): FriCAS, Giac and Maxima adapters (warm subprocess pools, reader grammars, normalization), per-task verification, ranking, stop rule, `--complete` mode | one package per engine adapter; one for selection |
-| **Rubi provider spike** | three agents build the three candidates (Symja sidecar, `rubi-integrate`, own compiler prototype) in parallel against the same benchmark; the developer picks |
+| **Rubi provider spike** — **done**: no provider at runtime for now ([ADR-0016](adr/0016-no-runtime-rubi-provider.md), [research/spikes/rubi](../research/spikes/rubi/README.md)) | three agents build the three candidates (Symja sidecar, `rubi-integrate`, own compiler prototype) in parallel against the same benchmark; the developer picks |
 
 Exit criteria: ≥ 95% full steps on a ~1,000-problem textbook integral corpus;
 measured coverage on a stratified Rubi-suite sample; 0 verification failures;
 p95 < 4 s. Parity dashboard v1: verified-solve and optimal-form rates per
 engine and for the portfolio on that sample.
+
+**Status (2026-12-20): met.** Textbook corpus: 1,000 of 1,009 with full
+steps (the other 9 are definite integrals with a verified answer), 0
+verification failures, p95 3.2 s under load. Rubi sample: 691 of 1,200
+verified (57.6%), 198 with full native steps
+([dashboard v1](../research/parity/rubi_sample_v1.md)).
+
+## Phase 2.5 — Groundwork for integration breadth (≈ 2–3 weeks)
+
+Decided after the Rubi spike ([ADR-0016](adr/0016-no-runtime-rubi-provider.md)).
+Each item is needed by any future Rubi provider and raises the portfolio's
+answers now. Upper bounds are the dashboard v1 failures (of 509) that the
+item alone blocks, or helps with.
+
+| Deliverable | Failed rows it can fix |
+|---|---|
+| **Special functions in the IR**: elliptic integrals F, E, Π (incomplete and complete), ₂F₁, incomplete Γ(a, x), Eₙ, ψ; numeric evaluation, derivatives, LaTeX in and out; readers for FriCAS, Maxima, SymPy and Rubi's Mathematica answers | ≈ 45 from engine answers, and 321 Rubi answers become gradable |
+| FriCAS's Weierstrass forms (`weierstrassPInverse`, `weierstrassZeta`): to the IR, or rewritten into elliptic integrals | 77 |
+| **Real forms** for engine answers rejected as not real, as verified rewrites | 52 |
+| **Maxima's sign questions** answered case by case, each case verified under its conditions ([ADR-0015](adr/0015-answers-under-parameter-conditions.md)) | 61 |
+| Verifier: enough sample points where the integrand is real only on a narrow set | 30 |
+
+Exit criteria: dashboard v2 on the same sample with no row lost; 0
+verification failures on every corpus; latency budget unchanged.
 
 ## Phase 3 — Limits (≈ 6–8 weeks) → v1.0
 
