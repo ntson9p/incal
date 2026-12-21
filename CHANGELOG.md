@@ -1,0 +1,78 @@
+# Changelog
+
+All changes to the public contract (docs/09 §1.3: the `/v1/` API in
+`service/contract/openapi.json` and the solution document
+`incal.solution/1` in `service/contract/solution.schema.json`) are listed
+here, with the engine's notable changes. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
+[Semantic Versioning](https://semver.org/) for the contract (a new major
+version is a new `/vN/` and `incal.solution/N`).
+
+## [1.0.0] — candidate, not yet released
+
+The first public version: calculus with verified, step-by-step solutions,
+and no LLM at runtime. It is tagged once the developer's review of 50 random
+solutions passes (docs/10, Phase 3 exit criteria).
+
+### Contract
+
+- HTTP API v1: `POST /v1/parse`, `POST /v1/solve` (`200` within the
+  synchronous budget, else `202` and `GET /v1/jobs/{job_id}`),
+  `GET /v1/tasks`, `POST /v1/feedback`, `GET /v1/health`, `GET /v1/version`
+  (engine, rule base and answer engines with their versions),
+  `GET /v1/source` (AGPL-3.0 §13).
+- Solution document `incal.solution/1`: problem, assumptions, answer with
+  alternative forms, conditions on parameters, verification, a tree of
+  steps (rule id, kind, level, localized title and explanation with their
+  message keys, before and after in LaTeX and text, bindings, conditions,
+  verification), and for failures `error` with a stable `error_key`.
+  `timings_ms` and `work_units` come with every document when asked for
+  (`options.timings`), failures included.
+- The contract is committed and checked by tests; the stability rules for
+  v1 are in docs/09 §1.3.
+
+### Mathematics
+
+- Derivatives: explicit, higher order, partial, at a point; logarithmic
+  differentiation. Derivative corpus: 500 of 500 problems with full steps.
+- Integrals: indefinite (native rules: substitution, parts, partial
+  fractions, trigonometric and hyperbolic forms), definite and improper.
+  Answer engines (SymPy, Giac, Maxima, FriCAS) give verified answers where
+  the rules stop; answers may use special functions (erf, Si, Ci, Ei, li,
+  polylog and others). Integral corpus: 1000 of 1009 problems with full
+  steps, 9 with a verified answer only.
+- Limits: algebraic methods, standard limits, L'Hôpital's rule, Maclaurin
+  series, indeterminate powers, `0·∞` and `∞ − ∞`, one-sided limits, "does
+  not exist", parameters with their conditions. Limit corpus: 510 of 531
+  problems with full steps, 21 with a verified answer only, every answer
+  shown equal to the corpus reference; p95 0.71 s.
+- Every step is checked (exactly, or numerically at 50 digits); no step in
+  the three corpora fails its check.
+
+### Hardening before 1.0 (docs/10, v1.0 hardening)
+
+- H1: the limit corpus is a CI gate.
+- H2: the public input path is fuzzed; inputs are bounded (100 digits per
+  number, 64 levels of nesting, derivatives up to order 10, polynomial
+  degrees up to 1000), and resource exhaustion gives `unsolved` with an
+  `error_key` instead of an exception.
+- H3: the service runs end to end with the real engine and answer engines;
+  a worker is killed together with the processes it started; `work_units`
+  no longer leak into cached answers; `/v1/version` lists every answer
+  engine; FriCAS 1.3.12 (GCL 2.7, Ubuntu 26.04) runs under a resident-memory
+  budget instead of an address-space limit it cannot start under.
+- H4: limit steps state the conditions on parameters they need.
+- H5: the numeric limit check evaluates each stage at two precisions until
+  they agree, so cancellation can no longer hide a limit's value or fake
+  the value 0.
+- H6: the v1 contract is frozen (this file, `service/contract/`,
+  docs/09 §1.3).
+
+### Known limitations
+
+- Three input shapes within the limits are slow (docs/04 §5.1): very deep
+  nesting, very long sums, astronomically long intervals; the service's
+  time limit bounds them.
+- English only; no graphical front end (ADR-0009).
+- Reserved request options (`detail`, `alternatives`, `overrides`,
+  `settings`) have no effect yet.

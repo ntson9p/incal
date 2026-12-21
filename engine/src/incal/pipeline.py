@@ -120,9 +120,11 @@ def solve(
     try:
         parsed = parse_latex(latex)
     except ParseError as err:
+        clock.lap("parse")
         # The parser's message names the exact problem ("unknown command
         # \\foo"); it is English until a second locale needs keyed errors.
-        return _failure(latex, task, "invalid_input", err.message, err.key)
+        doc = _failure(latex, task, "invalid_input", err.message, err.key)
+        return _measured(doc, clock, 0) if timings else doc
     clock.lap("parse")
     assumptions = [
         AssumptionDoc(
@@ -138,7 +140,7 @@ def solve(
     except RouteError as err:
         doc = _failure(latex, task, "unsolved", _localized(bundle, err.key, str(err)), err.key)
         doc["assumptions"] = assumptions
-        return doc
+        return _measured(doc, clock, 0) if timings else doc
     try:
         with metered() as meter:
             doc = _solve_problem(latex, problem, bundle, clock, use_oracle, complete=complete)
@@ -155,9 +157,14 @@ def solve(
         )
         for key in problem.notes
     ]
-    if timings:
-        doc["timings_ms"] = clock.phases
-        doc["work_units"] = meter.spent
+    return _measured(doc, clock, meter.spent) if timings else doc
+
+
+def _measured(doc: SolutionDoc, clock: _Clock, work: int) -> SolutionDoc:
+    """``doc`` with its measurements: every document has them when the
+    caller asks (docs/09 §1.2), a failure too."""
+    doc["timings_ms"] = clock.phases
+    doc["work_units"] = work
     return doc
 
 

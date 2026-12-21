@@ -1,0 +1,366 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "incal.solution/1",
+  "$defs": {
+    "AnswerDoc": {
+      "description": "The final answer.",
+      "properties": {
+        "latex": {
+          "title": "Latex",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "alt_forms": {
+          "items": {
+            "$ref": "#/$defs/MathDoc"
+          },
+          "title": "Alt Forms",
+          "type": "array"
+        }
+      },
+      "required": [
+        "latex",
+        "text",
+        "alt_forms"
+      ],
+      "title": "AnswerDoc",
+      "type": "object"
+    },
+    "AssumptionDoc": {
+      "description": "One interpretation choice made by the parser (docs/04 §3).",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "message_key": {
+          "title": "Message Key",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "chosen": {
+          "title": "Chosen",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "message_key",
+        "message",
+        "chosen"
+      ],
+      "title": "AssumptionDoc",
+      "type": "object"
+    },
+    "MathDoc": {
+      "description": "A rendered expression.",
+      "properties": {
+        "latex": {
+          "title": "Latex",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "latex",
+        "text"
+      ],
+      "title": "MathDoc",
+      "type": "object"
+    },
+    "ProblemDoc": {
+      "description": "The problem as received and as understood.",
+      "properties": {
+        "input": {
+          "title": "Input",
+          "type": "string"
+        },
+        "latex": {
+          "title": "Latex",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "task": {
+          "title": "Task",
+          "type": "string"
+        },
+        "hash": {
+          "title": "Hash",
+          "type": "string"
+        }
+      },
+      "required": [
+        "input",
+        "latex",
+        "text",
+        "task",
+        "hash"
+      ],
+      "title": "ProblemDoc",
+      "type": "object"
+    },
+    "StepDoc": {
+      "description": "One step; ``children`` nest (sub-steps, sub-solutions, groups).\n\n``before``/``after``, the values of ``bindings`` and the entries of\n``conditions`` are LaTeX; ``title``/``explanation`` are localized text\nwith inline math in ``\\(`` ``\\)``, and ``title_text``/\n``explanation_text`` the same with the math as plain text;\n``method_note`` is a message key.",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "rule_id": {
+          "title": "Rule Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "rewrite",
+            "goal",
+            "subproblem",
+            "group",
+            "gap",
+            "info",
+            "check"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "level": {
+          "enum": [
+            "major",
+            "minor",
+            "trivial"
+          ],
+          "title": "Level",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "title_text": {
+          "title": "Title Text",
+          "type": "string"
+        },
+        "title_key": {
+          "title": "Title Key",
+          "type": "string"
+        },
+        "explanation": {
+          "title": "Explanation",
+          "type": "string"
+        },
+        "explanation_text": {
+          "title": "Explanation Text",
+          "type": "string"
+        },
+        "explanation_key": {
+          "title": "Explanation Key",
+          "type": "string"
+        },
+        "method_note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Method Note"
+        },
+        "before": {
+          "title": "Before",
+          "type": "string"
+        },
+        "after": {
+          "title": "After",
+          "type": "string"
+        },
+        "before_text": {
+          "title": "Before Text",
+          "type": "string"
+        },
+        "after_text": {
+          "title": "After Text",
+          "type": "string"
+        },
+        "bindings": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Bindings",
+          "type": "object"
+        },
+        "conditions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Conditions",
+          "type": "array"
+        },
+        "verification": {
+          "$ref": "#/$defs/VerificationDoc"
+        },
+        "children": {
+          "items": {
+            "$ref": "#/$defs/StepDoc"
+          },
+          "title": "Children",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "rule_id",
+        "kind",
+        "level",
+        "title",
+        "title_text",
+        "title_key",
+        "explanation",
+        "explanation_text",
+        "explanation_key",
+        "method_note",
+        "before",
+        "after",
+        "before_text",
+        "after_text",
+        "bindings",
+        "conditions",
+        "verification",
+        "children"
+      ],
+      "title": "StepDoc",
+      "type": "object"
+    },
+    "VerificationDoc": {
+      "description": "How a step or the answer was checked.",
+      "properties": {
+        "status": {
+          "enum": [
+            "passed",
+            "numeric",
+            "unknown",
+            "failed"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "method": {
+          "title": "Method",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "method"
+      ],
+      "title": "VerificationDoc",
+      "type": "object"
+    }
+  },
+  "description": "The full solution document.",
+  "properties": {
+    "schema": {
+      "const": "incal.solution/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "full_steps",
+        "partial_steps",
+        "answer_only",
+        "unsolved",
+        "invalid_input",
+        "timeout"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "engine_version": {
+      "title": "Engine Version",
+      "type": "string"
+    },
+    "problem": {
+      "$ref": "#/$defs/ProblemDoc"
+    },
+    "assumptions": {
+      "items": {
+        "$ref": "#/$defs/AssumptionDoc"
+      },
+      "title": "Assumptions",
+      "type": "array"
+    },
+    "answer": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AnswerDoc"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "conditions": {
+      "items": {
+        "$ref": "#/$defs/MathDoc"
+      },
+      "title": "Conditions",
+      "type": "array"
+    },
+    "verification": {
+      "$ref": "#/$defs/VerificationDoc"
+    },
+    "steps": {
+      "items": {
+        "$ref": "#/$defs/StepDoc"
+      },
+      "title": "Steps",
+      "type": "array"
+    },
+    "error": {
+      "title": "Error",
+      "type": "string"
+    },
+    "error_key": {
+      "title": "Error Key",
+      "type": "string"
+    },
+    "timings_ms": {
+      "additionalProperties": {
+        "type": "number"
+      },
+      "title": "Timings Ms",
+      "type": "object"
+    },
+    "work_units": {
+      "title": "Work Units",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schema",
+    "status",
+    "engine_version",
+    "problem",
+    "assumptions",
+    "answer",
+    "conditions",
+    "verification",
+    "steps"
+  ],
+  "title": "SolutionDoc",
+  "type": "object"
+}

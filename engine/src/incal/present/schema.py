@@ -8,9 +8,9 @@ localized; inline math inside them is delimited by ``\\(`` and ``\\)``.
 
 from __future__ import annotations
 
-from typing import Literal, NotRequired, TypedDict
+from typing import Final, Literal, NotRequired, TypedDict
 
-SCHEMA_ID = "incal.solution/1"
+SCHEMA_ID: Final = "incal.solution/1"
 
 SolutionStatus = Literal[
     "full_steps", "partial_steps", "answer_only", "unsolved", "invalid_input", "timeout"
@@ -95,7 +95,8 @@ class AnswerDoc(TypedDict):
 class SolutionDoc(TypedDict):
     """The full solution document."""
 
-    schema: str
+    schema: Literal["incal.solution/1"]
+    """:data:`SCHEMA_ID`: the major version of this contract (docs/09 §1.3)."""
     status: SolutionStatus
     engine_version: str
     problem: ProblemDoc

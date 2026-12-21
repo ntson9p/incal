@@ -73,6 +73,14 @@ JSON over HTTP; the OpenAPI schema is at `GET /v1/openapi.json` (generated
 from the Pydantic models and the engine's `SolutionDoc`). The interactive
 `/docs` pages are off because they load third-party scripts.
 
+The v1 contract is committed: `contract/openapi.json` and the JSON Schema
+of the solution document, `contract/solution.schema.json`
+(`incal.solution/1`). `tests/test_contract.py` fails when the code no
+longer generates them; after an intended change (docs/09 §1.3 says which
+are allowed within v1), regenerate them with
+`.venv/bin/python -m incal_service.contract` and add the change to
+`../CHANGELOG.md`.
+
 | Method & path | Answers |
 |---|---|
 | `POST /v1/parse` | `200` with `status` `ok` (interpretation as LaTeX and text, localized assumptions with ids, the routed problem with its hash), `invalid_input` (error `key`, `message`, `span`) or `unsupported` (routing error); `422` for a malformed request. Never `500` for bad LaTeX. |

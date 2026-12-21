@@ -257,7 +257,19 @@ whose check was "unknown"; now numeric) and a wrong value near 0 for
 could have passed a wrong answer 0 (`engine/tests/unit/test_improper.py`). On
 the limit corpus only `ser004` changed and no integral solution changed; the
 limit corpus run takes about 10% longer (27 s against 24 s on 4 workers; p50
-85 → 103 ms, p95 0.71 s as before).
+85 → 103 ms, p95 0.71 s as before). The v1 contract is frozen (H6, docs/09
+§1.3): the OpenAPI document and the JSON Schema of `incal.solution/1` are
+committed in `service/contract/` and compared with the code by tests; every
+document the engine produces (all statuses, every optional part, with and
+without timings) is checked key by key against the same types; the rules of
+what v1 may still change are written down, and `CHANGELOG.md` lists the
+contract and the 1.0 candidate. Freezing found two inconsistencies, both
+fixed: a failure document had no `timings_ms` even when asked for (every
+document has them now), and docs/09 described an events endpoint and a
+response that did not exist (it now shows a real document). Release steps,
+once the review passes: version 1.0.0 in `engine/` and `service/`, the
+contract regenerated (its `info.version`), golden files and changelog
+updated, tag `v1.0.0`.
 
 Exit criteria: ≥ 90% full steps on a 500-problem limit corpus; 0 verification
 failures; the developer (optionally with a teacher) rates 50 random calculus

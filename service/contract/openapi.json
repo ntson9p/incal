@@ -1,0 +1,1510 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "incal",
+    "summary": "Step-by-step math solver API. No LLM at runtime.",
+    "license": {
+      "name": "AGPL-3.0-or-later",
+      "identifier": "AGPL-3.0-or-later"
+    },
+    "version": "0.1.0.dev0"
+  },
+  "paths": {
+    "/v1/parse": {
+      "post": {
+        "summary": "How the input is read, before solving",
+        "operationId": "parse_v1_parse_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SolveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParseResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/solve": {
+      "post": {
+        "summary": "Solve a problem",
+        "operationId": "solve_v1_solve_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SolveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Solved within the sync budget",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SolutionDoc"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Still running: poll the job",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobAccepted"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The solver failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Queue full; see Retry-After",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/jobs/{job_id}": {
+      "get": {
+        "summary": "Poll an asynchronous solve",
+        "operationId": "get_job_v1_jobs__job_id__get",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown or expired job",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tasks": {
+      "get": {
+        "summary": "Supported tasks and options",
+        "operationId": "get_tasks_v1_tasks_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TasksResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/feedback": {
+      "post": {
+        "summary": "Report a wrong or unclear step",
+        "operationId": "feedback_v1_feedback_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/health": {
+      "get": {
+        "summary": "Liveness and capacity",
+        "operationId": "health_v1_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No worker or no database",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/version": {
+      "get": {
+        "summary": "Versions",
+        "operationId": "version_v1_version_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/source": {
+      "get": {
+        "summary": "Source code (AGPL-3.0 §13)",
+        "operationId": "source_v1_source_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AnswerDoc": {
+        "properties": {
+          "latex": {
+            "type": "string",
+            "title": "Latex"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "alt_forms": {
+            "items": {
+              "$ref": "#/components/schemas/MathDoc"
+            },
+            "type": "array",
+            "title": "Alt Forms"
+          }
+        },
+        "type": "object",
+        "required": [
+          "latex",
+          "text",
+          "alt_forms"
+        ],
+        "title": "AnswerDoc",
+        "description": "The final answer."
+      },
+      "AssumptionDoc": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "message_key": {
+            "type": "string",
+            "title": "Message Key"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "chosen": {
+            "type": "string",
+            "title": "Chosen"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "message_key",
+          "message",
+          "chosen"
+        ],
+        "title": "AssumptionDoc",
+        "description": "One interpretation choice made by the parser (docs/04 §3)."
+      },
+      "AssumptionOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "message_key": {
+            "type": "string",
+            "title": "Message Key"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "chosen": {
+            "type": "string",
+            "title": "Chosen"
+          },
+          "span": {
+            "anyOf": [
+              {
+                "prefixItems": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ],
+                "type": "array",
+                "maxItems": 2,
+                "minItems": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Span"
+          },
+          "alternatives": {
+            "items": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "type": "array",
+            "title": "Alternatives"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "message_key",
+          "message",
+          "chosen"
+        ],
+        "title": "AssumptionOut",
+        "description": "A reading the parser chose; ``id`` is what ``options.overrides``\ntakes. ``span`` and ``alternatives`` appear once the engine has them."
+      },
+      "ErrorBody": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "span": {
+            "anyOf": [
+              {
+                "prefixItems": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ],
+                "type": "array",
+                "maxItems": 2,
+                "minItems": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Span"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/JsonValue"
+                  },
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "message"
+        ],
+        "title": "ErrorBody",
+        "description": "What went wrong: a stable ``key``, a readable ``message``; ``span``\n(offsets into the input) for parse errors, ``details`` for 422."
+      },
+      "ErrorResponse": {
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorBody"
+          }
+        },
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "title": "ErrorResponse",
+        "description": "Every non-2xx answer."
+      },
+      "FeedbackRequest": {
+        "properties": {
+          "problem_hash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{16,64}$",
+            "title": "Problem Hash",
+            "description": "`problem.hash` of the solution."
+          },
+          "step_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "pattern": "^s[0-9]+(\\.[0-9]+)*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step Id",
+            "description": "A step `id` (`s1`, `s1.2`); null for the solution as a whole."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "wrong",
+              "unclear",
+              "too_long",
+              "other"
+            ],
+            "title": "Kind"
+          },
+          "comment": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Comment",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "problem_hash",
+          "kind"
+        ],
+        "title": "FeedbackRequest",
+        "description": "Body of ``POST /v1/feedback``: a report about one solution or step.\nStores no personal data (no address, no client id)."
+      },
+      "FeedbackResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "stored",
+            "title": "Status",
+            "default": "stored"
+          }
+        },
+        "type": "object",
+        "title": "FeedbackResponse"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HealthResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "degraded",
+              "unavailable"
+            ],
+            "title": "Status"
+          },
+          "database": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "error"
+            ],
+            "title": "Database"
+          },
+          "workers": {
+            "$ref": "#/components/schemas/WorkersHealth"
+          },
+          "jobs": {
+            "$ref": "#/components/schemas/JobsHealth"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "database",
+          "workers",
+          "jobs"
+        ],
+        "title": "HealthResponse",
+        "description": "``GET /v1/health``: ``ok``, ``degraded`` (fewer workers than\nconfigured, e.g. while one is replaced) or ``unavailable`` (503)."
+      },
+      "JobAccepted": {
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "title": "Job Id"
+          },
+          "state": {
+            "type": "string",
+            "const": "pending",
+            "title": "State",
+            "default": "pending"
+          },
+          "poll": {
+            "type": "string",
+            "title": "Poll"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_id",
+          "poll"
+        ],
+        "title": "JobAccepted",
+        "description": "``202`` from ``POST /v1/solve``: poll ``poll``."
+      },
+      "JobResponse": {
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "title": "Job Id"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "done",
+              "timeout",
+              "error"
+            ],
+            "title": "State"
+          },
+          "solution": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SolutionDoc"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorBody"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_id",
+          "state"
+        ],
+        "title": "JobResponse",
+        "description": "``GET /v1/jobs/{id}``."
+      },
+      "JobsHealth": {
+        "properties": {
+          "in_flight": {
+            "type": "integer",
+            "title": "In Flight"
+          },
+          "capacity": {
+            "type": "integer",
+            "title": "Capacity"
+          },
+          "retained": {
+            "type": "integer",
+            "title": "Retained"
+          }
+        },
+        "type": "object",
+        "required": [
+          "in_flight",
+          "capacity",
+          "retained"
+        ],
+        "title": "JobsHealth"
+      },
+      "JsonValue": {},
+      "Limits": {
+        "properties": {
+          "max_latex_length": {
+            "type": "integer",
+            "title": "Max Latex Length"
+          },
+          "sync_budget_s": {
+            "type": "number",
+            "title": "Sync Budget S"
+          },
+          "time_limit_s": {
+            "type": "number",
+            "title": "Time Limit S"
+          }
+        },
+        "type": "object",
+        "required": [
+          "max_latex_length",
+          "sync_budget_s",
+          "time_limit_s"
+        ],
+        "title": "Limits"
+      },
+      "MathDoc": {
+        "properties": {
+          "latex": {
+            "type": "string",
+            "title": "Latex"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "latex",
+          "text"
+        ],
+        "title": "MathDoc",
+        "description": "A rendered expression."
+      },
+      "MathOut": {
+        "properties": {
+          "latex": {
+            "type": "string",
+            "title": "Latex"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "latex",
+          "text"
+        ],
+        "title": "MathOut"
+      },
+      "OptionInfo": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "supported": {
+            "type": "boolean",
+            "title": "Supported"
+          },
+          "values": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Values"
+          },
+          "default": {
+            "$ref": "#/components/schemas/JsonValue"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "supported"
+        ],
+        "title": "OptionInfo"
+      },
+      "OracleInfo": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "version"
+        ],
+        "title": "OracleInfo"
+      },
+      "ParseResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "invalid_input",
+              "unsupported"
+            ],
+            "title": "Status"
+          },
+          "engine_version": {
+            "type": "string",
+            "title": "Engine Version"
+          },
+          "input": {
+            "type": "string",
+            "title": "Input"
+          },
+          "interpretation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MathOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "assumptions": {
+            "items": {
+              "$ref": "#/components/schemas/AssumptionOut"
+            },
+            "type": "array",
+            "title": "Assumptions"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProblemOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorBody"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "engine_version",
+          "input"
+        ],
+        "title": "ParseResponse",
+        "description": "``POST /v1/parse``: how the input was read, before solving."
+      },
+      "ProblemDoc": {
+        "properties": {
+          "input": {
+            "type": "string",
+            "title": "Input"
+          },
+          "latex": {
+            "type": "string",
+            "title": "Latex"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "task": {
+            "type": "string",
+            "title": "Task"
+          },
+          "hash": {
+            "type": "string",
+            "title": "Hash"
+          }
+        },
+        "type": "object",
+        "required": [
+          "input",
+          "latex",
+          "text",
+          "task",
+          "hash"
+        ],
+        "title": "ProblemDoc",
+        "description": "The problem as received and as understood."
+      },
+      "ProblemOut": {
+        "properties": {
+          "latex": {
+            "type": "string",
+            "title": "Latex"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "task": {
+            "type": "string",
+            "title": "Task"
+          },
+          "hash": {
+            "type": "string",
+            "title": "Hash"
+          }
+        },
+        "type": "object",
+        "required": [
+          "latex",
+          "text",
+          "task",
+          "hash"
+        ],
+        "title": "ProblemOut"
+      },
+      "ReadingSettings": {
+        "properties": {
+          "log_base_default": {
+            "anyOf": [
+              {
+                "enum": [
+                  10,
+                  "e"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Log Base Default"
+          },
+          "angle_unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "rad",
+                  "deg"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Angle Unit"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ReadingSettings",
+        "description": "Reading preferences (docs/09 §1.1). Reserved: accepted and validated,\nbut the engine does not use them yet."
+      },
+      "SolutionDoc": {
+        "properties": {
+          "schema": {
+            "type": "string",
+            "const": "incal.solution/1",
+            "title": "Schema"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "full_steps",
+              "partial_steps",
+              "answer_only",
+              "unsolved",
+              "invalid_input",
+              "timeout"
+            ],
+            "title": "Status"
+          },
+          "engine_version": {
+            "type": "string",
+            "title": "Engine Version"
+          },
+          "problem": {
+            "$ref": "#/components/schemas/ProblemDoc"
+          },
+          "assumptions": {
+            "items": {
+              "$ref": "#/components/schemas/AssumptionDoc"
+            },
+            "type": "array",
+            "title": "Assumptions"
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnswerDoc"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "conditions": {
+            "items": {
+              "$ref": "#/components/schemas/MathDoc"
+            },
+            "type": "array",
+            "title": "Conditions"
+          },
+          "verification": {
+            "$ref": "#/components/schemas/VerificationDoc"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/StepDoc"
+            },
+            "type": "array",
+            "title": "Steps"
+          },
+          "error": {
+            "type": "string",
+            "title": "Error"
+          },
+          "error_key": {
+            "type": "string",
+            "title": "Error Key"
+          },
+          "timings_ms": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Timings Ms"
+          },
+          "work_units": {
+            "type": "integer",
+            "title": "Work Units"
+          }
+        },
+        "type": "object",
+        "required": [
+          "schema",
+          "status",
+          "engine_version",
+          "problem",
+          "assumptions",
+          "answer",
+          "conditions",
+          "verification",
+          "steps"
+        ],
+        "title": "SolutionDoc",
+        "description": "The full solution document."
+      },
+      "SolveOptions": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "enum": [
+              "brief",
+              "normal",
+              "full"
+            ],
+            "title": "Detail",
+            "description": "Reserved: no effect with this engine version.",
+            "default": "normal"
+          },
+          "alternatives": {
+            "type": "boolean",
+            "title": "Alternatives",
+            "description": "Reserved: no effect with this engine version.",
+            "default": false
+          },
+          "overrides": {
+            "patternProperties": {
+              "^[a-z][a-z0-9._-]{0,63}$": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+              }
+            },
+            "type": "object",
+            "maxProperties": 32,
+            "title": "Overrides",
+            "description": "Assumption id → chosen reading (ids and choices from /v1/parse). Rejected with 422 while the engine cannot honour them (see /v1/tasks)."
+          },
+          "settings": {
+            "$ref": "#/components/schemas/ReadingSettings"
+          },
+          "timings": {
+            "type": "boolean",
+            "title": "Timings",
+            "description": "Include `timings_ms` (not deterministic) and the engine's `work_units` in the answer.",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "SolveOptions",
+        "description": "Options of a parse or solve request."
+      },
+      "SolveRequest": {
+        "properties": {
+          "latex": {
+            "type": "string",
+            "maxLength": 4096,
+            "title": "Latex",
+            "description": "The problem, in LaTeX."
+          },
+          "task": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task",
+            "description": "A task from /v1/tasks; null means auto."
+          },
+          "locale": {
+            "type": "string",
+            "title": "Locale",
+            "description": "A locale from /v1/tasks.",
+            "default": "en"
+          },
+          "options": {
+            "$ref": "#/components/schemas/SolveOptions"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "latex"
+        ],
+        "title": "SolveRequest",
+        "description": "Body of ``POST /v1/solve`` and ``POST /v1/parse`` (docs/09 §1.1)."
+      },
+      "SourceResponse": {
+        "properties": {
+          "license": {
+            "type": "string",
+            "title": "License"
+          },
+          "repository": {
+            "type": "string",
+            "title": "Repository"
+          },
+          "commit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commit"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "license",
+          "repository",
+          "commit",
+          "version",
+          "url"
+        ],
+        "title": "SourceResponse",
+        "description": "``GET /v1/source`` (AGPL-3.0 §13)."
+      },
+      "StepDoc": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "rule_id": {
+            "type": "string",
+            "title": "Rule Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "rewrite",
+              "goal",
+              "subproblem",
+              "group",
+              "gap",
+              "info",
+              "check"
+            ],
+            "title": "Kind"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "major",
+              "minor",
+              "trivial"
+            ],
+            "title": "Level"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "title_text": {
+            "type": "string",
+            "title": "Title Text"
+          },
+          "title_key": {
+            "type": "string",
+            "title": "Title Key"
+          },
+          "explanation": {
+            "type": "string",
+            "title": "Explanation"
+          },
+          "explanation_text": {
+            "type": "string",
+            "title": "Explanation Text"
+          },
+          "explanation_key": {
+            "type": "string",
+            "title": "Explanation Key"
+          },
+          "method_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Method Note"
+          },
+          "before": {
+            "type": "string",
+            "title": "Before"
+          },
+          "after": {
+            "type": "string",
+            "title": "After"
+          },
+          "before_text": {
+            "type": "string",
+            "title": "Before Text"
+          },
+          "after_text": {
+            "type": "string",
+            "title": "After Text"
+          },
+          "bindings": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Bindings"
+          },
+          "conditions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Conditions"
+          },
+          "verification": {
+            "$ref": "#/components/schemas/VerificationDoc"
+          },
+          "children": {
+            "items": {
+              "$ref": "#/components/schemas/StepDoc"
+            },
+            "type": "array",
+            "title": "Children"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "rule_id",
+          "kind",
+          "level",
+          "title",
+          "title_text",
+          "title_key",
+          "explanation",
+          "explanation_text",
+          "explanation_key",
+          "method_note",
+          "before",
+          "after",
+          "before_text",
+          "after_text",
+          "bindings",
+          "conditions",
+          "verification",
+          "children"
+        ],
+        "title": "StepDoc",
+        "description": "One step; ``children`` nest (sub-steps, sub-solutions, groups).\n\n``before``/``after``, the values of ``bindings`` and the entries of\n``conditions`` are LaTeX; ``title``/``explanation`` are localized text\nwith inline math in ``\\(`` ``\\)``, and ``title_text``/\n``explanation_text`` the same with the math as plain text;\n``method_note`` is a message key."
+      },
+      "TaskInfo": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "TaskInfo"
+      },
+      "TasksResponse": {
+        "properties": {
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/TaskInfo"
+            },
+            "type": "array",
+            "title": "Tasks"
+          },
+          "default_task": {
+            "type": "string",
+            "title": "Default Task"
+          },
+          "locales": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Locales"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/OptionInfo"
+            },
+            "type": "array",
+            "title": "Options"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/Limits"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tasks",
+          "default_task",
+          "locales",
+          "options",
+          "limits"
+        ],
+        "title": "TasksResponse",
+        "description": "``GET /v1/tasks``."
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "VerificationDoc": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "passed",
+              "numeric",
+              "unknown",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "method": {
+            "type": "string",
+            "title": "Method"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "method"
+        ],
+        "title": "VerificationDoc",
+        "description": "How a step or the answer was checked."
+      },
+      "VersionResponse": {
+        "properties": {
+          "service_version": {
+            "type": "string",
+            "title": "Service Version"
+          },
+          "engine_version": {
+            "type": "string",
+            "title": "Engine Version"
+          },
+          "engine_package_version": {
+            "type": "string",
+            "title": "Engine Package Version"
+          },
+          "rules_version": {
+            "type": "string",
+            "title": "Rules Version"
+          },
+          "oracles": {
+            "items": {
+              "$ref": "#/components/schemas/OracleInfo"
+            },
+            "type": "array",
+            "title": "Oracles"
+          }
+        },
+        "type": "object",
+        "required": [
+          "service_version",
+          "engine_version",
+          "engine_package_version",
+          "rules_version",
+          "oracles"
+        ],
+        "title": "VersionResponse",
+        "description": "``GET /v1/version``."
+      },
+      "WorkersHealth": {
+        "properties": {
+          "configured": {
+            "type": "integer",
+            "title": "Configured"
+          },
+          "ready": {
+            "type": "integer",
+            "title": "Ready"
+          },
+          "idle": {
+            "type": "integer",
+            "title": "Idle"
+          },
+          "timeouts": {
+            "type": "integer",
+            "title": "Timeouts"
+          },
+          "crashes": {
+            "type": "integer",
+            "title": "Crashes"
+          },
+          "recycled": {
+            "type": "integer",
+            "title": "Recycled"
+          },
+          "replaced": {
+            "type": "integer",
+            "title": "Replaced"
+          }
+        },
+        "type": "object",
+        "required": [
+          "configured",
+          "ready",
+          "idle",
+          "timeouts",
+          "crashes",
+          "recycled",
+          "replaced"
+        ],
+        "title": "WorkersHealth"
+      }
+    }
+  }
+}
