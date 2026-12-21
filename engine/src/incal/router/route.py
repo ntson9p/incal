@@ -24,6 +24,13 @@ Phase 3 adds limits (docs/04 §4.3):
 
 * ``auto`` and ``limit``: ``\\lim_{x\\to a} f``, one-sided
   (``a^{+}``, ``a^{-}``) or at ``\\pm\\infty``.
+
+Phase 4 adds equations (ADR-0017):
+
+* ``auto`` and ``solve``: an equation in one unknown, solved for it over
+  the real numbers. ``auto`` keeps reading ``y = f(x)`` as "find
+  ``\\frac{dy}{dx}``" (v1); equations with more than one letter
+  (parameters, ADR-0015) are not solved yet.
 """
 
 from __future__ import annotations
@@ -50,6 +57,7 @@ TASKS = (
     "tangent_line",
     "normal_line",
     "implicit_differentiate",
+    "solve",
 )
 """Task names the API accepts."""
 
@@ -73,7 +81,7 @@ class Problem:
     """Print hints for derivatives the rules create (``("partial",)``)."""
     kind: str = "derivative"
     """Which solver: ``derivative``, ``point``, ``line``, ``implicit``,
-    ``integral`` (indefinite), ``definite`` or ``limit``."""
+    ``integral`` (indefinite), ``definite``, ``limit`` or ``equation``."""
     shown: Expr | None = None
     """The problem as the reader wrote it, when that differs from ``goal``."""
     answer_lhs: Expr | None = None
@@ -97,6 +105,8 @@ def route(expr: Expr, task: str = "auto") -> Problem:
         return _line_problem(expr, task)
     if task == "implicit_differentiate":
         return _implicit_problem(expr, task)
+    if task == "solve":
+        return _equation_problem(expr)
     if isinstance(expr, Limit) and task in ("auto", "limit"):
         return Problem("limit", expr, expr.var, kind="limit")
     if task == "limit":
@@ -128,6 +138,8 @@ def route(expr: Expr, task: str = "auto") -> Problem:
             )
         if task == "differentiate":
             return _implicit_problem(expr, task)
+        if task == "auto" and _one_unknown(expr):
+            return _equation_problem(expr)
     if task == "differentiate":
         if isinstance(expr, Tuple):
             f, x, a, _b = _function_at(expr)
@@ -252,6 +264,39 @@ def _implicit_variables(eq: Eq) -> tuple[str, Sym]:
         "route-implicit-variables",
         "implicit differentiation needs an equation in x and y",
     )
+
+
+# -- equations -----------------------------------------------------------------------
+def _one_unknown(eq: Eq) -> bool:
+    """An equation in exactly one symbol, without calculus in it."""
+    return len(eq.free_symbols()) == 1 and not _has_task_nodes(eq)
+
+
+def _has_task_nodes(e: Expr) -> bool:
+    return any(isinstance(n, (Derivative, At, Integral, Limit)) for _, n in e.walk()) or any(
+        isinstance(n, Apply) and "dependent" in n.hints() for _, n in e.walk()
+    )
+
+
+def _equation_problem(expr: Expr) -> Problem:
+    """Solve an equation for its unknown (ADR-0017 §2)."""
+    if not isinstance(expr, Eq):
+        raise RouteError("route-solve-form", "write an equation to solve, such as 2x+3=7")
+    if _has_task_nodes(expr):
+        raise RouteError(
+            "route-solve-calculus",
+            "equations with derivatives, integrals or limits in them are not supported yet",
+        )
+    free = expr.free_symbols()
+    if not free:
+        raise RouteError("route-solve-no-unknown", "the equation has no unknown to solve for")
+    if len(free) > 1:
+        names = ", ".join(s.name for s in free)
+        raise RouteError(
+            "route-solve-parameters",
+            f"equations with several letters ({names}) are not supported yet",
+        )
+    return Problem("solve", expr, free[0], kind="equation")
 
 
 def choose_variable(expr: Expr) -> Sym:

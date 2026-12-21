@@ -40,8 +40,28 @@ from incal.core.rules import Context
 from incal.core.search import best
 from incal.core.steps import Derivation, Level, Msg, Step, StepKind, Verification, VStatus
 from incal.core.work import metered
-from incal.ir.build import add, sub
-from incal.ir.nodes import At, Bounds, Derivative, Eq, Expr, Frac, Integral, Limit, Neg, Sym
+from incal.ir.build import add, mul, sub
+from incal.ir.nodes import (
+    EMPTY_SET,
+    INTEGERS,
+    REALS,
+    Add,
+    At,
+    Bounds,
+    Derivative,
+    Domain,
+    Eq,
+    Expr,
+    FiniteSet,
+    Frac,
+    In,
+    Int,
+    Integral,
+    Limit,
+    Neg,
+    Or,
+    Sym,
+)
 from incal.ir.normal import canonical_key
 from incal.ir.subst import substitute
 from incal.present.document import (
@@ -68,6 +88,7 @@ from incal.router import Problem, RouteError, route
 from incal.solvers.check import antiderivative_check
 from incal.solvers.derivative import has_derivative, solve_derivative_partial
 from incal.solvers.derivative.variants import solve_implicit, solve_line, solve_point
+from incal.solvers.equation import solve_equation
 from incal.solvers.integral import integrate_partial, realify
 from incal.solvers.integral.definite import solve_definite
 from incal.solvers.integral.improper import is_divergent
@@ -81,6 +102,13 @@ from incal.verify import (
 )
 from incal.verify.check import SymbolicCheck, algebraic_view, derivation_conditions
 from incal.verify.limits import NO_LIMIT, is_no_limit
+from incal.verify.relations import (
+    domain_conditions,
+    finite_values,
+    holds_at,
+    same_solutions,
+    solution_families,
+)
 
 ORACLE_NAME = "SymPy"
 
@@ -177,6 +205,8 @@ def _solve_problem(
     *,
     complete: bool,
 ) -> SolutionDoc:
+    if problem.kind == "equation":
+        return _solve_equation_problem(source, problem, bundle, clock, use_oracle)
     ctx = Context(
         variable=problem.variable,
         locale=bundle.locale,
@@ -753,6 +783,174 @@ def _has_gap(d: Derivation) -> bool:
     return any(s.kind == StepKind.GAP for top in d.steps for s in top.walk())
 
 
+# -- equations (ADR-0017) ----------------------------------------------------------------
+def _solve_equation_problem(
+    source: str, problem: Problem, bundle: Bundle, clock: _Clock, use_oracle: bool
+) -> SolutionDoc:
+    """Steps to the real solutions, verified step by step; the answer is
+    checked on its own (every value a solution, none missing) and, where
+    that check cannot decide, against SymPy's solutions."""
+    goal, x = problem.goal, problem.variable
+    assert isinstance(goal, Eq) and x is not None
+    ctx = Context(variable=x, locale=bundle.locale)
+    found = solve_equation(goal, x, ctx)
+    clock.lap("steps")
+    symbolic = _symbolic_check() if use_oracle else None
+
+    def compare(a: Expr, b: Expr, where: tuple[Expr, ...]) -> Verification:
+        return equivalent(a, b, symbolic, where)
+
+    derivation = None if found is None else verify_derivation(found, symbolic, unknown=x)
+    outcome = _decide_equation(goal, x, derivation, compare, use_oracle)
+    clock.lap("verify")
+    steps = steps_doc(outcome.steps, bundle) if outcome.steps else []
+    answer: AnswerDoc | None = None
+    conditions: list[MathDoc] = []
+    if outcome.answer is not None:
+        values = finite_values(outcome.answer, x)
+        alt = [math_doc(In(x, FiniteSet(values)))] if values is not None and len(values) > 1 else []
+        answer = AnswerDoc(
+            latex=to_latex(outcome.answer), text=to_text(outcome.answer), alt_forms=alt
+        )
+        integers = [s for s in outcome.answer.free_symbols() if s.domain is Domain.INTEGER]
+        conditions = [math_doc(In(k, INTEGERS)) for k in integers]
+    clock.lap("present")
+    return SolutionDoc(
+        schema=SCHEMA_ID,
+        status=outcome.status,
+        engine_version=engine_version(),
+        problem=_problem_doc(source, problem),
+        assumptions=[],
+        answer=answer,
+        conditions=conditions,
+        verification=outcome.verification,
+        steps=steps,
+    )
+
+
+def _decide_equation(
+    goal: Eq,
+    x: Sym,
+    d: Derivation | None,
+    compare: Compare,
+    use_oracle: bool,
+) -> _Outcome:
+    """``full_steps`` when the steps are verified and reach solutions that
+    the answer check accepts; else the oracle's solutions alone
+    (``answer_only``); else ``unsolved``."""
+    if d is not None and _solved(d.result, x):
+        step_status = worst_status(d.steps) if d.steps else VStatus.PASSED
+        if step_status != VStatus.FAILED:
+            check = _answer_check(goal, d.result, x, compare, use_oracle)
+            if check.status != VStatus.FAILED:
+                return _Outcome(
+                    "full_steps",
+                    d.steps,
+                    d.result,
+                    None,
+                    _vdoc(_weakest(step_status, check.status), f"steps; {check.method}"),
+                )
+    if use_oracle:
+        oracle_answer = _oracle_solutions(goal, x)
+        if oracle_answer is not None:
+            check = _answer_check(goal, oracle_answer, x, compare, use_oracle=False)
+            if check.status != VStatus.FAILED:
+                return _Outcome(
+                    "answer_only",
+                    (),
+                    oracle_answer,
+                    None,
+                    _vdoc(check.status, f"{ORACLE_NAME} answer; {check.method}"),
+                )
+    return _Outcome("unsolved", (), None, None, _vdoc(VStatus.UNKNOWN, "no verified answer"))
+
+
+def _solved(e: Expr, x: Sym) -> bool:
+    """A solved form: values and families (``x = a or x = b + p k or …``,
+    ``x \\in \\varnothing``) or every real number."""
+    if solution_families(e, x) is not None:
+        return True
+    return isinstance(e, In) and e.element == x and e.set == REALS
+
+
+def _answer_check(
+    goal: Eq, answer: Expr, x: Sym, compare: Compare, use_oracle: bool
+) -> Verification:
+    """Every value solves ``goal`` and none is missing: by a certificate
+    (Sturm's count for a polynomial), else by substitution and agreement
+    with SymPy's solutions (``unknown`` when that cannot be had)."""
+    direct = same_solutions(goal, answer, x, compare)
+    if direct.status != VStatus.UNKNOWN:
+        return direct
+    found = solution_families(answer, x)
+    values = None if found is None else (*found[0], *(_family_value(f) for f in found[1]))
+    statuses: list[VStatus] = []
+    for v in values or ():
+        if _outside_domain(goal, x, v):
+            return Verification(
+                VStatus.FAILED, "a solution is outside the domain: a side is undefined there"
+            )
+        check = compare(substitute(sub(goal.lhs, goal.rhs), {x: v}), Int(0), ())
+        if check.status == VStatus.FAILED:
+            return Verification(
+                VStatus.FAILED, f"a solution does not satisfy the equation: {check.method}"
+            )
+        statuses.append(check.status)
+    satisfied = _weakest(None, min(statuses, key=_ORDER.index)) if statuses else VStatus.PASSED
+    if values is None:
+        what = "the solutions are not a list of values to substitute"
+    elif values:
+        what = "each solution satisfies the equation"
+    else:
+        what = "no solution to substitute"
+    oracle_answer = _oracle_solutions(goal, x) if use_oracle else None
+    if oracle_answer is None:
+        return Verification(VStatus.UNKNOWN, f"{what}; completeness not checked")
+    agree = same_solutions(answer, oracle_answer, x, compare)
+    if agree.status == VStatus.FAILED:
+        return Verification(VStatus.FAILED, f"{ORACLE_NAME} finds other solutions")
+    return Verification(
+        _weakest(satisfied, agree.status), f"{what}; {ORACLE_NAME} finds the same solutions"
+    )
+
+
+def _family_value(family: tuple[Expr, Expr]) -> Expr:
+    """``a + p k`` for the family ``(a, p)``: substituted with ``k`` a symbol,
+    the check evaluates it at several integers ``k``."""
+    start, period = family
+    return Add((start, mul(period, FAMILY_INDEX)))
+
+
+def _oracle_solutions(goal: Eq, x: Sym) -> Expr | None:
+    """SymPy's real solutions, without the values where ``goal`` is not
+    defined: SymPy cancels ``\\frac{x}{x}`` to 1, so it can list such a
+    value; each one dropped is proven not to be a solution."""
+    from incal import oracle  # noqa: PLC0415 - SymPy loads lazily
+
+    try:
+        found = oracle.solve_real(goal, x)
+    except (oracle.OracleError, TypeError, ValueError, NotImplementedError):
+        return None
+    values = finite_values(found, x)
+    if not values:
+        return found
+    kept = [v for v in values if not _outside_domain(goal, x, v)]
+    if len(kept) == len(values):
+        return found
+    if not kept:
+        return In(x, EMPTY_SET)
+    items = tuple(Eq(x, v) for v in kept)
+    return items[0] if len(items) == 1 else Or(items)
+
+
+def _outside_domain(goal: Eq, x: Sym, v: Expr) -> bool:
+    """Is ``v`` proven to break a condition of the domain of ``goal``
+    (a denominator 0, a negative radicand of an even root, a logarithm of
+    a number that is not positive)?"""
+    conditions = domain_conditions(goal, x)
+    return any(holds_at(c, x, v) is False for c in conditions or ())
+
+
 def problem_hash(task: str, goal: Expr | None, source: str) -> str:
     """A short stable id: of the understood problem, or of the raw input
     when it did not parse."""
@@ -770,6 +968,9 @@ def _problem_doc(source: str, problem: Problem) -> ProblemDoc:
         hash=problem_hash(problem.task, problem.goal, source),
     )
 
+
+FAMILY_INDEX = Sym("k", Domain.INTEGER)
+"""The integer a family of solutions is evaluated at in the answer check."""
 
 RESOURCE_ERRORS = ("solve-too-deep", "solve-out-of-memory")
 """The ``error_key`` of an ``unsolved`` document when the solver ran out of

@@ -198,6 +198,26 @@ hint.
   limits in several variables (`(x,y)\to(0,0)`, Phase 6), `\lfloor x\rfloor`
   and factorials (`n!`, Phase 7).
 
+### 4.4 Equations: input conventions (Phase 4)
+
+| Problem | LaTeX (examples) | `task` | IR |
+|---|---|---|---|
+| equation in one unknown | `2x+3=7`, `3x-5=x+7`, `\frac{x}{2}+1=4`, `x^2-5x+6=0`, `\sin x=0`, `4t-1=2t` | `auto` / `solve` | `Eq(lhs, rhs)`, solved for its only letter |
+| `y = f(x)` | `y=x^2` | `auto` | kept from v1: read as "find `\frac{dy}{dx}`" (an assumption); `y=3` has one letter and is solved |
+
+- The answer is a statement in the unknown (ADR-0017 §4): `x = 2`,
+  `x = 2 \text{ or } x = 3` (with the set `x \in \{2, 3\}` as an
+  alternative form), `x \in \mathbb{R}` (every real number),
+  `x \in \varnothing` (no solution), or a family `x = \pi k` with the
+  condition `k \in \mathbb{Z}`.
+- Solutions are real by default ([ADR-0017](adr/0017-equations-and-solution-sets.md) §5).
+- Errors (`unsolved` with an `error_key`): `route-solve-form` (`solve` on
+  something that is not an equation), `route-solve-no-unknown` (`2=2`),
+  `route-solve-parameters` (more than one letter, until ADR-0015's
+  parameters come to equations), `route-solve-calculus` (a derivative,
+  integral or limit in the equation; differential equations are Phase 5).
+- Not yet: inequalities, systems (`cases`), equations with parameters.
+
 ## 5. Errors
 
 Errors are part of the user experience: point at the position, say what was

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from incal.ir.nodes import (
     Add,
+    And,
     Apply,
     At,
     Bounds,
@@ -17,22 +18,29 @@ from incal.ir.nodes import (
     Derivative,
     Eq,
     Expr,
+    FiniteSet,
     Frac,
     Ge,
     Gt,
+    In,
     Int,
     Integral,
+    Interval,
     Le,
     Limit,
     Lt,
     Mul,
+    NamedSet,
     Ne,
     Neg,
+    Or,
     Pow,
     Rat,
     Root,
+    SetKind,
     Sym,
     Tuple,
+    Union,
     Wild,
     WildSeq,
     int_text,
@@ -42,6 +50,7 @@ from incal.present.latex import (
     PREC_ATOM,
     PREC_MUL,
     PREC_POW,
+    PREC_REL,
     is_dependent,
     precedence,
 )
@@ -143,6 +152,20 @@ def _node(e: Expr) -> str:
     if isinstance(e, (Ne, Lt, Le, Gt, Ge)):
         op = {"Ne": "!=", "Lt": "<", "Le": "<=", "Gt": ">", "Ge": ">="}[type(e).__name__]
         return f"{_p(e.lhs, PREC_ADD)} {op} {_p(e.rhs, PREC_ADD)}"
+    if isinstance(e, (And, Or)):
+        word = " and " if isinstance(e, And) else " or "
+        return word.join(_p(t, PREC_REL) for t in e.items)
+    if isinstance(e, In):
+        return f"{_p(e.element, PREC_ADD)} in {_p(e.set, PREC_ADD)}"
+    if isinstance(e, FiniteSet):
+        return "{" + ", ".join(_p(t, 0) for t in e.items) + "}"
+    if isinstance(e, Interval):
+        left, right = "(" if e.left_open else "[", ")" if e.right_open else "]"
+        return f"{left}{_p(e.lo, 0)}, {_p(e.hi, 0)}{right}"
+    if isinstance(e, Union):
+        return " U ".join(_p(t, PREC_ADD + 1) for t in e.items)
+    if isinstance(e, NamedSet):
+        return {SetKind.REALS: "R", SetKind.INTEGERS: "Z"}[e.kind]
     if isinstance(e, Wild):
         return f"{e.name}_"
     if isinstance(e, WildSeq):

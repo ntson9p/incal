@@ -1,0 +1,1041 @@
+# Phase 4 trigonometric equation corpus v1: textbook-style trigonometric
+# equations in one real unknown, written in-house by an AI agent from a
+# brief; provenance, the category table and oracle usage are in
+# equations_trig_v1.md.
+#
+# Inputs follow docs/04-latex-input.md and are solved with task "solve" for
+# their one letter (ADR-0017): the real solutions, written as families
+# x = a + p k for every integer k (ADR-0017 §5, "general solution").
+# `\sin 2x` is sin(2x); `\sin^2 x` is (sin x)^2.
+#
+# Keys besides id/latex (the loader ignores unknown keys):
+#   category, difficulty  informational ("easy" | "medium" | "hard");
+#   oracle                "sympy": the reference solutions are SymPy's
+#                         (solveset over the reals);
+#   oracle_values         isolated real solutions in LaTeX ([] when there
+#                         is none besides the families);
+#   oracle_families       the families as pairs [a, p]: x = a + p k for
+#                         every integer k; with no families and no values
+#                         the equation has no real solution;
+#   confirmed_by          how incal's checks confirmed the set, besides each
+#                         value and family satisfying the equation:
+#                         "certificate" (the same-solutions verifier proves
+#                         the set complete, e.g. by counting the solutions
+#                         in one period) and/or "giac" (Giac's solve with
+#                         all_trig_solutions gives the same set). Written by
+#                         tools/equation_corpus_check.py, which documents
+#                         the rules.
+#
+#   expect_status         "full_steps": the gate `incal corpus run` checks
+#                         (set for every problem the native rules solve with
+#                         verified steps; it only ever gets added).
+#
+# `incal corpus run --check-answers` also checks every answer against the
+# reference set: the verifier must show that the two have the same real
+# solutions. LaTeX is written in TOML literal strings ('...'), so a
+# backslash is a single backslash.
+
+title = "Phase 4 trigonometric equations v1"
+family = "equation"
+
+[[problem]]
+id = "trg001"
+latex = '\sin x=\frac{1}{2}'
+expect_status = "full_steps"
+category = "basic_sin"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{\pi}{6}', '2\pi'], ['\frac{5\pi}{6}', '2\pi']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "trg002"
+latex = '\sin x=-\frac{\sqrt{3}}{2}'
+expect_status = "full_steps"
+category = "basic_sin"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{4\pi}{3}', '2\pi'], ['\frac{5\pi}{3}', '2\pi']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "trg003"
+latex = '\sin x=1'
+expect_status = "full_steps"
+category = "basic_sin"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{\pi}{2}', '2\pi']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "trg004"
+latex = '\sin x=-1'
+expect_status = "full_steps"
+category = "basic_sin"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{3\pi}{2}', '2\pi']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "trg005"
+latex = '\sin x=0'
+expect_status = "full_steps"
+category = "basic_sin"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['0', '2\pi'], ['\pi', '2\pi']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "trg006"
+latex = '2\sin x=\sqrt{2}'
+expect_status = "full_steps"
+category = "basic_sin"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{\pi}{4}', '2\pi'], ['\frac{3\pi}{4}', '2\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg007"
+latex = '2\sin t+1=0'
+expect_status = "full_steps"
+category = "basic_sin"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{7\pi}{6}', '2\pi'], ['\frac{11\pi}{6}', '2\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg008"
+latex = '\sin x=\frac{1}{3}'
+expect_status = "full_steps"
+category = "basic_sin"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\arcsin\left(\frac{1}{3}\right)', '2\pi'], ['\pi - \arcsin\left(\frac{1}{3}\right)', '2\pi']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "trg009"
+latex = '5\sin x+2=0'
+expect_status = "full_steps"
+category = "basic_sin"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\arcsin\left(\frac{2}{5}\right) + \pi', '2\pi'], ['-\arcsin\left(\frac{2}{5}\right) + 2\pi', '2\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg010"
+latex = '\cos x=\frac{1}{2}'
+expect_status = "full_steps"
+category = "basic_cos"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{\pi}{3}', '2\pi'], ['\frac{5\pi}{3}', '2\pi']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "trg011"
+latex = '\cos x=-\frac{1}{2}'
+expect_status = "full_steps"
+category = "basic_cos"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{2\pi}{3}', '2\pi'], ['\frac{4\pi}{3}', '2\pi']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "trg012"
+latex = '\cos x=0'
+expect_status = "full_steps"
+category = "basic_cos"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{\pi}{2}', '2\pi'], ['\frac{3\pi}{2}', '2\pi']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "trg013"
+latex = '\cos x=1'
+expect_status = "full_steps"
+category = "basic_cos"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['0', '2\pi']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "trg014"
+latex = '\cos x=-1'
+expect_status = "full_steps"
+category = "basic_cos"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\pi', '2\pi']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "trg015"
+latex = '2\cos x=\sqrt{3}'
+expect_status = "full_steps"
+category = "basic_cos"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{\pi}{6}', '2\pi'], ['\frac{11\pi}{6}', '2\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg016"
+latex = '2\cos x+\sqrt{2}=0'
+expect_status = "full_steps"
+category = "basic_cos"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{3\pi}{4}', '2\pi'], ['\frac{5\pi}{4}', '2\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg017"
+latex = '\cos x=\frac{3}{4}'
+expect_status = "full_steps"
+category = "basic_cos"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\arccos\left(\frac{3}{4}\right)', '2\pi'], ['-\arccos\left(\frac{3}{4}\right) + 2\pi', '2\pi']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "trg018"
+latex = '4\cos y+1=0'
+expect_status = "full_steps"
+category = "basic_cos"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\arccos\left(-\frac{1}{4}\right)', '2\pi'], ['-\arccos\left(-\frac{1}{4}\right) + 2\pi', '2\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg019"
+latex = '\tan x=1'
+expect_status = "full_steps"
+category = "basic_tan"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{\pi}{4}', '\pi']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "trg020"
+latex = '\tan x=-1'
+expect_status = "full_steps"
+category = "basic_tan"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{3\pi}{4}', '\pi']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "trg021"
+latex = '\tan x=\sqrt{3}'
+expect_status = "full_steps"
+category = "basic_tan"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{\pi}{3}', '\pi']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "trg022"
+latex = '\sqrt{3}\tan x=1'
+expect_status = "full_steps"
+category = "basic_tan"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{\pi}{6}', '\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg023"
+latex = '\tan x=0'
+expect_status = "full_steps"
+category = "basic_tan"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['0', '\pi']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "trg024"
+latex = '\tan x=2'
+expect_status = "full_steps"
+category = "basic_tan"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\arctan 2', '\pi']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "trg025"
+latex = '2\tan x+1=0'
+expect_status = "full_steps"
+category = "basic_tan"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\pi - \arctan\left(\frac{1}{2}\right)', '\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg026"
+latex = '\sec x=2'
+expect_status = "full_steps"
+category = "reciprocal"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{\pi}{3}', '2\pi'], ['\frac{5\pi}{3}', '2\pi']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "trg027"
+latex = '\csc x=2'
+expect_status = "full_steps"
+category = "reciprocal"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{\pi}{6}', '2\pi'], ['\frac{5\pi}{6}', '2\pi']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "trg028"
+latex = '\cot x=1'
+expect_status = "full_steps"
+category = "reciprocal"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{\pi}{4}', '\pi']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "trg029"
+latex = '\cot x=0'
+expect_status = "full_steps"
+category = "reciprocal"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{\pi}{2}', '\pi']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "trg030"
+latex = '\sec x=-\sqrt{2}'
+expect_status = "full_steps"
+category = "reciprocal"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{3\pi}{4}', '2\pi'], ['\frac{5\pi}{4}', '2\pi']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "trg031"
+latex = '\csc x=-1'
+expect_status = "full_steps"
+category = "reciprocal"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{3\pi}{2}', '2\pi']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "trg032"
+latex = '\cot x=-\sqrt{3}'
+expect_status = "full_steps"
+category = "reciprocal"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{5\pi}{6}', '\pi']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "trg033"
+latex = '\sec x=3'
+expect_status = "full_steps"
+category = "reciprocal"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\arccos\left(\frac{1}{3}\right)', '2\pi'], ['-\arccos\left(\frac{1}{3}\right)', '2\pi']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "trg034"
+latex = '\sin x=2'
+expect_status = "full_steps"
+category = "no_solution"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = []
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "trg035"
+latex = '\cos x=-\frac{3}{2}'
+expect_status = "full_steps"
+category = "no_solution"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = []
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "trg036"
+latex = '3\cos x+5=0'
+expect_status = "full_steps"
+category = "no_solution"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = []
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg037"
+latex = '\sin x=\sqrt{2}'
+expect_status = "full_steps"
+category = "no_solution"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = []
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "trg038"
+latex = '\sec x=\frac{1}{2}'
+expect_status = "full_steps"
+category = "no_solution"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = []
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "trg039"
+latex = '\csc x=0'
+expect_status = "full_steps"
+category = "no_solution"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = []
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "trg040"
+latex = '\sin 2x=\frac{1}{2}'
+expect_status = "full_steps"
+category = "linear_argument"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{\pi}{12}', '\pi'], ['\frac{5\pi}{12}', '\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg041"
+latex = '\cos 3x=0'
+expect_status = "full_steps"
+category = "linear_argument"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{\pi}{6}', '\frac{2\pi}{3}'], ['\frac{\pi}{2}', '\frac{2\pi}{3}']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg042"
+latex = '\tan\left(\frac{x}{2}\right)=1'
+expect_status = "full_steps"
+category = "linear_argument"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{\pi}{2}', '2\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg043"
+latex = '\sin\left(x+\frac{\pi}{3}\right)=0'
+expect_status = "full_steps"
+category = "linear_argument"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{2\pi}{3}', '2\pi'], ['\frac{5\pi}{3}', '2\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg044"
+latex = '\cos\left(2x-\frac{\pi}{4}\right)=\frac{\sqrt{2}}{2}'
+expect_status = "full_steps"
+category = "linear_argument"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['0', '\pi'], ['\frac{\pi}{4}', '\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg045"
+latex = '2\cos 2x+1=0'
+expect_status = "full_steps"
+category = "linear_argument"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{\pi}{3}', '\pi'], ['\frac{2\pi}{3}', '\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg046"
+latex = '\tan\left(3x-\frac{\pi}{4}\right)=1'
+expect_status = "full_steps"
+category = "linear_argument"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{\pi}{6}', '\frac{\pi}{3}']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg047"
+latex = '\sin\left(\frac{x}{3}\right)=-1'
+expect_status = "full_steps"
+category = "linear_argument"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{9\pi}{2}', '6\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg048"
+latex = '2\sin\left(x-\frac{\pi}{6}\right)=1'
+expect_status = "full_steps"
+category = "linear_argument"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\pi', '2\pi'], ['\frac{\pi}{3}', '2\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg049"
+latex = '\cos\left(\frac{\pi}{2}-x\right)=\frac{1}{2}'
+expect_status = "full_steps"
+category = "linear_argument"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{\pi}{6}', '2\pi'], ['\frac{5\pi}{6}', '2\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg050"
+latex = '\sqrt{3}\tan 2x=3'
+expect_status = "full_steps"
+category = "linear_argument"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{\pi}{6}', '\frac{\pi}{2}']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg051"
+latex = '\sin 4x=\frac{1}{4}'
+expect_status = "full_steps"
+category = "linear_argument"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{\arcsin\left(\frac{1}{4}\right)}{4}', '\frac{\pi}{2}'], ['-\frac{\arcsin\left(\frac{1}{4}\right)}{4} + \frac{\pi}{4}', '\frac{\pi}{2}']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg052"
+latex = '2\sin^2 x-\sin x-1=0'
+expect_status = "full_steps"
+category = "polynomial"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{7\pi}{6}', '2\pi'], ['\frac{11\pi}{6}', '2\pi'], ['\frac{\pi}{2}', '2\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg053"
+latex = '2\cos^2 x-3\cos x+1=0'
+expect_status = "full_steps"
+category = "polynomial"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['0', '2\pi'], ['\frac{\pi}{3}', '2\pi'], ['\frac{5\pi}{3}', '2\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg054"
+latex = '\tan^2 x=3'
+expect_status = "full_steps"
+category = "polynomial"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{\pi}{3}', '\pi'], ['\frac{2\pi}{3}', '\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg055"
+latex = '4\sin^2 x=1'
+expect_status = "full_steps"
+category = "polynomial"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{\pi}{6}', '2\pi'], ['\frac{5\pi}{6}', '2\pi'], ['\frac{7\pi}{6}', '2\pi'], ['\frac{11\pi}{6}', '2\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg056"
+latex = '2\cos^2 x=1'
+expect_status = "full_steps"
+category = "polynomial"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{\pi}{4}', '2\pi'], ['\frac{3\pi}{4}', '2\pi'], ['\frac{5\pi}{4}', '2\pi'], ['\frac{7\pi}{4}', '2\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg057"
+latex = '2\sin^2 x+3\sin x-2=0'
+expect_status = "full_steps"
+category = "polynomial"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{\pi}{6}', '2\pi'], ['\frac{5\pi}{6}', '2\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg058"
+latex = '\tan^2 x-\tan x=0'
+expect_status = "full_steps"
+category = "polynomial"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['0', '\pi'], ['\frac{\pi}{4}', '\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg059"
+latex = '3\tan^2 x-1=0'
+expect_status = "full_steps"
+category = "polynomial"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{\pi}{6}', '\pi'], ['\frac{5\pi}{6}', '\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg060"
+latex = '\cos^2 x+\cos x=0'
+expect_status = "full_steps"
+category = "polynomial"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\pi', '2\pi'], ['\frac{\pi}{2}', '2\pi'], ['\frac{3\pi}{2}', '2\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg061"
+latex = '\sin^2 x-5\sin x+4=0'
+expect_status = "full_steps"
+category = "polynomial"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{\pi}{2}', '2\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg062"
+latex = '4\cos^2 x-4\cos x+1=0'
+expect_status = "full_steps"
+category = "polynomial"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{\pi}{3}', '2\pi'], ['\frac{5\pi}{3}', '2\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg063"
+latex = '\sin x\cos x=0'
+expect_status = "full_steps"
+category = "factoring"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['0', '2\pi'], ['\pi', '2\pi'], ['\frac{\pi}{2}', '2\pi'], ['\frac{3\pi}{2}', '2\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg064"
+latex = '2\sin x\cos x=\cos x'
+expect_status = "full_steps"
+category = "factoring"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{\pi}{2}', '2\pi'], ['\frac{3\pi}{2}', '2\pi'], ['\frac{5\pi}{6}', '2\pi'], ['\frac{\pi}{6}', '2\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg065"
+latex = '\sin x\cos x-\sin x=0'
+expect_status = "full_steps"
+category = "factoring"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['0', '2\pi'], ['\pi', '2\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg066"
+latex = '2\sin^2 x=\sin x'
+expect_status = "full_steps"
+category = "factoring"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['0', '2\pi'], ['\pi', '2\pi'], ['\frac{\pi}{6}', '2\pi'], ['\frac{5\pi}{6}', '2\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg067"
+latex = '\left(2\cos x-1\right)\sin x=0'
+expect_status = "full_steps"
+category = "factoring"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['0', '2\pi'], ['\pi', '2\pi'], ['\frac{\pi}{3}', '2\pi'], ['\frac{5\pi}{3}', '2\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg068"
+latex = '\sin x=\cos x'
+expect_status = "full_steps"
+category = "homogeneous"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{5\pi}{4}', '2\pi'], ['\frac{\pi}{4}', '2\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg069"
+latex = '\sin x=\sqrt{3}\cos x'
+expect_status = "full_steps"
+category = "homogeneous"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{4\pi}{3}', '2\pi'], ['\frac{\pi}{3}', '2\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg070"
+latex = '\sqrt{3}\sin x-\cos x=0'
+expect_status = "full_steps"
+category = "homogeneous"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{7\pi}{6}', '2\pi'], ['\frac{\pi}{6}', '2\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg071"
+latex = '\sin^2 x-3\sin x\cos x+2\cos^2 x=0'
+expect_status = "full_steps"
+category = "homogeneous"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{\pi}{4}', '\pi'], ['-\frac{\arctan\left(\frac{4}{3}\right)}{2} + \frac{\pi}{2}', '\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg072"
+latex = '\sin^2 x=3\cos^2 x'
+expect_status = "full_steps"
+category = "homogeneous"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{4\pi}{3}', '2\pi'], ['\frac{2\pi}{3}', '2\pi'], ['\frac{5\pi}{3}', '2\pi'], ['\frac{\pi}{3}', '2\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg073"
+latex = '\sin^2 x-\cos^2 x=0'
+expect_status = "full_steps"
+category = "homogeneous"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{\pi}{4}', '\pi'], ['\frac{3\pi}{4}', '\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg074"
+latex = '2\sin x+\cos x=0'
+expect_status = "full_steps"
+category = "homogeneous"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\pi - \arctan\left(\frac{1}{2}\right)', '2\pi'], ['-\arctan\left(\frac{1}{2}\right) + 2\pi', '2\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg075"
+latex = '2\cos^2 x+3\sin x-3=0'
+expect_status = "full_steps"
+category = "pythagorean"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{\pi}{2}', '2\pi'], ['\frac{5\pi}{6}', '2\pi'], ['\frac{\pi}{6}', '2\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg076"
+latex = '2\sin^2 x+\cos x-1=0'
+expect_status = "full_steps"
+category = "pythagorean"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['0', '2\pi'], ['\frac{4\pi}{3}', '2\pi'], ['\frac{2\pi}{3}', '2\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg077"
+latex = '\cos^2 x+\sin x+1=0'
+expect_status = "full_steps"
+category = "pythagorean"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{3\pi}{2}', '2\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg078"
+latex = '\sin^2 x-\cos x-1=0'
+expect_status = "full_steps"
+category = "pythagorean"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\pi', '2\pi'], ['\frac{\pi}{2}', '2\pi'], ['\frac{3\pi}{2}', '2\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg079"
+latex = '2\sin^2 x-3\cos x=0'
+expect_status = "full_steps"
+category = "pythagorean"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{5\pi}{3}', '2\pi'], ['\frac{\pi}{3}', '2\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg080"
+latex = '\sin 2x=\cos x'
+expect_status = "full_steps"
+category = "double_angle"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{\pi}{2}', '2\pi'], ['\frac{3\pi}{2}', '2\pi'], ['\frac{5\pi}{6}', '2\pi'], ['\frac{\pi}{6}', '2\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg081"
+latex = '\cos 2x=\sin x'
+expect_status = "full_steps"
+category = "double_angle"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{3\pi}{2}', '2\pi'], ['\frac{5\pi}{6}', '2\pi'], ['\frac{\pi}{6}', '2\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg082"
+latex = '\cos 2x+\cos x=0'
+expect_status = "full_steps"
+category = "double_angle"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\pi', '2\pi'], ['\frac{5\pi}{3}', '2\pi'], ['\frac{\pi}{3}', '2\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg083"
+latex = '\sin 2x=\sin x'
+expect_status = "full_steps"
+category = "double_angle"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['0', '2\pi'], ['\pi', '2\pi'], ['\frac{5\pi}{3}', '2\pi'], ['\frac{\pi}{3}', '2\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg084"
+latex = '\cos 2x=\cos x'
+expect_status = "full_steps"
+category = "double_angle"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['0', '2\pi'], ['\frac{4\pi}{3}', '2\pi'], ['\frac{2\pi}{3}', '2\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg085"
+latex = '\cos 2x+3\sin x-2=0'
+expect_status = "full_steps"
+category = "double_angle"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{\pi}{2}', '2\pi'], ['\frac{5\pi}{6}', '2\pi'], ['\frac{\pi}{6}', '2\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg086"
+latex = '\sin 2x=2\cos x'
+expect_status = "full_steps"
+category = "double_angle"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{\pi}{2}', '2\pi'], ['\frac{3\pi}{2}', '2\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg087"
+latex = '\cos 2x=\cos^2 x'
+expect_status = "full_steps"
+category = "double_angle"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['0', '2\pi'], ['\pi', '2\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg088"
+latex = '\sin x+\cos x=1'
+category = "not_yet"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['0', '2\pi'], ['\frac{\pi}{2}', '2\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg089"
+latex = '\sin 3x=\sin x'
+category = "not_yet"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['0', '2\pi'], ['\pi', '2\pi'], ['\frac{5\pi}{4}', '2\pi'], ['\frac{3\pi}{4}', '2\pi'], ['\frac{7\pi}{4}', '2\pi'], ['\frac{\pi}{4}', '2\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg090"
+latex = '\sqrt{3}\sin x+\cos x=2'
+category = "not_yet"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['\frac{\pi}{3}', '2\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg091"
+latex = '\tan x=\sin x'
+category = "not_yet"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['0', '2\pi'], ['\pi', '2\pi']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "trg092"
+latex = '\sin x+\sin 3x=0'
+category = "not_yet"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = []
+oracle_families = [['0', '2\pi'], ['\pi', '2\pi'], ['\frac{\pi}{2}', '2\pi'], ['\frac{3\pi}{2}', '2\pi']]
+confirmed_by = ["giac"]
+

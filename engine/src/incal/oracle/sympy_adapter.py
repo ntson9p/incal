@@ -19,6 +19,8 @@ import sympy
 
 from incal.ir.build import PI, E, I, add, mul, num
 from incal.ir.nodes import (
+    EMPTY_SET,
+    REALS,
     Add,
     Apply,
     At,
@@ -31,11 +33,13 @@ from incal.ir.nodes import (
     Eq,
     Expr,
     Frac,
+    In,
     Int,
     Integral,
     Limit,
     Mul,
     Neg,
+    Or,
     Pow,
     Rat,
     Root,
@@ -163,6 +167,10 @@ def to_sympy(e: Expr) -> SympyExpr:
             return sympy.hyper([a, b], [c], z)
         if e.fn == "digamma":
             return sympy.polygamma(0, args[0])  # SymPy's digamma is polygamma(0, ·)
+        if e.fn == "tan" and any(s.domain is Domain.INTEGER for s in e.args[0].free_symbols()):
+            # SymPy 1.14 evaluates tan(a + π k), k an integer symbol, wrongly
+            # (tan(3π/4 + π k) to 1); its sin and cos are right.
+            return sympy.sin(args[0]) / sympy.cos(args[0])
         fn = _FUNCS.get(e.fn)
         if fn is None:
             return sympy.Function(e.fn)(*args)
@@ -391,6 +399,92 @@ def _oscillates(result: sympy.Expr) -> bool:
         return False
     bounds = signs[0].args[0]
     return isinstance(bounds, sympy.AccumBounds) and bool(bounds.min < 0) and bool(bounds.max > 0)
+
+
+SOLVE_SECONDS = 8.0
+"""Time limit of one ``solveset``."""
+
+
+def solve_real(equation: Eq, var: Sym, seconds: float = SOLVE_SECONDS) -> Expr:
+    """The real solutions of ``equation`` in ``var`` as a solved statement
+    (ADR-0017 §4): ``x = a or x = b``, ``x = a + p k`` for a family
+    (``k`` an integer symbol not used by the equation), ``x \\in
+    \\varnothing`` or ``x \\in \\mathbb{R}``.
+
+    Raises :class:`OracleError` when SymPy answers with something else
+    (a condition set, an interval, a root it cannot write in radicals) or
+    runs out of time."""
+    x = _symbol(var)
+    lhs, rhs = to_sympy(equation.lhs), to_sympy(equation.rhs)
+    with time_limit(seconds):
+        found = sympy.solveset(sympy.Eq(lhs, rhs), x, sympy.S.Reals)
+        if isinstance(found, sympy.ConditionSet):
+            found = _times_log_base(lhs - rhs, x, found)
+    used = {s.name for s in equation.free_symbols()}
+    k = next(Sym(n, Domain.INTEGER) for n in ("k", "m", "n", "j", "l") if n not in used)
+    cases = _solution_cases(found, var, k)
+    if cases is None:
+        return In(var, REALS)
+    if not cases:
+        return In(var, EMPTY_SET)
+    return cases[0] if len(cases) == 1 else Or(tuple(cases))
+
+
+def _times_log_base(difference: SympyExpr, x: sympy.Symbol, found: SympyExpr) -> SympyExpr:
+    """A logarithm to a base ``b`` reaches SymPy as ``log(u)/log(b)``,
+    which ``solveset`` often leaves as a condition set; times the nonzero
+    number ``log(b)`` (the same solutions) it often solves the equation."""
+    bases = sorted(
+        (a for a in difference.atoms(sympy.log) if a.is_number and a.is_nonzero),
+        key=sympy.default_sort_key,
+    )
+    for m in bases:
+        again = sympy.solveset(sympy.expand(difference * m), x, sympy.S.Reals)
+        if not isinstance(again, sympy.ConditionSet):
+            return again
+    return found
+
+
+def _solution_cases(s: SympyExpr, var: Sym, k: Sym) -> list[Expr] | None:
+    """``x = …`` for each solution or family; ``None`` for every real
+    number."""
+    if s is sympy.S.Reals:
+        return None
+    if s is sympy.S.EmptySet:
+        return []
+    if isinstance(s, sympy.FiniteSet):
+        if any(v.is_real is not True for v in s.args):
+            raise OracleError("SymPy gives a solution that is not known to be real")
+        ordered = sorted(s.args, key=lambda v: (v.evalf(30), sympy.default_sort_key(v)))
+        return [Eq(var, from_sympy(v)) for v in ordered]
+    if isinstance(s, sympy.Union):
+        parts: list[Expr] = []
+        for part in s.args:
+            found = _solution_cases(part, var, k)
+            if found is None:
+                return None
+            parts.extend(found)
+        return parts
+    if isinstance(s, sympy.ImageSet) and s.base_sets == (sympy.S.Integers,):
+        (n,) = s.lamda.variables
+        body = sympy.expand(_reciprocal_inverses(s.lamda.expr))
+        period, start = body.coeff(n, 1), body.coeff(n, 0)
+        if period == 0 or body != sympy.expand(start + period * n):
+            raise OracleError("SymPy gives a family that is not an arithmetic progression")
+        if period.is_real is not True or start.is_real is not True:
+            raise OracleError("SymPy gives a family that is not known to be real")
+        step = mul(from_sympy(period), k)
+        family = step if start == 0 else add(from_sympy(start), step)
+        return [Eq(var, family)]
+    raise OracleError(f"SymPy answers with a {type(s).__name__}")
+
+
+def _reciprocal_inverses(e: SympyExpr) -> SympyExpr:
+    """``e`` with ``asec a`` as ``acos(1/a)`` and ``acsc a`` as ``asin(1/a)``
+    (how SymPy defines them), so that it can tell that the values are real."""
+    return e.replace(sympy.asec, lambda a: sympy.acos(1 / a)).replace(
+        sympy.acsc, lambda a: sympy.asin(1 / a)
+    )
 
 
 def evaluate_task(expr: Expr) -> Expr:

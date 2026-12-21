@@ -284,6 +284,114 @@ several variables, including constrained optimization with Lagrange
 multipliers; named numerical methods (Newton, bisection, secant, fixed
 point) with iteration tables; trig identity proofs.
 
+The phase is developed on the branch `phase-4`, cut from the v1.0 release
+candidate ([12 §2](12-development-workflow.md)); it is merged into `main`
+after `v1.0.0` is tagged. Its semantics are in
+[ADR-0017](adr/0017-equations-and-solution-sets.md): a step on equations
+keeps the same real solutions, and the verifier checks that by
+certificates. The work packages, in order:
+
+| Package | Content | Status |
+|---|---|---|
+| P4.0 | Contracts: statements and sets in the IR (`And`, `Or`, `In`, `FiniteSet`, `Interval`, `Union`, `ℝ`, `ℤ`), the `solve` task, the answer format, the same-solutions verifier with its certificates, an exact Sturm sequence; linear equations with steps; SymPy's real solutions (`answer_only`) where no method applies | done |
+| P4.1 | Polynomial equations: pure powers and roots; factoring (common power, product and sum, the AC method, rational roots and division, quadratics in `x^2`), the zero product, the quadratic formula (also in `x^2`). Not yet: products of quadratics without rational roots, completing the square | done |
+| P4.2 | Equation corpus v1 with oracle expectations, a CI gate (0 failed, 0 unknown steps) | done |
+| P4.3 | Rational, radical and absolute-value equations: domains stated, squaring with its condition, candidates checked. Not yet: two roots that are not alone on the two sides (squaring twice), answers such as `x ≠ 1` (sets, P4.6) | done |
+| P4.4 | Exponential and logarithmic equations: injective functions, the domain of logarithms. Not yet: two bases that are not powers of one number (`2^x = 3^{x+1}`), logarithms to different bases, `a^x + a^{-x}`, a coefficient that is not whole (`\frac{1}{2}\ln x`) | done |
+| P4.5 | Trigonometric equations: general solutions with `k ∈ ℤ` from the unit circle, the reciprocal functions, a linear argument, polynomials in one function, common factors, homogeneous equations, the Pythagorean identity, double angles; families combined or tidied at the end. Not yet: `a\sin x + b\cos x = c`, `\sin A = \sin B`, sums to products, `\tan` next to `\sin` or `\cos`; solutions in an interval (with systems, P4.7) | done |
+| P4.6 | Inequalities: the parser's `<`, `\le`, chained; sign charts; answers as intervals | next |
+| P4.7 | Systems (`cases`): substitution, elimination; linear systems by rows | |
+| P4.8 | Parameters (ADR-0015) and numerical roots with a "may be incomplete" flag; named numerical methods | |
+| P4.9 | Function analysis, applications of derivatives and integrals, optimization, trig identity proofs | |
+
+P4.2 (2026-12-21): the equation corpus v1 (`tests/corpora/equations_v1.toml`,
+331 equations in one unknown, [equations_v1.md](../engine/tests/corpora/equations_v1.md))
+stores the real solutions of every problem: SymPy's set, accepted by incal's
+verifier and confirmed by Giac (328) or by incal's certificates (256). The CI
+job `equations` runs it with `--check-answers --no-unknown-steps`: 246 full
+steps (each a `full_steps` gate), 85 answers only, 0 failed verifications,
+0 unchecked steps, every answer equal to its reference set, p95 26 ms, the
+same native solutions under two hash seeds; it also re-verifies the stored
+sets (`tools/equation_corpus_check.py --check`). The 85 answers only are the
+rational, radical, absolute-value, exponential and logarithmic equations
+(P4.3, P4.4), linear equations with irrational coefficients, quadratics in
+`x^3` and polynomials without a rational root. Making the corpus showed that
+SymPy's real solutions of `\ln x+\ln(x-1)=\ln 6` include −2, outside the
+domain; the verifier refuses that set, and the pipeline does not show it.
+
+P4.3 (2026-12-21): rational, radical and absolute-value equations with
+steps. A rational equation states where it is defined (`x ≠ a` for the zeros
+of the denominators), is multiplied by the least common denominator, solved,
+and its candidates are checked against the exclusions. A root is isolated
+and raised to its index, keeping `B ≥ 0` for an even root; an absolute value
+is isolated and split into its two cases, keeping `B ≥ 0`. The steps on
+`E and C` carry the condition along; the last step keeps the candidates
+that satisfy it. New certificates: times a polynomial with no zero on the
+domain, raised to a power, absolute value split, no solution in a part
+(`incal.verify.relations`). The equation corpus now has 293 full steps (all
+47 new ones gated) and 38 answers only, with 0 failed or unchecked steps and
+p95 38 ms; the one radical equation left is `\sqrt{x}+\sqrt{x-5}=5`.
+Fixed on the way: polynomial methods read `\frac{x}{x}` as 1 and
+`\sqrt{x}\sqrt{x}` as `x`, forgetting where they are undefined (`\frac{x}{x}=1`
+was answered "every real number"); the "every real number" certificate now
+fails for an equation undefined somewhere, and the answer check drops a
+value of SymPy's where the equation is undefined (so `\ln x+\ln(x-1)=\ln 6`
+is answered `x = 3`).
+
+P4.4 (2026-12-21): exponential and logarithmic equations with steps. A
+power of a base `a > 0`, `a ≠ 1` takes each positive value once: equal
+powers of one base (or of a common base, `4^x = 2^{x+3}`) have equal
+exponents; a power equal to a number is written as a power of the base when
+it is one (`2^x = 32`, `2^x = \sqrt{2}`), else solved by a logarithm
+(`x = \log_2 3`), and has no solution for a number that is not positive; a
+polynomial in one power (`9^x - 4\cdot 3^x + 3 = 0`, `2^{x+1} + 2^x = 12`)
+is written in that power, collected, and factored. A logarithm takes each
+value once on the positive numbers: `\log_a u = k` gives `u = a^k` (no
+condition: `a^k > 0`); `\log_a u = \log_a w` gives `u = w`, keeping `u > 0`;
+sums of logarithms to one base with whole coefficients state where each one
+is defined, are combined into one logarithm on each side (the product and
+power rules hold there; a number is written as a logarithm), and their
+candidates are checked; a polynomial in one logarithm is solved for it by
+the polynomial methods, then for `x`. New certificates: exponentials,
+logarithms, both sides defined where the stated conditions hold, and "in
+terms of one expression" (two statements that depend on `x` only through
+one `t(x)` and have the same solutions as statements in `t`). The equation
+corpus now has 321 full steps (all 28 exponential and logarithmic problems
+gated) and 10 answers only, with 0 failed or unchecked steps and p95 34 ms.
+
+P4.5 (2026-12-21): trigonometric equations with steps. `f(u) = c` for
+`\sin`, `\cos`, `\tan` is read on the unit circle: the angles in one turn
+(from the table of special values, else `\arcsin`, `\arccos`, `\arctan`)
+plus a whole number of periods, or no solution when `c` is out of range;
+`\sec`, `\csc`, `\cot` become the function they invert. A linear argument
+is solved for `x` family by family (`-k` written as `k`). Other equations
+are brought to that form: a polynomial in one function is solved for it
+(the substitution of P4.4), a common factor is taken out, a homogeneous
+equation in `\sin u` and `\cos u` is divided by a power of `\cos u` (which
+is not 0 at any solution), even powers of one function are rewritten by
+`\sin^2 u + \cos^2 u = 1`, and a double angle by its formula. At the end,
+families that repeat sooner are combined (`\sin x\cos x = 0` gives
+`x = \frac{\pi k}{2}`), else each first angle is put between 0 and the
+period and the families are listed in order. Semantics (ADR-0017 §3,
+clarified): a statement with `k` is solved by `x` when it holds for some
+integer `k`. New certificates: general solution, reciprocal function,
+division by a power of the cosine, families by residues. A trigonometric
+corpus ([equations_trig_v1.md](../engine/tests/corpora/equations_trig_v1.md),
+92 equations, references as families from SymPy confirmed by Giac with
+`all_trig_solutions`) has 87 full steps, all gated, and 5 answers only
+(the "not yet" list), with 0 failed or unchecked steps and p95 under 0.4 s;
+the equation corpus v1 is unchanged. Making it showed that SymPy 1.14
+evaluates `\tan\left(\frac{3\pi}{4} + \pi k\right)` to 1 for an integer `k`
+(the 50-digit check caught it; the oracle adapter now gives SymPy
+`\frac{\sin u}{\cos u}` there), and that a power after a substitution
+printed as `(\cos x)^{2}`.
+Fixed on the way: `1x + 0 = 27` counted as solved (no step wrote `x = 27`);
+the SymPy answer check of logarithms to a base other than `e` (SymPy leaves
+`\log_2 x+\log_2(x-2)=3` unsolved; the equation times `\ln 2` is now
+tried); and the numerical identity check, which found no sample point under
+a condition such as `x > 4`, now also draws from wider ranges when the usual
+points are not enough.
+
 ## Phase 5 — Series, sums, recurrences, ODEs, transforms (≈ 12 weeks)
 
 Taylor, Laurent, Puiseux and asymptotic series; convergence tests; finite and

@@ -69,7 +69,13 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument(
         "--check-answers",
         action="store_true",
-        help="fail if an answer is not shown equal to the corpus reference (limit corpora)",
+        help="fail if an answer is not shown equal to the corpus reference "
+        "(limit and equation corpora)",
+    )
+    run.add_argument(
+        "--no-unknown-steps",
+        action="store_true",
+        help="fail if a step could not be checked (verification unknown)",
     )
     run.add_argument(
         "--p95-ms",
@@ -255,6 +261,7 @@ def _cmd_corpus_run(args: argparse.Namespace) -> int:
         percentile,
         problems_with_issues,
         run_corpus,
+        unknown_step_issues,
         write_golden,
     )
     from incal.report import classify, render_corpus_html  # noqa: PLC0415
@@ -290,6 +297,12 @@ def _cmd_corpus_run(args: argparse.Namespace) -> int:
         print(f"ISSUE {issue}", file=sys.stderr)
     if issues:
         code = 1
+    if args.no_unknown_steps:
+        unchecked = unknown_step_issues(corpus.problems, entries)
+        for issue in unchecked:
+            print(f"UNKNOWN {issue}", file=sys.stderr)
+        if unchecked:
+            code = 1
     if args.check_answers:
         checked, wrong = answer_issues(corpus.problems, entries)
         for issue in wrong:

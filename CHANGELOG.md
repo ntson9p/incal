@@ -8,6 +8,115 @@ here, with the engine's notable changes. The format follows
 [Semantic Versioning](https://semver.org/) for the contract (a new major
 version is a new `/vN/` and `incal.solution/N`).
 
+## [Unreleased] — Phase 4, on the branch `phase-4`
+
+Equations ([ADR-0017](docs/adr/0017-equations-and-solution-sets.md)).
+These are additions to `incal.solution/1`: the task, rule ids, message
+keys and error keys are open sets in the v1 contract, so the schema does
+not change.
+
+### Added
+
+- The `solve` task, and `auto` for an equation in one unknown (`2x+3=7`);
+  `y = f(x)` keeps its v1 reading under `auto` ("find `dy/dx`").
+- Answers to equations are statements: `x = 2`, `x = 2 or x = 3` (with
+  `x ∈ {2, 3}` as an alternative form), `x ∈ ℝ`, `x ∈ ∅`, or a family
+  `x = 2πk` with the condition `k ∈ ℤ`. Solutions are real.
+- Linear equations with steps (`eq.*` rules), including those that reduce
+  to a true statement (every real number) or a false one (no solution).
+- Polynomial equations with steps: pure powers and their roots (`x^2 = 8`
+  gives `x = 2\sqrt{2}` or `x = -2\sqrt{2}`); factoring by a common power,
+  two numbers with the right product and sum, the AC method, rational
+  roots one at a time, and quadratics in `x^2`; the zero product; the
+  quadratic formula, also for a quadratic in `x^2`. Other equations get
+  SymPy's real solutions as `answer_only` until their methods come.
+- Every step on an equation is checked to keep the same real solutions, by
+  a certificate (`incal.verify.relations`); the answer is checked on its
+  own: each value by substitution, and none missing by Sturm's theorem for
+  rational polynomials, else by agreement with SymPy.
+- Error keys `route-solve-form`, `route-solve-no-unknown`,
+  `route-solve-parameters`, `route-solve-calculus`.
+- The equation corpus v1 (331 equations; each stores its real solutions,
+  from SymPy, confirmed by Giac or by incal's certificates) and the CI job
+  `equations`.
+- `incal corpus run --no-unknown-steps` fails when a step could not be
+  checked; `--check-answers` also checks equation answers against the
+  corpus's solution sets.
+- Rational equations with steps: the zeros of the denominators are
+  excluded (`x ≠ a`), both sides are multiplied by the least common
+  denominator, and the candidates are checked against the exclusions.
+- Equations with a root of the unknown: the root is isolated and both sides
+  raised to its index, keeping `B ≥ 0` for an even root (a negative number
+  gives no solution); `\sqrt{A} = \sqrt{C}` keeps `A ≥ 0`.
+- Equations with an absolute value: isolated and split into two cases,
+  keeping `B ≥ 0`; `|u| = |w|` gives `u = w` or `u = -w`.
+- A step `eq.check_candidates` keeps the candidates that satisfy the
+  conditions and names those it rejects.
+- Exponential equations with steps: equal powers of one base (or of a
+  common base, `4^x = 2^{x+3}`) have equal exponents; a power equal to a
+  number is written as a power of the base when it is one (`2^x = 32`,
+  `2^x = \sqrt{2}`), otherwise solved by a logarithm (`x = \log_2 3`), and
+  has no solution for a number that is not positive; a polynomial in one
+  power (`9^x - 4\cdot 3^x + 3 = 0`, `2^{x+1} + 2^x = 12`) is solved for
+  that power.
+- Logarithmic equations with steps: `\log_a u = k` gives `u = a^k` by the
+  definition; `\log_a u = \log_a w` gives `u = w`, keeping `u > 0`; sums of
+  logarithms to one base with whole coefficients state where each one is
+  defined (`eq.state_domain`), are combined into one logarithm on each side
+  (`eq.log_combine`, also writing a number as a logarithm), and their
+  candidates are checked; a polynomial in one logarithm
+  (`\ln^2 x - 3\ln x + 2 = 0`) is solved for it, then for `x`.
+- Verifier certificates for exponentials and logarithms, for two sides
+  defined wherever the stated conditions hold, and for two statements that
+  depend on `x` only through one expression `t(x)` (a logarithm, a power
+  or an absolute value) and have the same solutions as statements in `t`.
+- Trigonometric equations with steps: `\sin u = c`, `\cos u = c`,
+  `\tan u = c` give their general solutions (`x = \frac{\pi}{6} + 2\pi k`
+  or `x = \frac{5\pi}{6} + 2\pi k`, with `k ∈ ℤ`), from the special
+  angles or by `\arcsin`, `\arccos`, `\arctan`, or no solution out of
+  range; `\sec`, `\csc`, `\cot` become `\cos`, `\sin`, `\tan`; a linear
+  argument is solved for `x`; polynomials in one function, common factors,
+  homogeneous equations (divided by a power of `\cos u`), the Pythagorean
+  identity and double angles bring other equations to that form; families
+  that repeat sooner are combined, and the others are written with their
+  first angle in one period, in order. New rule ids `eq.trig_*` and
+  message keys `eq-trig-*`.
+- Verifier certificates for the general solution of `f(u) = c`, the
+  reciprocal functions, division by a power of the cosine, and families
+  compared by their residues modulo a common period. A statement with `k`
+  is solved by `x` when it holds for some integer `k` (ADR-0017 §3,
+  clarified).
+- The trigonometric equation corpus v1 (92 equations; each stores its real
+  solutions as families `[a, p]`, `x = a + p k`, from SymPy, confirmed by
+  Giac and for 30 of them by incal's certificates), run by the CI job
+  `equations`. `--check-answers` compares families by their residues.
+
+### Changed
+
+- The `route-unsupported` message names equations among the problems
+  the engine solves.
+
+### Fixed
+
+- `\frac{x}{x}=1` was answered "every real number" (and `\sqrt{x}\sqrt{x}`
+  read as `x`): the polynomial methods now take only sides written as
+  polynomials, and the "every real number" check fails for an equation
+  that is undefined somewhere.
+- A value of SymPy's where the equation is undefined (a zero denominator,
+  the logarithm of a negative number) is dropped from its solutions, and an
+  answer with such a value fails the answer check.
+- `1x + 0 = 27` counted as already simplified, so the linear method ended
+  there without writing `x = 27`; a written coefficient 1 or a term 0 now
+  gets the "simplify each side" step.
+- The answer check of an equation with a logarithm to a base `b` other than
+  `e` had no SymPy solutions to compare with (SymPy leaves
+  `\log_2 x+\log_2(x-2)=3` unsolved); the equation times `\ln b` is now
+  tried as well.
+- The numerical identity check found no sample point under conditions
+  such as `x > 4` (its points lie in `[-4, 4]`) and left such steps
+  unchecked; it now also draws from wider ranges when the usual points
+  are not enough.
+
 ## [1.0.0] — candidate, not yet released
 
 The first public version: calculus with verified, step-by-step solutions,

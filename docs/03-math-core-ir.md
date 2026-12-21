@@ -34,6 +34,14 @@ object, so structural equality and hashing are cheap and memoization is easy).
 | Structures | `Tuple`, `Matrix(rows)`, `Vector`, `Piecewise((expr, cond)…)` | |
 | Special | `ConstOfIntegration(C, index)`, `Hole` (placeholder used in templates) | |
 
+Implemented so far (Phase 4, [ADR-0017](adr/0017-equations-and-solution-sets.md) §1): `And(items)`,
+`Or(items)` (two items or more), `In(element, set)`, `FiniteSet(items)`
+(empty: `∅`, `EMPTY_SET`), `Interval(lo, hi, left_open, right_open)` (an
+infinite end is open), `Union(items)` and `NamedSet(REALS | INTEGERS)`
+(`ℝ`, `ℤ`). Chained relations, `Not` and `Complement` come with
+inequalities. Statements print with the words *and* / *or*
+(`x = 2 \text{ or } x = 3`).
+
 **Special functions.** Besides the elementary functions, `Apply` knows the
 special functions that engine and Rubi answers use. Their values are
 mpmath's (the verifier's reference, principal branches), and every engine

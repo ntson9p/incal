@@ -27,8 +27,8 @@ simplify = We tidy up the result.
 
 ## Routing errors
 
-route-unknown-task = This task is not known. Use "auto", "differentiate", "integrate", "limit", "tangent_line", "normal_line" or "implicit_differentiate".
-route-unsupported = This kind of problem is not supported yet. Write it as a derivative, an integral or a limit, for example d/dx(x^2), ∫ x^2 dx or lim_(x→0) sin(x)/x, or choose a task such as "differentiate" or "integrate".
+route-unknown-task = This task is not known. Use "auto", "differentiate", "integrate", "limit", "tangent_line", "normal_line", "implicit_differentiate" or "solve".
+route-unsupported = This kind of problem is not supported yet. Write it as a derivative, an integral, a limit or an equation in one unknown, for example d/dx(x^2), ∫ x^2 dx, lim_(x→0) sin(x)/x or 2x+3=7, or choose a task such as "differentiate" or "integrate".
 route-integrate-form = Write the expression to integrate, for example x^2, or an integral such as ∫ x^2 dx.
 route-limit-form = Write a limit with its variable and point, for example lim_(x→0) sin(x)/x.
 route-point-form = Write the point after a comma, as x = a or as (a, b), for example x^2, x=1.
