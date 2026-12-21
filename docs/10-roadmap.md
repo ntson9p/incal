@@ -284,6 +284,26 @@ several variables, including constrained optimization with Lagrange
 multipliers; named numerical methods (Newton, bisection, secant, fixed
 point) with iteration tables; trig identity proofs.
 
+The phase is developed on the branch `phase-4`, cut from the v1.0 release
+candidate ([12 §2](12-development-workflow.md)); it is merged into `main`
+after `v1.0.0` is tagged. Its semantics are in
+[ADR-0017](adr/0017-equations-and-solution-sets.md): a step on equations
+keeps the same real solutions, and the verifier checks that by
+certificates. The work packages, in order:
+
+| Package | Content | Status |
+|---|---|---|
+| P4.0 | Contracts: statements and sets in the IR (`And`, `Or`, `In`, `FiniteSet`, `Interval`, `Union`, `ℝ`, `ℤ`), the `solve` task, the answer format, the same-solutions verifier with its certificates, an exact Sturm sequence; linear equations with steps; SymPy's real solutions (`answer_only`) where no method applies | done |
+| P4.1 | Polynomial equations: quadratic (factoring, the formula, completing the square), rational roots and division, biquadratic, zero product | next |
+| P4.2 | Equation corpus v1 with oracle expectations, a CI gate (0 failed, 0 unknown steps) | |
+| P4.3 | Rational, radical and absolute-value equations: domains stated, squaring with its condition, candidates checked | |
+| P4.4 | Exponential and logarithmic equations: injective functions, the domain of logarithms | |
+| P4.5 | Trigonometric equations: general solutions with `k ∈ ℤ`, solutions in an interval | |
+| P4.6 | Inequalities: the parser's `<`, `\le`, chained; sign charts; answers as intervals | |
+| P4.7 | Systems (`cases`): substitution, elimination; linear systems by rows | |
+| P4.8 | Parameters (ADR-0015) and numerical roots with a "may be incomplete" flag; named numerical methods | |
+| P4.9 | Function analysis, applications of derivatives and integrals, optimization, trig identity proofs | |
+
 ## Phase 5 — Series, sums, recurrences, ODEs, transforms (≈ 12 weeks)
 
 Taylor, Laurent, Puiseux and asymptotic series; convergence tests; finite and

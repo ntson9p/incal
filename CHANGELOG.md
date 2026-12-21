@@ -8,6 +8,36 @@ here, with the engine's notable changes. The format follows
 [Semantic Versioning](https://semver.org/) for the contract (a new major
 version is a new `/vN/` and `incal.solution/N`).
 
+## [Unreleased] — Phase 4, on the branch `phase-4`
+
+Equations ([ADR-0017](docs/adr/0017-equations-and-solution-sets.md)).
+These are additions to `incal.solution/1`: the task, rule ids, message
+keys and error keys are open sets in the v1 contract, so the schema does
+not change.
+
+### Added
+
+- The `solve` task, and `auto` for an equation in one unknown (`2x+3=7`);
+  `y = f(x)` keeps its v1 reading under `auto` ("find `dy/dx`").
+- Answers to equations are statements: `x = 2`, `x = 2 or x = 3` (with
+  `x ∈ {2, 3}` as an alternative form), `x ∈ ℝ`, `x ∈ ∅`, or a family
+  `x = 2πk` with the condition `k ∈ ℤ`. Solutions are real.
+- Linear equations with steps (`eq.*` rules), including those that reduce
+  to a true statement (every real number) or a false one (no solution).
+  Other equations get SymPy's real solutions as `answer_only` until their
+  methods come.
+- Every step on an equation is checked to keep the same real solutions, by
+  a certificate (`incal.verify.relations`); the answer is checked on its
+  own: each value by substitution, and none missing by Sturm's theorem for
+  rational polynomials, else by agreement with SymPy.
+- Error keys `route-solve-form`, `route-solve-no-unknown`,
+  `route-solve-parameters`, `route-solve-calculus`.
+
+### Changed
+
+- The `route-unsupported` message names equations among the problems
+  the engine solves.
+
 ## [1.0.0] — candidate, not yet released
 
 The first public version: calculus with verified, step-by-step solutions,

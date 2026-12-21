@@ -84,7 +84,7 @@ def test_tangent_and_normal_lines() -> None:
 
 def test_unknown_and_unsupported() -> None:
     with pytest.raises(RouteError) as err:
-        route(x, "solve")  # equations come in Phase 4
+        route(x, "factor")
     assert err.value.key == "route-unknown-task"
     with pytest.raises(RouteError) as err2:
         route(x)

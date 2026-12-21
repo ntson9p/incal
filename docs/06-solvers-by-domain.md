@@ -335,6 +335,13 @@ Details:
 
 ## 4. Later families (outline)
 
+Equations have started (Phase 4, [ADR-0017](adr/0017-equations-and-solution-sets.md)):
+`incal.solvers.equation` solves linear equations by inverse operations
+(simplify each side, cancel shared terms of higher degree, move the
+unknown, move the numbers, divide), each step checked to keep the same
+real solutions; the other kinds below follow in the order of docs/10's
+Phase 4 work packages.
+
 | Family | Strategy outline | Sub-solvers used | Oracle |
 |---|---|---|---|
 | **Equations** (linear, quadratic, polynomial, rational, radical, absolute value, exponential, logarithmic, trigonometric) | isolate by inverse operations; quadratic: factor / formula / completing the square (alternatives); polynomial: rational roots + division; rational: LCD with excluded values; radical: isolate and square + extraneous-root check; abs: cases; exp/log: equal bases or take logs; trig: principal solutions + period | algebra | SymPy `solveset`, substitution check |

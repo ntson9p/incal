@@ -41,6 +41,11 @@ PROBLEMS = [
     r"\lim_{x\to 0^+}x\ln x",
     r"\lim_{x\to 0}\frac{1}{x}",
     r"\lim_{x\to 0}\frac{\sin ax}{\sin bx}",
+    # equations (Phase 4): steps, SymPy's answer, a family with k ∈ ℤ, none
+    r"3x-5=x+7",
+    r"x^2-5x+6=0",
+    r"\sin(x)=0",
+    r"2(x+1)=2x+5",
     # failures
     r"\int x^{",
     r"\frac{d^{11}}{dx^{11}}\sin x",

@@ -475,8 +475,12 @@ class _Checker:
                 return Verification(
                     check.status, f"same domain; a nonzero multiple{how}: {check.method}"
                 )
-        if self._zero(ga, where) and self._zero(gb, where):
-            return Verification(VStatus.NUMERIC, "same domain; both hold wherever defined")
+        za, zb = self.compare(ga, Int(0), where), self.compare(gb, Int(0), where)
+        ok = (VStatus.PASSED, VStatus.NUMERIC)
+        if za.status in ok and zb.status in ok:
+            return Verification(
+                _weakest(za.status, zb.status), "same domain; both hold wherever defined"
+            )
         return None
 
     def _point(self, f: Expr, g: Expr) -> Fraction | None:
@@ -493,9 +497,6 @@ class _Checker:
                 if abs(vf) > ZERO_TOL and abs(vg) > ZERO_TOL:
                     return p
         return None
-
-    def _zero(self, g: Expr, where: tuple[Expr, ...]) -> bool:
-        return self.compare(g, Int(0), where).status in (VStatus.PASSED, VStatus.NUMERIC)
 
     # polynomials ---------------------------------------------------------------------
     def _polynomials(self, a: tuple[Expr, ...], b: tuple[Expr, ...]) -> Verification | None:

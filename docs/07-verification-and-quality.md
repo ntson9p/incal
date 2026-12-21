@@ -20,7 +20,8 @@ stage, not just a test suite.
 | Limit | equals the oracle's value; numeric approach along `a ± 10^{-2^k}` (or `±10^{2^k}`), each stage evaluated with `c` and `2c` extra digits per digit of `10^{2^k}` (`c` = 2, 4, …, 16) and kept when the two agree, settled or extrapolated to `10^{-30}`, or a sequence that keeps growing (`±∞`); a limit whose numerical value does not settle has none (`incal.verify.evaluate`) |
 | Improper integral | `\int_a^\infty f = \lim_{t\to\infty}\int_a^t f` (and at a singular bound): same integrand and other bound, inward side, and the inner integral has a value by quadrature at points of the approach; `\lim A = \lim B`: `A ≡ B` at points of the approach (`t = 64/s^2`, `p ± s^2/64`); splitting at interior points: additivity with the points in order; `∞ + (-∞)`: no value (`incal.verify.limits`) |
 | Definite integral | equals high-precision numeric quadrature (`mpmath.quad`) — catches FTC-across-a-singularity bugs |
-| Equation solving | every root satisfies the original equation (exact or numeric); solution set equals the oracle's; extraneous roots removed with a visible step |
+| Equation step | the statement after it has the same real solutions in the unknown, shown by a certificate ([ADR-0017](adr/0017-equations-and-solution-sets.md) §3, `incal.verify.relations`): the same equation scaled by a nonzero number or a factor that is nonzero on the domain, the roots of a polynomial counted with Sturm's theorem, a zero product, a domain stated, candidates checked; a step with no certificate is `unknown` |
+| Equation answer | every value satisfies the original equation (exact or numeric) and none is missing: by Sturm's count for rational polynomials, else by agreement with the oracle's solution set; extraneous roots are removed in a visible step |
 | ODE | residual of the solution is 0 (SymPy `checkodesol` + numeric); initial conditions hold |
 
 ### 1.2 Final answer
