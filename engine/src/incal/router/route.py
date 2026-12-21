@@ -38,7 +38,23 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from incal.core.steps import VStatus
-from incal.ir.nodes import Apply, At, Derivative, Eq, Expr, Integral, Limit, Sym, Tuple
+from incal.ir.nodes import (
+    And,
+    Apply,
+    At,
+    Derivative,
+    Eq,
+    Expr,
+    Ge,
+    Gt,
+    Integral,
+    Le,
+    Limit,
+    Lt,
+    Ne,
+    Sym,
+    Tuple,
+)
 from incal.ir.subst import substitute
 from incal.solvers.derivative.variants import Implicit, Line, dependent
 from incal.verify import equivalent
@@ -106,6 +122,8 @@ def route(expr: Expr, task: str = "auto") -> Problem:
     if task == "implicit_differentiate":
         return _implicit_problem(expr, task)
     if task == "solve":
+        return _equation_problem(expr)
+    if task == "auto" and is_inequality(expr):
         return _equation_problem(expr)
     if isinstance(expr, Limit) and task in ("auto", "limit"):
         return Problem("limit", expr, expr.var, kind="limit")
@@ -278,25 +296,37 @@ def _has_task_nodes(e: Expr) -> bool:
     )
 
 
+def is_inequality(e: Expr) -> bool:
+    """``a < b`` (also ``≤``, ``>``, ``≥``, ``≠``) or a chain ``a < b \\le c``."""
+    if isinstance(e, And):
+        return len(e.items) == 2 and all(isinstance(i, (Lt, Le, Gt, Ge)) for i in e.items)
+    return isinstance(e, (Lt, Le, Gt, Ge, Ne))
+
+
 def _equation_problem(expr: Expr) -> Problem:
-    """Solve an equation for its unknown (ADR-0017 §2)."""
-    if not isinstance(expr, Eq):
-        raise RouteError("route-solve-form", "write an equation to solve, such as 2x+3=7")
+    """Solve an equation or an inequality for its unknown (ADR-0017 §2)."""
+    inequality = is_inequality(expr)
+    if not (isinstance(expr, Eq) or inequality):
+        raise RouteError(
+            "route-solve-form", "write an equation or an inequality to solve, such as 2x+3=7"
+        )
+    noun = "inequality" if inequality else "equation"
+    what = "inequalities" if inequality else "equations"
     if _has_task_nodes(expr):
         raise RouteError(
             "route-solve-calculus",
-            "equations with derivatives, integrals or limits in them are not supported yet",
+            f"{what} with derivatives, integrals or limits in them are not supported yet",
         )
     free = expr.free_symbols()
     if not free:
-        raise RouteError("route-solve-no-unknown", "the equation has no unknown to solve for")
+        raise RouteError("route-solve-no-unknown", f"the {noun} has no unknown to solve for")
     if len(free) > 1:
         names = ", ".join(s.name for s in free)
         raise RouteError(
             "route-solve-parameters",
-            f"equations with several letters ({names}) are not supported yet",
+            f"{what} with several letters ({names}) are not supported yet",
         )
-    return Problem("solve", expr, free[0], kind="equation")
+    return Problem("solve", expr, free[0], kind="inequality" if inequality else "equation")
 
 
 def choose_variable(expr: Expr) -> Sym:

@@ -88,6 +88,16 @@ tries them in turn; it does not know which rule made the step.
   that are the same on both sides are kept, and the others are compared
   (inside ``and``, under the conditions of the kept items).
 * **Set form.** ``x = a or x = b`` and ``x \in \{a, b\}`` are the same.
+* **Signs** (inequalities, P4.6). Statements on the signs of rational
+  functions are decided exactly cell by cell (:mod:`.signs`).
+* **Without a monotone function.** An inequality whose side has a power,
+  a logarithm, a root or an absolute value outside is rewritten without
+  it (:mod:`.monotone`) and compared again.
+* **Inequalities scaled.** ``f kind 0`` becomes ``g kind' 0`` with ``g =
+  c·f`` for a number ``c ≠ 0`` (an identity, as in "scaled") on the same
+  domain: ``kind' = kind`` for ``c > 0`` and turned around for ``c < 0``
+  (``≠`` either way). This covers moving terms and dividing by a number
+  when the sides are not rational functions (``\sqrt{x} + 1 > 3``).
 
 A step with no certificate is ``unknown``. Where a certificate's
 computation shows the statements differ (a listed number that is not a
@@ -125,6 +135,7 @@ from incal.ir.nodes import (
     Gt,
     In,
     Int,
+    Interval,
     Le,
     Lt,
     Mul,
@@ -137,11 +148,15 @@ from incal.ir.nodes import (
     Root,
     SetKind,
     Sym,
+    Union,
 )
 from incal.ir.normal import canonical_key, rational_value
 from incal.ir.subst import substitute
 from incal.verify.evaluate import exact_value, mp_value
+from incal.verify.monotone import reduce_statement
 from incal.verify.polynomial import degree_bound, interpolate, read_polynomial
+from incal.verify.signs import FLIPPED, decide, number_sign
+from incal.verify.signs import RELATIONS as SIGN_RELATIONS
 
 SymbolicCheck = Callable[[Expr, Expr], bool | None]
 Compare = Callable[[Expr, Expr, tuple[Expr, ...]], Verification]
@@ -166,6 +181,22 @@ MAX_RESIDUES = 48
 
 TRIG_PERIODS = {"sin": 2, "cos": 2, "sec": 2, "csc": 2, "tan": 1, "cot": 1}
 """The period of each trigonometric function, as a multiple of π."""
+
+
+def has_inequality(s: Expr) -> bool:
+    """``s`` is a statement of P4.6, checked also by the sign and
+    monotone-function certificates: it has an order relation (``<``, ``≤``,
+    ``>``, ``≥``) or an interval, or it has ``≠`` and no equation.
+    Equations, with or without conditions such as ``x ≠ 1``, keep the
+    certificates of P4.1 to P4.5."""
+    nodes = [n for _, n in s.walk()]
+    if any(
+        isinstance(n, (Lt, Le, Gt, Ge))
+        or (isinstance(n, In) and isinstance(n.set, (Interval, Union)))
+        for n in nodes
+    ):
+        return True
+    return any(isinstance(n, Ne) for n in nodes) and not any(isinstance(n, Eq) for n in nodes)
 
 
 def is_statement(e: Expr) -> bool:
@@ -570,7 +601,69 @@ class _Checker:
         cases = self._polynomials(_cases(na), _cases(nb))
         if cases is not None:
             return cases
+        if has_inequality(na) or has_inequality(nb):
+            for method in (self._signs, self._reduced, self._scaled_inequality):
+                last = method(na, nb, context)
+                if last is not None:
+                    return last
         return Verification(VStatus.UNKNOWN, "no certificate for this step")
+
+    # signs, monotone functions (P4.6) -------------------------------------------------
+    def _signs(self, a: Expr, b: Expr, context: tuple[Expr, ...]) -> Verification | None:
+        """Statements on signs of rational functions, decided exactly
+        (:mod:`.signs`)."""
+
+        def equal(p: Expr, q: Expr) -> VStatus:
+            return self.compare(p, q, ()).status
+
+        return decide(a, b, self.x, equal, (*self.conditions, *context))
+
+    def _reduced(self, a: Expr, b: Expr, context: tuple[Expr, ...]) -> Verification | None:
+        """One statement without an outer monotone function in its
+        inequalities (:mod:`.monotone`), compared again."""
+        for first in (True, False):
+            found = reduce_statement(a if first else b, self.x)
+            if found is None:
+                continue
+            new, numeric = found
+            inner = self.same(new, b, context) if first else self.same(a, new, context)
+            if inner.status in (VStatus.PASSED, VStatus.NUMERIC):
+                status = VStatus.NUMERIC if numeric else inner.status
+                return Verification(status, f"without a monotone function: {inner.method}")
+            if inner.status is VStatus.FAILED and not numeric:
+                return Verification(VStatus.FAILED, f"without a monotone function: {inner.method}")
+        return None
+
+    def _scaled_inequality(
+        self, a: Expr, b: Expr, context: tuple[Expr, ...]
+    ) -> Verification | None:
+        """``f kind 0`` and ``g kind' 0`` with ``g = c·f`` for a number
+        ``c ≠ 0`` (checked as an identity) on the same domain: the same
+        relation for ``c > 0``, turned around for ``c < 0``."""
+        ka, kb = SIGN_RELATIONS.get(type(a)), SIGN_RELATIONS.get(type(b))
+        if ka is None or kb is None or "eq" in (ka, kb):
+            return None
+        assert isinstance(a, (Ne, Lt, Le, Gt, Ge)) and isinstance(b, (Ne, Lt, Le, Gt, Ge))
+        da, db = self._domain(a, context), self._domain(b, context)
+        if da is None or db is None or not da.same_as(db):
+            return None
+        f, g = _minus(a.lhs, a.rhs), _minus(b.lhs, b.rhs)
+        point = self._point(f, g)
+        if point is None:
+            return None
+        fp, gp = self._at(f, point), self._at(g, point)
+        sf, sg = number_sign(fp), number_sign(gp)
+        if sf is None or sg is None or 0 in (sf[0], sg[0]):
+            return None
+        expected = ka if sf[0] == sg[0] else FLIPPED[ka]
+        if kb != expected:
+            return None  # f > 0 and f ≥ 0 may still agree: other certificates
+        check = self.compare(mul(g, fp), mul(f, gp), self._where(context))
+        if check.status not in (VStatus.PASSED, VStatus.NUMERIC):
+            return None
+        numeric = VStatus.NUMERIC if sf[1] or sg[1] else VStatus.PASSED
+        status = _weakest(check.status, numeric)
+        return Verification(status, f"same domain; a nonzero multiple: {check.method}")
 
     # -- in terms of one expression ----------------------------------------------------
     def _in_terms_of(self, a: Expr, b: Expr) -> Verification | None:
@@ -1988,6 +2081,7 @@ __all__ = [
     "domain_conditions",
     "exact_square",
     "finite_values",
+    "has_inequality",
     "integer_parameters",
     "is_statement",
     "linear_in",

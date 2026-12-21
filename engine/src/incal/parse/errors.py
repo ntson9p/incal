@@ -22,7 +22,7 @@ key                                     example input
 ``parse-mismatched-bracket``            ``(x]``
 ``parse-empty-group``                   ``()``, ``||``
 ``parse-misplaced-relation``            ``(x=1)``
-``parse-chained-relation``              ``a=b=c``
+``parse-chained-relation``              ``a=b=c``, ``1<x>2``, ``1<x<2<3``
 ``parse-misplaced-comma``               ``\\sqrt{1,2}``
 ``parse-misplaced-list``                ``(1,2)+1``
 ``parse-misplaced-separator``           ``(x; y)``, ``f(x \\mid y)``
@@ -38,7 +38,7 @@ key                                     example input
 ``parse-unknown-command``               ``\\foo``, ``\\sinx``
 ``parse-unknown-function``              ``\\operatorname{foo}``
 ``parse-unsupported-name``              ``\\mathrm{abc}``
-``parse-unsupported``                   later phases: ``x<1``, ``x!``, ``\\sum``,
+``parse-unsupported``                   later phases: ``x!``, ``\\sum``,
                                         ``\\begin{cases}``, ``f^{-1}(x)``, ``[1,2]``,
                                         ``\\lim_{(x,y)\\to(0,0)}``, ``x\\Big|_0^1``
 ``parse-unexpected-character``          ``@``, a lone ``.``

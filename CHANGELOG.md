@@ -91,10 +91,28 @@ not change.
   Giac and for 30 of them by incal's certificates), run by the CI job
   `equations`. `--check-answers` compares families by their residues.
 
+- Inequalities (`2x+3<7`, `x^2\ge 4`, `-3<2x+1\le 7`, `x\ne 3`) under
+  `solve` and `auto`: the answer is a set in interval notation
+  (`x ∈ (−∞, 1] ∪ [5, ∞)`, `x ∈ {0} ∪ [1, ∞)`), with the inequality form
+  (`x ≤ 1 or x ≥ 5`) as an alternate form. Steps for linear inequalities
+  and chains, sign charts of polynomials and fractions, absolute values,
+  roots, powers and logarithms; `and`/`or` part by part. New rule ids
+  `ineq.*` and message keys `ineq-*`. Other inequalities get SymPy's set
+  as `answer_only`, without the numbers where they are undefined.
+- Verifier certificates for inequalities: the sign certificate (signs of
+  rational functions, decided exactly), the removal of a monotone function
+  (power, logarithm, root, absolute value), and scaled inequalities.
+- The inequality corpus v1 (175 inequalities; each stores its set in
+  inequality form, `oracle_set`, from SymPy, confirmed by incal's
+  certificate or Giac), run by the CI job `equations`;
+  `--check-answers` compares inequality answers with these sets.
+
 ### Changed
 
 - The `route-unsupported` message names equations among the problems
   the engine solves.
+- `x \le 1` and other relations other than `=` now parse (they were
+  `parse-unsupported`); a chain `a < b \le c` is one statement.
 
 ### Fixed
 

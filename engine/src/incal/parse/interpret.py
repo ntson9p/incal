@@ -28,6 +28,7 @@ from dataclasses import dataclass, field
 from incal.ir.nodes import (
     ARITIES,
     Add,
+    And,
     Apply,
     At,
     Const,
@@ -37,11 +38,16 @@ from incal.ir.nodes import (
     Eq,
     Expr,
     Frac,
+    Ge,
+    Gt,
     Int,
     Integral,
+    Le,
     Limit,
+    Lt,
     Meta,
     Mul,
+    Ne,
     Neg,
     Pow,
     Root,
@@ -81,6 +87,16 @@ type _Factor = tuple[Expr, Span]
 """A factor in IR and its span in the input (brackets included)."""
 type _Item = tuple[str, Expr, Span]
 """A factor with the operator written before it (``"juxt"``, ``"slash"``, …)."""
+
+_RELATION_NODES: dict[str, type[Eq] | type[Lt] | type[Le] | type[Gt] | type[Ge] | type[Ne]] = {
+    "=": Eq,
+    "<": Lt,
+    "<=": Le,
+    ">": Gt,
+    ">=": Ge,
+    "!=": Ne,
+}
+"""The IR node of each relation the parser reads."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -470,10 +486,21 @@ class _Interpreter:
     def _item(self, raw: Raw) -> Expr:
         r = strip(raw)
         if isinstance(r, RRel):  # one relation, at the top or as a list item
-            return Eq(self.ir(r.lhs), self.ir(r.rhs), Meta(span=r.span))
+            return self._relation(r)
         if isinstance(r, RTuple):
             return self._point(r)
         return self.ir(r)
+
+    def _relation(self, r: RRel) -> Expr:
+        """``a rel b``; a chain ``a < x \\le b`` is ``a < x and x \\le b``."""
+        node = _RELATION_NODES[r.rel]
+        if isinstance(r.lhs, RRel):
+            first = r.lhs
+            middle = self.ir(first.rhs)
+            left = _RELATION_NODES[first.rel](self.ir(first.lhs), middle, Meta(span=first.span))
+            right = node(middle, self.ir(r.rhs), Meta(span=(first.rhs.span[0], r.span[1])))
+            return And((left, right), Meta(span=r.span))
+        return node(self.ir(r.lhs), self.ir(r.rhs), Meta(span=r.span))
 
     def _point(self, raw: RTuple) -> Tuple:
         _check_commas(raw)
@@ -540,8 +567,8 @@ class _Interpreter:
             return Apply("abs", (self.ir(raw.inner),), meta)
         if isinstance(raw, RRel):
             raise ParseError(
-                "An `=` can only stand at the top level or as an item of a list such as "
-                "`y=x^2,\\ x=1`, not inside brackets or arguments.",
+                "A relation such as `=` or `<` can only stand at the top level or as an "
+                "item of a list such as `y=x^2,\\ x=1`, not inside brackets or arguments.",
                 raw.op,
                 "parse-misplaced-relation",
             )

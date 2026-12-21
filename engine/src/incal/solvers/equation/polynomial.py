@@ -69,7 +69,7 @@ X: poly.Poly = (Fraction(0), Fraction(1))
 
 
 @dataclass(frozen=True, slots=True)
-class _Factor:
+class Factor:
     """A factor ``p^power`` of the left side."""
 
     p: poly.Poly
@@ -136,7 +136,7 @@ def _written_factors(goal: Eq, x: Sym) -> list[Expr] | None:
 
 
 # -- to "polynomial = 0", factored ---------------------------------------------------------
-def _prepare(s: Steps, goal: Eq, x: Sym) -> list[_Factor] | None:
+def _prepare(s: Steps, goal: Eq, x: Sym) -> list[Factor] | None:
     found = sides(goal, x)
     if found is None:
         return None
@@ -170,22 +170,28 @@ def _prepare(s: Steps, goal: Eq, x: Sym) -> list[_Factor] | None:
         else:
             message, params = "eq-multiply", {"c": num(1 / c)}
         s.go(Eq(polynomial(q, x), Int(0)), "eq.divide", message, params)
-    return _factorize(s, q, x)
+    return factorize(s, q, x)
 
 
-def _factorize(s: Steps, q: poly.Poly, x: Sym) -> list[_Factor]:
+def factorize(
+    s: Steps, q: poly.Poly, x: Sym, make: Callable[[Expr], Expr] | None = None
+) -> list[Factor]:
     """Factor ``q`` (integer coefficients, primitive, positive leading
-    coefficient), one step for each factor found."""
-    factors = [_Factor(q)]
+    coefficient), one step for each factor found. ``make`` writes the
+    statement whose left side is ``q`` factored so far (``q = 0`` when not
+    given; an inequality passes ``q < 0`` and the like)."""
+    if make is None:
+        make = _equals_zero
+    factors = [Factor(q)]
     k = next(i for i, c in enumerate(q) if c)
     if k:
         rest = q[k:]
-        factors = [_Factor(X, k)] + ([_Factor(rest)] if poly.degree(rest) > 0 else [])
+        factors = [Factor(X, k)] + ([Factor(rest)] if poly.degree(rest) > 0 else [])
         s.go(
-            Eq(_product(factors, x), Int(0)),
+            make(product(factors, x)),
             "eq.factor_out",
             "eq-factor-out",
-            {"factor": _expr(_Factor(X, k), x)},
+            {"factor": factor_expr(Factor(X, k), x)},
         )
     last = factors[-1]
     if last.p == X:
@@ -200,10 +206,10 @@ def _factorize(s: Steps, q: poly.Poly, x: Sym) -> list[_Factor]:
             linear = (Fraction(-rho.numerator), Fraction(rho.denominator))
             quotient, remainder = poly.divide(r, linear)
             assert not remainder
-            factors = [*_with(factors[:-1], _Factor(linear)), _Factor(quotient)]
+            factors = [*_with(factors[:-1], Factor(linear)), Factor(quotient)]
             key = "eq-factor-root" if r[-1] == 1 else "eq-factor-root-rational"
             s.go(
-                Eq(_product(factors, x), Int(0)),
+                make(product(factors, x)),
                 "eq.factor_root",
                 key,
                 {
@@ -222,8 +228,12 @@ def _factorize(s: Steps, q: poly.Poly, x: Sym) -> list[_Factor]:
         factors = factors[:-1]
         for f in parts:
             factors = _with(factors, f)
-        s.go(Eq(_product(factors, x), Int(0)), "eq.factor_quadratic", key, params)
+        s.go(make(product(factors, x)), "eq.factor_quadratic", key, params)
     return factors
+
+
+def _equals_zero(e: Expr) -> Expr:
+    return Eq(e, Int(0))
 
 
 def _even_quartic(r: poly.Poly) -> bool:
@@ -231,7 +241,7 @@ def _even_quartic(r: poly.Poly) -> bool:
     return poly.degree(r) == 4 and r[1] == 0 and r[3] == 0
 
 
-def _split_quadratic(r: poly.Poly, x: Sym) -> tuple[list[_Factor], str, dict[str, Param]] | None:
+def _split_quadratic(r: poly.Poly, x: Sym) -> tuple[list[Factor], str, dict[str, Param]] | None:
     """``a u^2 + b u + c`` (``u = x`` or ``x^2``) as two factors when its
     roots are rational: by two numbers whose product is ``ac`` and whose
     sum is ``b``."""
@@ -253,7 +263,7 @@ def _split_quadratic(r: poly.Poly, x: Sym) -> tuple[list[_Factor], str, dict[str
             [Fraction(-rho.numerator)] + [Fraction(0)] * (e - 1) + [Fraction(rho.denominator)]
         )
 
-    parts = [_Factor(linear(r1), 2)] if r1 == r2 else [_Factor(linear(r1)), _Factor(linear(r2))]
+    parts = [Factor(linear(r1), 2)] if r1 == r2 else [Factor(linear(r1)), Factor(linear(r2))]
     if _expand(parts) != r:
         return None  # not reached for primitive r (Gauss's lemma); refuse rather than guess
     unknown: Expr = x if e == 1 else Pow(x, Int(2))
@@ -265,7 +275,7 @@ def _split_quadratic(r: poly.Poly, x: Sym) -> tuple[list[_Factor], str, dict[str
         key = "eq-factor-ac"
     params: dict[str, Param] = {
         "poly": polynomial(r, x),
-        "factored": _product(parts, x),
+        "factored": product(parts, x),
         "u": unknown,
         "product": num(a * c),
         "sum": num(b),
@@ -275,23 +285,23 @@ def _split_quadratic(r: poly.Poly, x: Sym) -> tuple[list[_Factor], str, dict[str
     return parts, key if e == 1 else f"{key}-square", params
 
 
-def _expand(factors: list[_Factor]) -> poly.Poly:
+def _expand(factors: list[Factor]) -> poly.Poly:
     out: poly.Poly = (Fraction(1),)
     for f in factors:
         out = poly.mul(out, poly.power(f.p, f.power))
     return out
 
 
-def _with(factors: list[_Factor], new: _Factor) -> list[_Factor]:
+def _with(factors: list[Factor], new: Factor) -> list[Factor]:
     """``factors`` times ``new``: a repeated factor raises its power; ``x``
     comes first, then the linear factors by their root, then the others."""
     out = list(factors)
     for i, f in enumerate(out):
         if f.p == new.p:
-            out[i] = _Factor(f.p, f.power + new.power)
+            out[i] = Factor(f.p, f.power + new.power)
             return out
 
-    def key(f: _Factor) -> tuple[int, Fraction]:
+    def key(f: Factor) -> tuple[int, Fraction]:
         if f.p == X:
             return (0, Fraction(0))
         if poly.degree(f.p) == 1:
@@ -302,16 +312,18 @@ def _with(factors: list[_Factor], new: _Factor) -> list[_Factor]:
     return [*out[:at], new, *out[at:]]
 
 
-def _expr(f: _Factor, x: Sym) -> Expr:
+def factor_expr(f: Factor, x: Sym) -> Expr:
+    """The factor as an expression: ``p`` or ``p^n``."""
     base = x if f.p == X else polynomial(f.p, x)
     return base if f.power == 1 else Pow(base, Int(f.power))
 
 
-def _product(factors: list[_Factor], x: Sym) -> Expr:
-    return mul(*(_expr(f, x) for f in factors))
+def product(factors: list[Factor], x: Sym) -> Expr:
+    """The product of the factors, in their order."""
+    return mul(*(factor_expr(f, x) for f in factors))
 
 
-def _item(f: _Factor, x: Sym) -> Eq:
+def _item(f: Factor, x: Sym) -> Eq:
     """The equation a factor gives: ``x = 0`` for a power of ``x``."""
     return Eq(x, Int(0)) if f.p == X else Eq(polynomial(f.p, x), Int(0))
 

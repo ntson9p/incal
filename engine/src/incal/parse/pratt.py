@@ -129,6 +129,37 @@ def _variable_size(tokens: Sequence[Token], i: int) -> int:
     return 0
 
 
+_ASCENDING = ("<", "<=")
+_DESCENDING = (">", ">=")
+
+
+def _check_chain(first: RRel, rel: str, op: Span) -> None:
+    """A second relation after ``first`` must continue an inequality chain
+    in the same direction (``a < x \\le b`` or ``a > x \\ge b``)."""
+    if first.rel == "=" or rel == "=":
+        raise ParseError(
+            "Only one `=` is supported for now; write each equation separately.",
+            op,
+            "parse-chained-relation",
+        )
+    if isinstance(first.lhs, RRel):
+        raise ParseError(
+            "At most two inequalities can be chained, as in `-1 < x \\le 2`.",
+            op,
+            "parse-chained-relation",
+        )
+    same = (first.rel in _ASCENDING and rel in _ASCENDING) or (
+        first.rel in _DESCENDING and rel in _DESCENDING
+    )
+    if not same:
+        raise ParseError(
+            "A chain of inequalities must point one way: use `<` and `\\le` "
+            "(as in `-1 < x \\le 2`) or `>` and `\\ge`.",
+            op,
+            "parse-chained-relation",
+        )
+
+
 def _span(a: Raw | Token, b: Raw | Token) -> Span:
     return (a.span[0], b.span[1])
 
@@ -559,9 +590,13 @@ class Parser:
                 "parse-unsupported",
             )
         rel = strip(sub)
-        var = strip(rel.lhs) if isinstance(rel, RRel) else None
-        if not isinstance(rel, RRel) or not (
-            isinstance(var, RLetter) or (isinstance(var, RAtom) and var.name in vocab.GREEK)
+        var = strip(rel.lhs) if isinstance(rel, RRel) and rel.rel == "=" else None
+        if (
+            not isinstance(rel, RRel)
+            or var is None
+            or not (
+                isinstance(var, RLetter) or (isinstance(var, RAtom) and var.name in vocab.GREEK)
+            )
         ):
             raise ParseError(
                 "Write the point after the bar as `x=2`, as in `\\Big|_{x=2}`.",
@@ -1033,7 +1068,7 @@ class Parser:
             if c in "+-":
                 limit_side = self._levels[-1].limit_point and self._tok(self._pos + 1).is_char("}")
                 return 0 if limit_side else BP_ADD
-            if c == "=":
+            if c in "=<>":
                 return BP_REL
             if c in ")]},":
                 return 0
@@ -1050,6 +1085,8 @@ class Parser:
         elif k is Kind.CMD:
             if t.text in vocab.MULTIPLY:
                 return BP_MUL
+            if t.text in vocab.RELATIONS:
+                return BP_REL
             if t.text == "rvert":
                 closes = self._delims and self._delims[-1] in ("lvert", "ldot")
                 return BP_EVAL if not closes and self._tok(self._pos + 1).is_char("_") else 0
@@ -1081,15 +1118,19 @@ class Parser:
         return BP_JUXT
 
     def _relate(self, left: Raw) -> RRel:
+        """``left`` followed by a relation sign and its right side; a second
+        inequality in the same direction makes a chain (``-1 < x \\le 2``)."""
         op = self._advance()
+        rel = vocab.RELATIONS[op.text]
+        span = op.span
+        after = self._peek()
+        if op.is_char("<>") and after.is_char("=") and after.start == op.end:
+            self._advance()  # <= and >= typed as two characters
+            rel, span = rel + "=", (op.start, after.end)
         if isinstance(left, RRel):
-            raise ParseError(
-                "Only one `=` is supported for now; write each equation separately.",
-                op.span,
-                "parse-chained-relation",
-            )
+            _check_chain(left, rel, span)
         right = self._expr(BP_REL)
-        return RRel(left, right, op.span, _span(left, right))
+        return RRel(left, right, span, _span(left, right), rel)
 
     def _prime(self, base: Raw) -> RPrime:
         """``base'``, ``base''``: all the primes that follow."""
