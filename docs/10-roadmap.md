@@ -294,8 +294,8 @@ certificates. The work packages, in order:
 | Package | Content | Status |
 |---|---|---|
 | P4.0 | Contracts: statements and sets in the IR (`And`, `Or`, `In`, `FiniteSet`, `Interval`, `Union`, `ℝ`, `ℤ`), the `solve` task, the answer format, the same-solutions verifier with its certificates, an exact Sturm sequence; linear equations with steps; SymPy's real solutions (`answer_only`) where no method applies | done |
-| P4.1 | Polynomial equations: quadratic (factoring, the formula, completing the square), rational roots and division, biquadratic, zero product | next |
-| P4.2 | Equation corpus v1 with oracle expectations, a CI gate (0 failed, 0 unknown steps) | |
+| P4.1 | Polynomial equations: pure powers and roots; factoring (common power, product and sum, the AC method, rational roots and division, quadratics in `x^2`), the zero product, the quadratic formula (also in `x^2`). Not yet: products of quadratics without rational roots, completing the square | done |
+| P4.2 | Equation corpus v1 with oracle expectations, a CI gate (0 failed, 0 unknown steps) | next |
 | P4.3 | Rational, radical and absolute-value equations: domains stated, squaring with its condition, candidates checked | |
 | P4.4 | Exponential and logarithmic equations: injective functions, the domain of logarithms | |
 | P4.5 | Trigonometric equations: general solutions with `k ∈ ℤ`, solutions in an interval | |

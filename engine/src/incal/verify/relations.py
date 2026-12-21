@@ -352,24 +352,42 @@ class _Checker:
 
     # -- structure ---------------------------------------------------------------------
     def _structure(self, a: Expr, b: Expr, context: tuple[Expr, ...]) -> Verification | None:
-        """``and``/``or`` on both sides with some items in common."""
-        if not (isinstance(a, (And, Or)) and type(a) is type(b)):
+        """``and``/``or`` on both sides with some items in common. One side
+        may be a single item of the other, or the statement an empty
+        ``or`` (``x \\in \\varnothing``) or ``and`` (``x \\in \\mathbb{R}``)
+        stands for: items that are dropped must then have no solution
+        (``or``) or hold for every number (``and``)."""
+        kind: type[And] | type[Or]
+        if isinstance(a, (And, Or)):
+            kind = type(a)
+        elif isinstance(b, (And, Or)):
+            kind = type(b)
+        else:
             return None
-        assert isinstance(b, (And, Or))
-        common = [i for i in a.items if i in b.items]
-        ra = [i for i in a.items if i not in common]
-        rb = [i for i in b.items if i not in common]
+        items_a, wrapped_a = self._items(a, kind)
+        items_b, wrapped_b = self._items(b, kind)
+        common = [i for i in items_a if i in items_b]
+        if (wrapped_a or wrapped_b) and not common and items_a and items_b:
+            return None  # one statement against a list: other certificates
+        ra = [i for i in items_a if i not in common]
+        rb = [i for i in items_b if i not in common]
         if not ra and not rb:
             return Verification(VStatus.PASSED, "the same items")
         inner = context
-        if isinstance(a, And):
+        if kind is And:
             inner = (*context, *common)
+        neutral = In(self.x, REALS) if kind is And else In(self.x, EMPTY_SET)
+        results: list[Verification] | None
         if len(ra) == len(rb) and len(ra) > 0:
             results = self._matched(ra, rb, inner)
         elif len(ra) == 1 and rb:
-            results = [self.same(ra[0], _join(type(a), rb, self.x), inner)]
+            results = [self.same(ra[0], _join(kind, rb, self.x), inner)]
         elif len(rb) == 1 and ra:
-            results = [self.same(_join(type(a), ra, self.x), rb[0], inner)]
+            results = [self.same(_join(kind, ra, self.x), rb[0], inner)]
+        elif not rb:
+            results = [self.same(item, neutral, inner) for item in ra]
+        elif not ra:
+            results = [self.same(neutral, item, inner) for item in rb]
         else:
             return None
         if results is None:
@@ -378,6 +396,17 @@ class _Checker:
         if worst in (VStatus.FAILED, VStatus.UNKNOWN):
             return None  # other certificates may still hold for the whole
         return Verification(worst, "item by item: " + "; ".join(r.method for r in results))
+
+    def _items(self, s: Expr, kind: type[And] | type[Or]) -> tuple[tuple[Expr, ...], bool]:
+        """The items of ``s`` read as a ``kind`` statement, and whether it
+        had to be wrapped: ``x \\in \\varnothing`` is an ``or`` of no
+        items, ``x \\in \\mathbb{R}`` an ``and`` of none, any other
+        statement a list of one."""
+        if isinstance(s, kind):
+            return s.items, False
+        if s == In(self.x, REALS if kind is And else EMPTY_SET):
+            return (), True
+        return (s,), True
 
     def _matched(
         self, ra: list[Expr], rb: list[Expr], context: tuple[Expr, ...]
@@ -537,6 +566,9 @@ class _Checker:
         g = difference(a)
         p = read_polynomial(g, x)
         if p is None:
+            power = self._power_of_number(a, values)
+            if power is not None:
+                return power
             return Verification(
                 VStatus.UNKNOWN, "not a polynomial equation with rational coefficients"
             )
@@ -567,6 +599,44 @@ class _Checker:
             else f"each value a root; {count} real roots (Sturm)"
         )
         return Verification(status, what)
+
+    def _power_of_number(self, a: Eq, values: tuple[Expr, ...]) -> Verification | None:
+        """``x^n = k`` for a real number ``k``: two real roots, one or none,
+        by the parity of ``n`` and the sign of ``k``; each listed value a
+        root, and as many as there are. ``None`` when ``a`` is not of this
+        form or the sign of ``k`` is not clear."""
+        x = self.x
+        power, k = (a.lhs, a.rhs) if isinstance(a.lhs, Pow) else (a.rhs, a.lhs)
+        if not (isinstance(power, Pow) and power.base == x) or not k.free_of(x):
+            return None
+        n = rational_value(power.exp)
+        if n is None or n.denominator != 1 or n < 1 or k.free_symbols():
+            return None
+        sign = self._sign(k)
+        if sign is None:
+            return None
+        count = 1 if n % 2 or sign == 0 else 2 if sign > 0 else 0
+        if len(values) != count:
+            return Verification(
+                VStatus.FAILED, f"x^{n} = k has {count} real roots here, {len(values)} listed"
+            )
+        statuses: list[VStatus] = [
+            VStatus.PASSED if exact_value(k, {}) is not None else VStatus.NUMERIC
+        ]
+        for v in values:
+            if not self._real_number(v):
+                return Verification(VStatus.UNKNOWN, "a listed value is not a real number")
+            root = self.compare(substitute(difference(a), {x: v}), Int(0), self.conditions)
+            if root.status == VStatus.FAILED:
+                return Verification(VStatus.FAILED, f"a listed value is not a root: {root.method}")
+            if root.status == VStatus.UNKNOWN:
+                return None
+            statuses.append(root.status)
+        if not _distinct(values):
+            return Verification(VStatus.UNKNOWN, "the listed values are not distinct")
+        return Verification(
+            _weakest(*statuses), f"each value a root; {count} real roots of a power equal to k"
+        )
 
     def _real_number(self, v: Expr) -> bool:
         if not v.free_of(self.x) or v.free_symbols():

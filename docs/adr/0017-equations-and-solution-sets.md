@@ -103,11 +103,12 @@ certificate.
 | scaled | on that domain, `lhs − rhs` after is `M·(lhs − rhs)` before, and `M` vanishes nowhere on it. `M` is a nonzero constant (moving terms, dividing by a number, v1's "same difference" and "solved, linear"), or a polynomial whose real zeros are all excluded (clearing denominators, checked with Sturm's theorem) |
 | roots of a polynomial | `before` is `P(x) = 0` with rational coefficients. `after` lists distinct numbers, each a root, and Sturm's theorem (exact, own code) counts exactly that many real roots |
 | no real root | a nonzero constant, or a polynomial with no real root (Sturm) |
+| power of a number | `x^n = k` for a real number `k`: as many real roots as the parity of `n` and the sign of `k` give (two, one or none), each listed value a root. The sign of an irrational `k` is read at 50 digits, so the step is `numeric` unless `k` is rational |
 | every real number | `lhs − rhs ≡ 0`, and the domain is ℝ |
 | zero product | `A_1 A_2 \cdots = 0` becomes `A_1 = 0 \text{ or } A_2 = 0 \text{ or } …`. The product of the `A_i` is `c·(lhs − rhs)` for a constant `c ≠ 0`, and the domain is unchanged |
 | domain stated | `after` is `before \text{ and } C`, with each condition of `C` true on the domain of `before` |
 | candidates checked | `(x = a_1 \text{ or } …) \text{ and } C` becomes the `a_i` that satisfy `C`. Each `a_i` is checked by evaluating `C` at that number |
-| structure | `And`/`Or` with items equivalent one by one; flattening, dropping repeats and `x \in \varnothing` |
+| structure | `And`/`Or` with items equivalent one by one; one item replaced by several (an equation by its solutions); flattening, dropping repeats and `x \in \varnothing`, and dropping an item of an `Or` that has no solution (of an `And` that always holds) |
 | set form | `x = a \text{ or } x = b` and `x \in \{a, b\}`; a chained inequality and its interval |
 | squared, with its condition | `\sqrt{A} = B` becomes `A' = B' \text{ and } B \ge 0`, with `A' ≡ A` and `B' ≡ B^2` |
 | injective function | `f(L) = f(R) ⇔ L = R` for `f` one-to-one on the range: `e^u`, `a^u`, odd powers and roots, `\ln` and `\log_a` with `L, R > 0` stated or implied |

@@ -336,11 +336,21 @@ Details:
 ## 4. Later families (outline)
 
 Equations have started (Phase 4, [ADR-0017](adr/0017-equations-and-solution-sets.md)):
-`incal.solvers.equation` solves linear equations by inverse operations
-(simplify each side, cancel shared terms of higher degree, move the
-unknown, move the numbers, divide), each step checked to keep the same
-real solutions; the other kinds below follow in the order of docs/10's
-Phase 4 work packages.
+`incal.solvers.equation` solves, each step checked to keep the same real
+solutions:
+
+- linear equations and pure powers `a x^n + b = c x^n + d` by inverse
+  operations (simplify each side, cancel shared terms, move the unknown,
+  move the numbers, divide), a pure power ending with its root;
+- other polynomial equations by moving every term to the left, clearing
+  common factors, factoring (a common power of `x`; rational roots one at
+  a time from degree 3; a quadratic, also in `x^2`, with rational roots by
+  two numbers with the right product and sum) and the zero product, each
+  factor then solved by these same methods; a quadratic without rational
+  roots by the quadratic formula, also one in `x^2`.
+
+The other kinds below follow in the order of docs/10's Phase 4 work
+packages.
 
 | Family | Strategy outline | Sub-solvers used | Oracle |
 |---|---|---|---|

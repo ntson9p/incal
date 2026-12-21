@@ -24,8 +24,12 @@ not change.
   `x = 2πk` with the condition `k ∈ ℤ`. Solutions are real.
 - Linear equations with steps (`eq.*` rules), including those that reduce
   to a true statement (every real number) or a false one (no solution).
-  Other equations get SymPy's real solutions as `answer_only` until their
-  methods come.
+- Polynomial equations with steps: pure powers and their roots (`x^2 = 8`
+  gives `x = 2\sqrt{2}` or `x = -2\sqrt{2}`); factoring by a common power,
+  two numbers with the right product and sum, the AC method, rational
+  roots one at a time, and quadratics in `x^2`; the zero product; the
+  quadratic formula, also for a quadratic in `x^2`. Other equations get
+  SymPy's real solutions as `answer_only` until their methods come.
 - Every step on an equation is checked to keep the same real solutions, by
   a certificate (`incal.verify.relations`); the answer is checked on its
   own: each value by substitution, and none missing by Sturm's theorem for

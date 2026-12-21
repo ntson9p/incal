@@ -20,6 +20,7 @@ from incal.parse import parse_latex
 from incal.pipeline import solve
 from incal.router import RouteError, route
 from incal.solvers.equation import solve_equation
+from incal.solvers.equation.isolate import solve_linear
 from incal.verify.check import verify_derivation
 from incal.verify.relations import finite_values
 
@@ -104,7 +105,7 @@ LINEAR = [
     (r"x=5", []),
     (r"(x+1)^2=x^2+5", ["eq.simplify_sides", "eq.cancel", "eq.move_number", "eq.divide"]),
     (r"x^3-2x=x^3+4", ["eq.cancel", "eq.divide"]),
-    (r"2(x+1)=2x+2", ["eq.simplify_sides", "eq.move_unknown", "eq.identity"]),
+    (r"2(x+1)=2x+2", ["eq.simplify_sides", "eq.identity"]),
     (r"2(x+1)=2x+5", ["eq.simplify_sides", "eq.move_unknown", "eq.contradiction"]),
     (r"x^2+1=x^2", ["eq.cancel", "eq.contradiction"]),
     (r"4t-1=2t", ["eq.move_unknown", "eq.move_number", "eq.divide"]),
@@ -126,6 +127,9 @@ def test_linear_equations_are_solved_with_verified_steps(latex: str, rules: list
 
 def test_the_linear_method_leaves_other_equations() -> None:
     for latex in (r"x^2-5x+6=0", r"e^{x}=5", r"\frac{1}{x}=2"):
+        goal, var = _goal(latex)
+        assert solve_linear(goal, var, Context(variable=var)) is None
+    for latex in (r"e^{x}=5", r"\frac{1}{x}=2"):  # later work packages
         goal, var = _goal(latex)
         assert solve_equation(goal, var, Context(variable=var)) is None
 
@@ -205,12 +209,22 @@ def test_every_real_number_and_no_solution_documents() -> None:
     assert none["verification"]["status"] == "passed"
 
 
+QUARTIC = r"x^4-2x^3-3x^2+4x+2=0"
+"""``(x^2 - 2)(x^2 - 2x - 1)``: two quadratic factors without rational
+roots, which no method of P4.1 finds."""
+
+
 def test_answer_only_from_sympy_with_a_complete_check() -> None:
-    doc = solve(r"x^2-5x+6=0")
+    doc = solve(QUARTIC)
     assert doc["status"] == "answer_only" and doc["steps"] == []
     assert doc["answer"] is not None
-    assert doc["answer"]["latex"] == r"x = 2 \text{ or } x = 3"
-    assert [a["latex"] for a in doc["answer"]["alt_forms"]] == [r"x \in \left\{2, 3\right\}"]
+    assert doc["answer"]["latex"] == (
+        r"x = -\sqrt{2} \text{ or } x = 1 - \sqrt{2} \text{ or } x = \sqrt{2}"
+        r" \text{ or } x = 1 + \sqrt{2}"
+    )
+    assert [a["latex"] for a in doc["answer"]["alt_forms"]] == [
+        r"x \in \left\{-\sqrt{2}, 1 - \sqrt{2}, \sqrt{2}, 1 + \sqrt{2}\right\}"
+    ]
     # Sturm's count proves there is no other real solution
     assert doc["verification"]["status"] == "passed"
 
@@ -224,7 +238,7 @@ def test_families_state_their_integer_condition() -> None:
 
 
 def test_no_oracle_leaves_other_equations_unsolved() -> None:
-    doc = solve(r"x^2-5x+6=0", use_oracle=False)
+    doc = solve(QUARTIC, use_oracle=False)
     assert doc["status"] == "unsolved" and doc["answer"] is None
     linear = solve(r"2x+3=7", use_oracle=False)
     assert linear["status"] == "full_steps"

@@ -43,7 +43,8 @@ PROBLEMS = [
     r"\lim_{x\to 0}\frac{\sin ax}{\sin bx}",
     # equations (Phase 4): steps, SymPy's answer, a family with k ∈ ℤ, none
     r"3x-5=x+7",
-    r"x^2-5x+6=0",
+    r"x^3-6x^2+11x-6=0",
+    r"x^4-2x^3-3x^2+4x+2=0",
     r"\sin(x)=0",
     r"2(x+1)=2x+5",
     # failures
