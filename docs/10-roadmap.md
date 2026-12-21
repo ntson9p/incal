@@ -197,8 +197,11 @@ rows use series (25 of them replace two or three L'Hôpital steps); series
 30, radicals at `±∞` 27 of 30, trig 42 of 42. SymPy 1.14's limit is wrong
 for `\frac{\coth x - 1/x}{x}` and `\frac{x \operatorname{csch} x - 1}{x^2}` (`-∞`; its own
 series, Giac and mpmath give `\frac{1}{3}` and `-\frac{1}{6}`): the numeric
-check turns that value down and the series give the steps. Next: the
-review of 50 solutions for the exit criteria.
+check turns that value down and the series give the steps. Review: 50
+solutions drawn with a fixed seed (12 derivatives, 25 integrals, 13 limits;
+49 with full steps, 1 answer only) wait for the developer's ratings
+([reviews/phase3-exit-review.md](reviews/phase3-exit-review.md); the packet
+comes from `engine/tools/review_packet.py`).
 
 Exit criteria: ≥ 90% full steps on a 500-problem limit corpus; 0 verification
 failures; the developer (optionally with a teacher) rates 50 random calculus

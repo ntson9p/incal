@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Phase 3 solution review</title>
+<meta name="claude:search" content="A rating page for 50 step-by-step calculus solutions (derivatives, integrals and limits) made by a math solver. The reviewer reads each problem, its answer and its steps, gives a score from 1 to 5, ticks what is wrong and writes a note; a summary shows the mean against a target of 4. It looks like a journal page with typeset math, a strip of 50 numbered squares and a scoring panel. Also a grading sheet, rubric scorer or review form.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Spectral:wght@500;600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.47/katex.min.css" integrity="sha512-kI2+BaD3/4lqajGWnpHozrL4U8PFaP/ZCbCrMyftFQuzVYIak0qhP2ZJgP0fXNq/myQmRtRvwODhDS2Gxdg6Vg==" crossorigin="anonymous" referrerpolicy="no-referrer">
+<script type="application/json" id="meta">{{PACKET_META}}</script>
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#fff,#0d0e18);--ink:light-dark(#14110f,#eceef6);--mut:light-dark(#585c68,#a6abbd);
+  --line:light-dark(#dcdfe6,#2a2f45);--soft:light-dark(#f2f3f7,#161a2b);
+  --acc:light-dark(#1d2bd8,#8d97ff);--on:light-dark(#fff,#0d0e18);--tint:light-dark(#c8ccf6,#2c3478);
+  --bad:light-dark(#c1121f,#ff7c7c);--badt:light-dark(#f9d6d8,#4e1a20);--mid:light-dark(#d9dbe2,#3a3f55);
+  --serif:Spectral,Georgia,"Times New Roman",serif;
+  --sans:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--sans);overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font:600 clamp(32px,5vw,48px)/1.05 var(--serif);margin:0 0 12px}
+h2{font:600 clamp(24px,3vw,34px)/1.1 var(--serif);margin:0 0 20px}
+h3{font:600 20px/1.2 var(--serif);margin:0}
+p{margin:0 0 8px}
+code{font-family:var(--mono);font-size:.86em;overflow-wrap:anywhere}
+button{font:inherit;color:inherit}
+a{color:var(--acc)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.muted{color:var(--mut)}
+.lede{max-width:70ch;font-size:17px}
+.head{padding-bottom:12px}
+.status{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;margin:16px 0 12px;font-size:15px}
+.status b{font-weight:600}
+.tech{display:inline-flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
+.tech input{width:20px;height:20px;accent-color:var(--acc)}
+#store{color:var(--mut);font-size:14px;flex-basis:100%}
+
+/* 50 squares, one per problem */
+.nav{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.nav a{display:grid;place-items:center;width:44px;height:44px;border:2px solid var(--line);border-radius:6px;
+  color:var(--ink);text-decoration:none;font:600 15px/1 var(--sans);font-variant-numeric:tabular-nums;background:var(--bg)}
+.nav a.s5{background:var(--acc);border-color:var(--acc);color:var(--on)}
+.nav a.s4{background:var(--tint);border-color:var(--tint)}
+.nav a.s3{background:var(--mid);border-color:var(--mid)}
+.nav a.s2{background:var(--badt);border-color:var(--bad)}
+.nav a.s1{background:var(--bad);border-color:var(--bad);color:var(--on)}
+.nav a.cur{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--ink)}
+.key{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:10px;color:var(--mut);font-size:14px}
+.key i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:6px;border:2px solid var(--line)}
+.key .k5{background:var(--acc);border-color:var(--acc)}.key .k4{background:var(--tint);border-color:var(--tint)}
+.key .k3{background:var(--mid);border-color:var(--mid)}.key .k2{background:var(--badt);border-color:var(--bad)}
+.key .k1{background:var(--bad);border-color:var(--bad)}
+
+/* the problem and its solution */
+.work{padding-top:8px;border-top:1px solid var(--line)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:40px;align-items:start}
+#card{min-height:60vh}
+.cmeta{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;color:var(--mut);font-size:15px;margin:8px 0 4px}
+.cmeta .fam{color:var(--acc);font-weight:700}
+.cmeta .pos{margin-left:auto;font-variant-numeric:tabular-nums}
+.prob{font-size:1.3em;padding:14px 0 18px;border-bottom:1px solid var(--line)}
+.facts{margin:0;padding:6px 0;border-bottom:1px solid var(--line)}
+.fact{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:12px;padding:8px 0}
+.fact dt{color:var(--mut);font-weight:600;font-size:15px;padding-top:2px}
+.fact dd{margin:0}
+.st{display:inline-block;padding:1px 10px;border-radius:999px;font-size:13px;font-weight:600;border:1px solid var(--line);margin-bottom:4px}
+.st-full_steps{background:var(--tint);border-color:var(--tint)}
+.st-answer_only,.st-partial_steps{background:var(--badt);border-color:var(--bad)}
+.src{font-size:13px;color:var(--mut);margin-top:2px}
+.chk-failed{color:var(--bad);font-weight:700}
+.sh{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:22px 0 8px}
+.small{min-height:36px;padding:4px 14px;border:1px solid var(--line);border-radius:6px;background:var(--bg);cursor:pointer;font-size:14px}
+.small:hover{background:var(--soft)}
+.loading{color:var(--mut);padding:24px 0}
+.rate-jump{display:none}
+
+/* math */
+.tex:not(.rendered){font-family:var(--mono);font-size:.86em;white-space:pre-wrap;overflow-wrap:anywhere}
+div.tex{max-width:100%;overflow-x:auto;overflow-y:hidden;padding:2px 0}
+.tex .katex-display{margin:0}
+.tex .katex-display>.katex{text-align:left}
+.hl-1{background:#f2d22e59}.hl-2{background:#3ea6ff4d}.hl-3{background:#4cc46b4d}
+.hl-4{background:#ff6fa04d}.hl-5{background:#a580ff4d}.hl-6{background:#ff9f4359}
+.hl-1,.hl-2,.hl-3,.hl-4,.hl-5,.hl-6{border-radius:3px}
+
+/* steps, as in incal.report */
+details.step{margin:6px 0;padding:2px 0 2px 12px;border-left:3px solid var(--mut)}
+details.step.lvl-minor{border-left-color:var(--line)}
+details.step.lvl-trivial{border-left-color:var(--soft)}
+details.step>summary{cursor:pointer;padding:4px 6px;border-radius:6px}
+details.step>summary:hover{background:var(--soft)}
+.stitle{font-weight:600}
+.lvl-minor>summary .stitle,.lvl-trivial>summary .stitle{font-weight:500}
+.lvl-trivial>summary{color:var(--mut)}
+.sbody{padding:2px 0 4px 6px}
+.expl{margin:4px 0}
+.xform{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;margin:6px 0;padding:8px 12px;border-radius:8px;background:var(--soft)}
+.arrow{color:var(--mut);font-size:1.1em}
+.kv{margin:4px 0;font-size:15px}
+.kv>.k{color:var(--mut);margin-right:8px}
+.kv>span+span::before{content:";\00a0\00a0";color:var(--mut)}
+details.step.kind-gap{border-left-style:dashed}
+details.step.kind-check{border-left-style:dotted}
+details.step.v-failed{border-left:6px solid var(--bad);background:var(--badt)}
+.sid,.rule,.kindlvl,.badge,.vline,.note{display:none}
+body.show-tech .sid,body.show-tech .rule,body.show-tech .kindlvl,body.show-tech .badge{display:inline}
+body.show-tech .vline,body.show-tech .note{display:block}
+.v-failed>summary>.badge{display:inline}
+.sid{color:var(--mut);font-family:var(--mono);font-size:13px;margin-right:6px}
+.rule{font-family:var(--mono);font-size:13px;color:var(--mut);background:var(--soft);padding:0 5px;border-radius:4px;margin-left:6px}
+.kindlvl,.vline,.note{color:var(--mut);font-size:13px;margin-left:6px}
+.vline,.note{margin:4px 0 0}
+.badge{font-size:13px;font-weight:600;margin-left:8px;padding:0 8px;border-radius:999px;border:1px solid var(--line)}
+.badge.v-failed{background:var(--bad);color:var(--on);border-color:var(--bad)}
+
+/* rating panel */
+#panel{position:sticky;top:16px;padding:20px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+#panel h2{font-size:24px;margin:0 0 4px}
+#pkey{display:block;color:var(--mut);font:14px/1.4 var(--sans);margin-bottom:14px}
+.scores{display:grid;gap:6px}
+.score{display:grid;grid-template-columns:2.2em minmax(0,1fr);align-items:center;text-align:left;min-height:44px;padding:6px 12px;
+  border:2px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer}
+.score b{font:600 22px/1 var(--serif)}
+.score span{font-size:15px}
+.score:hover{border-color:var(--acc)}
+.score[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--on)}
+.score.low[aria-pressed=true]{background:var(--bad);border-color:var(--bad)}
+fieldset{border:0;margin:18px 0 0;padding:0}
+legend{font-weight:600;margin-bottom:6px;padding:0}
+fieldset label{display:flex;gap:10px;align-items:flex-start;padding:6px 0;font-size:15px;cursor:pointer}
+fieldset input{width:20px;height:20px;margin:1px 0 0;flex:none;accent-color:var(--acc)}
+.nl{display:block;font-weight:600;margin:14px 0 6px}
+textarea{width:100%;font:16px/1.45 var(--sans);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;resize:vertical}
+.saved{min-height:1.5em;font-size:14px;color:var(--mut);margin:6px 0 10px}
+.saved.err{color:var(--bad);font-weight:600}
+.move{display:flex;flex-wrap:wrap;gap:8px}
+.move button{flex:1 1 auto;min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:var(--soft);cursor:pointer;font-weight:600}
+.move #nextun{background:var(--acc);color:var(--on);border-color:var(--acc)}
+.keys{color:var(--mut);font-size:13px;margin:10px 0 0}
+
+/* summary */
+.sum{background:var(--soft);border-top:1px solid var(--line)}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:16px 32px;margin-bottom:28px}
+.fig b{display:block;font:600 clamp(32px,4vw,44px)/1.05 var(--serif);font-variant-numeric:tabular-nums}
+.fig span{color:var(--mut);font-size:15px}
+.fig.hit b{color:var(--acc)}.fig.miss b{color:var(--bad)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:28px 40px}
+.cols h3{margin-bottom:10px}
+.bars{display:grid;gap:6px}
+.bar{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 2.6em;gap:10px;align-items:center;font-size:15px}
+.bar .t{height:14px;background:var(--bg);border-radius:3px;overflow:hidden}
+.bar .t i{display:block;height:100%;background:var(--acc)}
+.bar.lo .t i{background:var(--bad)}
+.bar .c{text-align:right;font-variant-numeric:tabular-nums}
+.lows{list-style:none;margin:0;padding:0}
+.lows li{padding:8px 0;border-bottom:1px solid var(--line)}
+.lows a{font-weight:600}
+.lows .nt{display:block;color:var(--mut);font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere}
+.copy{margin-top:28px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+.copy button{min-height:44px;padding:8px 18px;border:0;border-radius:8px;background:var(--acc);color:var(--on);font-weight:600;cursor:pointer}
+#copied{color:var(--mut);font-size:14px}
+#copybox{width:100%;margin-top:10px;font:13px/1.4 var(--mono)}
+.foot{color:var(--mut);font-size:14px;border-top:1px solid var(--line)}
+.foot p{max-width:80ch}
+
+@media (max-width:900px){
+  .grid{grid-template-columns:minmax(0,1fr);gap:24px}
+  #panel{position:static}
+  .rate-jump{display:inline-block}
+}
+@media (max-width:700px){
+  .nav{flex-wrap:nowrap;overflow-x:auto;scroll-snap-type:x proximity;padding:4px 2px 8px}
+  .nav li{flex:none;scroll-snap-align:start}
+  .fact{grid-template-columns:minmax(0,1fr);gap:2px}
+  .bar{grid-template-columns:minmax(0,8em) minmax(0,1fr) 2.4em}
+}
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+</style>
+</head>
+<body>
+<header class="band head">
+  <div class="wrap">
+    <h1>Rate 50 calculus solutions</h1>
+    <p class="lede">The Phase 3 exit review. These problems were drawn at random from the derivative, integral and limit corpora and solved by the engine as a user would see them. Give each solution a score for the whole: is it correct, clear, the method a teacher would use, and not too long? The target is a mean of 4 or more.</p>
+    <div class="status">
+      <span id="progress">Loading…</span>
+      <label class="tech" for="tech"><input type="checkbox" id="tech"> Show rule ids and checks</label>
+      <span id="store">Ratings are kept in this browser until the page connects to its saved ratings.</span>
+    </div>
+    <ol class="nav" id="nav" aria-label="The 50 problems"></ol>
+    <p class="key" aria-hidden="true"><span><i class="k5"></i>5</span><span><i class="k4"></i>4</span><span><i class="k3"></i>3</span><span><i class="k2"></i>2</span><span><i class="k1"></i>1</span><span><i></i>not rated</span></p>
+  </div>
+</header>
+
+<main class="band work">
+  <div class="wrap grid">
+    <article id="card" aria-live="polite">
+      <p class="loading" id="loading">Loading the solutions…</p>
+    </article>
+    <aside id="panel" hidden aria-label="Your rating">
+      <h2>Your rating</h2>
+      <span id="pkey"></span>
+      <div class="scores" id="scores">
+        <button type="button" class="score" id="s5" data-s="5" aria-pressed="false"><b>5</b><span>As good as a teacher's</span></button>
+        <button type="button" class="score" id="s4" data-s="4" aria-pressed="false"><b>4</b><span>Good, with small flaws</span></button>
+        <button type="button" class="score" id="s3" data-s="3" aria-pressed="false"><b>3</b><span>Usable, with clear problems</span></button>
+        <button type="button" class="score low" id="s2" data-s="2" aria-pressed="false"><b>2</b><span>Hard to use</span></button>
+        <button type="button" class="score low" id="s1" data-s="1" aria-pressed="false"><b>1</b><span>Wrong or useless</span></button>
+      </div>
+      <fieldset id="issues">
+        <legend>What should change? (optional)</legend>
+        <label><input type="checkbox" id="i-wrong" data-i="wrong"><span>A step or the answer is wrong</span></label>
+        <label><input type="checkbox" id="i-unclear" data-i="unclear"><span>Hard to follow</span></label>
+        <label><input type="checkbox" id="i-method" data-i="method"><span>Not the method a teacher would use</span></label>
+        <label><input type="checkbox" id="i-long" data-i="long"><span>Too long</span></label>
+        <label><input type="checkbox" id="i-gap" data-i="gap"><span>Skips a step a student needs</span></label>
+        <label><input type="checkbox" id="i-form" data-i="form"><span>Answer not in its best form</span></label>
+      </fieldset>
+      <label class="nl" for="note">Note</label>
+      <textarea id="note" rows="3" placeholder="What would a teacher do differently?"></textarea>
+      <p class="saved" id="saved" aria-live="polite"></p>
+      <div class="move">
+        <button type="button" id="prev">← Previous</button>
+        <button type="button" id="next">Next →</button>
+        <button type="button" id="nextun">Next unrated</button>
+      </div>
+      <p class="keys">Keys: 1 to 5 give a score; ← and → move.</p>
+    </aside>
+  </div>
+</main>
+
+<section class="band sum" id="summary" aria-labelledby="sumtitle">
+  <div class="wrap">
+    <h2 id="sumtitle">No ratings yet</h2>
+    <div class="figs">
+      <div class="fig" id="f-mean"><b>—</b><span>mean score (target 4)</span></div>
+      <div class="fig" id="f-rated"><b>0</b><span>of 50 rated</span></div>
+      <div class="fig" id="f-good"><b>—</b><span>rated 4 or 5</span></div>
+      <div class="fig" id="f-low"><b>—</b><span>rated 1 or 2</span></div>
+    </div>
+    <div class="cols">
+      <div><h3>Scores</h3><div class="bars" id="dist"></div></div>
+      <div><h3>By family</h3><div class="bars" id="fams"></div></div>
+      <div><h3>What should change</h3><div class="bars" id="iss"></div></div>
+    </div>
+    <h3 style="margin-top:32px">Rated 3 or less</h3>
+    <ul class="lows" id="low"></ul>
+    <div class="copy">
+      <button type="button" id="copy">Copy ratings</button>
+      <span id="copied">Copies every rating as JSON, to paste into a message.</span>
+    </div>
+  </div>
+</section>
+
+<footer class="band foot">
+  <div class="wrap">
+    <p id="how"></p>
+    <p>Ratings save to this page under your account when it is connected, and anyone who can open the page can read them. Math is typeset by KaTeX (MIT License).</p>
+  </div>
+</footer>
+
+<noscript><p class="band">This page needs JavaScript to show the solutions.</p></noscript>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.47/katex.min.js" integrity="sha512-eDHxAxGzhSpNkUD1AP76+u07Nn3VtMwdj9GrN1uXDkjRGsroJhqtEr639ybY3iVOA58R5h+jWMJ9dlV5ilsYBQ==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.47/contrib/auto-render.min.js" integrity="sha512-0HzJcHCD+wBh9kNUUcm3DWH9IbNDfudsYyMD5EHwSuFK6aEsaa/UEPqqk4t0pm4bbmwR6A11yNsD7Q+nz6XF+Q==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script>
+{
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const META = JSON.parse($("meta").textContent);
+  const FAMILY = { derivative: "Derivative", integral: "Integral", limit: "Limit" };
+  const FAMILIES = { derivative: "Derivatives", integral: "Integrals", limit: "Limits" };
+  const STATUS = {
+    full_steps: "Full steps", partial_steps: "Partial steps", answer_only: "Answer only",
+    unsolved: "Unsolved", invalid_input: "Invalid input", timeout: "Timed out",
+  };
+  const CHECK = {
+    passed: "Checked exactly", numeric: "Checked numerically",
+    unknown: "Not checked", failed: "Check FAILED",
+  };
+  const ENGINES = { sympy: "SymPy", giac: "Giac", maxima: "Maxima", fricas: "FriCAS" };
+  const SCORE = {
+    5: "As good as a teacher's", 4: "Good, with small flaws", 3: "Usable, with clear problems",
+    2: "Hard to use", 1: "Wrong or useless",
+  };
+  const ISSUES = [...document.querySelectorAll("#issues input")].map((i) => [i.dataset.i, i.nextElementSibling.textContent]);
+  const KOPT = {
+    throwOnError: false, strict: "ignore",
+    trust: (c) => c.command === "\\htmlClass" && /^hl-[0-9]+$/.test(String(c["class"])),
+  };
+  const LKEY = "incal-review:" + META.label;
+
+  let items = [];
+  const byKey = new Map();
+  let cur = null;
+  let navigated = false;
+  const R = {};
+  let mode = "local";
+  let db = null;
+  let uid = null;
+  const queue = new Map();
+  const busy = new Set();
+  let raterTimer = 0;
+  let noteTimer = 0;
+
+  // ---------------------------------------------------------------- helpers
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function tex(latex, display) {
+    const e = el(display ? "div" : "span", display ? "tex display" : "tex", latex || "—");
+    if (latex && window.katex) {
+      try {
+        window.katex.render(latex, e, Object.assign({}, KOPT, { displayMode: !!display }));
+        e.classList.add("rendered");
+      } catch (_) { /* the LaTeX source stays visible */ }
+    }
+    return e;
+  }
+  function prose(text, tag, cls) {
+    const e = el(tag || "span", "prose " + (cls || ""), text);
+    if (typeof window.renderMathInElement === "function") {
+      try {
+        window.renderMathInElement(e, Object.assign({}, KOPT, {
+          delimiters: [{ left: "\\(", right: "\\)", display: false }],
+        }));
+      } catch (_) { /* keep the text */ }
+    }
+    return e;
+  }
+  function known(value, list, fallback) { return list.includes(value) ? value : fallback; }
+  function fmt(x) { return x == null ? "—" : x.toFixed(2); }
+  function words(s) { return String(s || "").replace(/[-_]/g, " "); }
+
+  function loadLocal() {
+    try {
+      const v = JSON.parse(localStorage.getItem(LKEY) || "{}");
+      return v && typeof v === "object" ? v : {};
+    } catch (_) { return {}; }
+  }
+  function saveLocal() {
+    try { localStorage.setItem(LKEY, JSON.stringify(R)); } catch (_) { /* no storage here */ }
+  }
+  const LOCAL = loadLocal();
+  // Ratings not yet sent to the page's saved ratings: those found in this
+  // browser at load and those made while the page was not connected.
+  const unsent = new Map(Object.entries(LOCAL).filter(([, v]) => v && typeof v === "object"));
+  function tidy(v) { return Object.assign({}, v, { issues: Array.isArray(v.issues) ? [...v.issues] : [] }); }
+  function newer(a, b) { return (Number(a && a.at) || 0) > (Number(b && b.at) || 0); }
+
+  // ---------------------------------------------------------------- steps
+  function badge(check) {
+    const s = known(check.status, ["passed", "numeric", "unknown", "failed"], "unknown");
+    return el("span", "badge v-" + s, CHECK[s]);
+  }
+  function step(s) {
+    const kids = (s.children || []).map(step);
+    const v = known(s.check.status, ["passed", "numeric", "unknown", "failed"], "unknown");
+    const lvl = known(s.level, ["major", "minor", "trivial"], "minor");
+    const kind = known(s.kind, ["rewrite", "goal", "subproblem", "group", "gap", "info", "check"], "info");
+    const failed = v === "failed" || kids.some((k) => k[1]);
+    const d = el("details", `step lvl-${lvl} kind-${kind} v-${v}`);
+    d.open = lvl === "major" || failed;
+    const sum = el("summary");
+    sum.append(el("span", "sid", s.id), prose(s.title, "span", "stitle"), badge(s.check),
+      el("code", "rule", s.rule), el("span", "kindlvl", `${s.kind} · ${s.level}`));
+    const body = el("div", "sbody");
+    if (s.expl) body.append(prose(s.expl, "p", "expl"));
+    if (s.note) body.append(el("p", "note", "Method note: " + s.note));
+    if (s.before || s.after) {
+      const x = el("div", "xform");
+      const arrow = el("span", "arrow", "→");
+      arrow.setAttribute("aria-label", "becomes");
+      x.append(tex(s.before, true), arrow, tex(s.after, true));
+      body.append(x);
+    }
+    if (s.bindings && s.bindings.length) {
+      const kv = el("div", "kv");
+      kv.append(el("span", "k", "Where"));
+      for (const [name, value] of s.bindings) {
+        const b = el("span");
+        b.append(tex(name, false), " = ", tex(value, false));
+        kv.append(b);
+      }
+      body.append(kv);
+    }
+    if (s.conditions && s.conditions.length) {
+      const kv = el("div", "kv");
+      kv.append(el("span", "k", "Conditions"));
+      for (const c of s.conditions) { const b = el("span"); b.append(tex(c, false)); kv.append(b); }
+      body.append(kv);
+    }
+    body.append(el("p", "vline", `${CHECK[v]}: ${s.check.method}`));
+    if (kids.length) {
+      const c = el("div", "children");
+      for (const [k] of kids) c.append(k);
+      body.append(c);
+    }
+    d.append(sum, body);
+    return [d, failed];
+  }
+
+  // ---------------------------------------------------------------- card
+  function fact(label, ...nodes) {
+    const w = el("div", "fact");
+    const dd = el("dd");
+    dd.append(...nodes);
+    w.append(el("dt", null, label), dd);
+    return w;
+  }
+  function reference(it) {
+    const ref = it.reference;
+    if (!ref) {
+      return [el("span", "muted", it.family === "derivative"
+        ? "None stored for derivatives: the engine compares its answer with SymPy's."
+        : "None stored for this problem.")];
+    }
+    const out = [tex(ref.latex, true)];
+    if (ref.left != null && ref.right != null) {
+      const p = el("div", "src");
+      p.append("From the left ", tex(ref.left, false), ", from the right ", tex(ref.right, false));
+      out.push(p);
+    }
+    const from = String(ref.source || "").split("+").map((e) => ENGINES[e] || e).filter(Boolean);
+    const by = (ref.confirmed_by || []).map((e) => ENGINES[e] || e);
+    let line = from.length ? "From " + from.join(" and ") : "";
+    if (by.length) line += (line ? ", confirmed by " : "Confirmed by ") + by.join(", ");
+    if (line) out.push(el("div", "src", line + "."));
+    return out;
+  }
+  function show(key) {
+    const it = byKey.get(key) || items[0];
+    cur = it;
+    const card = $("card");
+    card.replaceChildren();
+    const meta = el("p", "cmeta");
+    meta.append(el("span", "fam", FAMILY[it.family] || it.family), el("span", null, words(it.category)),
+      el("code", null, it.key), el("span", "pos", `${it.n} of ${items.length}`));
+    const prob = tex(it.input, true);
+    prob.classList.add("prob");
+    card.append(meta, prob);
+
+    const dl = el("dl", "facts");
+    const st = known(it.status, Object.keys(STATUS), "other");
+    const ans = [el("span", "st st-" + st, STATUS[st] || words(it.status))];
+    ans.push(it.answer ? tex(it.answer, true) : el("div", "muted", "No answer."));
+    dl.append(fact("Answer", ...ans));
+    dl.append(fact("Reference", ...reference(it)));
+    const cs = known(it.check.status, ["passed", "numeric", "unknown", "failed"], "unknown");
+    const chk = el("div");
+    chk.append(el("span", cs === "failed" ? "chk-failed" : null, CHECK[cs]), el("div", "src", it.check.method));
+    dl.append(fact("Answer check", chk));
+    if (it.conditions.length) dl.append(fact("Conditions", ...it.conditions.map((c) => tex(c, true))));
+    if (it.assumptions.length) dl.append(fact("Reading", ...it.assumptions.map((a) => prose(a, "p"))));
+    card.append(dl);
+
+    const sh = el("div", "sh");
+    sh.append(el("h3", null, "Steps"), el("span", "muted", it.step_count === 1 ? "1 step" : `${it.step_count} steps`));
+    if (it.steps.length) {
+      const open = el("button", "small", "Open all steps");
+      open.type = "button";
+      open.id = "openall";
+      open.addEventListener("click", () => card.querySelectorAll("details.step").forEach((d) => { d.open = true; }));
+      sh.append(open);
+    }
+    const jump = el("button", "small rate-jump", "Go to rating");
+    jump.type = "button";
+    jump.id = "ratejump";
+    jump.addEventListener("click", () => $("panel").scrollIntoView({ block: "start" }));
+    sh.append(jump);
+    card.append(sh);
+    if (it.steps.length) {
+      const w = el("div", "steps");
+      for (const s of it.steps) w.append(step(s)[0]);
+      card.append(w);
+    } else {
+      card.append(el("p", "muted", "No steps: the engine gives only the answer for this problem."));
+    }
+    fillPanel();
+    paintNav();
+    const nav = $("nav");
+    const a = nav.querySelector("a.cur");
+    if (a && nav.scrollWidth > nav.clientWidth) {
+      const nr = nav.getBoundingClientRect();
+      const ar = a.getBoundingClientRect();
+      if (ar.left < nr.left || ar.right > nr.right) nav.scrollLeft += ar.left - nr.left - (nr.width - ar.width) / 2;
+    }
+  }
+
+  // ---------------------------------------------------------------- panel
+  function fillPanel() {
+    const r = R[cur.key] || {};
+    $("pkey").textContent = `${cur.n} of ${items.length} · ${FAMILY[cur.family] || cur.family}`;
+    for (const b of document.querySelectorAll(".score")) b.setAttribute("aria-pressed", String(Number(b.dataset.s) === r.score));
+    for (const i of document.querySelectorAll("#issues input")) i.checked = (r.issues || []).includes(i.dataset.i);
+    if (document.activeElement !== $("note")) $("note").value = r.note || "";
+  }
+  function edit(patch) {
+    const k = cur.key;
+    const old = R[k] || { score: null, issues: [], note: "" };
+    const rec = Object.assign({}, old, patch, { n: cur.n, family: cur.family, at: Date.now(), commit: META.commit });
+    R[k] = rec;
+    saveLocal();
+    write(k, rec);
+    fillPanel();
+    renderAll();
+  }
+  function flushNote() {
+    clearTimeout(noteTimer);
+    noteTimer = 0;
+    const v = $("note").value;
+    if (cur && (R[cur.key] || {}).note !== v && !(v === "" && !R[cur.key])) edit({ note: v });
+  }
+  function setSaved(text, bad) {
+    const s = $("saved");
+    s.textContent = text;
+    s.classList.toggle("err", !!bad);
+  }
+
+  // ---------------------------------------------------------------- navigation
+  function go(key) {
+    if (!byKey.has(key)) return;
+    flushNote();
+    if (location.hash.slice(1) === key) { show(key); return; }
+    location.hash = key;
+  }
+  function step1(d) {
+    const i = items.indexOf(cur) + d;
+    if (i >= 0 && i < items.length) { navigated = true; go(items[i].key); }
+  }
+  function firstUnrated(from) {
+    const start = from == null ? 0 : items.indexOf(from) + 1;
+    for (let j = 0; j < items.length; j++) {
+      const it = items[(start + j) % items.length];
+      if (!(R[it.key] && R[it.key].score)) return it;
+    }
+    return null;
+  }
+  function buildNav() {
+    $("nav").replaceChildren(...items.map((it) => {
+      const li = el("li");
+      const a = el("a", null, String(it.n));
+      a.href = "#" + it.key;
+      a.dataset.k = it.key;
+      a.title = `${it.n}: ${FAMILY[it.family] || it.family}, ${words(it.category)}`;
+      li.append(a);
+      return li;
+    }));
+  }
+  function paintNav() {
+    for (const a of document.querySelectorAll("#nav a")) {
+      const r = R[a.dataset.k];
+      a.className = (r && r.score ? "s" + r.score : "") + (cur && a.dataset.k === cur.key ? " cur" : "");
+      if (cur && a.dataset.k === cur.key) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current");
+    }
+  }
+
+  // ---------------------------------------------------------------- summary
+  function bars(box, rows, max, lowTest) {
+    box.replaceChildren(...rows.map(([label, count, extra]) => {
+      const r = el("div", "bar" + (lowTest && lowTest(label) ? " lo" : ""));
+      const t = el("span", "t");
+      const i = el("i");
+      i.style.width = max ? (100 * count / max) + "%" : "0";
+      t.append(i);
+      r.append(el("span", null, label), t, el("span", "c", extra != null ? extra : String(count)));
+      return r;
+    }));
+  }
+  function renderAll() {
+    paintNav();
+    const rated = items.filter((it) => R[it.key] && R[it.key].score);
+    const n = rated.length;
+    const total = items.length;
+    const mean = n ? rated.reduce((a, it) => a + R[it.key].score, 0) / n : null;
+    const good = rated.filter((it) => R[it.key].score >= 4).length;
+    const low = rated.filter((it) => R[it.key].score <= 2).length;
+    $("progress").replaceChildren(el("b", null, `${n} of ${total} rated`), ` · mean ${fmt(mean)} · target 4`);
+    let title = "No ratings yet";
+    if (n && n < total) title = `Mean ${fmt(mean)} so far, with ${total - n} still to rate`;
+    if (n === total && total) title = mean >= 4 ? `Mean ${fmt(mean)}: the target of 4 is met` : `Mean ${fmt(mean)}: below the target of 4`;
+    $("sumtitle").textContent = title;
+    const setFig = (id, value, cls) => { const f = $(id); f.querySelector("b").textContent = value; f.className = "fig" + (cls ? " " + cls : ""); };
+    setFig("f-mean", fmt(mean), mean == null ? "" : mean >= 4 ? "hit" : "miss");
+    setFig("f-rated", String(n));
+    $("f-rated").querySelector("span").textContent = `of ${total} rated`;
+    setFig("f-good", n ? String(good) : "—");
+    setFig("f-low", n ? String(low) : "—", low ? "miss" : "");
+
+    const dist = [5, 4, 3, 2, 1].map((s) => [`${s} · ${SCORE[s]}`, rated.filter((it) => R[it.key].score === s).length]);
+    bars($("dist"), dist, Math.max(1, ...dist.map((d) => d[1])), (label) => /^[12] /.test(label));
+    const fams = Object.keys(FAMILIES).map((f) => {
+      const all = items.filter((it) => it.family === f);
+      const r = rated.filter((it) => it.family === f);
+      const m = r.length ? r.reduce((a, it) => a + R[it.key].score, 0) / r.length : null;
+      return [`${FAMILIES[f]} (${r.length} of ${all.length})`, m || 0, fmt(m)];
+    });
+    bars($("fams"), fams, 5, null);
+    const iss = ISSUES.map(([id, label]) => [label, rated.filter((it) => (R[it.key].issues || []).includes(id)).length])
+      .sort((a, b) => b[1] - a[1]);
+    bars($("iss"), iss, Math.max(1, ...iss.map((d) => d[1])), null);
+
+    const lows = rated.filter((it) => R[it.key].score <= 3).sort((a, b) => R[a.key].score - R[b.key].score || a.n - b.n);
+    if (!lows.length) {
+      $("low").replaceChildren(el("li", "muted", n ? "None so far." : "Ratings of 3 or less will be listed here with their notes."));
+    } else {
+      $("low").replaceChildren(...lows.map((it) => {
+        const r = R[it.key];
+        const li = el("li");
+        const a = el("a", null, `${it.n}. ${FAMILY[it.family] || it.family}, ${words(it.category)}`);
+        a.href = "#" + it.key;
+        const tags = (r.issues || []).map((id) => (ISSUES.find((x) => x[0] === id) || [id, id])[1]);
+        li.append(a, ` — ${r.score}` + (tags.length ? ` · ${tags.join(", ")}` : ""));
+        if (r.note) li.append(el("span", "nt", r.note));
+        return li;
+      }));
+    }
+  }
+
+  // ---------------------------------------------------------------- saving
+  function setStore(state, code) {
+    const text = {
+      db: "Ratings save to this page under your account.",
+      slow: "Saved ratings can't be reached yet. New ratings are kept here and sent when the connection returns.",
+      local: "Ratings are kept in this browser only. Use Copy ratings at the end to send them.",
+      readonly: "This page can't save your ratings (your access may be view only). They are kept in this browser; use Copy ratings at the end to send them.",
+      error: "Saved ratings stopped updating" + (code ? ` (${code})` : "") + ". New ratings are kept in this browser; use Copy ratings at the end to send them.",
+    }[state];
+    $("store").textContent = text || "";
+  }
+  async function put(path, data) {
+    try {
+      await db.doc(path).set(data);
+    } catch (e) {
+      if (!e || e.code !== "unavailable") throw e;
+      await new Promise((r) => setTimeout(r, 400 + Math.random() * 800));
+      await db.doc(path).set(data);
+    }
+  }
+  function write(k, rec) {
+    if (mode !== "db") {
+      unsent.set(k, rec);
+      setSaved(mode === "readonly" ? "Kept in this browser (not saved to the page)." : "Kept in this browser.");
+      return;
+    }
+    queue.set(k, rec);
+    flush(k);
+  }
+  async function flush(k) {
+    if (busy.has(k)) return;
+    busy.add(k);
+    setSaved("Saving…");
+    try {
+      while (queue.has(k)) {
+        const rec = queue.get(k);
+        queue.delete(k);
+        await put(`ratings/${uid}/items/${k}`, rec);
+      }
+      setSaved("Saved.");
+      clearTimeout(raterTimer);
+      raterTimer = setTimeout(saveRater, 3000);
+    } catch (e) {
+      queue.delete(k);
+      const code = e && e.code;
+      if (["invalid_argument", "not_granted", "revoked", "capability_disabled", "capability_removed"].includes(code)) {
+        mode = "readonly";
+        setStore("readonly");
+        setSaved("Not saved to the page; kept in this browser.", true);
+      } else {
+        setSaved("Not saved to the page" + (code ? ` (${code})` : "") + "; kept in this browser.", true);
+      }
+    } finally {
+      busy.delete(k);
+    }
+  }
+  async function saveRater() {
+    if (mode !== "db") return;
+    const rated = items.filter((it) => R[it.key] && R[it.key].score).length;
+    try { await put(`ratings/${uid}`, { label: META.label, rated, updated: Date.now() }); } catch (_) { /* the ratings themselves are saved */ }
+  }
+  async function connect() {
+    let api = null;
+    let who = null;
+    try { api = window.claude && window.claude.use ? await window.claude.use("db") : null; } catch (_) { api = null; }
+    if (!api) { setStore("local"); return; }
+    try {
+      const user = await window.claude.use("user");
+      who = user ? await user.id() : null;
+    } catch (_) { who = null; }
+    if (!who) { setStore("local"); return; }
+    db = api;
+    uid = who;
+    mode = "db";
+    setStore("db");
+    let confirmed = false;
+    const timer = setTimeout(() => { if (!confirmed) setStore("slow"); }, 10000);
+    db.collection(`ratings/${uid}/items`).onSnapshot((snap) => {
+      const remote = {};
+      for (const d of snap.docs) {
+        const v = d.data();
+        if (v && byKey.has(d.id)) remote[d.id] = v;
+      }
+      for (const [k, v] of Object.entries(remote)) {
+        if (queue.has(k) || busy.has(k) || newer(unsent.get(k), v)) continue;
+        R[k] = tidy(v);
+      }
+      if (!snap.metadata.fromCache && !confirmed) {
+        confirmed = true;
+        clearTimeout(timer);
+        if (mode === "db") setStore("db");
+        // Ratings made in this browser before the page connected, and newer
+        // than the saved ones, are sent now.
+        for (const [k, v] of unsent) {
+          if (byKey.has(k) && (!remote[k] || newer(v, remote[k]))) { R[k] = tidy(v); write(k, R[k]); }
+        }
+        unsent.clear();
+        if (!navigated && !location.hash) {
+          const first = firstUnrated();
+          if (first && first !== cur && items.some((it) => R[it.key] && R[it.key].score)) show(first.key);
+        }
+      }
+      saveLocal();
+      if (cur) fillPanel();
+      renderAll();
+    }, (e) => {
+      clearTimeout(timer);
+      mode = "local";
+      setStore("error", e && e.code);
+    });
+  }
+
+  // ---------------------------------------------------------------- copy and export
+  function exportRows() {
+    return items.map((it) => {
+      const r = R[it.key] || {};
+      return {
+        "#": String(it.n), Key: it.key, Family: FAMILY[it.family] || it.family, Category: words(it.category),
+        Problem: it.input, Answer: it.answer || "", Score: r.score ? String(r.score) : "",
+        Issues: (r.issues || []).map((id) => (ISSUES.find((x) => x[0] === id) || [id, id])[1]).join("; "),
+        Note: r.note || "",
+      };
+    });
+  }
+  function ratingsJson() {
+    return JSON.stringify({
+      label: META.label, commit: META.commit,
+      ratings: items.filter((it) => R[it.key]).map((it) => {
+        const r = R[it.key];
+        return { n: it.n, key: it.key, score: r.score || null, issues: r.issues || [], note: r.note || "" };
+      }),
+    }, null, 1);
+  }
+
+  // ---------------------------------------------------------------- events
+  $("scores").addEventListener("click", (e) => {
+    const b = e.target.closest(".score");
+    if (b && cur) edit({ score: Number(b.dataset.s) });
+  });
+  $("issues").addEventListener("change", () => {
+    if (cur) edit({ issues: [...document.querySelectorAll("#issues input:checked")].map((i) => i.dataset.i) });
+  });
+  $("note").addEventListener("input", () => { clearTimeout(noteTimer); noteTimer = setTimeout(flushNote, 800); });
+  $("note").addEventListener("blur", flushNote);
+  $("prev").addEventListener("click", () => step1(-1));
+  $("next").addEventListener("click", () => step1(1));
+  $("nextun").addEventListener("click", () => {
+    const it = firstUnrated(cur);
+    navigated = true;
+    if (it) go(it.key); else location.hash = "summary";
+  });
+  $("nav").addEventListener("click", () => { navigated = true; flushNote(); });
+  $("tech").addEventListener("change", () => {
+    document.body.classList.toggle("show-tech", $("tech").checked);
+    try { localStorage.setItem("incal-review:tech", $("tech").checked ? "1" : ""); } catch (_) { /* fine */ }
+  });
+  try { if (localStorage.getItem("incal-review:tech")) { $("tech").checked = true; document.body.classList.add("show-tech"); } } catch (_) { /* fine */ }
+  window.addEventListener("hashchange", () => {
+    const k = location.hash.slice(1);
+    if (!byKey.has(k)) return;
+    navigated = true;
+    show(k);
+    const top = $("card").getBoundingClientRect().top;
+    if (top < 0 || top > window.innerHeight * 0.6) $("card").scrollIntoView({ block: "start" });
+  });
+  document.addEventListener("keydown", (e) => {
+    if (!cur || e.altKey || e.ctrlKey || e.metaKey) return;
+    const t = e.target;
+    if (t && (t.closest("textarea, input, select, [contenteditable]"))) return;
+    if (/^[1-5]$/.test(e.key)) { edit({ score: Number(e.key) }); e.preventDefault(); }
+    else if (e.key === "ArrowRight") { step1(1); e.preventDefault(); }
+    else if (e.key === "ArrowLeft") { step1(-1); e.preventDefault(); }
+  });
+  $("copy").addEventListener("click", async () => {
+    const text = ratingsJson();
+    try {
+      await navigator.clipboard.writeText(text);
+      $("copied").textContent = "Copied. Paste it into a message.";
+    } catch (_) {
+      let box = $("copybox");
+      if (!box) {
+        box = el("textarea");
+        box.id = "copybox";
+        box.rows = 8;
+        box.readOnly = true;
+        $("copy").parentElement.after(box);
+      }
+      box.value = text;
+      box.focus();
+      box.select();
+      $("copied").textContent = "Copying was refused here: the ratings are selected below, ready to copy.";
+    }
+  });
+  window.addEventListener("claude:export", (e) => { e.detail.setRows("#nav", exportRows()); });
+
+  // ---------------------------------------------------------------- start
+  async function loadItems() {
+    const res = await fetch("items.json");
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const reader = res.body && res.body.getReader ? res.body.getReader() : null;
+    if (!reader) return res.json();
+    const chunks = [];
+    let got = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      got += value.length;
+      $("loading").textContent = `Loading the solutions… ${Math.round(got / 1024)} KB`;
+    }
+    const all = new Uint8Array(got);
+    let o = 0;
+    for (const c of chunks) { all.set(c, o); o += c.length; }
+    return JSON.parse(new TextDecoder().decode(all));
+  }
+  (async () => {
+    const how = $("how");
+    how.textContent = `Drawn with the label “${META.label}” (seed ${META.seed}): ` +
+      META.families.map((f) => `${f.seats} of ${f.size} ${f.family}s`).join(", ") +
+      `, in random order; solved by engine ${META.engine} at commit ${String(META.commit).slice(0, 7)}.`;
+    let data;
+    try {
+      data = await loadItems();
+    } catch (e) {
+      $("loading").textContent = "The solutions could not be loaded (" + e.message + ").";
+      return;
+    }
+    items = (Array.isArray(data) ? data : []).filter((it) => it && typeof it.key === "string" && /^[a-z0-9-]+$/.test(it.key));
+    for (const it of items) byKey.set(it.key, it);
+    for (const [k, v] of Object.entries(LOCAL)) {
+      if (byKey.has(k) && v && typeof v === "object") R[k] = tidy(v);
+    }
+    if (!items.length) { $("loading").textContent = "No solutions in this packet."; return; }
+    buildNav();
+    const h = location.hash.slice(1);
+    if (byKey.has(h)) navigated = true;
+    const start = byKey.has(h) ? h : ((firstUnrated() && Object.keys(R).length ? firstUnrated() : items[0]).key);
+    show(start);
+    $("panel").hidden = false;
+    renderAll();
+    connect();
+  })();
+}
+</script>
+</body>
+</html>
