@@ -203,6 +203,14 @@ solutions drawn with a fixed seed (12 derivatives, 25 integrals, 13 limits;
 ([reviews/phase3-exit-review.md](reviews/phase3-exit-review.md); the packet
 comes from `engine/tools/review_packet.py`).
 
+v1.0 hardening (2026-12-21). The limit corpus is a CI gate (job `limits`):
+the 509 problems with full steps keep them (`expect_status`), no
+verification fails, every answer is shown equal to the corpus reference by
+the verifier (`incal corpus run --check-answers`: 501 identical, 11 equal in
+another form such as `\frac{1}{e}` for `e^{-1}`, 19 "does not exist"), p95
+stays under 2 s (0.69 s measured; requirement N3 allows 4 s), and the native
+solutions are the same under two hash seeds.
+
 Exit criteria: ≥ 90% full steps on a 500-problem limit corpus; 0 verification
 failures; the developer (optionally with a teacher) rates 50 random calculus
 solutions ≥ 4/5. **v1.0: public API for derivatives, integrals and limits.**

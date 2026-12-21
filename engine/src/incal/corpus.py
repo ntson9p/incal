@@ -10,6 +10,12 @@ A corpus is a TOML file::
     latex = '\\frac{d}{dx}\\left(3x^2+5x-7\\right)'
     task = "auto"                   # optional
     expect_status = "full_steps"    # optional gate, checked by the runner
+    oracle_answer = '3'             # optional reference answer (see below)
+
+``oracle_answer`` is the corpus's reference answer, given by an answer engine
+and confirmed as the corpus file describes. For limit corpora the runner can
+check every answer against it (:func:`answer_issues`): the verifier must show
+the two values equal, and ``\\text{DNE}`` needs the answer "does not exist".
 
 Golden files are approved Solution documents, one JSON file per problem
 (``<golden dir>/<id>.json``), compared without volatile keys.
@@ -25,11 +31,19 @@ from collections.abc import Iterable, Sequence
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
-from typing import cast
+from typing import Final, cast
 
+from incal.core.steps import VStatus
+from incal.parse import ParseError, parse_latex
 from incal.pipeline import solve
-from incal.present.schema import SolutionDoc, StepDoc
+from incal.present.latex import to_latex
+from incal.present.schema import AnswerDoc, SolutionDoc, StepDoc
 from incal.report import CorpusEntry
+from incal.verify import equivalent
+from incal.verify.limits import NO_LIMIT
+
+NO_LIMIT_REFERENCE: Final = r"\text{DNE}"
+"""How a limit corpus writes "the limit does not exist"."""
 
 
 class CorpusError(ValueError):
@@ -45,6 +59,8 @@ class CorpusProblem:
     family: str
     task: str = "auto"
     expect_status: str | None = None
+    reference: str | None = None
+    """The reference answer in LaTeX (the corpus key ``oracle_answer``)."""
 
 
 @dataclass(frozen=True)
@@ -76,6 +92,7 @@ def load_corpus(path: Path) -> Corpus:
                 family=str(raw.get("family", family)),
                 task=str(raw.get("task", "auto")),
                 expect_status=str(raw["expect_status"]) if "expect_status" in raw else None,
+                reference=str(raw["oracle_answer"]) if "oracle_answer" in raw else None,
             )
         )
     return Corpus(title, tuple(problems))
@@ -167,6 +184,44 @@ def problems_with_issues(
         if p.expect_status is not None and doc["status"] != p.expect_status:
             issues.append(f"{p.id}: status {doc['status']}, expected {p.expect_status}")
     return issues
+
+
+def answer_issues(
+    problems: Sequence[CorpusProblem], entries: Sequence[CorpusEntry]
+) -> tuple[int, list[str]]:
+    """Answers of limit problems that the verifier cannot show equal to the
+    problem's reference; returns how many problems were compared and the
+    issues. Problems of other families, or without a reference, are skipped."""
+    checked = 0
+    issues: list[str] = []
+    for p, e in zip(problems, entries, strict=True):
+        if p.family != "limit" or p.reference is None:
+            continue
+        checked += 1
+        issue = _limit_answer_issue(e["solution"]["answer"], p.reference)
+        if issue is not None:
+            issues.append(f"{p.id}: {issue}")
+    return checked, issues
+
+
+def _limit_answer_issue(answer: AnswerDoc | None, reference: str) -> str | None:
+    if answer is None:
+        return f"no answer; the reference is {reference}"
+    says_no_limit = answer["latex"] == to_latex(NO_LIMIT)
+    if says_no_limit or reference == NO_LIMIT_REFERENCE:
+        if says_no_limit == (reference == NO_LIMIT_REFERENCE):
+            return None
+        return f"the answer is {answer['latex']}; the reference is {reference}"
+    try:
+        found = equivalent(parse_latex(answer["latex"]).expr, parse_latex(reference).expr)
+    except ParseError as err:
+        return f"cannot read the answer {answer['latex']} or the reference {reference}: {err}"
+    if found.status in (VStatus.PASSED, VStatus.NUMERIC):
+        return None
+    return (
+        f"the answer {answer['latex']} is not shown equal to the reference {reference} "
+        f"({found.status.value}: {found.method})"
+    )
 
 
 def dump_solution(doc: SolutionDoc) -> str:

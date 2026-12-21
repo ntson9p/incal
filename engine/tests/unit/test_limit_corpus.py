@@ -37,11 +37,15 @@ def test_ids_are_unique_and_problems_distinct() -> None:
     assert len(limits) == len(set(limits))
 
 
-def test_every_problem_has_a_reference_answer_and_no_gate() -> None:
+def test_every_problem_has_a_reference_answer_and_only_full_steps_gates() -> None:
     raw = tomllib.loads(CORPUS.read_text("utf-8"))
     missing = [p["id"] for p in raw["problem"] if "oracle_answer" not in p or "oracle" not in p]
     assert missing == []
-    assert [p["id"] for p in raw["problem"] if "expect_status" in p] == []
+    gates = {p.get("expect_status") for p in raw["problem"]}
+    assert gates <= {None, "full_steps"}
+    corpus = load_corpus(CORPUS)
+    pairs = zip(corpus.problems, raw["problem"], strict=True)
+    assert all(p.reference == r["oracle_answer"] for p, r in pairs)
     dne = [p for p in raw["problem"] if p["oracle_answer"] == r"\text{DNE}"]
     assert all(p.get("dne") in ("sides", "oscillation") for p in dne)
     assert all("left" in p and "right" in p for p in dne if p["dne"] == "sides")

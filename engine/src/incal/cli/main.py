@@ -67,6 +67,11 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--timings", action="store_true", help="record timings")
     run.add_argument("--complete", action="store_true", help=_COMPLETE_HELP)
     run.add_argument(
+        "--check-answers",
+        action="store_true",
+        help="fail if an answer is not shown equal to the corpus reference (limit corpora)",
+    )
+    run.add_argument(
         "--p95-ms",
         type=float,
         metavar="MS",
@@ -242,6 +247,7 @@ def _cmd_parity_run(args: argparse.Namespace) -> int:
 
 def _cmd_corpus_run(args: argparse.Namespace) -> int:
     from incal.corpus import (  # noqa: PLC0415
+        answer_issues,
         dump_solution,
         fingerprint,
         load_corpus,
@@ -284,6 +290,13 @@ def _cmd_corpus_run(args: argparse.Namespace) -> int:
         print(f"ISSUE {issue}", file=sys.stderr)
     if issues:
         code = 1
+    if args.check_answers:
+        checked, wrong = answer_issues(corpus.problems, entries)
+        for issue in wrong:
+            print(f"ANSWER {issue}", file=sys.stderr)
+        print(f"answers checked against the references: {checked}, not shown equal: {len(wrong)}")
+        if wrong or not checked:
+            code = 1
     if args.p95_ms is not None:
         p50, p95 = percentile(entries, 50), percentile(entries, 95)
         print(f"time per problem: p50 {p50:.0f} ms, p95 {p95:.0f} ms (budget {args.p95_ms:.0f} ms)")

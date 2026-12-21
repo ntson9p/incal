@@ -33,9 +33,13 @@
 #                         there is no limit and the values keep oscillating;
 #   left, right           the one-sided limits of a dne = "sides" problem.
 #
-# No `expect_status` gates yet: they are set after triage of the limit
-# solver. LaTeX is written in TOML literal strings ('...'), so a backslash is
-# a single backslash.
+#   expect_status         "full_steps": the gate `incal corpus run` checks
+#                         (set for every problem the native rules solve with
+#                         verified steps; it only ever gets added).
+#
+# `incal corpus run --check-answers` also checks every answer against
+# oracle_answer. LaTeX is written in TOML literal strings ('...'), so a
+# backslash is a single backslash.
 
 title = "Phase 3 limits v1"
 family = "limit"
@@ -47,6 +51,7 @@ family = "limit"
 [[problem]]
 id = "dir001"
 latex = '\lim_{x\to 2}\left(3x^2-5x+1\right)'
+expect_status = "full_steps"
 category = "direct"
 difficulty = "easy"
 oracle = "sympy"
@@ -56,6 +61,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "dir002"
 latex = '\lim_{x\to -1}\left(x^3+2x^2-x+4\right)'
+expect_status = "full_steps"
 category = "direct"
 difficulty = "easy"
 oracle = "sympy"
@@ -65,6 +71,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "dir003"
 latex = '\lim_{x\to 3}\frac{x^2+1}{x+2}'
+expect_status = "full_steps"
 category = "direct"
 difficulty = "easy"
 oracle = "sympy"
@@ -74,6 +81,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "dir004"
 latex = '\lim_{x\to 0}\frac{2x+5}{x^2-3}'
+expect_status = "full_steps"
 category = "direct"
 difficulty = "easy"
 oracle = "sympy"
@@ -83,6 +91,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "dir005"
 latex = '\lim_{x\to 4}\sqrt{2x+1}'
+expect_status = "full_steps"
 category = "direct"
 difficulty = "easy"
 oracle = "sympy"
@@ -92,6 +101,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "dir006"
 latex = '\lim_{x\to\pi}\cos x'
+expect_status = "full_steps"
 category = "direct"
 difficulty = "easy"
 oracle = "sympy"
@@ -101,6 +111,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "dir007"
 latex = '\lim_{x\to \frac{\pi}{6}}\sin x'
+expect_status = "full_steps"
 category = "direct"
 difficulty = "easy"
 oracle = "sympy"
@@ -110,6 +121,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "dir008"
 latex = '\lim_{x\to 1}e^{x^2-1}'
+expect_status = "full_steps"
 category = "direct"
 difficulty = "easy"
 oracle = "sympy"
@@ -119,6 +131,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "dir009"
 latex = '\lim_{x\to e}\ln x'
+expect_status = "full_steps"
 category = "direct"
 difficulty = "easy"
 oracle = "sympy"
@@ -128,6 +141,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "dir010"
 latex = '\lim_{t\to 2}\left(t^2-4t\right)^3'
+expect_status = "full_steps"
 category = "direct"
 difficulty = "easy"
 oracle = "sympy"
@@ -137,6 +151,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "dir011"
 latex = '\lim_{x\to 8}\sqrt[3]{x}'
+expect_status = "full_steps"
 category = "direct"
 difficulty = "easy"
 oracle = "sympy"
@@ -146,6 +161,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "dir012"
 latex = '\lim_{x\to -2}\left|x^2-9\right|'
+expect_status = "full_steps"
 category = "direct"
 difficulty = "easy"
 oracle = "sympy"
@@ -155,6 +171,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "dir013"
 latex = '\lim_{x\to 1}\frac{\ln x+1}{x}'
+expect_status = "full_steps"
 category = "direct"
 difficulty = "easy"
 oracle = "sympy"
@@ -164,6 +181,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "dir014"
 latex = '\lim_{x\to \frac{\pi}{4}}\tan x'
+expect_status = "full_steps"
 category = "direct"
 difficulty = "easy"
 oracle = "sympy"
@@ -173,6 +191,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "dir015"
 latex = '\lim_{x\to 0}\arctan(x+1)'
+expect_status = "full_steps"
 category = "direct"
 difficulty = "easy"
 oracle = "sympy"
@@ -182,6 +201,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "dir016"
 latex = '\lim_{x\to 3}\frac{\sqrt{x+1}}{x-1}'
+expect_status = "full_steps"
 category = "direct"
 difficulty = "easy"
 oracle = "sympy"
@@ -191,6 +211,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "dir017"
 latex = '\lim_{x\to -3}\frac{x^2-2x}{x+1}'
+expect_status = "full_steps"
 category = "direct"
 difficulty = "easy"
 oracle = "sympy"
@@ -200,6 +221,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "dir018"
 latex = '\lim_{x\to \frac{1}{2}}\left(4x^2-1\right)'
+expect_status = "full_steps"
 category = "direct"
 difficulty = "easy"
 oracle = "sympy"
@@ -209,6 +231,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "dir019"
 latex = '\lim_{x\to 2}2^{x}'
+expect_status = "full_steps"
 category = "direct"
 difficulty = "easy"
 oracle = "sympy"
@@ -218,6 +241,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "dir020"
 latex = '\lim_{x\to 0}\frac{e^{x}+e^{-x}}{2}'
+expect_status = "full_steps"
 category = "direct"
 difficulty = "easy"
 oracle = "sympy"
@@ -227,6 +251,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "dir021"
 latex = '\lim_{x\to\pi/2}x\sin x'
+expect_status = "full_steps"
 category = "direct"
 difficulty = "easy"
 oracle = "sympy"
@@ -236,6 +261,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "dir022"
 latex = '\lim_{x\to 1}\left(\frac{x+1}{x+3}\right)^{2}'
+expect_status = "full_steps"
 category = "direct"
 difficulty = "easy"
 oracle = "sympy"
@@ -245,6 +271,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "dir023"
 latex = '\lim_{x\to 0}\sqrt{9-x^2}'
+expect_status = "full_steps"
 category = "direct"
 difficulty = "easy"
 oracle = "sympy"
@@ -254,6 +281,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "dir024"
 latex = '\lim_{h\to 0}(3+h)^2'
+expect_status = "full_steps"
 category = "direct"
 difficulty = "easy"
 oracle = "sympy"
@@ -263,6 +291,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "dir025"
 latex = '\lim_{x\to 2}\ln\left(x^2-3\right)'
+expect_status = "full_steps"
 category = "direct"
 difficulty = "easy"
 oracle = "sympy"
@@ -272,6 +301,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "dir026"
 latex = '\lim_{x\to 0}\frac{1+\sin x}{2+\cos x}'
+expect_status = "full_steps"
 category = "direct"
 difficulty = "easy"
 oracle = "sympy"
@@ -281,6 +311,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "dir027"
 latex = '\lim_{x\to\pi}\frac{\sin x}{x}'
+expect_status = "full_steps"
 category = "direct"
 difficulty = "easy"
 oracle = "sympy"
@@ -290,6 +321,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "dir028"
 latex = '\lim_{x\to 1}\frac{e^{x}}{x+1}'
+expect_status = "full_steps"
 category = "direct"
 difficulty = "easy"
 oracle = "sympy"
@@ -299,6 +331,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "dir029"
 latex = '\displaystyle\lim_{x\to 3}\left(x^{2}-2\right)\left(x+1\right)'
+expect_status = "full_steps"
 category = "direct"
 difficulty = "easy"
 oracle = "sympy"
@@ -308,6 +341,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "dir030"
 latex = '\lim_{x\to 0}\cos\left(\pi e^{x}\right)'
+expect_status = "full_steps"
 category = "direct"
 difficulty = "medium"
 oracle = "sympy"
@@ -321,6 +355,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "fac001"
 latex = '\lim_{x\to 2}\frac{x^2-4}{x-2}'
+expect_status = "full_steps"
 category = "factor-cancel"
 difficulty = "easy"
 oracle = "sympy"
@@ -330,6 +365,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "fac002"
 latex = '\lim_{x\to 3}\frac{x^2-9}{x-3}'
+expect_status = "full_steps"
 category = "factor-cancel"
 difficulty = "easy"
 oracle = "sympy"
@@ -339,6 +375,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "fac003"
 latex = '\lim_{x\to 1}\frac{x^2-3x+2}{x-1}'
+expect_status = "full_steps"
 category = "factor-cancel"
 difficulty = "easy"
 oracle = "sympy"
@@ -348,6 +385,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "fac004"
 latex = '\lim_{x\to 2}\frac{x^2-5x+6}{x^2-4}'
+expect_status = "full_steps"
 category = "factor-cancel"
 difficulty = "easy"
 oracle = "sympy"
@@ -357,6 +395,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "fac005"
 latex = '\lim_{x\to -3}\frac{x^2+5x+6}{x^2-9}'
+expect_status = "full_steps"
 category = "factor-cancel"
 difficulty = "easy"
 oracle = "sympy"
@@ -366,6 +405,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "fac006"
 latex = '\lim_{x\to 4}\frac{x^2-16}{x^2-3x-4}'
+expect_status = "full_steps"
 category = "factor-cancel"
 difficulty = "easy"
 oracle = "sympy"
@@ -375,6 +415,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "fac007"
 latex = '\lim_{x\to 1}\frac{x^3-1}{x-1}'
+expect_status = "full_steps"
 category = "factor-cancel"
 difficulty = "easy"
 oracle = "sympy"
@@ -384,6 +425,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "fac008"
 latex = '\lim_{x\to 2}\frac{x^3-8}{x-2}'
+expect_status = "full_steps"
 category = "factor-cancel"
 difficulty = "easy"
 oracle = "sympy"
@@ -393,6 +435,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "fac009"
 latex = '\lim_{x\to -2}\frac{x^3+8}{x+2}'
+expect_status = "full_steps"
 category = "factor-cancel"
 difficulty = "medium"
 oracle = "sympy"
@@ -402,6 +445,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "fac010"
 latex = '\lim_{x\to 1}\frac{x^4-1}{x-1}'
+expect_status = "full_steps"
 category = "factor-cancel"
 difficulty = "easy"
 oracle = "sympy"
@@ -411,6 +455,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "fac011"
 latex = '\lim_{x\to 1}\frac{x^3-1}{x^2-1}'
+expect_status = "full_steps"
 category = "factor-cancel"
 difficulty = "medium"
 oracle = "sympy"
@@ -420,6 +465,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "fac012"
 latex = '\lim_{x\to -1}\frac{x^3+1}{x^2-1}'
+expect_status = "full_steps"
 category = "factor-cancel"
 difficulty = "medium"
 oracle = "sympy"
@@ -429,6 +475,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "fac013"
 latex = '\lim_{x\to 0}\frac{2x^3-5x^2}{x^2}'
+expect_status = "full_steps"
 category = "factor-cancel"
 difficulty = "easy"
 oracle = "sympy"
@@ -438,6 +485,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "fac014"
 latex = '\lim_{x\to 0}\frac{x^3+x^2}{2x^2-x}'
+expect_status = "full_steps"
 category = "factor-cancel"
 difficulty = "easy"
 oracle = "sympy"
@@ -447,6 +495,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "fac015"
 latex = '\lim_{h\to 0}\frac{(1+h)^2-1}{h}'
+expect_status = "full_steps"
 category = "factor-cancel"
 difficulty = "easy"
 oracle = "sympy"
@@ -456,6 +505,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "fac016"
 latex = '\lim_{h\to 0}\frac{(2+h)^3-8}{h}'
+expect_status = "full_steps"
 category = "factor-cancel"
 difficulty = "medium"
 oracle = "sympy"
@@ -465,6 +515,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "fac017"
 latex = '\lim_{x\to 3}\frac{2x^2-5x-3}{x-3}'
+expect_status = "full_steps"
 category = "factor-cancel"
 difficulty = "easy"
 oracle = "sympy"
@@ -474,6 +525,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "fac018"
 latex = '\lim_{x\to \frac{1}{2}}\frac{2x^2+x-1}{2x-1}'
+expect_status = "full_steps"
 category = "factor-cancel"
 difficulty = "medium"
 oracle = "sympy"
@@ -483,6 +535,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "fac019"
 latex = '\lim_{x\to -\frac{1}{3}}\frac{3x^2-2x-1}{3x+1}'
+expect_status = "full_steps"
 category = "factor-cancel"
 difficulty = "medium"
 oracle = "sympy"
@@ -492,6 +545,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "fac020"
 latex = '\lim_{x\to 2}\frac{x^4-16}{x-2}'
+expect_status = "full_steps"
 category = "factor-cancel"
 difficulty = "medium"
 oracle = "sympy"
@@ -501,6 +555,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "fac021"
 latex = '\lim_{x\to 1}\frac{x^5-1}{x-1}'
+expect_status = "full_steps"
 category = "factor-cancel"
 difficulty = "medium"
 oracle = "sympy"
@@ -510,6 +565,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "fac022"
 latex = '\lim_{x\to 2}\frac{x^2-4x+4}{x^2-x-2}'
+expect_status = "full_steps"
 category = "factor-cancel"
 difficulty = "easy"
 oracle = "sympy"
@@ -519,6 +575,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "fac023"
 latex = '\lim_{x\to 1}\frac{x^2-2x+1}{x^3-x}'
+expect_status = "full_steps"
 category = "factor-cancel"
 difficulty = "medium"
 oracle = "sympy"
@@ -528,6 +585,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "fac024"
 latex = '\lim_{x\to 3}\frac{x^3-27}{x^2-9}'
+expect_status = "full_steps"
 category = "factor-cancel"
 difficulty = "medium"
 oracle = "sympy"
@@ -537,6 +595,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "fac025"
 latex = '\lim_{x\to -2}\frac{x^2+x-2}{x^2+5x+6}'
+expect_status = "full_steps"
 category = "factor-cancel"
 difficulty = "easy"
 oracle = "sympy"
@@ -546,6 +605,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "fac026"
 latex = '\lim_{x\to 1}\frac{x^3-3x+2}{x^2-1}'
+expect_status = "full_steps"
 category = "factor-cancel"
 difficulty = "medium"
 oracle = "sympy"
@@ -555,6 +615,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "fac027"
 latex = '\lim_{x\to 1}\frac{x^3-3x+2}{x^4-4x+3}'
+expect_status = "full_steps"
 category = "factor-cancel"
 difficulty = "hard"
 oracle = "sympy"
@@ -564,6 +625,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "fac028"
 latex = '\lim_{x\to 2}\frac{x^3-2x^2-4x+8}{x^2-4x+4}'
+expect_status = "full_steps"
 category = "factor-cancel"
 difficulty = "hard"
 oracle = "sympy"
@@ -573,6 +635,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "fac029"
 latex = '\lim_{t\to 1}\frac{t^4-1}{t^3-1}'
+expect_status = "full_steps"
 category = "factor-cancel"
 difficulty = "medium"
 oracle = "sympy"
@@ -582,6 +645,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "fac030"
 latex = '\lim_{x\to 0}\frac{(x+3)^2-9}{x}'
+expect_status = "full_steps"
 category = "factor-cancel"
 difficulty = "easy"
 oracle = "sympy"
@@ -591,6 +655,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "fac031"
 latex = '\lim_{x\to 0}\frac{\frac{1}{x+2}-\frac{1}{2}}{x}'
+expect_status = "full_steps"
 category = "factor-cancel"
 difficulty = "medium"
 oracle = "sympy"
@@ -600,6 +665,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "fac032"
 latex = '\lim_{x\to 3}\frac{\frac{1}{x}-\frac{1}{3}}{x-3}'
+expect_status = "full_steps"
 category = "factor-cancel"
 difficulty = "medium"
 oracle = "sympy"
@@ -609,6 +675,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "fac033"
 latex = '\lim_{x\to 1}\frac{\frac{1}{x^2}-1}{x-1}'
+expect_status = "full_steps"
 category = "factor-cancel"
 difficulty = "medium"
 oracle = "sympy"
@@ -618,6 +685,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "fac034"
 latex = '\lim_{h\to 0}\frac{\frac{1}{(2+h)^2}-\frac{1}{4}}{h}'
+expect_status = "full_steps"
 category = "factor-cancel"
 difficulty = "hard"
 oracle = "sympy"
@@ -627,6 +695,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "fac035"
 latex = '\lim_{x\to 2}\frac{3x^2-x-10}{x^2-4}'
+expect_status = "full_steps"
 category = "factor-cancel"
 difficulty = "easy"
 oracle = "sympy"
@@ -636,6 +705,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "fac036"
 latex = '\lim_{x\to -1}\frac{2x^2+3x+1}{x^2-2x-3}'
+expect_status = "full_steps"
 category = "factor-cancel"
 difficulty = "easy"
 oracle = "sympy"
@@ -645,6 +715,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "fac037"
 latex = '\lim_{x\to 0}\frac{(1+x)^3-1}{x}'
+expect_status = "full_steps"
 category = "factor-cancel"
 difficulty = "easy"
 oracle = "sympy"
@@ -654,6 +725,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "fac038"
 latex = '\lim_{x\to 0}\frac{(2-x)^2-4}{x}'
+expect_status = "full_steps"
 category = "factor-cancel"
 difficulty = "easy"
 oracle = "sympy"
@@ -663,6 +735,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "fac039"
 latex = '\lim_{x\to 1}\frac{x^6-1}{x^4-1}'
+expect_status = "full_steps"
 category = "factor-cancel"
 difficulty = "medium"
 oracle = "sympy"
@@ -672,6 +745,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "fac040"
 latex = '\lim_{x\to -2}\frac{x^4-16}{x^3+8}'
+expect_status = "full_steps"
 category = "factor-cancel"
 difficulty = "medium"
 oracle = "sympy"
@@ -681,6 +755,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "fac041"
 latex = '\lim_{x\to 1}\frac{2x^3-x^2-1}{x-1}'
+expect_status = "full_steps"
 category = "factor-cancel"
 difficulty = "medium"
 oracle = "sympy"
@@ -690,6 +765,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "fac042"
 latex = '\lim_{x\to 3}\frac{x^3-5x^2+3x+9}{x^3-8x^2+21x-18}'
+expect_status = "full_steps"
 category = "factor-cancel"
 difficulty = "hard"
 oracle = "sympy"
@@ -699,6 +775,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "fac043"
 latex = '\lim_{x\to 2}\frac{x^2-x-2}{x^3-8}'
+expect_status = "full_steps"
 category = "factor-cancel"
 difficulty = "medium"
 oracle = "sympy"
@@ -708,6 +785,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "fac044"
 latex = '\lim_{x\to -3}\frac{x^3+27}{x+3}'
+expect_status = "full_steps"
 category = "factor-cancel"
 difficulty = "medium"
 oracle = "sympy"
@@ -717,6 +795,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "fac045"
 latex = '\lim_{x\to \frac{2}{3}}\frac{9x^2-4}{3x-2}'
+expect_status = "full_steps"
 category = "factor-cancel"
 difficulty = "medium"
 oracle = "sympy"
@@ -726,6 +805,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "fac046"
 latex = '\lim_{x\to 1}\frac{x^{3}+x-2}{x^2-1}'
+expect_status = "full_steps"
 category = "factor-cancel"
 difficulty = "medium"
 oracle = "sympy"
@@ -735,6 +815,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "fac047"
 latex = '\lim_{x\to 0}\frac{x^4-2x^2}{x^3+x^2}'
+expect_status = "full_steps"
 category = "factor-cancel"
 difficulty = "easy"
 oracle = "sympy"
@@ -744,6 +825,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "fac048"
 latex = '\lim_{x\to 2}\frac{\frac{1}{x}-\frac{1}{2}}{x^2-4}'
+expect_status = "full_steps"
 category = "factor-cancel"
 difficulty = "hard"
 oracle = "sympy"
@@ -753,6 +835,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "fac049"
 latex = '\lim_{x\rightarrow 6}\frac{x^2-7x+6}{x-6}'
+expect_status = "full_steps"
 category = "factor-cancel"
 difficulty = "easy"
 oracle = "sympy"
@@ -762,6 +845,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "fac050"
 latex = '\lim_{x\to -1}\frac{(x+1)^2}{x^2+4x+3}'
+expect_status = "full_steps"
 category = "factor-cancel"
 difficulty = "medium"
 oracle = "sympy"
@@ -775,6 +859,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "conj001"
 latex = '\lim_{x\to 4}\frac{\sqrt{x}-2}{x-4}'
+expect_status = "full_steps"
 category = "conjugate"
 difficulty = "easy"
 oracle = "sympy"
@@ -784,6 +869,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "conj002"
 latex = '\lim_{x\to 9}\frac{x-9}{\sqrt{x}-3}'
+expect_status = "full_steps"
 category = "conjugate"
 difficulty = "easy"
 oracle = "sympy"
@@ -793,6 +879,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "conj003"
 latex = '\lim_{x\to 0}\frac{\sqrt{x+1}-1}{x}'
+expect_status = "full_steps"
 category = "conjugate"
 difficulty = "easy"
 oracle = "sympy"
@@ -802,6 +889,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "conj004"
 latex = '\lim_{x\to 0}\frac{\sqrt{4+x}-2}{x}'
+expect_status = "full_steps"
 category = "conjugate"
 difficulty = "easy"
 oracle = "sympy"
@@ -811,6 +899,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "conj005"
 latex = '\lim_{x\to 0}\frac{\sqrt{9-x}-3}{x}'
+expect_status = "full_steps"
 category = "conjugate"
 difficulty = "easy"
 oracle = "sympy"
@@ -820,6 +909,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "conj006"
 latex = '\lim_{x\to 0}\frac{x}{\sqrt{x+4}-2}'
+expect_status = "full_steps"
 category = "conjugate"
 difficulty = "easy"
 oracle = "sympy"
@@ -829,6 +919,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "conj007"
 latex = '\lim_{x\to 1}\frac{\sqrt{x}-1}{x-1}'
+expect_status = "full_steps"
 category = "conjugate"
 difficulty = "easy"
 oracle = "sympy"
@@ -838,6 +929,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "conj008"
 latex = '\lim_{x\to 3}\frac{\sqrt{x+1}-2}{x-3}'
+expect_status = "full_steps"
 category = "conjugate"
 difficulty = "easy"
 oracle = "sympy"
@@ -847,6 +939,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "conj009"
 latex = '\lim_{x\to 2}\frac{\sqrt{x+2}-2}{x^2-4}'
+expect_status = "full_steps"
 category = "conjugate"
 difficulty = "medium"
 oracle = "sympy"
@@ -856,6 +949,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "conj010"
 latex = '\lim_{x\to 0}\frac{\sqrt{1+x}-\sqrt{1-x}}{x}'
+expect_status = "full_steps"
 category = "conjugate"
 difficulty = "medium"
 oracle = "sympy"
@@ -865,6 +959,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "conj011"
 latex = '\lim_{x\to 0}\frac{\sqrt{x^2+9}-3}{x^2}'
+expect_status = "full_steps"
 category = "conjugate"
 difficulty = "medium"
 oracle = "sympy"
@@ -874,6 +969,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "conj012"
 latex = '\lim_{h\to 0}\frac{\sqrt{9+h}-3}{h}'
+expect_status = "full_steps"
 category = "conjugate"
 difficulty = "easy"
 oracle = "sympy"
@@ -883,6 +979,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "conj013"
 latex = '\lim_{x\to 16}\frac{4-\sqrt{x}}{16x-x^2}'
+expect_status = "full_steps"
 category = "conjugate"
 difficulty = "medium"
 oracle = "sympy"
@@ -892,6 +989,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "conj014"
 latex = '\lim_{x\to 1}\frac{x-1}{\sqrt{x+3}-2}'
+expect_status = "full_steps"
 category = "conjugate"
 difficulty = "easy"
 oracle = "sympy"
@@ -901,6 +999,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "conj015"
 latex = '\lim_{x\to 0}\frac{\sqrt{2x+1}-1}{3x}'
+expect_status = "full_steps"
 category = "conjugate"
 difficulty = "easy"
 oracle = "sympy"
@@ -910,6 +1009,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "conj016"
 latex = '\lim_{x\to 4}\frac{x^2-16}{\sqrt{x}-2}'
+expect_status = "full_steps"
 category = "conjugate"
 difficulty = "medium"
 oracle = "sympy"
@@ -919,6 +1019,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "conj017"
 latex = '\lim_{x\to 0}\frac{2-\sqrt{4-x}}{x}'
+expect_status = "full_steps"
 category = "conjugate"
 difficulty = "easy"
 oracle = "sympy"
@@ -928,6 +1029,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "conj018"
 latex = '\lim_{x\to 3}\frac{\sqrt{x+6}-x}{x-3}'
+expect_status = "full_steps"
 category = "conjugate"
 difficulty = "medium"
 oracle = "sympy"
@@ -937,6 +1039,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "conj019"
 latex = '\lim_{x\to 1}\frac{\sqrt{x+8}-3}{\sqrt{x+3}-2}'
+expect_status = "full_steps"
 category = "conjugate"
 difficulty = "hard"
 oracle = "sympy"
@@ -946,6 +1049,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "conj020"
 latex = '\lim_{x\to 0}\frac{\sqrt{1+3x}-1}{\sqrt{4+x}-2}'
+expect_status = "full_steps"
 category = "conjugate"
 difficulty = "hard"
 oracle = "sympy"
@@ -955,6 +1059,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "conj021"
 latex = '\lim_{x\to 1}\frac{\sqrt[3]{x}-1}{\sqrt{x}-1}'
+expect_status = "full_steps"
 category = "conjugate"
 difficulty = "hard"
 oracle = "sympy"
@@ -964,6 +1069,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "conj022"
 latex = '\lim_{x\to 1}\frac{\sqrt[3]{x}-1}{x-1}'
+expect_status = "full_steps"
 category = "conjugate"
 difficulty = "medium"
 oracle = "sympy"
@@ -973,6 +1079,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "conj023"
 latex = '\lim_{x\to 0}\frac{\sqrt[3]{1+x}-1}{x}'
+expect_status = "full_steps"
 category = "conjugate"
 difficulty = "medium"
 oracle = "sympy"
@@ -982,6 +1089,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "conj024"
 latex = '\lim_{x\to 2}\frac{\sqrt{3x-2}-\sqrt{x+2}}{x-2}'
+expect_status = "full_steps"
 category = "conjugate"
 difficulty = "hard"
 oracle = "sympy"
@@ -991,6 +1099,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "conj025"
 latex = '\lim_{x\to 1}\frac{\sqrt{5-x}-2}{\sqrt{2-x}-1}'
+expect_status = "full_steps"
 category = "conjugate"
 difficulty = "hard"
 oracle = "sympy"
@@ -1000,6 +1109,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "conj026"
 latex = '\lim_{x\to 0}\frac{x^2}{\sqrt{1+x^2}-1}'
+expect_status = "full_steps"
 category = "conjugate"
 difficulty = "medium"
 oracle = "sympy"
@@ -1009,6 +1119,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "conj027"
 latex = '\lim_{x\to 4}\frac{\sqrt{2x+1}-3}{\sqrt{x}-2}'
+expect_status = "full_steps"
 category = "conjugate"
 difficulty = "hard"
 oracle = "sympy"
@@ -1018,6 +1129,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "conj028"
 latex = '\lim_{x\to 0}\frac{\sqrt{x+1}-\sqrt{2x+1}}{x}'
+expect_status = "full_steps"
 category = "conjugate"
 difficulty = "medium"
 oracle = "sympy"
@@ -1027,6 +1139,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "conj029"
 latex = '\lim_{x\to 9}\frac{\sqrt{x}-3}{x^2-81}'
+expect_status = "full_steps"
 category = "conjugate"
 difficulty = "medium"
 oracle = "sympy"
@@ -1036,6 +1149,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "conj030"
 latex = '\lim_{x\to 0}\frac{3x}{\sqrt{1+x}-\sqrt{1-x}}'
+expect_status = "full_steps"
 category = "conjugate"
 difficulty = "medium"
 oracle = "sympy"
@@ -1045,6 +1159,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "conj031"
 latex = '\lim_{x\to 0}\frac{\sqrt{x^2+x+1}-1}{x}'
+expect_status = "full_steps"
 category = "conjugate"
 difficulty = "medium"
 oracle = "sympy"
@@ -1054,6 +1169,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "conj032"
 latex = '\lim_{x\to 1}\frac{\sqrt{x^2+3}-2}{x-1}'
+expect_status = "full_steps"
 category = "conjugate"
 difficulty = "medium"
 oracle = "sympy"
@@ -1063,6 +1179,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "conj033"
 latex = '\lim_{x\to 0}\frac{\sqrt[4]{1+x}-1}{x}'
+expect_status = "full_steps"
 category = "conjugate"
 difficulty = "hard"
 oracle = "sympy"
@@ -1076,6 +1193,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ratinf001"
 latex = '\lim_{x\to\infty}\frac{3x+1}{2x-5}'
+expect_status = "full_steps"
 category = "rational-infinity"
 difficulty = "easy"
 oracle = "sympy"
@@ -1085,6 +1203,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ratinf002"
 latex = '\lim_{x\to\infty}\frac{x^2+1}{3x^2-x}'
+expect_status = "full_steps"
 category = "rational-infinity"
 difficulty = "easy"
 oracle = "sympy"
@@ -1094,6 +1213,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ratinf003"
 latex = '\lim_{x\to\infty}\frac{5x^3-2x}{x^3+4}'
+expect_status = "full_steps"
 category = "rational-infinity"
 difficulty = "easy"
 oracle = "sympy"
@@ -1103,6 +1223,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ratinf004"
 latex = '\lim_{x\to\infty}\frac{x+3}{x^2+1}'
+expect_status = "full_steps"
 category = "rational-infinity"
 difficulty = "easy"
 oracle = "sympy"
@@ -1112,6 +1233,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ratinf005"
 latex = '\lim_{x\to\infty}\frac{x^2}{x+1}'
+expect_status = "full_steps"
 category = "rational-infinity"
 difficulty = "easy"
 oracle = "sympy"
@@ -1121,6 +1243,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ratinf006"
 latex = '\lim_{x\to -\infty}\frac{x^3}{x^2+1}'
+expect_status = "full_steps"
 category = "rational-infinity"
 difficulty = "easy"
 oracle = "sympy"
@@ -1130,6 +1253,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ratinf007"
 latex = '\lim_{x\to -\infty}\frac{2x^2-x}{5x^2+3}'
+expect_status = "full_steps"
 category = "rational-infinity"
 difficulty = "easy"
 oracle = "sympy"
@@ -1139,6 +1263,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ratinf008"
 latex = '\lim_{x\to\infty}\frac{4-x}{2x+7}'
+expect_status = "full_steps"
 category = "rational-infinity"
 difficulty = "easy"
 oracle = "sympy"
@@ -1148,6 +1273,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ratinf009"
 latex = '\lim_{x\to\infty}\left(x^3-100x^2\right)'
+expect_status = "full_steps"
 category = "rational-infinity"
 difficulty = "easy"
 oracle = "sympy"
@@ -1157,6 +1283,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ratinf010"
 latex = '\lim_{x\to-\infty}\left(x^3+2x\right)'
+expect_status = "full_steps"
 category = "rational-infinity"
 difficulty = "easy"
 oracle = "sympy"
@@ -1166,6 +1293,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ratinf011"
 latex = '\lim_{x\to-\infty}\left(2x^4-x^3\right)'
+expect_status = "full_steps"
 category = "rational-infinity"
 difficulty = "easy"
 oracle = "sympy"
@@ -1175,6 +1303,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ratinf012"
 latex = '\lim_{x\to\infty}\frac{(2x+1)^2}{x^2+4}'
+expect_status = "full_steps"
 category = "rational-infinity"
 difficulty = "easy"
 oracle = "sympy"
@@ -1184,6 +1313,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ratinf013"
 latex = '\lim_{x\to\infty}\frac{(x-1)(x+2)}{(2x+3)(x-4)}'
+expect_status = "full_steps"
 category = "rational-infinity"
 difficulty = "easy"
 oracle = "sympy"
@@ -1193,6 +1323,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ratinf014"
 latex = '\lim_{x\to\infty}\frac{x^4-3x}{2x^4+x^2+1}'
+expect_status = "full_steps"
 category = "rational-infinity"
 difficulty = "easy"
 oracle = "sympy"
@@ -1202,6 +1333,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ratinf015"
 latex = '\lim_{x\to\infty}\frac{7x^5}{x^6-1}'
+expect_status = "full_steps"
 category = "rational-infinity"
 difficulty = "easy"
 oracle = "sympy"
@@ -1211,6 +1343,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ratinf016"
 latex = '\lim_{x\to -\infty}\frac{3x^5-x}{x^4+2}'
+expect_status = "full_steps"
 category = "rational-infinity"
 difficulty = "medium"
 oracle = "sympy"
@@ -1220,6 +1353,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ratinf017"
 latex = '\lim_{x\to\infty}\frac{(1-2x)^3}{x^3+1}'
+expect_status = "full_steps"
 category = "rational-infinity"
 difficulty = "medium"
 oracle = "sympy"
@@ -1229,6 +1363,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ratinf018"
 latex = '\lim_{x\to\infty}\frac{x^2-x+1}{1-x^2}'
+expect_status = "full_steps"
 category = "rational-infinity"
 difficulty = "easy"
 oracle = "sympy"
@@ -1238,6 +1373,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ratinf019"
 latex = '\lim_{t\to\infty}\frac{t^2+2t}{t^3-1}'
+expect_status = "full_steps"
 category = "rational-infinity"
 difficulty = "easy"
 oracle = "sympy"
@@ -1247,6 +1383,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ratinf020"
 latex = '\lim_{x\to-\infty}\frac{x+1}{x-1}'
+expect_status = "full_steps"
 category = "rational-infinity"
 difficulty = "easy"
 oracle = "sympy"
@@ -1256,6 +1393,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ratinf021"
 latex = '\lim_{x\to\infty}\frac{x^3+x}{x^2-x+1}'
+expect_status = "full_steps"
 category = "rational-infinity"
 difficulty = "easy"
 oracle = "sympy"
@@ -1265,6 +1403,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ratinf022"
 latex = '\lim_{x\to-\infty}\frac{1-x^2}{x+3}'
+expect_status = "full_steps"
 category = "rational-infinity"
 difficulty = "medium"
 oracle = "sympy"
@@ -1274,6 +1413,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ratinf023"
 latex = '\lim_{x\to\infty}\frac{3x^2+2x}{\left(x+1\right)^2}'
+expect_status = "full_steps"
 category = "rational-infinity"
 difficulty = "easy"
 oracle = "sympy"
@@ -1283,6 +1423,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ratinf024"
 latex = '\lim_{x\to\infty}\left(\frac{2x+3}{3x-1}\right)^2'
+expect_status = "full_steps"
 category = "rational-infinity"
 difficulty = "easy"
 oracle = "sympy"
@@ -1292,6 +1433,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ratinf025"
 latex = '\lim_{x\to\infty}\frac{(x+1)^4}{(2x-1)^4}'
+expect_status = "full_steps"
 category = "rational-infinity"
 difficulty = "easy"
 oracle = "sympy"
@@ -1301,6 +1443,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ratinf026"
 latex = '\lim_{x\to\infty}\frac{6x^2+5}{(1-3x)(2x+1)}'
+expect_status = "full_steps"
 category = "rational-infinity"
 difficulty = "easy"
 oracle = "sympy"
@@ -1310,6 +1453,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ratinf027"
 latex = '\lim_{x\to-\infty}\frac{4x^3-x^2}{2x^3+5}'
+expect_status = "full_steps"
 category = "rational-infinity"
 difficulty = "easy"
 oracle = "sympy"
@@ -1319,6 +1463,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ratinf028"
 latex = '\lim_{x\to\infty}\left(1-\frac{3}{x}+\frac{2}{x^2}\right)'
+expect_status = "full_steps"
 category = "rational-infinity"
 difficulty = "easy"
 oracle = "sympy"
@@ -1328,6 +1473,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ratinf029"
 latex = '\lim_{x\to\infty}\frac{2x-1}{\left(x+3\right)\left(x-2\right)}'
+expect_status = "full_steps"
 category = "rational-infinity"
 difficulty = "easy"
 oracle = "sympy"
@@ -1337,6 +1483,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ratinf030"
 latex = '\lim_{x\to\infty}\frac{x^{4}+1}{x^{2}-5}'
+expect_status = "full_steps"
 category = "rational-infinity"
 difficulty = "easy"
 oracle = "sympy"
@@ -1346,6 +1493,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ratinf031"
 latex = '\lim_{x\to-\infty}\left(5-x^2\right)'
+expect_status = "full_steps"
 category = "rational-infinity"
 difficulty = "easy"
 oracle = "sympy"
@@ -1355,6 +1503,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ratinf032"
 latex = '\lim_{x\to-\infty}\frac{2x^5+x}{3x^5-x^2+7}'
+expect_status = "full_steps"
 category = "rational-infinity"
 difficulty = "easy"
 oracle = "sympy"
@@ -1364,6 +1513,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ratinf033"
 latex = '\lim_{x\to\infty}\frac{\frac{1}{x}+2}{\frac{3}{x}-1}'
+expect_status = "full_steps"
 category = "rational-infinity"
 difficulty = "easy"
 oracle = "sympy"
@@ -1373,6 +1523,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ratinf034"
 latex = '\lim_{x\to\infty}\frac{(3x-1)(x+2)(2x+5)}{x^3}'
+expect_status = "full_steps"
 category = "rational-infinity"
 difficulty = "easy"
 oracle = "sympy"
@@ -1382,6 +1533,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ratinf035"
 latex = '\lim_{x\to\infty}\frac{x^2(x+1)}{(x^2+1)(x-1)}'
+expect_status = "full_steps"
 category = "rational-infinity"
 difficulty = "easy"
 oracle = "sympy"
@@ -1391,6 +1543,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ratinf036"
 latex = '\lim_{x\to-\infty}\frac{x^4-x}{2x^3+x^2}'
+expect_status = "full_steps"
 category = "rational-infinity"
 difficulty = "medium"
 oracle = "sympy"
@@ -1400,6 +1553,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ratinf037"
 latex = '\lim_{x\to\infty}\frac{-x^3+2}{4x^2+x}'
+expect_status = "full_steps"
 category = "rational-infinity"
 difficulty = "easy"
 oracle = "sympy"
@@ -1418,6 +1572,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ratinf039"
 latex = '\lim_{x\to+\infty}\frac{x^{3}-2x^{2}+1}{5x^{3}+x}'
+expect_status = "full_steps"
 category = "rational-infinity"
 difficulty = "easy"
 oracle = "sympy"
@@ -1427,6 +1582,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ratinf040"
 latex = '\lim_{x\to\infty}\frac{(2x^{2}-1)^{3}}{(x^{3}+1)^{2}}'
+expect_status = "full_steps"
 category = "rational-infinity"
 difficulty = "hard"
 oracle = "sympy"
@@ -1440,6 +1596,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "radinf001"
 latex = '\lim_{x\to\infty}\left(\sqrt{x^2+x}-x\right)'
+expect_status = "full_steps"
 category = "radical-infinity"
 difficulty = "medium"
 oracle = "sympy"
@@ -1449,6 +1606,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "radinf002"
 latex = '\lim_{x\to\infty}\left(\sqrt{x^2+4x}-x\right)'
+expect_status = "full_steps"
 category = "radical-infinity"
 difficulty = "medium"
 oracle = "sympy"
@@ -1458,6 +1616,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "radinf003"
 latex = '\lim_{x\to\infty}\left(\sqrt{x+1}-\sqrt{x}\right)'
+expect_status = "full_steps"
 category = "radical-infinity"
 difficulty = "medium"
 oracle = "sympy"
@@ -1467,6 +1626,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "radinf004"
 latex = '\lim_{x\to\infty}\left(\sqrt{x^2+1}-\sqrt{x^2-1}\right)'
+expect_status = "full_steps"
 category = "radical-infinity"
 difficulty = "medium"
 oracle = "sympy"
@@ -1476,6 +1636,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "radinf005"
 latex = '\lim_{x\to\infty}\frac{\sqrt{x^2+1}}{x}'
+expect_status = "full_steps"
 category = "radical-infinity"
 difficulty = "easy"
 oracle = "sympy"
@@ -1485,6 +1646,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "radinf006"
 latex = '\lim_{x\to -\infty}\frac{\sqrt{x^2+1}}{x}'
+expect_status = "full_steps"
 category = "radical-infinity"
 difficulty = "medium"
 oracle = "sympy"
@@ -1494,6 +1656,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "radinf007"
 latex = '\lim_{x\to\infty}\frac{\sqrt{4x^2+3}}{2x-1}'
+expect_status = "full_steps"
 category = "radical-infinity"
 difficulty = "easy"
 oracle = "sympy"
@@ -1503,6 +1666,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "radinf008"
 latex = '\lim_{x\to-\infty}\frac{\sqrt{9x^2-x}}{3x+2}'
+expect_status = "full_steps"
 category = "radical-infinity"
 difficulty = "medium"
 oracle = "sympy"
@@ -1512,6 +1676,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "radinf009"
 latex = '\lim_{x\to\infty}\frac{x}{\sqrt{x^2+5}}'
+expect_status = "full_steps"
 category = "radical-infinity"
 difficulty = "easy"
 oracle = "sympy"
@@ -1521,6 +1686,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "radinf010"
 latex = '\lim_{x\to\infty}\left(x-\sqrt{x^2-3x}\right)'
+expect_status = "full_steps"
 category = "radical-infinity"
 difficulty = "medium"
 oracle = "sympy"
@@ -1530,6 +1696,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "radinf011"
 latex = '\lim_{x\to-\infty}\left(x+\sqrt{x^2+2x}\right)'
+expect_status = "full_steps"
 category = "radical-infinity"
 difficulty = "hard"
 oracle = "sympy"
@@ -1539,6 +1706,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "radinf012"
 latex = '\lim_{x\to\infty}\left(\sqrt{x^2+3x+1}-\sqrt{x^2-x}\right)'
+expect_status = "full_steps"
 category = "radical-infinity"
 difficulty = "medium"
 oracle = "sympy"
@@ -1548,6 +1716,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "radinf013"
 latex = '\lim_{x\to\infty}\left(\sqrt{4x^2+x}-2x\right)'
+expect_status = "full_steps"
 category = "radical-infinity"
 difficulty = "medium"
 oracle = "sympy"
@@ -1557,6 +1726,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "radinf014"
 latex = '\lim_{x\to\infty}\frac{\sqrt{x}+1}{\sqrt{x}-1}'
+expect_status = "full_steps"
 category = "radical-infinity"
 difficulty = "easy"
 oracle = "sympy"
@@ -1566,6 +1736,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "radinf015"
 latex = '\lim_{x\to\infty}\frac{\sqrt{x}}{x+1}'
+expect_status = "full_steps"
 category = "radical-infinity"
 difficulty = "easy"
 oracle = "sympy"
@@ -1575,6 +1746,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "radinf016"
 latex = '\lim_{x\to\infty}\frac{\sqrt{x^3+1}}{x}'
+expect_status = "full_steps"
 category = "radical-infinity"
 difficulty = "easy"
 oracle = "sympy"
@@ -1584,6 +1756,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "radinf017"
 latex = '\lim_{x\to\infty}\frac{\sqrt[3]{x^3+2x}}{x+1}'
+expect_status = "full_steps"
 category = "radical-infinity"
 difficulty = "medium"
 oracle = "sympy"
@@ -1593,6 +1766,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "radinf018"
 latex = '\lim_{x\to\infty}\left(\sqrt[3]{x^3+x^2}-x\right)'
+expect_status = "full_steps"
 category = "radical-infinity"
 difficulty = "hard"
 oracle = "sympy"
@@ -1602,6 +1776,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "radinf019"
 latex = '\lim_{x\to\infty}x\left(\sqrt{x^2+1}-x\right)'
+expect_status = "full_steps"
 category = "radical-infinity"
 difficulty = "hard"
 oracle = "sympy"
@@ -1620,6 +1795,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "radinf021"
 latex = '\lim_{x\to-\infty}\frac{2x-1}{\sqrt{x^2+x}}'
+expect_status = "full_steps"
 category = "radical-infinity"
 difficulty = "medium"
 oracle = "sympy"
@@ -1629,6 +1805,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "radinf022"
 latex = '\lim_{x\to\infty}\left(\sqrt{x^2+2x}-\sqrt{x^2-2x}\right)'
+expect_status = "full_steps"
 category = "radical-infinity"
 difficulty = "medium"
 oracle = "sympy"
@@ -1656,6 +1833,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "radinf025"
 latex = '\lim_{x\to -\infty}\left(\sqrt{x^2-x}+x\right)'
+expect_status = "full_steps"
 category = "radical-infinity"
 difficulty = "hard"
 oracle = "sympy"
@@ -1665,6 +1843,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "radinf026"
 latex = '\lim_{x\to\infty}\frac{3x+\sqrt{x}}{x-\sqrt{x}}'
+expect_status = "full_steps"
 category = "radical-infinity"
 difficulty = "easy"
 oracle = "sympy"
@@ -1674,6 +1853,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "radinf027"
 latex = '\lim_{x\to\infty}\left(\sqrt{9x^2+x}-3x\right)'
+expect_status = "full_steps"
 category = "radical-infinity"
 difficulty = "medium"
 oracle = "sympy"
@@ -1683,6 +1863,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "radinf028"
 latex = '\lim_{x\to\infty}\left(2x-\sqrt{4x^2-5x+1}\right)'
+expect_status = "full_steps"
 category = "radical-infinity"
 difficulty = "medium"
 oracle = "sympy"
@@ -1692,6 +1873,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "radinf029"
 latex = '\lim_{x\to\infty}\frac{\sqrt{x^4+1}}{x^2+1}'
+expect_status = "full_steps"
 category = "radical-infinity"
 difficulty = "easy"
 oracle = "sympy"
@@ -1701,6 +1883,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "radinf030"
 latex = '\lim_{x\to-\infty}\frac{\sqrt{4x^2+1}-x}{x}'
+expect_status = "full_steps"
 category = "radical-infinity"
 difficulty = "hard"
 oracle = "sympy"
@@ -1714,6 +1897,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "trig001"
 latex = '\lim_{x\to 0}\frac{\sin x}{x}'
+expect_status = "full_steps"
 category = "trig-standard"
 difficulty = "easy"
 oracle = "sympy"
@@ -1723,6 +1907,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "trig002"
 latex = '\lim_{x\to 0}\frac{\sin 3x}{x}'
+expect_status = "full_steps"
 category = "trig-standard"
 difficulty = "easy"
 oracle = "sympy"
@@ -1732,6 +1917,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "trig003"
 latex = '\lim_{x\to 0}\frac{\sin 5x}{2x}'
+expect_status = "full_steps"
 category = "trig-standard"
 difficulty = "easy"
 oracle = "sympy"
@@ -1741,6 +1927,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "trig004"
 latex = '\lim_{x\to 0}\frac{\sin 4x}{\sin 7x}'
+expect_status = "full_steps"
 category = "trig-standard"
 difficulty = "easy"
 oracle = "sympy"
@@ -1750,6 +1937,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "trig005"
 latex = '\lim_{x\to 0}\frac{\tan x}{x}'
+expect_status = "full_steps"
 category = "trig-standard"
 difficulty = "easy"
 oracle = "sympy"
@@ -1759,6 +1947,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "trig006"
 latex = '\lim_{x\to 0}\frac{\tan 2x}{3x}'
+expect_status = "full_steps"
 category = "trig-standard"
 difficulty = "easy"
 oracle = "sympy"
@@ -1768,6 +1957,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "trig007"
 latex = '\lim_{x\to 0}\frac{1-\cos x}{x^2}'
+expect_status = "full_steps"
 category = "trig-standard"
 difficulty = "easy"
 oracle = "sympy"
@@ -1777,6 +1967,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "trig008"
 latex = '\lim_{x\to 0}\frac{1-\cos x}{x}'
+expect_status = "full_steps"
 category = "trig-standard"
 difficulty = "easy"
 oracle = "sympy"
@@ -1786,6 +1977,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "trig009"
 latex = '\lim_{x\to 0}\frac{1-\cos 2x}{x^2}'
+expect_status = "full_steps"
 category = "trig-standard"
 difficulty = "medium"
 oracle = "sympy"
@@ -1795,6 +1987,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "trig010"
 latex = '\lim_{x\to 0}\frac{x}{\sin x}'
+expect_status = "full_steps"
 category = "trig-standard"
 difficulty = "easy"
 oracle = "sympy"
@@ -1804,6 +1997,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "trig011"
 latex = '\lim_{x\to 0}\frac{\sin^2 3x}{x^2}'
+expect_status = "full_steps"
 category = "trig-standard"
 difficulty = "medium"
 oracle = "sympy"
@@ -1813,6 +2007,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "trig012"
 latex = '\lim_{x\to 0}\frac{\sin(x^2)}{x}'
+expect_status = "full_steps"
 category = "trig-standard"
 difficulty = "medium"
 oracle = "sympy"
@@ -1822,6 +2017,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "trig013"
 latex = '\lim_{x\to 0}\frac{\sin(x^2)}{x^2}'
+expect_status = "full_steps"
 category = "trig-standard"
 difficulty = "easy"
 oracle = "sympy"
@@ -1831,6 +2027,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "trig014"
 latex = '\lim_{x\to 0}\frac{\tan 3x}{\sin 2x}'
+expect_status = "full_steps"
 category = "trig-standard"
 difficulty = "easy"
 oracle = "sympy"
@@ -1840,6 +2037,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "trig015"
 latex = '\lim_{x\to 0}x\cot x'
+expect_status = "full_steps"
 category = "trig-standard"
 difficulty = "medium"
 oracle = "sympy"
@@ -1849,6 +2047,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "trig016"
 latex = '\lim_{x\to 0}\frac{\sin x}{x+\tan x}'
+expect_status = "full_steps"
 category = "trig-standard"
 difficulty = "medium"
 oracle = "sympy"
@@ -1858,6 +2057,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "trig017"
 latex = '\lim_{x\to 0}\frac{1-\cos x}{\sin^2 x}'
+expect_status = "full_steps"
 category = "trig-standard"
 difficulty = "medium"
 oracle = "sympy"
@@ -1867,6 +2067,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "trig018"
 latex = '\lim_{x\to 0}\frac{1-\cos 4x}{x\sin x}'
+expect_status = "full_steps"
 category = "trig-standard"
 difficulty = "medium"
 oracle = "sympy"
@@ -1876,6 +2077,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "trig019"
 latex = '\lim_{x\to 0}\frac{\cos x-\cos 3x}{x^2}'
+expect_status = "full_steps"
 category = "trig-standard"
 difficulty = "hard"
 oracle = "sympy"
@@ -1885,6 +2087,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "trig020"
 latex = '\lim_{x\to 0}\frac{\tan x-\sin x}{x^3}'
+expect_status = "full_steps"
 category = "trig-standard"
 difficulty = "hard"
 oracle = "sympy"
@@ -1894,6 +2097,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "trig021"
 latex = '\lim_{x\to\pi}\frac{\sin x}{x-\pi}'
+expect_status = "full_steps"
 category = "trig-standard"
 difficulty = "medium"
 oracle = "sympy"
@@ -1903,6 +2107,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "trig022"
 latex = '\lim_{x\to \frac{\pi}{2}}\frac{\cos x}{x-\frac{\pi}{2}}'
+expect_status = "full_steps"
 category = "trig-standard"
 difficulty = "medium"
 oracle = "sympy"
@@ -1912,6 +2117,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "trig023"
 latex = '\lim_{x\to \frac{\pi}{2}}\frac{1-\sin x}{\left(x-\frac{\pi}{2}\right)^2}'
+expect_status = "full_steps"
 category = "trig-standard"
 difficulty = "hard"
 oracle = "sympy"
@@ -1921,6 +2127,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "trig024"
 latex = '\lim_{x\to 1}\frac{\sin(x-1)}{x^2-1}'
+expect_status = "full_steps"
 category = "trig-standard"
 difficulty = "medium"
 oracle = "sympy"
@@ -1930,6 +2137,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "trig025"
 latex = '\lim_{x\to -2}\frac{\tan(x+2)}{x^2+2x}'
+expect_status = "full_steps"
 category = "trig-standard"
 difficulty = "medium"
 oracle = "sympy"
@@ -1939,6 +2147,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "trig026"
 latex = '\lim_{x\to 0}\frac{\sin(\sin x)}{x}'
+expect_status = "full_steps"
 category = "trig-standard"
 difficulty = "medium"
 oracle = "sympy"
@@ -1948,6 +2157,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "trig027"
 latex = '\lim_{x\to 0}\frac{x^2}{1-\cos x}'
+expect_status = "full_steps"
 category = "trig-standard"
 difficulty = "medium"
 oracle = "sympy"
@@ -1957,6 +2167,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "trig028"
 latex = '\lim_{x\to 0}\frac{\sec x-1}{x^2}'
+expect_status = "full_steps"
 category = "trig-standard"
 difficulty = "hard"
 oracle = "sympy"
@@ -1966,6 +2177,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "trig029"
 latex = '\lim_{x\to 0}\frac{\tan^2 x}{x}'
+expect_status = "full_steps"
 category = "trig-standard"
 difficulty = "easy"
 oracle = "sympy"
@@ -1975,6 +2187,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "trig030"
 latex = '\lim_{x\to 0}\frac{\sin x-\sin 2x}{x}'
+expect_status = "full_steps"
 category = "trig-standard"
 difficulty = "easy"
 oracle = "sympy"
@@ -1984,6 +2197,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "trig031"
 latex = '\lim_{x\to 0}\frac{\sin 5x-\sin 3x}{\sin x}'
+expect_status = "full_steps"
 category = "trig-standard"
 difficulty = "medium"
 oracle = "sympy"
@@ -1993,6 +2207,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "trig032"
 latex = '\lim_{x\to\pi}\frac{1+\cos x}{(x-\pi)^2}'
+expect_status = "full_steps"
 category = "trig-standard"
 difficulty = "hard"
 oracle = "sympy"
@@ -2002,6 +2217,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "trig033"
 latex = '\lim_{x\to 0}\frac{\cos 2x-1}{\cos x-1}'
+expect_status = "full_steps"
 category = "trig-standard"
 difficulty = "medium"
 oracle = "sympy"
@@ -2011,6 +2227,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "trig034"
 latex = '\lim_{x\to 0}\frac{1-\cos^3 x}{x\sin x}'
+expect_status = "full_steps"
 category = "trig-standard"
 difficulty = "hard"
 oracle = "sympy"
@@ -2020,6 +2237,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "trig035"
 latex = '\lim_{x\to 0^{+}}\frac{\sin\sqrt{x}}{\sqrt{x}}'
+expect_status = "full_steps"
 category = "trig-standard"
 difficulty = "medium"
 oracle = "sympy"
@@ -2029,6 +2247,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "trig036"
 latex = '\lim_{x\to\infty}x\sin\frac{1}{x}'
+expect_status = "full_steps"
 category = "trig-standard"
 difficulty = "medium"
 oracle = "sympy"
@@ -2038,6 +2257,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "trig037"
 latex = '\lim_{x\to\infty}x\tan\frac{2}{x}'
+expect_status = "full_steps"
 category = "trig-standard"
 difficulty = "medium"
 oracle = "sympy"
@@ -2047,6 +2267,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "trig038"
 latex = '\lim_{x\to\infty}x^2\left(1-\cos\frac{1}{x}\right)'
+expect_status = "full_steps"
 category = "trig-standard"
 difficulty = "hard"
 oracle = "sympy"
@@ -2056,6 +2277,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "trig039"
 latex = '\lim_{x\to 0}\frac{\csc x-\cot x}{x}'
+expect_status = "full_steps"
 category = "trig-standard"
 difficulty = "hard"
 oracle = "sympy"
@@ -2065,6 +2287,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "trig040"
 latex = '\lim_{\theta\to 0}\frac{\theta}{\tan 4\theta}'
+expect_status = "full_steps"
 category = "trig-standard"
 difficulty = "easy"
 oracle = "sympy"
@@ -2074,6 +2297,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "trig041"
 latex = '\lim_{x\to 0^{+}}\frac{\tan x}{\sqrt{x}}'
+expect_status = "full_steps"
 category = "trig-standard"
 difficulty = "medium"
 oracle = "sympy"
@@ -2083,6 +2307,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "trig042"
 latex = '\lim_{x\to 0}\frac{1-\cos x\cos 2x}{x^2}'
+expect_status = "full_steps"
 category = "trig-standard"
 difficulty = "hard"
 oracle = "sympy"
@@ -2096,6 +2321,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "explog001"
 latex = '\lim_{x\to 0}\frac{e^x-1}{x}'
+expect_status = "full_steps"
 category = "exp-log-standard"
 difficulty = "easy"
 oracle = "sympy"
@@ -2105,6 +2331,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "explog002"
 latex = '\lim_{x\to 0}\frac{e^{3x}-1}{x}'
+expect_status = "full_steps"
 category = "exp-log-standard"
 difficulty = "easy"
 oracle = "sympy"
@@ -2114,6 +2341,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "explog003"
 latex = '\lim_{x\to 0}\frac{e^{2x}-1}{\sin x}'
+expect_status = "full_steps"
 category = "exp-log-standard"
 difficulty = "easy"
 oracle = "sympy"
@@ -2123,6 +2351,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "explog004"
 latex = '\lim_{x\to 0}\frac{\ln(1+x)}{x}'
+expect_status = "full_steps"
 category = "exp-log-standard"
 difficulty = "easy"
 oracle = "sympy"
@@ -2132,6 +2361,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "explog005"
 latex = '\lim_{x\to 0}\frac{\ln(1-2x)}{3x}'
+expect_status = "full_steps"
 category = "exp-log-standard"
 difficulty = "easy"
 oracle = "sympy"
@@ -2141,6 +2371,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "explog006"
 latex = '\lim_{x\to 0}\frac{2^x-1}{x}'
+expect_status = "full_steps"
 category = "exp-log-standard"
 difficulty = "easy"
 oracle = "sympy"
@@ -2150,6 +2381,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "explog007"
 latex = '\lim_{x\to 0}\frac{3^x-1}{x}'
+expect_status = "full_steps"
 category = "exp-log-standard"
 difficulty = "easy"
 oracle = "sympy"
@@ -2159,6 +2391,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "explog008"
 latex = '\lim_{x\to 0}\frac{5^x-3^x}{x}'
+expect_status = "full_steps"
 category = "exp-log-standard"
 difficulty = "medium"
 oracle = "sympy"
@@ -2168,6 +2401,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "explog009"
 latex = '\lim_{x\to 0}\frac{e^x-e^{-x}}{x}'
+expect_status = "full_steps"
 category = "exp-log-standard"
 difficulty = "medium"
 oracle = "sympy"
@@ -2177,6 +2411,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "explog010"
 latex = '\lim_{x\to 0}\frac{e^{x^2}-1}{x^2}'
+expect_status = "full_steps"
 category = "exp-log-standard"
 difficulty = "easy"
 oracle = "sympy"
@@ -2186,6 +2421,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "explog011"
 latex = '\lim_{x\to 0}\frac{e^{\sin x}-1}{x}'
+expect_status = "full_steps"
 category = "exp-log-standard"
 difficulty = "medium"
 oracle = "sympy"
@@ -2195,6 +2431,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "explog012"
 latex = '\lim_{x\to 1}\frac{\ln x}{x-1}'
+expect_status = "full_steps"
 category = "exp-log-standard"
 difficulty = "easy"
 oracle = "sympy"
@@ -2204,6 +2441,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "explog013"
 latex = '\lim_{x\to e}\frac{\ln x-1}{x-e}'
+expect_status = "full_steps"
 category = "exp-log-standard"
 difficulty = "medium"
 oracle = "sympy"
@@ -2213,6 +2451,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "explog014"
 latex = '\lim_{x\to 0}\frac{\ln(1+\sin x)}{x}'
+expect_status = "full_steps"
 category = "exp-log-standard"
 difficulty = "medium"
 oracle = "sympy"
@@ -2222,6 +2461,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "explog015"
 latex = '\lim_{x\to 0}\frac{e^{x}-1}{\ln(1+x)}'
+expect_status = "full_steps"
 category = "exp-log-standard"
 difficulty = "medium"
 oracle = "sympy"
@@ -2231,6 +2471,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "explog016"
 latex = '\lim_{x\to 0}\frac{x}{e^{x}-1}'
+expect_status = "full_steps"
 category = "exp-log-standard"
 difficulty = "easy"
 oracle = "sympy"
@@ -2240,6 +2481,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "explog017"
 latex = '\lim_{x\to 1}\frac{e^{x}-e}{x-1}'
+expect_status = "full_steps"
 category = "exp-log-standard"
 difficulty = "medium"
 oracle = "sympy"
@@ -2249,6 +2491,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "explog018"
 latex = '\lim_{x\to 0}\frac{\ln(1+3x)}{\ln(1+5x)}'
+expect_status = "full_steps"
 category = "exp-log-standard"
 difficulty = "medium"
 oracle = "sympy"
@@ -2267,6 +2510,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "explog020"
 latex = '\lim_{x\to\infty}x\left(e^{1/x}-1\right)'
+expect_status = "full_steps"
 category = "exp-log-standard"
 difficulty = "medium"
 oracle = "sympy"
@@ -2276,6 +2520,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "explog021"
 latex = '\lim_{x\to\infty}x\ln\left(1+\frac{1}{x}\right)'
+expect_status = "full_steps"
 category = "exp-log-standard"
 difficulty = "medium"
 oracle = "sympy"
@@ -2285,6 +2530,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "explog022"
 latex = '\lim_{x\to\infty}x\ln\left(1+\frac{3}{x}\right)'
+expect_status = "full_steps"
 category = "exp-log-standard"
 difficulty = "medium"
 oracle = "sympy"
@@ -2294,6 +2540,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "explog023"
 latex = '\lim_{x\to 0^{+}}\frac{e^{x}-1}{\sqrt{x}}'
+expect_status = "full_steps"
 category = "exp-log-standard"
 difficulty = "medium"
 oracle = "sympy"
@@ -2303,6 +2550,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "explog024"
 latex = '\lim_{x\to 0}\frac{e^{\tan x}-1}{\sin x}'
+expect_status = "full_steps"
 category = "exp-log-standard"
 difficulty = "hard"
 oracle = "sympy"
@@ -2312,6 +2560,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "explog025"
 latex = '\lim_{x\to 2}\frac{\ln(x-1)}{x-2}'
+expect_status = "full_steps"
 category = "exp-log-standard"
 difficulty = "medium"
 oracle = "sympy"
@@ -2321,6 +2570,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "explog026"
 latex = '\lim_{x\to 0}\frac{\ln\cos x}{x^2}'
+expect_status = "full_steps"
 category = "exp-log-standard"
 difficulty = "hard"
 oracle = "sympy"
@@ -2330,6 +2580,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "explog027"
 latex = '\lim_{x\to 0}\frac{\ln(1+x)-\ln(1-x)}{x}'
+expect_status = "full_steps"
 category = "exp-log-standard"
 difficulty = "medium"
 oracle = "sympy"
@@ -2339,6 +2590,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "explog028"
 latex = '\lim_{x\to 0}\frac{e^{5x}-e^{2x}}{x}'
+expect_status = "full_steps"
 category = "exp-log-standard"
 difficulty = "easy"
 oracle = "sympy"
@@ -2348,6 +2600,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "explog029"
 latex = '\lim_{x\to 0}\frac{\exp(2x)-1}{\tan x}'
+expect_status = "full_steps"
 category = "exp-log-standard"
 difficulty = "medium"
 oracle = "sympy"
@@ -2357,6 +2610,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "explog030"
 latex = '\lim_{x\to 0}\frac{\ln(2+x)-\ln 2}{x}'
+expect_status = "full_steps"
 category = "exp-log-standard"
 difficulty = "medium"
 oracle = "sympy"
@@ -2366,6 +2620,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "explog031"
 latex = '\lim_{x\to 3}\frac{e^{x-3}-1}{x^2-9}'
+expect_status = "full_steps"
 category = "exp-log-standard"
 difficulty = "medium"
 oracle = "sympy"
@@ -2375,6 +2630,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "explog032"
 latex = '\lim_{x\to 0}\frac{\mathrm{e}^{-x}-1}{x}'
+expect_status = "full_steps"
 category = "exp-log-standard"
 difficulty = "easy"
 oracle = "sympy"
@@ -2388,6 +2644,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ipow001"
 latex = '\lim_{x\to -\infty}\left(1+\frac{1}{x}\right)^{x}'
+expect_status = "full_steps"
 category = "indeterminate-power"
 difficulty = "medium"
 oracle = "sympy"
@@ -2397,6 +2654,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ipow002"
 latex = '\lim_{x\to\infty}\left(1+\frac{2}{x}\right)^{x}'
+expect_status = "full_steps"
 category = "indeterminate-power"
 difficulty = "easy"
 oracle = "sympy"
@@ -2406,6 +2664,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ipow003"
 latex = '\lim_{x\to\infty}\left(1-\frac{1}{x}\right)^{x}'
+expect_status = "full_steps"
 category = "indeterminate-power"
 difficulty = "medium"
 oracle = "sympy"
@@ -2415,6 +2674,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ipow004"
 latex = '\lim_{x\to\infty}\left(1+\frac{3}{x}\right)^{2x}'
+expect_status = "full_steps"
 category = "indeterminate-power"
 difficulty = "medium"
 oracle = "sympy"
@@ -2424,6 +2684,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ipow005"
 latex = '\lim_{x\to 0}(1+x)^{1/x}'
+expect_status = "full_steps"
 category = "indeterminate-power"
 difficulty = "easy"
 oracle = "sympy"
@@ -2433,6 +2694,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ipow006"
 latex = '\lim_{x\to 0}(1+2x)^{1/x}'
+expect_status = "full_steps"
 category = "indeterminate-power"
 difficulty = "medium"
 oracle = "sympy"
@@ -2442,6 +2704,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ipow007"
 latex = '\lim_{x\to 0}(1-3x)^{1/x}'
+expect_status = "full_steps"
 category = "indeterminate-power"
 difficulty = "medium"
 oracle = "sympy"
@@ -2451,6 +2714,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ipow008"
 latex = '\lim_{x\to 0}(1+\sin x)^{1/x}'
+expect_status = "full_steps"
 category = "indeterminate-power"
 difficulty = "medium"
 oracle = "sympy"
@@ -2460,6 +2724,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ipow009"
 latex = '\lim_{x\to 0}(\cos x)^{1/x^2}'
+expect_status = "full_steps"
 category = "indeterminate-power"
 difficulty = "hard"
 oracle = "sympy"
@@ -2469,6 +2734,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ipow010"
 latex = '\lim_{x\to\infty}\left(\frac{x+1}{x-1}\right)^{x}'
+expect_status = "full_steps"
 category = "indeterminate-power"
 difficulty = "hard"
 oracle = "sympy"
@@ -2478,6 +2744,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ipow011"
 latex = '\lim_{x\to\infty}\left(\frac{x}{x+2}\right)^{x}'
+expect_status = "full_steps"
 category = "indeterminate-power"
 difficulty = "medium"
 oracle = "sympy"
@@ -2487,6 +2754,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ipow012"
 latex = '\lim_{x\to\infty}\left(1+\frac{1}{x^2}\right)^{x}'
+expect_status = "full_steps"
 category = "indeterminate-power"
 difficulty = "medium"
 oracle = "sympy"
@@ -2496,6 +2764,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ipow013"
 latex = '\lim_{x\to\infty}\left(1+\frac{1}{x}\right)^{x^2}'
+expect_status = "full_steps"
 category = "indeterminate-power"
 difficulty = "hard"
 oracle = "sympy"
@@ -2505,6 +2774,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ipow014"
 latex = '\lim_{x\to 0}\left(1+x^2\right)^{1/x}'
+expect_status = "full_steps"
 category = "indeterminate-power"
 difficulty = "medium"
 oracle = "sympy"
@@ -2514,6 +2784,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ipow015"
 latex = '\lim_{x\to 1}x^{1/(x-1)}'
+expect_status = "full_steps"
 category = "indeterminate-power"
 difficulty = "medium"
 oracle = "sympy"
@@ -2523,6 +2794,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ipow016"
 latex = '\lim_{x\to 0}(1+\tan 2x)^{\cot x}'
+expect_status = "full_steps"
 category = "indeterminate-power"
 difficulty = "hard"
 oracle = "sympy"
@@ -2532,6 +2804,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ipow017"
 latex = '\lim_{x\to 0}\left(e^{x}+x\right)^{1/x}'
+expect_status = "full_steps"
 category = "indeterminate-power"
 difficulty = "hard"
 oracle = "sympy"
@@ -2541,6 +2814,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ipow018"
 latex = '\lim_{x\to\infty}\left(\frac{2x+3}{2x+1}\right)^{x+1}'
+expect_status = "full_steps"
 category = "indeterminate-power"
 difficulty = "hard"
 oracle = "sympy"
@@ -2550,6 +2824,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ipow019"
 latex = '\lim_{x\to\infty}\left(\cos\frac{1}{x}\right)^{x^2}'
+expect_status = "full_steps"
 category = "indeterminate-power"
 difficulty = "hard"
 oracle = "sympy"
@@ -2559,6 +2834,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ipow020"
 latex = '\lim_{x\to 0}\left(\frac{\sin x}{x}\right)^{1/x^2}'
+expect_status = "full_steps"
 category = "indeterminate-power"
 difficulty = "hard"
 oracle = "sympy"
@@ -2577,6 +2853,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ipow022"
 latex = '\lim_{x\to 0^{+}}x^{x}'
+expect_status = "full_steps"
 category = "indeterminate-power"
 difficulty = "medium"
 oracle = "sympy"
@@ -2586,6 +2863,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ipow023"
 latex = '\lim_{x\to 0^{+}}x^{\sin x}'
+expect_status = "full_steps"
 category = "indeterminate-power"
 difficulty = "medium"
 oracle = "sympy"
@@ -2595,6 +2873,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ipow024"
 latex = '\lim_{x\to 0^{+}}(\sin x)^{x}'
+expect_status = "full_steps"
 category = "indeterminate-power"
 difficulty = "medium"
 oracle = "sympy"
@@ -2604,6 +2883,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ipow025"
 latex = '\lim_{x\to 0^{+}}x^{\sqrt{x}}'
+expect_status = "full_steps"
 category = "indeterminate-power"
 difficulty = "medium"
 oracle = "sympy"
@@ -2613,6 +2893,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ipow026"
 latex = '\lim_{x\to 0^{+}}(\tan x)^{\sin x}'
+expect_status = "full_steps"
 category = "indeterminate-power"
 difficulty = "hard"
 oracle = "sympy"
@@ -2622,6 +2903,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ipow027"
 latex = '\lim_{x\to 0^{+}}x^{1/\ln x}'
+expect_status = "full_steps"
 category = "indeterminate-power"
 difficulty = "medium"
 oracle = "sympy"
@@ -2631,6 +2913,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ipow028"
 latex = '\lim_{x\to 0^{+}}\left(e^{x}-1\right)^{x}'
+expect_status = "full_steps"
 category = "indeterminate-power"
 difficulty = "hard"
 oracle = "sympy"
@@ -2640,6 +2923,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ipow029"
 latex = '\lim_{x\to\infty}x^{1/x}'
+expect_status = "full_steps"
 category = "indeterminate-power"
 difficulty = "medium"
 oracle = "sympy"
@@ -2649,6 +2933,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ipow030"
 latex = '\lim_{x\to\infty}\left(x^2+1\right)^{1/\ln x}'
+expect_status = "full_steps"
 category = "indeterminate-power"
 difficulty = "hard"
 oracle = "sympy"
@@ -2658,6 +2943,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ipow031"
 latex = '\lim_{x\to\infty}\left(e^{x}+x\right)^{1/x}'
+expect_status = "full_steps"
 category = "indeterminate-power"
 difficulty = "hard"
 oracle = "sympy"
@@ -2667,6 +2953,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ipow032"
 latex = '\lim_{x\to 0^{+}}\left(\frac{1}{x}\right)^{x}'
+expect_status = "full_steps"
 category = "indeterminate-power"
 difficulty = "medium"
 oracle = "sympy"
@@ -2676,6 +2963,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ipow033"
 latex = '\lim_{x\to\infty}(\ln x)^{1/x}'
+expect_status = "full_steps"
 category = "indeterminate-power"
 difficulty = "medium"
 oracle = "sympy"
@@ -2685,6 +2973,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ipow034"
 latex = '\lim_{x\to\infty}\left(2^x+3^x\right)^{1/x}'
+expect_status = "full_steps"
 category = "indeterminate-power"
 difficulty = "hard"
 oracle = "sympy"
@@ -2694,6 +2983,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ipow035"
 latex = '\lim_{x\to 0^{+}}(\cot x)^{x}'
+expect_status = "full_steps"
 category = "indeterminate-power"
 difficulty = "medium"
 oracle = "sympy"
@@ -2707,6 +2997,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "pd001"
 latex = '\lim_{x\to 0}\left(\frac{1}{x}-\frac{1}{\sin x}\right)'
+expect_status = "full_steps"
 category = "product-difference"
 difficulty = "hard"
 oracle = "sympy"
@@ -2716,6 +3007,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "pd002"
 latex = '\lim_{x\to 0}\left(\frac{1}{x}-\frac{1}{e^x-1}\right)'
+expect_status = "full_steps"
 category = "product-difference"
 difficulty = "hard"
 oracle = "sympy"
@@ -2725,6 +3017,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "pd003"
 latex = '\lim_{x\to 0}\left(\frac{1}{x^2}-\frac{1}{x\sin x}\right)'
+expect_status = "full_steps"
 category = "product-difference"
 difficulty = "hard"
 oracle = "sympy"
@@ -2734,6 +3027,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "pd004"
 latex = '\lim_{x\to 1}\left(\frac{1}{x-1}-\frac{2}{x^2-1}\right)'
+expect_status = "full_steps"
 category = "product-difference"
 difficulty = "medium"
 oracle = "sympy"
@@ -2743,6 +3037,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "pd005"
 latex = '\lim_{x\to 1}\left(\frac{1}{\ln x}-\frac{1}{x-1}\right)'
+expect_status = "full_steps"
 category = "product-difference"
 difficulty = "hard"
 oracle = "sympy"
@@ -2752,6 +3047,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "pd006"
 latex = '\lim_{x\to 0}\left(\cot x-\frac{1}{x}\right)'
+expect_status = "full_steps"
 category = "product-difference"
 difficulty = "medium"
 oracle = "sympy"
@@ -2761,6 +3057,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "pd007"
 latex = '\lim_{x\to 2}\left(\frac{1}{x-2}-\frac{4}{x^2-4}\right)'
+expect_status = "full_steps"
 category = "product-difference"
 difficulty = "medium"
 oracle = "sympy"
@@ -2770,6 +3067,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "pd008"
 latex = '\lim_{x\to\infty}\left(\frac{x^2}{x+1}-x\right)'
+expect_status = "full_steps"
 category = "product-difference"
 difficulty = "medium"
 oracle = "sympy"
@@ -2779,6 +3077,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "pd009"
 latex = '\lim_{x\to\infty}\left(\frac{x^3}{x^2-1}-x\right)'
+expect_status = "full_steps"
 category = "product-difference"
 difficulty = "medium"
 oracle = "sympy"
@@ -2788,6 +3087,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "pd010"
 latex = '\lim_{x\to\infty}\left(x-\ln x\right)'
+expect_status = "full_steps"
 category = "product-difference"
 difficulty = "medium"
 oracle = "sympy"
@@ -2797,6 +3097,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "pd011"
 latex = '\lim_{x\to\frac{\pi}{2}^{-}}\left(\sec x-\tan x\right)'
+expect_status = "full_steps"
 category = "product-difference"
 difficulty = "medium"
 oracle = "sympy"
@@ -2806,6 +3107,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "pd012"
 latex = '\lim_{x\to 0}x\cot 2x'
+expect_status = "full_steps"
 category = "product-difference"
 difficulty = "medium"
 oracle = "sympy"
@@ -2815,6 +3117,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "pd013"
 latex = '\lim_{x\to\infty}x\left(\frac{\pi}{2}-\arctan x\right)'
+expect_status = "full_steps"
 category = "product-difference"
 difficulty = "hard"
 oracle = "sympy"
@@ -2824,6 +3127,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "pd014"
 latex = '\lim_{x\to 1^{-}}(1-x)\tan\frac{\pi x}{2}'
+expect_status = "full_steps"
 category = "product-difference"
 difficulty = "hard"
 oracle = "sympy"
@@ -2833,6 +3137,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "pd015"
 latex = '\lim_{x\to -\infty}x\left(e^{1/x}-1\right)'
+expect_status = "full_steps"
 category = "product-difference"
 difficulty = "medium"
 oracle = "sympy"
@@ -2842,6 +3147,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "pd016"
 latex = '\lim_{x\to 0^{+}}\left(\frac{1}{x}-\frac{1}{\sqrt{x}}\right)'
+expect_status = "full_steps"
 category = "product-difference"
 difficulty = "medium"
 oracle = "sympy"
@@ -2851,6 +3157,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "pd017"
 latex = '\lim_{x\to 0}\left(\frac{1}{\sin^2 x}-\frac{1}{x^2}\right)'
+expect_status = "full_steps"
 category = "product-difference"
 difficulty = "hard"
 oracle = "sympy"
@@ -2860,6 +3167,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "pd018"
 latex = '\lim_{x\to 0}\left(\frac{1}{x}-\frac{1}{\ln(1+x)}\right)'
+expect_status = "full_steps"
 category = "product-difference"
 difficulty = "hard"
 oracle = "sympy"
@@ -2869,6 +3177,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "pd019"
 latex = '\lim_{x\to 3}\left(\frac{1}{x-3}-\frac{6}{x^2-9}\right)'
+expect_status = "full_steps"
 category = "product-difference"
 difficulty = "medium"
 oracle = "sympy"
@@ -2878,6 +3187,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "pd020"
 latex = '\lim_{x\to\infty}\left(\frac{x^2+1}{x}-\frac{x^2-1}{x+1}\right)'
+expect_status = "full_steps"
 category = "product-difference"
 difficulty = "medium"
 oracle = "sympy"
@@ -2887,6 +3197,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "pd021"
 latex = '\lim_{x\to 0^{+}}\sin x\ln x'
+expect_status = "full_steps"
 category = "product-difference"
 difficulty = "medium"
 oracle = "sympy"
@@ -2896,6 +3207,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "pd022"
 latex = '\lim_{x\to\infty}\left(\sqrt{x}-\ln x\right)'
+expect_status = "full_steps"
 category = "product-difference"
 difficulty = "medium"
 oracle = "sympy"
@@ -2905,6 +3217,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "pd023"
 latex = '\lim_{x\to\frac{\pi}{2}}\left(x-\frac{\pi}{2}\right)\tan x'
+expect_status = "full_steps"
 category = "product-difference"
 difficulty = "medium"
 oracle = "sympy"
@@ -2914,6 +3227,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "pd024"
 latex = '\lim_{x\to 0}\left(\csc x-\cot x\right)'
+expect_status = "full_steps"
 category = "product-difference"
 difficulty = "medium"
 oracle = "sympy"
@@ -2923,6 +3237,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "pd025"
 latex = '\lim_{x\to 1}\left(\frac{x}{x-1}-\frac{1}{\ln x}\right)'
+expect_status = "full_steps"
 category = "product-difference"
 difficulty = "hard"
 oracle = "sympy"
@@ -2932,6 +3247,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "pd026"
 latex = '\lim_{x\to 0^{+}}\tan x\ln x'
+expect_status = "full_steps"
 category = "product-difference"
 difficulty = "medium"
 oracle = "sympy"
@@ -2941,6 +3257,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "pd027"
 latex = '\lim_{x\to\infty}\left(\ln(x+1)-\ln x\right)'
+expect_status = "full_steps"
 category = "product-difference"
 difficulty = "easy"
 oracle = "sympy"
@@ -2950,6 +3267,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "pd028"
 latex = '\lim_{x\to\infty}\left(\ln(2x+1)-\ln(x+3)\right)'
+expect_status = "full_steps"
 category = "product-difference"
 difficulty = "medium"
 oracle = "sympy"
@@ -2959,6 +3277,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "pd029"
 latex = '\lim_{x\to\infty}\left(x-\sqrt{x}\right)'
+expect_status = "full_steps"
 category = "product-difference"
 difficulty = "easy"
 oracle = "sympy"
@@ -2968,6 +3287,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "pd030"
 latex = '\lim_{x\to 0}\left(\frac{1}{x}-\frac{1}{\tan x}\right)'
+expect_status = "full_steps"
 category = "product-difference"
 difficulty = "medium"
 oracle = "sympy"
@@ -2981,6 +3301,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "grow001"
 latex = '\lim_{x\to\infty}x^2e^{-x}'
+expect_status = "full_steps"
 category = "growth"
 difficulty = "easy"
 oracle = "sympy"
@@ -2990,6 +3311,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "grow002"
 latex = '\lim_{x\to\infty}\frac{x^3}{e^{x}}'
+expect_status = "full_steps"
 category = "growth"
 difficulty = "easy"
 oracle = "sympy"
@@ -2999,6 +3321,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "grow003"
 latex = '\lim_{x\to\infty}\frac{e^{x}}{x^5}'
+expect_status = "full_steps"
 category = "growth"
 difficulty = "easy"
 oracle = "sympy"
@@ -3008,6 +3331,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "grow004"
 latex = '\lim_{x\to\infty}\frac{\ln x}{x}'
+expect_status = "full_steps"
 category = "growth"
 difficulty = "easy"
 oracle = "sympy"
@@ -3017,6 +3341,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "grow005"
 latex = '\lim_{x\to\infty}\frac{\ln x}{\sqrt{x}}'
+expect_status = "full_steps"
 category = "growth"
 difficulty = "medium"
 oracle = "sympy"
@@ -3026,6 +3351,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "grow006"
 latex = '\lim_{x\to\infty}\frac{(\ln x)^2}{x}'
+expect_status = "full_steps"
 category = "growth"
 difficulty = "medium"
 oracle = "sympy"
@@ -3035,6 +3361,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "grow007"
 latex = '\lim_{x\to\infty}\frac{x}{\ln x}'
+expect_status = "full_steps"
 category = "growth"
 difficulty = "easy"
 oracle = "sympy"
@@ -3044,6 +3371,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "grow008"
 latex = '\lim_{x\to 0^{+}}x\ln x'
+expect_status = "full_steps"
 category = "growth"
 difficulty = "medium"
 oracle = "sympy"
@@ -3053,6 +3381,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "grow009"
 latex = '\lim_{x\to 0^{+}}x^2\ln x'
+expect_status = "full_steps"
 category = "growth"
 difficulty = "medium"
 oracle = "sympy"
@@ -3062,6 +3391,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "grow010"
 latex = '\lim_{x\to 0^{+}}x\ln^{2}x'
+expect_status = "full_steps"
 category = "growth"
 difficulty = "hard"
 oracle = "sympy"
@@ -3071,6 +3401,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "grow011"
 latex = '\lim_{x\to\infty}\frac{2^{x}}{x^{10}}'
+expect_status = "full_steps"
 category = "growth"
 difficulty = "medium"
 oracle = "sympy"
@@ -3080,6 +3411,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "grow012"
 latex = '\lim_{x\to\infty}\frac{x^{100}}{e^{x}}'
+expect_status = "full_steps"
 category = "growth"
 difficulty = "medium"
 oracle = "sympy"
@@ -3089,6 +3421,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "grow013"
 latex = '\lim_{x\to\infty}\frac{\ln(x^2+1)}{x}'
+expect_status = "full_steps"
 category = "growth"
 difficulty = "medium"
 oracle = "sympy"
@@ -3098,6 +3431,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "grow014"
 latex = '\lim_{x\to\infty}\frac{\ln x}{\ln(\ln x)}'
+expect_status = "full_steps"
 category = "growth"
 difficulty = "hard"
 oracle = "sympy"
@@ -3107,6 +3441,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "grow015"
 latex = '\lim_{x\to\infty}xe^{-x^2}'
+expect_status = "full_steps"
 category = "growth"
 difficulty = "easy"
 oracle = "sympy"
@@ -3116,6 +3451,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "grow016"
 latex = '\lim_{x\to -\infty}x^{3}e^{x}'
+expect_status = "full_steps"
 category = "growth"
 difficulty = "medium"
 oracle = "sympy"
@@ -3125,6 +3461,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "grow017"
 latex = '\lim_{x\to\infty}\frac{e^{x}+x}{e^{x}-x^2}'
+expect_status = "full_steps"
 category = "growth"
 difficulty = "medium"
 oracle = "sympy"
@@ -3134,6 +3471,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "grow018"
 latex = '\lim_{x\to\infty}\frac{3^{x}+2^{x}}{3^{x}-2^{x}}'
+expect_status = "full_steps"
 category = "growth"
 difficulty = "medium"
 oracle = "sympy"
@@ -3143,6 +3481,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "grow019"
 latex = '\lim_{x\to\infty}\frac{4^{x}+5}{2^{2x+1}}'
+expect_status = "full_steps"
 category = "growth"
 difficulty = "medium"
 oracle = "sympy"
@@ -3152,6 +3491,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "grow020"
 latex = '\lim_{x\to\infty}\frac{\ln x}{\sqrt[3]{x}}'
+expect_status = "full_steps"
 category = "growth"
 difficulty = "medium"
 oracle = "sympy"
@@ -3161,6 +3501,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "grow021"
 latex = '\lim_{x\to\infty}\frac{e^{2x}}{e^{x}+x^4}'
+expect_status = "full_steps"
 category = "growth"
 difficulty = "medium"
 oracle = "sympy"
@@ -3179,6 +3520,7 @@ confirmed_by = ["maxima", "fricas"]
 [[problem]]
 id = "grow023"
 latex = '\lim_{x\to 0^{+}}xe^{1/x}'
+expect_status = "full_steps"
 category = "growth"
 difficulty = "hard"
 oracle = "sympy"
@@ -3197,6 +3539,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "grow025"
 latex = '\lim_{x\to 0^{+}}\sqrt{x}\ln x'
+expect_status = "full_steps"
 category = "growth"
 difficulty = "medium"
 oracle = "sympy"
@@ -3210,6 +3553,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "lh001"
 latex = '\lim_{x\to 0}\frac{e^{x}-\cos x}{x}'
+expect_status = "full_steps"
 category = "lhopital"
 difficulty = "easy"
 oracle = "sympy"
@@ -3219,6 +3563,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "lh002"
 latex = '\lim_{x\to 0}\frac{\sin x-x\cos x}{x^3}'
+expect_status = "full_steps"
 category = "lhopital"
 difficulty = "hard"
 oracle = "sympy"
@@ -3228,6 +3573,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "lh003"
 latex = '\lim_{x\to 1}\frac{x^{3}-1}{\ln x}'
+expect_status = "full_steps"
 category = "lhopital"
 difficulty = "medium"
 oracle = "sympy"
@@ -3237,6 +3583,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "lh004"
 latex = '\lim_{x\to\infty}\frac{\ln(1+e^{x})}{x}'
+expect_status = "full_steps"
 category = "lhopital"
 difficulty = "medium"
 oracle = "sympy"
@@ -3246,6 +3593,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "lh005"
 latex = '\lim_{x\to 1}\frac{x\ln x}{x^2-1}'
+expect_status = "full_steps"
 category = "lhopital"
 difficulty = "medium"
 oracle = "sympy"
@@ -3255,6 +3603,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "lh006"
 latex = '\lim_{x\to 0}\frac{e^{x}-e^{\sin x}}{x^3}'
+expect_status = "full_steps"
 category = "lhopital"
 difficulty = "hard"
 oracle = "sympy"
@@ -3264,6 +3613,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "lh007"
 latex = '\lim_{x\to 0}\frac{\ln(\cos 3x)}{\ln(\cos x)}'
+expect_status = "full_steps"
 category = "lhopital"
 difficulty = "hard"
 oracle = "sympy"
@@ -3273,6 +3623,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "lh008"
 latex = '\lim_{x\to\pi}\frac{\sin 3x}{\sin 2x}'
+expect_status = "full_steps"
 category = "lhopital"
 difficulty = "medium"
 oracle = "sympy"
@@ -3282,6 +3633,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "lh009"
 latex = '\lim_{x\to 0}\frac{\tan x-x}{x-\sin x}'
+expect_status = "full_steps"
 category = "lhopital"
 difficulty = "hard"
 oracle = "sympy"
@@ -3291,6 +3643,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "lh010"
 latex = '\lim_{x\to 0}\frac{x-\arctan x}{x^3}'
+expect_status = "full_steps"
 category = "lhopital"
 difficulty = "hard"
 oracle = "sympy"
@@ -3300,6 +3653,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "lh011"
 latex = '\lim_{x\to 2}\frac{x^{2}-4}{\ln(x-1)}'
+expect_status = "full_steps"
 category = "lhopital"
 difficulty = "medium"
 oracle = "sympy"
@@ -3309,6 +3663,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "lh012"
 latex = '\lim_{x\to 1}\frac{\sqrt{x}-1}{\ln x}'
+expect_status = "full_steps"
 category = "lhopital"
 difficulty = "medium"
 oracle = "sympy"
@@ -3318,6 +3673,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "lh013"
 latex = '\lim_{x\to\infty}\frac{\ln x}{\ln(x+1)}'
+expect_status = "full_steps"
 category = "lhopital"
 difficulty = "medium"
 oracle = "sympy"
@@ -3327,6 +3683,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "lh014"
 latex = '\lim_{x\to 1}\frac{1-x+\ln x}{1+\cos(\pi x)}'
+expect_status = "full_steps"
 category = "lhopital"
 difficulty = "hard"
 oracle = "sympy"
@@ -3336,6 +3693,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "lh015"
 latex = '\lim_{x\to 0}\frac{x\sin x}{1-\cos x}'
+expect_status = "full_steps"
 category = "lhopital"
 difficulty = "medium"
 oracle = "sympy"
@@ -3354,6 +3712,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "lh017"
 latex = '\lim_{x\to 0}\frac{e^{x}-1}{x^{2}+x}'
+expect_status = "full_steps"
 category = "lhopital"
 difficulty = "easy"
 oracle = "sympy"
@@ -3363,6 +3722,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "lh018"
 latex = '\lim_{x\to 0}\frac{x^{2}}{\ln(\sec x)}'
+expect_status = "full_steps"
 category = "lhopital"
 difficulty = "medium"
 oracle = "sympy"
@@ -3372,6 +3732,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "lh019"
 latex = '\lim_{x\to 0}\frac{\arcsin x-x}{x^{3}}'
+expect_status = "full_steps"
 category = "lhopital"
 difficulty = "hard"
 oracle = "sympy"
@@ -3381,6 +3742,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "lh020"
 latex = '\lim_{x\to 4}\frac{\ln(x-3)}{\sqrt{x}-2}'
+expect_status = "full_steps"
 category = "lhopital"
 difficulty = "medium"
 oracle = "sympy"
@@ -3390,6 +3752,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "lh021"
 latex = '\lim_{x\to 0}\frac{\sin 3x-3\sin x}{x^3}'
+expect_status = "full_steps"
 category = "lhopital"
 difficulty = "hard"
 oracle = "sympy"
@@ -3399,6 +3762,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "lh022"
 latex = '\lim_{x\to\frac{\pi}{2}}\frac{\ln\sin x}{\left(\pi-2x\right)^{2}}'
+expect_status = "full_steps"
 category = "lhopital"
 difficulty = "hard"
 oracle = "sympy"
@@ -3408,6 +3772,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "lh023"
 latex = '\lim_{x\to 0}\frac{\cos x-e^{x^2}}{x^2}'
+expect_status = "full_steps"
 category = "lhopital"
 difficulty = "medium"
 oracle = "sympy"
@@ -3417,6 +3782,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "lh024"
 latex = '\lim_{x\to 1}\frac{x^{4}-1}{\sin(\pi x)}'
+expect_status = "full_steps"
 category = "lhopital"
 difficulty = "medium"
 oracle = "sympy"
@@ -3426,6 +3792,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "lh025"
 latex = '\lim_{x\to 0}\frac{2\sin x-\sin 2x}{x-\sin x}'
+expect_status = "full_steps"
 category = "lhopital"
 difficulty = "hard"
 oracle = "sympy"
@@ -3435,6 +3802,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "lh026"
 latex = '\lim_{x\to 3}\frac{\ln(x-2)}{x^{2}-9}'
+expect_status = "full_steps"
 category = "lhopital"
 difficulty = "medium"
 oracle = "sympy"
@@ -3444,6 +3812,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "lh027"
 latex = '\lim_{x\to 0}\frac{x-\ln(1+x)}{x\sin x}'
+expect_status = "full_steps"
 category = "lhopital"
 difficulty = "medium"
 oracle = "sympy"
@@ -3453,6 +3822,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "lh028"
 latex = '\lim_{x\to\infty}\frac{x^{2}}{e^{x/2}}'
+expect_status = "full_steps"
 category = "lhopital"
 difficulty = "medium"
 oracle = "sympy"
@@ -3462,6 +3832,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "lh029"
 latex = '\lim_{x\to 0}\frac{\cos 2x-\cos x}{\sin^{2}x}'
+expect_status = "full_steps"
 category = "lhopital"
 difficulty = "medium"
 oracle = "sympy"
@@ -3471,6 +3842,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "lh030"
 latex = '\lim_{x\to 1}\frac{\ln(x^{2})}{x^{2}-1}'
+expect_status = "full_steps"
 category = "lhopital"
 difficulty = "medium"
 oracle = "sympy"
@@ -3484,6 +3856,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ser001"
 latex = '\lim_{x\to 0}\frac{\sin x-x}{x^3}'
+expect_status = "full_steps"
 category = "series"
 difficulty = "medium"
 oracle = "sympy"
@@ -3493,6 +3866,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ser002"
 latex = '\lim_{x\to 0}\frac{e^{x}-1-x}{x^{2}}'
+expect_status = "full_steps"
 category = "series"
 difficulty = "medium"
 oracle = "sympy"
@@ -3502,6 +3876,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ser003"
 latex = '\lim_{x\to 0}\frac{\ln(1+x)-x}{x^2}'
+expect_status = "full_steps"
 category = "series"
 difficulty = "medium"
 oracle = "sympy"
@@ -3511,6 +3886,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ser004"
 latex = '\lim_{x\to 0}\frac{\cos x-1+\frac{x^2}{2}}{x^4}'
+expect_status = "full_steps"
 category = "series"
 difficulty = "hard"
 oracle = "sympy+giac"
@@ -3520,6 +3896,7 @@ confirmed_by = ["maxima", "fricas"]
 [[problem]]
 id = "ser005"
 latex = '\lim_{x\to 0}\frac{e^{x}-1-x-\frac{x^2}{2}}{x^3}'
+expect_status = "full_steps"
 category = "series"
 difficulty = "hard"
 oracle = "sympy"
@@ -3529,6 +3906,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ser006"
 latex = '\lim_{x\to 0}\frac{\tan x-x}{x^3}'
+expect_status = "full_steps"
 category = "series"
 difficulty = "hard"
 oracle = "sympy"
@@ -3538,6 +3916,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ser007"
 latex = '\lim_{x\to 0}\frac{x-\sin x}{x\left(1-\cos x\right)}'
+expect_status = "full_steps"
 category = "series"
 difficulty = "hard"
 oracle = "sympy"
@@ -3547,6 +3926,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ser008"
 latex = '\lim_{x\to 0}\frac{\arctan x-x}{x^3}'
+expect_status = "full_steps"
 category = "series"
 difficulty = "hard"
 oracle = "sympy"
@@ -3556,6 +3936,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ser009"
 latex = '\lim_{x\to 0}\frac{\sqrt{1+x}-1-\frac{x}{2}}{x^2}'
+expect_status = "full_steps"
 category = "series"
 difficulty = "hard"
 oracle = "sympy"
@@ -3565,6 +3946,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ser010"
 latex = '\lim_{x\to 0}\frac{e^{x^2}-\cos x}{x^2}'
+expect_status = "full_steps"
 category = "series"
 difficulty = "medium"
 oracle = "sympy"
@@ -3574,6 +3956,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ser011"
 latex = '\lim_{x\to 0}\frac{\sin 2x-2x}{x^{3}}'
+expect_status = "full_steps"
 category = "series"
 difficulty = "hard"
 oracle = "sympy"
@@ -3583,6 +3966,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ser012"
 latex = '\lim_{x\to 0}\frac{e^{x}\sin x-x-x^2}{x^3}'
+expect_status = "full_steps"
 category = "series"
 difficulty = "hard"
 oracle = "sympy"
@@ -3592,6 +3976,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ser013"
 latex = '\lim_{x\to 0}\frac{e^{x}-e^{-x}-2x}{x^{3}}'
+expect_status = "full_steps"
 category = "series"
 difficulty = "hard"
 oracle = "sympy"
@@ -3601,6 +3986,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ser014"
 latex = '\lim_{x\to 0}\frac{\sinh x-x}{x^3}'
+expect_status = "full_steps"
 category = "series"
 difficulty = "medium"
 oracle = "sympy"
@@ -3610,6 +3996,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ser015"
 latex = '\lim_{x\to 0}\frac{e^{\sin x}-1-x}{x^2}'
+expect_status = "full_steps"
 category = "series"
 difficulty = "hard"
 oracle = "sympy"
@@ -3619,6 +4006,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ser016"
 latex = '\lim_{x\to 0}\frac{\sqrt{1+2x}-1-x}{x^{2}}'
+expect_status = "full_steps"
 category = "series"
 difficulty = "hard"
 oracle = "sympy"
@@ -3637,6 +4025,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ser018"
 latex = '\lim_{x\to\infty}x^{2}\left(1-x\sin\frac{1}{x}\right)'
+expect_status = "full_steps"
 category = "series"
 difficulty = "hard"
 oracle = "sympy"
@@ -3655,6 +4044,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ser020"
 latex = '\lim_{x\to 0}\frac{x^2-\sin^2 x}{x^4}'
+expect_status = "full_steps"
 category = "series"
 difficulty = "hard"
 oracle = "sympy"
@@ -3664,6 +4054,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ser021"
 latex = '\lim_{x\to 0}\frac{2e^{x}-2-2x-x^2}{x^3}'
+expect_status = "full_steps"
 category = "series"
 difficulty = "medium"
 oracle = "sympy"
@@ -3673,6 +4064,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ser022"
 latex = '\lim_{x\to 0}\frac{\ln(1+x)-\sin x}{x^2}'
+expect_status = "full_steps"
 category = "series"
 difficulty = "medium"
 oracle = "sympy"
@@ -3682,6 +4074,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ser023"
 latex = '\lim_{x\to 0}\frac{\sqrt[3]{1+3x}-1-x}{x^2}'
+expect_status = "full_steps"
 category = "series"
 difficulty = "hard"
 oracle = "sympy"
@@ -3691,6 +4084,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "ser024"
 latex = '\lim_{x\to\infty}x^{2}\left(e^{1/x}-1-\frac{1}{x}\right)'
+expect_status = "full_steps"
 category = "series"
 difficulty = "hard"
 oracle = "sympy"
@@ -3704,6 +4098,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "sq001"
 latex = '\lim_{x\to 0}x\sin\frac{1}{x}'
+expect_status = "full_steps"
 category = "squeeze"
 difficulty = "medium"
 oracle = "sympy"
@@ -3713,6 +4108,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "sq002"
 latex = '\lim_{x\to 0}x^{2}\sin\frac{1}{x}'
+expect_status = "full_steps"
 category = "squeeze"
 difficulty = "medium"
 oracle = "sympy"
@@ -3722,6 +4118,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "sq003"
 latex = '\lim_{x\to 0}x^2\cos\frac{1}{x^2}'
+expect_status = "full_steps"
 category = "squeeze"
 difficulty = "medium"
 oracle = "sympy"
@@ -3731,6 +4128,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "sq004"
 latex = '\lim_{x\to\infty}\frac{\sin x}{x}'
+expect_status = "full_steps"
 category = "squeeze"
 difficulty = "easy"
 oracle = "sympy"
@@ -3740,6 +4138,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "sq005"
 latex = '\lim_{x\to\infty}\frac{\cos x}{x^2}'
+expect_status = "full_steps"
 category = "squeeze"
 difficulty = "easy"
 oracle = "sympy"
@@ -3749,6 +4148,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "sq006"
 latex = '\lim_{x\to\infty}\frac{x+\sin x}{x}'
+expect_status = "full_steps"
 category = "squeeze"
 difficulty = "medium"
 oracle = "sympy"
@@ -3758,6 +4158,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "sq007"
 latex = '\lim_{x\to\infty}\frac{2x-\cos x}{x+1}'
+expect_status = "full_steps"
 category = "squeeze"
 difficulty = "medium"
 oracle = "sympy"
@@ -3767,6 +4168,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "sq008"
 latex = '\lim_{x\to 0}\sqrt{|x|}\cos\frac{1}{x}'
+expect_status = "full_steps"
 category = "squeeze"
 difficulty = "medium"
 oracle = "sympy"
@@ -3776,6 +4178,7 @@ confirmed_by = ["giac", "maxima"]
 [[problem]]
 id = "sq009"
 latex = '\lim_{x\to\infty}\frac{\sin(x^2)}{x}'
+expect_status = "full_steps"
 category = "squeeze"
 difficulty = "medium"
 oracle = "sympy"
@@ -3785,6 +4188,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "sq010"
 latex = '\lim_{x\to\infty}e^{-x}\cos x'
+expect_status = "full_steps"
 category = "squeeze"
 difficulty = "easy"
 oracle = "sympy"
@@ -3803,6 +4207,7 @@ confirmed_by = ["maxima", "fricas"]
 [[problem]]
 id = "sq012"
 latex = '\lim_{x\to\infty}\frac{3+2\sin x}{x}'
+expect_status = "full_steps"
 category = "squeeze"
 difficulty = "easy"
 oracle = "sympy"
@@ -3812,6 +4217,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "sq013"
 latex = '\lim_{x\to 0}x^{4}\cos\frac{2}{x}'
+expect_status = "full_steps"
 category = "squeeze"
 difficulty = "medium"
 oracle = "sympy"
@@ -3821,6 +4227,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "sq014"
 latex = '\lim_{x\to\infty}\frac{\sin x+\cos x}{\sqrt{x}}'
+expect_status = "full_steps"
 category = "squeeze"
 difficulty = "medium"
 oracle = "sympy"
@@ -3843,6 +4250,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "side001"
 latex = '\lim_{x\to 0^{+}}\frac{|x|}{x}'
+expect_status = "full_steps"
 category = "one-sided"
 difficulty = "easy"
 oracle = "sympy"
@@ -3852,6 +4260,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "side002"
 latex = '\lim_{x\to 0^{-}}\frac{|x|}{x}'
+expect_status = "full_steps"
 category = "one-sided"
 difficulty = "easy"
 oracle = "sympy"
@@ -3861,6 +4270,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "side003"
 latex = '\lim_{x\to 0}\frac{|x|}{x}'
+expect_status = "full_steps"
 category = "one-sided"
 difficulty = "easy"
 oracle = "sympy"
@@ -3873,6 +4283,7 @@ right = '1'
 [[problem]]
 id = "side004"
 latex = '\lim_{x\to 2^{+}}\frac{|x-2|}{x-2}'
+expect_status = "full_steps"
 category = "one-sided"
 difficulty = "easy"
 oracle = "sympy"
@@ -3882,6 +4293,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "side005"
 latex = '\lim_{x\to 3}\frac{x^2-9}{|x-3|}'
+expect_status = "full_steps"
 category = "one-sided"
 difficulty = "medium"
 oracle = "sympy"
@@ -3894,6 +4306,7 @@ right = '6'
 [[problem]]
 id = "side006"
 latex = '\lim_{x\to 0^{+}}\sqrt{x}'
+expect_status = "full_steps"
 category = "one-sided"
 difficulty = "easy"
 oracle = "sympy"
@@ -3903,6 +4316,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "side007"
 latex = '\lim_{x\to 1^{-}}\sqrt{1-x^2}'
+expect_status = "full_steps"
 category = "one-sided"
 difficulty = "easy"
 oracle = "sympy"
@@ -3912,6 +4326,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "side008"
 latex = '\lim_{x\to 0^{+}}e^{-1/x}'
+expect_status = "full_steps"
 category = "one-sided"
 difficulty = "medium"
 oracle = "sympy"
@@ -3921,6 +4336,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "side009"
 latex = '\lim_{x\to 0^{-}}e^{-1/x}'
+expect_status = "full_steps"
 category = "one-sided"
 difficulty = "medium"
 oracle = "sympy"
@@ -3930,6 +4346,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "side010"
 latex = '\lim_{x\to 0}e^{1/x}'
+expect_status = "full_steps"
 category = "one-sided"
 difficulty = "medium"
 oracle = "sympy"
@@ -3942,6 +4359,7 @@ right = '\infty'
 [[problem]]
 id = "side011"
 latex = '\lim_{x\to 0^{+}}\arctan\frac{1}{x}'
+expect_status = "full_steps"
 category = "one-sided"
 difficulty = "medium"
 oracle = "sympy"
@@ -3951,6 +4369,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "side012"
 latex = '\lim_{x\to 0}\arctan\frac{1}{x}'
+expect_status = "full_steps"
 category = "one-sided"
 difficulty = "medium"
 oracle = "sympy"
@@ -3963,6 +4382,7 @@ right = '\frac{\pi}{2}'
 [[problem]]
 id = "side013"
 latex = '\lim_{x\to 0}\frac{1}{1+e^{1/x}}'
+expect_status = "full_steps"
 category = "one-sided"
 difficulty = "hard"
 oracle = "sympy"
@@ -3975,6 +4395,7 @@ right = '0'
 [[problem]]
 id = "side014"
 latex = '\lim_{x\to 0^{-}}\frac{1}{1+e^{1/x}}'
+expect_status = "full_steps"
 category = "one-sided"
 difficulty = "medium"
 oracle = "sympy"
@@ -3984,6 +4405,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "side015"
 latex = '\lim_{x\to 0}\sin\frac{1}{x}'
+expect_status = "full_steps"
 category = "one-sided"
 difficulty = "medium"
 oracle = "giac+maxima+fricas"
@@ -3993,6 +4415,7 @@ dne = "oscillation"
 [[problem]]
 id = "side016"
 latex = '\lim_{x\to 0}\cos\frac{1}{x}'
+expect_status = "full_steps"
 category = "one-sided"
 difficulty = "medium"
 oracle = "giac+maxima+fricas"
@@ -4002,6 +4425,7 @@ dne = "oscillation"
 [[problem]]
 id = "side017"
 latex = '\lim_{x\to\infty}\sin x'
+expect_status = "full_steps"
 category = "one-sided"
 difficulty = "easy"
 oracle = "giac+maxima+fricas"
@@ -4011,6 +4435,7 @@ dne = "oscillation"
 [[problem]]
 id = "side018"
 latex = '\lim_{x\to\infty}\cos 2x'
+expect_status = "full_steps"
 category = "one-sided"
 difficulty = "easy"
 oracle = "giac+maxima+fricas"
@@ -4020,6 +4445,7 @@ dne = "oscillation"
 [[problem]]
 id = "side019"
 latex = '\lim_{x\to 0}\frac{x+|x|}{2x}'
+expect_status = "full_steps"
 category = "one-sided"
 difficulty = "medium"
 oracle = "sympy"
@@ -4032,6 +4458,7 @@ right = '1'
 [[problem]]
 id = "side020"
 latex = '\lim_{x\to 1^{+}}\frac{x^2-1}{|x-1|}'
+expect_status = "full_steps"
 category = "one-sided"
 difficulty = "medium"
 oracle = "sympy"
@@ -4041,6 +4468,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "side021"
 latex = '\lim_{x\to 0}\frac{\sqrt{x^2}}{x}'
+expect_status = "full_steps"
 category = "one-sided"
 difficulty = "medium"
 oracle = "sympy"
@@ -4074,6 +4502,7 @@ right = '\sqrt{2}'
 [[problem]]
 id = "side024"
 latex = '\lim_{x\to 0}\frac{|x|}{\sin x}'
+expect_status = "full_steps"
 category = "one-sided"
 difficulty = "medium"
 oracle = "sympy"
@@ -4086,6 +4515,7 @@ right = '1'
 [[problem]]
 id = "side025"
 latex = '\lim_{x\to\infty}x\sin x'
+expect_status = "full_steps"
 category = "one-sided"
 difficulty = "medium"
 oracle = "giac+maxima+fricas"
@@ -4095,6 +4525,7 @@ dne = "oscillation"
 [[problem]]
 id = "side026"
 latex = '\lim_{x\to 0}\frac{1}{x}\sin\frac{1}{x}'
+expect_status = "full_steps"
 category = "one-sided"
 difficulty = "hard"
 oracle = "maxima+fricas"
@@ -4104,6 +4535,7 @@ dne = "oscillation"
 [[problem]]
 id = "side027"
 latex = '\lim_{x\to 0}\frac{2^{1/x}-1}{2^{1/x}+1}'
+expect_status = "full_steps"
 category = "one-sided"
 difficulty = "hard"
 oracle = "sympy"
@@ -4116,6 +4548,7 @@ right = '1'
 [[problem]]
 id = "side028"
 latex = '\lim_{x\to 0^{+}}\frac{2^{1/x}-1}{2^{1/x}+1}'
+expect_status = "full_steps"
 category = "one-sided"
 difficulty = "medium"
 oracle = "sympy"
@@ -4125,6 +4558,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "side029"
 latex = '\lim_{x\to 3^{+}}\left(\sqrt{x-3}+x\right)'
+expect_status = "full_steps"
 category = "one-sided"
 difficulty = "easy"
 oracle = "sympy"
@@ -4134,6 +4568,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "side030"
 latex = '\lim_{x\to 1}\frac{|x-1|}{x^{2}-1}'
+expect_status = "full_steps"
 category = "one-sided"
 difficulty = "medium"
 oracle = "sympy"
@@ -4146,6 +4581,7 @@ right = '\frac{1}{2}'
 [[problem]]
 id = "side031"
 latex = '\lim_{x\to 0}\frac{x^2+|x|}{x}'
+expect_status = "full_steps"
 category = "one-sided"
 difficulty = "medium"
 oracle = "sympy"
@@ -4158,6 +4594,7 @@ right = '1'
 [[problem]]
 id = "side032"
 latex = '\lim_{x\to\pi^{-}}\frac{\sin x}{1+\cos x}'
+expect_status = "full_steps"
 category = "one-sided"
 difficulty = "hard"
 oracle = "sympy"
@@ -4171,6 +4608,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "inf001"
 latex = '\lim_{x\to 0}\frac{1}{x^2}'
+expect_status = "full_steps"
 category = "infinite"
 difficulty = "easy"
 oracle = "sympy"
@@ -4180,6 +4618,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "inf002"
 latex = '\lim_{x\to 0^{+}}\frac{1}{x}'
+expect_status = "full_steps"
 category = "infinite"
 difficulty = "easy"
 oracle = "sympy"
@@ -4189,6 +4628,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "inf003"
 latex = '\lim_{x\to 0^{-}}\frac{1}{x}'
+expect_status = "full_steps"
 category = "infinite"
 difficulty = "easy"
 oracle = "sympy"
@@ -4198,6 +4638,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "inf004"
 latex = '\lim_{x\to 3^{+}}\frac{2}{x-3}'
+expect_status = "full_steps"
 category = "infinite"
 difficulty = "easy"
 oracle = "sympy"
@@ -4207,6 +4648,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "inf005"
 latex = '\lim_{x\to 1}\frac{1}{(x-1)^2}'
+expect_status = "full_steps"
 category = "infinite"
 difficulty = "easy"
 oracle = "sympy"
@@ -4216,6 +4658,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "inf006"
 latex = '\lim_{x\to -2^{+}}\frac{x}{x+2}'
+expect_status = "full_steps"
 category = "infinite"
 difficulty = "medium"
 oracle = "sympy"
@@ -4225,6 +4668,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "inf007"
 latex = '\lim_{x\to 0^{+}}\ln x'
+expect_status = "full_steps"
 category = "infinite"
 difficulty = "easy"
 oracle = "sympy"
@@ -4234,6 +4678,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "inf008"
 latex = '\lim_{x\to\frac{\pi}{2}^{-}}\tan x'
+expect_status = "full_steps"
 category = "infinite"
 difficulty = "medium"
 oracle = "sympy"
@@ -4243,6 +4688,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "inf009"
 latex = '\lim_{x\to\frac{\pi}{2}^{+}}\tan x'
+expect_status = "full_steps"
 category = "infinite"
 difficulty = "medium"
 oracle = "sympy"
@@ -4252,6 +4698,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "inf010"
 latex = '\lim_{x\to 0^{+}}\cot x'
+expect_status = "full_steps"
 category = "infinite"
 difficulty = "medium"
 oracle = "sympy"
@@ -4261,6 +4708,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "inf011"
 latex = '\lim_{x\to 0}\frac{\cos x}{x^2}'
+expect_status = "full_steps"
 category = "infinite"
 difficulty = "easy"
 oracle = "sympy"
@@ -4270,6 +4718,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "inf012"
 latex = '\lim_{x\to 2^{-}}\frac{x^2+1}{x^2-4}'
+expect_status = "full_steps"
 category = "infinite"
 difficulty = "medium"
 oracle = "sympy"
@@ -4279,6 +4728,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "inf013"
 latex = '\lim_{x\to 1^{+}}\frac{x+1}{x^2-1}'
+expect_status = "full_steps"
 category = "infinite"
 difficulty = "medium"
 oracle = "sympy"
@@ -4288,6 +4738,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "inf014"
 latex = '\lim_{x\to 0^{+}}\frac{e^{x}}{x^{3}}'
+expect_status = "full_steps"
 category = "infinite"
 difficulty = "medium"
 oracle = "sympy"
@@ -4297,6 +4748,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "inf015"
 latex = '\lim_{x\to 0}\left(-\frac{1}{x^4}\right)'
+expect_status = "full_steps"
 category = "infinite"
 difficulty = "easy"
 oracle = "sympy"
@@ -4306,6 +4758,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "inf016"
 latex = '\lim_{x\to 0^{-}}\frac{1}{\sin x}'
+expect_status = "full_steps"
 category = "infinite"
 difficulty = "medium"
 oracle = "sympy"
@@ -4315,6 +4768,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "inf017"
 latex = '\lim_{x\to 5^{-}}\frac{x}{5-x}'
+expect_status = "full_steps"
 category = "infinite"
 difficulty = "easy"
 oracle = "sympy"
@@ -4324,6 +4778,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "inf018"
 latex = '\lim_{x\to 0}\frac{1}{|x|}'
+expect_status = "full_steps"
 category = "infinite"
 difficulty = "easy"
 oracle = "sympy"
@@ -4333,6 +4788,7 @@ confirmed_by = ["giac", "maxima"]
 [[problem]]
 id = "inf019"
 latex = '\lim_{x\to 4^{-}}\frac{1}{\sqrt{4-x}}'
+expect_status = "full_steps"
 category = "infinite"
 difficulty = "medium"
 oracle = "sympy"
@@ -4342,6 +4798,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "inf020"
 latex = '\lim_{x\to -1}\frac{x^2}{(x+1)^2}'
+expect_status = "full_steps"
 category = "infinite"
 difficulty = "medium"
 oracle = "sympy"
@@ -4351,6 +4808,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "inf021"
 latex = '\lim_{x\to 0}\frac{1}{x}'
+expect_status = "full_steps"
 category = "infinite"
 difficulty = "easy"
 oracle = "sympy"
@@ -4367,6 +4825,7 @@ right = '\infty'
 [[problem]]
 id = "seq001"
 latex = '\lim_{n\to\infty}\frac{n}{n+1}'
+expect_status = "full_steps"
 category = "sequences"
 difficulty = "easy"
 oracle = "sympy"
@@ -4376,6 +4835,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "seq002"
 latex = '\lim_{n\to\infty}\frac{3n^2+1}{n^2-n}'
+expect_status = "full_steps"
 category = "sequences"
 difficulty = "easy"
 oracle = "sympy"
@@ -4385,6 +4845,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "seq003"
 latex = '\lim_{n\to\infty}\left(1+\frac{1}{n}\right)^{n}'
+expect_status = "full_steps"
 category = "sequences"
 difficulty = "easy"
 oracle = "sympy"
@@ -4394,6 +4855,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "seq004"
 latex = '\lim_{n\to\infty}\left(1+\frac{2}{n}\right)^{3n}'
+expect_status = "full_steps"
 category = "sequences"
 difficulty = "medium"
 oracle = "sympy"
@@ -4403,6 +4865,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "seq005"
 latex = '\lim_{n\to\infty}\sqrt[n]{n}'
+expect_status = "full_steps"
 category = "sequences"
 difficulty = "medium"
 oracle = "sympy"
@@ -4412,6 +4875,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "seq006"
 latex = '\lim_{n\to\infty}\sqrt[n]{5}'
+expect_status = "full_steps"
 category = "sequences"
 difficulty = "easy"
 oracle = "sympy"
@@ -4421,6 +4885,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "seq007"
 latex = '\lim_{n\to\infty}\sqrt[n]{n^2}'
+expect_status = "full_steps"
 category = "sequences"
 difficulty = "medium"
 oracle = "sympy"
@@ -4430,6 +4895,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "seq008"
 latex = '\lim_{n\to\infty}\left(\frac{2}{3}\right)^{n}'
+expect_status = "full_steps"
 category = "sequences"
 difficulty = "easy"
 oracle = "sympy"
@@ -4439,6 +4905,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "seq009"
 latex = '\lim_{n\to\infty}\frac{2^{n}}{3^{n}+1}'
+expect_status = "full_steps"
 category = "sequences"
 difficulty = "medium"
 oracle = "sympy"
@@ -4448,6 +4915,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "seq010"
 latex = '\lim_{n\to\infty}\frac{3^{n}+2^{n}}{3^{n+1}}'
+expect_status = "full_steps"
 category = "sequences"
 difficulty = "medium"
 oracle = "sympy"
@@ -4457,6 +4925,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "seq011"
 latex = '\lim_{n\to\infty}\left(\sqrt{n^{2}+3n}-n\right)'
+expect_status = "full_steps"
 category = "sequences"
 difficulty = "medium"
 oracle = "sympy"
@@ -4466,6 +4935,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "seq012"
 latex = '\lim_{n\to\infty}\frac{n^{2}}{2^{n}}'
+expect_status = "full_steps"
 category = "sequences"
 difficulty = "medium"
 oracle = "sympy"
@@ -4475,6 +4945,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "seq013"
 latex = '\lim_{n\to\infty}\frac{\ln(n^{2}+1)}{\ln n}'
+expect_status = "full_steps"
 category = "sequences"
 difficulty = "hard"
 oracle = "sympy"
@@ -4484,6 +4955,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "seq014"
 latex = '\lim_{n\to\infty}n\sin\frac{\pi}{n}'
+expect_status = "full_steps"
 category = "sequences"
 difficulty = "medium"
 oracle = "sympy"
@@ -4493,6 +4965,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "seq015"
 latex = '\lim_{n\to\infty}\frac{\cos n}{n}'
+expect_status = "full_steps"
 category = "sequences"
 difficulty = "easy"
 oracle = "sympy"
@@ -4502,6 +4975,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "seq016"
 latex = '\lim_{n\to\infty}\left(\frac{n+3}{n+1}\right)^{n}'
+expect_status = "full_steps"
 category = "sequences"
 difficulty = "hard"
 oracle = "sympy"
@@ -4511,6 +4985,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "seq017"
 latex = '\lim_{n\to\infty}\frac{n^{3}+2n}{(2n+1)^{3}}'
+expect_status = "full_steps"
 category = "sequences"
 difficulty = "medium"
 oracle = "sympy"
@@ -4520,6 +4995,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "seq018"
 latex = '\lim_{n\to\infty}n\left(\sqrt[n]{2}-1\right)'
+expect_status = "full_steps"
 category = "sequences"
 difficulty = "hard"
 oracle = "sympy"
@@ -4538,6 +5014,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "seq020"
 latex = '\lim_{n\to\infty}\left(1+\frac{1}{2n}\right)^{n}'
+expect_status = "full_steps"
 category = "sequences"
 difficulty = "medium"
 oracle = "sympy"
@@ -4547,6 +5024,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "seq021"
 latex = '\lim_{n\to\infty}\frac{\sqrt{n^{2}+1}}{2n+3}'
+expect_status = "full_steps"
 category = "sequences"
 difficulty = "easy"
 oracle = "sympy"
@@ -4556,6 +5034,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "seq022"
 latex = '\lim_{n\to\infty}\frac{5n-\sqrt{n}}{n+2\sqrt{n}}'
+expect_status = "full_steps"
 category = "sequences"
 difficulty = "medium"
 oracle = "sympy"
@@ -4574,6 +5053,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "seq024"
 latex = '\lim_{n\to\infty}\frac{2^{n}+n}{2^{n}-n}'
+expect_status = "full_steps"
 category = "sequences"
 difficulty = "medium"
 oracle = "sympy"
@@ -4583,6 +5063,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "seq025"
 latex = '\lim_{n\to\infty}\left(\frac{n}{n+1}\right)^{2n}'
+expect_status = "full_steps"
 category = "sequences"
 difficulty = "medium"
 oracle = "sympy"
@@ -4592,6 +5073,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "seq026"
 latex = '\lim_{n\to\infty}\frac{1}{n}\ln\left(1+e^{n}\right)'
+expect_status = "full_steps"
 category = "sequences"
 difficulty = "hard"
 oracle = "sympy"
@@ -4610,6 +5092,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "seq028"
 latex = '\lim_{n\to\infty}\frac{4^{n}-1}{2^{2n}+n}'
+expect_status = "full_steps"
 category = "sequences"
 difficulty = "medium"
 oracle = "sympy"
@@ -4619,6 +5102,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "seq029"
 latex = '\lim_{n\to\infty}n\left(\ln(n+1)-\ln n\right)'
+expect_status = "full_steps"
 category = "sequences"
 difficulty = "medium"
 oracle = "sympy"
@@ -4628,6 +5112,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "seq030"
 latex = '\lim_{n\to\infty}\frac{\sin n}{\sqrt{n}}'
+expect_status = "full_steps"
 category = "sequences"
 difficulty = "easy"
 oracle = "sympy"
@@ -4641,6 +5126,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "invhyp001"
 latex = '\lim_{x\to 0}\frac{\arcsin x}{x}'
+expect_status = "full_steps"
 category = "inverse-hyperbolic"
 difficulty = "easy"
 oracle = "sympy"
@@ -4650,6 +5136,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "invhyp002"
 latex = '\lim_{x\to 0}\frac{\arctan 2x}{x}'
+expect_status = "full_steps"
 category = "inverse-hyperbolic"
 difficulty = "easy"
 oracle = "sympy"
@@ -4659,6 +5146,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "invhyp003"
 latex = '\lim_{x\to 0}\frac{\arcsin 3x}{\arctan 2x}'
+expect_status = "full_steps"
 category = "inverse-hyperbolic"
 difficulty = "medium"
 oracle = "sympy"
@@ -4668,6 +5156,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "invhyp004"
 latex = '\lim_{x\to\infty}\arctan x'
+expect_status = "full_steps"
 category = "inverse-hyperbolic"
 difficulty = "easy"
 oracle = "sympy"
@@ -4677,6 +5166,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "invhyp005"
 latex = '\lim_{x\to-\infty}\arctan x'
+expect_status = "full_steps"
 category = "inverse-hyperbolic"
 difficulty = "easy"
 oracle = "sympy"
@@ -4686,6 +5176,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "invhyp006"
 latex = '\lim_{x\to 0}\frac{\sinh x}{x}'
+expect_status = "full_steps"
 category = "inverse-hyperbolic"
 difficulty = "easy"
 oracle = "sympy"
@@ -4695,6 +5186,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "invhyp007"
 latex = '\lim_{x\to 0}\frac{\tanh x}{x}'
+expect_status = "full_steps"
 category = "inverse-hyperbolic"
 difficulty = "easy"
 oracle = "sympy"
@@ -4704,6 +5196,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "invhyp008"
 latex = '\lim_{x\to 0}\frac{\cosh x-1}{x^2}'
+expect_status = "full_steps"
 category = "inverse-hyperbolic"
 difficulty = "medium"
 oracle = "sympy"
@@ -4713,6 +5206,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "invhyp009"
 latex = '\lim_{x\to\infty}\tanh x'
+expect_status = "full_steps"
 category = "inverse-hyperbolic"
 difficulty = "easy"
 oracle = "sympy"
@@ -4731,6 +5225,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "invhyp011"
 latex = '\lim_{x\to\infty}\frac{\ln(\cosh x)}{x}'
+expect_status = "full_steps"
 category = "inverse-hyperbolic"
 difficulty = "hard"
 oracle = "sympy"
@@ -4740,6 +5235,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "invhyp012"
 latex = '\lim_{x\to 0}\frac{\operatorname{arsinh} x}{x}'
+expect_status = "full_steps"
 category = "inverse-hyperbolic"
 difficulty = "medium"
 oracle = "sympy"
@@ -4758,6 +5254,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "invhyp014"
 latex = '\lim_{x\to 0}\frac{\tan^{-1}x}{\sin x}'
+expect_status = "full_steps"
 category = "inverse-hyperbolic"
 difficulty = "medium"
 oracle = "sympy"
@@ -4776,6 +5273,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "invhyp016"
 latex = '\lim_{x\to 0}\frac{\sinh 3x}{\sin x}'
+expect_status = "full_steps"
 category = "inverse-hyperbolic"
 difficulty = "medium"
 oracle = "sympy"
@@ -4789,6 +5287,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "param001"
 latex = '\lim_{x\to 0}\frac{\sin(ax)}{x}'
+expect_status = "full_steps"
 category = "parameters"
 difficulty = "easy"
 oracle = "sympy"
@@ -4807,6 +5306,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "param003"
 latex = '\lim_{x\to\infty}\left(1+\frac{a}{x}\right)^{x}'
+expect_status = "full_steps"
 category = "parameters"
 difficulty = "medium"
 oracle = "sympy"
@@ -4816,6 +5316,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "param004"
 latex = '\lim_{x\to 0}\frac{e^{ax}-1}{x}'
+expect_status = "full_steps"
 category = "parameters"
 difficulty = "easy"
 oracle = "sympy"
@@ -4825,6 +5326,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "param005"
 latex = '\lim_{x\to a}\frac{x^2-a^2}{x-a}'
+expect_status = "full_steps"
 category = "parameters"
 difficulty = "easy"
 oracle = "sympy"
@@ -4834,6 +5336,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "param006"
 latex = '\lim_{h\to 0}\frac{(x+h)^2-x^2}{h}'
+expect_status = "full_steps"
 category = "parameters"
 difficulty = "easy"
 oracle = "sympy"
@@ -4843,6 +5346,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "param007"
 latex = '\lim_{h\to 0}\frac{(x+h)^{3}-x^{3}}{h}'
+expect_status = "full_steps"
 category = "parameters"
 difficulty = "medium"
 oracle = "sympy"
@@ -4852,6 +5356,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "param008"
 latex = '\lim_{x\to 0}\frac{\ln(1+kx)}{x}'
+expect_status = "full_steps"
 category = "parameters"
 difficulty = "easy"
 oracle = "sympy"
@@ -4861,6 +5366,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "param009"
 latex = '\lim_{x\to 1}\frac{x^{n}-1}{x-1}'
+expect_status = "full_steps"
 category = "parameters"
 difficulty = "hard"
 oracle = "sympy"
@@ -4870,6 +5376,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "param010"
 latex = '\lim_{x\to a}\frac{x^{3}-a^{3}}{x-a}'
+expect_status = "full_steps"
 category = "parameters"
 difficulty = "medium"
 oracle = "sympy"
@@ -4879,6 +5386,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "param011"
 latex = '\lim_{x\to 0}\frac{1-\cos(ax)}{x^2}'
+expect_status = "full_steps"
 category = "parameters"
 difficulty = "medium"
 oracle = "sympy"
@@ -4888,6 +5396,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "param012"
 latex = '\lim_{x\to 0}\frac{\tan(kx)}{x}'
+expect_status = "full_steps"
 category = "parameters"
 difficulty = "easy"
 oracle = "sympy"
@@ -4897,6 +5406,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "param013"
 latex = '\lim_{h\to 0}\frac{\sin(x+h)-\sin x}{h}'
+expect_status = "full_steps"
 category = "parameters"
 difficulty = "hard"
 oracle = "sympy"
@@ -4906,6 +5416,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "param014"
 latex = '\lim_{x\to\infty}\left(1+\frac{1}{x}\right)^{kx}'
+expect_status = "full_steps"
 category = "parameters"
 difficulty = "medium"
 oracle = "sympy"
@@ -4915,6 +5426,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "param015"
 latex = '\lim_{x\to 0}\frac{e^{ax}-e^{bx}}{x}'
+expect_status = "full_steps"
 category = "parameters"
 difficulty = "medium"
 oracle = "sympy"
@@ -4924,6 +5436,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "param016"
 latex = '\lim_{x\to 0}\frac{(1+x)^{m}-1}{x}'
+expect_status = "full_steps"
 category = "parameters"
 difficulty = "hard"
 oracle = "sympy"
