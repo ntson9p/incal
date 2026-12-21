@@ -7,8 +7,10 @@ from __future__ import annotations
 
 import os
 import re
+import resource
 import shutil
 import signal
+import sys
 import threading
 import time
 from collections.abc import Callable, Mapping
@@ -21,17 +23,22 @@ from incal.ir.nodes import Apply, Int, Mul, Sym
 from incal.oracle.engine import Candidate, NoAnswer, Task, TaskId
 from incal.oracle.engines import process
 from incal.oracle.engines.base import Outcome, PrintError, ProcessEngine
+from incal.oracle.engines.fricas import FricasEngine
+from incal.oracle.engines.giac import GiacEngine
 from incal.oracle.engines.maxima import DIALECT as MAXIMA
+from incal.oracle.engines.maxima import MaximaEngine
 from incal.oracle.engines.portfolio import STRAGGLER_SECONDS, Portfolio
 from incal.oracle.engines.process import (
     EngineProcess,
     Markers,
     ProcessCancelledError,
     ProcessDiedError,
+    ProcessMemoryError,
     ProcessPool,
     ProcessSpec,
     ProcessTimeoutError,
     ProcessUnavailableError,
+    group_resident_bytes,
     payload,
     tagged,
 )
@@ -194,6 +201,49 @@ def test_limits_and_private_home() -> None:
     finally:
         proc.kill()
     assert not os.path.exists(home)
+
+
+def test_a_resident_budget_in_place_of_an_address_space_limit() -> None:
+    """An engine that reserves its heap at start-up (FriCAS 1.3.12, GCL 2.7)
+    gets no address-space limit, not even one inherited from its caller (a
+    service worker caps its own); its process group's resident memory is
+    held to the budget instead, and the whole group is killed over it."""
+    soft, hard = resource.getrlimit(resource.RLIMIT_AS)
+    cap = 64 * 1024**3  # far above what this process uses
+    if hard != resource.RLIM_INFINITY:
+        cap = min(cap, hard)
+    resource.setrlimit(resource.RLIMIT_AS, (cap, hard))
+    try:
+        proc = started(memory_bytes=64 * 1024**2, address_limit=False)
+    finally:
+        resource.setrlimit(resource.RLIMIT_AS, (soft, hard))
+    try:
+        _, text = proc.run(sh("ulimit -S -v; ulimit -H -v"), soon())
+        soft_kib, hard_kib = text.split()
+        assert soft_kib == hard_kib
+        hog = f'"{sys.executable}" -c "b = b\'x\' * (256 * 2**20); import time; time.sleep(60)"'
+        start = time.monotonic()
+        with pytest.raises(ProcessMemoryError, match="budget is 64 MiB") as err:
+            proc.run(sh(f'{hog} & echo "child=$!"; wait'), soon(30))
+        assert time.monotonic() - start < 15
+        assert not proc.alive
+        child = int(re.search(r"child=(\d+)", err.value.output).group(1))  # type: ignore[union-attr]
+        assert wait_until(lambda: gone(child))  # the group went, not only the shell
+    finally:
+        proc.kill()
+
+
+def test_group_resident_bytes() -> None:
+    own = int(Path("/proc/self/statm").read_text().split()[1]) * os.sysconf("SC_PAGE_SIZE")
+    assert group_resident_bytes(os.getpgid(0)) >= own
+    assert group_resident_bytes(-1) == 0  # no such group
+
+
+def test_only_fricas_runs_without_an_address_space_limit() -> None:
+    assert FricasEngine().spec.address_limit is False
+    assert GiacEngine().spec.address_limit is True
+    assert MaximaEngine().spec.address_limit is True
+    assert FricasEngine().spec.watched and not GiacEngine().spec.watched
 
 
 def test_not_installed_and_failed_start() -> None:

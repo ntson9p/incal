@@ -239,7 +239,12 @@ its answer engines computing unattended (FriCAS was seen at 1.4 GB, 50 s after
 its worker was gone; a worker is now killed together with the processes it
 started); the engine's `work_units` leaked into every answer and into the
 cache (now sent only with the timings); and `/v1/version` listed SymPy alone
-(the workers now report every engine with its version). The numeric limit
+(the workers now report every engine with its version). CI found a fourth on
+Ubuntu 26.04: its FriCAS (1.3.12, built with GCL 2.7) reserves 6.5 GB of
+address space at start-up and aborts under the engines' 2 GiB address-space
+limit, so it was silently left out. FriCAS's 2 GiB now hold its process
+group's resident memory (measured every 0.2 s while it works), and CI runs the
+live engine tests on Ubuntu 24.04 and 26.04. The numeric limit
 check no longer trusts one evaluation per stage (H5, docs/07 §1.4): each stage
 is evaluated with 2 and 4 extra digits per digit of `10^{2^k}`, doubling up to
 32 until two evaluations agree, and an exact 0, or no value at all, counts only

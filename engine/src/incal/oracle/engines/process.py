@@ -17,11 +17,15 @@ the worker.
   Payloads are emitted in short tagged lines (:meth:`Markers.line`) and
   joined by :func:`payload`, so no engine's line wrapping can split them.
 * **Hard limits.** Processes start in a new session (their own process
-  group) under ``/bin/sh -c 'ulimit -v …; ulimit -t …; exec …'``: an
-  address-space limit (default 2 GiB) and a CPU-time limit for the life of
-  the process. A request that passes its wall-clock deadline kills the
-  whole process group. Engines run with a private, empty ``HOME`` (no user
-  init files) in the C locale.
+  group) under ``/bin/sh -c 'ulimit -v …; ulimit -t …; exec …'``: a memory
+  budget (default 2 GiB) and a CPU-time limit for the life of the process.
+  The budget is an address-space limit, except for an engine that reserves
+  its heap at start-up (FriCAS 1.3.12, built with GCL 2.7, reserves 6.5 GB
+  and aborts under a smaller limit): its process group's resident memory is
+  checked while it works, and the group is killed when it goes over. A
+  request that passes its wall-clock deadline kills the whole process
+  group. Engines run with a private, empty ``HOME`` (no user init files) in
+  the C locale.
 * **Recycling.** A process is replaced after ``max_problems`` problems and
   after any timeout, cancellation or error: Maxima's ``assume`` facts and
   FriCAS's workspace would otherwise leak into the next problem.
@@ -47,7 +51,12 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 DEFAULT_MEMORY_BYTES = 2 * 1024**3
-"""Address-space limit of an engine process (``RLIMIT_AS``)."""
+"""Memory budget of an engine process: its address-space limit
+(``RLIMIT_AS``), or the resident memory of its process group where
+:attr:`ProcessSpec.address_limit` is false."""
+MEMORY_CHECK_SECONDS = 0.2
+"""How often the resident memory of such an engine is measured while it
+works (also during start-up)."""
 DEFAULT_CPU_SECONDS = 1200
 """CPU-time limit over the life of a process (``RLIMIT_CPU``); recycling
 after ``max_problems`` keeps a healthy process far below it."""
@@ -82,6 +91,11 @@ class ProcessCancelledError(ProcessError):
 
 class ProcessDiedError(ProcessError):
     """The process exited, broke the protocol or produced too much output."""
+
+
+class ProcessMemoryError(ProcessDiedError):
+    """The process group went over its resident-memory budget (it was
+    killed)."""
 
 
 @dataclass(frozen=True)
@@ -172,9 +186,21 @@ class ProcessSpec:
     init: Callable[[Markers], str]
     """The start-up script; it must print the begin and end markers."""
     memory_bytes: int | None = DEFAULT_MEMORY_BYTES
+    address_limit: bool = True
+    """Enforce ``memory_bytes`` as an address-space limit. When false, the
+    engine runs with the soft address-space limit raised to the hard one
+    (a service worker's own cap is not passed on), and the resident memory
+    of its process group is held to ``memory_bytes`` instead: FriCAS 1.3.12
+    (GCL 2.7.1) reserves 6.5 GB of address space for 58 MB of resident
+    memory, and aborts under a 4 GiB address-space limit."""
     cpu_seconds: int | None = DEFAULT_CPU_SECONDS
     max_problems: int = DEFAULT_MAX_PROBLEMS
     start_seconds: float = DEFAULT_START_SECONDS
+
+    @property
+    def watched(self) -> bool:
+        """The budget is held on resident memory (checked while waiting)."""
+        return self.memory_bytes is not None and not self.address_limit
 
     def executable(self) -> str | None:
         """The absolute path of the engine binary, or None if not installed."""
@@ -213,8 +239,10 @@ class EngineProcess:
             raise ProcessUnavailableError(f"{self.spec.argv[0]} is not installed")
         self._home = tempfile.mkdtemp(prefix=f"incal-{self.spec.name}-")
         limits = []
-        if self.spec.memory_bytes is not None:
+        if self.spec.memory_bytes is not None and self.spec.address_limit:
             limits.append(f"ulimit -v {max(1, self.spec.memory_bytes // 1024)}")
+        elif not self.spec.address_limit:
+            limits.append('{ ulimit -S -v "$(ulimit -H -v)" || true; }')
         if self.spec.cpu_seconds is not None:
             limits.append(f"ulimit -t {max(1, self.spec.cpu_seconds)}")
         shell = " && ".join([*limits, 'exec "$@"'])
@@ -288,12 +316,16 @@ class EngineProcess:
         self._buffer.clear()
         end = markers.end.encode()
         out_fd, in_fd = proc.stdout.fileno(), proc.stdin.fileno()
+        check_at = time.monotonic()
         while end not in self._buffer:
             now = time.monotonic()
             if now >= deadline:
                 raise ProcessTimeoutError("no answer before the deadline", self._text())
             if cancel is not None and cancel.is_set():
                 raise ProcessCancelledError("cancelled", self._text())
+            if self.spec.watched and now >= check_at:
+                check_at = now + MEMORY_CHECK_SECONDS
+                self._check_memory(proc.pid)
             writers = [in_fd] if pending else []
             try:
                 readable, writable, _ = select.select(
@@ -321,6 +353,17 @@ class EngineProcess:
 
     def _text(self) -> str:
         return self._buffer.decode("utf-8", errors="replace")
+
+    def _check_memory(self, group: int) -> None:
+        budget = self.spec.memory_bytes
+        assert budget is not None
+        used = group_resident_bytes(group)
+        if used > budget:
+            raise ProcessMemoryError(
+                f"the engine used {used // 2**20} MiB of memory"
+                f" (its budget is {budget // 2**20} MiB)",
+                self._text(),
+            )
 
     def _drain(self, fd: int) -> None:
         """Discard output left over from an earlier request."""
@@ -358,6 +401,30 @@ class EngineProcess:
         if self._home is not None:
             shutil.rmtree(self._home, ignore_errors=True)
             self._home = None
+
+
+def group_resident_bytes(group: int) -> int:
+    """The resident memory of every process in a process group (from
+    ``/proc``; 0 where it is not available)."""
+    page = os.sysconf("SC_PAGE_SIZE")
+    total = 0
+    try:
+        entries = os.listdir("/proc")
+    except OSError:
+        return 0
+    for entry in entries:
+        if not entry.isdigit():
+            continue
+        try:
+            with open(f"/proc/{entry}/stat", "rb") as f:
+                fields = f.read().rsplit(b")", 1)[1].split()
+            if int(fields[2]) != group:  # state, ppid, pgrp, ...
+                continue
+            with open(f"/proc/{entry}/statm", "rb") as f:
+                total += int(f.read().split()[1]) * page
+        except (OSError, IndexError, ValueError):
+            continue  # gone meanwhile, or not ours to read
+    return total
 
 
 class ProcessPool:
@@ -481,15 +548,18 @@ __all__ = [
     "DEFAULT_CPU_SECONDS",
     "DEFAULT_MAX_PROBLEMS",
     "DEFAULT_MEMORY_BYTES",
+    "MEMORY_CHECK_SECONDS",
     "EngineProcess",
     "Markers",
     "ProcessCancelledError",
     "ProcessDiedError",
     "ProcessError",
+    "ProcessMemoryError",
     "ProcessPool",
     "ProcessSpec",
     "ProcessTimeoutError",
     "ProcessUnavailableError",
+    "group_resident_bytes",
     "payload",
     "tagged",
 ]

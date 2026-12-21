@@ -128,9 +128,10 @@ long-lived worker processes (`incal_service.pool`):
 - Each worker starts the answer engines that are installed (FriCAS, Giac,
   Maxima; `INCAL_ORACLE_ENGINES=fricas,giac` chooses some) as processes of
   its own, warm for the first request, and reports their versions. Each
-  engine process caps itself at 2 GiB of address space and 20 CPU minutes,
-  apart from the worker's `INCAL_MEMORY_LIMIT_MB`: budget up to three of
-  them per worker. Engines run in sessions of their own, so a worker is
+  engine process caps itself at 2 GiB of memory (address space; resident
+  memory for FriCAS, whose GCL 2.7 build reserves 6.5 GB of address space
+  at start-up) and 20 CPU minutes, apart from the worker's
+  `INCAL_MEMORY_LIMIT_MB`: budget up to three of them per worker. Engines run in sessions of their own, so a worker is
   always killed together with the processes it started (Linux: found in
   `/proc`); otherwise an engine stopped mid-request would compute on
   unattended.

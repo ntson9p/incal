@@ -273,6 +273,9 @@ class ProcessEngine(ABC):
 
     name: str = ""
     executable: str = ""
+    address_limit: bool = True
+    """Hold the memory budget as an address-space limit (see
+    :attr:`ProcessSpec.address_limit`)."""
 
     def __init__(
         self,
@@ -289,6 +292,7 @@ class ProcessEngine(ABC):
             argv=argv or self.default_argv(),
             init=self.init_script,
             memory_bytes=memory_bytes,
+            address_limit=self.address_limit,
             cpu_seconds=cpu_seconds,
             max_problems=max_problems,
             start_seconds=start_seconds,

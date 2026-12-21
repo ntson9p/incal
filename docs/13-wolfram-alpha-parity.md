@@ -380,7 +380,11 @@ verify with `logabs: false` (a follow-up).
 request still serves the next one. Each process runs in its own session
 under `ulimit -v` (2 GiB) and `ulimit -t` (1200 s over its life), with an
 empty private `HOME` and the C locale; a missed deadline or a cancellation
-kills the whole process group. Processes are recycled after 25 problems
+kills the whole process group. FriCAS is the exception to `ulimit -v`:
+1.3.12, built with GCL 2.7 (Ubuntu 26.04), reserves its heap at start-up
+(6.5 GB of address space for 58 MB resident) and aborts under a 4 GiB
+limit, so its process group's resident memory is held to the 2 GiB
+instead, measured every 0.2 s while it works. Processes are recycled after 25 problems
 and after any timeout, cancellation or error. Not done here: a read-only
 filesystem and OS-level network isolation (the engines make no network
 calls; the container provides both).

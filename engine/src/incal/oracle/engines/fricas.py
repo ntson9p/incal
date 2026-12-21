@@ -279,6 +279,7 @@ class FricasEngine(ProcessEngine):
     """FriCAS behind a warm process pool."""
 
     name = "fricas"
+    address_limit = False  # GCL 2.7 reserves its heap at start-up (process.py)
 
     def default_argv(self) -> tuple[str, ...]:
         return ("fricas", "-nosman")
