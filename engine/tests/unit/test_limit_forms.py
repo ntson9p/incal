@@ -10,7 +10,7 @@ import pytest
 
 from incal import oracle
 from incal.core.steps import VStatus
-from incal.ir.nodes import Limit
+from incal.ir.nodes import Frac, Limit
 from incal.parse import parse_latex
 from incal.pipeline import solve
 from incal.present.schema import StepDoc
@@ -50,9 +50,10 @@ CASES = [
     (r"\lim_{x\to 0}x\cot 2x", ["lim.sin_cos", "lim.standard_form"]),
     (r"\lim_{x\to 1^{-}}(1-x)\tan\frac{\pi x}{2}", ["lim.sin_cos", "lim.as_quotient"]),
     (r"\lim_{x\to\frac{\pi}{2}^{-}}\left(\sec x-\tan x\right)", ["lim.sin_cos"]),
-    # a common denominator of quotients that are not rational
-    (r"\lim_{x\to 0}\left(\frac{1}{x}-\frac{1}{\sin x}\right)", ["lim.common_denominator"]),
-    (r"\lim_{x\to 1}\left(\frac{1}{\ln x}-\frac{1}{x-1}\right)", ["lim.common_denominator"]),
+    # a common denominator of quotients that are not rational (where it
+    # leads to L'Hôpital's rule twice, Taylor series take over: below)
+    (r"\lim_{x\to 0}\left(\csc x-\cot x\right)", ["lim.sin_cos", "lim.common_denominator"]),
+    (r"\lim_{x\to 0}\left(\frac{e^{x}}{x}-\frac{1}{x}\right)", ["lim.common_denominator"]),
     # logarithms combined
     (r"\lim_{x\to\infty}\left(\ln(2x+1)-\ln(x+3)\right)", ["lim.log_combine"]),
     (r"\lim_{n\to\infty}n\left(\ln(n+1)-\ln n\right)", ["lim.log_combine"]),
@@ -98,6 +99,28 @@ def test_the_forms_give_verified_steps(latex: str, rules: list[str]) -> None:
 )
 def test_a_form_that_does_not_apply_gives_nothing(rewrite: Method, latex: str) -> None:
     assert rewrite(_limit(latex)) is None
+
+
+@pytest.mark.parametrize(
+    "latex",
+    [
+        r"\lim_{x\to 0}\left(\frac{1}{x}-\frac{1}{\sin x}\right)",
+        r"\lim_{x\to 1}\left(\frac{1}{\ln x}-\frac{1}{x-1}\right)",
+    ],
+)
+def test_one_fraction_of_quotients_that_are_not_rational(latex: str) -> None:
+    # the solution takes Taylor series here (the fraction needs L'Hôpital's
+    # rule twice), but the rewrite itself still holds
+    goal = _limit(latex)
+    d = forms.one_fraction(goal)
+    assert d is not None
+    assert [s.rule_id for s in d.steps] == ["lim.common_denominator"]
+    new = d.result
+    assert isinstance(new, Limit) and isinstance(new.expr, Frac)
+    assert equivalent(new.expr, goal.expr).status in (VStatus.PASSED, VStatus.NUMERIC)
+    doc = solve(latex)
+    assert doc["status"] == "full_steps"
+    assert "lim.series" in _rules(doc["steps"])
 
 
 def test_sin_cos_states_its_identities() -> None:

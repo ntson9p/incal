@@ -134,12 +134,12 @@ powers, L'Hôpital with guards, series, squeeze, one-sided limits, sequences.
 | P3.2 Portfolio | Giac, Maxima and FriCAS limits next to SymPy; a value is shown when the numeric check passes, or when it cannot decide and two engines agree |
 | P3.3 Algebraic methods | 0/0 by factoring and cancelling, conjugates, dominant terms at `±∞`, common denominators for `∞ − ∞` |
 | P3.4 Standard limits | `\frac{\sin u}{u}`, `\frac{1-\cos u}{u^2}`, `\frac{e^u-1}{u}`, `\frac{\ln(1+u)}{u}`, `(1+\frac{k}{u})^u` with a substitution `u = g(x)`; indeterminate powers through `e^{g\ln f}` |
-| P3.5 L'Hôpital and series | L'Hôpital with its guards (each application checked: 0/0 or ∞/∞, derivatives exist, loop and growth stops); Taylor expansions where it cycles |
+| P3.5 L'Hôpital and series | L'Hôpital with its guards (each application checked: 0/0 or ∞/∞, derivatives exist, loop and growth stops); Taylor series (P3.5d) where L'Hôpital's rule would be needed twice or more, or finds nothing |
 | P3.6 One-sided limits and "does not exist" | both one-sided limits for `\|x\|`, piecewise forms and jumps; "does not exist" as an answer with its reason; squeeze for bounded × vanishing |
 | P3.7 Sequences | integer `n`: `\sqrt[n]{n} → 1`, geometric sequences, the growth hierarchy, sequences that differ from the function's limit |
 | P3.8 Parameters | limits with symbols other than the variable (`\frac{\sin ax}{x}`, `x \to a`, difference quotients in `h`): no sign guessed, nothing divided by a parameter; L'Hôpital's rule, factor and cancel with parameters in the coefficients and the point |
 
-Status (2026-12-20): P3.0 and P3.1 done (531 limits in
+Status (2026-12-21): P3.0 and P3.1 done (531 limits in
 `tests/corpora/limits_v1.toml`, every answer from the oracles, [limits_v1.md](../engine/tests/corpora/limits_v1.md));
 P3.3 has its four methods (factor and cancel, conjugate, highest power, common
 denominator; [06 §3](06-solvers-by-domain.md)). Baseline on the corpus:
@@ -186,8 +186,19 @@ guessed; L'Hôpital's rule, and factor and cancel over polynomials with
 parameters in the coefficients and the point) bring the corpus to 495 full
 steps (**93.2%**), 36 answer only, 0 unsolved, 0 verification failures,
 no row worse; parameters 15 of 16 (0 before; `\frac{\sin ax}{\sin bx}`
-needs the condition `b ≠ 0`). Next: series expansions, and the review of
-50 solutions for the exit criteria.
+needs the condition `b ≠ 0`). P3.5d: Taylor series with exact rational
+coefficients and a tracked order (one step that shows the expansions and
+the leading terms; [06 §3](06-solvers-by-domain.md)), used where nothing
+else finds the limit or where L'Hôpital's rule would be applied twice or
+more, bring the corpus to 509 full steps (**95.9%**), 22 answer only, 0
+unsolved, 0 verification failures, no row worse and no answer changed; 39
+rows use series (25 of them replace two or three L'Hôpital steps); series
+22 of 24 (`e` in a coefficient is refused), products and differences 30 of
+30, radicals at `±∞` 27 of 30, trig 42 of 42. SymPy 1.14's limit is wrong
+for `\frac{\coth x - 1/x}{x}` and `\frac{x \operatorname{csch} x - 1}{x^2}` (`-∞`; its own
+series, Giac and mpmath give `\frac{1}{3}` and `-\frac{1}{6}`): the numeric
+check turns that value down and the series give the steps. Next: the
+review of 50 solutions for the exit criteria.
 
 Exit criteria: ≥ 90% full steps on a 500-problem limit corpus; 0 verification
 failures; the developer (optionally with a teacher) rates 50 random calculus

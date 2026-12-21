@@ -198,3 +198,12 @@ lim-divide-dominant = Both the numerator and the denominator grow without bound,
 
 lim-divide-terms-exp = We divide each term by { $term } and write each quotient of exponentials as one power, as in { $law }.
     .title = Divide each term by { $term }
+
+lim-series = Near { $p } we use the Taylor series { $known }. Then the numerator is { $top } and the denominator is { $bottom }: their leading terms decide, and the quotient tends to { $value }.
+    .title = Use Taylor series
+lim-series-sum = Near { $p } we use the Taylor series { $known }. Then { $expansion }, which tends to { $value }.
+    .title = Use Taylor series
+lim-series-infinity = For large \(|{ $t }|\) we write each part in powers of the small number { $small }: { $known }. Then the numerator is { $top } and the denominator is { $bottom }: their leading terms decide, and the quotient tends to { $value }.
+    .title = Use series in powers of { $small }
+lim-series-sum-infinity = For large \(|{ $t }|\) we write each part in powers of the small number { $small }: { $known }. Then { $expansion }, which tends to { $value }.
+    .title = Use series in powers of { $small }

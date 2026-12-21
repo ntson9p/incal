@@ -286,6 +286,31 @@ Details:
   standard limit with `u = ax` is not used: dividing by `a` needs `a ≠ 0`.
   `\frac{\sin ax}{\sin bx}` (it needs `b ≠ 0`) waits for conditions on
   parameters in limit steps.
+- **Taylor series** (P3.5d, `incal.solvers.limit.series`): the body is
+  expanded in powers of `u = t - p` (of `u = 1/|t|` at `±∞`, so `u > 0`
+  there) with exact rational coefficients, from the series of `\sin`,
+  `\cos`, `\tan`, `\cot`, `\sec`, `\csc` and their hyperbolic forms, `e^u`,
+  `\ln(1 + u)`, `(1 + u)^k`, `\arctan`, `\arcsin`, `\operatorname{artanh}`
+  and `\operatorname{arsinh}`, composed as the body composes them (`e^{\sin
+  x}`, `\ln \cos x`, `\sqrt[3]{x^3 + x^2}` at `∞`). Each series carries the
+  order up to which it is known (`O(u^o)`) through sums, products,
+  quotients, powers and compositions, so a leading term is read only when
+  it is known; 6, 10 and 16 terms are tried in turn. Refused: an irrational
+  coefficient (`e^{1 + u}`, `\ln(2 + u)`, a point such as `π`), a
+  fractional power of `u`, `\sqrt{u^2} = |u|` on both sides of the point
+  (`\sqrt{u^4} = u^2`, odd roots and `u > 0` are fine), parameters, and
+  exponents above 64. One step (`lim.series`) shows the expansions used
+  (three terms and the `O(·)`), the leading terms of the numerator and the
+  denominator (or of the whole body), and the value; it is verified
+  numerically like every limit step. The series are used where nothing
+  else finds the limit and where the solution found applies L'Hôpital's
+  rule twice or more (`\frac{\tan x - \sin x}{x^3}`, `\frac{1}{x} -
+  \frac{1}{\ln(1 + x)}`); one L'Hôpital step, often followed by a standard
+  limit, stays, as the method of a first course. Their cost (5.0) is above
+  that of every solution with at most one L'Hôpital step in the corpus, so
+  rewrites that end in series never displace one, and a solution that
+  reaches series only after rewrites is replaced by the series of the
+  limit itself.
 - **Sequences** (`n → ∞`, integer `n`): same strategy plus `\sqrt[n]{n} → 1`,
   ratio arguments, and the growth hierarchy `\ln n ≪ n^p ≪ a^n ≪ n! ≪ n^n`.
 - **Verification:** oracle value(s) must agree; numeric evaluation along

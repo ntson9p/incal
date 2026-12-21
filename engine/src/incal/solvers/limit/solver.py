@@ -17,7 +17,13 @@ The facts of :mod:`.analysis` become steps:
 When neither applies, the algebraic methods of :mod:`.methods` rewrite the
 body (factor and cancel, …) into one with the same limit, and the new limit
 is solved the same way, at most :data:`MAX_REWRITES` rewrites deep; the
-cheapest finished derivation wins (ties keep the method tried first).
+cheapest finished derivation wins (ties keep the method tried first). A
+limit that is not a fact is read from Taylor series instead (:mod:`.series`,
+``lim.series``) where nothing else finds it, where the solution found
+applies L'Hôpital's rule :data:`SERIES_AFTER` times or more (one
+application, often followed by a standard limit, is the method of a first
+calculus course; a chain of them is long to read), and where that solution
+ends in series after some rewrites anyway.
 
 When nothing finds the limit, it may not exist (P3.6): an oscillating body
 (:mod:`.sides`), or, for the problem itself, a two-sided limit at a finite
@@ -45,6 +51,7 @@ from incal.solvers.limit.analysis import Approach, Fact, analyze, approach_of, p
 from incal.solvers.limit.exponentials import EXPONENTIALS
 from incal.solvers.limit.forms import FORMS
 from incal.solvers.limit.methods import METHODS, REWRITE_COST
+from incal.solvers.limit.series import series_limit
 from incal.solvers.limit.sides import oscillation
 from incal.verify import equivalent
 from incal.verify.limits import NO_LIMIT, infinity_sign, is_no_limit, sides_differ
@@ -68,6 +75,13 @@ COMPRESSED = frozenset({"lim.rational_cancel"})
 methods (factor and cancel) are tried first, the fact is the fallback."""
 
 
+LHOPITAL = "lim.lhopital"
+SERIES = "lim.series"
+
+SERIES_AFTER = 2
+"""Applications of L'Hôpital's rule from which Taylor series may take over."""
+
+
 _Memo = dict[tuple[Limit, int], Derivation | None]
 """Solutions already searched, by limit and rewrites left (one search)."""
 
@@ -83,6 +97,14 @@ def _solve(goal: Limit, ctx: Context, depth: int, memo: _Memo) -> Derivation | N
     else:
         rewritten = _rewritten(goal, ctx, depth, memo)
         found = rewritten if rewritten is not None else direct
+    if direct is None and (
+        found is None
+        or _applications(found.steps, LHOPITAL) >= SERIES_AFTER
+        or _applications(found.steps, SERIES) > 0  # series here save the rewrites
+    ):
+        series = series_limit(goal)
+        if series is not None:
+            found = series
     if found is None:
         found = oscillation(goal)
     # Both sides are solved wherever the body changes form across the point,
@@ -96,6 +118,11 @@ def _solve(goal: Limit, ctx: Context, depth: int, memo: _Memo) -> Derivation | N
             found = sides
     memo[key] = found
     return found
+
+
+def _applications(steps: tuple[Step, ...], rule_id: str) -> int:
+    """How many steps of ``steps``, sub-steps included, apply ``rule_id``."""
+    return sum((step.rule_id == rule_id) + _applications(step.children, rule_id) for step in steps)
 
 
 def _sign_sensitive(goal: Limit) -> bool:
@@ -179,7 +206,7 @@ def _rewritten(goal: Limit, ctx: Context, depth: int, memo: _Memo) -> Derivation
     return found
 
 
-NEEDS_LIMIT = frozenset({"lim.lhopital"})
+NEEDS_LIMIT = frozenset({LHOPITAL})
 """Rewrites that hold only when the new limit exists: L'Hôpital's rule says
 nothing when the quotient of the derivatives has no limit. The others are
 equalities near the point, so "no limit" carries back through them."""
