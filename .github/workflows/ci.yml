@@ -4,7 +4,8 @@ name: ci
 
 on:
   push:
-    branches: [main]
+    # phase-* branches hold a phase's work before it merges (docs/12 §2)
+    branches: [main, "phase-*"]
   pull_request:
 
 permissions:

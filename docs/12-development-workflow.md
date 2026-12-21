@@ -44,6 +44,12 @@ Every task given to an agent follows the same template.
 Agents work on separate branches/worktrees; each package lands as one pull
 request.
 
+A phase that starts while the previous one is still being released lives on
+a `phase-N` branch cut from the release candidate (Phase 4 starts on
+`phase-4` from the frozen v1 contract, while `main` waits for the v1.0.0
+tag). CI runs on every `phase-*` branch; the branch merges into `main` once
+the release is tagged, and fixes made on `main` meanwhile are merged into it.
+
 ## 3. Automatic gates (CI)
 
 | Gate | Catches |
