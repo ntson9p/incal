@@ -26,7 +26,14 @@ and the answer must hold the same values, each shown equal to one of them.
 With families, the verifier must show that the answer and the reference
 have the same solutions (:func:`incal.verify.relations.same_solutions`,
 which compares families by their residues modulo a common period); the
-answer's other letters are its integers.
+answer's other letters are its integers. Inequality corpora store their
+set in inequality form, the pieces joined by "or"::
+
+    oracle_set = ['x < -2', '1 \\le x < 3']      # [] when there is none
+    oracle_all_real = true                       # every real number
+
+and the verifier must show that the answer (its inequality form, ``ℝ`` or
+``∅``) has the same solutions.
 
 Golden files are approved Solution documents, one JSON file per problem
 (``<golden dir>/<id>.json``), compared without volatile keys.
@@ -84,6 +91,9 @@ class CorpusProblem:
     families: tuple[tuple[str, str], ...] = ()
     """The reference families ``x = a + p k`` (``k`` an integer) as LaTeX
     pairs ``(a, p)`` (``oracle_families``), beside the values."""
+    pieces: tuple[str, ...] | None = None
+    """The reference set of an inequality in inequality form: its pieces in
+    LaTeX, joined by "or" (``oracle_set``)."""
 
 
 @dataclass(frozen=True)
@@ -111,6 +121,9 @@ def load_corpus(path: Path) -> Corpus:
         values = raw.get("oracle_values")
         if values is not None and not isinstance(values, list):
             raise CorpusError(f"{path}: problem {pid}: oracle_values must be a list")
+        pieces = raw.get("oracle_set")
+        if pieces is not None and not isinstance(pieces, list):
+            raise CorpusError(f"{path}: problem {pid}: oracle_set must be a list")
         families = raw.get("oracle_families", [])
         if not isinstance(families, list) or not all(
             isinstance(f, list) and len(f) == 2 for f in families
@@ -127,6 +140,7 @@ def load_corpus(path: Path) -> Corpus:
                 values=None if values is None else tuple(str(v) for v in values),
                 all_real=raw.get("oracle_all_real") is True,
                 families=tuple((str(a), str(q)) for a, q in families),
+                pieces=None if pieces is None else tuple(str(v) for v in pieces),
             )
         )
     return Corpus(title, tuple(problems))
@@ -241,9 +255,9 @@ def problems_with_issues(
 def answer_issues(
     problems: Sequence[CorpusProblem], entries: Sequence[CorpusEntry]
 ) -> tuple[int, list[str]]:
-    """Answers of limit and equation problems that the verifier cannot show
-    equal to the problem's reference; returns how many problems were
-    compared and the issues. Problems of other families, or without a
+    """Answers of limit, equation and inequality problems that the verifier
+    cannot show equal to the problem's reference; returns how many problems
+    were compared and the issues. Problems of other families, or without a
     reference, are skipped."""
     checked = 0
     issues: list[str] = []
@@ -253,6 +267,8 @@ def answer_issues(
             issue = _limit_answer_issue(answer, p.reference)
         elif p.family == "equation" and (p.values is not None or p.all_real):
             issue = _equation_answer_issue(p, answer)
+        elif p.family == "inequality" and (p.pieces is not None or p.all_real):
+            issue = _inequality_answer_issue(p, answer)
         else:
             continue
         checked += 1
@@ -350,6 +366,52 @@ def _family_answer_issue(
         f"the answer {latex} is not shown to have the solutions of the reference "
         f"{reference} ({check.status.value}: {check.method})"
     )
+
+
+def _inequality_answer_issue(p: CorpusProblem, answer: AnswerDoc | None) -> str | None:
+    """Does the answer have the solutions of the reference set?"""
+    written = OR_LATEX.join(p.pieces or ()) or r"\varnothing"
+    reference = r"\mathbb{R}" if p.all_real else written
+    if answer is None:
+        return f"no answer; the reference is {reference}"
+    try:
+        x = route(parse_latex(p.latex).expr, "solve").variable
+        pieces = [parse_latex(v).expr for v in p.pieces or ()]
+    except (ParseError, RouteError) as err:
+        return f"cannot read the problem or its reference: {err}"
+    if x is None:
+        return "the problem has no unknown"
+    expected: Expr = In(x, REALS) if p.all_real else In(x, EMPTY_SET)
+    if pieces:
+        expected = pieces[0] if len(pieces) == 1 else Or(tuple(pieces))
+    found = _answer_set(answer, x)
+    if isinstance(found, str):
+        return found
+    check = same_solutions(found, expected, x, _compare)
+    if check.status in (VStatus.PASSED, VStatus.NUMERIC):
+        return None
+    return (
+        f"the answer {answer['latex']} is not shown to have the solutions of the reference "
+        f"{reference} ({check.status.value}: {check.method})"
+    )
+
+
+def _answer_set(answer: AnswerDoc, x: Sym) -> Expr | str:
+    """An inequality's answer as a statement: ``ℝ``, ``∅``, or its
+    inequality form (the alternate form), read piece by piece."""
+    for whole in (In(x, REALS), In(x, EMPTY_SET)):
+        if answer["latex"] == to_latex(whole):
+            return whole
+    if not answer["alt_forms"]:
+        return f"the answer {answer['latex']} has no inequality form"
+    latex = answer["alt_forms"][0]["latex"]
+    pieces: list[Expr] = []
+    for piece in latex.split(OR_LATEX):
+        try:
+            pieces.append(parse_latex(piece).expr)
+        except ParseError as err:
+            return f"cannot read the answer {latex}: {err}"
+    return pieces[0] if len(pieces) == 1 else Or(tuple(pieces))
 
 
 def _compare(a: Expr, b: Expr, where: tuple[Expr, ...]) -> Verification:

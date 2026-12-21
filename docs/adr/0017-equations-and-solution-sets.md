@@ -126,9 +126,14 @@ certificate.
 | reciprocal function (P4.5) | `\sec u = c` and `\cos u = d` with `c d = 1`; likewise `\csc` and `\sin`, `\cot` and `\tan`; `\cot u = 0` and `\cos u = 0` |
 | divided by a power of the cosine (P4.5) | `P(\sin u, \cos u) = 0`, homogeneous of degree `n`, becomes `Q(\tan u) = 0` with `P = \cos^n u \cdot Q(\tan u)`, and `P \ne 0` where `\cos u = 0` (there `\sin u = \pm 1`) |
 | families (P4.5) | two lists of values and families `a + p k` with the same residues modulo a common period (every `p` a rational multiple of `\pi`, at most 48 residues), each residue matched by the comparison |
+| signs (P4.6) | both statements are built from `<`, `\le`, `>`, `\ge`, `\ne`, `=` on rational functions of `x` (absolute values allowed), sets and `and`/`or`: the critical points (zeros of every numerator and denominator, isolated by Sturm's theorem, exact) cut ℝ into cells, and both statements have the same truth at each critical point and inside each cell, evaluated exactly at a rational point or an isolated root. Square roots of rationals are placed exactly; other numbers by value at 50 digits, which makes the step `numeric`. A wrong step fails with a witness |
+| without a monotone function (P4.6) | an inequality whose side has an increasing or decreasing function outside is rewritten without it, with the conditions under which it is defined: `a^u ⋚ a^v`, `a^u ⋚ c`, `\log_a u ⋚ c`, `\log_a u ⋚ \log_a w` (turned around for `0 < a < 1`), odd and even roots (an even root in two cases by the sign of the other side), `\lvert u \rvert ⋚ c`. The result is compared again |
+| inequalities scaled (P4.6) | `f ⋚ 0` becomes `g ⋚' 0` with `g = c·f` for a number `c ≠ 0` (an identity, as in "scaled") on the same domain, `⋚'` the same for `c > 0` and turned around for `c < 0`: moving terms and dividing by a number when the sides are not rational functions |
 
 Rule-specific certificates (trigonometric general solutions, substitution
-`u = e^x`) join this list with their packages. Each is tested with wrong
+`u = e^x`) join this list with their packages. The three inequality certificates apply only when
+one of the statements has an order relation, an interval, or a `≠` without
+an equation, so equation steps keep theirs. Each is tested with wrong
 steps that it must reject. A step with no certificate is `unknown`. The
 corpus gate allows none.
 
@@ -152,6 +157,15 @@ corpus gate allows none.
      the portfolio later) must agree, compared as sets of numbers. A family
      is compared as residues modulo a common period, so `nπ + π/2` equals
      SymPy's `2nπ + π/2` together with `2nπ + 3π/2`.
+  3. *An inequality's set* (P4.6) is checked by the sign certificate when
+     it applies. Otherwise the answer must agree with the inequality at test
+     numbers (inside each piece, at each finite end and a little to either
+     side of it), and SymPy's set must agree with it. The verifier compares
+     the two sets, and the step is then at best `numeric`. SymPy's set
+     leaves out the numbers where the inequality is undefined. The adapter
+     reads them from the problem as written, because SymPy cancels
+     `\frac{x-2}{x-2}`. Periodic inequalities are refused: SymPy answers
+     them within one period only.
 - **Status**: as in v1. `full_steps` needs verified steps and an answer that
   the check accepts. `answer_only` shows the oracle's verified set, with the
   L1 check derivation (substitute each solution, docs/13 §3.7).

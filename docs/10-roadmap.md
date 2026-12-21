@@ -299,8 +299,8 @@ certificates. The work packages, in order:
 | P4.3 | Rational, radical and absolute-value equations: domains stated, squaring with its condition, candidates checked. Not yet: two roots that are not alone on the two sides (squaring twice), answers such as `x ≠ 1` (sets, P4.6) | done |
 | P4.4 | Exponential and logarithmic equations: injective functions, the domain of logarithms. Not yet: two bases that are not powers of one number (`2^x = 3^{x+1}`), logarithms to different bases, `a^x + a^{-x}`, a coefficient that is not whole (`\frac{1}{2}\ln x`) | done |
 | P4.5 | Trigonometric equations: general solutions with `k ∈ ℤ` from the unit circle, the reciprocal functions, a linear argument, polynomials in one function, common factors, homogeneous equations, the Pythagorean identity, double angles; families combined or tidied at the end. Not yet: `a\sin x + b\cos x = c`, `\sin A = \sin B`, sums to products, `\tan` next to `\sin` or `\cos`; solutions in an interval (with systems, P4.7) | done |
-| P4.6 | Inequalities: the parser's `<`, `\le`, chained; sign charts; answers as intervals | next |
-| P4.7 | Systems (`cases`): substitution, elimination; linear systems by rows | |
+| P4.6 | Inequalities: the parser's `<`, `\le`, `\ne`, chained; answers as intervals (the inequality form as an alternate form); linear inequalities and chains, sign charts of polynomials and fractions, absolute values, roots, powers and logarithms; the sign certificate. Not yet: an irrational coefficient of the unknown (`x\sqrt{2} > 2`), periodic inequalities, two logarithms or powers of different bases, a fraction whose numerator is 0 (`\frac{x}{x} \ge 1`) | done |
+| P4.7 | Systems (`cases`): substitution, elimination; linear systems by rows | next |
 | P4.8 | Parameters (ADR-0015) and numerical roots with a "may be incomplete" flag; named numerical methods | |
 | P4.9 | Function analysis, applications of derivatives and integrals, optimization, trig identity proofs | |
 
@@ -391,6 +391,33 @@ the SymPy answer check of logarithms to a base other than `e` (SymPy leaves
 tried); and the numerical identity check, which found no sample point under
 a condition such as `x > 4`, now also draws from wider ranges when the usual
 points are not enough.
+
+P4.6 (2026-12-21): inequalities with steps. The parser reads `<`, `>`,
+`\le`, `\ge`, `\ne` and chains (`-3 < 2x + 1 \le 7`); the answer is a set
+in interval notation (`x \in \left(-\infty, 1\right] \cup
+\left[5, \infty\right)`), with the inequality form as an alternate form,
+and SymPy's set (without the numbers where the inequality is undefined,
+taken from the problem as written) is the `answer_only` fallback. Methods:
+linear inequalities (dividing by a negative number turns the sign
+around) and chains on all three parts; a sign chart for polynomials and
+fractions (everything moved to one side, a common denominator that is not
+multiplied away, factors, zeros, one test number in each interval, the
+irrational zeros found by their own equation steps); an absolute value
+between or outside a bound (both sides squared when both are absolute
+values); a root raised to its index (for an even root only where it is
+defined, and with the sign of the other side in two cases); powers and
+logarithms taken off both sides (turned around for a base below 1, the
+logarithm's argument kept positive); `and`/`or` solved part by part, then
+intersected or joined. Certificates (ADR-0017 §3): the sign certificate
+(statements on the signs of rational functions decided exactly, cell by
+cell), "without a monotone function" (a power, logarithm, root or absolute
+value taken off an inequality), and "inequalities scaled". An inequality
+corpus ([inequalities_v1.md](../engine/tests/corpora/inequalities_v1.md),
+175 inequalities, references from SymPy confirmed by the certificate (170)
+or Giac (170)) has 174 full steps, all gated, and 1 answer only, with 0
+failed or unchecked steps and p95 26 ms; the equation corpora are unchanged.
+Making it showed that Giac answers `[]` for `x \ne 3` (so it is not asked
+about `≠`) and that SymPy leaves two logarithms to base 2 unsolved.
 
 ## Phase 5 — Series, sums, recurrences, ODEs, transforms (≈ 12 weeks)
 

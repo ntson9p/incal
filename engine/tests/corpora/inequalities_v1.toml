@@ -1,0 +1,1823 @@
+# Phase 4 inequality corpus v1: textbook-style inequalities in one real
+# unknown, written in-house by an AI agent; provenance, the category table,
+# oracle usage and the dropped problems are in inequalities_v1.md.
+#
+# Inputs follow docs/04-latex-input.md and are solved with task "solve" for
+# their one letter (ADR-0017): the real solutions, answered in interval
+# notation. A chain `a < u \le b` is one problem. `\log_b` is the logarithm
+# to base b, `\ln` the natural logarithm; `|u|` and `\left|u\right|` are the
+# absolute value; `\sqrt[3]{u}` is the real cube root. Periodic inequalities
+# and inequalities with parameters are not in v1.
+#
+# Keys besides id/latex (the loader ignores unknown keys):
+#   category, difficulty  informational ("easy" | "medium" | "hard");
+#   oracle                "sympy": the reference set is SymPy's (solveset
+#                         over the reals, without the numbers where the
+#                         inequality is undefined);
+#   oracle_set            the set in inequality form: its pieces in LaTeX
+#                         (`2 < x \le 3`, `x < -1`, `x = 0`), joined by "or",
+#                         in increasing order; [] when there is no solution;
+#   oracle_all_real       true when every real number is a solution (in
+#                         place of oracle_set);
+#   confirmed_by          how incal's checks confirmed the set, besides the
+#                         agreement at test numbers: "certificate" (the
+#                         same-solutions verifier proves it, e.g. the sign
+#                         certificate) and/or "giac" (Giac's solve gives the
+#                         same set). Written by tools/inequality_corpus_check.py,
+#                         which documents the rules.
+#
+#   expect_status         "full_steps": the gate `incal corpus run` checks
+#                         (set for every problem the native rules solve with
+#                         verified steps; it only ever gets added).
+#
+# `incal corpus run --check-answers` also checks every answer against the
+# reference set. LaTeX is written in TOML literal strings ('...'), so a
+# backslash is a single backslash.
+
+title = "Phase 4 inequalities v1"
+family = "inequality"
+
+# ---------------------------------------------------------------------------
+# linear (lin, 28): Linear inequalities: one and two steps, the unknown on both sides, dividing by a negative number, brackets, fractions, identities and contradictions.
+# ---------------------------------------------------------------------------
+
+[[problem]]
+id = "lin001"
+latex = '2x+3<7'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "easy"
+oracle = "sympy"
+oracle_set = ['x < 2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin002"
+latex = '5x-4\ge 11'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "easy"
+oracle = "sympy"
+oracle_set = ['x \ge 3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin003"
+latex = '3x>-12'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "easy"
+oracle = "sympy"
+oracle_set = ['x > -4']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin004"
+latex = '-2x<8'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "easy"
+oracle = "sympy"
+oracle_set = ['x > -4']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin005"
+latex = '-x\le 4'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "easy"
+oracle = "sympy"
+oracle_set = ['x \ge -4']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin006"
+latex = 'x+7>2'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "easy"
+oracle = "sympy"
+oracle_set = ['x > -5']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin007"
+latex = '4-x\ge 1'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "easy"
+oracle = "sympy"
+oracle_set = ['x \le 3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin008"
+latex = '7<x+2'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "easy"
+oracle = "sympy"
+oracle_set = ['x > 5']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin009"
+latex = '\frac{x}{3}\le 2'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "easy"
+oracle = "sympy"
+oracle_set = ['x \le 6']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin010"
+latex = '-\frac{x}{2}>3'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "easy"
+oracle = "sympy"
+oracle_set = ['x < -6']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin011"
+latex = '3x-5<2x+1'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['x < 6']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin012"
+latex = '5-2x>x+11'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['x < -2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin013"
+latex = '4x+3\le 7x-9'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['x \ge 4']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin014"
+latex = '2(x-3)>4x+2'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['x < -4']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin015"
+latex = '3(2x+1)-2(x-4)\ge 1'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['x \ge -\frac{5}{2}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin016"
+latex = '\frac{x}{2}-1\le\frac{x}{3}'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['x \le 6']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin017"
+latex = '\frac{2x-1}{3}<\frac{x+2}{4}'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['x < 2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin018"
+latex = '0.5x+1.2>0.3x-0.4'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['x > -8']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin019"
+latex = 'x+1<x+3'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_all_real = true
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin020"
+latex = 'x+3<x+1'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = []
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin021"
+latex = '2(x+1)\ge 2x+2'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_all_real = true
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin022"
+latex = '3x-1\ne 5'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "easy"
+oracle = "sympy"
+oracle_set = ['x < 2', 'x > 2']
+confirmed_by = ["certificate"]
+
+[[problem]]
+id = "lin023"
+latex = '2x+1<\ln 5'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "hard"
+oracle = "sympy"
+oracle_set = ['x < -\frac{1}{2} + \frac{\ln 5}{2}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin024"
+latex = 'x\sqrt{2}>2'
+category = "linear"
+difficulty = "hard"
+oracle = "sympy"
+oracle_set = ['x > \sqrt{2}']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "lin025"
+latex = '(x+1)^2<x^2+5'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "hard"
+oracle = "sympy"
+oracle_set = ['x < 2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin026"
+latex = '(x-2)(x+2)\ge x^2-2x'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "hard"
+oracle = "sympy"
+oracle_set = ['x \ge 2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin027"
+latex = '5t-3>2t+9'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "easy"
+oracle = "sympy"
+oracle_set = ['t > 4']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin028"
+latex = '-3y+4\le 10'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "easy"
+oracle = "sympy"
+oracle_set = ['y \ge -2']
+confirmed_by = ["certificate", "giac"]
+
+# ---------------------------------------------------------------------------
+# chain (chn, 12): Chains: the unknown in the middle of two inequalities, and pairs joined by and/or.
+# ---------------------------------------------------------------------------
+
+[[problem]]
+id = "chn001"
+latex = '-3<2x+1\le 7'
+expect_status = "full_steps"
+category = "chain"
+difficulty = "easy"
+oracle = "sympy"
+oracle_set = ['-2 < x \le 3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "chn002"
+latex = '1\le 3x-2<10'
+expect_status = "full_steps"
+category = "chain"
+difficulty = "easy"
+oracle = "sympy"
+oracle_set = ['1 \le x < 4']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "chn003"
+latex = '-4<1-x<2'
+expect_status = "full_steps"
+category = "chain"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['-1 < x < 5']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "chn004"
+latex = '0<\frac{x}{2}+1\le 3'
+expect_status = "full_steps"
+category = "chain"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['-2 < x \le 4']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "chn005"
+latex = '-1\le\frac{2x-3}{5}<1'
+expect_status = "full_steps"
+category = "chain"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['-1 \le x < 4']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "chn006"
+latex = '2<-2x+4<6'
+expect_status = "full_steps"
+category = "chain"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['-1 < x < 1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "chn007"
+latex = '-5\le 3-4x\le 7'
+expect_status = "full_steps"
+category = "chain"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['-1 \le x \le 2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "chn008"
+latex = '0\le x-1<x'
+expect_status = "full_steps"
+category = "chain"
+difficulty = "hard"
+oracle = "sympy"
+oracle_set = ['x \ge 1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "chn009"
+latex = 'x<2x+1<x+4'
+expect_status = "full_steps"
+category = "chain"
+difficulty = "hard"
+oracle = "sympy"
+oracle_set = ['-1 < x < 3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "chn010"
+latex = 'x-1<2x<x+3'
+expect_status = "full_steps"
+category = "chain"
+difficulty = "hard"
+oracle = "sympy"
+oracle_set = ['-1 < x < 3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "chn011"
+latex = '1<x^2<4'
+expect_status = "full_steps"
+category = "chain"
+difficulty = "hard"
+oracle = "sympy"
+oracle_set = ['-2 < x < -1', '1 < x < 2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "chn012"
+latex = '0<x^2-1\le 3'
+expect_status = "full_steps"
+category = "chain"
+difficulty = "hard"
+oracle = "sympy"
+oracle_set = ['-2 \le x < -1', '1 < x \le 2']
+confirmed_by = ["certificate", "giac"]
+
+# ---------------------------------------------------------------------------
+# quadratic (qdr, 28): Quadratic inequalities: two rational zeros, a double zero, no real zero, irrational zeros.
+# ---------------------------------------------------------------------------
+
+[[problem]]
+id = "qdr001"
+latex = 'x^2-5x+6<0'
+expect_status = "full_steps"
+category = "quadratic"
+difficulty = "easy"
+oracle = "sympy"
+oracle_set = ['2 < x < 3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qdr002"
+latex = 'x^2-5x+6\ge 0'
+expect_status = "full_steps"
+category = "quadratic"
+difficulty = "easy"
+oracle = "sympy"
+oracle_set = ['x \le 2', 'x \ge 3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qdr003"
+latex = 'x^2-4>0'
+expect_status = "full_steps"
+category = "quadratic"
+difficulty = "easy"
+oracle = "sympy"
+oracle_set = ['x < -2', 'x > 2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qdr004"
+latex = 'x^2\le 9'
+expect_status = "full_steps"
+category = "quadratic"
+difficulty = "easy"
+oracle = "sympy"
+oracle_set = ['-3 \le x \le 3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qdr005"
+latex = 'x^2\ge 4'
+expect_status = "full_steps"
+category = "quadratic"
+difficulty = "easy"
+oracle = "sympy"
+oracle_set = ['x \le -2', 'x \ge 2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qdr006"
+latex = '4>x^2'
+expect_status = "full_steps"
+category = "quadratic"
+difficulty = "easy"
+oracle = "sympy"
+oracle_set = ['-2 < x < 2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qdr007"
+latex = 'x^2+2x-8\le 0'
+expect_status = "full_steps"
+category = "quadratic"
+difficulty = "easy"
+oracle = "sympy"
+oracle_set = ['-4 \le x \le 2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qdr008"
+latex = 'x^2-x-6>0'
+expect_status = "full_steps"
+category = "quadratic"
+difficulty = "easy"
+oracle = "sympy"
+oracle_set = ['x < -2', 'x > 3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qdr009"
+latex = '2x^2-3x-2\le 0'
+expect_status = "full_steps"
+category = "quadratic"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['-\frac{1}{2} \le x \le 2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qdr010"
+latex = '3x^2+5x-2>0'
+expect_status = "full_steps"
+category = "quadratic"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['x < -2', 'x > \frac{1}{3}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qdr011"
+latex = '-x^2+4x-3\ge 0'
+expect_status = "full_steps"
+category = "quadratic"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['1 \le x \le 3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qdr012"
+latex = 'x^2<3x'
+expect_status = "full_steps"
+category = "quadratic"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['0 < x < 3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qdr013"
+latex = 'x^2+1<0'
+expect_status = "full_steps"
+category = "quadratic"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = []
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qdr014"
+latex = 'x^2+x+1>0'
+expect_status = "full_steps"
+category = "quadratic"
+difficulty = "medium"
+oracle = "sympy"
+oracle_all_real = true
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qdr015"
+latex = 'x^2-6x+9>0'
+expect_status = "full_steps"
+category = "quadratic"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['x < 3', 'x > 3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qdr016"
+latex = 'x^2-6x+9\le 0'
+expect_status = "full_steps"
+category = "quadratic"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['x = 3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qdr017"
+latex = 'x^2+4x+4<0'
+expect_status = "full_steps"
+category = "quadratic"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = []
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qdr018"
+latex = 'x^2-2x-1>0'
+expect_status = "full_steps"
+category = "quadratic"
+difficulty = "hard"
+oracle = "sympy"
+oracle_set = ['x < 1 - \sqrt{2}', 'x > 1 + \sqrt{2}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qdr019"
+latex = '2x^2+2x-1\le 0'
+expect_status = "full_steps"
+category = "quadratic"
+difficulty = "hard"
+oracle = "sympy"
+oracle_set = ['-\frac{\sqrt{3}}{2} - \frac{1}{2} \le x \le -\frac{1}{2} + \frac{\sqrt{3}}{2}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qdr020"
+latex = 'x^2-3<0'
+expect_status = "full_steps"
+category = "quadratic"
+difficulty = "hard"
+oracle = "sympy"
+oracle_set = ['-\sqrt{3} < x < \sqrt{3}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qdr021"
+latex = 'x^2+x-1\ge 0'
+expect_status = "full_steps"
+category = "quadratic"
+difficulty = "hard"
+oracle = "sympy"
+oracle_set = ['x \le -\frac{\sqrt{5}}{2} - \frac{1}{2}', 'x \ge -\frac{1}{2} + \frac{\sqrt{5}}{2}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qdr022"
+latex = '(x-1)(x+3)<0'
+expect_status = "full_steps"
+category = "quadratic"
+difficulty = "easy"
+oracle = "sympy"
+oracle_set = ['-3 < x < 1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qdr023"
+latex = '(2x+1)(x-4)\ge 0'
+expect_status = "full_steps"
+category = "quadratic"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['x \le -\frac{1}{2}', 'x \ge 4']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qdr024"
+latex = 'x(x-5)>0'
+expect_status = "full_steps"
+category = "quadratic"
+difficulty = "easy"
+oracle = "sympy"
+oracle_set = ['x < 0', 'x > 5']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qdr025"
+latex = 'x^2\ne 4'
+expect_status = "full_steps"
+category = "quadratic"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['x < -2', '-2 < x < 2', 'x > 2']
+confirmed_by = ["certificate"]
+
+[[problem]]
+id = "qdr026"
+latex = '(x-3)^2\ge 0'
+expect_status = "full_steps"
+category = "quadratic"
+difficulty = "medium"
+oracle = "sympy"
+oracle_all_real = true
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qdr027"
+latex = 'x^2-2x+5\le 4'
+expect_status = "full_steps"
+category = "quadratic"
+difficulty = "hard"
+oracle = "sympy"
+oracle_set = ['x = 1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qdr028"
+latex = '2x^2>x+1'
+expect_status = "full_steps"
+category = "quadratic"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['x < -\frac{1}{2}', 'x > 1']
+confirmed_by = ["certificate", "giac"]
+
+# ---------------------------------------------------------------------------
+# polynomial (pol, 18): Polynomial inequalities of degree 3 and more: common factors, rational roots, quadratics in x^2, repeated factors.
+# ---------------------------------------------------------------------------
+
+[[problem]]
+id = "pol001"
+latex = 'x^3-x>0'
+expect_status = "full_steps"
+category = "polynomial"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['-1 < x < 0', 'x > 1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "pol002"
+latex = 'x^3-4x\le 0'
+expect_status = "full_steps"
+category = "polynomial"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['x \le -2', '0 \le x \le 2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "pol003"
+latex = 'x^3-2x^2-x+2\ge 0'
+expect_status = "full_steps"
+category = "polynomial"
+difficulty = "hard"
+oracle = "sympy"
+oracle_set = ['-1 \le x \le 1', 'x \ge 2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "pol004"
+latex = 'x^3-6x^2+11x-6<0'
+expect_status = "full_steps"
+category = "polynomial"
+difficulty = "hard"
+oracle = "sympy"
+oracle_set = ['x < 1', '2 < x < 3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "pol005"
+latex = 'x^4-5x^2+4<0'
+expect_status = "full_steps"
+category = "polynomial"
+difficulty = "hard"
+oracle = "sympy"
+oracle_set = ['-2 < x < -1', '1 < x < 2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "pol006"
+latex = 'x^4-1\ge 0'
+expect_status = "full_steps"
+category = "polynomial"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['x \le -1', 'x \ge 1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "pol007"
+latex = 'x^4-16<0'
+expect_status = "full_steps"
+category = "polynomial"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['-2 < x < 2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "pol008"
+latex = 'x^2(x-1)\ge 0'
+expect_status = "full_steps"
+category = "polynomial"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['x = 0', 'x \ge 1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "pol009"
+latex = '(x-1)(x+2)^2<0'
+expect_status = "full_steps"
+category = "polynomial"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['x < -2', '-2 < x < 1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "pol010"
+latex = '(x+1)(x-2)(x-4)>0'
+expect_status = "full_steps"
+category = "polynomial"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['-1 < x < 2', 'x > 4']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "pol011"
+latex = 'x^3\ge 8'
+expect_status = "full_steps"
+category = "polynomial"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['x \ge 2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "pol012"
+latex = 'x^3+1<0'
+expect_status = "full_steps"
+category = "polynomial"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['x < -1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "pol013"
+latex = 'x^5-x^3\le 0'
+expect_status = "full_steps"
+category = "polynomial"
+difficulty = "hard"
+oracle = "sympy"
+oracle_set = ['x \le -1', '0 \le x \le 1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "pol014"
+latex = 'x^4-3x^2-4>0'
+expect_status = "full_steps"
+category = "polynomial"
+difficulty = "hard"
+oracle = "sympy"
+oracle_set = ['x < -2', 'x > 2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "pol015"
+latex = '(x-1)^3(x+1)\le 0'
+expect_status = "full_steps"
+category = "polynomial"
+difficulty = "hard"
+oracle = "sympy"
+oracle_set = ['-1 \le x \le 1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "pol016"
+latex = 'x^3-3x+2\ge 0'
+expect_status = "full_steps"
+category = "polynomial"
+difficulty = "hard"
+oracle = "sympy"
+oracle_set = ['x \ge -2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "pol017"
+latex = '2x^3-x^2-2x+1>0'
+expect_status = "full_steps"
+category = "polynomial"
+difficulty = "hard"
+oracle = "sympy"
+oracle_set = ['-1 < x < \frac{1}{2}', 'x > 1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "pol018"
+latex = 'x^3-x^2\ne 0'
+expect_status = "full_steps"
+category = "polynomial"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['x < 0', '0 < x < 1', 'x > 1']
+confirmed_by = ["certificate"]
+
+# ---------------------------------------------------------------------------
+# rational (rat, 24): Fractions: the unknown in a denominator; sign charts with excluded numbers, a common denominator, cancelled factors.
+# ---------------------------------------------------------------------------
+
+[[problem]]
+id = "rat001"
+latex = '\frac{x-1}{x+2}\ge 0'
+expect_status = "full_steps"
+category = "rational"
+difficulty = "easy"
+oracle = "sympy"
+oracle_set = ['x < -2', 'x \ge 1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "rat002"
+latex = '\frac{x+3}{x-1}<0'
+expect_status = "full_steps"
+category = "rational"
+difficulty = "easy"
+oracle = "sympy"
+oracle_set = ['-3 < x < 1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "rat003"
+latex = '\frac{1}{x}<2'
+expect_status = "full_steps"
+category = "rational"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['x < 0', 'x > \frac{1}{2}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "rat004"
+latex = '\frac{1}{x}>0'
+expect_status = "full_steps"
+category = "rational"
+difficulty = "easy"
+oracle = "sympy"
+oracle_set = ['x > 0']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "rat005"
+latex = '\frac{2}{x-3}\le 0'
+expect_status = "full_steps"
+category = "rational"
+difficulty = "easy"
+oracle = "sympy"
+oracle_set = ['x < 3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "rat006"
+latex = '\frac{x^2-1}{x-3}\le 0'
+expect_status = "full_steps"
+category = "rational"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['x \le -1', '1 \le x < 3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "rat007"
+latex = '\frac{x+1}{x-1}>2'
+expect_status = "full_steps"
+category = "rational"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['1 < x < 3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "rat008"
+latex = '\frac{2x-1}{x+4}\le 1'
+expect_status = "full_steps"
+category = "rational"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['-4 < x \le 5']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "rat009"
+latex = '\frac{2}{x-1}\ge\frac{1}{x+1}'
+expect_status = "full_steps"
+category = "rational"
+difficulty = "hard"
+oracle = "sympy"
+oracle_set = ['-3 \le x < -1', 'x > 1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "rat010"
+latex = '\frac{(x-1)(x-2)}{x-2}\ge 0'
+expect_status = "full_steps"
+category = "rational"
+difficulty = "hard"
+oracle = "sympy"
+oracle_set = ['1 \le x < 2', 'x > 2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "rat011"
+latex = '\frac{1}{x^2+1}>0'
+expect_status = "full_steps"
+category = "rational"
+difficulty = "medium"
+oracle = "sympy"
+oracle_all_real = true
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "rat012"
+latex = '\frac{x-3}{(x+1)^2}<0'
+expect_status = "full_steps"
+category = "rational"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['x < -1', '-1 < x < 3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "rat013"
+latex = '\frac{3}{x-2}\ne 0'
+expect_status = "full_steps"
+category = "rational"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['x < 2', 'x > 2']
+confirmed_by = ["certificate"]
+
+[[problem]]
+id = "rat014"
+latex = '\frac{3}{x-2}<0'
+expect_status = "full_steps"
+category = "rational"
+difficulty = "easy"
+oracle = "sympy"
+oracle_set = ['x < 2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "rat015"
+latex = '\frac{x}{x-1}\le\frac{1}{x}'
+expect_status = "full_steps"
+category = "rational"
+difficulty = "hard"
+oracle = "sympy"
+oracle_set = ['0 < x < 1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "rat016"
+latex = '\frac{1}{x}+\frac{1}{x^2}>0'
+expect_status = "full_steps"
+category = "rational"
+difficulty = "hard"
+oracle = "sympy"
+oracle_set = ['-1 < x < 0', 'x > 0']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "rat017"
+latex = 'x+\frac{4}{x}\ge 4'
+expect_status = "full_steps"
+category = "rational"
+difficulty = "hard"
+oracle = "sympy"
+oracle_set = ['x > 0']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "rat018"
+latex = '\frac{x^2-4}{x^2-9}<0'
+expect_status = "full_steps"
+category = "rational"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['-3 < x < -2', '2 < x < 3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "rat019"
+latex = '\frac{x^2+x-6}{x^2-1}\ge 0'
+expect_status = "full_steps"
+category = "rational"
+difficulty = "hard"
+oracle = "sympy"
+oracle_set = ['x \le -3', '-1 < x < 1', 'x \ge 2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "rat020"
+latex = '\frac{1}{x-1}<\frac{1}{x+1}'
+expect_status = "full_steps"
+category = "rational"
+difficulty = "hard"
+oracle = "sympy"
+oracle_set = ['-1 < x < 1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "rat021"
+latex = '\frac{x}{x+2}>\frac{1}{2}'
+expect_status = "full_steps"
+category = "rational"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['x < -2', 'x > 2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "rat022"
+latex = '\frac{5}{x}\le x-4'
+expect_status = "full_steps"
+category = "rational"
+difficulty = "hard"
+oracle = "sympy"
+oracle_set = ['-1 \le x < 0', 'x \ge 5']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "rat023"
+latex = '\frac{x^2}{x-1}\ge 0'
+expect_status = "full_steps"
+category = "rational"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['x = 0', 'x > 1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "rat024"
+latex = '\frac{x+2}{x^2+x+1}<0'
+expect_status = "full_steps"
+category = "rational"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['x < -2']
+confirmed_by = ["certificate", "giac"]
+
+# ---------------------------------------------------------------------------
+# absolute (abs, 21): Absolute values: against a number, against an expression, on both sides, isolated first.
+# ---------------------------------------------------------------------------
+
+[[problem]]
+id = "abs001"
+latex = '|x|<3'
+expect_status = "full_steps"
+category = "absolute"
+difficulty = "easy"
+oracle = "sympy"
+oracle_set = ['-3 < x < 3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "abs002"
+latex = '|x|\ge 2'
+expect_status = "full_steps"
+category = "absolute"
+difficulty = "easy"
+oracle = "sympy"
+oracle_set = ['x \le -2', 'x \ge 2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "abs003"
+latex = '|2x-1|<5'
+expect_status = "full_steps"
+category = "absolute"
+difficulty = "easy"
+oracle = "sympy"
+oracle_set = ['-2 < x < 3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "abs004"
+latex = '|x-3|\ge 2'
+expect_status = "full_steps"
+category = "absolute"
+difficulty = "easy"
+oracle = "sympy"
+oracle_set = ['x \le 1', 'x \ge 5']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "abs005"
+latex = '|3x+2|\le 4'
+expect_status = "full_steps"
+category = "absolute"
+difficulty = "easy"
+oracle = "sympy"
+oracle_set = ['-2 \le x \le \frac{2}{3}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "abs006"
+latex = '|x+1|>0'
+expect_status = "full_steps"
+category = "absolute"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['x < -1', 'x > -1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "abs007"
+latex = '|x|\le 0'
+expect_status = "full_steps"
+category = "absolute"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['x = 0']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "abs008"
+latex = '|x+1|>-2'
+expect_status = "full_steps"
+category = "absolute"
+difficulty = "medium"
+oracle = "sympy"
+oracle_all_real = true
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "abs009"
+latex = '|x+1|<-2'
+expect_status = "full_steps"
+category = "absolute"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = []
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "abs010"
+latex = '|x-2|\ne 3'
+expect_status = "full_steps"
+category = "absolute"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['x < -1', '-1 < x < 5', 'x > 5']
+confirmed_by = ["certificate"]
+
+[[problem]]
+id = "abs011"
+latex = '|x|+3\ge 5'
+expect_status = "full_steps"
+category = "absolute"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['x \le -2', 'x \ge 2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "abs012"
+latex = '-2|x-1|>-4'
+expect_status = "full_steps"
+category = "absolute"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['-1 < x < 3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "abs013"
+latex = '3|2x+1|-4<5'
+expect_status = "full_steps"
+category = "absolute"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['-2 < x < 1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "abs014"
+latex = '|x-1|<|x+3|'
+expect_status = "full_steps"
+category = "absolute"
+difficulty = "hard"
+oracle = "sympy"
+oracle_set = ['x > -1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "abs015"
+latex = '|2x-3|\ge|x+1|'
+expect_status = "full_steps"
+category = "absolute"
+difficulty = "hard"
+oracle = "sympy"
+oracle_set = ['x \le \frac{2}{3}', 'x \ge 4']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "abs016"
+latex = '|x|<x+2'
+expect_status = "full_steps"
+category = "absolute"
+difficulty = "hard"
+oracle = "sympy"
+oracle_set = ['x > -1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "abs017"
+latex = '|x-1|\le 2x'
+expect_status = "full_steps"
+category = "absolute"
+difficulty = "hard"
+oracle = "sympy"
+oracle_set = ['x \ge \frac{1}{3}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "abs018"
+latex = '|x^2-4|<5'
+expect_status = "full_steps"
+category = "absolute"
+difficulty = "hard"
+oracle = "sympy"
+oracle_set = ['-3 < x < 3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "abs019"
+latex = '|x^2-2x|\ge 3'
+expect_status = "full_steps"
+category = "absolute"
+difficulty = "hard"
+oracle = "sympy"
+oracle_set = ['x \le -1', 'x \ge 3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "abs020"
+latex = '\left|\frac{x}{2}-1\right|\le 3'
+expect_status = "full_steps"
+category = "absolute"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['-4 \le x \le 8']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "abs021"
+latex = '5<|x-2|'
+expect_status = "full_steps"
+category = "absolute"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['x < -3', 'x > 7']
+confirmed_by = ["certificate", "giac"]
+
+# ---------------------------------------------------------------------------
+# radical (rad, 17): Roots: an even root against a number or an expression, odd roots, a root isolated first.
+# ---------------------------------------------------------------------------
+
+[[problem]]
+id = "rad001"
+latex = '\sqrt{x}<4'
+expect_status = "full_steps"
+category = "radical"
+difficulty = "easy"
+oracle = "sympy"
+oracle_set = ['0 \le x < 16']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "rad002"
+latex = '\sqrt{x-1}<3'
+expect_status = "full_steps"
+category = "radical"
+difficulty = "easy"
+oracle = "sympy"
+oracle_set = ['1 \le x < 10']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "rad003"
+latex = '\sqrt{x+5}\ge 2'
+expect_status = "full_steps"
+category = "radical"
+difficulty = "easy"
+oracle = "sympy"
+oracle_set = ['x \ge -1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "rad004"
+latex = '\sqrt{2x-4}>0'
+expect_status = "full_steps"
+category = "radical"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['x > 2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "rad005"
+latex = '\sqrt{x}\ge -1'
+expect_status = "full_steps"
+category = "radical"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['x \ge 0']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "rad006"
+latex = '\sqrt{x}<-1'
+expect_status = "full_steps"
+category = "radical"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = []
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "rad007"
+latex = '\sqrt[3]{x}<2'
+expect_status = "full_steps"
+category = "radical"
+difficulty = "easy"
+oracle = "sympy"
+oracle_set = ['x < 8']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "rad008"
+latex = '\sqrt[3]{x-1}\ge -2'
+expect_status = "full_steps"
+category = "radical"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['x \ge -7']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "rad009"
+latex = '\sqrt{x+2}>x'
+expect_status = "full_steps"
+category = "radical"
+difficulty = "hard"
+oracle = "sympy"
+oracle_set = ['-2 \le x < 2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "rad010"
+latex = '\sqrt{2x+1}\le x-1'
+expect_status = "full_steps"
+category = "radical"
+difficulty = "hard"
+oracle = "sympy"
+oracle_set = ['x \ge 4']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "rad011"
+latex = '\sqrt{x+6}\ge x'
+expect_status = "full_steps"
+category = "radical"
+difficulty = "hard"
+oracle = "sympy"
+oracle_set = ['-6 \le x \le 3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "rad012"
+latex = '\sqrt{x}+1>3'
+expect_status = "full_steps"
+category = "radical"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['x > 4']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "rad013"
+latex = '2-\sqrt{x}\le 1'
+expect_status = "full_steps"
+category = "radical"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['x \ge 1']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "rad014"
+latex = '3<\sqrt{x}'
+expect_status = "full_steps"
+category = "radical"
+difficulty = "easy"
+oracle = "sympy"
+oracle_set = ['x > 9']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "rad015"
+latex = '\sqrt[4]{x}\le 2'
+expect_status = "full_steps"
+category = "radical"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['0 \le x \le 16']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "rad016"
+latex = '\sqrt{x^2-9}<4'
+expect_status = "full_steps"
+category = "radical"
+difficulty = "hard"
+oracle = "sympy"
+oracle_set = ['-5 < x \le -3', '3 \le x < 5']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "rad017"
+latex = '\sqrt{3-x}<x-1'
+expect_status = "full_steps"
+category = "radical"
+difficulty = "hard"
+oracle = "sympy"
+oracle_set = ['2 < x \le 3']
+confirmed_by = ["certificate", "giac"]
+
+# ---------------------------------------------------------------------------
+# exponential (exp, 15): Powers of the unknown: against a number, two powers of one base, a base below 1.
+# ---------------------------------------------------------------------------
+
+[[problem]]
+id = "exp001"
+latex = '2^x>8'
+expect_status = "full_steps"
+category = "exponential"
+difficulty = "easy"
+oracle = "sympy"
+oracle_set = ['x > 3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "exp002"
+latex = '3^x\le 81'
+expect_status = "full_steps"
+category = "exponential"
+difficulty = "easy"
+oracle = "sympy"
+oracle_set = ['x \le 4']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "exp003"
+latex = '2^x<\frac{1}{4}'
+expect_status = "full_steps"
+category = "exponential"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['x < -2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "exp004"
+latex = '\left(\frac{1}{2}\right)^x>8'
+expect_status = "full_steps"
+category = "exponential"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['x < -3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "exp005"
+latex = '\left(\frac{1}{3}\right)^{x}\le 9'
+expect_status = "full_steps"
+category = "exponential"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['x \ge -2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "exp006"
+latex = 'e^x<5'
+expect_status = "full_steps"
+category = "exponential"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['x < \ln 5']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "exp007"
+latex = 'e^{2x-1}\ge 1'
+expect_status = "full_steps"
+category = "exponential"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['x \ge \frac{1}{2}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "exp008"
+latex = '2^{x+1}>2^{3x-5}'
+expect_status = "full_steps"
+category = "exponential"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['x < 3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "exp009"
+latex = '3^{2x-1}\ge 3^{x+2}'
+expect_status = "full_steps"
+category = "exponential"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['x \ge 3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "exp010"
+latex = '2^x>-1'
+expect_status = "full_steps"
+category = "exponential"
+difficulty = "easy"
+oracle = "sympy"
+oracle_all_real = true
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "exp011"
+latex = '2^x\le 0'
+expect_status = "full_steps"
+category = "exponential"
+difficulty = "easy"
+oracle = "sympy"
+oracle_set = []
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "exp012"
+latex = '5\cdot 2^x<1'
+expect_status = "full_steps"
+category = "exponential"
+difficulty = "hard"
+oracle = "sympy"
+oracle_set = ['x < -\frac{\ln 5}{\ln 2}']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "exp013"
+latex = '4^x>2'
+expect_status = "full_steps"
+category = "exponential"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['x > \frac{1}{2}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "exp014"
+latex = '2^{x^2}\le 16'
+expect_status = "full_steps"
+category = "exponential"
+difficulty = "hard"
+oracle = "sympy"
+oracle_set = ['-2 \le x \le 2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "exp015"
+latex = '10^{x}\ge 1000'
+expect_status = "full_steps"
+category = "exponential"
+difficulty = "easy"
+oracle = "sympy"
+oracle_set = ['x \ge 3']
+confirmed_by = ["certificate", "giac"]
+
+# ---------------------------------------------------------------------------
+# logarithmic (log, 12): Logarithms of the unknown: against a number, two logarithms of one base, a base below 1.
+# ---------------------------------------------------------------------------
+
+[[problem]]
+id = "log001"
+latex = '\ln x<1'
+expect_status = "full_steps"
+category = "logarithmic"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['0 < x < e']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "log002"
+latex = '\ln x\ge 0'
+expect_status = "full_steps"
+category = "logarithmic"
+difficulty = "easy"
+oracle = "sympy"
+oracle_set = ['x \ge 1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "log003"
+latex = '\log_2(x-1)\le 3'
+expect_status = "full_steps"
+category = "logarithmic"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['1 < x \le 9']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "log004"
+latex = '\log_3 x>2'
+expect_status = "full_steps"
+category = "logarithmic"
+difficulty = "easy"
+oracle = "sympy"
+oracle_set = ['x > 9']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "log005"
+latex = '\log_{10}(2x)<1'
+expect_status = "full_steps"
+category = "logarithmic"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['0 < x < 5']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "log006"
+latex = '\ln(x+1)>\ln(2x-3)'
+expect_status = "full_steps"
+category = "logarithmic"
+difficulty = "hard"
+oracle = "sympy"
+oracle_set = ['\frac{3}{2} < x < 4']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "log007"
+latex = '\ln(x+3)\le\ln(5-x)'
+expect_status = "full_steps"
+category = "logarithmic"
+difficulty = "hard"
+oracle = "sympy"
+oracle_set = ['-3 < x \le 1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "log008"
+latex = '\log_{\frac{1}{3}}x>2'
+expect_status = "full_steps"
+category = "logarithmic"
+difficulty = "hard"
+oracle = "sympy"
+oracle_set = ['0 < x < \frac{1}{9}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "log009"
+latex = '\log_{\frac{1}{2}}(x-1)\ge -1'
+expect_status = "full_steps"
+category = "logarithmic"
+difficulty = "hard"
+oracle = "sympy"
+oracle_set = ['1 < x \le 3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "log010"
+latex = '\ln(x^2)<0'
+expect_status = "full_steps"
+category = "logarithmic"
+difficulty = "hard"
+oracle = "sympy"
+oracle_set = ['-1 < x < 0', '0 < x < 1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "log011"
+latex = '2\ln x-1>0'
+expect_status = "full_steps"
+category = "logarithmic"
+difficulty = "medium"
+oracle = "sympy"
+oracle_set = ['x > e^{\frac{1}{2}}']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "log012"
+latex = '\log_5(x^2-4)\le 1'
+expect_status = "full_steps"
+category = "logarithmic"
+difficulty = "hard"
+oracle = "sympy"
+oracle_set = ['-3 \le x < -2', '2 < x \le 3']
+confirmed_by = ["certificate", "giac"]
