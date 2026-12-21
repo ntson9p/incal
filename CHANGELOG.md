@@ -52,6 +52,24 @@ not change.
   keeping `B ≥ 0`; `|u| = |w|` gives `u = w` or `u = -w`.
 - A step `eq.check_candidates` keeps the candidates that satisfy the
   conditions and names those it rejects.
+- Exponential equations with steps: equal powers of one base (or of a
+  common base, `4^x = 2^{x+3}`) have equal exponents; a power equal to a
+  number is written as a power of the base when it is one (`2^x = 32`,
+  `2^x = \sqrt{2}`), otherwise solved by a logarithm (`x = \log_2 3`), and
+  has no solution for a number that is not positive; a polynomial in one
+  power (`9^x - 4\cdot 3^x + 3 = 0`, `2^{x+1} + 2^x = 12`) is solved for
+  that power.
+- Logarithmic equations with steps: `\log_a u = k` gives `u = a^k` by the
+  definition; `\log_a u = \log_a w` gives `u = w`, keeping `u > 0`; sums of
+  logarithms to one base with whole coefficients state where each one is
+  defined (`eq.state_domain`), are combined into one logarithm on each side
+  (`eq.log_combine`, also writing a number as a logarithm), and their
+  candidates are checked; a polynomial in one logarithm
+  (`\ln^2 x - 3\ln x + 2 = 0`) is solved for it, then for `x`.
+- Verifier certificates for exponentials and logarithms, for two sides
+  defined wherever the stated conditions hold, and for two statements that
+  depend on `x` only through one expression `t(x)` (a logarithm, a power
+  or an absolute value) and have the same solutions as statements in `t`.
 
 ### Changed
 
@@ -67,6 +85,17 @@ not change.
 - A value of SymPy's where the equation is undefined (a zero denominator,
   the logarithm of a negative number) is dropped from its solutions, and an
   answer with such a value fails the answer check.
+- `1x + 0 = 27` counted as already simplified, so the linear method ended
+  there without writing `x = 27`; a written coefficient 1 or a term 0 now
+  gets the "simplify each side" step.
+- The answer check of an equation with a logarithm to a base `b` other than
+  `e` had no SymPy solutions to compare with (SymPy leaves
+  `\log_2 x+\log_2(x-2)=3` unsolved); the equation times `\ln b` is now
+  tried as well.
+- The numerical identity check found no sample point under conditions
+  such as `x > 4` (its points lie in `[-4, 4]`) and left such steps
+  unchecked; it now also draws from wider ranges when the usual points
+  are not enough.
 
 ## [1.0.0] — candidate, not yet released
 

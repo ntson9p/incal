@@ -43,6 +43,21 @@ tries them in turn; it does not know which rule made the step.
   equation up to a nonzero factor) with ``B ≥ 0`` stated, or ``B`` a
   positive number; ``|u| = 0`` becomes ``u = 0``, ``|u| = `` a negative
   number has no solution; ``|u| = |w|`` becomes ``u = w or u = −w``.
+* **Exponentials.** ``a^u = a^v`` becomes ``c·(u − v) = 0`` and
+  ``a^u = k`` becomes ``c·(u − \\log_a k) = 0`` for a number ``k > 0``
+  (``a > 0``, ``a ≠ 1``: ``a^t`` takes each positive value once); for
+  ``k ≤ 0`` there is no solution.
+* **Logarithms.** ``\\log_a u = k`` becomes ``c·(u − a^k) = 0``;
+  ``\\log_a u = \\log_a w`` becomes ``c·(u − w) = 0`` with ``u > 0`` (or
+  ``w > 0``) stated, implied by the context, or a positive number.
+* **Both defined where stated.** Two equations whose domains differ
+  (``2\\ln x`` and ``\\ln x^2``) but are both defined wherever the
+  conditions in the context hold (``x > 0``): scaled, as above, on that set.
+* **In terms of one expression.** Both statements depend on ``x`` only
+  through one expression ``t(x)`` (a function value or a power with ``x``
+  in the exponent) that both contain: with a new unknown for ``t(x)``,
+  statements with the same real solutions say the same at every ``x``
+  (``(\\ln x)^2 = 4`` and ``\\ln x = 2 or \\ln x = -2``).
 * **Candidates checked.** ``(x = a_1 or …) and C`` becomes the ``a_i`` that
   satisfy ``C``, each found by evaluating ``C`` at that number.
 * **No solution in a part.** ``A and C`` becomes ``x \in \varnothing``
@@ -78,6 +93,7 @@ from incal.ir.nodes import (
     And,
     Apply,
     Const,
+    ConstKind,
     Dec,
     Eq,
     Expr,
@@ -284,12 +300,17 @@ def _as_condition(s: Expr, x: Sym) -> tuple[str, Expr] | None:
     """``(kind, d)`` for a condition ``d ≠ 0``, ``d ≥ 0`` or ``d > 0`` on
     ``x`` with ``d`` free of other unknowns, or ``None``."""
     if isinstance(s, Ne):
-        return "ne", sub(s.lhs, s.rhs)
+        return "ne", _minus(s.lhs, s.rhs)
     if isinstance(s, (Ge, Gt)):
-        return ("ge" if isinstance(s, Ge) else "gt"), sub(s.lhs, s.rhs)
+        return ("ge" if isinstance(s, Ge) else "gt"), _minus(s.lhs, s.rhs)
     if isinstance(s, (Le, Lt)):
-        return ("ge" if isinstance(s, Le) else "gt"), sub(s.rhs, s.lhs)
+        return ("ge" if isinstance(s, Le) else "gt"), _minus(s.rhs, s.lhs)
     return None
+
+
+def _minus(a: Expr, b: Expr) -> Expr:
+    """``a − b``, or ``a`` itself when ``b`` is 0."""
+    return a if rational_value(b) == 0 else sub(a, b)
 
 
 class _Domain:
@@ -345,6 +366,14 @@ class _Checker:
         self.conditions = conditions
 
     def same(self, a: Expr, b: Expr, context: tuple[Expr, ...]) -> Verification:
+        found = self._same(a, b, context)
+        if found.status is VStatus.UNKNOWN:
+            through = self._in_terms_of(normal(a, self.x), normal(b, self.x))
+            if through is not None:
+                return through
+        return found
+
+    def _same(self, a: Expr, b: Expr, context: tuple[Expr, ...]) -> Verification:
         x = self.x
         if a == b:
             return Verification(VStatus.PASSED, "identical")
@@ -365,6 +394,39 @@ class _Checker:
         if cases is not None:
             return cases
         return Verification(VStatus.UNKNOWN, "no certificate for this step")
+
+    # -- in terms of one expression ----------------------------------------------------
+    def _in_terms_of(self, a: Expr, b: Expr) -> Verification | None:
+        """Both statements depend on ``x`` only through one expression
+        ``t(x)`` (a function value or a power with ``x`` in the exponent)
+        that both contain, or one of them is ``x \\in \\varnothing``. Written
+        with a new unknown ``T`` for ``t(x)``, they have the same real
+        solutions; so at each ``x`` where ``t`` is defined they say the same
+        about ``t(x)``, and neither is defined elsewhere. (The context only
+        narrows the set compared, so it is not needed.)"""
+        x = self.x
+        used = {s.name for e in (a, b, *self.conditions) for s in e.free_symbols()}
+        name = next((n for n in _FRESH if n not in used), None)
+        if name is None:
+            return None
+        t_sym = Sym(name)
+        seen: set[Expr] = set()
+        for _, n in a.walk():
+            if n in seen or n.free_of(x) or not _through(n, x):
+                continue
+            seen.add(n)
+            mapping: dict[Expr, Expr] = {n: t_sym, In(x, EMPTY_SET): In(t_sym, EMPTY_SET)}
+            sa, sb = substitute(a, mapping), substitute(b, mapping)
+            if not (sa.free_of(x) and sb.free_of(x)):
+                continue
+            empty = In(t_sym, EMPTY_SET)
+            if (sa == a or sb == b) and empty not in (sa, sb):
+                continue  # t must occur in both (or one has no solution)
+            inner = _Checker(t_sym, self.compare, self.conditions).same(sa, sb, ())
+            if inner.status in (VStatus.PASSED, VStatus.NUMERIC):
+                return Verification(inner.status, f"in terms of one expression: {inner.method}")
+            return None
+        return None
 
     # -- structure ---------------------------------------------------------------------
     def _structure(self, a: Expr, b: Expr, context: tuple[Expr, ...]) -> Verification | None:
@@ -503,6 +565,12 @@ class _Checker:
             scaled = self._scaled(a, b, context) or self._times_polynomial(a, b, context, da)
             if scaled is not None:
                 return scaled
+        usable = self._usable(context)
+        if usable and self._defined_where(a, usable) and self._defined_where(b, usable):
+            scaled = self._scaled(a, b, context)
+            if scaled is not None:
+                method = scaled.method.replace("same domain", "both defined where stated", 1)
+                return Verification(scaled.status, method)
         return self._polynomials((a,), (b,))
 
     def _scaled(self, a: Eq, b: Eq, context: tuple[Expr, ...]) -> Verification | None:
@@ -587,8 +655,9 @@ class _Checker:
         nonzero (so ``g = c·f`` has ``c ≠ 0``)."""
         rng = random.Random(f"{canonical_key(f)}|{canonical_key(g)}")
         with mpmath.workdps(DPS):
-            for _ in range(40):
-                p = Fraction(rng.randint(-40, 40), rng.randint(3, 17))
+            # wider ranges only after 40 usual draws: a domain such as x > 20
+            for scale in (1,) * 40 + (10, 100) * 20:
+                p = Fraction(rng.randint(-40, 40) * scale, rng.randint(3, 17))
                 env = {self.x: mpmath.mpf(p.numerator) / p.denominator}
                 vf, vg = mp_value(f, env), mp_value(g, env)
                 if vf is None or vg is None or not (_real(vf) and _real(vg)):
@@ -800,6 +869,10 @@ class _Checker:
                     found = self._raised(left.radicand, right, n, b, context)
             elif isinstance(left, Apply) and left.fn == "abs" and len(left.args) == 1:
                 found = self._split(left.args[0], right, b, context)
+            elif (power := exponential_parts(left, x)) is not None:
+                found = self._exponent(power, right, b, context)
+            elif (logarithm := logarithm_parts(left, x)) is not None:
+                found = self._logarithm(logarithm, right, b, context)
             if found is not None:
                 return found
         return None
@@ -902,29 +975,145 @@ class _Checker:
         return _Domain((*conditions, *self._usable(context)), self.x)
 
     def _with_condition(
-        self, b: Expr, needed: tuple[Expr, ...], context: tuple[Expr, ...]
+        self, b: Expr, needed: tuple[Expr, ...], context: tuple[Expr, ...], kind: str = "ge"
     ) -> tuple[Expr, Expr | None] | None:
-        """``b`` as ``S and d ≥ 0`` with ``d`` one of ``needed``, or ``S`` with
-        that condition in the context: ``(S, the condition or None)``."""
+        """``b`` as ``S and d ≥ 0`` (``d > 0`` for ``kind`` ``gt``) with ``d``
+        one of ``needed``, or ``S`` with that condition in the context, or
+        implied by it: ``(S, the condition or None)``."""
         if isinstance(b, And):
             if len(b.items) != 2:
                 return None
             for statement, condition in ((b.items[0], b.items[1]), (b.items[1], b.items[0])):
-                if self._is_nonnegative(condition, needed):
+                if self._is_bound(condition, needed, kind):
                     return statement, condition
             return None
-        if any(self._is_nonnegative(c, needed) for c in self._usable(context)):
+        usable = self._usable(context)
+        if any(self._is_bound(c, needed, kind) for c in usable):
+            return b, None
+        if kind == "gt" and any(self._positive(d, usable) for d in needed):
             return b, None
         return None
 
-    def _is_nonnegative(self, condition: Expr, needed: tuple[Expr, ...]) -> bool:
-        """``condition`` says ``d ≥ 0`` for one ``d`` of ``needed``."""
+    def _is_bound(self, condition: Expr, needed: tuple[Expr, ...], kind: str) -> bool:
+        """``condition`` says ``d ≥ 0`` (or ``d > 0``) for one ``d`` of ``needed``."""
         found = _as_condition(condition, self.x)
-        if found is None or found[0] != "ge":
+        if found is None or found[0] != kind:
             return False
         return any(
             self.compare(found[1], d, self.conditions).status is VStatus.PASSED for d in needed
         )
+
+    # exponentials and logarithms -------------------------------------------------------
+    def _exponent(
+        self, power: tuple[Expr, Expr], other: Expr, b: Expr, context: tuple[Expr, ...]
+    ) -> Verification | None:
+        """``a^u = a^v`` becomes ``u = v``; ``a^u = k`` becomes ``u = \\log_a k``
+        for a number ``k > 0`` and has no solution for ``k ≤ 0`` (``a > 0``,
+        ``a ≠ 1``: ``a^t`` takes each positive value once)."""
+        x = self.x
+        base, u = power
+        why = "a power of a positive base other than 1 takes each positive value once"
+        same = any_power(other)
+        if same is not None:
+            if not _same_number(same[0], base):
+                return None
+            domain = self._parts_domain((u, same[1]), context)
+            if domain is None or not isinstance(b, Eq):
+                return None
+            return self._equation_multiple(sub(u, same[1]), b, domain, context, why=why)
+        if not other.free_of(x) or other.free_symbols():
+            return None
+        sign = self._sign(other)
+        if sign is None:
+            return None
+        if sign <= 0:
+            if _is_empty(b, x):
+                return Verification(
+                    VStatus.PASSED, "no solution: a power of a positive base is positive"
+                )
+            return None
+        domain = self._parts_domain((u,), context)
+        if domain is None or not isinstance(b, Eq):
+            return None
+        return self._equation_multiple(sub(u, log_of(base, other)), b, domain, context, why=why)
+
+    def _logarithm(
+        self, logarithm: tuple[Expr, Expr], other: Expr, b: Expr, context: tuple[Expr, ...]
+    ) -> Verification | None:
+        """``\\log_a u = k`` (a number) becomes ``u = a^k``, which is positive;
+        ``\\log_a u = \\log_a w`` becomes ``u = w`` with ``u > 0`` (or ``w > 0``)
+        stated or implied by the context."""
+        x = self.x
+        base, u = logarithm
+        why = "a logarithm takes each real value once, at a positive argument"
+        same = any_logarithm(other)
+        if same is not None:
+            if not _same_number(same[0], base):
+                return None
+            domain = self._parts_domain((u, same[1]), context)
+            found = self._with_condition(b, (u, same[1]), context, "gt")
+            if domain is None or found is None:
+                return None
+            equation, condition = found
+            return self._equation_multiple(
+                sub(u, same[1]), equation, domain, context, why=why, condition=condition
+            )
+        if not other.free_of(x) or other.free_symbols():
+            return None
+        domain = self._parts_domain((u,), context)
+        if domain is None or not isinstance(b, Eq):
+            return None
+        return self._equation_multiple(sub(u, Pow(base, other)), b, domain, context, why=why)
+
+    # defined where the stated conditions hold -------------------------------------------
+    def _defined_where(self, s: Expr, usable: tuple[Expr, ...]) -> bool:
+        """Every condition of the domain of ``s`` follows from ``usable``."""
+        own = domain_conditions(s, self.x)
+        return own is not None and all(self._implied(c, usable) for c in own)
+
+    def _implied(self, c: Expr, usable: tuple[Expr, ...]) -> bool:
+        if canonical_key(c) in {canonical_key(u) for u in usable}:
+            return True
+        found = _as_condition(c, self.x)
+        if found is None:
+            return False
+        kind, d = found
+        if self._positive(d, usable):
+            return True
+        if kind == "gt":
+            return False
+        if kind == "ge":
+            return any(self._is_bound(u, (d,), "ge") for u in usable)
+        p = read_polynomial(d, self.x)
+        return p is not None and _Domain(usable, self.x).excludes_roots_of(p)
+
+    def _positive(self, d: Expr, usable: tuple[Expr, ...]) -> bool:
+        """``d > 0`` wherever ``usable`` holds: a positive number, a stated
+        ``d > 0`` (up to a positive factor), or a product, quotient or whole
+        power of such."""
+        x = self.x
+        if d.free_of(x):
+            return not d.free_symbols() and self._sign(d) == 1
+        for c in usable:
+            found = _as_condition(c, x)
+            if found is not None and found[0] == "gt" and self._positive_multiple(found[1], d):
+                return True
+        if isinstance(d, Mul):
+            return all(self._positive(f, usable) for f in d.factors)
+        if isinstance(d, Frac):
+            return self._positive(d.num, usable) and self._positive(d.den, usable)
+        if isinstance(d, Pow):
+            n = rational_value(d.exp)
+            return n is not None and n.denominator == 1 and self._positive(d.base, usable)
+        return False
+
+    def _positive_multiple(self, a: Expr, b: Expr) -> bool:
+        """``b = c·a`` for a number ``c > 0``."""
+        pa, pb = read_polynomial(a, self.x), read_polynomial(b, self.x)
+        if pa is not None and pb is not None and pa and len(pa) == len(pb):
+            ratio = pb[-1] / pa[-1]
+            return ratio > 0 and poly.scale(pa, ratio) == pb
+        return self.compare(a, b, self.conditions).status is VStatus.PASSED
 
     def _equation_multiple(
         self,
@@ -1085,7 +1274,10 @@ class _Checker:
         if domain_a is None:
             return None
         domain = _Domain((*domain_a, *self._usable(context)), self.x)
+        stated = self._usable((*context, *own))
         for c in added:
+            if self._implied(c, stated):
+                continue  # already follows from the conditions it states
             found = _as_condition(c, self.x)
             if found is None or found[0] != "ne":
                 if canonical_key(c) not in {canonical_key(d) for d in domain_a}:
@@ -1119,6 +1311,18 @@ class _Checker:
         return Verification(_weakest(VStatus.PASSED, *statuses), "the same values")
 
 
+_FRESH = ("t", "u", "w", "z")
+"""Names for the unknown that stands for ``t(x)`` (the first one unused)."""
+
+
+def _through(n: Expr, x: Sym) -> bool:
+    """``n`` can stand for ``t(x)``: a function value, or a power with
+    ``x`` in the exponent."""
+    if isinstance(n, Apply):
+        return True
+    return isinstance(n, Pow) and not n.exp.free_of(x)
+
+
 def holds_at(c: Expr, x: Sym, v: Expr) -> bool | None:
     """Is the condition ``c`` true at ``x = v``? Exact for rational values,
     else at 50 digits when the sign is clear; ``None`` otherwise."""
@@ -1150,6 +1354,71 @@ def _number_sign(d: Expr) -> int | None:
         if abs(re) <= ZERO_TOL:
             return None  # too close to 0 to tell; the caller gives up
         return 1 if re > 0 else -1
+
+
+def exponential_parts(e: Expr, x: Sym) -> tuple[Expr, Expr] | None:
+    """``(a, u)`` for ``a^u`` with ``u`` depending on ``x`` and a constant base
+    ``a > 0``, ``a ≠ 1`` (a rational number or ``e``)."""
+    if isinstance(e, Pow) and e.base.free_of(x) and not e.exp.free_of(x) and _usable_base(e.base):
+        return e.base, e.exp
+    if isinstance(e, Apply) and e.fn == "exp" and len(e.args) == 1 and not e.args[0].free_of(x):
+        return Const(ConstKind.E), e.args[0]
+    return None
+
+
+def logarithm_parts(e: Expr, x: Sym) -> tuple[Expr, Expr] | None:
+    """``(a, u)`` for ``\\ln u`` (``a = e``) or ``\\log_a u`` with ``u``
+    depending on ``x`` and a constant base ``a > 0``, ``a ≠ 1``."""
+    if not isinstance(e, Apply):
+        return None
+    if e.fn == "ln" and len(e.args) == 1 and not e.args[0].free_of(x):
+        return Const(ConstKind.E), e.args[0]
+    usable = len(e.args) == 2 and e.args[0].free_of(x) and _usable_base(e.args[0])
+    if e.fn == "log" and usable and not e.args[1].free_of(x):
+        return e.args[0], e.args[1]
+    return None
+
+
+def any_power(e: Expr) -> tuple[Expr, Expr] | None:
+    """``(a, u)`` for a power ``a^u`` (or ``\\exp u``) of a constant base
+    ``a > 0``, ``a ≠ 1``, whatever the exponent."""
+    if isinstance(e, Pow) and not e.base.free_symbols() and _usable_base(e.base):
+        return e.base, e.exp
+    if isinstance(e, Apply) and e.fn == "exp" and len(e.args) == 1:
+        return Const(ConstKind.E), e.args[0]
+    return None
+
+
+def any_logarithm(e: Expr) -> tuple[Expr, Expr] | None:
+    """``(a, u)`` for ``\\ln u`` or ``\\log_a u`` with a constant base
+    ``a > 0``, ``a ≠ 1``, whatever the argument."""
+    if not isinstance(e, Apply):
+        return None
+    if e.fn == "ln" and len(e.args) == 1:
+        return Const(ConstKind.E), e.args[0]
+    usable = len(e.args) == 2 and not e.args[0].free_symbols() and _usable_base(e.args[0])
+    if e.fn == "log" and usable:
+        return e.args[0], e.args[1]
+    return None
+
+
+def log_of(base: Expr, value: Expr) -> Expr:
+    """``\\ln value`` for base ``e``, else ``\\log_{base} value``."""
+    if base == Const(ConstKind.E):
+        return Apply("ln", (value,))
+    return Apply("log", (base, value))
+
+
+def _usable_base(a: Expr) -> bool:
+    q = rational_value(a)
+    return (q is not None and q > 0 and q != 1) or a == Const(ConstKind.E)
+
+
+def _same_number(a: Expr, b: Expr) -> bool:
+    if a == b:
+        return True
+    qa, qb = rational_value(a), rational_value(b)
+    return qa is not None and qa == qb
 
 
 def _cases(s: Expr) -> tuple[Expr, ...]:

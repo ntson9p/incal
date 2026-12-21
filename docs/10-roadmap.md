@@ -297,8 +297,8 @@ certificates. The work packages, in order:
 | P4.1 | Polynomial equations: pure powers and roots; factoring (common power, product and sum, the AC method, rational roots and division, quadratics in `x^2`), the zero product, the quadratic formula (also in `x^2`). Not yet: products of quadratics without rational roots, completing the square | done |
 | P4.2 | Equation corpus v1 with oracle expectations, a CI gate (0 failed, 0 unknown steps) | done |
 | P4.3 | Rational, radical and absolute-value equations: domains stated, squaring with its condition, candidates checked. Not yet: two roots that are not alone on the two sides (squaring twice), answers such as `x ≠ 1` (sets, P4.6) | done |
-| P4.4 | Exponential and logarithmic equations: injective functions, the domain of logarithms | next |
-| P4.5 | Trigonometric equations: general solutions with `k ∈ ℤ`, solutions in an interval | |
+| P4.4 | Exponential and logarithmic equations: injective functions, the domain of logarithms. Not yet: two bases that are not powers of one number (`2^x = 3^{x+1}`), logarithms to different bases, `a^x + a^{-x}`, a coefficient that is not whole (`\frac{1}{2}\ln x`) | done |
+| P4.5 | Trigonometric equations: general solutions with `k ∈ ℤ`, solutions in an interval | next |
 | P4.6 | Inequalities: the parser's `<`, `\le`, chained; sign charts; answers as intervals | |
 | P4.7 | Systems (`cases`): substitution, elimination; linear systems by rows | |
 | P4.8 | Parameters (ADR-0015) and numerical roots with a "may be incomplete" flag; named numerical methods | |
@@ -337,6 +337,33 @@ was answered "every real number"); the "every real number" certificate now
 fails for an equation undefined somewhere, and the answer check drops a
 value of SymPy's where the equation is undefined (so `\ln x+\ln(x-1)=\ln 6`
 is answered `x = 3`).
+
+P4.4 (2026-12-21): exponential and logarithmic equations with steps. A
+power of a base `a > 0`, `a ≠ 1` takes each positive value once: equal
+powers of one base (or of a common base, `4^x = 2^{x+3}`) have equal
+exponents; a power equal to a number is written as a power of the base when
+it is one (`2^x = 32`, `2^x = \sqrt{2}`), else solved by a logarithm
+(`x = \log_2 3`), and has no solution for a number that is not positive; a
+polynomial in one power (`9^x - 4\cdot 3^x + 3 = 0`, `2^{x+1} + 2^x = 12`)
+is written in that power, collected, and factored. A logarithm takes each
+value once on the positive numbers: `\log_a u = k` gives `u = a^k` (no
+condition: `a^k > 0`); `\log_a u = \log_a w` gives `u = w`, keeping `u > 0`;
+sums of logarithms to one base with whole coefficients state where each one
+is defined, are combined into one logarithm on each side (the product and
+power rules hold there; a number is written as a logarithm), and their
+candidates are checked; a polynomial in one logarithm is solved for it by
+the polynomial methods, then for `x`. New certificates: exponentials,
+logarithms, both sides defined where the stated conditions hold, and "in
+terms of one expression" (two statements that depend on `x` only through
+one `t(x)` and have the same solutions as statements in `t`). The equation
+corpus now has 321 full steps (all 28 exponential and logarithmic problems
+gated) and 10 answers only, with 0 failed or unchecked steps and p95 34 ms.
+Fixed on the way: `1x + 0 = 27` counted as solved (no step wrote `x = 27`);
+the SymPy answer check of logarithms to a base other than `e` (SymPy leaves
+`\log_2 x+\log_2(x-2)=3` unsolved; the equation times `\ln 2` is now
+tried); and the numerical identity check, which found no sample point under
+a condition such as `x > 4`, now also draws from wider ranges when the usual
+points are not enough.
 
 ## Phase 5 — Series, sums, recurrences, ODEs, transforms (≈ 12 weeks)
 

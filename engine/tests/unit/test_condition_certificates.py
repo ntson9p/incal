@@ -1,7 +1,9 @@
 r"""Certificates for steps that need a condition (ADR-0017 §3, work package
 P4.3): a root raised to a power (``B \ge 0`` kept for an even root), an
 absolute value split into its cases, and both sides multiplied by a
-polynomial whose real zeros are excluded (a least common denominator).
+polynomial whose real zeros are excluded (a least common denominator);
+and from P4.4, exponentials, logarithms and statements in terms of one
+expression ``t(x)`` (a logarithm, a power, an absolute value).
 
 Each pair is classified by the oracle: SymPy's real solution sets
 (``solveset``, intersected for ``and``, united for ``or``) of the two
@@ -139,6 +141,76 @@ WRONG: list[tuple[str, Expr, Expr]] = [
         And((_eq(r"\frac{1}{x}=1"), Ne(x, Int(0)))),
         And((_eq("x-2=x(x-2)"), Ne(x, Int(0)))),
     ),
+]
+
+
+LOGS = _eq(r"\ln x-\ln(x-2)=\ln 3")
+LOG_DOMAIN = (Gt(x, Int(0)), Gt(_e("x-2"), Int(0)))
+QUOTIENT = _eq(r"\ln\left(\frac{x}{x-2}\right)=\ln 3")
+SUM = _eq(r"\ln x+\ln(x-1)=\ln 2")
+TWICE = _eq(r"2\ln x=\ln 9")
+
+RIGHT += [
+    ("equal powers of 2", _eq("2^x=2^5"), _eq("x=5")),
+    ("equal powers of e", _eq("e^{2x}=e^{x+3}"), _eq("2x=x+3")),
+    ("a logarithm of both sides", _eq("2^x=3"), _eq(r"x=\log_2 3")),
+    ("a natural logarithm of both sides", _eq("e^{x+1}=5"), _eq(r"x+1=\ln 5")),
+    ("a power is never negative", _eq("e^x=-1"), In(x, EMPTY_SET)),
+    ("the definition of ln", _eq(r"\ln x=2"), _eq("x=e^2")),
+    ("the definition of a logarithm", _eq(r"\log_2(x^2-1)=3"), _eq("x^2-1=8")),
+    ("a logarithm of a number", _eq(r"\ln(x^2)=\ln 9"), _eq("x^2=9")),
+    (
+        "equal logarithms, with the condition",
+        _eq(r"\ln(x+3)=\ln(2x)"),
+        And((_eq("x+3=2x"), Gt(_e("2x"), Int(0)))),
+    ),
+    ("the domain of logarithms", LOGS, And((LOGS, *LOG_DOMAIN))),
+    ("a quotient under the domain", And((LOGS, *LOG_DOMAIN)), And((QUOTIENT, *LOG_DOMAIN))),
+    (
+        "equal logarithms under the domain",
+        And((QUOTIENT, *LOG_DOMAIN)),
+        And((_eq(r"\frac{x}{x-2}=3"), *LOG_DOMAIN)),
+    ),
+    (
+        "a power under the domain",
+        And((TWICE, Gt(x, Int(0)))),
+        And((_eq(r"\ln(x^2)=\ln 9"), Gt(x, Int(0)))),
+    ),
+    (
+        "a product under the domain",
+        And((SUM, Gt(x, Int(0)), Gt(_e("x-1"), Int(0)))),
+        And((_eq(r"\ln(x(x-1))=\ln 2"), Gt(x, Int(0)), Gt(_e("x-1"), Int(0)))),
+    ),
+]
+
+WRONG += [
+    ("a wrong exponent", _eq("2^x=32"), _eq("x=4")),
+    ("a power that is negative", _eq("e^x=-1"), _eq("x=0")),
+    ("a wrong definition", _eq(r"\ln x=2"), _eq("x=2e")),
+    ("equal logarithms, no condition", _eq(r"\ln x=\ln(-x-2)"), _eq("x=-x-2")),
+    ("a power rule without the domain", TWICE, _eq(r"\ln(x^2)=\ln 9")),
+    ("a product rule without the domain", SUM, _eq(r"\ln(x(x-1))=\ln 2")),
+]
+
+
+# in terms of one expression t(x): the same solutions for t give the same ones for x
+LOG_SQUARE = _eq(r"(\ln x)^2=4")
+RIGHT += [
+    ("square of a logarithm", LOG_SQUARE, Or((_eq(r"\ln x=2"), _eq(r"\ln x=-2")))),
+    (
+        "quadratic in a logarithm",
+        _eq(r"\ln^2 x-3\ln x+2=0"),
+        _eq(r"(\ln x-1)(\ln x-2)=0"),
+    ),
+    ("square of a logarithm is never negative", _eq(r"(\ln x)^2=-1"), In(x, EMPTY_SET)),
+    ("square of an absolute value", _eq(r"|x|^2=4"), Or((_eq("|x|=2"), _eq("|x|=-2")))),
+    ("square of a power", _eq(r"(2^x)^2=16"), Or((_eq("2^x=4"), _eq("2^x=-4")))),
+]
+WRONG += [
+    ("square of a logarithm, one case", LOG_SQUARE, _eq(r"\ln x=2")),
+    ("square of a logarithm, a wrong value", LOG_SQUARE, Or((_eq(r"\ln x=2"), _eq(r"\ln x=-4")))),
+    ("square of a logarithm is not empty", _eq(r"(\ln x)^2=1"), In(x, EMPTY_SET)),
+    ("a logarithm and its argument", _eq(r"(\ln x)^2=0"), _eq(r"x^2=0")),
 ]
 
 

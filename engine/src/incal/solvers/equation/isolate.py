@@ -29,18 +29,20 @@ import mpmath
 from incal.algebra import poly
 from incal.core.rules import Context
 from incal.core.steps import Derivation, Level, Param, Step
-from incal.ir.build import mul, num
-from incal.ir.nodes import EMPTY_SET, REALS, Eq, Expr, In, Int, Neg, Or, Pow, Root, Sym
+from incal.ir.build import add, mul, num
+from incal.ir.nodes import EMPTY_SET, REALS, Const, Eq, Expr, Frac, In, Int, Neg, Or, Pow, Root, Sym
 from incal.ir.normal import rational_value
 from incal.solvers.equation.common import (
     coefficient,
     equation,
+    is_polynomial,
     plain,
     polynomial,
     sides,
     step,
 )
 from incal.solvers.equation.values import nth_root
+from incal.solvers.integral.common import as_poly
 from incal.verify.evaluate import mp_value
 from incal.verify.relations import ZERO_TOL
 
@@ -58,14 +60,14 @@ def solve_power(goal: Eq, x: Sym, ctx: Context) -> Derivation | None:
     cancelling), else ``None``."""
     found = sides(goal, x)
     if found is None:
-        return _power_of_number(goal, x)
+        return power_of_number(goal, x)
     n = poly.degree(poly.sub(*found))
     if n < 2 or n > MAX_ROOT_INDEX:
         return None
     return isolate(goal, x, n)
 
 
-def _power_of_number(goal: Eq, x: Sym) -> Derivation | None:
+def power_of_number(goal: Eq, x: Sym) -> Derivation | None:
     """``x^n = k`` for a real number ``k`` that is not rational, such as
     ``x^2 = \\frac{5 + \\sqrt{17}}{2}`` (from a quadratic in ``x^2``): the
     root, when the sign of ``k`` is clear at 50 digits."""
@@ -83,7 +85,7 @@ def _power_of_number(goal: Eq, x: Sym) -> Derivation | None:
     if sign < 0:
         new, key = In(x, EMPTY_SET), "eq-root-negative"
     else:
-        r = Root(k, Int(int(n)))
+        r = _root_of(k, int(n))
         params["root"] = r
         if n % 2:
             new, key = Eq(x, r), "eq-cube-root" if n == 3 else "eq-odd-root"
@@ -91,6 +93,82 @@ def _power_of_number(goal: Eq, x: Sym) -> Derivation | None:
             new, key = Or((Eq(x, r), Eq(x, Neg(r)))), "eq-square-root" if n == 2 else "eq-even-root"
     root = step("eq.root", key, goal, new, params)
     return Derivation(goal, new, (root,), 1.0)
+
+
+def _root_of(k: Expr, n: int) -> Expr:
+    """``\\sqrt[n]{k}``, written as a power when ``k = a^m`` (``e^2`` gives
+    ``e``, ``e^3`` under a square root ``e^{3/2}``)."""
+    if isinstance(k, Pow) and isinstance(k.base, Const):
+        m = rational_value(k.exp)
+        if m is not None:
+            q = m / n
+            return k.base if q == 1 else Pow(k.base, num(q))
+    return Root(k, Int(n))
+
+
+def solve_constant(goal: Eq, x: Sym, ctx: Context) -> Derivation | None:
+    """Steps for ``a x^n + b = K``: rational ``a ≠ 0`` and ``b``, and a real
+    constant ``K`` that is not a rational number (``x + 1 = \\ln 5``,
+    ``x^2 = e^2``), or ``None``."""
+    lhs, rhs = goal.lhs, goal.rhs
+    steps: list[Step] = []
+    current = goal
+    if lhs.free_of(x) and not rhs.free_of(x):
+        lhs, rhs = rhs, lhs
+        current = Eq(lhs, rhs)
+        steps.append(step("eq.swap_sides", "eq-swap-sides", goal, current, level=Level.MINOR))
+    if not rhs.free_of(x) or rhs.free_symbols() or rational_value(rhs) is not None:
+        return None
+    if not is_polynomial(lhs, x):
+        return None
+    p = as_poly(lhs, x)
+    if p is None or poly.degree(p) < 1:
+        return None
+    n = poly.degree(p)
+    if any(c for i, c in enumerate(p) if i not in (0, n)) or n > MAX_ROOT_INDEX:
+        return None
+    if _sign(rhs) is None:
+        return None  # not a real number clearly away from 0
+
+    def go(new: Eq, rule_id: str, message: str, params: dict[str, Param] | None = None) -> None:
+        nonlocal current
+        level = Level.MINOR if rule_id == "eq.simplify_sides" else Level.MAJOR
+        steps.append(step(rule_id, message, current, new, params, level=level))
+        current = new
+
+    unknown: Expr = x if n == 1 else Pow(x, Int(n))
+    a, b = p[n], p[0]
+    if not plain(lhs, x):
+        go(Eq(polynomial(p, x), rhs), "eq.simplify_sides", "eq-simplify-sides")
+    value = rhs
+    if b != 0:
+        value = add(rhs, num(-b))
+        message = "eq-subtract" if b > 0 else "eq-add"
+        go(
+            Eq(mul(num(a), unknown) if a != 1 else unknown, value),
+            "eq.move_number",
+            message,
+            {"term": num(abs(b))},
+        )
+    if a != 1:
+        if a == -1:
+            value, message, c = Neg(value), "eq-multiply", Fraction(-1)
+        elif a.denominator == 1 and a > 0:
+            value, message, c = Frac(value, num(a)), "eq-divide", a
+        elif a.denominator == 1:
+            value, message, c = Neg(Frac(value, num(-a))), "eq-divide", a
+        else:
+            value, message, c = mul(num(1 / a), value), "eq-multiply", 1 / a
+        go(Eq(unknown, value), "eq.divide", message, {"c": num(c)})
+    if n > 1:
+        found = power_of_number(Eq(unknown, value), x)
+        if found is None:
+            return None
+        steps.extend(found.steps)
+        return Derivation(goal, found.result, tuple(steps), float(len(steps)))
+    if not steps:
+        return Derivation.identity(goal)
+    return Derivation(goal, current, tuple(steps), float(len(steps)))
 
 
 def _sign(k: Expr) -> int | None:

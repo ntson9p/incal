@@ -414,6 +414,8 @@ def solve_real(equation: Eq, var: Sym, seconds: float = SOLVE_SECONDS) -> Expr:
     lhs, rhs = to_sympy(equation.lhs), to_sympy(equation.rhs)
     with time_limit(seconds):
         found = sympy.solveset(sympy.Eq(lhs, rhs), x, sympy.S.Reals)
+        if isinstance(found, sympy.ConditionSet):
+            found = _times_log_base(lhs - rhs, x, found)
     used = {s.name for s in equation.free_symbols()}
     k = next(Sym(n, Domain.INTEGER) for n in ("k", "m", "n", "j", "l") if n not in used)
     cases = _solution_cases(found, var, k)
@@ -422,6 +424,21 @@ def solve_real(equation: Eq, var: Sym, seconds: float = SOLVE_SECONDS) -> Expr:
     if not cases:
         return In(var, EMPTY_SET)
     return cases[0] if len(cases) == 1 else Or(tuple(cases))
+
+
+def _times_log_base(difference: SympyExpr, x: sympy.Symbol, found: SympyExpr) -> SympyExpr:
+    """A logarithm to a base ``b`` reaches SymPy as ``log(u)/log(b)``,
+    which ``solveset`` often leaves as a condition set; times the nonzero
+    number ``log(b)`` (the same solutions) it often solves the equation."""
+    bases = sorted(
+        (a for a in difference.atoms(sympy.log) if a.is_number and a.is_nonzero),
+        key=sympy.default_sort_key,
+    )
+    for m in bases:
+        again = sympy.solveset(sympy.expand(difference * m), x, sympy.S.Reals)
+        if not isinstance(again, sympy.ConditionSet):
+            return again
+    return found
 
 
 def _solution_cases(s: SympyExpr, var: Sym, k: Sym) -> list[Expr] | None:

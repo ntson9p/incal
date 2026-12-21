@@ -7,8 +7,9 @@ real number solves. This is work package P4.2 of
 reference set of its real solutions (`oracle_values`, or
 `oracle_all_real`). The set comes from SymPy, and incal's verifier
 accepted it with a confirmation from Giac or from its own certificates.
-293 problems have a `full_steps` gate: the native rules solved them with
-verified steps (246 when the corpus was made, 47 more with P4.3).
+321 problems have a `full_steps` gate: the native rules solved them with
+verified steps (246 when the corpus was made, 47 more with P4.3, 28 more
+with P4.4).
 
 ## Provenance
 
@@ -76,10 +77,10 @@ sets.
 | rational | `rat` | 20 | 4 | 11 | 5 | 20 | the unknown in a denominator; excluded values |
 | radical | `rad` | 16 | 5 | 10 | 1 | 15 | square and cube roots; extraneous candidates |
 | absolute_value | `abs` | 12 | 7 | 4 | 1 | 12 | one and two absolute values |
-| exponential | `exp` | 16 | 7 | 7 | 2 | 0 | equal bases, logarithms, quadratics in `a^x` |
-| logarithmic | `log` | 12 | 7 | 4 | 1 | 0 | definitions, combining logarithms, domains |
+| exponential | `exp` | 16 | 7 | 7 | 2 | 16 | equal bases, logarithms, quadratics in `a^x` |
+| logarithmic | `log` | 12 | 7 | 4 | 1 | 12 | definitions, combining logarithms, domains |
 | no_rational_root | `hig` | 7 | 0 | 0 | 7 | 3 | cubics that need Cardano's formula; quartics with irrational roots |
-| **total** | | **331** | **128** | **162** | **41** | **293** | |
+| **total** | | **331** | **128** | **162** | **41** | **321** | |
 
 Difficulty mix: 39 % easy, 49 % medium, 12 % hard. Solution sets: 1 value
 117, 2 values 147, 3 values 24, 4 values 10, 5 values 1, no solution 24,
@@ -222,3 +223,14 @@ problems now have a `full_steps` gate. Left with an answer only:
   sides need squaring twice.
 - The exponential and logarithmic equations (28 problems, P4.4) and the
   gaps listed above.
+
+## After P4.4 (exponential and logarithmic equations)
+
+The same run (2026-12-21): 321 full steps, 10 answers only, 0 unsolved; no
+verification fails, no step is left unchecked, every answer holds the
+reference set; p50 6 ms, p95 34 ms; the same native solutions under two hash
+seeds. All 16 exponential and 12 logarithmic problems now have a
+`full_steps` gate. Left with an answer only: `rad011`, the linear equations
+with irrational coefficients (`lin029`, `lin030`, `lin041`), the quadratics
+in x³ (`qua015`, `qua021`) and the polynomials without a rational root
+(`hig001`, `hig002`, `hig003`, `hig008`).

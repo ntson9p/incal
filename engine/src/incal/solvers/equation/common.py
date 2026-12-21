@@ -54,10 +54,13 @@ def plain(side: Expr, x: Sym) -> bool:
     """A side written as a polynomial already: a sum of terms ``c``,
     ``c x^n``, ``\\frac{x^n}{c}`` or ``\\frac{c x^n}{d}`` (numbers ``c``, ``d``),
     each power of ``x`` once, so there is nothing to multiply out or
-    collect."""
+    collect. A term ``0`` beside others, or a coefficient ``1`` written
+    out (``1x``), is not plain: it still has to be dropped."""
     terms = side.terms if isinstance(side, Add) else (side,)
     seen: set[int] = set()
     for t in terms:
+        if len(terms) > 1 and rational_value(t) == 0:
+            return False
         power = _monomial_power(t.arg if isinstance(t, Neg) else t, x)
         if power is None or power in seen:
             return False
@@ -74,8 +77,9 @@ def _monomial_power(t: Expr, x: Sym) -> int | None:
             return 0
         t = t.num
     if isinstance(t, Mul):
-        if len(t.factors) != 2 or not rational_value(t.factors[0]):
-            return None  # a zero coefficient (0x) is collected first
+        c = rational_value(t.factors[0])
+        if len(t.factors) != 2 or not c or c == 1:
+            return None  # a coefficient 0 (0x) or 1 (1x) is dropped first
         t = t.factors[1]
     if rational_value(t) is not None:
         return 0

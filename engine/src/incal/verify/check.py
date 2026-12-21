@@ -133,6 +133,20 @@ def _draw(rng: random.Random, sym: Sym) -> Fraction:
     return Fraction(p if rng.random() < 0.6 else -p, q)
 
 
+CONDITION_SCALES = (8, 32, 128)
+"""Where the conditions leave fewer than 3 of the usual points (all in
+``[-4, 4]``), a second round draws from ``[-32, 32]``, ``[-128, 128]`` and
+``[-512, 512]`` in turn: a domain such as ``x > 4`` has no usual point."""
+
+
+def _scales(conditions: tuple[Expr, ...]) -> list[int]:
+    """The scale of each draw: :data:`MAX_DRAWS` usual ones, then as many
+    wider ones when there are conditions (used only if the usual draws
+    give fewer than 3 points)."""
+    wider = [CONDITION_SCALES[i % len(CONDITION_SCALES)] for i in range(MAX_DRAWS)]
+    return [1] * MAX_DRAWS + (wider if conditions else [])
+
+
 def _symbols(a: Expr, b: Expr) -> tuple[Sym, ...]:
     found = {s for e in (a, b) for s in _sampled_symbols(e)}
     return tuple(sorted(found, key=lambda s: (s.name, s.domain.value)))
@@ -360,8 +374,10 @@ def _exact_check(
     if _has_definite_integral(a) or _has_definite_integral(b):
         return None  # an integral has no exact value: quadrature decides
     points = 0
-    for _ in range(MAX_DRAWS):
-        env = {s: _draw(rng, s) for s in syms}
+    for i, scale in enumerate(_scales(conditions)):
+        if i == MAX_DRAWS and points >= 3:
+            break  # the usual points were enough
+        env = {s: _draw(rng, s) * scale for s in syms}
         if not _admissible(conditions, env):
             continue
         va, vb = exact_value(a, env), exact_value(b, env)
@@ -408,8 +424,10 @@ def _numeric_check(  # noqa: PLR0917 - one sampling loop
     # with more digits costs seconds and cannot turn a difference around
     recheck = not (_has_definite_integral(a) or _has_definite_integral(b))
     poles = _denominators(a, b)
-    for _ in range(MAX_DRAWS):
-        env_q = {s: _draw(rng, s) for s in syms}
+    for i, scale in enumerate(_scales(conditions)):
+        if i == MAX_DRAWS and agreed >= 3:
+            break  # the usual points were enough
+        env_q = {s: _draw(rng, s) * scale for s in syms}
         if not _admissible(conditions, env_q) or _at_pole(poles, env_q):
             continue
         env = {s: mpmath.mpf(v.numerator) / v.denominator for s, v in env_q.items()}

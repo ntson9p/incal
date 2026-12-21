@@ -130,8 +130,10 @@ def test_the_linear_method_leaves_other_equations() -> None:
     for latex in (r"x^2-5x+6=0", r"e^{x}=5", r"\frac{1}{x}=2"):
         goal, var = _goal(latex)
         assert solve_linear(goal, var, Context(variable=var)) is None
-    goal, var = _goal(r"e^{x}=5")  # a later work package
+    goal, var = _goal(r"\sin x=1")  # a later work package (P4.5)
     assert solve_equation(goal, var, Context(variable=var)) is None
+    goal, var = _goal(r"e^{x}=5")  # the exponential method (P4.4)
+    assert solve_equation(goal, var, Context(variable=var)) is not None
     goal, var = _goal(r"\frac{1}{x}=2")  # the rational method (P4.3)
     assert solve_equation(goal, var, Context(variable=var)) is not None
 

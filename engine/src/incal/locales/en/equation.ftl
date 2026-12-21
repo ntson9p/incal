@@ -191,6 +191,79 @@ eq-abs-zero = An absolute value is 0 only when the expression inside it is 0.
 eq-abs-negative = An absolute value is never negative, so it cannot equal \({ $value }\): there is no solution.
     .title = No solution
 
+## Exponential equations
+
+eq-swap-sides-power = We swap the two sides, so that the power is on the left.
+    .title = Swap the sides
+
+eq-isolate-power = We move the other terms to the right side, so that the power stands alone.
+    .title = Isolate the power
+
+eq-exp-positive = A power of a positive base is always positive, so it cannot equal \({ $value }\): there is no solution.
+    .title = No solution
+
+eq-write-as-power = We write \({ $value }\) as a power of the same base, \({ $power }\).
+    .title = Write { $value } as { $power }
+
+eq-same-base = We write both powers with the same base { $base }.
+    .title = Use the base { $base }
+
+eq-equate-exponents = A power of { $base } takes each positive value exactly once, so two equal powers of { $base } have equal exponents.
+    .title = Set the exponents equal
+
+eq-take-ln = The number on the right is not a simple power of \(e\), so we take the natural logarithm of both sides; \(\ln\) undoes the power of \(e\).
+    .title = Take the natural logarithm
+
+eq-take-log = The number on the right is not a simple power of { $base }, so we take the logarithm to base { $base } of both sides; it undoes the power of { $base }.
+    .title = Take the logarithm to base { $base }
+
+eq-power-polynomial = We write every power in terms of \({ $t }\): powers of one base multiply by adding their exponents, and a power of a power multiplies them.
+    .title = Write it in terms of { $t }
+
+eq-collect-power = We move every term to the left side and collect the powers of \({ $t }\), so the equation is a polynomial in \({ $t }\).
+    .title = Collect the terms
+
+eq-collect-power-one = We collect the terms in \({ $t }\) on the left side and the numbers on the right.
+    .title = Collect the terms
+
+eq-factor-power = We factor the polynomial in \({ $t }\).
+    .title = Factor
+
+## Logarithmic equations
+
+eq-swap-sides-log = We swap the two sides, so that the logarithm is on the left.
+    .title = Swap the sides
+
+eq-isolate-log = We move the other terms to the right side, so that the logarithm stands alone.
+    .title = Isolate the logarithm
+
+eq-ln-definition = By the definition of the natural logarithm, the logarithm of a number is { $value } exactly when the number is \({ $power }\). That is positive, so the logarithm is defined at every solution.
+    .title = Use the definition of the logarithm
+
+eq-log-definition = By the definition of the logarithm to base { $base }, the logarithm of a number is { $value } exactly when the number is \({ $power }\). That is positive, so the logarithm is defined at every solution.
+    .title = Use the definition of the logarithm
+
+eq-equate-logs = A logarithm takes each value exactly once, so the arguments are equal. Both logarithms must be defined: we keep \({ $condition }\) (the other argument is then equal to it) and check the solutions against it at the end.
+    .title = Set the arguments equal
+
+eq-equate-logs-number = A logarithm takes each value exactly once, so the arguments are equal. The number inside the other logarithm is positive, so the logarithm is defined at every solution.
+    .title = Set the arguments equal
+
+eq-equate-logs-stated = A logarithm takes each value exactly once, so the arguments are equal. Both are positive where the conditions hold.
+    .title = Set the arguments equal
+
+eq-state-domain-log = A logarithm is defined only for a positive argument, so we keep \({ $condition }\) and check the solutions against it at the end. The rules that combine logarithms hold under these conditions.
+    .title = Keep the arguments positive
+
+eq-log-arrange = We gather the logarithms with positive coefficients on each side.
+    .title = Rearrange the logarithms
+
+eq-log-number = We write \({ $value }\) as a logarithm with the same base, \({ $log }\).
+    .title = Write { $value } as a logarithm
+
+eq-log-combine = We combine the logarithms on each side into one: a sum of logarithms is the logarithm of the product, and \(c \log u = \log u^c\).
+    .title = Combine the logarithms
+
 ## Routing errors
 
 route-solve-form = Write an equation to solve, for example 2x+3=7.

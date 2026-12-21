@@ -57,8 +57,13 @@ Solve = Callable[[Expr, Sym, Context], Derivation | None]
 
 
 def under(conditions: tuple[Expr, ...], statement: Expr) -> Expr:
-    """``statement and conditions`` (``statement`` alone without any)."""
-    return And((statement, *conditions)) if conditions else statement
+    """``statement and conditions`` (``statement`` alone without any); the
+    items of a ``statement`` that is an ``and`` come first, flattened."""
+    if not conditions:
+        return statement
+    if isinstance(statement, And):
+        return And((*statement.items, *conditions))
+    return And((statement, *conditions))
 
 
 def finish(
@@ -104,10 +109,19 @@ def wrap(st: Step, conditions: tuple[Expr, ...]) -> Step:
         st,
         before=under(conditions, st.before),
         after=under(conditions, st.after),
-        focus_before=tuple((0, *p) for p in st.focus_before),
-        focus_after=tuple((0, *p) for p in st.focus_after),
+        focus_before=_inside(st.before, st.focus_before),
+        focus_after=_inside(st.after, st.focus_after),
         children=tuple(wrap(c, conditions) for c in st.children),
     )
+
+
+def _inside(statement: Expr, paths: tuple[tuple[int, ...], ...]) -> tuple[tuple[int, ...], ...]:
+    """Focus paths in ``statement`` as paths in ``under(…, statement)``: an
+    ``and`` keeps its places (it is flattened in front), anything else is
+    item 0."""
+    if isinstance(statement, And):
+        return paths
+    return tuple((0, *p) for p in paths)
 
 
 def check(s: Steps, values: tuple[Expr, ...], conditions: tuple[Expr, ...], x: Sym) -> bool:
@@ -216,6 +230,25 @@ def isolate_term(
             message, params = "eq-multiply", {"c": num(1 / c)}
         s.go(Eq(t, polynomial(b, x)), "eq.divide", message, params)
     return t, b
+
+
+def alone(
+    goal: Eq, x: Sym, parts: Callable[[Expr], tuple[Expr, Expr] | None], kind: str
+) -> tuple[Steps, tuple[Expr, Expr], Expr] | None:
+    """``T = K`` (or ``K = T``, swapped) for a term ``T`` that ``parts``
+    reads and a constant ``K`` that is not a rational number (rational ones
+    go through :func:`isolate_term`): the steps so far, the parts and ``K``."""
+    for lhs, rhs in ((goal.lhs, goal.rhs), (goal.rhs, goal.lhs)):
+        found = parts(lhs)
+        if found is None or not rhs.free_of(x) or rhs.free_symbols():
+            continue
+        if rational_value(rhs) is not None:
+            return None
+        s = Steps(goal)
+        if lhs is not goal.lhs:
+            s.go(Eq(lhs, rhs), "eq.swap_sides", f"eq-swap-sides-{kind}", level=Level.MINOR)
+        return s, found, rhs
+    return None
 
 
 def _nodes(e: Expr) -> list[Expr]:

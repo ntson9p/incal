@@ -3050,6 +3050,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "exp001"
 latex = 'e^x=5'
+expect_status = "full_steps"
 category = "exponential"
 difficulty = "easy"
 oracle = "sympy"
@@ -3059,6 +3060,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "exp002"
 latex = '2^x=32'
+expect_status = "full_steps"
 category = "exponential"
 difficulty = "easy"
 oracle = "sympy"
@@ -3068,6 +3070,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "exp003"
 latex = '3^{x+1}=27'
+expect_status = "full_steps"
 category = "exponential"
 difficulty = "easy"
 oracle = "sympy"
@@ -3077,6 +3080,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "exp004"
 latex = 'e^{2x}=e^{x+3}'
+expect_status = "full_steps"
 category = "exponential"
 difficulty = "medium"
 oracle = "sympy"
@@ -3086,6 +3090,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "exp005"
 latex = '5^{2x-1}=125'
+expect_status = "full_steps"
 category = "exponential"
 difficulty = "medium"
 oracle = "sympy"
@@ -3095,6 +3100,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "exp006"
 latex = '2^x=3'
+expect_status = "full_steps"
 category = "exponential"
 difficulty = "medium"
 oracle = "sympy"
@@ -3104,6 +3110,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "exp007"
 latex = 'e^x=-1'
+expect_status = "full_steps"
 category = "exponential"
 difficulty = "easy"
 oracle = "sympy"
@@ -3113,6 +3120,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "exp008"
 latex = '4^x=2^{x+3}'
+expect_status = "full_steps"
 category = "exponential"
 difficulty = "medium"
 oracle = "sympy"
@@ -3122,6 +3130,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "exp009"
 latex = 'e^{3x-1}=1'
+expect_status = "full_steps"
 category = "exponential"
 difficulty = "easy"
 oracle = "sympy"
@@ -3131,6 +3140,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "exp010"
 latex = '10^x=\frac{1}{100}'
+expect_status = "full_steps"
 category = "exponential"
 difficulty = "easy"
 oracle = "sympy"
@@ -3140,6 +3150,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "exp011"
 latex = '2^{x^2}=16'
+expect_status = "full_steps"
 category = "exponential"
 difficulty = "medium"
 oracle = "sympy"
@@ -3149,6 +3160,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "exp012"
 latex = '9^x-4\cdot 3^x+3=0'
+expect_status = "full_steps"
 category = "exponential"
 difficulty = "hard"
 oracle = "sympy"
@@ -3158,6 +3170,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "exp013"
 latex = 'e^{2x}-3e^x+2=0'
+expect_status = "full_steps"
 category = "exponential"
 difficulty = "hard"
 oracle = "sympy"
@@ -3167,6 +3180,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "exp014"
 latex = '3\cdot 2^x=48'
+expect_status = "full_steps"
 category = "exponential"
 difficulty = "easy"
 oracle = "sympy"
@@ -3176,6 +3190,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "exp015"
 latex = 'e^{x^2-1}=1'
+expect_status = "full_steps"
 category = "exponential"
 difficulty = "medium"
 oracle = "sympy"
@@ -3185,6 +3200,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "exp016"
 latex = '\left(\frac{1}{2}\right)^x=8'
+expect_status = "full_steps"
 category = "exponential"
 difficulty = "medium"
 oracle = "sympy"
@@ -3198,6 +3214,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "log001"
 latex = '\ln x=2'
+expect_status = "full_steps"
 category = "logarithmic"
 difficulty = "easy"
 oracle = "sympy"
@@ -3207,6 +3224,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "log002"
 latex = '\log_2 x=5'
+expect_status = "full_steps"
 category = "logarithmic"
 difficulty = "easy"
 oracle = "sympy"
@@ -3216,6 +3234,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "log003"
 latex = '\log_{3}(x+1)=2'
+expect_status = "full_steps"
 category = "logarithmic"
 difficulty = "easy"
 oracle = "sympy"
@@ -3225,6 +3244,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "log004"
 latex = '\ln(2x-1)=0'
+expect_status = "full_steps"
 category = "logarithmic"
 difficulty = "easy"
 oracle = "sympy"
@@ -3234,6 +3254,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "log005"
 latex = '\log_{10}x=3'
+expect_status = "full_steps"
 category = "logarithmic"
 difficulty = "easy"
 oracle = "sympy"
@@ -3243,6 +3264,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "log008"
 latex = '\ln\left(x^2\right)=2'
+expect_status = "full_steps"
 category = "logarithmic"
 difficulty = "medium"
 oracle = "sympy"
@@ -3252,6 +3274,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "log010"
 latex = '\ln(x+3)=\ln(2x)'
+expect_status = "full_steps"
 category = "logarithmic"
 difficulty = "medium"
 oracle = "sympy"
@@ -3261,6 +3284,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "log011"
 latex = '\log_3 x=-2'
+expect_status = "full_steps"
 category = "logarithmic"
 difficulty = "easy"
 oracle = "sympy"
@@ -3270,6 +3294,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "log012"
 latex = '\ln x=-1'
+expect_status = "full_steps"
 category = "logarithmic"
 difficulty = "easy"
 oracle = "sympy"
@@ -3279,6 +3304,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "log013"
 latex = '2\ln x=\ln 9'
+expect_status = "full_steps"
 category = "logarithmic"
 difficulty = "medium"
 oracle = "sympy"
@@ -3288,6 +3314,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "log014"
 latex = '\log_2\left(x^2-1\right)=3'
+expect_status = "full_steps"
 category = "logarithmic"
 difficulty = "medium"
 oracle = "sympy"
@@ -3297,6 +3324,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "log015"
 latex = '\ln x-\ln(x-2)=\ln 3'
+expect_status = "full_steps"
 category = "logarithmic"
 difficulty = "hard"
 oracle = "sympy"
