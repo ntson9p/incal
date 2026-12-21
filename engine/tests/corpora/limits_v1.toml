@@ -5297,6 +5297,7 @@ confirmed_by = ["giac", "maxima", "fricas"]
 [[problem]]
 id = "param002"
 latex = '\lim_{x\to 0}\frac{\sin ax}{\sin bx}'
+expect_status = "full_steps"
 category = "parameters"
 difficulty = "medium"
 oracle = "sympy"

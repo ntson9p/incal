@@ -54,7 +54,21 @@ from incal.algebra.terms import normalize
 from incal.core.rules import Context
 from incal.core.steps import Derivation, Param, Step
 from incal.ir.build import num
-from incal.ir.nodes import Add, Apply, Derivative, Expr, Frac, Int, Limit, Mul, Neg, Pow, Root, Sym
+from incal.ir.nodes import (
+    Add,
+    Apply,
+    Derivative,
+    Expr,
+    Frac,
+    Int,
+    Limit,
+    Mul,
+    Ne,
+    Neg,
+    Pow,
+    Root,
+    Sym,
+)
 from incal.ir.subst import substitute
 from incal.solvers.derivative import solve_derivative
 from incal.solvers.integral.common import (
@@ -68,7 +82,7 @@ from incal.solvers.integral.common import (
     subproblem,
 )
 from incal.solvers.limit import parametric
-from incal.solvers.limit.analysis import Approach, analyze
+from incal.solvers.limit.analysis import Approach, analyze, condition_param
 from incal.solvers.limit.parametric import as_ppoly, divide_linear, ppoly_expr
 from incal.solvers.limit.standard import Standard, standard
 from incal.verify.evaluate import mp_value
@@ -817,26 +831,37 @@ def _has_standard(piece: Expr, goal: Limit) -> bool:
 def lhopital(goal: Limit) -> Derivation | None:
     """``\\lim \\frac{f}{g} = \\lim \\frac{f'}{g'}`` for ``\\frac{0}{0}`` or
     ``\\frac{∞}{∞}`` on every side of the approach, with ``g' ≠ 0`` near
-    the point."""
+    the point. Where that needs an expression in the parameters not to be 0
+    (``g' = b\\cos bx`` near 0 needs ``b ≠ 0``), the step states it."""
     f, t = goal.expr, goal.var
     if not isinstance(f, Frac):
         return None
-    form = _indeterminate_quotient(f, goal)
-    if form is None:
+    quotient = _indeterminate_quotient(f, goal)
+    if quotient is None:
         return None
+    form, conditions = quotient
     ctx = Context(variable=t)
     top = solve_derivative(Derivative(f.num, t), ctx)
     bottom = solve_derivative(Derivative(f.den, t), ctx)
     if top is None or bottom is None or rational(bottom.result) == 0:
         return None
-    if not all(_nonzero_near_point(bottom.result, at) for at in _approaches(goal)):
-        return None
+    for at in _approaches(goal):
+        nonzero = _nonzero_near_point(bottom.result, at)
+        if nonzero is None:
+            return None
+        conditions += nonzero
     body = Frac(top.result, bottom.result)
     after = _same_limit(goal, body)
     params: dict[str, Param] = {"t": t, "p": goal.point, "form": form}
     step = rewrite_step("lim.lhopital", "lim-lhopital", goal, after, params, cost=LHOPITAL_COST)
     children = (subproblem(top.start, top), subproblem(bottom.start, bottom))
-    first = replace(step, children=children)
+    conditions = tuple(dict.fromkeys(conditions))
+    if conditions:
+        params["condition"] = condition_param(conditions)
+        step = rewrite_step(
+            "lim.lhopital", "lim-lhopital-condition", goal, after, params, cost=LHOPITAL_COST
+        )
+    first = replace(step, children=children, conditions_added=conditions)
     simple = _simplified(body, t)
     if simple == body:
         return _derivation(goal, first)
@@ -851,10 +876,12 @@ def lhopital(goal: Limit) -> Derivation | None:
     return _derivation(goal, first, second)
 
 
-def _indeterminate_quotient(f: Frac, goal: Limit) -> str | None:
+def _indeterminate_quotient(f: Frac, goal: Limit) -> tuple[str, tuple[Expr, ...]] | None:
     """``"0/0"`` or ``"∞/∞"`` when the numerator and the denominator both
-    tend to 0, or both to an infinity, on every side of the approach."""
+    tend to 0, or both to an infinity, on every side of the approach; with
+    the conditions on the parameters those limits need."""
     forms = set()
+    conditions: tuple[Expr, ...] = ()
     for at in _approaches(goal):
         top, bottom = analyze(f.num, at), analyze(f.den, at)
         if top is None or bottom is None or top.value is None or bottom.value is None:
@@ -865,21 +892,30 @@ def _indeterminate_quotient(f: Frac, goal: Limit) -> str | None:
             forms.add("∞/∞")
         else:
             return None
-    return forms.pop() if len(forms) == 1 else None
+        conditions += top.conditions + bottom.conditions
+    return (forms.pop(), conditions) if len(forms) == 1 else None
 
 
-def _nonzero_near_point(e: Expr, at: Approach) -> bool:
-    """``e ≠ 0`` near the point (``t ≠ p``): a nonzero or infinite limit, or
-    0 approached from one side or at a known speed."""
+def _nonzero_near_point(e: Expr, at: Approach) -> tuple[Expr, ...] | None:
+    """The conditions on the parameters under which ``e ≠ 0`` near the
+    point (``t ≠ p``), or ``None`` when that is not shown: a nonzero or
+    infinite limit, or 0 approached from one side or at a known speed. A
+    limit in the parameters that is not 0 for every value of them
+    (``b``) is not 0 where the condition ``b ≠ 0`` holds; then ``e``, which
+    tends to it, is not 0 near the point."""
     fact = analyze(e, at)
     if fact is None or fact.value is None:
-        return False
+        return None
     if fact.infinite:
-        return True
+        return fact.conditions
     v = rational(fact.value)
-    if v is None or v != 0:
-        return v is not None or _nonzero_number(fact.value)
-    return bool(fact.side) or fact.order is not None
+    if v is not None and v == 0:
+        return fact.conditions if fact.side or fact.order is not None else None
+    if v is not None or _nonzero_number(fact.value):
+        return fact.conditions
+    if fact.value.free_symbols() and not parametric.is_zero(fact.value):
+        return (*fact.conditions, Ne(fact.value, Int(0)))
+    return None
 
 
 def _nonzero_number(e: Expr) -> bool:

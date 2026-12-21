@@ -1,8 +1,11 @@
 """Limits with symbolic parameters (Phase 3 P3.8, docs/06 §3).
 
 Values are the oracle's (SymPy's limit, ``oracle.limit``, computed at test
-time). Where a limit depends on the sign of a parameter, or on whether it
-is 0, the rules must find nothing rather than guess.
+time). Where a limit depends on the sign of a parameter, the rules must find
+nothing rather than guess. Where it needs an expression in the parameters
+not to be 0 (dividing by ``b``), the steps state that condition (v1.0
+hardening H4), and nothing is divided by an expression that is 0 for every
+value of the parameters.
 """
 
 from __future__ import annotations
@@ -14,9 +17,10 @@ from incal.algebra.terms import normalize
 from incal.core.search import Context
 from incal.core.steps import VStatus
 from incal.ir.build import add, mul
-from incal.ir.nodes import Int, Limit, Neg, Sym
+from incal.ir.nodes import Int, Limit, Ne, Neg, Sym
 from incal.parse import parse_latex
 from incal.pipeline import solve
+from incal.present.latex import to_latex
 from incal.present.schema import StepDoc
 from incal.solvers.integral.common import FULL
 from incal.solvers.limit import solve_limit
@@ -91,22 +95,78 @@ def test_limits_with_parameters_give_verified_steps(latex: str, rules: list[str]
         # the sign of a decides ∞ or -∞
         r"\lim_{x\to\infty}\frac{ax^2+1}{x}",
         r"\lim_{x\to 0^+}\frac{a}{x}",
-        # 0 for a = 0, ∞ otherwise; b = 0 makes the problem undefined
-        r"\lim_{x\to 0}\frac{\sin(ax)}{\sin(bx)}",
-        r"\lim_{x\to\infty}\frac{x}{ax+1}",
-        # a parameter that may be 0 in a denominator, or outside a domain
-        r"\lim_{x\to 0}\frac{1}{x+a}",
-        r"\lim_{x\to a}\frac{1}{x}",
+        # a parameter outside a domain
         r"\lim_{x\to 0}\ln(x+a)",
         r"\lim_{x\to 1}\sqrt{x+a}",
         # the sign of n decides
         r"\lim_{x\to 0^+}x^{n}",
         r"\lim_{x\to\infty}e^{ax}",
+        # a denominator that is 0 for every value of a
+        r"\lim_{x\to 0}\frac{x+1}{a-a}",
+        r"\lim_{x\to 0}\frac{\cos x}{a\cdot 0}",
     ],
 )
 def test_limits_that_depend_on_the_parameter_find_no_steps(latex: str) -> None:
     goal = _limit(latex)
     assert solve_limit(goal, Context(variable=goal.var)) is None
+
+
+# (problem, the conditions the steps must state, a rule they use). The value
+# is the oracle's; it holds where the conditions do (b = 0 makes the first
+# problem undefined; for a = 0 the others have another limit or none).
+CONDITIONAL = [
+    (r"\lim_{x\to 0}\frac{\sin ax}{\sin bx}", ["b"], "lim.lhopital"),
+    (r"\lim_{x\to\infty}\frac{x}{ax+1}", ["a"], "lim.highest_power"),
+    (r"\lim_{x\to 0}\frac{1}{x+a}", ["a"], "lim.substitute"),
+    (r"\lim_{x\to a}\frac{1}{x}", ["a"], "lim.substitute"),
+    (r"\lim_{x\to 0}\frac{\sin x}{ax}", ["a"], "lim.combine"),
+    (r"\lim_{x\to 0}\frac{x}{b+x}", ["b"], "lim.substitute"),
+]
+
+
+@pytest.mark.parametrize(("latex", "nonzero", "rule"), CONDITIONAL)
+def test_dividing_by_a_parameter_states_that_it_is_not_zero(
+    latex: str, nonzero: list[str], rule: str
+) -> None:
+    doc = solve(latex)
+    assert doc["status"] == "full_steps", doc["verification"]
+    assert rule in _rules(doc["steps"])
+    assert VStatus.FAILED.value not in _statuses(doc["steps"])
+    expected = [to_latex(Ne(Sym(name), Int(0))) for name in nonzero]
+    assert [c["latex"] for c in doc["conditions"]] == expected
+    assert any(s["conditions"] == expected for s in doc["steps"])
+    goal = _limit(latex)
+    reference = oracle.limit(goal.expr, goal.var, goal.point, goal.side)
+    assert doc["answer"] is not None
+    answer = parse_latex(doc["answer"]["latex"]).expr
+    assert equivalent(answer, reference).status in (VStatus.PASSED, VStatus.NUMERIC)
+
+
+def test_the_explanation_says_why_the_condition_is_needed() -> None:
+    doc = solve(r"\lim_{x\to 0}\frac{\sin ax}{\sin bx}")
+    keys = [s["explanation_key"] for s in doc["steps"] if s["conditions"]]
+    assert keys == ["lim-lhopital-condition", "lim-substitute-condition"]
+    assert all("b \\neq 0" in s["explanation"] for s in doc["steps"] if s["conditions"])
+
+
+def test_facts_state_the_conditions_of_the_facts_they_rest_on() -> None:
+    # the quotient law divides by the limit of a denominator: b and c + x
+    # tend to b and c, which must not be 0
+    x = Sym("x")
+    at = Approach(x, Int(0), 1)
+    fact = analyze(parse_latex(r"\frac{a\cos(ax)}{b\cos(bx)} + \frac{1}{c+x}").expr, at)
+    assert fact is not None and fact.value is not None
+    assert [to_latex(c) for c in fact.conditions] == [r"b \neq 0", r"c \neq 0"]
+    plain = analyze(parse_latex(r"\frac{a\cos(ax)}{2}").expr, at)
+    assert plain is not None and plain.conditions == ()
+    # a constant is its own limit: no limit law divides by c
+    constant = analyze(parse_latex(r"\cos x + \frac{1}{c}").expr, at)
+    assert constant is not None and constant.conditions == ()
+
+
+def test_the_limits_without_a_parameter_divisor_state_no_condition() -> None:
+    for latex, _rules_used in CASES:
+        assert solve(latex)["conditions"] == [], latex
 
 
 def test_a_parameter_times_a_vanishing_part_has_no_known_order() -> None:

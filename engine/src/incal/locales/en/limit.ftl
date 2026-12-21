@@ -3,7 +3,13 @@
 lim-substitute = The expression { $f } is continuous at \({ $t } = { $p }\), so its limit there is its value: we put in \({ $t } = { $p }\).
     .title = Put in the limit point
 
+lim-substitute-condition = The expression { $f } is continuous at \({ $t } = { $p }\) as long as { $condition }: a parameter could make a denominator 0 there. So its limit there is its value: we put in \({ $t } = { $p }\).
+    .title = Put in the limit point
+
 lim-combine = Each part has a limit, and together they do not form an indeterminate expression, so we take the limit of each part on its own (limit laws).
+    .title = Take the limits of the parts
+
+lim-combine-condition = Each part has a limit, and together they do not form an indeterminate expression, so we take the limit of each part on its own (limit laws). We divide by a limit that holds a parameter, so this needs { $condition }.
     .title = Take the limits of the parts
 
 lim-variable = The variable { $t } itself tends to { $value }.
@@ -152,6 +158,9 @@ lim-exp-of-infinity = The exponent tends to { $inner }, so the exponential tends
     .title = Limit of the exponential
 
 lim-lhopital = Putting in the limit gives { $form }, so we may use L'Hôpital's rule: the limit of the quotient is the limit of the quotient of the derivatives, if that one exists (the derivative of the denominator is not 0 near { $p }).
+    .title = Use L'Hôpital's rule
+
+lim-lhopital-condition = Putting in the limit gives { $form }, so we may use L'Hôpital's rule: the limit of the quotient is the limit of the quotient of the derivatives, if that one exists. The rule needs the derivative of the denominator not to be 0 near { $p }, which holds when { $condition }.
     .title = Use L'Hôpital's rule
 
 lim-as-quotient = We write the product as one quotient: its limit has the form { $form }, which L'Hôpital's rule or a standard limit can decide.

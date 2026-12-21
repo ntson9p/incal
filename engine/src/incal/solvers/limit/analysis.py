@@ -44,6 +44,13 @@ The rules, cheapest first:
 
 ``∞ - ∞`` and growth orders that cancel exactly are not resolved here
 (Phase 3 adds common denominators, conjugates and L'Hôpital's rule).
+
+A parameter (a symbol other than the variable) may be 0, so dividing by an
+expression in the parameters, or by a part whose limit is one, holds only
+where that expression is not 0: the fact states it as a condition
+(``b ≠ 0`` for ``\frac{\cos ax}{b}``), and so does every fact that rests
+on it. An expression whose normal form is 0 is 0 for every value, and is
+never divided by.
 """
 
 from __future__ import annotations
@@ -72,6 +79,7 @@ from incal.ir.nodes import (
     Int,
     Limit,
     Mul,
+    Ne,
     Neg,
     Pow,
     Root,
@@ -277,6 +285,9 @@ class Fact:
     """False for facts too plain to show on their own (constants, the
     variable, linear expressions)."""
     constant: bool = False
+    conditions: tuple[Expr, ...] = ()
+    """What the parameters must satisfy for the fact to hold (``b ≠ 0``):
+    its own and those of every fact it rests on, without repeats."""
 
     @property
     def infinite(self) -> int:
@@ -300,15 +311,34 @@ def analyze(g: Expr, at: Approach) -> Fact | None:
 class _Analyzer:
     at: Approach
     memo: dict[Expr, Fact | None] = field(default_factory=dict)
+    frames: list[list[Expr]] = field(default_factory=list)
+    """For each fact being worked out, the conditions of the facts it
+    asked for so far (a fact holds only where those of its parts do)."""
 
     def fact(self, g: Expr) -> Fact | None:
         if g in self.memo:
-            return self.memo[g]
+            return self._used(self.memo[g])
         self.memo[g] = None  # no cycles
-        found = self._fact(g)
-        if found is not None and found.value is not None and rational(found.value) == 0:
-            found = self._refined(g, found)
+        self.frames.append([])
+        try:
+            found = self._fact(g)
+            if found is not None and found.value is not None and rational(found.value) == 0:
+                found = self._refined(g, found)
+        finally:
+            asked = self.frames.pop()
+        if found is not None:
+            conditions = tuple(dict.fromkeys((*found.conditions, *asked)))
+            if conditions != found.conditions:
+                found = replace(found, conditions=conditions)
         self.memo[g] = found
+        return self._used(found)
+
+    def _used(self, found: Fact | None) -> Fact | None:
+        """``found``, its conditions noted for the fact that asked for it.
+        A fact asked for and then not used still adds its conditions: the
+        conditions stated may be more than needed, never fewer."""
+        if found is not None and found.conditions and self.frames:
+            self.frames[-1].extend(found.conditions)
         return found
 
     def _refined(self, g: Expr, found: Fact) -> Fact:
@@ -631,12 +661,18 @@ class _Analyzer:
         if any(k < 0 for f, k in factors if f in constants and rational(f) == 0):
             return None
         sign = 1
+        divisors: list[Expr] = []
         for f, k in factors:
             if not depends(f, t):
                 s = _sign(f)
-                if s is None and k > 0 and _parametric(f):
+                if s is None and _parametric(f):
                     # a parameter of unknown sign (possibly 0): the side of
-                    # the product and the sign of an infinite one are unknown
+                    # the product and the sign of an infinite one are unknown;
+                    # dividing by it needs it not to be 0
+                    if k < 0:
+                        if _identically_zero(f):
+                            return None
+                        divisors.append(f)
                     sign = 0
                     continue
                 if s is None or s == 0:
@@ -654,6 +690,28 @@ class _Analyzer:
         kinds = [_kind(fact, k) for fact, k in moving]
         if any(kind is None for kind in kinds):
             return None
+        divisors += [
+            fact.value
+            for fact, k in moving
+            if k < 0 and fact.value is not None and _unknown(fact.value)
+        ]
+        found = self._product_of(g, factors, moving, kinds, sign)
+        if found is None or not divisors:
+            return found
+        own = tuple(Ne(d, Int(0)) for d in divisors)
+        return replace(found, conditions=tuple(dict.fromkeys((*found.conditions, *own))))
+
+    def _product_of(
+        self,
+        g: Expr,
+        factors: list[tuple[Expr, int]],
+        moving: list[tuple[Fact, int]],
+        kinds: list[str | None],
+        sign: int,
+    ) -> Fact | None:
+        """The fact for a product whose factors are read: ``moving`` (with
+        their ``kinds``) depend on the variable, the others are constants
+        of sign ``sign`` (0: not known)."""
         bounded = [
             fact for (fact, _k), kind in zip(moving, kinds, strict=True) if kind == "bounded"
         ]
@@ -1365,6 +1423,12 @@ def _combo(f: Fact) -> Expr:
     return f.value
 
 
+def condition_param(conditions: tuple[Expr, ...]) -> Expr:
+    """Conditions on the parameters as one message parameter: ``b \\neq 0``,
+    or a list of them."""
+    return _listed(list(conditions))
+
+
 def _listed(items: list[Expr]) -> Expr:
     from incal.ir.nodes import Meta, Tuple  # noqa: PLC0415 - only for messages
 
@@ -1381,6 +1445,11 @@ def _parametric(e: Expr) -> bool:
     """``e`` holds parameters (symbols other than the variable, whose
     values are not known)."""
     return bool(e.free_symbols())
+
+
+def _identically_zero(e: Expr) -> bool:
+    """``e`` is 0 for every value of the parameters (its normal form is 0)."""
+    return normalize(e, FULL) == Int(0)
 
 
 def _unknown(e: Expr | None) -> bool:
@@ -1474,8 +1543,11 @@ def _kind(f: Fact, k: int) -> str | None:
         return "inf" if k > 0 else "zero"
     s = _sign(f.value)
     if s is None:
-        # a limit with parameters (possibly 0): only as a factor, never divided by
-        return "finite" if k > 0 and _parametric(f.value) else None
+        # a limit with parameters (possibly 0): divided by only where it is
+        # not 0, a condition the product states
+        if not _parametric(f.value) or (k < 0 and _identically_zero(f.value)):
+            return None
+        return "finite"
     if s == 0:
         return "zero" if k > 0 else "inf"
     return "finite"
@@ -1611,6 +1683,7 @@ __all__ = [
     "Rate",
     "analyze",
     "approach_of",
+    "condition_param",
     "positive_near",
     "prime_powers",
 ]

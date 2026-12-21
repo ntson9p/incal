@@ -107,10 +107,12 @@ def as_quotient(goal: Limit) -> Derivation | None:
         message = "lim-as-quotient-reciprocal"
         params["factor"] = a
         body = Frac(_product(up[:moved] + up[moved + 1 :]), Frac(Int(1), a))
-    form = _indeterminate_quotient(body, goal)
-    if form is None:
+    quotient = _indeterminate_quotient(body, goal)
+    if quotient is None:
         return None
-    params["form"] = form
+    # the rewrite is an identity near the point; the steps that find the
+    # limits of the new quotient state any conditions they need
+    params["form"] = quotient[0]
     return _rewritten(goal, body, "lim.as_quotient", message, params)
 
 

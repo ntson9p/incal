@@ -278,14 +278,30 @@ Details:
   (continuity, the limit laws, functions continuous on all of ℝ, positive
   integer powers, `u^n` for `u` tending to a positive number), but its side
   and speed are not known, and anything that needs them (an infinite
-  product, a parameter in a denominator, `\ln`, `\sqrt{}`) is left alone.
+  product, `\ln`, `\sqrt{}`) is left alone.
   The methods hold for every value of the parameter: L'Hôpital's rule, and
   factor and cancel over polynomials whose coefficients and point hold
   parameters (`\frac{x^2 - a^2}{x - a} = x + a`, division by `t - p` with
   Horner's scheme, a remainder 0 only when its normal form is 0). A
-  standard limit with `u = ax` is not used: dividing by `a` needs `a ≠ 0`.
-  `\frac{\sin ax}{\sin bx}` (it needs `b ≠ 0`) waits for conditions on
-  parameters in limit steps.
+  standard limit with `u = ax` is not used: dividing by `a` needs `a ≠ 0`,
+  which the problem does not need.
+- **Conditions on parameters** (v1.0 hardening H4): the quotient law
+  divides by the limit of the denominator, which must not be 0. When that
+  limit holds parameters (`b` for `\frac{\cos x}{b}`, `a` for
+  `\frac{1}{x+a}` at 0) and its normal form is not 0, the step states the
+  condition `b ≠ 0` (`Step.conditions_added`); every fact and step that
+  rests on it states it too, and the solution lists it with the answer
+  (`\lim_{x\to 0}\frac{x}{b+x} = 0` for `b ≠ 0`; it is 1 for `b = 0`).
+  L'Hôpital's rule needs `g' ≠ 0` near the point: when `g'` tends to such
+  a limit, it holds where that limit is not 0 (`\frac{\sin ax}{\sin bx}`
+  gives `\frac{a}{b}` for `b ≠ 0`). An expression whose normal form is 0
+  (`a - a`) is never divided by, and a constant is its own limit (no law
+  divides by `c` in `\frac{1}{c}`). The explanation of a step that
+  substitutes, combines limits or uses L'Hôpital's rule says why it needs
+  the condition (`lim-*-condition` messages); the checks run where the
+  conditions hold. A part of the analysis that is worked out and then not
+  used may add its conditions too: the conditions stated may be more than
+  needed, never fewer.
 - **Taylor series** (P3.5d, `incal.solvers.limit.series`): the body is
   expanded in powers of `u = t - p` (of `u = 1/|t|` at `±∞`, so `u > 0`
   there) with exact rational coefficients, from the series of `\sin`,

@@ -47,7 +47,14 @@ from incal.core.steps import Derivation, Level, Msg, Param, Step, StepKind, VSta
 from incal.ir.nodes import Apply, Const, ConstKind, Expr, Int, Limit, Mul, Pow, Root
 from incal.ir.subst import substitute
 from incal.solvers.integral.common import bracketed, depends, rewrite_step, subproblem
-from incal.solvers.limit.analysis import Approach, Fact, analyze, approach_of, positive_near
+from incal.solvers.limit.analysis import (
+    Approach,
+    Fact,
+    analyze,
+    approach_of,
+    condition_param,
+    positive_near,
+)
 from incal.solvers.limit.exponentials import EXPONENTIALS
 from incal.solvers.limit.forms import FORMS
 from incal.solvers.limit.methods import METHODS, REWRITE_COST
@@ -278,7 +285,7 @@ def _from_facts(goal: Limit, ctx: Context, at: Approach) -> Derivation | None:
     if fact is None or fact.value is None:
         return None
     if fact.continuous and not at.infinite:
-        return _substitute(goal, ctx)
+        return _substitute(goal, ctx, fact.conditions)
     if fact.skeleton and fact.finite and fact.combo is not None:
         step = _step(
             goal,
@@ -287,6 +294,7 @@ def _from_facts(goal: Limit, ctx: Context, at: Approach) -> Derivation | None:
             message="lim-combine",
             params={"t": goal.var, "p": goal.point},
             parts=fact.parts,
+            conditions=fact.conditions,
         )
         return _then_evaluate(Derivation(goal, fact.combo, (step,), step.cost), ctx)
     step = _fact_step(goal, fact)
@@ -301,14 +309,18 @@ def _two_sided(goal: Limit, ctx: Context) -> Derivation | None:
     is that value)."""
     facts = [analyze(goal.expr, Approach(goal.var, goal.point, d)) for d in (1, -1)]
     if all(f is not None and f.continuous for f in facts):
-        return _substitute(goal, ctx)
+        conditions = tuple(dict.fromkeys(c for f in facts if f is not None for c in f.conditions))
+        return _substitute(goal, ctx, conditions)
     if any(f is None or f.value is None for f in facts):
         return None
     right, left = (_from_facts(goal, ctx, Approach(goal.var, goal.point, d)) for d in (1, -1))
     return right if right is not None and right == left else None
 
 
-def _substitute(goal: Limit, ctx: Context) -> Derivation:
+def _substitute(goal: Limit, ctx: Context, conditions: tuple[Expr, ...] = ()) -> Derivation:
+    """The point put in: the body is continuous there (where
+    ``conditions`` hold, when it divides by an expression in the
+    parameters)."""
     value = substitute(goal.expr, {goal.var: goal.point})
     step = _step(
         goal,
@@ -317,6 +329,7 @@ def _substitute(goal: Limit, ctx: Context) -> Derivation:
         message="lim-substitute",
         params={"f": goal.expr, "t": goal.var, "p": goal.point},
         parts=(),
+        conditions=conditions,
     )
     return _then_evaluate(Derivation(goal, value, (step,), step.cost), ctx)
 
@@ -339,7 +352,13 @@ def _fact_step(goal: Limit, fact: Fact) -> Step:
         message=fact.message,
         params=params,
         parts=fact.parts,
+        conditions=fact.conditions,
     )
+
+
+CONDITION_MESSAGES = frozenset({"lim-substitute", "lim-combine"})
+"""Messages with a ``-condition`` form that says why the step needs the
+conditions on the parameters it states (other steps list them only)."""
 
 
 def _part_step(goal: Limit, fact: Fact) -> Step:
@@ -355,9 +374,13 @@ def _step(
     message: str,
     params: Mapping[str, object],
     parts: tuple[Fact, ...],
+    conditions: tuple[Expr, ...] = (),
 ) -> Step:
     children = tuple(_part_step(before, p) for p in dict.fromkeys(parts))
     shown = {k: v for k, v in params.items() if isinstance(v, (Expr, str, int))}
+    if conditions and message in CONDITION_MESSAGES:
+        message = f"{message}-condition"
+        shown["condition"] = condition_param(conditions)
     return Step(
         rule_id=rule_id,
         kind=StepKind.REWRITE,
@@ -370,6 +393,7 @@ def _step(
         focus_after=((),),
         children=children,
         cost=0.5 + 0.2 * len(children),
+        conditions_added=conditions,
     )
 
 

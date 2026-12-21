@@ -209,7 +209,11 @@ verification fails, every answer is shown equal to the corpus reference by
 the verifier (`incal corpus run --check-answers`: 501 identical, 11 equal in
 another form such as `\frac{1}{e}` for `e^{-1}`, 19 "does not exist"), p95
 stays under 2 s (0.69 s measured; requirement N3 allows 4 s), and the native
-solutions are the same under two hash seeds.
+solutions are the same under two hash seeds. Limit steps state conditions on
+parameters (H4, docs/06 §3): dividing by a limit that holds parameters needs
+it not to be 0, so `\lim_{x\to 0}\frac{\sin ax}{\sin bx} = \frac{a}{b}` now has
+full steps for `b ≠ 0` (510 full steps; no other solution of the limit
+corpus or of the definite integrals changed).
 
 Exit criteria: ≥ 90% full steps on a 500-problem limit corpus; 0 verification
 failures; the developer (optionally with a teacher) rates 50 random calculus
