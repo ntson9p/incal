@@ -92,7 +92,7 @@ SEPARATION = mpmath.mpf(10) ** -40
 equal."""
 
 RELATIONS: dict[type[Expr], str] = {Eq: "eq", Ne: "ne", Lt: "lt", Le: "le", Gt: "gt", Ge: "ge"}
-_FLIPPED = {"eq": "eq", "ne": "ne", "lt": "gt", "le": "ge", "gt": "lt", "ge": "le"}
+FLIPPED = {"eq": "eq", "ne": "ne", "lt": "gt", "le": "ge", "gt": "lt", "ge": "le"}
 
 
 def holds(rel: str, sign: int) -> bool:
@@ -467,7 +467,7 @@ class _Compiler:
             self.signs_numeric = self.signs_numeric or sign[1]
             return _Constant(holds(rel, sign[0]))
         value = Int(0) if constant is None else _divided(constant, slope)
-        return _Point(rel if slope > 0 else _FLIPPED[rel], self.number(value))
+        return _Point(rel if slope > 0 else FLIPPED[rel], self.number(value))
 
     def set(self, s: Expr) -> Formula | None:
         if isinstance(s, NamedSet):
@@ -1082,6 +1082,7 @@ def readable(s: Expr, x: Sym) -> bool:
 
 
 __all__ = [
+    "FLIPPED",
     "RELATIONS",
     "decide",
     "exact_at",

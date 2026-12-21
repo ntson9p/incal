@@ -3,9 +3,9 @@ r"""Solved inequalities and their interval notation (ADR-0017 §4).
 An inequality's answer is ``x \in S``, ``S`` an interval, a finite set, a
 union of them, ``\mathbb{R}`` or ``\varnothing``; its alternate form is the
 inequality itself (``-2 < x \le 3``, ``x < -2 \text{ or } x \ge 1``).
-:func:`set_form` turns a solved inequality into interval notation and
-:func:`inequality_form` turns it back. Both keep the pieces in the order
-given; the solvers list them from left to right.
+:func:`set_form` turns a solved inequality into interval notation, its
+pieces from left to right (:mod:`.sets`), and :func:`inequality_form`
+turns it back.
 """
 
 from __future__ import annotations
@@ -14,8 +14,6 @@ from incal.ir.nodes import (
     EMPTY_SET,
     REALS,
     And,
-    Const,
-    ConstKind,
     Eq,
     Expr,
     FiniteSet,
@@ -26,14 +24,14 @@ from incal.ir.nodes import (
     Le,
     Lt,
     NamedSet,
+    Ne,
     Or,
     SetKind,
     Sym,
     Union,
 )
-
-INF = Const(ConstKind.INF)
-NEG_INF = Const(ConstKind.NEG_INF)
+from incal.solvers.inequality import sets
+from incal.solvers.inequality.sets import INF, NEG_INF
 
 
 def is_number(e: Expr) -> bool:
@@ -60,68 +58,41 @@ def _is_number_set(s: Expr) -> bool:
 
 
 def set_form(s: Expr, x: Sym) -> Expr | None:
-    """``s`` (``x < a``, ``a \\le x < b``, ``x = a``, an ``or`` of these, an
-    ``and`` of ``x \\ne a``, ``x \\in \\mathbb{R}``, ``x \\in
-    \\varnothing``) in interval notation, or ``None`` for any other
-    statement."""
-    if is_set_answer(s, x):
-        return s
-    pieces = _pieces(s, x)
-    if pieces is None:
-        return None
-    if not pieces:
-        return In(x, EMPTY_SET)
-    whole = pieces[0] if len(pieces) == 1 else Union(tuple(pieces))
-    if whole == Interval(NEG_INF, INF, True, True):
-        return In(x, REALS)
-    return In(x, whole)
+    """``s`` (``x < a``, ``a \\le x < b``, ``x = a``, ``x \\ne a``, ``and`` and
+    ``or`` of these, ``x \\in S``) in interval notation, the pieces from
+    left to right; ``None`` for any other statement, or when two ends
+    cannot be ordered."""
+    found = statement_set(s, x)
+    return None if found is None else sets.to_answer(found, x)
 
 
-def _pieces(s: Expr, x: Sym) -> list[Expr] | None:
-    if isinstance(s, Or):
-        out: list[Expr] = []
-        for item in s.items:
-            found = _pieces(item, x)
-            if found is None:
-                return None
-            out.extend(found)
-        return out
-    if isinstance(s, In) and s.element == x and s.set == EMPTY_SET:
-        return []
-    piece = _piece(s, x)
-    return None if piece is None else [piece]
-
-
-def _piece(s: Expr, x: Sym) -> Expr | None:
-    """One interval or finite set."""
-    if isinstance(s, Eq) and s.lhs == x and is_number(s.rhs):
-        return FiniteSet((s.rhs,))
-    bound = _bound(s, x)
-    if bound is not None:
-        side, end, is_open = bound
-        if side == "upper":
-            return Interval(NEG_INF, end, True, is_open)
-        return Interval(end, INF, is_open, True)
-    if isinstance(s, And) and len(s.items) == 2:
-        first, second = (_bound(i, x) for i in s.items)
-        if first is None or second is None or first[0] == second[0]:
+def statement_set(s: Expr, x: Sym) -> sets.RealSet | None:
+    """The numbers ``x`` for which the solved statement ``s`` holds."""
+    if isinstance(s, In) and s.element == x:
+        return sets.from_set(s.set)
+    if isinstance(s, (And, Or)):
+        parts = [statement_set(i, x) for i in s.items]
+        known = [p for p in parts if p is not None]
+        if len(known) < len(parts):
             return None
-        lower, upper = (first, second) if first[0] == "lower" else (second, first)
-        return Interval(lower[1], upper[1], lower[2], upper[2])
-    return None
-
-
-def _bound(s: Expr, x: Sym) -> tuple[str, Expr, bool] | None:
-    """``("upper", a, open)`` for ``x < a`` (``x \\le a``, ``a > x``, …),
-    ``("lower", a, open)`` for ``x > a`` and the like."""
-    if not isinstance(s, (Lt, Le, Gt, Ge)):
+        return sets.intersect(known) if isinstance(s, And) else sets.unite(known)
+    if not isinstance(s, (Eq, Ne, Lt, Le, Gt, Ge)):
         return None
-    is_open = isinstance(s, (Lt, Gt))
-    if s.lhs == x and is_number(s.rhs):
-        return ("upper" if isinstance(s, (Lt, Le)) else "lower"), s.rhs, is_open
-    if s.rhs == x and is_number(s.lhs):
-        return ("lower" if isinstance(s, (Lt, Le)) else "upper"), s.lhs, is_open
-    return None
+    if s.rhs == x and s.lhs != x:
+        s = _MIRRORED[type(s)](s.rhs, s.lhs)
+    if s.lhs != x or not is_number(s.rhs):
+        return None
+    if sets.interval(s.rhs, s.rhs, True, True) is None:
+        return None  # not a real number that can be placed
+    if isinstance(s, Eq):
+        return sets.point(s.rhs)
+    if isinstance(s, Ne):
+        return sets.without(s.rhs)
+    upper = isinstance(s, (Lt, Le))
+    return sets.ray(s.rhs, upper, closed=isinstance(s, (Le, Ge)))
+
+
+_MIRRORED: dict[type, type] = {Eq: Eq, Ne: Ne, Lt: Gt, Gt: Lt, Le: Ge, Ge: Le}
 
 
 def inequality_form(answer: Expr, x: Sym) -> Expr | None:
@@ -157,4 +128,12 @@ def _interval_statement(i: Interval, x: Sym) -> Expr:
     return In(x, REALS)
 
 
-__all__ = ["INF", "NEG_INF", "inequality_form", "is_number", "is_set_answer", "set_form"]
+__all__ = [
+    "INF",
+    "NEG_INF",
+    "inequality_form",
+    "is_number",
+    "is_set_answer",
+    "set_form",
+    "statement_set",
+]
