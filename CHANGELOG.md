@@ -42,11 +42,31 @@ not change.
 - `incal corpus run --no-unknown-steps` fails when a step could not be
   checked; `--check-answers` also checks equation answers against the
   corpus's solution sets.
+- Rational equations with steps: the zeros of the denominators are
+  excluded (`x ≠ a`), both sides are multiplied by the least common
+  denominator, and the candidates are checked against the exclusions.
+- Equations with a root of the unknown: the root is isolated and both sides
+  raised to its index, keeping `B ≥ 0` for an even root (a negative number
+  gives no solution); `\sqrt{A} = \sqrt{C}` keeps `A ≥ 0`.
+- Equations with an absolute value: isolated and split into two cases,
+  keeping `B ≥ 0`; `|u| = |w|` gives `u = w` or `u = -w`.
+- A step `eq.check_candidates` keeps the candidates that satisfy the
+  conditions and names those it rejects.
 
 ### Changed
 
 - The `route-unsupported` message names equations among the problems
   the engine solves.
+
+### Fixed
+
+- `\frac{x}{x}=1` was answered "every real number" (and `\sqrt{x}\sqrt{x}`
+  read as `x`): the polynomial methods now take only sides written as
+  polynomials, and the "every real number" check fails for an equation
+  that is undefined somewhere.
+- A value of SymPy's where the equation is undefined (a zero denominator,
+  the logarithm of a negative number) is dropped from its solutions, and an
+  answer with such a value fails the answer check.
 
 ## [1.0.0] — candidate, not yet released
 

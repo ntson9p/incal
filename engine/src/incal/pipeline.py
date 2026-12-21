@@ -42,6 +42,7 @@ from incal.core.steps import Derivation, Level, Msg, Step, StepKind, Verificatio
 from incal.core.work import metered
 from incal.ir.build import add, sub
 from incal.ir.nodes import (
+    EMPTY_SET,
     INTEGERS,
     REALS,
     At,
@@ -57,6 +58,7 @@ from incal.ir.nodes import (
     Integral,
     Limit,
     Neg,
+    Or,
     Sym,
 )
 from incal.ir.normal import canonical_key
@@ -99,7 +101,7 @@ from incal.verify import (
 )
 from incal.verify.check import SymbolicCheck, algebraic_view, derivation_conditions
 from incal.verify.limits import NO_LIMIT, is_no_limit
-from incal.verify.relations import finite_values, same_solutions
+from incal.verify.relations import domain_conditions, finite_values, holds_at, same_solutions
 
 ORACLE_NAME = "SymPy"
 
@@ -876,6 +878,10 @@ def _answer_check(
     values = finite_values(answer, x)
     statuses: list[VStatus] = []
     for v in values or ():
+        if _outside_domain(goal, x, v):
+            return Verification(
+                VStatus.FAILED, "a solution is outside the domain: a side is undefined there"
+            )
         check = compare(substitute(sub(goal.lhs, goal.rhs), {x: v}), Int(0), ())
         if check.status == VStatus.FAILED:
             return Verification(
@@ -901,12 +907,33 @@ def _answer_check(
 
 
 def _oracle_solutions(goal: Eq, x: Sym) -> Expr | None:
+    """SymPy's real solutions, without the values where ``goal`` is not
+    defined: SymPy cancels ``\\frac{x}{x}`` to 1, so it can list such a
+    value; each one dropped is proven not to be a solution."""
     from incal import oracle  # noqa: PLC0415 - SymPy loads lazily
 
     try:
-        return oracle.solve_real(goal, x)
+        found = oracle.solve_real(goal, x)
     except (oracle.OracleError, TypeError, ValueError, NotImplementedError):
         return None
+    values = finite_values(found, x)
+    if not values:
+        return found
+    kept = [v for v in values if not _outside_domain(goal, x, v)]
+    if len(kept) == len(values):
+        return found
+    if not kept:
+        return In(x, EMPTY_SET)
+    items = tuple(Eq(x, v) for v in kept)
+    return items[0] if len(items) == 1 else Or(items)
+
+
+def _outside_domain(goal: Eq, x: Sym, v: Expr) -> bool:
+    """Is ``v`` proven to break a condition of the domain of ``goal``
+    (a denominator 0, a negative radicand of an even root, a logarithm of
+    a number that is not positive)?"""
+    conditions = domain_conditions(goal, x)
+    return any(holds_at(c, x, v) is False for c in conditions or ())
 
 
 def problem_hash(task: str, goal: Expr | None, source: str) -> str:

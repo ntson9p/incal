@@ -2559,6 +2559,7 @@ confirmed_by = ["certificate", "giac"]
 [[problem]]
 id = "rat001"
 latex = '\frac{1}{x}=4'
+expect_status = "full_steps"
 category = "rational"
 difficulty = "easy"
 oracle = "sympy"
@@ -2568,6 +2569,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "rat002"
 latex = '\frac{x+1}{x-2}=3'
+expect_status = "full_steps"
 category = "rational"
 difficulty = "easy"
 oracle = "sympy"
@@ -2577,6 +2579,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "rat003"
 latex = '\frac{2}{x}+\frac{3}{x}=1'
+expect_status = "full_steps"
 category = "rational"
 difficulty = "easy"
 oracle = "sympy"
@@ -2586,6 +2589,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "rat004"
 latex = '\frac{x}{x-1}=\frac{1}{x-1}'
+expect_status = "full_steps"
 category = "rational"
 difficulty = "medium"
 oracle = "sympy"
@@ -2595,6 +2599,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "rat005"
 latex = '\frac{x^2-4}{x-2}=0'
+expect_status = "full_steps"
 category = "rational"
 difficulty = "medium"
 oracle = "sympy"
@@ -2604,6 +2609,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "rat006"
 latex = '\frac{3}{x+2}=\frac{2}{x-1}'
+expect_status = "full_steps"
 category = "rational"
 difficulty = "medium"
 oracle = "sympy"
@@ -2613,6 +2619,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "rat007"
 latex = '\frac{x^2}{x+3}=\frac{9}{x+3}'
+expect_status = "full_steps"
 category = "rational"
 difficulty = "medium"
 oracle = "sympy"
@@ -2622,6 +2629,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "rat008"
 latex = 'x+\frac{1}{x}=2'
+expect_status = "full_steps"
 category = "rational"
 difficulty = "medium"
 oracle = "sympy"
@@ -2631,6 +2639,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "rat009"
 latex = 'x-\frac{6}{x}=1'
+expect_status = "full_steps"
 category = "rational"
 difficulty = "medium"
 oracle = "sympy"
@@ -2640,6 +2649,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "rat010"
 latex = '\frac{5}{x^2}=\frac{1}{x}'
+expect_status = "full_steps"
 category = "rational"
 difficulty = "medium"
 oracle = "sympy"
@@ -2649,6 +2659,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "rat011"
 latex = '\frac{2x-1}{x+3}=1'
+expect_status = "full_steps"
 category = "rational"
 difficulty = "easy"
 oracle = "sympy"
@@ -2658,6 +2669,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "rat012"
 latex = '\frac{1}{x}+\frac{1}{2x}=3'
+expect_status = "full_steps"
 category = "rational"
 difficulty = "medium"
 oracle = "sympy"
@@ -2667,6 +2679,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "rat013"
 latex = '\frac{4}{x-3}=\frac{2}{x+1}'
+expect_status = "full_steps"
 category = "rational"
 difficulty = "medium"
 oracle = "sympy"
@@ -2676,6 +2689,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "rat014"
 latex = '\frac{x}{2}=\frac{8}{x}'
+expect_status = "full_steps"
 category = "rational"
 difficulty = "medium"
 oracle = "sympy"
@@ -2685,6 +2699,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "rat015"
 latex = '\frac{1}{x^2-1}=\frac{1}{3}'
+expect_status = "full_steps"
 category = "rational"
 difficulty = "medium"
 oracle = "sympy"
@@ -2694,6 +2709,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "rat016"
 latex = '\frac{x+3}{x^2-9}=1'
+expect_status = "full_steps"
 category = "rational"
 difficulty = "hard"
 oracle = "sympy"
@@ -2703,6 +2719,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "rat017"
 latex = '\frac{1}{x-1}+\frac{1}{x+1}=\frac{2}{x^2-1}'
+expect_status = "full_steps"
 category = "rational"
 difficulty = "hard"
 oracle = "sympy"
@@ -2712,6 +2729,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "rat018"
 latex = '\frac{x}{x+1}+\frac{2}{x}=1'
+expect_status = "full_steps"
 category = "rational"
 difficulty = "hard"
 oracle = "sympy"
@@ -2721,6 +2739,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "rat019"
 latex = '\frac{2}{x-1}-\frac{1}{x}=1'
+expect_status = "full_steps"
 category = "rational"
 difficulty = "hard"
 oracle = "sympy"
@@ -2730,6 +2749,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "rat020"
 latex = '\frac{x+2}{x}=\frac{x}{x-2}'
+expect_status = "full_steps"
 category = "rational"
 difficulty = "hard"
 oracle = "sympy"
@@ -2743,6 +2763,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "rad001"
 latex = '\sqrt{x}=3'
+expect_status = "full_steps"
 category = "radical"
 difficulty = "easy"
 oracle = "sympy"
@@ -2752,6 +2773,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "rad002"
 latex = '\sqrt{x+5}=4'
+expect_status = "full_steps"
 category = "radical"
 difficulty = "easy"
 oracle = "sympy"
@@ -2761,6 +2783,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "rad003"
 latex = '\sqrt{2x-1}=x-2'
+expect_status = "full_steps"
 category = "radical"
 difficulty = "medium"
 oracle = "sympy"
@@ -2770,6 +2793,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "rad004"
 latex = '\sqrt{x+1}=x-1'
+expect_status = "full_steps"
 category = "radical"
 difficulty = "medium"
 oracle = "sympy"
@@ -2779,6 +2803,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "rad005"
 latex = '\sqrt{x}=-2'
+expect_status = "full_steps"
 category = "radical"
 difficulty = "easy"
 oracle = "sympy"
@@ -2788,6 +2813,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "rad006"
 latex = '\sqrt{3x+4}=x'
+expect_status = "full_steps"
 category = "radical"
 difficulty = "medium"
 oracle = "sympy"
@@ -2797,6 +2823,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "rad007"
 latex = '\sqrt[3]{x}=-2'
+expect_status = "full_steps"
 category = "radical"
 difficulty = "easy"
 oracle = "sympy"
@@ -2806,6 +2833,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "rad008"
 latex = '\sqrt[3]{x-1}=2'
+expect_status = "full_steps"
 category = "radical"
 difficulty = "easy"
 oracle = "sympy"
@@ -2815,6 +2843,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "rad009"
 latex = '\sqrt{x+7}-x=1'
+expect_status = "full_steps"
 category = "radical"
 difficulty = "medium"
 oracle = "sympy"
@@ -2824,6 +2853,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "rad010"
 latex = '\sqrt{x^2+9}=5'
+expect_status = "full_steps"
 category = "radical"
 difficulty = "medium"
 oracle = "sympy"
@@ -2842,6 +2872,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "rad012"
 latex = '2\sqrt{x}=x'
+expect_status = "full_steps"
 category = "radical"
 difficulty = "medium"
 oracle = "sympy"
@@ -2851,6 +2882,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "rad013"
 latex = '\sqrt{5-x}=x+1'
+expect_status = "full_steps"
 category = "radical"
 difficulty = "medium"
 oracle = "sympy"
@@ -2860,6 +2892,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "rad014"
 latex = '\sqrt{x+2}=\sqrt{2x-3}'
+expect_status = "full_steps"
 category = "radical"
 difficulty = "medium"
 oracle = "sympy"
@@ -2869,6 +2902,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "rad015"
 latex = '\sqrt{x^2-3x}=2'
+expect_status = "full_steps"
 category = "radical"
 difficulty = "medium"
 oracle = "sympy"
@@ -2878,6 +2912,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "rad016"
 latex = 'x=\sqrt{x+6}'
+expect_status = "full_steps"
 category = "radical"
 difficulty = "medium"
 oracle = "sympy"
@@ -2891,6 +2926,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "abs001"
 latex = '|x|=5'
+expect_status = "full_steps"
 category = "absolute_value"
 difficulty = "easy"
 oracle = "sympy"
@@ -2900,6 +2936,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "abs002"
 latex = '|x-3|=2'
+expect_status = "full_steps"
 category = "absolute_value"
 difficulty = "easy"
 oracle = "sympy"
@@ -2909,6 +2946,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "abs003"
 latex = '|2x+1|=7'
+expect_status = "full_steps"
 category = "absolute_value"
 difficulty = "easy"
 oracle = "sympy"
@@ -2918,6 +2956,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "abs004"
 latex = '|x|=-1'
+expect_status = "full_steps"
 category = "absolute_value"
 difficulty = "easy"
 oracle = "sympy"
@@ -2927,6 +2966,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "abs005"
 latex = '|x+4|=0'
+expect_status = "full_steps"
 category = "absolute_value"
 difficulty = "easy"
 oracle = "sympy"
@@ -2936,6 +2976,7 @@ confirmed_by = ["certificate", "giac"]
 [[problem]]
 id = "abs006"
 latex = '|3x-2|=x+2'
+expect_status = "full_steps"
 category = "absolute_value"
 difficulty = "medium"
 oracle = "sympy"
@@ -2945,6 +2986,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "abs007"
 latex = '|x-1|=|x+3|'
+expect_status = "full_steps"
 category = "absolute_value"
 difficulty = "medium"
 oracle = "sympy"
@@ -2954,6 +2996,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "abs008"
 latex = '\left|x^2-5\right|=4'
+expect_status = "full_steps"
 category = "absolute_value"
 difficulty = "hard"
 oracle = "sympy"
@@ -2963,6 +3006,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "abs009"
 latex = '|x|+2=7'
+expect_status = "full_steps"
 category = "absolute_value"
 difficulty = "easy"
 oracle = "sympy"
@@ -2972,6 +3016,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "abs010"
 latex = '2|x-1|=6'
+expect_status = "full_steps"
 category = "absolute_value"
 difficulty = "easy"
 oracle = "sympy"
@@ -2981,6 +3026,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "abs011"
 latex = '|x+1|=2x'
+expect_status = "full_steps"
 category = "absolute_value"
 difficulty = "medium"
 oracle = "sympy"
@@ -2990,6 +3036,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "abs012"
 latex = '\left|2x-3\right|=\left|x\right|'
+expect_status = "full_steps"
 category = "absolute_value"
 difficulty = "medium"
 oracle = "sympy"

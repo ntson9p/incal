@@ -102,6 +102,95 @@ eq-quadratic-formula-square = This is a quadratic in { $u } that does not factor
 eq-simplify-roots = We take the perfect squares out of the square root and reduce the fractions.
     .title = Simplify the solutions
 
+## Conditions and candidates (rational, radical and absolute-value equations)
+
+eq-check-kept = Each candidate satisfies \({ $condition }\), so we keep them all.
+    .title = Check the candidates
+
+eq-check-kept-one = The candidate satisfies \({ $condition }\), so we keep it.
+    .title = Check the candidate
+
+eq-check-rejected-one = The candidate \({ $x } = { $value }\) does not satisfy \({ $condition }\), so we reject it; the rest satisfy it.
+    .title = Check the candidates
+
+eq-check-rejected-many = The candidates in \({ $values }\) do not satisfy \({ $condition }\), so we reject them; the rest satisfy it.
+    .title = Check the candidates
+
+eq-check-empty-one = The candidate \({ $x } = { $value }\) does not satisfy \({ $condition }\), so we reject it, and there is no solution.
+    .title = Check the candidate
+
+eq-check-empty-many = None of the candidates in \({ $values }\) satisfies \({ $condition }\), so there is no solution.
+    .title = Check the candidates
+
+## Rational equations
+
+eq-state-domain = A denominator cannot be 0, so we keep \({ $condition }\) and check the solutions against it at the end.
+    .title = Exclude the zeros of the denominators
+
+eq-clear-denominators = We multiply both sides by the least common denominator \({ $lcd }\) and cancel. It is not 0 for these values of { $x }, so the solutions stay the same.
+    .title = Multiply both sides by { $lcd }
+
+eq-clear-denominators-nonzero = We multiply both sides by the least common denominator \({ $lcd }\) and cancel. It is never 0, so the solutions stay the same.
+    .title = Multiply both sides by { $lcd }
+
+## Roots of the unknown
+
+eq-swap-sides-root = We swap the two sides, so that the root is on the left.
+    .title = Swap the sides
+
+eq-isolate-root = We move the other terms to the right side, so that the root stands alone.
+    .title = Isolate the root
+
+eq-square-both = We square both sides. A square root is never negative, so the right side cannot be either: we keep \({ $condition }\) and check the solutions against it at the end.
+    .title = Square both sides
+
+eq-raise-even = We raise both sides to the power { $n }. An even root is never negative, so the right side cannot be either: we keep \({ $condition }\) and check the solutions against it at the end.
+    .title = Raise both sides to the power { $n }
+
+eq-square-both-number = We square both sides. The right side \({ $value }\) is not negative, so the solutions stay the same.
+    .title = Square both sides
+
+eq-raise-even-number = We raise both sides to the power { $n }. The right side \({ $value }\) is not negative, so the solutions stay the same.
+    .title = Raise both sides to the power { $n }
+
+eq-square-both-roots = We square both sides. A square root is defined only for a radicand that is not negative, so we keep \({ $condition }\) (the other radicand is then equal to it) and check the solutions against it at the end.
+    .title = Square both sides
+
+eq-raise-even-roots = We raise both sides to the power { $n }. An even root is defined only for a radicand that is not negative, so we keep \({ $condition }\) (the other radicand is then equal to it) and check the solutions against it at the end.
+    .title = Raise both sides to the power { $n }
+
+eq-cube-both = We cube both sides. Every real number has exactly one real cube root, so the solutions stay the same.
+    .title = Cube both sides
+
+eq-raise-odd = We raise both sides to the power { $n }. An odd root takes each real value exactly once, so the solutions stay the same.
+    .title = Raise both sides to the power { $n }
+
+eq-root-never-negative = An even root is never negative, so it cannot equal \({ $value }\): there is no solution.
+    .title = No solution
+
+## Absolute values
+
+eq-swap-sides-abs = We swap the two sides, so that the absolute value is on the left.
+    .title = Swap the sides
+
+eq-isolate-abs = We move the other terms to the right side, so that the absolute value stands alone.
+    .title = Isolate the absolute value
+
+eq-abs-split = An absolute value is never negative, so the right side cannot be either: we keep \({ $condition }\) and check the solutions against it at the end. Then the expression inside the absolute value equals the right side or its opposite.
+    .title = Split into two cases
+
+eq-abs-split-number = The numbers with absolute value \({ $value }\) are \({ $value }\) and its opposite, so there are two cases.
+    .title = Split into two cases
+
+eq-abs-split-abs = Two numbers have the same absolute value exactly when they are equal or opposite, so there are two cases.
+    .title = Split into two cases
+
+eq-abs-zero = An absolute value is 0 only when the expression inside it is 0.
+    .title = Remove the absolute value
+
+eq-abs-negative = An absolute value is never negative, so it cannot equal \({ $value }\): there is no solution.
+    .title = No solution
+
 ## Routing errors
 
 route-solve-form = Write an equation to solve, for example 2x+3=7.

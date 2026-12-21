@@ -13,10 +13,19 @@ The methods, tried in order:
    statement), and pure powers ``a x^n + b = c x^n + d``, ended by a root;
 2. :mod:`.polynomial`: other polynomial equations, by factoring and the
    zero product, or the quadratic formula; each factor is solved by these
-   same methods.
+   same methods;
+3. :mod:`.rational`: the unknown in a denominator; the equation is
+   multiplied by the least common denominator, with the zeros of the
+   denominators excluded;
+4. :mod:`.radical`: a root of the unknown, isolated and raised to its
+   index (with ``B \geq 0`` kept for an even root);
+5. :mod:`.absolute`: an absolute value, isolated and split into two cases
+   (with ``B \geq 0`` kept).
 
-Rational, radical, absolute-value, exponential, logarithmic and
-trigonometric equations come in later work packages (docs/10, Phase 4).
+Methods 3 to 5 solve what they leave by these same methods, then check the
+candidates against the conditions they kept (:mod:`.conditions`).
+Exponential, logarithmic and trigonometric equations come in later work
+packages (docs/10, Phase 4).
 """
 
 from __future__ import annotations
@@ -24,9 +33,12 @@ from __future__ import annotations
 from incal.core.rules import Context
 from incal.core.steps import Derivation
 from incal.ir.nodes import Eq, Sym
+from incal.solvers.equation.absolute import solve_absolute
 from incal.solvers.equation.common import is_solved
 from incal.solvers.equation.isolate import solve_linear, solve_power
 from incal.solvers.equation.polynomial import solve_polynomial
+from incal.solvers.equation.radical import solve_radical
+from incal.solvers.equation.rational import solve_rational
 
 
 def solve_equation(goal: Eq, x: Sym, ctx: Context) -> Derivation | None:
@@ -37,4 +49,8 @@ def solve_equation(goal: Eq, x: Sym, ctx: Context) -> Derivation | None:
         found = method(goal, x, ctx)
         if found is not None:
             return found
-    return solve_polynomial(goal, x, ctx, solve_equation)
+    for other in (solve_polynomial, solve_rational, solve_radical, solve_absolute):
+        found = other(goal, x, ctx, solve_equation)
+        if found is not None:
+            return found
+    return None

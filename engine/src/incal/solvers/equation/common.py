@@ -8,7 +8,7 @@ from collections.abc import Mapping
 from fractions import Fraction
 
 from incal.algebra import poly
-from incal.core.steps import Level, Param, Step
+from incal.core.steps import Derivation, Level, Param, Step
 from incal.ir.nodes import Add, Eq, Expr, Frac, Mul, Neg, Pow, Sym
 from incal.ir.normal import rational_value
 from incal.solvers.integral.common import as_poly, poly_expr, rewrite_step
@@ -19,8 +19,31 @@ def is_solved(e: Expr, x: Sym) -> bool:
     return isinstance(e, Eq) and e.lhs == x and e.rhs.free_of(x)
 
 
+def is_polynomial(e: Expr, x: Sym) -> bool:
+    """``e`` is written as a polynomial in ``x``: sums, products, numbers
+    and powers with whole exponents of ``x``, divided by numbers only. A
+    form such as ``\\frac{x}{x}`` or ``\\sqrt{x}\\sqrt{x}`` is not: reading it
+    as ``1`` or ``x`` would forget where it is undefined."""
+    if e.free_of(x) or e == x:
+        return True
+    if isinstance(e, Add):
+        return all(is_polynomial(t, x) for t in e.terms)
+    if isinstance(e, Mul):
+        return all(is_polynomial(f, x) for f in e.factors)
+    if isinstance(e, Neg):
+        return is_polynomial(e.arg, x)
+    if isinstance(e, Frac):
+        return e.den.free_of(x) and is_polynomial(e.num, x)
+    if isinstance(e, Pow):
+        n = rational_value(e.exp)
+        return n is not None and n.denominator == 1 and n >= 0 and is_polynomial(e.base, x)
+    return False
+
+
 def sides(eq: Eq, x: Sym) -> tuple[poly.Poly, poly.Poly] | None:
     """Both sides as polynomials in ``x`` with rational coefficients."""
+    if not (is_polynomial(eq.lhs, x) and is_polynomial(eq.rhs, x)):
+        return None
     left, right = as_poly(eq.lhs, x), as_poly(eq.rhs, x)
     if left is None or right is None:
         return None
@@ -51,8 +74,8 @@ def _monomial_power(t: Expr, x: Sym) -> int | None:
             return 0
         t = t.num
     if isinstance(t, Mul):
-        if len(t.factors) != 2 or rational_value(t.factors[0]) is None:
-            return None
+        if len(t.factors) != 2 or not rational_value(t.factors[0]):
+            return None  # a zero coefficient (0x) is collected first
         t = t.factors[1]
     if rational_value(t) is not None:
         return 0
@@ -92,3 +115,28 @@ def step(
 ) -> Step:
     """One step on the whole equation."""
     return rewrite_step(rule_id, message, before, after, params, cost=cost, level=level)
+
+
+class Steps:
+    """The steps so far and the statement they reach."""
+
+    def __init__(self, start: Expr) -> None:
+        self.start = start
+        self.steps: list[Step] = []
+        self.current: Expr = start
+
+    def go(
+        self,
+        new: Expr,
+        rule_id: str,
+        message: str,
+        params: Mapping[str, Param] | None = None,
+        level: Level = Level.MAJOR,
+    ) -> None:
+        self.steps.append(step(rule_id, message, self.current, new, params, level=level))
+        self.current = new
+
+    def derivation(self) -> Derivation:
+        if not self.steps:
+            return Derivation.identity(self.start)
+        return Derivation(self.start, self.current, tuple(self.steps), float(len(self.steps)))

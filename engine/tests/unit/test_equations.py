@@ -130,9 +130,10 @@ def test_the_linear_method_leaves_other_equations() -> None:
     for latex in (r"x^2-5x+6=0", r"e^{x}=5", r"\frac{1}{x}=2"):
         goal, var = _goal(latex)
         assert solve_linear(goal, var, Context(variable=var)) is None
-    for latex in (r"e^{x}=5", r"\frac{1}{x}=2"):  # later work packages
-        goal, var = _goal(latex)
-        assert solve_equation(goal, var, Context(variable=var)) is None
+    goal, var = _goal(r"e^{x}=5")  # a later work package
+    assert solve_equation(goal, var, Context(variable=var)) is None
+    goal, var = _goal(r"\frac{1}{x}=2")  # the rational method (P4.3)
+    assert solve_equation(goal, var, Context(variable=var)) is not None
 
 
 def test_a_wrong_step_fails_verification() -> None:
@@ -249,6 +250,8 @@ def test_an_oracle_set_that_fails_the_check_is_not_shown() -> None:
     assert doc["verification"]["status"] != "failed"
     shown = "" if doc["answer"] is None else doc["answer"]["latex"]
     assert "-2" not in shown
+    # -2 is dropped from SymPy's set (ln(-2) is not real); 3 is kept
+    assert shown == "x = 3"
 
 
 def test_no_oracle_leaves_other_equations_unsolved() -> None:

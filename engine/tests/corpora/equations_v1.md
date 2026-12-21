@@ -7,8 +7,8 @@ real number solves. This is work package P4.2 of
 reference set of its real solutions (`oracle_values`, or
 `oracle_all_real`). The set comes from SymPy, and incal's verifier
 accepted it with a confirmation from Giac or from its own certificates.
-246 problems have a `full_steps` gate: the native rules solved them with
-verified steps when the corpus was made.
+293 problems have a `full_steps` gate: the native rules solved them with
+verified steps (246 when the corpus was made, 47 more with P4.3).
 
 ## Provenance
 
@@ -73,13 +73,13 @@ sets.
 | higher_degree | `qua` | 24 | 2 | 14 | 8 | 22 | quartics and higher: quadratics in x², common powers, rational roots, higher pure powers, quadratics in x³ |
 | product | `prd` | 18 | 8 | 9 | 1 | 18 | written products and powers equal to zero |
 | expand_first | `exn` | 17 | 1 | 13 | 3 | 17 | products and squares to expand and collect first |
-| rational | `rat` | 20 | 4 | 11 | 5 | 0 | the unknown in a denominator; excluded values |
-| radical | `rad` | 16 | 5 | 10 | 1 | 0 | square and cube roots; extraneous candidates |
-| absolute_value | `abs` | 12 | 7 | 4 | 1 | 0 | one and two absolute values |
+| rational | `rat` | 20 | 4 | 11 | 5 | 20 | the unknown in a denominator; excluded values |
+| radical | `rad` | 16 | 5 | 10 | 1 | 15 | square and cube roots; extraneous candidates |
+| absolute_value | `abs` | 12 | 7 | 4 | 1 | 12 | one and two absolute values |
 | exponential | `exp` | 16 | 7 | 7 | 2 | 0 | equal bases, logarithms, quadratics in `a^x` |
 | logarithmic | `log` | 12 | 7 | 4 | 1 | 0 | definitions, combining logarithms, domains |
 | no_rational_root | `hig` | 7 | 0 | 0 | 7 | 3 | cubics that need Cardano's formula; quartics with irrational roots |
-| **total** | | **331** | **128** | **162** | **41** | **246** | |
+| **total** | | **331** | **128** | **162** | **41** | **293** | |
 
 Difficulty mix: 39 % easy, 49 % medium, 12 % hard. Solution sets: 1 value
 117, 2 values 147, 3 values 24, 4 values 10, 5 values 1, no solution 24,
@@ -204,7 +204,21 @@ Gaps that later work packages close:
   quartic `hig003` (a product of two quadratics, not written as one) get an
   answer only.
 - Rational, radical, absolute-value, exponential and logarithmic equations
-  (76 problems) get an answer only until P4.3 and P4.4.
+  (76 problems) get an answer only until P4.3 and P4.4 (P4.3 closes 47 of
+  them; see below).
 - Presentation: decimals become fractions without a step (`0.5x+1.2=3.7`
   shows "Subtract 6/5"); equations with fractions are not cleared of
   denominators first (`\frac{x+1}{2}=\frac{x-1}{3}` splits the fractions).
+
+## After P4.3 (rational, radical and absolute-value equations)
+
+The same run (2026-12-21): 293 full steps, 38 answers only, 0 unsolved; no
+verification fails, no step is left unchecked, every answer holds the
+reference set; p50 6 ms, p95 38 ms; the same native solutions under two hash
+seeds. All 20 rational, 15 of the 16 radical and all 12 absolute-value
+problems now have a `full_steps` gate. Left with an answer only:
+
+- `rad011` `\sqrt{x}+\sqrt{x-5}=5`: two roots that are not alone on the two
+  sides need squaring twice.
+- The exponential and logarithmic equations (28 problems, P4.4) and the
+  gaps listed above.

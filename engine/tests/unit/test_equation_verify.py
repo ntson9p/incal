@@ -238,8 +238,9 @@ def test_every_real_number_and_no_real_number() -> None:
 
 
 def test_a_step_that_changes_the_domain_has_no_certificate() -> None:
-    # x/x = 1 holds for x ≠ 0 only
-    assert _check(_eq(r"\frac{x}{x}=1"), In(x, REALS)) == VStatus.UNKNOWN
+    # x/x = 1 holds for x ≠ 0 only: 0 is a real number that does not solve it
+    assert _check(_eq(r"\frac{x}{x}=1"), In(x, REALS)) == VStatus.FAILED
+    assert _check(_eq(r"\sqrt{x}^2=x"), In(x, REALS)) == VStatus.FAILED
     assert _check(_eq(r"\frac{x}{x}=1"), _eq(r"1=1")) == VStatus.UNKNOWN
     # clearing a denominator without stating x ≠ 1
     assert _check(_eq(r"\frac{x}{x-1}=2"), _eq(r"x=2(x-1)")) == VStatus.UNKNOWN

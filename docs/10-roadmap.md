@@ -296,8 +296,8 @@ certificates. The work packages, in order:
 | P4.0 | Contracts: statements and sets in the IR (`And`, `Or`, `In`, `FiniteSet`, `Interval`, `Union`, `ℝ`, `ℤ`), the `solve` task, the answer format, the same-solutions verifier with its certificates, an exact Sturm sequence; linear equations with steps; SymPy's real solutions (`answer_only`) where no method applies | done |
 | P4.1 | Polynomial equations: pure powers and roots; factoring (common power, product and sum, the AC method, rational roots and division, quadratics in `x^2`), the zero product, the quadratic formula (also in `x^2`). Not yet: products of quadratics without rational roots, completing the square | done |
 | P4.2 | Equation corpus v1 with oracle expectations, a CI gate (0 failed, 0 unknown steps) | done |
-| P4.3 | Rational, radical and absolute-value equations: domains stated, squaring with its condition, candidates checked | next |
-| P4.4 | Exponential and logarithmic equations: injective functions, the domain of logarithms | |
+| P4.3 | Rational, radical and absolute-value equations: domains stated, squaring with its condition, candidates checked. Not yet: two roots that are not alone on the two sides (squaring twice), answers such as `x ≠ 1` (sets, P4.6) | done |
+| P4.4 | Exponential and logarithmic equations: injective functions, the domain of logarithms | next |
 | P4.5 | Trigonometric equations: general solutions with `k ∈ ℤ`, solutions in an interval | |
 | P4.6 | Inequalities: the parser's `<`, `\le`, chained; sign charts; answers as intervals | |
 | P4.7 | Systems (`cases`): substitution, elimination; linear systems by rows | |
@@ -318,6 +318,25 @@ rational, radical, absolute-value, exponential and logarithmic equations
 `x^3` and polynomials without a rational root. Making the corpus showed that
 SymPy's real solutions of `\ln x+\ln(x-1)=\ln 6` include −2, outside the
 domain; the verifier refuses that set, and the pipeline does not show it.
+
+P4.3 (2026-12-21): rational, radical and absolute-value equations with
+steps. A rational equation states where it is defined (`x ≠ a` for the zeros
+of the denominators), is multiplied by the least common denominator, solved,
+and its candidates are checked against the exclusions. A root is isolated
+and raised to its index, keeping `B ≥ 0` for an even root; an absolute value
+is isolated and split into its two cases, keeping `B ≥ 0`. The steps on
+`E and C` carry the condition along; the last step keeps the candidates
+that satisfy it. New certificates: times a polynomial with no zero on the
+domain, raised to a power, absolute value split, no solution in a part
+(`incal.verify.relations`). The equation corpus now has 293 full steps (all
+47 new ones gated) and 38 answers only, with 0 failed or unchecked steps and
+p95 38 ms; the one radical equation left is `\sqrt{x}+\sqrt{x-5}=5`.
+Fixed on the way: polynomial methods read `\frac{x}{x}` as 1 and
+`\sqrt{x}\sqrt{x}` as `x`, forgetting where they are undefined (`\frac{x}{x}=1`
+was answered "every real number"); the "every real number" certificate now
+fails for an equation undefined somewhere, and the answer check drops a
+value of SymPy's where the equation is undefined (so `\ln x+\ln(x-1)=\ln 6`
+is answered `x = 3`).
 
 ## Phase 5 — Series, sums, recurrences, ODEs, transforms (≈ 12 weeks)
 

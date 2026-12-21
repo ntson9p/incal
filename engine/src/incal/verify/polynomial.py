@@ -72,7 +72,7 @@ def read_polynomial(e: Expr, x: Sym) -> poly.Poly | None:
         if y is None:
             return None
         ys.append(y)
-    p = _interpolate(xs, ys)
+    p = interpolate(xs, ys)
     rng = random.Random(canonical_key(e))
     for _ in range(EXTRA_POINTS):
         v = Fraction(rng.randint(-97, 97), rng.randint(1, 13))
@@ -82,8 +82,9 @@ def read_polynomial(e: Expr, x: Sym) -> poly.Poly | None:
     return p
 
 
-def _interpolate(xs: list[Fraction], ys: list[Fraction]) -> poly.Poly:
-    """Newton's divided differences, expanded to coefficients."""
+def interpolate(xs: list[Fraction], ys: list[Fraction]) -> poly.Poly:
+    """The polynomial of degree below ``len(xs)`` through the points
+    (Newton's divided differences, expanded to coefficients)."""
     n = len(xs)
     coef = list(ys)
     for j in range(1, n):
@@ -95,4 +96,4 @@ def _interpolate(xs: list[Fraction], ys: list[Fraction]) -> poly.Poly:
     return out
 
 
-__all__ = ["degree_bound", "read_polynomial"]
+__all__ = ["degree_bound", "interpolate", "read_polynomial"]

@@ -29,8 +29,24 @@ tries them in turn; it does not know which rule made the step.
 * **Zero product.** ``A_1 A_2 \cdots = 0`` becomes ``A_1 = 0 or A_2 = 0 or …``
   with each ``A_i`` defined where the product is.
 * **Every real number.** ``lhs − rhs ≡ 0`` on a domain that is all of ℝ.
+* **Times a polynomial.** As "scaled", with ``M`` a polynomial (rational
+  coefficients, found by interpolation) whose real zeros the domain
+  excludes (Sturm): clearing a least common denominator.
+* **Raised to a power.** ``\sqrt[n]{A} = B`` becomes an equation
+  ``c·(A − B^n) = 0``: for odd ``n`` alone (an odd root takes each real
+  value once), for even ``n`` with the condition ``B ≥ 0`` stated (or ``B``
+  a number at least 0; a negative number gives no solution);
+  ``\sqrt[n]{A} = \sqrt[n]{C}`` becomes ``c·(A − C) = 0``, for even ``n``
+  with ``A ≥ 0`` or ``C ≥ 0`` stated. ``A`` and ``B`` are defined on the
+  same set as the new equation.
+* **Absolute value split.** ``|u| = B`` becomes ``u = B or u = −B`` (each
+  equation up to a nonzero factor) with ``B ≥ 0`` stated, or ``B`` a
+  positive number; ``|u| = 0`` becomes ``u = 0``, ``|u| = `` a negative
+  number has no solution; ``|u| = |w|`` becomes ``u = w or u = −w``.
 * **Candidates checked.** ``(x = a_1 or …) and C`` becomes the ``a_i`` that
   satisfy ``C``, each found by evaluating ``C`` at that number.
+* **No solution in a part.** ``A and C`` becomes ``x \in \varnothing``
+  when ``A`` has no solution where ``C`` holds.
 * **Domain stated.** ``E`` becomes ``E and C`` (or back), each condition
   of ``C`` true wherever ``E`` is defined.
 * **Structure.** Repeated, nested and empty items do not count; items
@@ -87,7 +103,7 @@ from incal.ir.nodes import (
 from incal.ir.normal import canonical_key, rational_value
 from incal.ir.subst import substitute
 from incal.verify.evaluate import exact_value, mp_value
-from incal.verify.polynomial import read_polynomial
+from incal.verify.polynomial import degree_bound, interpolate, read_polynomial
 
 SymbolicCheck = Callable[[Expr, Expr], bool | None]
 Compare = Callable[[Expr, Expr, tuple[Expr, ...]], Verification]
@@ -437,11 +453,17 @@ class _Checker:
     ) -> Verification | None:
         x = self.x
         if isinstance(a, And) and fb is not None:
-            return self._candidates(a, fb, context)
+            checked = self._candidates(a, fb, context)
+            if checked is not None or fb:
+                return checked
+            return self._empty_part(a, context)
         stated = self._domain_stated(a, b, context) or self._domain_stated(b, a, context)
         if stated is not None:
             return stated
         if isinstance(a, Eq):
+            transformed = self._transformed(a, b, context)
+            if transformed is not None:
+                return transformed
             if isinstance(b, Eq):
                 found = self._equations(a, b, context)
                 if found is not None:
@@ -478,7 +500,7 @@ class _Checker:
     def _equations(self, a: Eq, b: Eq, context: tuple[Expr, ...]) -> Verification | None:
         da, db = self._domain(a, context), self._domain(b, context)
         if da is not None and db is not None and da.same_as(db):
-            scaled = self._scaled(a, b, context)
+            scaled = self._scaled(a, b, context) or self._times_polynomial(a, b, context, da)
             if scaled is not None:
                 return scaled
         return self._polynomials((a,), (b,))
@@ -510,6 +532,54 @@ class _Checker:
             return Verification(
                 _weakest(za.status, zb.status), "same domain; both hold wherever defined"
             )
+        return None
+
+    def _times_polynomial(
+        self, a: Eq, b: Eq, context: tuple[Expr, ...], domain: _Domain
+    ) -> Verification | None:
+        """One side's ``lhs − rhs`` is ``M`` times the other's, ``M`` a
+        polynomial whose real zeros ``domain`` excludes."""
+        where = self._where(context)
+        ga, gb = difference(a), difference(b)
+        for f, g in ((ga, gb), (gb, ga)):
+            m = self._multiplier(f, g)
+            if m is None or not domain.excludes_roots_of(m):
+                continue
+            check = self.compare(g, mul(_poly_ir(m, self.x), f), where)
+            if check.status in (VStatus.PASSED, VStatus.NUMERIC):
+                return Verification(
+                    check.status,
+                    f"same domain; times a polynomial with no zero there: {check.method}",
+                )
+        return None
+
+    def _multiplier(self, f: Expr, g: Expr) -> poly.Poly | None:
+        """The polynomial ``M`` with ``g = M·f`` if ``g`` is a polynomial and
+        ``f`` has denominators (interpolated from exact values; the caller
+        checks the identity), else ``None``."""
+        x = self.x
+        gp = read_polynomial(g, x)
+        denominators = _denominator_product(f, x)
+        if not gp or denominators is None:
+            return None
+        bound = degree_bound(denominators, x)
+        if bound is None:
+            return None
+        bound += len(gp) - 1
+        xs: list[Fraction] = []
+        ys: list[Fraction] = []
+        candidates = (
+            Fraction(k // 2 if k % 2 == 0 else -(k // 2) - 1) for k in range(4 * bound + 24)
+        )
+        for t in candidates:
+            fv = exact_value(f, {x: t})
+            if fv is None or fv == 0:
+                continue
+            xs.append(t)
+            ys.append(poly.value(gp, t) / fv)
+            if len(xs) == bound + 1:
+                m = poly.trim(list(interpolate(xs, ys)))
+                return m or None
         return None
 
     def _point(self, f: Expr, g: Expr) -> Fraction | None:
@@ -650,14 +720,40 @@ class _Checker:
     # every real number -----------------------------------------------------------------
     def _everything(self, a: Eq, context: tuple[Expr, ...]) -> Verification | None:
         own = domain_conditions(a, self.x)
-        if own is None or own:
-            return None  # defined only on part of ℝ (or not known where)
+        if own is None:
+            return None  # not known where it is defined
+        if own:
+            outside = self._outside(own)
+            if outside is not None:
+                return Verification(VStatus.FAILED, f"not defined at every real number: {outside}")
+            return None  # defined only on part of ℝ, perhaps
         check = self.compare(difference(a), Int(0), self.conditions)
         if check.status == VStatus.FAILED:
             return Verification(VStatus.FAILED, f"not an identity: {check.method}")
         if check.status == VStatus.UNKNOWN:
             return None
         return Verification(check.status, f"an identity on ℝ: {check.method}")
+
+    def _outside(self, conditions: tuple[Expr, ...]) -> str | None:
+        """A reason some real number breaks one of the polynomial
+        ``conditions`` (a real root of ``d`` for ``d ≠ 0``; an exact rational
+        point where ``d < 0`` for ``d ≥ 0``, or ``d ≤ 0`` for ``d > 0``)."""
+        for c in conditions:
+            found = _as_condition(c, self.x)
+            if found is None:
+                continue
+            kind, d = found
+            p = read_polynomial(d, self.x)
+            if p is None or not p:
+                continue
+            if kind == "ne" and poly.count_real_roots(p) > 0:
+                return "a denominator has a real root"
+            if kind in ("ge", "gt"):
+                for t in (Fraction(k, 2) for k in range(-40, 41)):
+                    v = poly.value(p, t)
+                    if v < 0 or (kind == "gt" and v == 0):
+                        return f"the condition {kind} 0 fails at x = {t}"
+        return None
 
     # zero product ----------------------------------------------------------------------
     def _zero_product(self, a: Eq, b: Or, context: tuple[Expr, ...]) -> Verification | None:
@@ -689,6 +785,211 @@ class _Checker:
             return None
         return Verification(check.status, f"zero product, same domain: {check.method}")
 
+    # raised to a power, absolute value split ----------------------------------------------
+    def _transformed(self, a: Eq, b: Expr, context: tuple[Expr, ...]) -> Verification | None:
+        r"""``\sqrt[n]{A} = B`` raised to the power ``n``, or ``|u| = B``
+        split into its two cases (either side of ``a``)."""
+        x = self.x
+        for left, right in ((a.lhs, a.rhs), (a.rhs, a.lhs)):
+            if left.free_of(x):
+                continue
+            found: Verification | None = None
+            if isinstance(left, Root):
+                n = _index(left)
+                if n is not None:
+                    found = self._raised(left.radicand, right, n, b, context)
+            elif isinstance(left, Apply) and left.fn == "abs" and len(left.args) == 1:
+                found = self._split(left.args[0], right, b, context)
+            if found is not None:
+                return found
+        return None
+
+    def _raised(
+        self, radicand: Expr, other: Expr, n: int, b: Expr, context: tuple[Expr, ...]
+    ) -> Verification | None:
+        x = self.x
+        both = isinstance(other, Root) and _index(other) == n and not other.free_of(x)
+        if both:
+            assert isinstance(other, Root)
+            target = sub(radicand, other.radicand)
+            parts = (radicand, other.radicand)
+            needed: tuple[Expr, ...] = parts
+        else:
+            target = sub(radicand, Pow(other, Int(n)))
+            parts = (radicand, other)
+            needed = (other,)
+        domain = self._parts_domain(parts, context)
+        if domain is None:
+            return None
+        why = (
+            "an odd root takes each real value once" if n % 2 else "an even root is never negative"
+        )
+        if n % 2 == 1:
+            return (
+                self._equation_multiple(target, b, domain, context, why=why)
+                if isinstance(b, Eq)
+                else None
+            )
+        if not both and other.free_of(x):
+            sign = self._sign(other) if not other.free_symbols() else None
+            if sign is None:
+                return None
+            if sign < 0:
+                if _is_empty(b, x):
+                    return Verification(VStatus.PASSED, f"no solution: {why}")
+                return None
+            return (
+                self._equation_multiple(target, b, domain, context, why=why)
+                if isinstance(b, Eq)
+                else None
+            )
+        found = self._with_condition(b, needed, context)
+        if found is None:
+            return None
+        equation, condition = found
+        if not isinstance(equation, Eq):
+            return None
+        return self._equation_multiple(
+            target, equation, domain, context, why=why, condition=condition
+        )
+
+    def _split(
+        self, u: Expr, other: Expr, b: Expr, context: tuple[Expr, ...]
+    ) -> Verification | None:
+        x = self.x
+        both = isinstance(other, Apply) and other.fn == "abs" and len(other.args) == 1
+        w = other.args[0] if both and isinstance(other, Apply) else other
+        domain = self._parts_domain((u, w), context)
+        if domain is None:
+            return None
+        targets = (sub(u, w), add_(u, w))
+        why = (
+            "|u| = |w| exactly when u = w or u = −w" if both else "|u| = B ≥ 0 exactly when u = ±B"
+        )
+        if both:
+            return self._cases_multiple(targets, b, domain, context, why=why)
+        if other.free_of(x):
+            sign = self._sign(other) if not other.free_symbols() else None
+            if sign is None:
+                return None
+            if sign < 0:
+                if _is_empty(b, x):
+                    return Verification(
+                        VStatus.PASSED, "no solution: an absolute value is never negative"
+                    )
+                return None
+            if sign == 0:
+                return (
+                    self._equation_multiple(u, b, domain, context, why="|u| = 0 exactly when u = 0")
+                    if isinstance(b, Eq)
+                    else None
+                )
+            return self._cases_multiple(targets, b, domain, context, why=why)
+        found = self._with_condition(b, (other,), context)
+        if found is None:
+            return None
+        cases, condition = found
+        return self._cases_multiple(targets, cases, domain, context, why=why, condition=condition)
+
+    def _parts_domain(self, parts: tuple[Expr, ...], context: tuple[Expr, ...]) -> _Domain | None:
+        """Where all of ``parts`` are defined (and the context's conditions hold)."""
+        conditions: list[Expr] = []
+        for e in parts:
+            found = domain_conditions(e, self.x)
+            if found is None:
+                return None
+            conditions.extend(found)
+        return _Domain((*conditions, *self._usable(context)), self.x)
+
+    def _with_condition(
+        self, b: Expr, needed: tuple[Expr, ...], context: tuple[Expr, ...]
+    ) -> tuple[Expr, Expr | None] | None:
+        """``b`` as ``S and d ≥ 0`` with ``d`` one of ``needed``, or ``S`` with
+        that condition in the context: ``(S, the condition or None)``."""
+        if isinstance(b, And):
+            if len(b.items) != 2:
+                return None
+            for statement, condition in ((b.items[0], b.items[1]), (b.items[1], b.items[0])):
+                if self._is_nonnegative(condition, needed):
+                    return statement, condition
+            return None
+        if any(self._is_nonnegative(c, needed) for c in self._usable(context)):
+            return b, None
+        return None
+
+    def _is_nonnegative(self, condition: Expr, needed: tuple[Expr, ...]) -> bool:
+        """``condition`` says ``d ≥ 0`` for one ``d`` of ``needed``."""
+        found = _as_condition(condition, self.x)
+        if found is None or found[0] != "ge":
+            return False
+        return any(
+            self.compare(found[1], d, self.conditions).status is VStatus.PASSED for d in needed
+        )
+
+    def _equation_multiple(
+        self,
+        target: Expr,
+        b: Expr,
+        domain: _Domain,
+        context: tuple[Expr, ...],
+        *,
+        why: str,
+        condition: Expr | None = None,
+    ) -> Verification | None:
+        """``b`` is an equation ``c·target = 0`` (``c ≠ 0`` a constant),
+        defined (with ``condition``) where the parts were."""
+        if not isinstance(b, Eq):
+            return None
+        own = [b] if condition is None else [b, condition]
+        other = self._parts_domain(tuple(own), context)
+        if other is None or not other.same_as(domain):
+            return None
+        check = self._multiple(target, difference(b), context)
+        if check is None:
+            return None
+        return Verification(check.status, f"{why}; {check.method}")
+
+    def _cases_multiple(
+        self,
+        targets: tuple[Expr, Expr],
+        b: Expr,
+        domain: _Domain,
+        context: tuple[Expr, ...],
+        *,
+        why: str,
+        condition: Expr | None = None,
+    ) -> Verification | None:
+        """``b`` is ``c_1·t_1 = 0 or c_2·t_2 = 0`` (in either order), each
+        equation defined (with ``condition``) where the parts were."""
+        if not (isinstance(b, Or) and len(b.items) == 2):
+            return None
+        first, second = b.items
+        if not (isinstance(first, Eq) and isinstance(second, Eq)):
+            return None
+        for item in (first, second):
+            own = (item,) if condition is None else (item, condition)
+            d = self._parts_domain(own, context)
+            if d is None or not d.same_as(domain):
+                return None
+        for e1, e2 in ((first, second), (second, first)):
+            c1 = self._multiple(targets[0], difference(e1), context)
+            c2 = self._multiple(targets[1], difference(e2), context) if c1 is not None else None
+            if c1 is not None and c2 is not None:
+                return Verification(_weakest(c1.status, c2.status), f"{why}; {c1.method}")
+        return None
+
+    def _multiple(self, f: Expr, g: Expr, context: tuple[Expr, ...]) -> Verification | None:
+        """``g = c·f`` for a constant ``c ≠ 0`` (checked as an identity)."""
+        point = self._point(f, g)
+        if point is None:
+            return None
+        x = self.x
+        fp, gp = substitute(f, {x: num(point)}), substitute(g, {x: num(point)})
+        check = self.compare(mul(g, fp), mul(f, gp), self._where(context))
+        if check.status not in (VStatus.PASSED, VStatus.NUMERIC):
+            return None
+        return Verification(check.status, f"a nonzero multiple: {check.method}")
+
     # candidates checked ----------------------------------------------------------------
     def _candidates(
         self, a: And, kept: tuple[Expr, ...], context: tuple[Expr, ...]
@@ -718,6 +1019,17 @@ class _Checker:
         return Verification(
             same.status, f"each value checked against the conditions; {same.method}"
         )
+
+    def _empty_part(self, a: And, context: tuple[Expr, ...]) -> Verification | None:
+        """``A and C`` has no solution when one item has none where the
+        others hold."""
+        empty = In(self.x, EMPTY_SET)
+        for i, item in enumerate(a.items):
+            others = tuple(j for k, j in enumerate(a.items) if k != i)
+            check = self.same(item, empty, (*context, *others))
+            if check.status in (VStatus.PASSED, VStatus.NUMERIC):
+                return Verification(check.status, f"one part has no solution: {check.method}")
+        return None
 
     def _holds(self, c: Expr, v: Expr) -> bool | None:
         """Is the condition (or equation) ``c`` true at ``x = v``?"""
@@ -807,6 +1119,39 @@ class _Checker:
         return Verification(_weakest(VStatus.PASSED, *statuses), "the same values")
 
 
+def holds_at(c: Expr, x: Sym, v: Expr) -> bool | None:
+    """Is the condition ``c`` true at ``x = v``? Exact for rational values,
+    else at 50 digits when the sign is clear; ``None`` otherwise."""
+    if not isinstance(c, (Ne, Ge, Gt, Le, Lt, Eq)):
+        return None
+    d = substitute(sub(c.lhs, c.rhs), {x: v})
+    sign = _number_sign(d)
+    if sign is None:
+        return None
+    return {
+        Eq: sign == 0,
+        Ne: sign != 0,
+        Ge: sign >= 0,
+        Gt: sign > 0,
+        Le: sign <= 0,
+        Lt: sign < 0,
+    }[type(c)]
+
+
+def _number_sign(d: Expr) -> int | None:
+    q = exact_value(d, {})
+    if q is not None:
+        return (q > 0) - (q < 0)
+    with mpmath.workdps(DPS):
+        value = mp_value(d, {})
+        if value is None or abs(mpmath.im(value)) > ZERO_TOL:
+            return None
+        re = mpmath.re(value)
+        if abs(re) <= ZERO_TOL:
+            return None  # too close to 0 to tell; the caller gives up
+        return 1 if re > 0 else -1
+
+
 def _cases(s: Expr) -> tuple[Expr, ...]:
     """The items of an ``or``, or the statement itself."""
     return s.items if isinstance(s, Or) else (s,)
@@ -835,6 +1180,32 @@ def _denominator_product(g: Expr, x: Sym) -> Expr | None:
     if not found:
         return None
     return mul(*(found[k] for k in sorted(found)))
+
+
+def _index(r: Root) -> int | None:
+    """The index of a root as an integer from 2, or ``None``."""
+    n = rational_value(r.index)
+    if n is None or n.denominator != 1 or n < 2:
+        return None
+    return int(n)
+
+
+def add_(a: Expr, b: Expr) -> Expr:
+    """``a + b``."""
+    return Add((a, b))
+
+
+def _poly_ir(p: poly.Poly, x: Sym) -> Expr:
+    """``p`` as an expression (for checking an identity)."""
+    terms: list[Expr] = []
+    for i, c in enumerate(p):
+        if c == 0:
+            continue
+        power: Expr = Int(1) if i == 0 else x if i == 1 else Pow(x, Int(i))
+        terms.append(mul(num(c), power))
+    if not terms:
+        return Int(0)
+    return terms[0] if len(terms) == 1 else Add(tuple(terms))
 
 
 def _distinct(values: tuple[Expr, ...]) -> bool:

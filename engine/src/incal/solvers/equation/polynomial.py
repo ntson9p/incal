@@ -47,7 +47,15 @@ from incal.core.steps import Derivation, Level, Msg, Param, Step, StepKind
 from incal.ir.build import mul, num
 from incal.ir.nodes import EMPTY_SET, REALS, Eq, Expr, In, Int, Mul, Neg, Or, Pow, Sym
 from incal.ir.normal import rational_value
-from incal.solvers.equation.common import equation, is_solved, plain, polynomial, sides, step
+from incal.solvers.equation.common import (
+    Steps,
+    equation,
+    is_polynomial,
+    is_solved,
+    plain,
+    polynomial,
+    sides,
+)
 from incal.solvers.equation.values import formula_values, simplified_formula_values
 from incal.solvers.integral.common import as_poly
 
@@ -68,36 +76,11 @@ class _Factor:
     power: int = 1
 
 
-class _Steps:
-    """The steps so far and the statement they reach."""
-
-    def __init__(self, start: Eq) -> None:
-        self.start = start
-        self.steps: list[Step] = []
-        self.current: Expr = start
-
-    def go(
-        self,
-        new: Expr,
-        rule_id: str,
-        message: str,
-        params: dict[str, Param] | None = None,
-        level: Level = Level.MAJOR,
-    ) -> None:
-        self.steps.append(step(rule_id, message, self.current, new, params, level=level))
-        self.current = new
-
-    def derivation(self) -> Derivation:
-        if not self.steps:
-            return Derivation.identity(self.start)
-        return Derivation(self.start, self.current, tuple(self.steps), float(len(self.steps)))
-
-
 def solve_polynomial(goal: Eq, x: Sym, ctx: Context, solve: Solver) -> Derivation | None:
     """Steps for a polynomial equation of degree 2 to :data:`MAX_DEGREE`,
     or ``None`` when a factor of degree 3 or more is left that has no
     rational root."""
-    s = _Steps(goal)
+    s = Steps(goal)
     written = _written_factors(goal, x)
     if written is not None:
         _zero_product(s, [Eq(f, Int(0)) for f in written], power=len(written) == 1)
@@ -113,12 +96,12 @@ def solve_polynomial(goal: Eq, x: Sym, ctx: Context, solve: Solver) -> Derivatio
             if not _even_quartic(r):
                 return None
             _formula_square(s, x, r)
-            if isinstance(s.current, Or) and not _solve_each(s, x, ctx, solve):
+            if isinstance(s.current, Or) and not solve_each(s, x, ctx, solve):
                 return None
             return s.derivation()
         items = [_item(f, x) for f in factors]
         _zero_product(s, items, power=len(items) == 1)
-    if not _solve_each(s, x, ctx, solve):
+    if not solve_each(s, x, ctx, solve):
         return None
     return s.derivation()
 
@@ -143,7 +126,7 @@ def _written_factors(goal: Eq, x: Sym) -> list[Expr] | None:
                 return None
             base, powered = part.base, powered or n > 1
         p = as_poly(base, x)
-        if p is None or not p:
+        if p is None or not p or not is_polynomial(base, x):
             return None
         if poly.degree(p) >= 1 and base not in bases:
             bases.append(base)
@@ -153,7 +136,7 @@ def _written_factors(goal: Eq, x: Sym) -> list[Expr] | None:
 
 
 # -- to "polynomial = 0", factored ---------------------------------------------------------
-def _prepare(s: _Steps, goal: Eq, x: Sym) -> list[_Factor] | None:
+def _prepare(s: Steps, goal: Eq, x: Sym) -> list[_Factor] | None:
     found = sides(goal, x)
     if found is None:
         return None
@@ -190,7 +173,7 @@ def _prepare(s: _Steps, goal: Eq, x: Sym) -> list[_Factor] | None:
     return _factorize(s, q, x)
 
 
-def _factorize(s: _Steps, q: poly.Poly, x: Sym) -> list[_Factor]:
+def _factorize(s: Steps, q: poly.Poly, x: Sym) -> list[_Factor]:
     """Factor ``q`` (integer coefficients, primitive, positive leading
     coefficient), one step for each factor found."""
     factors = [_Factor(q)]
@@ -334,16 +317,17 @@ def _item(f: _Factor, x: Sym) -> Eq:
 
 
 # -- zero product, and each factor ------------------------------------------------------------
-def _zero_product(s: _Steps, items: list[Eq], *, power: bool) -> None:
+def _zero_product(s: Steps, items: list[Eq], *, power: bool) -> None:
     if power:
         s.go(items[0], "eq.zero_product", "eq-zero-power")
     else:
         s.go(Or(tuple(items)), "eq.zero_product", "eq-zero-product")
 
 
-def _solve_each(s: _Steps, x: Sym, ctx: Context, solve: Solver) -> bool:
-    """Solve the equations of the current ``or`` one by one, each step
-    shown on the whole statement; ``False`` if one cannot be solved."""
+def solve_each(s: Steps, x: Sym, ctx: Context, solve: Solver) -> bool:
+    """Solve the equations of the current ``or`` (or the one equation) one
+    by one, each step shown on the whole statement; ``False`` if one cannot
+    be solved."""
     start = s.current
     items: list[Expr] = list(start.items) if isinstance(start, Or) else [start]
     shown: list[Step] = []
@@ -456,7 +440,7 @@ def _focus(whole: Expr, start: int, length: int) -> tuple[tuple[int, ...], ...]:
 
 
 # -- the quadratic formula ----------------------------------------------------------------------
-def _formula(s: _Steps, x: Sym, r: poly.Poly) -> None:
+def _formula(s: Steps, x: Sym, r: poly.Poly) -> None:
     """``a x^2 + b x + c = 0`` with no rational root, by the formula."""
     a, b, c = int(r[2]), int(r[1]), int(r[0])
     d = b * b - 4 * a * c
@@ -476,7 +460,7 @@ def _formula(s: _Steps, x: Sym, r: poly.Poly) -> None:
         s.go(simpler, "eq.simplify_roots", "eq-simplify-roots", level=Level.MINOR)
 
 
-def _formula_square(s: _Steps, x: Sym, r: poly.Poly) -> None:
+def _formula_square(s: Steps, x: Sym, r: poly.Poly) -> None:
     """``a x^4 + b x^2 + c = 0`` whose values of ``x^2`` are not rational:
     the quadratic formula for ``x^2``; the roots come after."""
     a, b, c = int(r[4]), int(r[2]), int(r[0])
