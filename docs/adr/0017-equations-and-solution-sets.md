@@ -237,6 +237,34 @@ Items 1 to 3 were confirmed with P4.0, items 4 and 5 with P4.7.
 | combination | equations without denominators, roots or logarithms: those on both sides are kept, and each other one after is `a` times its counterpart before plus numbers times kept ones, `a ≠ 0` (the numbers found exactly at random rational points, then the identity checked). Such a step can be undone, so it keeps the solutions |
 | cases | the same cases; or the cases paired one to one, each pair by the certificates above, after dropping cases without a solution (an equation in one unknown with no real root, contradicting linear equations) |
 
+- **Methods** (`incal.solvers.system`, P4.7; §5 items 4 and 5). One path
+  per problem:
+  - two linear equations in two unknowns: substitution when an unknown has
+    the coefficient `±1` in one of them (that equation solved for it, the
+    value put into the other, then back), otherwise elimination: both
+    equations multiplied by the smallest whole numbers that make the
+    coefficients of one unknown equal or opposite, then subtracted or
+    added;
+  - other linear systems (three or more equations, or a different number of
+    equations and unknowns): every equation written `a x + b y + … = c` with
+    whole numbers, then rows: a pivot with the coefficient `±1` where there
+    is one (rows swapped to bring it up), `R_j \to m R_j - k R_r` with the
+    smallest whole numbers, a common factor divided out, `0 = 0` dropped,
+    `0 = c` (`c ≠ 0`) giving no solution; then back substitution from the
+    last row; the unknowns no equation gives are free (`y \in \mathbb{R}`);
+  - two nonlinear equations in two unknowns: substitution (an equation in
+    one unknown solved first, else one written `u = E`, else one solved for
+    an unknown with a rational coefficient), one case for each value, the
+    cases without a solution dropped; or, when the terms with one unknown
+    are proportional in both (`x^2 + y^2 = 25`, `x^2 - y^2 = 7`), a
+    combination that removes it;
+  - several equations in one unknown: each solved, the common solutions
+    kept.
+
+  An equation in one unknown inside a system is solved by the equation
+  methods, as one step holding their steps. Each step highlights the
+  equations it changes (focus only; the verifier checks the whole
+  statement). Every other system is SymPy's answer (`answer_only`).
 - **Check of the answer.** First the certificates above between the system
   and its answer (exact for linear systems). Otherwise every solution is
   substituted into every equation (exact or at 50 digits; with free
@@ -244,6 +272,11 @@ Items 1 to 3 were confirmed with P4.0, items 4 and 5 with P4.7.
   SymPy's real solutions (`linsolve` for linear systems, else `solve` over
   real symbols, without points where an equation is undefined) must be the
   same points.
+- **Corpus answers.** A system corpus stores each solution as its
+  equations (`oracle_solutions = [['x = 3', 'y = 4'], ['x = 4', 'y = 3']]`,
+  an unknown not given being free, `[]` for none), and `incal corpus run
+  --check-answers` needs `same_system_solutions` to show the answer and the
+  reference the same.
 
 ## Consequences
 - The IR, printers, normal forms and the oracle adapter (`solveset` results:

@@ -33,7 +33,15 @@ set in inequality form, the pieces joined by "or"::
     oracle_all_real = true                       # every real number
 
 and the verifier must show that the answer (its inequality form, ``ℝ`` or
-``∅``) has the same solutions.
+``∅``) has the same solutions. System corpora store each solution as its
+equations, an unknown that is not given being free::
+
+    oracle_solutions = [['x = 3', 'y = 4'], ['x = 4', 'y = 3']]
+    oracle_solutions = [['x = 2 - y']]               # y is free
+    oracle_solutions = []                            # no solution
+
+and the verifier must show that the answer has the same solutions
+(:func:`incal.verify.systems.same_system_solutions`).
 
 Golden files are approved Solution documents, one JSON file per problem
 (``<golden dir>/<id>.json``), compared without volatile keys.
@@ -52,8 +60,8 @@ from pathlib import Path
 from typing import Final, cast
 
 from incal.core.steps import Verification, VStatus
-from incal.ir.build import mul
-from incal.ir.nodes import EMPTY_SET, REALS, Add, Domain, Eq, Expr, In, Or, Sym
+from incal.ir.build import mul, unknowns_of
+from incal.ir.nodes import EMPTY_SET, REALS, Add, And, Domain, Eq, Expr, In, Or, Sym
 from incal.ir.subst import substitute
 from incal.parse import ParseError, parse_latex
 from incal.pipeline import solve
@@ -64,6 +72,7 @@ from incal.router import RouteError, route
 from incal.verify import equivalent
 from incal.verify.limits import NO_LIMIT
 from incal.verify.relations import same_solutions
+from incal.verify.systems import same_system_solutions
 
 NO_LIMIT_REFERENCE: Final = r"\text{DNE}"
 """How a limit corpus writes "the limit does not exist"."""
@@ -94,6 +103,9 @@ class CorpusProblem:
     pieces: tuple[str, ...] | None = None
     """The reference set of an inequality in inequality form: its pieces in
     LaTeX, joined by "or" (``oracle_set``)."""
+    solutions: tuple[tuple[str, ...], ...] | None = None
+    """The reference solutions of a system (``oracle_solutions``): each one
+    its equations ``u = value`` in LaTeX; an unknown not given is free."""
 
 
 @dataclass(frozen=True)
@@ -124,6 +136,11 @@ def load_corpus(path: Path) -> Corpus:
         pieces = raw.get("oracle_set")
         if pieces is not None and not isinstance(pieces, list):
             raise CorpusError(f"{path}: problem {pid}: oracle_set must be a list")
+        solutions = raw.get("oracle_solutions")
+        if solutions is not None and not (
+            isinstance(solutions, list) and all(isinstance(s, list) for s in solutions)
+        ):
+            raise CorpusError(f"{path}: problem {pid}: oracle_solutions must be a list of lists")
         families = raw.get("oracle_families", [])
         if not isinstance(families, list) or not all(
             isinstance(f, list) and len(f) == 2 for f in families
@@ -141,6 +158,9 @@ def load_corpus(path: Path) -> Corpus:
                 all_real=raw.get("oracle_all_real") is True,
                 families=tuple((str(a), str(q)) for a, q in families),
                 pieces=None if pieces is None else tuple(str(v) for v in pieces),
+                solutions=None
+                if solutions is None
+                else tuple(tuple(str(e) for e in s) for s in solutions),
             )
         )
     return Corpus(title, tuple(problems))
@@ -255,10 +275,10 @@ def problems_with_issues(
 def answer_issues(
     problems: Sequence[CorpusProblem], entries: Sequence[CorpusEntry]
 ) -> tuple[int, list[str]]:
-    """Answers of limit, equation and inequality problems that the verifier
-    cannot show equal to the problem's reference; returns how many problems
-    were compared and the issues. Problems of other families, or without a
-    reference, are skipped."""
+    """Answers of limit, equation, inequality and system problems that the
+    verifier cannot show equal to the problem's reference; returns how many
+    problems were compared and the issues. Problems of other families, or
+    without a reference, are skipped."""
     checked = 0
     issues: list[str] = []
     for p, e in zip(problems, entries, strict=True):
@@ -269,6 +289,8 @@ def answer_issues(
             issue = _equation_answer_issue(p, answer)
         elif p.family == "inequality" and (p.pieces is not None or p.all_real):
             issue = _inequality_answer_issue(p, answer)
+        elif p.family == "system" and p.solutions is not None:
+            issue = _system_answer_issue(p, answer)
         else:
             continue
         checked += 1
@@ -412,6 +434,97 @@ def _answer_set(answer: AnswerDoc, x: Sym) -> Expr | str:
         except ParseError as err:
             return f"cannot read the answer {latex}: {err}"
     return pieces[0] if len(pieces) == 1 else Or(tuple(pieces))
+
+
+AND_LATEX: Final = CONNECTIVES["And"]
+"""What separates the equations of a solution of a system."""
+
+
+def _system_answer_issue(p: CorpusProblem, answer: AnswerDoc | None) -> str | None:
+    """Does the answer have the solutions of the reference?"""
+    solutions = p.solutions or ()
+    written = OR_LATEX.join("(" + AND_LATEX.join(s) + ")" for s in solutions)
+    reference = written or r"\varnothing"
+    if answer is None:
+        return f"no answer; the reference is {reference}"
+    try:
+        unknowns = route(parse_latex(p.latex).expr, "solve").unknowns
+        expected = reference_solutions(solutions, unknowns)
+    except (ParseError, RouteError, ValueError) as err:
+        return f"cannot read the problem or its reference: {err}"
+    found = answer_solutions(answer["latex"], unknowns)
+    if isinstance(found, str):
+        return found
+    check = same_system_solutions(found, expected, unknowns, _compare)
+    if check.status in (VStatus.PASSED, VStatus.NUMERIC):
+        return None
+    return (
+        f"the answer {answer['latex']} is not shown to have the solutions of the reference "
+        f"{reference} ({check.status.value}: {check.method})"
+    )
+
+
+def reference_solutions(solutions: Sequence[Sequence[str]], unknowns: tuple[Sym, ...]) -> Expr:
+    """The stored solutions of a system as a statement: each one its
+    equations and ``u \\in \\mathbb{R}`` for each unknown not given; none
+    is ``(x, y) \\in \\varnothing``. ``ValueError`` when an item is not an
+    equation ``u = value`` for an unknown ``u``."""
+    if not unknowns:
+        raise ValueError("the problem has no unknowns")
+    if not solutions:
+        return In(unknowns_of(unknowns), EMPTY_SET)
+    cases: list[Expr] = []
+    for solution in solutions:
+        items = [parse_latex(e).expr for e in solution]
+        given = [i.lhs for i in items if isinstance(i, Eq) and i.lhs in unknowns]
+        if len(given) != len(items) or len(set(given)) != len(given):
+            raise ValueError(f"not equations u = value for distinct unknowns: {solution}")
+        items += [In(u, REALS) for u in unknowns if u not in given]
+        cases.append(items[0] if len(items) == 1 else And(tuple(items)))
+    return cases[0] if len(cases) == 1 else Or(tuple(cases))
+
+
+def answer_solutions(latex: str, unknowns: tuple[Sym, ...]) -> Expr | str:
+    """A system's answer as a statement, read piece by piece: the
+    solutions joined by "or", each in brackets when it has several
+    equations joined by "and"; ``u \\in \\mathbb{R}`` for a free unknown;
+    ``(x, y) \\in \\varnothing`` for none. A string says why it does not read."""
+    if not unknowns:
+        return "the problem has no unknowns"
+    none = In(unknowns_of(unknowns), EMPTY_SET)
+    if latex == to_latex(none):
+        return none
+    free = {to_latex(In(u, REALS)): u for u in unknowns}
+    cases: list[Expr] = []
+    for piece in latex.split(OR_LATEX):
+        items: list[Expr] = []
+        for item in _unbracketed(piece.strip()).split(AND_LATEX):
+            text = item.strip()
+            if text in free:
+                items.append(In(free[text], REALS))
+                continue
+            try:
+                items.append(parse_latex(text).expr)
+            except ParseError as err:
+                return f"cannot read the answer {latex}: {err}"
+        cases.append(items[0] if len(items) == 1 else And(tuple(items)))
+    return cases[0] if len(cases) == 1 else Or(tuple(cases))
+
+
+def _unbracketed(text: str) -> str:
+    """Without the brackets ``(…)`` or ``\\left(…\\right)`` around the whole text."""
+    for left, right in (("\\left(", "\\right)"), ("(", ")")):
+        if text.startswith(left) and text.endswith(right):
+            inner = text[len(left) : len(text) - len(right)]
+            depth = 0
+            for ch in inner:
+                depth += {"(": 1, ")": -1}.get(ch, 0)
+                if depth < 0:
+                    break
+            else:
+                if depth == 0:
+                    return inner
+    return text
 
 
 def _compare(a: Expr, b: Expr, where: tuple[Expr, ...]) -> Verification:

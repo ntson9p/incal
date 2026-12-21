@@ -170,7 +170,8 @@ jobs:
           path: engine/corpus-limits-report.html
           if-no-files-found: ignore
 
-  # Equation and inequality corpora v1 (docs/10 Phase 4, P4.2, P4.5, P4.6):
+  # Equation, inequality and system corpora v1 (docs/10 Phase 4, P4.2, P4.5,
+  # P4.6, P4.7):
   # every gated problem keeps its full steps, no verification fails, no step
   # is left unchecked, every answer holds the reference solutions, p95 under
   # 2 s, the native solutions are the same under two hash seeds, and the
@@ -226,11 +227,21 @@ jobs:
             --jobs "$(nproc)" --fingerprint inequalities-b.json
           cmp inequalities-a.json inequalities-b.json
 
+      - name: System corpus v1 (solutions as points or with free unknowns; the same gates)
+        run: |
+          PYTHONHASHSEED=0 incal corpus run tests/corpora/systems_v1.toml \
+            --jobs "$(nproc)" --check-answers --no-unknown-steps --p95-ms 2000 \
+            --fingerprint systems-a.json --html corpus-systems-report.html
+          PYTHONHASHSEED=12345 incal corpus run tests/corpora/systems_v1.toml \
+            --jobs "$(nproc)" --fingerprint systems-b.json
+          cmp systems-a.json systems-b.json
+
       - name: The stored reference sets still verify
         run: |
           python tools/equation_corpus_check.py --check --quiet
           python tools/equation_corpus_check.py tests/corpora/equations_trig_v1.toml --check --quiet
           python tools/inequality_corpus_check.py --check --quiet
+          python tools/system_corpus_check.py --check --quiet
 
       - name: Upload the review reports
         if: always()
@@ -241,6 +252,7 @@ jobs:
             engine/corpus-equations-report.html
             engine/corpus-trig-report.html
             engine/corpus-inequalities-report.html
+            engine/corpus-systems-report.html
           if-no-files-found: ignore
 
   # HTTP service (service/, ADR-0014): lint, types and tests against the
