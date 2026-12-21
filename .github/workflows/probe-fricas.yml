@@ -1,0 +1,40 @@
+# Temporary probe (not for main): does FriCAS start under the address-space
+# limit the oracle adapters set (ulimit -v 2 GiB) on each runner image?
+name: probe-fricas
+
+on:
+  push:
+    branches: [claude/sharp-ride-n6a8zy]
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-26.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - name: Install FriCAS
+        run: |
+          sudo apt-get update || echo "apt-get update reported errors"
+          sudo apt-get install -y --no-install-recommends fricas
+      - name: Probe
+        shell: bash
+        run: |
+          set +e
+          apt-cache show fricas | grep -E "^(Version|Depends)"
+          fricas --version
+          ls -la /usr/lib/fricas/target/*/bin/ 2>&1
+          file /usr/lib/fricas/target/*/bin/FRICASsys 2>&1
+          for kib in unlimited 1048576 2097152 4194304 8388608 17179869184; do
+            echo "=== ulimit -v $kib"
+            ( ulimit -v "$kib"; printf '1+1\n)quit\n' | timeout 120 fricas -nosman 2>&1 | tail -n 15; echo "exit ${PIPESTATUS[1]}" )
+          done
+          echo "=== no limit: memory map of a running FRICASsys"
+          ( sleep 30 | fricas -nosman > /dev/null 2>&1 & )
+          sleep 15
+          for p in $(pgrep -f FRICASsys); do grep -E "VmPeak|VmSize|VmRSS" /proc/$p/status; done
