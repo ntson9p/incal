@@ -30,7 +30,11 @@ Phase 4 adds equations (ADR-0017):
 * ``auto`` and ``solve``: an equation in one unknown, solved for it over
   the real numbers. ``auto`` keeps reading ``y = f(x)`` as "find
   ``\\frac{dy}{dx}``" (v1); equations with more than one letter
-  (parameters, ADR-0015) are not solved yet.
+  (parameters, ADR-0015) are not solved yet;
+* ``auto`` and ``solve``: an inequality in one unknown, or a chain of two;
+* ``auto`` and ``solve``: a system of equations (``\\begin{cases}``, or
+  equations separated by commas), solved for all its letters over the
+  real numbers (ADR-0017 §6).
 """
 
 from __future__ import annotations
@@ -51,6 +55,7 @@ from incal.ir.nodes import (
     Le,
     Limit,
     Lt,
+    Meta,
     Ne,
     Sym,
     Tuple,
@@ -97,7 +102,8 @@ class Problem:
     """Print hints for derivatives the rules create (``("partial",)``)."""
     kind: str = "derivative"
     """Which solver: ``derivative``, ``point``, ``line``, ``implicit``,
-    ``integral`` (indefinite), ``definite``, ``limit`` or ``equation``."""
+    ``integral`` (indefinite), ``definite``, ``limit``, ``equation``,
+    ``inequality`` or ``system``."""
     shown: Expr | None = None
     """The problem as the reader wrote it, when that differs from ``goal``."""
     answer_lhs: Expr | None = None
@@ -105,6 +111,8 @@ class Problem:
     line: Line | None = None
     implicit: Implicit | None = None
     notes: tuple[str, ...] = ()
+    unknowns: tuple[Sym, ...] = ()
+    """The unknowns of a system, in the order its answer lists them."""
     """Message keys of the readings the router chose (assumptions)."""
 
 
@@ -121,6 +129,8 @@ def route(expr: Expr, task: str = "auto") -> Problem:
         return _line_problem(expr, task)
     if task == "implicit_differentiate":
         return _implicit_problem(expr, task)
+    if task in ("auto", "solve") and is_system(expr):
+        return _system_problem(expr)
     if task == "solve":
         return _equation_problem(expr)
     if task == "auto" and is_inequality(expr):
@@ -327,6 +337,53 @@ def _equation_problem(expr: Expr) -> Problem:
             f"{what} with several letters ({names}) are not supported yet",
         )
     return Problem("solve", expr, free[0], kind="inequality" if inequality else "equation")
+
+
+# -- systems ------------------------------------------------------------------------
+MAX_UNKNOWNS = 6
+"""The most unknowns a system may have."""
+
+
+def is_system(e: Expr) -> bool:
+    """A system: ``\\begin{cases} … \\end{cases}`` (an ``and`` with the hint
+    ``system``) or a list of two or more relations, at least one of them an
+    equation."""
+    if (isinstance(e, And) and "system" in e.hints()) or (
+        isinstance(e, Tuple) and "bare" in e.hints()
+    ):
+        items = e.items
+    else:
+        return False
+    relations = (Eq, Ne, Lt, Le, Gt, Ge)
+    return all(isinstance(i, relations) or is_inequality(i) for i in items) and any(
+        isinstance(i, Eq) for i in items
+    )
+
+
+def _system_problem(expr: Expr) -> Problem:
+    """Solve a system of equations for all its letters (ADR-0017 §6)."""
+    assert isinstance(expr, (And, Tuple))
+    items = expr.items
+    if not all(isinstance(i, Eq) for i in items):
+        raise RouteError(
+            "route-system-inequality",
+            "systems with inequalities in them are not supported yet",
+        )
+    if any(_has_task_nodes(i) for i in items):
+        raise RouteError(
+            "route-solve-calculus",
+            "equations with derivatives, integrals or limits in them are not supported yet",
+        )
+    unknowns = tuple(sorted({s for i in items for s in i.free_symbols()}, key=lambda s: s.name))
+    if not unknowns:
+        raise RouteError("route-solve-no-unknown", "the system has no unknown to solve for")
+    if len(unknowns) > MAX_UNKNOWNS:
+        raise RouteError(
+            "route-system-size",
+            f"systems with more than {MAX_UNKNOWNS} unknowns are not supported yet",
+        )
+    goal = And(items, Meta(hints=("system",)))
+    return Problem("solve", goal, None, kind="system", unknowns=unknowns)
 
 
 def choose_variable(expr: Expr) -> Sym:

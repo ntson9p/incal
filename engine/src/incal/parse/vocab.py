@@ -252,10 +252,13 @@ UNSUPPORTED: dict[str, str] = {
     "{": "Sets come in a later version.",
     "}": "Sets come in a later version.",
     "|": "Norms come in a later version.",
-    "\\": "Write one expression on one line.",
+    "\\": "Write a system as `\\begin{cases} x+y=5 \\\\ x-y=1 \\end{cases}`, or separate "
+    "its equations with commas.",
     "text": "",
-    "begin": "Environments such as matrices and systems come in a later version.",
-    "end": "Environments such as matrices and systems come in a later version.",
+    "begin": "Environments such as matrices come in a later version; a system "
+    "(`\\begin{cases}`) must be the whole input.",
+    "end": "Environments such as matrices come in a later version; a system "
+    "(`\\begin{cases}`) must be the whole input.",
     "binom": "",
     "choose": "",
     "langle": "",
@@ -306,17 +309,19 @@ UNSUPPORTED: dict[str, str] = {
 naming the phase that brings them (docs/10)."""
 
 ENVIRONMENTS: dict[str, str] = {
-    "cases": "Systems of equations (`cases`) come in a later version (Phase 4).",
+    "cases": "A system must be the whole input, as in "
+    "`\\begin{cases} x+y=5 \\\\ x-y=1 \\end{cases}`.",
     "vmatrix": "Determinants come in a later version (Phase 6).",
     "Vmatrix": "Norms of matrices come in a later version (Phase 6).",
     "matrix": "Matrices come in a later version (Phase 6).",
     "pmatrix": "Matrices come in a later version (Phase 6).",
     "bmatrix": "Matrices come in a later version (Phase 6).",
     "Bmatrix": "Matrices come in a later version (Phase 6).",
-    "array": "Arrays and matrices come in a later version (Phase 6).",
-    "aligned": "Write one expression or equation per input.",
-    "align": "Write one expression or equation per input.",
-    "gathered": "Write one expression or equation per input.",
+    "array": "Matrices come in a later version (Phase 6); a system written with `array` "
+    "must be the whole input.",
+    "aligned": "A system written with `aligned` must be the whole input.",
+    "align": "A system written with `align` must be the whole input.",
+    "gathered": "A system written with `gathered` must be the whole input.",
     "split": "Write one expression or equation per input.",
 }
 """``\\begin{name}`` environments, with the phase that brings them."""

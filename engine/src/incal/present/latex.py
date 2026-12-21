@@ -120,10 +120,18 @@ def is_chain(e: Expr) -> bool:
     return False
 
 
+def is_system(e: Expr) -> bool:
+    """A system of equations (an ``and`` with the hint ``system``): written
+    as ``\\begin{cases} … \\\\ … \\end{cases}``, one item per line."""
+    return isinstance(e, And) and "system" in e.hints()
+
+
 def precedence(expr: Expr) -> int:
     """Binding strength of the node's outermost operator."""
     if isinstance(expr, Tuple) and "bare" in expr.hints():
         return 0
+    if is_system(expr):
+        return PREC_ATOM
     if isinstance(expr, (And, Or)):
         return 0
     if isinstance(expr, (Eq, Ne, Lt, Le, Gt, Ge, In)):
@@ -268,6 +276,10 @@ class _Printer:
             hi = self.p(second.rhs, (*path, 1, 1), PREC_ADD)
             op1, op2 = _RELATIONS[type(first).__name__], _RELATIONS[type(second).__name__]
             return f"{lo} {op1} {mid} {op2} {hi}"
+        if is_system(e):
+            assert isinstance(e, And)
+            lines = [self.p(t, (*path, i), 0) for i, t in enumerate(e.items)]
+            return f"\\begin{{cases}} {' \\\\ '.join(lines)} \\end{{cases}}"
         if isinstance(e, (And, Or)):
             items = [self.p(t, (*path, i), PREC_REL) for i, t in enumerate(e.items)]
             return f" {CONNECTIVES[type(e).__name__]} ".join(items)

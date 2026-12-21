@@ -76,6 +76,7 @@ from incal.parse.raw import (
     RRel,
     RRoot,
     RSum,
+    RSystem,
     RTuple,
     children,
     strip,
@@ -476,12 +477,33 @@ class _Interpreter:
 
     # -- structure ---------------------------------------------------------
     def top(self, raw: Raw) -> Expr:
-        """The whole input: a bare list, an equation, a point or an expression."""
+        """The whole input: a system, a bare list, an equation, a point or an
+        expression."""
         root = strip(raw)
+        if isinstance(root, RSystem):
+            return self._system(root)
         if isinstance(root, RTuple) and root.bracket is None:
             items = tuple(self._item(item) for item in root.items)
             return Tuple(items, Meta(hints=("bare",), span=root.span))
         return self._item(root)
+
+    def _system(self, raw: RSystem) -> Expr:
+        """``\\begin{cases} … \\end{cases}``: ``and`` of its lines, each a
+        relation (one line alone is that relation)."""
+        items: list[Expr] = []
+        for row in raw.rows:
+            r = strip(row)
+            if not isinstance(r, RRel):
+                raise ParseError(
+                    "Each line of a system must be an equation or an inequality, "
+                    "such as `x + y = 5`.",
+                    r.span,
+                    "parse-system-row",
+                )
+            items.append(self._relation(r))
+        if len(items) == 1:
+            return items[0]
+        return And(tuple(items), Meta(hints=("system",), span=raw.span))
 
     def _item(self, raw: Raw) -> Expr:
         r = strip(raw)
