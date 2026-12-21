@@ -295,14 +295,29 @@ certificates. The work packages, in order:
 |---|---|---|
 | P4.0 | Contracts: statements and sets in the IR (`And`, `Or`, `In`, `FiniteSet`, `Interval`, `Union`, `ℝ`, `ℤ`), the `solve` task, the answer format, the same-solutions verifier with its certificates, an exact Sturm sequence; linear equations with steps; SymPy's real solutions (`answer_only`) where no method applies | done |
 | P4.1 | Polynomial equations: pure powers and roots; factoring (common power, product and sum, the AC method, rational roots and division, quadratics in `x^2`), the zero product, the quadratic formula (also in `x^2`). Not yet: products of quadratics without rational roots, completing the square | done |
-| P4.2 | Equation corpus v1 with oracle expectations, a CI gate (0 failed, 0 unknown steps) | next |
-| P4.3 | Rational, radical and absolute-value equations: domains stated, squaring with its condition, candidates checked | |
+| P4.2 | Equation corpus v1 with oracle expectations, a CI gate (0 failed, 0 unknown steps) | done |
+| P4.3 | Rational, radical and absolute-value equations: domains stated, squaring with its condition, candidates checked | next |
 | P4.4 | Exponential and logarithmic equations: injective functions, the domain of logarithms | |
 | P4.5 | Trigonometric equations: general solutions with `k ∈ ℤ`, solutions in an interval | |
 | P4.6 | Inequalities: the parser's `<`, `\le`, chained; sign charts; answers as intervals | |
 | P4.7 | Systems (`cases`): substitution, elimination; linear systems by rows | |
 | P4.8 | Parameters (ADR-0015) and numerical roots with a "may be incomplete" flag; named numerical methods | |
 | P4.9 | Function analysis, applications of derivatives and integrals, optimization, trig identity proofs | |
+
+P4.2 (2026-12-21): the equation corpus v1 (`tests/corpora/equations_v1.toml`,
+331 equations in one unknown, [equations_v1.md](../engine/tests/corpora/equations_v1.md))
+stores the real solutions of every problem: SymPy's set, accepted by incal's
+verifier and confirmed by Giac (328) or by incal's certificates (256). The CI
+job `equations` runs it with `--check-answers --no-unknown-steps`: 246 full
+steps (each a `full_steps` gate), 85 answers only, 0 failed verifications,
+0 unchecked steps, every answer equal to its reference set, p95 26 ms, the
+same native solutions under two hash seeds; it also re-verifies the stored
+sets (`tools/equation_corpus_check.py --check`). The 85 answers only are the
+rational, radical, absolute-value, exponential and logarithmic equations
+(P4.3, P4.4), linear equations with irrational coefficients, quadratics in
+`x^3` and polynomials without a rational root. Making the corpus showed that
+SymPy's real solutions of `\ln x+\ln(x-1)=\ln 6` include −2, outside the
+domain; the verifier refuses that set, and the pipeline does not show it.
 
 ## Phase 5 — Series, sums, recurrences, ODEs, transforms (≈ 12 weeks)
 

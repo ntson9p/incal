@@ -16,6 +16,12 @@ A corpus is a TOML file::
 and confirmed as the corpus file describes. For limit corpora the runner can
 check every answer against it (:func:`answer_issues`): the verifier must show
 the two values equal, and ``\\text{DNE}`` needs the answer "does not exist".
+Equation corpora store the reference set of real solutions instead::
+
+    oracle_values = ['-\\sqrt{2}', '\\sqrt{2}']   # [] when there is none
+    oracle_all_real = true                       # every real number
+
+and the answer must hold the same values, each shown equal to one of them.
 
 Golden files are approved Solution documents, one JSON file per problem
 (``<golden dir>/<id>.json``), compared without volatile keys.
@@ -34,11 +40,13 @@ from pathlib import Path
 from typing import Final, cast
 
 from incal.core.steps import VStatus
+from incal.ir.nodes import EMPTY_SET, REALS, Eq, Expr, In, Sym
 from incal.parse import ParseError, parse_latex
 from incal.pipeline import solve
-from incal.present.latex import to_latex
+from incal.present.latex import CONNECTIVES, to_latex
 from incal.present.schema import AnswerDoc, SolutionDoc, StepDoc
 from incal.report import CorpusEntry
+from incal.router import RouteError, route
 from incal.verify import equivalent
 from incal.verify.limits import NO_LIMIT
 
@@ -61,6 +69,10 @@ class CorpusProblem:
     expect_status: str | None = None
     reference: str | None = None
     """The reference answer in LaTeX (the corpus key ``oracle_answer``)."""
+    values: tuple[str, ...] | None = None
+    """The reference solutions of an equation in LaTeX (``oracle_values``)."""
+    all_real: bool = False
+    """Every real number solves the equation (``oracle_all_real``)."""
 
 
 @dataclass(frozen=True)
@@ -85,6 +97,9 @@ def load_corpus(path: Path) -> Corpus:
         if pid in seen:
             raise CorpusError(f"{path}: duplicate problem id {pid!r}")
         seen.add(pid)
+        values = raw.get("oracle_values")
+        if values is not None and not isinstance(values, list):
+            raise CorpusError(f"{path}: problem {pid}: oracle_values must be a list")
         problems.append(
             CorpusProblem(
                 id=pid,
@@ -93,6 +108,8 @@ def load_corpus(path: Path) -> Corpus:
                 task=str(raw.get("task", "auto")),
                 expect_status=str(raw["expect_status"]) if "expect_status" in raw else None,
                 reference=str(raw["oracle_answer"]) if "oracle_answer" in raw else None,
+                values=None if values is None else tuple(str(v) for v in values),
+                all_real=raw.get("oracle_all_real") is True,
             )
         )
     return Corpus(title, tuple(problems))
@@ -172,6 +189,24 @@ def has_failed_step(steps: Sequence[StepDoc]) -> bool:
     )
 
 
+def has_unknown_step(steps: Sequence[StepDoc]) -> bool:
+    """True if any step in the tree could not be checked."""
+    return any(
+        s["verification"]["status"] == "unknown" or has_unknown_step(s["children"]) for s in steps
+    )
+
+
+def unknown_step_issues(
+    problems: Sequence[CorpusProblem], entries: Sequence[CorpusEntry]
+) -> list[str]:
+    """Problems with a step that could not be checked (``unknown``)."""
+    return [
+        f"{p.id}: a step could not be checked"
+        for p, e in zip(problems, entries, strict=True)
+        if has_unknown_step(e["solution"]["steps"])
+    ]
+
+
 def problems_with_issues(
     problems: Sequence[CorpusProblem], entries: Sequence[CorpusEntry]
 ) -> list[str]:
@@ -189,16 +224,21 @@ def problems_with_issues(
 def answer_issues(
     problems: Sequence[CorpusProblem], entries: Sequence[CorpusEntry]
 ) -> tuple[int, list[str]]:
-    """Answers of limit problems that the verifier cannot show equal to the
-    problem's reference; returns how many problems were compared and the
-    issues. Problems of other families, or without a reference, are skipped."""
+    """Answers of limit and equation problems that the verifier cannot show
+    equal to the problem's reference; returns how many problems were
+    compared and the issues. Problems of other families, or without a
+    reference, are skipped."""
     checked = 0
     issues: list[str] = []
     for p, e in zip(problems, entries, strict=True):
-        if p.family != "limit" or p.reference is None:
+        answer = e["solution"]["answer"]
+        if p.family == "limit" and p.reference is not None:
+            issue = _limit_answer_issue(answer, p.reference)
+        elif p.family == "equation" and (p.values is not None or p.all_real):
+            issue = _equation_answer_issue(p, answer)
+        else:
             continue
         checked += 1
-        issue = _limit_answer_issue(e["solution"]["answer"], p.reference)
         if issue is not None:
             issues.append(f"{p.id}: {issue}")
     return checked, issues
@@ -222,6 +262,64 @@ def _limit_answer_issue(answer: AnswerDoc | None, reference: str) -> str | None:
         f"the answer {answer['latex']} is not shown equal to the reference {reference} "
         f"({found.status.value}: {found.method})"
     )
+
+
+OR_LATEX: Final = CONNECTIVES["Or"]
+"""What separates the solutions in an equation's answer (``x = 1 \\text{ or } x = 2``)."""
+
+
+def _equation_answer_issue(p: CorpusProblem, answer: AnswerDoc | None) -> str | None:
+    reference = r"\mathbb{R}" if p.all_real else "{" + ", ".join(p.values or ()) + "}"
+    if answer is None:
+        return f"no answer; the reference is {reference}"
+    try:
+        x = route(parse_latex(p.latex).expr, "solve").variable
+        refs = [parse_latex(v).expr for v in p.values or ()]
+    except (ParseError, RouteError) as err:
+        return f"cannot read the problem or its reference: {err}"
+    if x is None:
+        return "the problem has no unknown"
+    found = _answer_values(answer["latex"], x)
+    if isinstance(found, str):
+        return found
+    if found is None or p.all_real:
+        if (found is None) == p.all_real:
+            return None
+        return f"the answer is {answer['latex']}; the reference is {reference}"
+    if len(found) != len(refs):
+        return (
+            f"the answer {answer['latex']} has {len(found)} solution(s); "
+            f"the reference {reference} has {len(refs)}"
+        )
+    unmatched = list(refs)
+    for v in found:
+        match = next(
+            (r for r in unmatched if equivalent(v, r).status in (VStatus.PASSED, VStatus.NUMERIC)),
+            None,
+        )
+        if match is None:
+            return f"the solution {to_latex(v)} is not shown to be in the reference {reference}"
+        unmatched.remove(match)
+    return None
+
+
+def _answer_values(latex: str, x: Sym) -> list[Expr] | str | None:
+    """The values of an equation's answer; ``None`` for every real number;
+    a string saying why the answer is not a set of values."""
+    if latex == to_latex(In(x, REALS)):
+        return None
+    if latex == to_latex(In(x, EMPTY_SET)):
+        return []
+    values: list[Expr] = []
+    for piece in latex.split(OR_LATEX):
+        try:
+            e = parse_latex(piece).expr
+        except ParseError as err:
+            return f"cannot read the answer {latex}: {err}"
+        if not (isinstance(e, Eq) and e.lhs == x) or e.rhs.free_symbols():
+            return f"the answer {latex} is not a list of values of {x.name}"
+        values.append(e.rhs)
+    return values
 
 
 def dump_solution(doc: SolutionDoc) -> str:

@@ -18,6 +18,7 @@ from incal.ir.nodes import EMPTY_SET, REALS, Domain, Eq, Expr, In, Int, Or, Sym
 from incal.oracle import OracleError, solve_real, to_sympy
 from incal.parse import parse_latex
 from incal.pipeline import solve
+from incal.present.latex import to_latex
 from incal.router import RouteError, route
 from incal.solvers.equation import solve_equation
 from incal.solvers.equation.isolate import solve_linear
@@ -235,6 +236,19 @@ def test_families_state_their_integer_condition() -> None:
     assert [c["latex"] for c in doc["conditions"]] == [r"k \in \mathbb{Z}"]
     # completeness of a family is not checked in P4.0: not "passed"
     assert doc["verification"]["status"] == "unknown"
+
+
+def test_an_oracle_set_that_fails_the_check_is_not_shown() -> None:
+    # SymPy 1.14's real solutions of this equation are {-2, 3}; at -2 the
+    # difference of the two sides is 2πi, not 0 (equations_v1.md, log006).
+    goal = parse_latex(r"\ln x+\ln(x-1)=\ln 6").expr
+    assert isinstance(goal, Eq)
+    values = finite_values(solve_real(goal, Sym("x")), Sym("x"))
+    assert [to_latex(v) for v in values or ()] == ["-2", "3"]
+    doc = solve(r"\ln x+\ln(x-1)=\ln 6")
+    assert doc["verification"]["status"] != "failed"
+    shown = "" if doc["answer"] is None else doc["answer"]["latex"]
+    assert "-2" not in shown
 
 
 def test_no_oracle_leaves_other_equations_unsolved() -> None:

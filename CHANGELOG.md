@@ -36,6 +36,12 @@ not change.
   rational polynomials, else by agreement with SymPy.
 - Error keys `route-solve-form`, `route-solve-no-unknown`,
   `route-solve-parameters`, `route-solve-calculus`.
+- The equation corpus v1 (331 equations; each stores its real solutions,
+  from SymPy, confirmed by Giac or by incal's certificates) and the CI job
+  `equations`.
+- `incal corpus run --no-unknown-steps` fails when a step could not be
+  checked; `--check-answers` also checks equation answers against the
+  corpus's solution sets.
 
 ### Changed
 

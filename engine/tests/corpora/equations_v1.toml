@@ -1,0 +1,3327 @@
+# Phase 4 equation corpus v1: textbook-style equations in one real unknown,
+# written in-house by an AI agent from a brief; provenance, the category
+# table, the difficulty mix, oracle usage and the dropped problems are in
+# equations_v1.md.
+#
+# Inputs follow docs/04-latex-input.md and are solved with task "solve" for
+# their one letter (ADR-0017): the real solutions. `\log_b` is the logarithm
+# to base b, `\ln` the natural logarithm; `|u|` and `\left|u\right|` are the
+# absolute value; `\sqrt[3]{u}` is the real cube root. Trigonometric
+# equations (families x = a + p k, k an integer) and equations with
+# parameters are not in v1: the reference format below stores finite sets.
+#
+# Keys besides id/latex (the loader ignores unknown keys):
+#   category, difficulty  informational ("easy" | "medium" | "hard");
+#   oracle                "sympy": the reference solutions are SymPy's
+#                         (solveset over the reals);
+#   oracle_values         the real solutions in LaTeX, in increasing order;
+#                         [] when there is none;
+#   oracle_all_real       true when every real number is a solution (in
+#                         place of oracle_values);
+#   confirmed_by          how incal's checks confirmed the set, besides each
+#                         value satisfying the equation: "certificate" (the
+#                         same-solutions verifier proves the set complete,
+#                         e.g. Sturm's count for a polynomial) and/or "giac"
+#                         (Giac's solve gives the same set). Written by
+#                         tools/equation_corpus_check.py, which documents
+#                         the rules.
+#
+#   expect_status         "full_steps": the gate `incal corpus run` checks
+#                         (set for every problem the native rules solve with
+#                         verified steps; it only ever gets added).
+#
+# `incal corpus run --check-answers` also checks every answer against the
+# reference set. LaTeX is written in TOML literal strings ('...'), so a
+# backslash is a single backslash.
+
+title = "Phase 4 equations v1"
+family = "equation"
+
+# ---------------------------------------------------------------------------
+# linear (lin, 42): Linear equations: one and two steps, the unknown on both sides, brackets, fractions and decimals, other letters.
+# ---------------------------------------------------------------------------
+
+[[problem]]
+id = "lin001"
+latex = '2x+3=7'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin002"
+latex = '5x-4=11'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin003"
+latex = '3x=12'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['4']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin004"
+latex = 'x+9=4'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['-5']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin005"
+latex = '7-x=10'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['-3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin006"
+latex = '-4x=20'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['-5']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin007"
+latex = '\frac{x}{3}=5'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['15']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin008"
+latex = '\frac{2x}{5}=4'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['10']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin009"
+latex = '3x+5=x-7'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['-6']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin010"
+latex = '4x-1=2x+9'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['5']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin011"
+latex = '6-2x=3x+1'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin012"
+latex = '2(x-3)=10'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['8']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin013"
+latex = '3(2x+1)=4x-5'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-4']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin014"
+latex = '5(x+2)-3(x-1)=17'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin015"
+latex = '\frac{x+1}{2}=\frac{x-1}{3}'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-5']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin016"
+latex = '\frac{x}{2}+\frac{x}{3}=10'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['12']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin017"
+latex = '\frac{3x-1}{4}=2'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin018"
+latex = '0.5x+1.2=3.7'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['5']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin019"
+latex = '1.5x-2=0.25x+3'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['4']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin020"
+latex = '\frac{1}{2}x-\frac{3}{4}=\frac{5}{8}'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['\frac{11}{4}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin021"
+latex = '-3(x-4)=2(x+1)'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin022"
+latex = '7y-2=5y+8'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['5']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin023"
+latex = '4t+1=2t-9'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['-5']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin024"
+latex = '2z-5=3'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['4']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin025"
+latex = '10-3(2-x)=x+12'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['4']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin026"
+latex = 'x-(3-2x)=9'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['4']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin027"
+latex = '4(x+1)-2(x-3)=3(x+2)'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['4']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin028"
+latex = '\frac{x-2}{3}+1=\frac{x}{2}'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin029"
+latex = '2x+\sqrt{2}=0'
+category = "linear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-\frac{\sqrt{2}}{2}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin030"
+latex = '\pi x=2'
+category = "linear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['\frac{2}{\pi}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin031"
+latex = '3x+4=4'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['0']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin032"
+latex = '12=3x-6'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['6']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin033"
+latex = '-x=-5'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['5']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin034"
+latex = 'x/4-1=2'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['12']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin035"
+latex = '2\left(3x-1\right)-\left(x+4\right)=0'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['\frac{6}{5}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin036"
+latex = '0.2(x-5)=1'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['10']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin037"
+latex = '\frac{2}{3}(x+6)=x'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['12']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin038"
+latex = '8x-3=5x-3'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['0']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin039"
+latex = '2x\cdot 3=18'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin040"
+latex = '5-\frac{x}{2}=1'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['8']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin041"
+latex = '\sqrt{3}x-3=0'
+category = "linear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['\sqrt{3}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lin042"
+latex = '6a+2=4a-8'
+expect_status = "full_steps"
+category = "linear"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['-5']
+confirmed_by = ["certificate", "giac"]
+
+# ---------------------------------------------------------------------------
+# identity (idc, 12): Identities and contradictions: every real number, or no solution.
+# ---------------------------------------------------------------------------
+
+[[problem]]
+id = "idc001"
+latex = '2(x+1)=2x+2'
+expect_status = "full_steps"
+category = "identity"
+difficulty = "easy"
+oracle = "sympy"
+oracle_all_real = true
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "idc002"
+latex = '3x+1=3x+4'
+expect_status = "full_steps"
+category = "identity"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = []
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "idc003"
+latex = 'x+x=2x'
+expect_status = "full_steps"
+category = "identity"
+difficulty = "easy"
+oracle = "sympy"
+oracle_all_real = true
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "idc004"
+latex = '4(x-1)-2x=2(x-2)'
+expect_status = "full_steps"
+category = "identity"
+difficulty = "medium"
+oracle = "sympy"
+oracle_all_real = true
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "idc005"
+latex = '5x-3=5(x+1)'
+expect_status = "full_steps"
+category = "identity"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = []
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "idc006"
+latex = 'x-x=0'
+expect_status = "full_steps"
+category = "identity"
+difficulty = "easy"
+oracle = "sympy"
+oracle_all_real = true
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "idc007"
+latex = '(x+1)^2=x^2+2x+1'
+expect_status = "full_steps"
+category = "identity"
+difficulty = "medium"
+oracle = "sympy"
+oracle_all_real = true
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "idc008"
+latex = '(x-2)(x+2)=x^2-4'
+expect_status = "full_steps"
+category = "identity"
+difficulty = "medium"
+oracle = "sympy"
+oracle_all_real = true
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "idc009"
+latex = '(x+1)^2=x^2+2x+3'
+expect_status = "full_steps"
+category = "identity"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = []
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "idc010"
+latex = 'x^2+1=x^2'
+expect_status = "full_steps"
+category = "identity"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = []
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "idc011"
+latex = '\frac{x}{2}+\frac{x}{2}=x'
+expect_status = "full_steps"
+category = "identity"
+difficulty = "easy"
+oracle = "sympy"
+oracle_all_real = true
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "idc012"
+latex = '2x+3=2(x+1)+1'
+expect_status = "full_steps"
+category = "identity"
+difficulty = "easy"
+oracle = "sympy"
+oracle_all_real = true
+confirmed_by = ["certificate", "giac"]
+
+# ---------------------------------------------------------------------------
+# pure_power (pow, 30): Pure powers: x^n = k after isolating the power; even and odd n, k positive, negative or zero, perfect powers and surds.
+# ---------------------------------------------------------------------------
+
+[[problem]]
+id = "pow001"
+latex = 'x^2=9'
+expect_status = "full_steps"
+category = "pure_power"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['-3', '3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "pow002"
+latex = 'x^2=7'
+expect_status = "full_steps"
+category = "pure_power"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['-\sqrt{7}', '\sqrt{7}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "pow003"
+latex = 'x^2=-4'
+expect_status = "full_steps"
+category = "pure_power"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = []
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "pow004"
+latex = 'x^3=27'
+expect_status = "full_steps"
+category = "pure_power"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "pow005"
+latex = 'x^3=-64'
+expect_status = "full_steps"
+category = "pure_power"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['-4']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "pow006"
+latex = 'x^3=5'
+expect_status = "full_steps"
+category = "pure_power"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['5^{\frac{1}{3}}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "pow007"
+latex = 'x^4=81'
+expect_status = "full_steps"
+category = "pure_power"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['-3', '3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "pow008"
+latex = 'x^4=-1'
+expect_status = "full_steps"
+category = "pure_power"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = []
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "pow009"
+latex = 'x^5=32'
+expect_status = "full_steps"
+category = "pure_power"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "pow010"
+latex = 'x^5=-1'
+expect_status = "full_steps"
+category = "pure_power"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['-1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "pow011"
+latex = 'x^6=64'
+expect_status = "full_steps"
+category = "pure_power"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-2', '2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "pow012"
+latex = '2x^2=50'
+expect_status = "full_steps"
+category = "pure_power"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['-5', '5']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "pow013"
+latex = '3x^2-12=0'
+expect_status = "full_steps"
+category = "pure_power"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['-2', '2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "pow014"
+latex = 'x^2-8=0'
+expect_status = "full_steps"
+category = "pure_power"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-2\sqrt{2}', '2\sqrt{2}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "pow015"
+latex = '4x^2=9'
+expect_status = "full_steps"
+category = "pure_power"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['-\frac{3}{2}', '\frac{3}{2}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "pow016"
+latex = 'x^2=\frac{1}{4}'
+expect_status = "full_steps"
+category = "pure_power"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['-\frac{1}{2}', '\frac{1}{2}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "pow017"
+latex = 'x^3+8=0'
+expect_status = "full_steps"
+category = "pure_power"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['-2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "pow018"
+latex = '5x^4=80'
+expect_status = "full_steps"
+category = "pure_power"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-2', '2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "pow019"
+latex = 'x^2=0'
+expect_status = "full_steps"
+category = "pure_power"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['0']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "pow020"
+latex = '2x^3=-16'
+expect_status = "full_steps"
+category = "pure_power"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['-2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "pow021"
+latex = 'x^2=12'
+expect_status = "full_steps"
+category = "pure_power"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-2\sqrt{3}', '2\sqrt{3}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "pow022"
+latex = 'x^2+3=19'
+expect_status = "full_steps"
+category = "pure_power"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['-4', '4']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "pow023"
+latex = '9x^2-1=0'
+expect_status = "full_steps"
+category = "pure_power"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['-\frac{1}{3}', '\frac{1}{3}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "pow024"
+latex = 'x^7=128'
+expect_status = "full_steps"
+category = "pure_power"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "pow025"
+latex = '-x^2=-25'
+expect_status = "full_steps"
+category = "pure_power"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['-5', '5']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "pow026"
+latex = 'x^4=12'
+expect_status = "full_steps"
+category = "pure_power"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = ['-\sqrt{2} \cdot 3^{\frac{1}{4}}', '\sqrt{2} \cdot 3^{\frac{1}{4}}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "pow027"
+latex = '3x^2=2'
+expect_status = "full_steps"
+category = "pure_power"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-\frac{\sqrt{6}}{3}', '\frac{\sqrt{6}}{3}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "pow028"
+latex = 'x^3=-24'
+expect_status = "full_steps"
+category = "pure_power"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-2 \cdot 3^{\frac{1}{3}}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "pow029"
+latex = 'x^2-16=0'
+expect_status = "full_steps"
+category = "pure_power"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['-4', '4']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "pow030"
+latex = '4x^2-25=0'
+expect_status = "full_steps"
+category = "pure_power"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['-\frac{5}{2}', '\frac{5}{2}']
+confirmed_by = ["certificate", "giac"]
+
+# ---------------------------------------------------------------------------
+# quadratic_factor (qfa, 43): Quadratics that factor over the rationals: sum and product, the AC method, a common factor, perfect squares, rearranged first.
+# ---------------------------------------------------------------------------
+
+[[problem]]
+id = "qfa001"
+latex = 'x^2-5x+6=0'
+expect_status = "full_steps"
+category = "quadratic_factor"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['2', '3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfa002"
+latex = 'x^2+7x+12=0'
+expect_status = "full_steps"
+category = "quadratic_factor"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['-4', '-3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfa003"
+latex = 'x^2-x-12=0'
+expect_status = "full_steps"
+category = "quadratic_factor"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['-3', '4']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfa004"
+latex = 'x^2+2x-15=0'
+expect_status = "full_steps"
+category = "quadratic_factor"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['-5', '3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfa005"
+latex = 'x^2-9x+20=0'
+expect_status = "full_steps"
+category = "quadratic_factor"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['4', '5']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfa006"
+latex = 'x^2+x-6=0'
+expect_status = "full_steps"
+category = "quadratic_factor"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['-3', '2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfa007"
+latex = 'x^2-3x-10=0'
+expect_status = "full_steps"
+category = "quadratic_factor"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['-2', '5']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfa008"
+latex = 'x^2+8x+15=0'
+expect_status = "full_steps"
+category = "quadratic_factor"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['-5', '-3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfa009"
+latex = 'x^2-11x+28=0'
+expect_status = "full_steps"
+category = "quadratic_factor"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['4', '7']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfa010"
+latex = 'x^2+5x-24=0'
+expect_status = "full_steps"
+category = "quadratic_factor"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['-8', '3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfa011"
+latex = '2x^2+5x-3=0'
+expect_status = "full_steps"
+category = "quadratic_factor"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-3', '\frac{1}{2}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfa012"
+latex = '3x^2-10x+3=0'
+expect_status = "full_steps"
+category = "quadratic_factor"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['\frac{1}{3}', '3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfa013"
+latex = '2x^2-7x+6=0'
+expect_status = "full_steps"
+category = "quadratic_factor"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['\frac{3}{2}', '2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfa014"
+latex = '6x^2+x-2=0'
+expect_status = "full_steps"
+category = "quadratic_factor"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-\frac{2}{3}', '\frac{1}{2}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfa015"
+latex = '4x^2-4x-3=0'
+expect_status = "full_steps"
+category = "quadratic_factor"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-\frac{1}{2}', '\frac{3}{2}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfa016"
+latex = '5x^2+13x-6=0'
+expect_status = "full_steps"
+category = "quadratic_factor"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-3', '\frac{2}{5}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfa017"
+latex = '3x^2+11x+6=0'
+expect_status = "full_steps"
+category = "quadratic_factor"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-3', '-\frac{2}{3}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfa018"
+latex = '2x^2-x-1=0'
+expect_status = "full_steps"
+category = "quadratic_factor"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-\frac{1}{2}', '1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfa019"
+latex = '6x^2-13x+6=0'
+expect_status = "full_steps"
+category = "quadratic_factor"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['\frac{2}{3}', '\frac{3}{2}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfa020"
+latex = '10x^2-x-3=0'
+expect_status = "full_steps"
+category = "quadratic_factor"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-\frac{1}{2}', '\frac{3}{5}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfa021"
+latex = 'x^2-4x=0'
+expect_status = "full_steps"
+category = "quadratic_factor"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['0', '4']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfa022"
+latex = '3x^2+6x=0'
+expect_status = "full_steps"
+category = "quadratic_factor"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['-2', '0']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfa023"
+latex = 'x^2=5x'
+expect_status = "full_steps"
+category = "quadratic_factor"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['0', '5']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfa024"
+latex = '2x^2=8x'
+expect_status = "full_steps"
+category = "quadratic_factor"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['0', '4']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfa025"
+latex = 'x^2+6x+9=0'
+expect_status = "full_steps"
+category = "quadratic_factor"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['-3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfa026"
+latex = 'x^2-10x+25=0'
+expect_status = "full_steps"
+category = "quadratic_factor"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['5']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfa027"
+latex = '4x^2+12x+9=0'
+expect_status = "full_steps"
+category = "quadratic_factor"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-\frac{3}{2}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfa028"
+latex = '9x^2-6x+1=0'
+expect_status = "full_steps"
+category = "quadratic_factor"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['\frac{1}{3}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfa029"
+latex = 'x^2-5x=-6'
+expect_status = "full_steps"
+category = "quadratic_factor"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['2', '3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfa030"
+latex = 'x^2=x+2'
+expect_status = "full_steps"
+category = "quadratic_factor"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['-1', '2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfa031"
+latex = 'x^2+3x=10'
+expect_status = "full_steps"
+category = "quadratic_factor"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['-5', '2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfa032"
+latex = '2x^2=3-5x'
+expect_status = "full_steps"
+category = "quadratic_factor"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-3', '\frac{1}{2}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfa033"
+latex = 'x(x+3)=10'
+expect_status = "full_steps"
+category = "quadratic_factor"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-5', '2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfa034"
+latex = '(x+1)(x-2)=4'
+expect_status = "full_steps"
+category = "quadratic_factor"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-2', '3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfa035"
+latex = 'x^2+12=7x'
+expect_status = "full_steps"
+category = "quadratic_factor"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['3', '4']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfa036"
+latex = '-x^2+x+6=0'
+expect_status = "full_steps"
+category = "quadratic_factor"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-2', '3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfa037"
+latex = '\frac{1}{2}x^2-x-4=0'
+expect_status = "full_steps"
+category = "quadratic_factor"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-2', '4']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfa038"
+latex = '2x^2+4x-30=0'
+expect_status = "full_steps"
+category = "quadratic_factor"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-5', '3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfa039"
+latex = '3x^2-3x-18=0'
+expect_status = "full_steps"
+category = "quadratic_factor"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-2', '3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfa040"
+latex = 't^2-t-20=0'
+expect_status = "full_steps"
+category = "quadratic_factor"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['-4', '5']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfa041"
+latex = 'y^2+4y+3=0'
+expect_status = "full_steps"
+category = "quadratic_factor"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['-3', '-1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfa042"
+latex = 'x^2-\frac{5}{6}x+\frac{1}{6}=0'
+expect_status = "full_steps"
+category = "quadratic_factor"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = ['\frac{1}{3}', '\frac{1}{2}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfa043"
+latex = '12x^2+7x-12=0'
+expect_status = "full_steps"
+category = "quadratic_factor"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = ['-\frac{4}{3}', '\frac{3}{4}']
+confirmed_by = ["certificate", "giac"]
+
+# ---------------------------------------------------------------------------
+# quadratic_formula (qfo, 25): Quadratics with irrational roots: the quadratic formula, simplified surds.
+# ---------------------------------------------------------------------------
+
+[[problem]]
+id = "qfo001"
+latex = 'x^2+2x-1=0'
+expect_status = "full_steps"
+category = "quadratic_formula"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['-\sqrt{2} - 1', '-1 + \sqrt{2}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfo002"
+latex = 'x^2-4x+1=0'
+expect_status = "full_steps"
+category = "quadratic_formula"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['2 - \sqrt{3}', '\sqrt{3} + 2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfo003"
+latex = 'x^2+x-1=0'
+expect_status = "full_steps"
+category = "quadratic_formula"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['-\frac{\sqrt{5}}{2} - \frac{1}{2}', '-\frac{1}{2} + \frac{\sqrt{5}}{2}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfo004"
+latex = 'x^2-6x+7=0'
+expect_status = "full_steps"
+category = "quadratic_formula"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['3 - \sqrt{2}', '\sqrt{2} + 3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfo005"
+latex = '2x^2-4x-1=0'
+expect_status = "full_steps"
+category = "quadratic_formula"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['1 - \frac{\sqrt{6}}{2}', '1 + \frac{\sqrt{6}}{2}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfo006"
+latex = 'x^2-2x-4=0'
+expect_status = "full_steps"
+category = "quadratic_formula"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['1 - \sqrt{5}', '1 + \sqrt{5}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfo007"
+latex = '3x^2+2x-2=0'
+expect_status = "full_steps"
+category = "quadratic_formula"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-\frac{\sqrt{7}}{3} - \frac{1}{3}', '-\frac{1}{3} + \frac{\sqrt{7}}{3}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfo008"
+latex = 'x^2+4x+2=0'
+expect_status = "full_steps"
+category = "quadratic_formula"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-2 - \sqrt{2}', '-2 + \sqrt{2}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfo009"
+latex = 'x^2-3x+1=0'
+expect_status = "full_steps"
+category = "quadratic_formula"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['\frac{3}{2} - \frac{\sqrt{5}}{2}', '\frac{\sqrt{5}}{2} + \frac{3}{2}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfo010"
+latex = '2x^2+6x+3=0'
+expect_status = "full_steps"
+category = "quadratic_formula"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-\frac{3}{2} - \frac{\sqrt{3}}{2}', '-\frac{3}{2} + \frac{\sqrt{3}}{2}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfo011"
+latex = 'x^2-x-3=0'
+expect_status = "full_steps"
+category = "quadratic_formula"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['\frac{1}{2} - \frac{\sqrt{13}}{2}', '\frac{1}{2} + \frac{\sqrt{13}}{2}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfo012"
+latex = '5x^2-10x+2=0'
+expect_status = "full_steps"
+category = "quadratic_formula"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['1 - \frac{\sqrt{15}}{5}', '\frac{\sqrt{15}}{5} + 1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfo013"
+latex = 'x^2+5x+3=0'
+expect_status = "full_steps"
+category = "quadratic_formula"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-\frac{5}{2} - \frac{\sqrt{13}}{2}', '-\frac{5}{2} + \frac{\sqrt{13}}{2}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfo014"
+latex = '4x^2-8x+1=0'
+expect_status = "full_steps"
+category = "quadratic_formula"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['1 - \frac{\sqrt{3}}{2}', '\frac{\sqrt{3}}{2} + 1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfo015"
+latex = 'x^2-7=2x'
+expect_status = "full_steps"
+category = "quadratic_formula"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['1 - 2\sqrt{2}', '1 + 2\sqrt{2}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfo016"
+latex = 'x^2=4x+3'
+expect_status = "full_steps"
+category = "quadratic_formula"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['2 - \sqrt{7}', '2 + \sqrt{7}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfo017"
+latex = '3x^2=6x+1'
+expect_status = "full_steps"
+category = "quadratic_formula"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['1 - \frac{2\sqrt{3}}{3}', '1 + \frac{2\sqrt{3}}{3}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfo018"
+latex = 'x(x-2)=1'
+expect_status = "full_steps"
+category = "quadratic_formula"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['1 - \sqrt{2}', '1 + \sqrt{2}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfo019"
+latex = 'x^2-10x+18=0'
+expect_status = "full_steps"
+category = "quadratic_formula"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['5 - \sqrt{7}', '\sqrt{7} + 5']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfo020"
+latex = 'x^2+8x+11=0'
+expect_status = "full_steps"
+category = "quadratic_formula"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-4 - \sqrt{5}', '-4 + \sqrt{5}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfo021"
+latex = '2x^2-3x-4=0'
+expect_status = "full_steps"
+category = "quadratic_formula"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['\frac{3}{4} - \frac{\sqrt{41}}{4}', '\frac{3}{4} + \frac{\sqrt{41}}{4}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfo022"
+latex = 'x^2-x-1=0'
+expect_status = "full_steps"
+category = "quadratic_formula"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['\frac{1}{2} - \frac{\sqrt{5}}{2}', '\frac{1}{2} + \frac{\sqrt{5}}{2}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfo023"
+latex = '9x^2+12x+1=0'
+expect_status = "full_steps"
+category = "quadratic_formula"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = ['-\frac{2}{3} - \frac{\sqrt{3}}{3}', '-\frac{2}{3} + \frac{\sqrt{3}}{3}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfo024"
+latex = 'x^2-\frac{1}{2}x-1=0'
+expect_status = "full_steps"
+category = "quadratic_formula"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = ['\frac{1}{4} - \frac{\sqrt{17}}{4}', '\frac{1}{4} + \frac{\sqrt{17}}{4}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qfo025"
+latex = '7x^2-2x-3=0'
+expect_status = "full_steps"
+category = "quadratic_formula"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = ['\frac{1}{7} - \frac{\sqrt{22}}{7}', '\frac{1}{7} + \frac{\sqrt{22}}{7}']
+confirmed_by = ["certificate", "giac"]
+
+# ---------------------------------------------------------------------------
+# quadratic_no_root (qno, 11): Quadratics without real roots (negative discriminant).
+# ---------------------------------------------------------------------------
+
+[[problem]]
+id = "qno001"
+latex = 'x^2+x+1=0'
+expect_status = "full_steps"
+category = "quadratic_no_root"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = []
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qno002"
+latex = 'x^2-2x+5=0'
+expect_status = "full_steps"
+category = "quadratic_no_root"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = []
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qno003"
+latex = '2x^2+3x+4=0'
+expect_status = "full_steps"
+category = "quadratic_no_root"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = []
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qno004"
+latex = 'x^2+4x+8=0'
+expect_status = "full_steps"
+category = "quadratic_no_root"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = []
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qno005"
+latex = '3x^2-x+1=0'
+expect_status = "full_steps"
+category = "quadratic_no_root"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = []
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qno006"
+latex = 'x^2+2=0'
+expect_status = "full_steps"
+category = "quadratic_no_root"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = []
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qno007"
+latex = 'x^2-x+1=0'
+expect_status = "full_steps"
+category = "quadratic_no_root"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = []
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qno008"
+latex = '5x^2+2x+1=0'
+expect_status = "full_steps"
+category = "quadratic_no_root"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = []
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qno009"
+latex = 'x^2+6x+10=0'
+expect_status = "full_steps"
+category = "quadratic_no_root"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = []
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qno010"
+latex = '-x^2+2x-3=0'
+expect_status = "full_steps"
+category = "quadratic_no_root"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = []
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qno011"
+latex = 'x^2+1=0'
+expect_status = "full_steps"
+category = "quadratic_no_root"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = []
+confirmed_by = ["certificate", "giac"]
+
+# ---------------------------------------------------------------------------
+# cubic (cub, 26): Cubics with a rational root: common factors, the rational root test and division, repeated roots, a leftover quadratic with or without real roots.
+# ---------------------------------------------------------------------------
+
+[[problem]]
+id = "cub001"
+latex = 'x^3-6x^2+11x-6=0'
+expect_status = "full_steps"
+category = "cubic"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['1', '2', '3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "cub002"
+latex = 'x^3-7x+6=0'
+expect_status = "full_steps"
+category = "cubic"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-3', '1', '2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "cub003"
+latex = 'x^3-3x+2=0'
+expect_status = "full_steps"
+category = "cubic"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-2', '1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "cub004"
+latex = 'x^3+x^2-x-1=0'
+expect_status = "full_steps"
+category = "cubic"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-1', '1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "cub005"
+latex = 'x^3-2x^2-5x+6=0'
+expect_status = "full_steps"
+category = "cubic"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-2', '1', '3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "cub006"
+latex = '2x^3-3x^2-11x+6=0'
+expect_status = "full_steps"
+category = "cubic"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = ['-2', '\frac{1}{2}', '3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "cub007"
+latex = 'x^3-x=0'
+expect_status = "full_steps"
+category = "cubic"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['-1', '0', '1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "cub008"
+latex = 'x^3+x=0'
+expect_status = "full_steps"
+category = "cubic"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['0']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "cub009"
+latex = 'x^3-4x^2+4x=0'
+expect_status = "full_steps"
+category = "cubic"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['0', '2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "cub010"
+latex = 'x^3-1=0'
+expect_status = "full_steps"
+category = "cubic"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "cub011"
+latex = 'x^3+2x^2-x-2=0'
+expect_status = "full_steps"
+category = "cubic"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-2', '-1', '1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "cub012"
+latex = 'x^3-3x^2+3x-1=0'
+expect_status = "full_steps"
+category = "cubic"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "cub013"
+latex = 'x^3-x^2-4x+4=0'
+expect_status = "full_steps"
+category = "cubic"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-2', '1', '2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "cub014"
+latex = '2x^3+x^2-2x-1=0'
+expect_status = "full_steps"
+category = "cubic"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-1', '-\frac{1}{2}', '1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "cub015"
+latex = 'x^3-5x^2+6x=0'
+expect_status = "full_steps"
+category = "cubic"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['0', '2', '3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "cub016"
+latex = 'x^3+3x^2-4=0'
+expect_status = "full_steps"
+category = "cubic"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-2', '1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "cub017"
+latex = 'x^3-2x^2-x+2=0'
+expect_status = "full_steps"
+category = "cubic"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-1', '1', '2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "cub018"
+latex = '3x^3-x^2-12x+4=0'
+expect_status = "full_steps"
+category = "cubic"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = ['-2', '\frac{1}{3}', '2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "cub019"
+latex = 'x^3-2x-1=0'
+expect_status = "full_steps"
+category = "cubic"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = ['-1', '\frac{1}{2} - \frac{\sqrt{5}}{2}', '\frac{1}{2} + \frac{\sqrt{5}}{2}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "cub020"
+latex = 'x^3+x^2+x+1=0'
+expect_status = "full_steps"
+category = "cubic"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "cub021"
+latex = '4x^3-3x-1=0'
+expect_status = "full_steps"
+category = "cubic"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = ['-\frac{1}{2}', '1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "cub022"
+latex = 'x^3-6x^2+9x=0'
+expect_status = "full_steps"
+category = "cubic"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['0', '3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "cub023"
+latex = 'x^3=4x'
+expect_status = "full_steps"
+category = "cubic"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['-2', '0', '2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "cub024"
+latex = 'x^3+8=2x^2+4x'
+expect_status = "full_steps"
+category = "cubic"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = ['-2', '2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "cub025"
+latex = 'x^3-3x^2-4x+12=0'
+expect_status = "full_steps"
+category = "cubic"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-2', '2', '3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "cub026"
+latex = '2x^3-5x^2+x+2=0'
+expect_status = "full_steps"
+category = "cubic"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = ['-\frac{1}{2}', '1', '2']
+confirmed_by = ["certificate", "giac"]
+
+# ---------------------------------------------------------------------------
+# higher_degree (qua, 24): Quartics and higher: quadratics in x^2, common powers, rational roots, pure powers of higher degree.
+# ---------------------------------------------------------------------------
+
+[[problem]]
+id = "qua001"
+latex = 'x^4-5x^2+4=0'
+expect_status = "full_steps"
+category = "higher_degree"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-2', '-1', '1', '2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qua002"
+latex = 'x^4-13x^2+36=0'
+expect_status = "full_steps"
+category = "higher_degree"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-3', '-2', '2', '3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qua003"
+latex = 'x^4+x^2-2=0'
+expect_status = "full_steps"
+category = "higher_degree"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-1', '1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qua004"
+latex = 'x^4-x^2-12=0'
+expect_status = "full_steps"
+category = "higher_degree"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-2', '2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qua005"
+latex = 'x^4-16=0'
+expect_status = "full_steps"
+category = "higher_degree"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['-2', '2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qua006"
+latex = 'x^4+3x^2+2=0'
+expect_status = "full_steps"
+category = "higher_degree"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = []
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qua007"
+latex = 'x^4-10x^2+9=0'
+expect_status = "full_steps"
+category = "higher_degree"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-3', '-1', '1', '3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qua008"
+latex = '4x^4-17x^2+4=0'
+expect_status = "full_steps"
+category = "higher_degree"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = ['-2', '-\frac{1}{2}', '\frac{1}{2}', '2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qua009"
+latex = 'x^4-5x^2+2=0'
+expect_status = "full_steps"
+category = "higher_degree"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = ['-\sqrt{\frac{\sqrt{17}}{2} + \frac{5}{2}}', '-\sqrt{\frac{5}{2} - \frac{\sqrt{17}}{2}}', '\sqrt{\frac{5}{2} - \frac{\sqrt{17}}{2}}', '\sqrt{\frac{\sqrt{17}}{2} + \frac{5}{2}}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qua010"
+latex = 'x^4-2x^2+1=0'
+expect_status = "full_steps"
+category = "higher_degree"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-1', '1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qua011"
+latex = 'x^4-3x^3+2x^2=0'
+expect_status = "full_steps"
+category = "higher_degree"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['0', '1', '2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qua012"
+latex = 'x^4-x=0'
+expect_status = "full_steps"
+category = "higher_degree"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['0', '1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qua013"
+latex = 'x^5-5x^3+4x=0'
+expect_status = "full_steps"
+category = "higher_degree"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = ['-2', '-1', '0', '1', '2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qua014"
+latex = 'x^6-1=0'
+expect_status = "full_steps"
+category = "higher_degree"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-1', '1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qua015"
+latex = 'x^6-9x^3+8=0'
+category = "higher_degree"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = ['1', '2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qua016"
+latex = 'x^4+x^3-x-1=0'
+expect_status = "full_steps"
+category = "higher_degree"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = ['-1', '1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qua017"
+latex = 'x^5=x'
+expect_status = "full_steps"
+category = "higher_degree"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-1', '0', '1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qua018"
+latex = 'x^4-4x^3+6x^2-4x+1=0'
+expect_status = "full_steps"
+category = "higher_degree"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = ['1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qua019"
+latex = 'x^4-6x^2+8=0'
+expect_status = "full_steps"
+category = "higher_degree"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-2', '-\sqrt{2}', '\sqrt{2}', '2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qua020"
+latex = 'x^4+2x^3-x-2=0'
+expect_status = "full_steps"
+category = "higher_degree"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = ['-2', '1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qua021"
+latex = 'x^6-7x^3-8=0'
+category = "higher_degree"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = ['-1', '2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qua022"
+latex = 'x^4-1=0'
+expect_status = "full_steps"
+category = "higher_degree"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['-1', '1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qua023"
+latex = 'x^4-8x^2+16=0'
+expect_status = "full_steps"
+category = "higher_degree"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-2', '2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "qua024"
+latex = '2x^4-x^2-1=0'
+expect_status = "full_steps"
+category = "higher_degree"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-1', '1']
+confirmed_by = ["certificate", "giac"]
+
+# ---------------------------------------------------------------------------
+# product (prd, 18): Written products and powers equal to zero: the zero-product property.
+# ---------------------------------------------------------------------------
+
+[[problem]]
+id = "prd001"
+latex = 'x(x-3)=0'
+expect_status = "full_steps"
+category = "product"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['0', '3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "prd002"
+latex = '(x-1)(x+4)=0'
+expect_status = "full_steps"
+category = "product"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['-4', '1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "prd003"
+latex = '(x+2)(2x-1)=0'
+expect_status = "full_steps"
+category = "product"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['-2', '\frac{1}{2}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "prd004"
+latex = '(x-1)^2=0'
+expect_status = "full_steps"
+category = "product"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "prd005"
+latex = 'x^2(x-5)=0'
+expect_status = "full_steps"
+category = "product"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['0', '5']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "prd006"
+latex = '(x-3)(x+3)(x-1)=0'
+expect_status = "full_steps"
+category = "product"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-3', '1', '3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "prd007"
+latex = '(2x+1)(x^2-4)=0'
+expect_status = "full_steps"
+category = "product"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-2', '-\frac{1}{2}', '2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "prd008"
+latex = '(x^2-2)(x^2+1)=0'
+expect_status = "full_steps"
+category = "product"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-\sqrt{2}', '\sqrt{2}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "prd009"
+latex = '(x+1)^3=0'
+expect_status = "full_steps"
+category = "product"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['-1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "prd010"
+latex = 'x(x^2-9)=0'
+expect_status = "full_steps"
+category = "product"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-3', '0', '3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "prd011"
+latex = '(3x-2)(x+5)=0'
+expect_status = "full_steps"
+category = "product"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['-5', '\frac{2}{3}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "prd012"
+latex = '(x-1)(x^2+x+1)=0'
+expect_status = "full_steps"
+category = "product"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "prd013"
+latex = '(x^2-3x+2)(x+1)=0'
+expect_status = "full_steps"
+category = "product"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-1', '1', '2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "prd014"
+latex = '2x(x-7)=0'
+expect_status = "full_steps"
+category = "product"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['0', '7']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "prd015"
+latex = '(x+4)^2(x-1)=0'
+expect_status = "full_steps"
+category = "product"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-4', '1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "prd016"
+latex = '(x^2-5)(x-2)=0'
+expect_status = "full_steps"
+category = "product"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-\sqrt{5}', '2', '\sqrt{5}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "prd017"
+latex = '\left(x-\frac{1}{2}\right)\left(x+\frac{3}{2}\right)=0'
+expect_status = "full_steps"
+category = "product"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-\frac{3}{2}', '\frac{1}{2}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "prd018"
+latex = '(x^2+x-1)(x-3)=0'
+expect_status = "full_steps"
+category = "product"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = ['-\frac{\sqrt{5}}{2} - \frac{1}{2}', '-\frac{1}{2} + \frac{\sqrt{5}}{2}', '3']
+confirmed_by = ["certificate", "giac"]
+
+# ---------------------------------------------------------------------------
+# expand_first (exn, 17): Polynomial equations to expand and collect first.
+# ---------------------------------------------------------------------------
+
+[[problem]]
+id = "exn001"
+latex = '(x+1)^2=4'
+expect_status = "full_steps"
+category = "expand_first"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['-3', '1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "exn002"
+latex = '(2x-1)^2=9'
+expect_status = "full_steps"
+category = "expand_first"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-1', '2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "exn003"
+latex = '(x+1)(x+2)=6'
+expect_status = "full_steps"
+category = "expand_first"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-4', '1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "exn004"
+latex = 'x(x+4)=-3'
+expect_status = "full_steps"
+category = "expand_first"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-3', '-1']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "exn005"
+latex = '(x-2)^2=x'
+expect_status = "full_steps"
+category = "expand_first"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['1', '4']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "exn006"
+latex = '(x+3)^2=2x+9'
+expect_status = "full_steps"
+category = "expand_first"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-4', '0']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "exn007"
+latex = '(2x+1)(x-3)=x^2-1'
+expect_status = "full_steps"
+category = "expand_first"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['\frac{5}{2} - \frac{\sqrt{33}}{2}', '\frac{5}{2} + \frac{\sqrt{33}}{2}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "exn008"
+latex = '(x+1)^2+(x-1)^2=10'
+expect_status = "full_steps"
+category = "expand_first"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-2', '2']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "exn009"
+latex = '(x-1)^3=8'
+expect_status = "full_steps"
+category = "expand_first"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "exn010"
+latex = '(x+2)^2=(2x-1)^2'
+expect_status = "full_steps"
+category = "expand_first"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = ['-\frac{1}{3}', '3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "exn011"
+latex = '(x-4)(x+4)=9'
+expect_status = "full_steps"
+category = "expand_first"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-5', '5']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "exn012"
+latex = '3x(x-2)=x^2+8'
+expect_status = "full_steps"
+category = "expand_first"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-1', '4']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "exn013"
+latex = '(x+1)^2=2(x+5)'
+expect_status = "full_steps"
+category = "expand_first"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-3', '3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "exn014"
+latex = 'x^2+(x+1)^2=25'
+expect_status = "full_steps"
+category = "expand_first"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-4', '3']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "exn015"
+latex = '(x-3)^2=2(x-3)'
+expect_status = "full_steps"
+category = "expand_first"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['3', '5']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "exn016"
+latex = 'x(x-1)(x+1)=6x'
+expect_status = "full_steps"
+category = "expand_first"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = ['-\sqrt{7}', '0', '\sqrt{7}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "exn017"
+latex = '(x^2-1)^2=9'
+expect_status = "full_steps"
+category = "expand_first"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = ['-2', '2']
+confirmed_by = ["certificate", "giac"]
+
+# ---------------------------------------------------------------------------
+# rational (rat, 20): Rational equations: denominators with the unknown, excluded values.
+# ---------------------------------------------------------------------------
+
+[[problem]]
+id = "rat001"
+latex = '\frac{1}{x}=4'
+category = "rational"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['\frac{1}{4}']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "rat002"
+latex = '\frac{x+1}{x-2}=3'
+category = "rational"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['\frac{7}{2}']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "rat003"
+latex = '\frac{2}{x}+\frac{3}{x}=1'
+category = "rational"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['5']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "rat004"
+latex = '\frac{x}{x-1}=\frac{1}{x-1}'
+category = "rational"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = []
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "rat005"
+latex = '\frac{x^2-4}{x-2}=0'
+category = "rational"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-2']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "rat006"
+latex = '\frac{3}{x+2}=\frac{2}{x-1}'
+category = "rational"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['7']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "rat007"
+latex = '\frac{x^2}{x+3}=\frac{9}{x+3}'
+category = "rational"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['3']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "rat008"
+latex = 'x+\frac{1}{x}=2'
+category = "rational"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['1']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "rat009"
+latex = 'x-\frac{6}{x}=1'
+category = "rational"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-2', '3']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "rat010"
+latex = '\frac{5}{x^2}=\frac{1}{x}'
+category = "rational"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['5']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "rat011"
+latex = '\frac{2x-1}{x+3}=1'
+category = "rational"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['4']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "rat012"
+latex = '\frac{1}{x}+\frac{1}{2x}=3'
+category = "rational"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['\frac{1}{2}']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "rat013"
+latex = '\frac{4}{x-3}=\frac{2}{x+1}'
+category = "rational"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-5']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "rat014"
+latex = '\frac{x}{2}=\frac{8}{x}'
+category = "rational"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-4', '4']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "rat015"
+latex = '\frac{1}{x^2-1}=\frac{1}{3}'
+category = "rational"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-2', '2']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "rat016"
+latex = '\frac{x+3}{x^2-9}=1'
+category = "rational"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = ['4']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "rat017"
+latex = '\frac{1}{x-1}+\frac{1}{x+1}=\frac{2}{x^2-1}'
+category = "rational"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = []
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "rat018"
+latex = '\frac{x}{x+1}+\frac{2}{x}=1'
+category = "rational"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = ['-2']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "rat019"
+latex = '\frac{2}{x-1}-\frac{1}{x}=1'
+category = "rational"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = ['1 - \sqrt{2}', '1 + \sqrt{2}']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "rat020"
+latex = '\frac{x+2}{x}=\frac{x}{x-2}'
+category = "rational"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = []
+confirmed_by = ["giac"]
+
+# ---------------------------------------------------------------------------
+# radical (rad, 16): Radical equations: square and cube roots, extraneous candidates.
+# ---------------------------------------------------------------------------
+
+[[problem]]
+id = "rad001"
+latex = '\sqrt{x}=3'
+category = "radical"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['9']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "rad002"
+latex = '\sqrt{x+5}=4'
+category = "radical"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['11']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "rad003"
+latex = '\sqrt{2x-1}=x-2'
+category = "radical"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['5']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "rad004"
+latex = '\sqrt{x+1}=x-1'
+category = "radical"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['3']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "rad005"
+latex = '\sqrt{x}=-2'
+category = "radical"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = []
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "rad006"
+latex = '\sqrt{3x+4}=x'
+category = "radical"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['4']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "rad007"
+latex = '\sqrt[3]{x}=-2'
+category = "radical"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['-8']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "rad008"
+latex = '\sqrt[3]{x-1}=2'
+category = "radical"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['9']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "rad009"
+latex = '\sqrt{x+7}-x=1'
+category = "radical"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['2']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "rad010"
+latex = '\sqrt{x^2+9}=5'
+category = "radical"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-4', '4']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "rad011"
+latex = '\sqrt{x}+\sqrt{x-5}=5'
+category = "radical"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = ['9']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "rad012"
+latex = '2\sqrt{x}=x'
+category = "radical"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['0', '4']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "rad013"
+latex = '\sqrt{5-x}=x+1'
+category = "radical"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['1']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "rad014"
+latex = '\sqrt{x+2}=\sqrt{2x-3}'
+category = "radical"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['5']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "rad015"
+latex = '\sqrt{x^2-3x}=2'
+category = "radical"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-1', '4']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "rad016"
+latex = 'x=\sqrt{x+6}'
+category = "radical"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['3']
+confirmed_by = ["giac"]
+
+# ---------------------------------------------------------------------------
+# absolute_value (abs, 12): Absolute-value equations.
+# ---------------------------------------------------------------------------
+
+[[problem]]
+id = "abs001"
+latex = '|x|=5'
+category = "absolute_value"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['-5', '5']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "abs002"
+latex = '|x-3|=2'
+category = "absolute_value"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['1', '5']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "abs003"
+latex = '|2x+1|=7'
+category = "absolute_value"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['-4', '3']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "abs004"
+latex = '|x|=-1'
+category = "absolute_value"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = []
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "abs005"
+latex = '|x+4|=0'
+category = "absolute_value"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['-4']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "abs006"
+latex = '|3x-2|=x+2'
+category = "absolute_value"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['0', '2']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "abs007"
+latex = '|x-1|=|x+3|'
+category = "absolute_value"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-1']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "abs008"
+latex = '\left|x^2-5\right|=4'
+category = "absolute_value"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = ['-3', '-1', '1', '3']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "abs009"
+latex = '|x|+2=7'
+category = "absolute_value"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['-5', '5']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "abs010"
+latex = '2|x-1|=6'
+category = "absolute_value"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['-2', '4']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "abs011"
+latex = '|x+1|=2x'
+category = "absolute_value"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['1']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "abs012"
+latex = '\left|2x-3\right|=\left|x\right|'
+category = "absolute_value"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['1', '3']
+confirmed_by = ["giac"]
+
+# ---------------------------------------------------------------------------
+# exponential (exp, 16): Exponential equations: equal bases, logarithms, quadratics in a^x.
+# ---------------------------------------------------------------------------
+
+[[problem]]
+id = "exp001"
+latex = 'e^x=5'
+category = "exponential"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['\ln 5']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "exp002"
+latex = '2^x=32'
+category = "exponential"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['5']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "exp003"
+latex = '3^{x+1}=27'
+category = "exponential"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['2']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "exp004"
+latex = 'e^{2x}=e^{x+3}'
+category = "exponential"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['3']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "exp005"
+latex = '5^{2x-1}=125'
+category = "exponential"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['2']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "exp006"
+latex = '2^x=3'
+category = "exponential"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['\frac{\ln 3}{\ln 2}']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "exp007"
+latex = 'e^x=-1'
+category = "exponential"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = []
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "exp008"
+latex = '4^x=2^{x+3}'
+category = "exponential"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['3']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "exp009"
+latex = 'e^{3x-1}=1'
+category = "exponential"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['\frac{1}{3}']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "exp010"
+latex = '10^x=\frac{1}{100}'
+category = "exponential"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['-2']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "exp011"
+latex = '2^{x^2}=16'
+category = "exponential"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-2', '2']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "exp012"
+latex = '9^x-4\cdot 3^x+3=0'
+category = "exponential"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = ['0', '1']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "exp013"
+latex = 'e^{2x}-3e^x+2=0'
+category = "exponential"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = ['0', '\ln 2']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "exp014"
+latex = '3\cdot 2^x=48'
+category = "exponential"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['4']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "exp015"
+latex = 'e^{x^2-1}=1'
+category = "exponential"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-1', '1']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "exp016"
+latex = '\left(\frac{1}{2}\right)^x=8'
+category = "exponential"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-\frac{\ln 8}{\ln 2}']
+confirmed_by = ["giac"]
+
+# ---------------------------------------------------------------------------
+# logarithmic (log, 12): Logarithmic equations: definitions, combining logarithms, domains.
+# ---------------------------------------------------------------------------
+
+[[problem]]
+id = "log001"
+latex = '\ln x=2'
+category = "logarithmic"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['e^{2}']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "log002"
+latex = '\log_2 x=5'
+category = "logarithmic"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['32']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "log003"
+latex = '\log_{3}(x+1)=2'
+category = "logarithmic"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['8']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "log004"
+latex = '\ln(2x-1)=0'
+category = "logarithmic"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['1']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "log005"
+latex = '\log_{10}x=3'
+category = "logarithmic"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['1000']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "log008"
+latex = '\ln\left(x^2\right)=2'
+category = "logarithmic"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-e', 'e']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "log010"
+latex = '\ln(x+3)=\ln(2x)'
+category = "logarithmic"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['3']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "log011"
+latex = '\log_3 x=-2'
+category = "logarithmic"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['\frac{1}{9}']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "log012"
+latex = '\ln x=-1'
+category = "logarithmic"
+difficulty = "easy"
+oracle = "sympy"
+oracle_values = ['e^{-1}']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "log013"
+latex = '2\ln x=\ln 9'
+category = "logarithmic"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['3']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "log014"
+latex = '\log_2\left(x^2-1\right)=3'
+category = "logarithmic"
+difficulty = "medium"
+oracle = "sympy"
+oracle_values = ['-3', '3']
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "log015"
+latex = '\ln x-\ln(x-2)=\ln 3'
+category = "logarithmic"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = ['3']
+confirmed_by = ["giac"]
+
+# ---------------------------------------------------------------------------
+# no_rational_root (hig, 7): Polynomials without a rational root: cubics that need Cardano's formula, quartics with irrational roots.
+# ---------------------------------------------------------------------------
+
+[[problem]]
+id = "hig001"
+latex = 'x^3-2=x'
+category = "no_rational_root"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = ['\frac{1}{3\left(\frac{\sqrt{78}}{9} + 1\right)^{\frac{1}{3}}} + \left(\frac{\sqrt{78}}{9} + 1\right)^{\frac{1}{3}}']
+confirmed_by = ["certificate"]
+
+[[problem]]
+id = "hig002"
+latex = 'x^3+x-1=0'
+category = "no_rational_root"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = ['-\frac{1}{3\left(\frac{1}{2} + \frac{\sqrt{93}}{18}\right)^{\frac{1}{3}}} + \left(\frac{1}{2} + \frac{\sqrt{93}}{18}\right)^{\frac{1}{3}}']
+confirmed_by = ["certificate"]
+
+[[problem]]
+id = "hig003"
+latex = 'x^4-2x^3-3x^2+4x+2=0'
+category = "no_rational_root"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = ['-\sqrt{2}', '1 - \sqrt{2}', '\sqrt{2}', '1 + \sqrt{2}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "hig004"
+latex = 'x^4-3x^2+1=0'
+expect_status = "full_steps"
+category = "no_rational_root"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = ['-\frac{\sqrt{5}}{2} - \frac{1}{2}', '\frac{1}{2} - \frac{\sqrt{5}}{2}', '-\frac{1}{2} + \frac{\sqrt{5}}{2}', '\frac{1}{2} + \frac{\sqrt{5}}{2}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "hig006"
+latex = 'x^4+x^2-1=0'
+expect_status = "full_steps"
+category = "no_rational_root"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = ['-\sqrt{-\frac{1}{2} + \frac{\sqrt{5}}{2}}', '\sqrt{-\frac{1}{2} + \frac{\sqrt{5}}{2}}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "hig007"
+latex = 'x^4-4x^2+1=0'
+expect_status = "full_steps"
+category = "no_rational_root"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = ['-\sqrt{\sqrt{3} + 2}', '-\sqrt{2 - \sqrt{3}}', '\sqrt{2 - \sqrt{3}}', '\sqrt{\sqrt{3} + 2}']
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "hig008"
+latex = 'x^3-x-1=0'
+category = "no_rational_root"
+difficulty = "hard"
+oracle = "sympy"
+oracle_values = ['\frac{1}{3\left(\frac{\sqrt{69}}{18} + \frac{1}{2}\right)^{\frac{1}{3}}} + \left(\frac{\sqrt{69}}{18} + \frac{1}{2}\right)^{\frac{1}{3}}']
+confirmed_by = ["certificate"]
