@@ -91,7 +91,11 @@ def test_series_limits_give_verified_steps(latex: str) -> None:
     doc = solve(latex)
     assert doc["status"] == "full_steps", doc["verification"]
     assert SERIES in _rules(doc["steps"])
-    assert VStatus.FAILED.value not in _statuses(doc["steps"])
+    statuses = _statuses(doc["steps"])
+    assert VStatus.FAILED.value not in statuses
+    # every step is checked, numerically at least: \frac{\cos x-1+x^2/2}{x^4}
+    # needs 512 extra digits at x = 10^{-128} (H5)
+    assert VStatus.UNKNOWN.value not in statuses
     assert doc["answer"] is not None
     assert _agrees(parse_latex(doc["answer"]["latex"]).expr, _limit(latex))
 

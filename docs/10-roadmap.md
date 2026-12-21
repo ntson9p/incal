@@ -239,7 +239,20 @@ its answer engines computing unattended (FriCAS was seen at 1.4 GB, 50 s after
 its worker was gone; a worker is now killed together with the processes it
 started); the engine's `work_units` leaked into every answer and into the
 cache (now sent only with the timings); and `/v1/version` listed SymPy alone
-(the workers now report every engine with its version).
+(the workers now report every engine with its version). The numeric limit
+check no longer trusts one evaluation per stage (H5, docs/07 §1.4): each stage
+is evaluated with 2 and 4 extra digits per digit of `10^{2^k}`, doubling up to
+32 until two evaluations agree, and an exact 0, or no value at all, counts only
+at the most digits (it is what `1 + t^8` leaves once rounded to 1, and what
+dividing by that gives). One evaluation with 3 extra digits gave no value for
+`\frac{\cos x - 1 + x^2/2}{x^4}` (`ser004`, the only limit with full steps
+whose check was "unknown"; now numeric) and a wrong value near 0 for
+`\frac{(1+t^8)-1}{t^8}`, `\frac{\sin(\tan t)-\tan(\sin t)}{t^7}`,
+`\frac{t^4}{\cos t-1+t^2/2}` (24) and `t^2(\sqrt{t^4+1}-t^2)` at `∞`, so it
+could have passed a wrong answer 0 (`engine/tests/unit/test_improper.py`). On
+the limit corpus only `ser004` changed and no integral solution changed; the
+limit corpus run takes about 10% longer (27 s against 24 s on 4 workers; p50
+85 → 103 ms, p95 0.71 s as before).
 
 Exit criteria: ≥ 90% full steps on a 500-problem limit corpus; 0 verification
 failures; the developer (optionally with a teacher) rates 50 random calculus

@@ -17,7 +17,7 @@ stage, not just a test suite.
 | Goal step (decomposition) | the combination of sub-results satisfies the goal (e.g. for `∫f = F`: `F' ≡ f`) |
 | Antiderivative | `\frac{d}{dx}F − f ≡ 0` — *not* `F = G` (antiderivatives can differ by a constant, and by different constants on different intervals) |
 | Derivative | equals the oracle's derivative |
-| Limit | equals the oracle's value; numeric approach along `a ± 10^{-2^k}` (or `±10^{2^k}`), each stage with more digits, settled or extrapolated to `10^{-30}`, or a sequence that keeps growing (`±∞`); a limit whose numerical value does not settle has none (`incal.verify.evaluate`) |
+| Limit | equals the oracle's value; numeric approach along `a ± 10^{-2^k}` (or `±10^{2^k}`), each stage evaluated with `c` and `2c` extra digits per digit of `10^{2^k}` (`c` = 2, 4, …, 16) and kept when the two agree, settled or extrapolated to `10^{-30}`, or a sequence that keeps growing (`±∞`); a limit whose numerical value does not settle has none (`incal.verify.evaluate`) |
 | Improper integral | `\int_a^\infty f = \lim_{t\to\infty}\int_a^t f` (and at a singular bound): same integrand and other bound, inward side, and the inner integral has a value by quadrature at points of the approach; `\lim A = \lim B`: `A ≡ B` at points of the approach (`t = 64/s^2`, `p ± s^2/64`); splitting at interior points: additivity with the points in order; `∞ + (-∞)`: no value (`incal.verify.limits`) |
 | Definite integral | equals high-precision numeric quadrature (`mpmath.quad`) — catches FTC-across-a-singularity bugs |
 | Equation solving | every root satisfies the original equation (exact or numeric); solution set equals the oracle's; extraneous roots removed with a visible step |
@@ -68,9 +68,14 @@ Verification status per step: `passed` (exact or symbolic), `numeric`
   for `ab > 0`) is verified under conditions derived from it and shown
   with them ([ADR-0015](adr/0015-answers-under-parameter-conditions.md)).
 - **Numerical cancellation** and points on special sets: use enough precision
-  and several points. **Sample points must be exact rationals** handed to
-  the evaluator. In the portfolio spike, 15-digit floats near poles of
-  `sec⁵x` made correct antiderivatives look wrong.
+  and several points. For a limit, one evaluation per stage is not enough:
+  `\frac{\cos t - 1 + t^2/2}{t^4}` loses 512 digits at `t = 10^{-128}`,
+  and `(1 + t^8) - 1` is exactly 0 until `1 + t^8` has 1024 digits. Each
+  stage is evaluated twice, with more digits the second time, until the two
+  agree, and an exact 0, or no value, counts only at the most digits.
+  **Sample points must be exact rationals** handed to the evaluator. In
+  the portfolio spike, 15-digit floats near poles of `sec⁵x` made correct
+  antiderivatives look wrong.
 - **Sample both signs and every component of the real domain.** SymPy's
   `∫ dx/(x√(x²−1))` is correct for x > 1 and wrong for x < −1.
 - **Use real-valued variables for real problems.** For a complex symbol,

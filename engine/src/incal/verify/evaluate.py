@@ -23,8 +23,11 @@ random test functions in their place.
 an expression without a value there (``∞ - ∞``, ``0 · ∞``) has none. A
 ``Limit`` is evaluated numerically (:func:`_limit`): its body is evaluated
 along a sequence that approaches the limit point, ``t = p ± 10^{-2^k}`` or
-``t = ±10^{2^k}`` for ``k = 1, …, 7``, each with enough digits that
-cancellation (``\\sqrt{t^2 + t} - t``) cannot hide the value. The limit is
+``t = ±10^{2^k}`` for ``k = 1, …, 7``. Each value is computed twice, with
+``c`` and ``2c`` extra digits per digit of ``10^{2^k}``, and kept only when
+the two agree; ``c`` doubles (2, 4, 8, …) until they do, so cancellation
+(``\\sqrt{t^2 + t} - t``, or ``\\cos t - 1 + t^2/2``, which is ``t^4/24``)
+cannot hide the value (:func:`_stage`). The limit is
 the last value when the sequence has settled, else its Richardson
 extrapolation in ``2^{-k}`` (which is exact for ``\\frac{1}{\\ln t}``-type
 convergence), accepted only when the estimated error is far below the
@@ -587,10 +590,18 @@ LIMIT_TAIL = 4
 """The last stages that must all have a value."""
 LIMIT_GUARD_DIGITS = 20
 """Extra digits for every stage, as for quadrature."""
-CANCELLATION_DIGITS = 3
-"""Extra digits per digit of ``10^{2^k}``: enough for the cancellation in
-sums such as ``\\sqrt{t^2 + t} - t`` or ``\\ln(t + 1) - \\ln t``, which lose
-up to that many digits per digit of ``t``."""
+CANCELLATION_DIGITS = 2
+"""Extra digits per digit of ``10^{2^k}`` at first: enough for the
+cancellation in sums such as ``\\sqrt{t^2 + t} - t`` or
+``\\ln(t + 1) - \\ln t``, which lose about one digit per digit of
+``t``."""
+MAX_CANCELLATION_DIGITS = 32
+"""The most extra digits per digit of ``10^{2^k}``. A stage is evaluated
+with :data:`CANCELLATION_DIGITS` and with twice as many, and its value is
+taken only when the two agree; otherwise the allowance doubles again (2, 4,
+8, 16, 32). Near a finite point a cancellation of order ``m`` loses about ``m``
+digits per digit of ``10^{2^k}``: ``\\cos t - 1 + t^2/2`` is ``t^4/24``, so
+at ``t = 10^{-128}`` it needs more than 512 digits."""
 GROWTH_RATIO = mpmath.mpf("0.9")
 """A sequence diverges to ``±∞`` when its increments keep (at least) this
 fraction of their size from one stage to the next: ``\\ln\\ln t`` grows by
@@ -636,25 +647,13 @@ def _one_sided(e: Limit, env: Mapping[Sym, Mpc], fns: Functions, direction: int)
     ``t = direction · 10^{2^k}`` (``p = ±∞``)."""
     dps = mpmath.mp.dps
     infinite = bool(_infinity(e.point))
+    if not infinite:
+        p = _mp(e.point, env, fns)
+        if p is None or mpmath.im(p) != 0:
+            return None
     values: list[Mpc | None] = []
     for k in range(1, LIMIT_STAGES + LIMIT_EXTRA_STAGES + 1):
-        digits = 2**k
-        with mpmath.workdps(dps + LIMIT_GUARD_DIGITS + CANCELLATION_DIGITS * digits):
-            step = mpmath.mpf(10) ** digits
-            if infinite:
-                t = direction * step
-            else:
-                p = _mp(e.point, env, fns)
-                if p is None or mpmath.im(p) != 0:
-                    return None
-                t = mpmath.re(p) + direction / step
-            try:
-                v = _mp(e.expr, {**env, e.var: t}, fns)
-            except (ZeroDivisionError, ValueError, OverflowError):
-                v = None
-            if v is not None and not mpmath.isfinite(v):
-                v = None
-        values.append(v)
+        values.append(_stage(e, env, fns, direction=direction, digits=2**k, dps=dps))
         if k < LIMIT_STAGES:
             continue
         tail = values[-LIMIT_TAIL:]
@@ -670,6 +669,62 @@ def _one_sided(e: Limit, env: Mapping[Sym, Mpc], fns: Functions, direction: int)
         if found is not None:
             return found
     return None
+
+
+def _stage(
+    e: Limit, env: Mapping[Sym, Mpc], fns: Functions, *, direction: int, digits: int, dps: int
+) -> Mpc | None:
+    """The body of the limit at the stage ``10^{digits}``, to the accuracy
+    of :func:`_limit_tolerance`: the values with ``c`` and ``2c`` extra
+    digits per digit (:data:`CANCELLATION_DIGITS` and up) must agree.
+
+    An exact zero is what a term too small for the precision leaves behind
+    (``1 + t^8`` rounds to ``1``, and ``(1 + t^8) - 1`` is ``0``), so a pair
+    with a zero is not taken as agreement until the allowance is
+    :data:`MAX_CANCELLATION_DIGITS`; nor is a pair without values (dividing
+    by that zero), which gives ``None`` only there."""
+    tolerance = _limit_tolerance(dps)
+    allowance = CANCELLATION_DIGITS
+    previous = _stage_at(
+        e, env, fns, direction=direction, digits=digits, dps=dps + allowance * digits
+    )
+    while allowance < MAX_CANCELLATION_DIGITS:
+        allowance *= 2
+        current = _stage_at(
+            e, env, fns, direction=direction, digits=digits, dps=dps + allowance * digits
+        )
+        if previous is not None and current is not None:
+            zero = previous == 0 or current == 0
+            with mpmath.workdps(dps + LIMIT_GUARD_DIGITS):
+                close = abs(previous - current) <= tolerance * max(1, abs(current))
+            if close and (not zero or allowance >= MAX_CANCELLATION_DIGITS):
+                return current
+        previous = current
+    return None
+
+
+def _stage_at(
+    e: Limit, env: Mapping[Sym, Mpc], fns: Functions, *, direction: int, digits: int, dps: int
+) -> Mpc | None:
+    """The body at ``t = p + direction · 10^{-digits}`` (or ``direction ·
+    10^{digits}`` at ``±∞``) with ``dps`` plus :data:`LIMIT_GUARD_DIGITS`
+    digits."""
+    with mpmath.workdps(dps + LIMIT_GUARD_DIGITS):
+        step = mpmath.mpf(10) ** digits
+        if _infinity(e.point):
+            t = direction * step
+        else:
+            p = _mp(e.point, env, fns)
+            if p is None:
+                return None
+            t = mpmath.re(p) + direction / step
+        try:
+            v = _mp(e.expr, {**env, e.var: t}, fns)
+        except (ZeroDivisionError, ValueError, OverflowError):
+            v = None
+        if v is not None and not mpmath.isfinite(v):
+            v = None
+        return v
 
 
 def _settle(values: list[Mpc], tolerance: Mpc) -> Mpc | None:

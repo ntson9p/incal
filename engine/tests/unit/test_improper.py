@@ -274,6 +274,38 @@ def test_numerical_limit_agrees_with_the_oracle(body: str, point: Expr, side: st
 
 
 @pytest.mark.parametrize(
+    ("body", "point", "side"),
+    [
+        # the terms cancel to t^4/24: at t = 10^{-128}, 512 digits go
+        (r"\frac{\cos t-1+\frac{t^2}{2}}{t^4}", Int(0), None),
+        (r"\frac{\ln(1+t)-t+\frac{t^2}{2}-\frac{t^3}{3}}{t^4}", Int(0), None),
+        (r"\frac{\sin(\tan t)-\tan(\sin t)}{t^7}", Int(0), None),
+        # 1 + t^8 rounds to 1, so the numerator is exactly 0 when short of
+        # digits
+        (r"\frac{(1+t^8)-1}{t^8}", Int(0), None),
+        (r"t^2\left(\sqrt{t^4+1}-t^2\right)", INF, None),
+        (r"\frac{t^4}{\cos t-1+\frac{t^2}{2}}", Int(0), None),
+        # ... and division by that 0 has no value
+        (r"\frac{t^8}{(1+t^8)-1}", Int(0), None),
+        # exactly 0 at every stage
+        (r"t-t", INF, None),
+    ],
+)
+def test_numerical_limit_survives_cancellation(body: str, point: Expr, side: str | None) -> None:
+    """Each stage is evaluated with more digits until two evaluations agree.
+    One evaluation with 3 extra digits per digit of ``10^{2^k}`` (before
+    H5) gave no value for the first two and the last but one, and about 0
+    for the four others before ``t - t``."""
+    e = parse_latex(body).expr
+    expected = oracle.limit(e, t, point, side)
+    with mpmath.workdps(50):
+        v = mp_value(Limit(e, t, point, side), {})
+        w = mp_value(expected, {})
+        assert v is not None and w is not None
+        assert abs(v - w) <= mpmath.mpf(10) ** -25
+
+
+@pytest.mark.parametrize(
     ("body", "point", "side", "sign"),
     [
         (r"\ln\ln t", INF, None, 1),
