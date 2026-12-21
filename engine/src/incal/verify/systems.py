@@ -446,7 +446,7 @@ class _Checker:
         if len(used) <= 1:
             x = used[0] if used else self.unknowns[0]
             found = same_solutions(a, b, x, self.compare, self.conditions)
-            if found.status is not VStatus.UNKNOWN or len(self.unknowns) == 1:
+            if found.status is not VStatus.UNKNOWN:
                 return found
         structure = self._items(a, b)
         if structure is not None:
@@ -456,7 +456,14 @@ class _Checker:
             return Verification(VStatus.UNKNOWN, "too many cases to compare")
         if {_case_key(c) for c in ca} == {_case_key(c) for c in cb}:
             return Verification(VStatus.PASSED, "the same cases")
-        return self._cases(ca, cb)
+        found = self._cases(ca, cb)
+        if found.status is VStatus.UNKNOWN:
+            # a combination of the equations as written, before cases drop an
+            # equation such as 0 = -3 that never holds
+            raw = self._combined(_listed(a), _listed(b))
+            if raw is not None:
+                return raw
+        return found
 
     # cases ---------------------------------------------------------------------------
     def _cases(self, ca: list[Case], cb: list[Case]) -> Verification:
@@ -730,6 +737,10 @@ class _Checker:
         for i, c in enumerate(pivots):
             out[c] = m[i][width]
         return out
+
+
+def _listed(s: Expr) -> Case:
+    return tuple(s.items) if isinstance(s, And) else (s,)
 
 
 def _and(items: Case) -> Expr:

@@ -1185,16 +1185,20 @@ def _points_form(answer: Expr, unknowns: tuple[Sym, ...]) -> Expr | None:
 def _decide_system(
     goal: Expr, unknowns: tuple[Sym, ...], d: Derivation | None, compare: Compare, use_oracle: bool
 ) -> _Outcome:
-    """As :func:`_decide_equation`, for the solved form of a system."""
-    if d is not None and system_points(d.result, unknowns) is not None:
+    """As :func:`_decide_equation`, for the solved form of a system. The
+    answer is written inline in the unknowns' order (``x = 3 \\text{ and }
+    y = 2``), the last step's solved form rebuilt from its points."""
+    points = None if d is None else system_points(d.result, unknowns)
+    if d is not None and points is not None:
         step_status = worst_status(d.steps) if d.steps else VStatus.PASSED
         if step_status != VStatus.FAILED:
-            check = _system_answer_check(goal, d.result, unknowns, compare, use_oracle)
+            answer = system_answer(points, unknowns)
+            check = _system_answer_check(goal, answer, unknowns, compare, use_oracle)
             if check.status != VStatus.FAILED:
                 return _Outcome(
                     "full_steps",
                     d.steps,
-                    d.result,
+                    answer,
                     None,
                     _vdoc(_weakest(step_status, check.status), f"steps; {check.method}"),
                 )

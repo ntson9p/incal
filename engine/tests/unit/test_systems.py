@@ -18,6 +18,7 @@ from typing import Any
 import pytest
 import sympy
 
+from incal.core.rules import Context
 from incal.core.steps import Verification, VStatus
 from incal.ir.build import system_answer
 from incal.ir.nodes import EMPTY_SET, REALS, And, Eq, Expr, In, Int, Or, Sym, Tuple
@@ -26,7 +27,9 @@ from incal.parse import ParseError, parse_latex
 from incal.pipeline import solve
 from incal.present.latex import to_latex
 from incal.router import RouteError, route
-from incal.verify import equivalent
+from incal.solvers.system import solve_system as solve_with_steps
+from incal.verify import equivalent, verify_derivation
+from incal.verify.check import worst_status
 from incal.verify.systems import (
     cases_of,
     linear_row,
@@ -450,3 +453,185 @@ def test_nonlinear_answers_list_their_points() -> None:
 def test_a_system_with_an_inequality_is_unsolved_with_a_reason() -> None:
     doc = solve("x+y>1, x-y=2")
     assert doc["status"] == "unsolved" and doc["error_key"] == "route-system-inequality"
+
+
+# -- the methods with steps (P4.7c) ----------------------------------------------------------
+def _every_step(steps: list[Any]) -> list[Any]:
+    out: list[Any] = []
+    for st in steps:
+        out.append(st)
+        out.extend(_every_step(st.get("children", [])))
+    return out
+
+
+def solved_with_steps(source: str) -> tuple[dict[str, Any], Expr, tuple[Sym, ...]]:
+    """The pipeline's document, after checking that every step verifies,
+    and the engine's solved form, which must have SymPy's solutions."""
+    doc = solve(source)
+    assert doc["status"] == "full_steps", doc["verification"]
+    assert doc["verification"]["status"] == "passed", doc["verification"]
+    for st in _every_step(doc["steps"]):
+        assert st["verification"]["status"] == "passed", (st["title_text"], st["verification"])
+    problem = route(p(source))
+    found = solve_with_steps(problem.goal, problem.unknowns, Context(variable=problem.unknowns[0]))
+    assert found is not None
+    unknowns = problem.unknowns
+    assert sympy_points(found.result, unknowns) == sympy_points(problem.goal, unknowns)
+    return doc, found.result, unknowns
+
+
+def rules(doc: dict[str, Any]) -> list[str]:
+    return [st["rule_id"] for st in doc["steps"]]
+
+
+@pytest.mark.parametrize(
+    ("source", "method"),
+    [
+        # two linear equations: substitution when an unknown has coefficient ±1
+        ("x+y=5, x-y=1", "sys.substitute"),
+        ("-x+y=3, 2x+3y=4", "sys.substitute"),
+        ("y=2x+1, 3x-2y=-4", "sys.substitute"),
+        ("3x=6, x+2y=4", "sys.substitute"),
+        ("\\frac{x}{2}+\\frac{y}{3}=1, x-y=2", "sys.substitute"),
+        # otherwise elimination
+        ("2x+3y=12, 3x-2y=5", "sys.eliminate"),
+        ("2x+5y=16, 2x+3y=12", "sys.eliminate"),
+        ("3x+2y=7, 5x+2y=11", "sys.eliminate"),
+        ("4x-3y=-2, 6x+5y=16", "sys.eliminate"),
+        ("0.5x+1.5y=4, 2.5x-0.5y=4", "sys.eliminate"),
+        # three or more: rows
+        ("x+y+z=6, 2x-y+z=3, x+2y-z=2", "sys.eliminate_row"),
+        ("2x+y-z=8, -3x-y+2z=-11, -2x+y+2z=-3", "sys.eliminate_row"),
+        ("x+2y+3z=14, 2x+3y+z=11, 3x+y+2z=11", "sys.eliminate_row"),
+        ("2x+4y+6z=18, 4x+5y+6z=24, 3x+y-2z=4", "sys.eliminate_row"),
+        ("x-y=1, y-z=1, z-w=1, w+x=7", "sys.eliminate_row"),
+        # not linear
+        ("x+y=5, xy=6", "sys.substitute"),
+        ("y=x^2, y=2x+3", "sys.substitute"),
+        ("x^2+y^2=25, x+y=7", "sys.substitute"),
+        ("x^2+y^2=5, y=2x-1", "sys.substitute"),
+        ("x^2=4, y=x+1", "sys.back_substitute"),
+        ("y=\\frac{1}{x}, x-y=0", "sys.substitute"),
+        ("x^2+y=3, x^2-y=1", "sys.substitute"),
+        ("x^2+y^2=13, x^2-y^2=5", "sys.eliminate"),
+        ("2x^2+3y^2=35, 3x^2-2y^2=7", "sys.eliminate"),
+        ("x^2+y^2=25, x^2+2y^2=34", "sys.eliminate"),
+        ("xy=2, x+2y=5", "sys.substitute"),
+    ],
+)
+def test_the_method_a_teacher_picks(source: str, method: str) -> None:
+    doc, _, _ = solved_with_steps(source)
+    assert method in rules(doc)
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "x+y=2, 2x+2y=4",
+        "2x+4y=6, 3x+6y=9",
+        "x+y+z=1, x-y+2z=3",
+        "x+2y=3, 2x+4y=6, 3x+6y=9",
+        "x+y+z=2, 2x+2y+2z=4",
+    ],
+)
+def test_free_unknowns_are_the_later_ones(source: str) -> None:
+    doc, result, unknowns = solved_with_steps(source)
+    points = system_points(result, unknowns)
+    assert points is not None and len(points) == 1
+    free = [u for u, v in zip(unknowns, points[0], strict=True) if v is None]
+    assert free and free == list(unknowns[len(unknowns) - len(free) :])
+    assert doc["steps"][-1]["rule_id"] in ("sys.free", "sys.solve_equation")
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "x+y=2, x+y=3",
+        "2x+4y=6, 3x+6y=10",
+        "x+y=1, x-y=3, x+2y=5",
+        "x+y+z=1, x+y+z=2, x-y=0",
+        "x^2+y^2=1, x+y=5",
+        "xy=1, x+y=1",
+    ],
+)
+def test_no_solution_is_shown_by_a_step(source: str) -> None:
+    doc, result, unknowns = solved_with_steps(source)
+    assert system_points(result, unknowns) == []
+    assert doc["answer"]["latex"].endswith("\\in \\varnothing")
+    assert doc["steps"][-1]["rule_id"] in ("sys.contradiction", "sys.no_solution")
+
+
+def test_substitution_shows_the_steps_a_student_writes() -> None:
+    doc, _, _ = solved_with_steps("x+y=5, x-y=1")
+    assert [st["after_text"] for st in doc["steps"]] == [
+        "x = 5 - y and x - y = 1",
+        "x = 5 - y and 5 - y - y = 1",
+        "x = 5 - y and y = 2",
+        "x = 5 - 2 and y = 2",
+        "x = 3 and y = 2",
+    ]
+    # each step highlights the equation it changes
+    assert doc["steps"][0]["before"] == (
+        "\\begin{cases} \\htmlClass{hl-1}{x + y = 5} \\\\ x - y = 1 \\end{cases}"
+    )
+    assert doc["steps"][1]["after"] == (
+        "\\begin{cases} x = 5 - y \\\\ \\htmlClass{hl-1}{\\left(5 - y\\right) - y = 1} \\end{cases}"
+    )
+    assert doc["steps"][2]["kind"] == "group" and doc["steps"][2]["children"]
+    assert doc["answer"]["latex"] == "x = 3 \\text{ and } y = 2"
+
+
+def test_elimination_names_its_multipliers() -> None:
+    doc, _, _ = solved_with_steps("2x+3y=12, 3x-2y=5")
+    first = doc["steps"][0]
+    assert first["explanation_key"] == "sys-eliminate-scale-add"
+    assert first["after_text"] == "2*x + 3*y = 12 and 13*x = 39"
+    assert "4*x + 6*y = 24" in first["explanation_text"]
+    assert "9*x - 6*y = 15" in first["explanation_text"]
+
+
+def test_rows_are_reduced_with_whole_numbers() -> None:
+    doc, result, unknowns = solved_with_steps("x+y+z=6, 2x-y+z=3, x+2y-z=2")
+    assert system_points(result, unknowns) == [(Int(1), Int(2), Int(3))]
+    texts = [st["explanation_text"] for st in doc["steps"] if st["rule_id"] == "sys.eliminate_row"]
+    assert texts[0] == "We subtract 2 times equation 1 from equation 2, which removes x from it."
+    for st in doc["steps"]:
+        assert "/" not in st["after_text"], st["after_text"]
+
+
+def test_the_cases_of_a_nonlinear_system_are_sorted() -> None:
+    doc, _, _ = solved_with_steps("x^2+y^2=13, x^2-y^2=5")
+    alt = [a["latex"] for a in doc["answer"]["alt_forms"]]
+    assert alt == ["(x, y) \\in \\left\\{(-3, -2), (-3, 2), (3, -2), (3, 2)\\right\\}"]
+
+
+def test_values_are_written_over_one_denominator() -> None:
+    doc, _, _ = solved_with_steps("x^2+y^2=5, y=2x-1")
+    assert "\\frac{4\\sqrt{6} - 1}{5}" in doc["answer"]["latex"]
+
+
+def test_what_the_methods_cannot_do_is_left_to_sympy() -> None:
+    doc = solve("x^2+xy=6, y^2+xy=3")
+    assert doc["status"] in ("answer_only", "full_steps")
+    assert solve("y=e^x, y=x+2")["status"] == "unsolved"
+
+
+@pytest.mark.parametrize("n", [2, 3, 4])
+def test_random_linear_systems_are_solved_with_verified_steps(n: int) -> None:
+    """Random integer systems (unique, dependent and inconsistent ones):
+    every step verifies and the solved form is SymPy's."""
+    unknowns = (x, y, z, Sym("w"))[:n]
+    rng = random.Random(100 + n)
+    for _ in range(15):
+        rows = _random_system(rng, n)
+        if rng.random() < 0.3:  # a dependent or inconsistent row
+            rows[-1] = [a + b for a, b in zip(rows[0], rows[1], strict=True)]
+            rows[-1][-1] += rng.choice([0, 1])
+        goal = _written(rows, unknowns)
+        if len({u for e in goal.items for u in e.free_symbols()}) < n:
+            continue
+        found = solve_with_steps(goal, unknowns, Context(variable=unknowns[0]))
+        assert found is not None
+        assert sympy_points(found.result, unknowns) == sympy_points(goal, unknowns)
+        verified = verify_derivation(found, None, unknowns=unknowns)
+        assert worst_status(verified.steps) == VStatus.PASSED
