@@ -1,9 +1,9 @@
 # ADR-0017: Equations: relations, solution sets and their verification
 
-**Status:** Proposed (2026-12-21). The technical contract is in force on
+**Status:** Accepted (2026-12-21). The technical contract is in force on
 the `phase-4` branch. The product defaults in "Defaults" were chosen to
-match what Symbolab and Wolfram|Alpha show first, and wait for the product
-owner's confirmation.
+match what Symbolab and Wolfram|Alpha show first; the product owner
+confirmed all three on 2026-12-21.
 
 ## Context
 Phase 4 (docs/10) adds equations of all kinds, inequalities, systems,
@@ -140,7 +140,7 @@ corpus gate allows none.
   the check accepts. `answer_only` shows the oracle's verified set, with the
   L1 check derivation (substitute each solution, docs/13 §3.7).
 
-### 5. Defaults (product choices, to be confirmed)
+### 5. Defaults (product choices, confirmed 2026-12-21)
 1. **Real solutions.** The unknown is real, as in Symbolab and as in
    Wolfram|Alpha's first result. A polynomial with non-real roots says so
    in a step ("no real solutions: the discriminant is negative"). Complex
