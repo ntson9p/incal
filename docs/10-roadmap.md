@@ -203,17 +203,33 @@ solutions drawn with a fixed seed (12 derivatives, 25 integrals, 13 limits;
 ([reviews/phase3-exit-review.md](reviews/phase3-exit-review.md); the packet
 comes from `engine/tools/review_packet.py`).
 
-v1.0 hardening (2026-12-21). The limit corpus is a CI gate (job `limits`):
-the 509 problems with full steps keep them (`expect_status`), no
-verification fails, every answer is shown equal to the corpus reference by
-the verifier (`incal corpus run --check-answers`: 501 identical, 11 equal in
-another form such as `\frac{1}{e}` for `e^{-1}`, 19 "does not exist"), p95
-stays under 2 s (0.69 s measured; requirement N3 allows 4 s), and the native
-solutions are the same under two hash seeds. Limit steps state conditions on
-parameters (H4, docs/06 §3): dividing by a limit that holds parameters needs
-it not to be 0, so `\lim_{x\to 0}\frac{\sin ax}{\sin bx} = \frac{a}{b}` now has
-full steps for `b ≠ 0` (510 full steps; no other solution of the limit
-corpus or of the definite integrals changed).
+v1.0 hardening (2026-12-21). The limit corpus is a CI gate (job `limits`): the
+509 problems with full steps keep them (`expect_status`), no verification
+fails, every answer is shown equal to the corpus reference by the verifier
+(`incal corpus run --check-answers`: 501 identical, 11 equal in another form
+such as `\frac{1}{e}` for `e^{-1}`, 19 "does not exist"), p95 stays under 2 s
+(0.69 s measured; requirement N3 allows 4 s), and the native solutions are the
+same under two hash seeds. Limit steps state conditions on parameters (H4,
+docs/06 §3): dividing by a limit that holds parameters needs it not to be 0,
+so `\lim_{x\to 0}\frac{\sin ax}{\sin bx} = \frac{a}{b}` now has full steps for
+`b ≠ 0` (510 full steps; no other solution of the limit corpus or of the
+definite integrals changed). The public input path is fuzzed (H2,
+`engine/tools/fuzz_input.py`: random token runs, mutated corpus problems and
+inputs at the edges of the limits). The first run, 3000 inputs parsed and 1500
+solved, found no parser failure but 19 solver crashes or timeouts (7 groups by
+exception and place). Their causes: dense polynomials of degree `10^{100}`,
+power towers at sample points, `e^{Nx}` as a power of `e^x` for a 100-digit
+`N`, square parts of 32-digit numbers by trial division, `2^{depth}`
+normalizations of nested functions, a 5000th derivative, integers too long to
+print. Each has a bound now (docs/04 §5.1): at most 100 digits in a number, 64
+levels of nesting, derivatives up to order 10, polynomial degrees up to 1000,
+and numeric checks that refuse astronomically large values; recursion or
+memory exhaustion in a solver gives `unsolved` instead of an exception, and
+every failure document carries a stable `error_key`. No solution of the
+derivative, integral or limit corpora changed (the two Phase 0 golden failure
+documents gained their `error_key`). A second fuzz run with the same seed
+found no crash; 4 inputs still take over 30 s, of three slow shapes that the
+service's time limit bounds (docs/04 §5.1).
 
 Exit criteria: ≥ 90% full steps on a 500-problem limit corpus; 0 verification
 failures; the developer (optionally with a teacher) rates 50 random calculus

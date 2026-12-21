@@ -242,6 +242,49 @@ KNOWN_FUNCTIONS = frozenset({*_FUNCTIONS, *_SPECIAL, "log", "polylog"})
 """Functions with a value; any other name is an unknown function."""
 
 
+MAX_ARGUMENT_BITS = 4096
+"""Most functions are not evaluated at a number beyond ``2^{4096}`` in
+absolute value (about ``10^{1233}``; limits are sampled up to ``10^{128}``):
+``\\sin`` of it would need thousands of digits of π, and ``\\exp`` of it a
+binary exponent of thousands of digits. The functions of
+:data:`SCALE_FREE` are evaluated at any size."""
+
+SCALE_FREE = frozenset({"ln", "log", "abs", "arctan", "arccot", "arsinh", "arcosh"})
+"""Functions whose cost does not grow with the argument: ``\\ln`` of
+``e^{10^{128}}`` (a limit sample of ``\\ln(1+e^x)/x``) is ``10^{128}``."""
+
+MAX_RESULT_BITS = 2**1024
+"""The largest binary exponent of a power that is evaluated
+(``|b^x| < 2^{2^{1024}}``; ``e^t`` at the last limit sample ``t = 10^{128}``
+has about ``2^{427}``). mpmath stores the exponent as an integer, which
+stays cheap up to that size; a tower ``x^{x^{x^{x}}}`` goes past it."""
+
+
+_RESULT_EXPONENT_BITS = MAX_RESULT_BITS.bit_length() - 1
+
+
+def _huge(v: Mpc) -> bool:
+    return bool(v != 0 and mpmath.isfinite(v) and mpmath.mag(v) > MAX_ARGUMENT_BITS)
+
+
+def _power_too_large(b: Mpc, x: Mpc) -> bool:
+    """``b^x`` would have a binary exponent beyond :data:`MAX_RESULT_BITS`.
+
+    First a bound from the magnitudes alone (integers, so every ordinary
+    power costs almost nothing): ``|x| ≤ 2^{mag(x)+1}`` and
+    ``|\\ln b| ≤ |\\ln|b|| + π ≤ |mag(b)| + 6``. Only past it is
+    ``|x \\ln b|`` worked out, to 64 bits. ``mag`` is an ``int`` exactly
+    when its argument is finite and not 0."""
+    mag_b, mag_x = mpmath.mag(b), mpmath.mag(x)
+    if type(mag_b) is not int or type(mag_x) is not int:
+        return False  # 0, an infinity or nan: mpmath's power handles them
+    if mag_x + 1 + (abs(mag_b) + 6).bit_length() <= _RESULT_EXPONENT_BITS:
+        return False
+    with mpmath.workprec(64):
+        size = abs(x * mpmath.log(b))
+    return bool(size > MAX_RESULT_BITS)
+
+
 def mp_value(
     expr: Expr, env: Mapping[Sym, Mpc], functions: Functions = _NO_FUNCTIONS
 ) -> Mpc | None:
@@ -294,6 +337,8 @@ def _mp(e: Expr, env: Mapping[Sym, Mpc], fns: Functions = _NO_FUNCTIONS) -> Mpc 
     if isinstance(e, Pow):
         b, x = _mp(e.base, env, fns), _mp(e.exp, env, fns)
         if b is None or x is None or (b == 0 and mpmath.re(x) <= 0):
+            return None
+        if _power_too_large(b, x):
             return None
         return mpmath.power(b, x)
     if isinstance(e, Root):
@@ -489,6 +534,8 @@ def _bound(e: Expr, env: Mapping[Sym, Mpc], fns: Functions) -> Mpc | None:
 def _apply(e: Apply, env: Mapping[Sym, Mpc], fns: Functions) -> Mpc | None:
     args = [_mp(a, env, fns) for a in e.args]
     if any(a is None for a in args):
+        return None
+    if e.fn not in SCALE_FREE and any(_huge(a) for a in args):
         return None
     if e.fn == "log":
         base, x = args

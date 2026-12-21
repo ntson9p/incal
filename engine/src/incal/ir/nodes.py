@@ -13,6 +13,7 @@ Design rules:
 
 from __future__ import annotations
 
+import decimal
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from enum import Enum
@@ -24,6 +25,21 @@ if TYPE_CHECKING:
 
 Path = tuple[int, ...]
 """Address of a sub-expression: child indices from the root."""
+
+_STR_SAFE_BITS = 14_000
+"""Integers up to this many bits have fewer than 4300 digits, Python's
+default limit for ``str(int)``."""
+
+
+def int_text(n: int) -> str:
+    """The decimal digits of ``n``, also beyond Python's limit on
+    ``str(int)`` (which exists against slow conversions of untrusted
+    text; the numbers here come from the parser's bounded literals)."""
+    if n.bit_length() <= _STR_SAFE_BITS:
+        return str(n)
+    with decimal.localcontext() as ctx:
+        ctx.prec = decimal.MAX_PREC
+        return format(decimal.Decimal(n), "f")
 
 
 class Domain(Enum):

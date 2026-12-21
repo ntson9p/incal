@@ -237,7 +237,10 @@ def _generator(f: Expr, x: Sym) -> tuple[Vector, dict[str, tuple[Fraction, int]]
     top = math.gcd(*(int(r * den) for r in ratios.values()))
     unit = Fraction(top, den)
     t = tuple((p, e * unit) for p, e in ref)
-    return t, {k: (atoms[k][0], int(r / unit)) for k, r in ratios.items()}
+    powers = {k: (atoms[k][0], int(r / unit)) for k, r in ratios.items()}
+    if any(abs(n) > MAX_DEGREE for _c, n in powers.values()):
+        return None  # e^{1000x} and e^x: a polynomial of degree 1000 in t
+    return t, powers
 
 
 Rat = tuple[Poly, Poly, int]

@@ -155,6 +155,8 @@ def as_poly(e: Expr, x: Sym) -> poly.Poly | None:
             if base != x or not isinstance(exp, Fraction) or exp.denominator != 1 or exp < 0:
                 return None
             degree += int(exp)
+        if degree > poly.MAX_DEGREE:
+            return None
         coefficients[degree] = coefficients.get(degree, Fraction(0)) + t.coef
     if not coefficients:
         return ()
@@ -187,6 +189,8 @@ def constant_coefficients(e: Expr, x: Sym) -> list[Expr] | None:
                 return None
             else:
                 rest.append((base, exp))
+        if degree > poly.MAX_DEGREE:
+            return None
         by_degree.setdefault(degree, []).append(Term(t.coef, tuple(rest)))
     if not by_degree:
         return []

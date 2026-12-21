@@ -122,7 +122,7 @@ def solve(
     except ParseError as err:
         # The parser's message names the exact problem ("unknown command
         # \\foo"); it is English until a second locale needs keyed errors.
-        return _failure(latex, task, "invalid_input", err.message)
+        return _failure(latex, task, "invalid_input", err.message, err.key)
     clock.lap("parse")
     assumptions = [
         AssumptionDoc(
@@ -136,11 +136,19 @@ def solve(
     try:
         problem = route(parsed.expr, task)
     except RouteError as err:
-        doc = _failure(latex, task, "unsolved", _localized(bundle, err.key, str(err)))
+        doc = _failure(latex, task, "unsolved", _localized(bundle, err.key, str(err)), err.key)
         doc["assumptions"] = assumptions
         return doc
-    with metered() as meter:
-        doc = _solve_problem(latex, problem, bundle, clock, use_oracle, complete=complete)
+    try:
+        with metered() as meter:
+            doc = _solve_problem(latex, problem, bundle, clock, use_oracle, complete=complete)
+    except RecursionError:
+        # Inputs within the parser's limits can still nest past Python's
+        # recursion limit in some solver; that is a limit of the solver, not
+        # an error in the problem. Other exceptions are bugs and propagate.
+        doc = _resource_failure(latex, task, bundle, "solve-too-deep")
+    except MemoryError:
+        doc = _resource_failure(latex, task, bundle, "solve-out-of-memory")
     doc["assumptions"] = assumptions + [
         AssumptionDoc(
             id=key, message_key=key, message=_localized(bundle, key, key), chosen=problem.task
@@ -756,7 +764,16 @@ def _problem_doc(source: str, problem: Problem) -> ProblemDoc:
     )
 
 
-def _failure(source: str, task: str, status: SolutionStatus, error: str) -> SolutionDoc:
+RESOURCE_ERRORS = ("solve-too-deep", "solve-out-of-memory")
+"""The ``error_key`` of an ``unsolved`` document when the solver ran out of
+recursion depth or memory (the fuzzer, tools/fuzz_input.py, reports them)."""
+
+
+def _resource_failure(source: str, task: str, bundle: Bundle, key: str) -> SolutionDoc:
+    return _failure(source, task, "unsolved", _localized(bundle, key, key), key)
+
+
+def _failure(source: str, task: str, status: SolutionStatus, error: str, key: str) -> SolutionDoc:
     return SolutionDoc(
         schema=SCHEMA_ID,
         status=status,
@@ -770,6 +787,7 @@ def _failure(source: str, task: str, status: SolutionStatus, error: str) -> Solu
         verification=_vdoc(VStatus.UNKNOWN, "not solved"),
         steps=[],
         error=error,
+        error_key=key,
     )
 
 
@@ -782,4 +800,4 @@ def _localized(
         return fallback
 
 
-__all__ = ["problem_hash", "solve"]
+__all__ = ["RESOURCE_ERRORS", "problem_hash", "solve"]

@@ -11,7 +11,8 @@ key                                     example input
 ======================================= ======================================================
 ``parse-empty``                         ``""``, ``"\\,"``
 ``parse-too-long``                      more than 4096 characters
-``parse-too-deep``                      more than 200 nested sub-expressions
+``parse-too-deep``                      more than 64 nested sub-expressions
+``parse-number-too-long``               a number with more than 100 digits
 ``parse-bad-override``                  ``overrides={"foo": "x"}``, ``{"log-base-10": "foo"}``
 ``parse-trailing-operator``             ``x -``, ``x^2,``
 ``parse-missing-operand``               ``+x``, ``x + = 1``, ``(x+)``, ``|_{x=1}``

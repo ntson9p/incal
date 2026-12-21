@@ -39,6 +39,12 @@ route-implicit-variables = Implicit differentiation needs an equation in two var
 
 route-ambiguous-variable = The expression has several variables; we cannot tell which one to differentiate by. Write the derivative explicitly, for example with d/dx.
 
+route-order-too-high = Derivatives of order higher than 10 are not supported yet.
+
+solve-too-deep = The expression is nested too deeply for the solver.
+
+solve-out-of-memory = Solving this problem needs more memory than the solver may use.
+
 ## Routing assumptions
 
 assume-explicit-function = We read the equation as y given as a function of x and find dy/dx.

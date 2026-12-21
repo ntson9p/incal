@@ -211,6 +211,47 @@ expected, and suggest a fix.
 | `\lim \frac{1}{x}` | "Which variable and point? For example `\lim_{x\to 0}`." |
 | `\iint_D xy\,dA` | "Region integrals need the region. Write the iterated integral, for example `\int_0^1\int_0^x xy\,dy\,dx`." |
 
+### 5.1 Size limits (v1.0 hardening H2)
+
+Every failure document carries a stable `error_key` next to its message.
+The limits keep each problem's work bounded; the fuzzer
+(`tools/fuzz_input.py`) checks them with random and mutated input.
+
+| Limit | Value | Status, `error_key` |
+|---|---|---|
+| input length | 4096 characters | `invalid_input`, `parse-too-long` |
+| nesting (brackets, arguments, exponents, unary minus) | 64 levels | `invalid_input`, `parse-too-deep` |
+| digits in one number as written | 100 | `invalid_input`, `parse-number-too-long` |
+| order of a derivative | 10 | `unsolved`, `route-order-too-high` |
+| the solver runs out of recursion depth or memory | — | `unsolved`, `solve-too-deep` / `solve-out-of-memory` |
+
+Inside the solvers, exact arithmetic stays bounded: a power of a number is
+worked out only up to about 1233 digits, a polynomial is read into a list of
+coefficients only up to degree 1000, square factors are taken out of a root
+by trial division up to `10^5` (and when the rest is a square), and the
+numeric checks do not evaluate a function at a number beyond `2^{4096}` or a
+power whose result would have a binary exponent beyond `2^{1024}`. A
+problem past these bounds is not wrong: its steps stop earlier, or it is
+reported as not verified.
+
+Time is bounded by the service, not by these limits: each request runs in a
+worker with a time limit (10 s by default) and answers `timeout` past it.
+Three shapes within the limits are slow (measured on one core, 2026-12-21;
+the second fuzz run found nothing else over 30 s):
+
+- deep nests, because canonical keys and symbol sets are recomputed for
+  every sub-expression: the derivative of 30 nested sines takes about 5 s, an
+  integral of 30 nested square roots about a minute before it is given up as
+  `unsolved`;
+- long sums, because each of the n steps is checked numerically on the
+  whole n-term expression: `\int (x + x^2 + … + x^{99})\,dx` takes about 4 s;
+- definite integrals over astronomically long intervals, whose numeric
+  checks run quadrature that cannot converge:
+  `\int_{-10^{100}}^{2} x^5\cos x\,dx` takes tens of seconds.
+
+Caching per node and cheaper checks for these shapes are a performance work
+package, not part of H2.
+
 ## 6. Testing
 
 - **Specification tests**: every row of §2 and §4.

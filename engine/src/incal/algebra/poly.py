@@ -12,6 +12,10 @@ from fractions import Fraction
 
 Poly = tuple[Fraction, ...]
 
+MAX_DEGREE = 1000
+"""The highest degree read into a list of coefficients: ``x^{10^{50}}`` is
+not a polynomial the dense algorithms here can hold."""
+
 
 def trim(coefficients: list[Fraction] | Poly) -> Poly:
     """Drop trailing zero coefficients."""

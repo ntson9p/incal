@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from fractions import Fraction
-from math import gcd
+from math import gcd, isqrt
 
 from incal.algebra.simplify import simplify
 from incal.algebra.terms import read_sum
@@ -84,17 +84,33 @@ def surd_of(e: Expr) -> Surd | None:
     return (c, n)
 
 
+SQUARE_TRIAL_LIMIT = 10**5
+"""Trial divisors tried by :func:`square_part`: every number below
+``10^{10}`` is reduced completely."""
+
+
+def square_part(n: int) -> tuple[int, int]:
+    """``n = k^2 m`` (``n ≥ 1``) with ``m`` free of the squares of primes up
+    to :data:`SQUARE_TRIAL_LIMIT`, and ``m = 1`` when the rest is a square:
+    square-free for every ``n < 10^{10}``. Larger numbers may keep the
+    square of a large prime inside ``m``, which is still correct, only not
+    the simplest form; factoring them would take too long."""
+    k, m, d = 1, n, 2
+    while d * d <= m and d <= SQUARE_TRIAL_LIMIT:
+        while m % (d * d) == 0:
+            m //= d * d
+            k *= d
+        d += 1
+    r = isqrt(m)
+    if m > 1 and r * r == m:
+        return k * r, 1
+    return k, m
+
+
 def times_sqrt(c: Fraction, n: int, m: int) -> Surd:
     """``c√n · √m`` with the square part of ``n·m`` taken out."""
-    p = n * m
-    out = 1
-    k = 2
-    while k * k <= p:
-        while p % (k * k) == 0:
-            p //= k * k
-            out *= k
-        k += 1
-    return (c * out, p)
+    k, p = square_part(n * m)
+    return (c * k, p)
 
 
 def surd_expr(s: Surd) -> Expr:

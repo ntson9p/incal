@@ -29,7 +29,7 @@ import mpmath
 
 from incal.algebra import poly
 from incal.algebra.terms import normalize
-from incal.algebra.values import pi_multiple
+from incal.algebra.values import pi_multiple, square_part
 from incal.ir.build import PI, add, mul, num, sub
 from incal.ir.nodes import Apply, Expr, Frac, Int, Mul, Neg, Pow, Root, Sym
 from incal.solvers.integral.common import FULL, as_poly, depends, linear_parts, rational, tidy
@@ -174,14 +174,8 @@ def _quadratic_roots(q: poly.Poly) -> list[Expr] | None:
 
 
 def _square_part(n: int) -> tuple[int, int]:
-    """``n = k^2 m`` with ``m`` square-free."""
-    k, m, d = 1, n, 2
-    while d * d <= m:
-        while m % (d * d) == 0:
-            m //= d * d
-            k *= d
-        d += 1
-    return k, m
+    """``n = k^2 m`` (:func:`incal.algebra.values.square_part`)."""
+    return square_part(n)
 
 
 def _surd(p: Fraction, r: Fraction, m: int) -> Expr:

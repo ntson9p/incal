@@ -44,6 +44,7 @@ from incal.ir.nodes import (
     Tuple,
     Wild,
     WildSeq,
+    int_text,
 )
 
 PREC_REL = 1
@@ -144,10 +145,10 @@ class _Printer:
 
     def _node(self, e: Expr, path: Path) -> str:
         if isinstance(e, Int):
-            return str(e.value)
+            return int_text(e.value)
         if isinstance(e, Rat):
             sign = "-" if e.p < 0 else ""
-            return f"{sign}\\frac{{{abs(e.p)}}}{{{e.q}}}"
+            return f"{sign}\\frac{{{int_text(abs(e.p))}}}{{{int_text(e.q)}}}"
         if isinstance(e, Dec):
             return e.text
         if isinstance(e, Sym):

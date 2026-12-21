@@ -36,6 +36,12 @@ from incal.ir.subst import substitute
 from incal.solvers.derivative.variants import Implicit, Line, dependent
 from incal.verify import equivalent
 
+MAX_DERIVATIVE_ORDER = 10
+"""The highest order of a derivative the solvers take on. Each order is a
+level of steps, each checked numerically with a derivative of that order,
+so the work grows quickly (order 10 of ``x^3 e^x`` takes about 2 s, order
+20 over 20 s). Problems with a higher order are not supported yet."""
+
 TASKS = (
     "auto",
     "differentiate",
@@ -82,6 +88,11 @@ def route(expr: Expr, task: str = "auto") -> Problem:
     """The problem to solve for ``expr`` and the requested ``task``."""
     if task not in TASKS:
         raise RouteError("route-unknown-task", f"unknown task {task!r}")
+    if any(isinstance(n, Derivative) and n.order > MAX_DERIVATIVE_ORDER for _, n in expr.walk()):
+        raise RouteError(
+            "route-order-too-high",
+            f"derivatives of order above {MAX_DERIVATIVE_ORDER} are not supported yet",
+        )
     if task in ("tangent_line", "normal_line"):
         return _line_problem(expr, task)
     if task == "implicit_differentiate":

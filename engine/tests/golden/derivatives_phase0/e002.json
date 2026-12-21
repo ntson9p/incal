@@ -17,5 +17,6 @@
     "method": "not solved"
   },
   "steps": [],
-  "error": "This kind of problem is not supported yet. Write it as a derivative, an integral or a limit, for example d/dx(x^2), ∫ x^2 dx or lim_(x→0) sin(x)/x, or choose a task such as \"differentiate\" or \"integrate\"."
+  "error": "This kind of problem is not supported yet. Write it as a derivative, an integral or a limit, for example d/dx(x^2), ∫ x^2 dx or lim_(x→0) sin(x)/x, or choose a task such as \"differentiate\" or \"integrate\".",
+  "error_key": "route-unsupported"
 }

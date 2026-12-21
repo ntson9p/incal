@@ -18,6 +18,7 @@ from incal.ir.nodes import (
     Sym,
     Wild,
     WildSeq,
+    int_text,
 )
 
 _MAX_EXPONENT = 10_000  # guard against 2^(10^9) during exact folding
@@ -122,5 +123,5 @@ def _key(expr: Expr) -> str:
     kids = [_key(c) for c in expr.children()]
     if isinstance(expr, (Add, Mul)):
         kids.sort()
-    head = ",".join(repr(h) for h in expr.head())
+    head = ",".join(int_text(h) if type(h) is int else repr(h) for h in expr.head())
     return f"{head}({';'.join(kids)})" if kids else head

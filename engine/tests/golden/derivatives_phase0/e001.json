@@ -17,5 +17,6 @@
     "method": "not solved"
   },
   "steps": [],
-  "error": "The expression ends after `+`; something is missing after it."
+  "error": "The expression ends after `+`; something is missing after it.",
+  "error_key": "parse-trailing-operator"
 }

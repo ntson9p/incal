@@ -31,7 +31,7 @@ from collections.abc import Mapping
 from incal.parse.errors import ParseError, Span
 from incal.parse.interpret import ABS_BARS, COMMA_LIST, check_overrides, interpret
 from incal.parse.normalize import normalize
-from incal.parse.pratt import MAX_DEPTH, Parser
+from incal.parse.pratt import MAX_DEPTH, MAX_DIGITS, Parser
 from incal.parse.raw import Raw
 from incal.parse.result import Assumption, ParseResult
 from incal.parse.tokens import Kind, Token, scan
@@ -124,6 +124,7 @@ def _comma(source: str, span: Span, chosen: str) -> Assumption:
 
 __all__ = [
     "MAX_DEPTH",
+    "MAX_DIGITS",
     "MAX_LENGTH",
     "Assumption",
     "ParseError",

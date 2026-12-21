@@ -76,6 +76,9 @@ MAX_EXPANDED_TERMS = 16
 terms (before like terms are combined)."""
 
 _MAX_NUMERIC_EXPONENT = 64
+_MAX_FOLDED_BITS = 4096
+"""The largest numerator or denominator (in bits, about 1233 digits) a power
+of a number is worked out to; larger powers stay written as powers."""
 _MAX_PASSES = 4
 _E = Const(ConstKind.E)
 
@@ -498,6 +501,10 @@ def _collect(e: Expr, k: Fraction, acc: _Acc, o: Options) -> None:
                 acc.coef = -acc.coef
             acc.mul_power(_opaque(Apply(e.fn, (arg.arg,), e.meta), o), k)
             return
+        # the argument is normalized already: _opaque would do it again, and
+        # nested functions (sin(sin(…))) would cost 2^depth
+        acc.mul_power(e.rebuild((arg,)), k)
+        return
 
     acc.mul_power(_opaque(e, o), k)
 
@@ -794,6 +801,9 @@ def _rational_power(v: Fraction, k: Fraction) -> Fraction | None:
     """``v^k`` if it is rational and of moderate size, else ``None``."""
     if abs(k.numerator) > _MAX_NUMERIC_EXPONENT:
         return None
+    size = max(v.numerator.bit_length(), v.denominator.bit_length())
+    if size * abs(k.numerator) > _MAX_FOLDED_BITS * k.denominator:
+        return None
     if v == 0:
         return Fraction(0) if k > 0 else None
     if k.denominator == 1:
@@ -1030,7 +1040,7 @@ def _as_poly(b: Expr) -> tuple[str, Expr, poly.Poly] | None:
         if len(u.factors) != 1:
             return None
         base, e = u.factors[0]
-        if not (isinstance(e, Fraction) and e.denominator == 1 and e > 0):
+        if not (isinstance(e, Fraction) and e.denominator == 1 and 0 < e <= poly.MAX_DEGREE):
             return None
         if isinstance(base, Add) or not base.free_symbols():
             return None

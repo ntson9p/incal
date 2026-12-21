@@ -105,6 +105,12 @@ class SolutionDoc(TypedDict):
     verification: VerificationDoc
     steps: list[StepDoc]
     error: NotRequired[str]
+    """Why there is no solution (``invalid_input``, ``unsolved``): a sentence
+    for the reader."""
+    error_key: NotRequired[str]
+    """The message id of ``error``, stable for clients: a parse error
+    (``parse-too-long``), a routing error (``route-order-too-high``) or a
+    limit of the solver (``solve-too-deep``, ``solve-out-of-memory``)."""
     timings_ms: NotRequired[dict[str, float]]
     work_units: NotRequired[int]
     """Algebra work units spent (:mod:`incal.core.work`), with the timings."""

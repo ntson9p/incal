@@ -71,9 +71,16 @@ BP_MUL = 30
 BP_JUXT = 35
 BP_POW = 40
 
-MAX_DEPTH = 200
+MAX_DEPTH = 64
 """Maximum nesting of sub-expressions (brackets, arguments, exponents, unary
-minus, function arguments)."""
+minus, function arguments). Textbook problems nest about 10 deep; the
+solvers recurse several frames per level, and their work grows quickly with
+the depth (docs/04 §5.1)."""
+
+MAX_DIGITS = 100
+"""Most digits in one number as written (``2.50`` has 3). Longer numbers do
+not occur in calculus problems, and their powers and products would make
+the exact arithmetic of the solvers slow."""
 
 _CLOSER = {"(": ")", "[": "]", "{": "}"}
 _INFIX_CHARS = "+=^_,'/"
@@ -292,6 +299,13 @@ class Parser:
         t = self._peek()
         if t.kind is Kind.NUM:
             self._advance()
+            digits = sum(c.isdigit() for c in t.text)
+            if digits > MAX_DIGITS:
+                raise ParseError(
+                    f"A number is too long ({digits} digits; the limit is {MAX_DIGITS}).",
+                    t.span,
+                    "parse-number-too-long",
+                )
             return RNum(t.text, t.span)
         if t.kind is Kind.LETTER:
             if self._at_differential():

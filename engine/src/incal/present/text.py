@@ -35,6 +35,7 @@ from incal.ir.nodes import (
     Tuple,
     Wild,
     WildSeq,
+    int_text,
 )
 from incal.present.latex import (
     PREC_ADD,
@@ -73,9 +74,9 @@ def _p(e: Expr, min_prec: int) -> str:
 
 def _node(e: Expr) -> str:
     if isinstance(e, Int):
-        return str(e.value)
+        return int_text(e.value)
     if isinstance(e, Rat):
-        return f"{e.p}/{e.q}"
+        return f"{int_text(e.p)}/{int_text(e.q)}"
     if isinstance(e, Dec):
         return e.text
     if isinstance(e, Sym):

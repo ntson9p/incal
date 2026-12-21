@@ -81,6 +81,11 @@ future client (web, mobile, third party) can generate an SDK from it.
 `status` is one of `full_steps`, `partial_steps`, `answer_only`, `unsolved`,
 `invalid_input`, `timeout`.
 
+A document the engine could not solve (`unsolved`, `invalid_input`) also has
+`error`, the localized message, and `error_key`, its stable message key (for
+example `parse-too-deep` or `route-order-too-high`; docs/04 §5.1). Clients
+branch on the key, never on the text.
+
 Text fields are already localized for the requested locale; the raw message
 keys are also available (`"title_key"`) for clients that localize themselves.
 
