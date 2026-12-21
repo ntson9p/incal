@@ -61,7 +61,9 @@ class SolveOptions(_Strict):
     )
     settings: ReadingSettings = Field(default_factory=ReadingSettings)
     timings: bool = Field(
-        default=False, description="Include `timings_ms` (not deterministic) in the answer."
+        default=False,
+        description="Include `timings_ms` (not deterministic) and the engine's `work_units` "
+        "in the answer.",
     )
 
 

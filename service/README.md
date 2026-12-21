@@ -81,7 +81,7 @@ from the Pydantic models and the engine's `SolutionDoc`). The interactive
 | `GET /v1/tasks` | `200`: tasks (read from `incal.router.TASKS` at runtime), locales, options and whether each has an effect yet, limits. |
 | `POST /v1/feedback` | `201 {status: "stored"}`; `422` invalid. Stores problem hash, step id, kind (`wrong`, `unclear`, `too_long`, `other`), comment (≤ 2000 chars), engine version, time. |
 | `GET /v1/health` | `200` `ok` or `degraded` (a worker is being replaced); `503` `unavailable` (no worker or no database). |
-| `GET /v1/version` | `200`: service, engine and rule-base versions; answer engines with their versions (from package metadata). |
+| `GET /v1/version` | `200`: service, engine and rule-base versions; answer engines with their versions, by name, as the workers report them (SymPy always; FriCAS, Giac and Maxima where installed). |
 | `GET /v1/source` | `200`: repository URL, license, commit (from `INCAL_SOURCE_COMMIT`) or else the version. |
 
 Request body of `/v1/solve` and `/v1/parse` (docs/09 §1.1):
@@ -104,7 +104,8 @@ Request body of `/v1/solve` and `/v1/parse` (docs/09 §1.1):
 - `options.detail`, `alternatives`, `settings`: accepted and validated, no
   effect yet (reserved for the engine; `/v1/tasks` says so).
 - `options.timings`: adds `timings_ms` (engine phases, `queue`, `worker`,
-  `total`). Timings are the only part of an answer that is not deterministic.
+  `total`) and, on a fresh solve, the engine's `work_units`. Timings are the
+  only part of an answer that is not deterministic; neither is cached.
 
 Errors always look like `{"error": {"key": "...", "message": "...", ...}}`
 (`span` for parse errors, `details` for 422) and never contain a stack trace.
@@ -124,6 +125,15 @@ long-lived worker processes (`incal_service.pool`):
   that one process (SIGKILL) and a replacement is started in the
   background; the job ends as `timeout`. A crash or a `MemoryError` under
   the `RLIMIT_AS` cap is handled the same way.
+- Each worker starts the answer engines that are installed (FriCAS, Giac,
+  Maxima; `INCAL_ORACLE_ENGINES=fricas,giac` chooses some) as processes of
+  its own, warm for the first request, and reports their versions. Each
+  engine process caps itself at 2 GiB of address space and 20 CPU minutes,
+  apart from the worker's `INCAL_MEMORY_LIMIT_MB`: budget up to three of
+  them per worker. Engines run in sessions of their own, so a worker is
+  always killed together with the processes it started (Linux: found in
+  `/proc`); otherwise an engine stopped mid-request would compute on
+  unattended.
 - Why not `ProcessPoolExecutor`: it cannot stop a single task, and killing
   one of its processes breaks the whole executor. Why not one process per
   job: it pays a start-up per request and keeps nothing warm; recycling

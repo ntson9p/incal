@@ -229,7 +229,17 @@ every failure document carries a stable `error_key`. No solution of the
 derivative, integral or limit corpora changed (the two Phase 0 golden failure
 documents gained their `error_key`). A second fuzz run with the same seed
 found no crash; 4 inputs still take over 30 s, of three slow shapes that the
-service's time limit bounds (docs/04 §5.1).
+service's time limit bounds (docs/04 §5.1). The service runs end to end with
+the real engine and the answer engines (H3, `service/tests/test_engines.py`;
+the CI job `service` installs FriCAS, Giac and Maxima): it hands over the
+engine's documents unchanged (integrals, limits, failures with their
+`error_key`), and the answer engines answer under the workers' 1 GB memory
+cap. Three faults were found and fixed: a worker killed at its time limit left
+its answer engines computing unattended (FriCAS was seen at 1.4 GB, 50 s after
+its worker was gone; a worker is now killed together with the processes it
+started); the engine's `work_units` leaked into every answer and into the
+cache (now sent only with the timings); and `/v1/version` listed SymPy alone
+(the workers now report every engine with its version).
 
 Exit criteria: ≥ 90% full steps on a 500-problem limit corpus; 0 verification
 failures; the developer (optionally with a teacher) rates 50 random calculus

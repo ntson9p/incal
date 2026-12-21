@@ -9,7 +9,9 @@ SymPy: the API process imports it for the request types.
 
 Protocol (pickled tuples over a duplex :class:`multiprocessing.Pipe`):
 
-* child → parent at start: ``("ready", pid)`` or ``("failed", error_name)``;
+* child → parent at start: ``("ready", pid, versions)`` or
+  ``("failed", error_name)``; ``versions`` lists ``(name, version)`` of the
+  answer engines this worker can use (:func:`oracle_versions`);
 * parent → child: an :class:`EngineRequest`, or ``None`` to stop;
 * child → parent: ``("ok", solution_doc)`` or
   ``("error", error_name, fatal)``. Only the exception's *class name*
@@ -21,9 +23,12 @@ Nothing here may talk to the network or call a model (CLAUDE.md).
 
 from __future__ import annotations
 
+import contextlib
 import inspect
 import os
 import signal
+import threading
+import time
 from collections.abc import Callable
 from functools import cache
 from multiprocessing.connection import Connection
@@ -70,6 +75,48 @@ def engine_solve(request: EngineRequest) -> SolutionDoc:
     return solve(request["latex"], request["task"], request["locale"], timings=True, **kwargs)
 
 
+VERSION_WAIT_S = 15.0
+"""How long a starting worker waits for the answer engines to report their
+versions (well under the start-up timeout): an engine that has not
+answered by then is left out, so a broken one cannot stop the service."""
+
+
+def oracle_versions(wait_s: float = VERSION_WAIT_S) -> list[tuple[str, str]]:
+    """``(name, version)`` of every answer engine installed, by name: SymPy
+    and those of FriCAS, Giac and Maxima that start within ``wait_s`` (their
+    processes then stay warm for the first request). An engine that fails
+    to say is left out: the service then reports fewer engines, never an
+    error."""
+    from incal.oracle.answers import display_name  # noqa: PLC0415
+    from incal.oracle.engines import default_portfolio  # noqa: PLC0415
+
+    try:
+        engines = default_portfolio().engines
+    except Exception:
+        return []
+    said: dict[str, str] = {}
+
+    def ask(name: str, version: Callable[[], str | None]) -> None:
+        with contextlib.suppress(Exception):
+            if answer := version():
+                said[name] = answer
+
+    threads = [threading.Thread(target=ask, args=(e.name, e.version), daemon=True) for e in engines]
+    for t in threads:
+        t.start()
+    deadline = time.monotonic() + wait_s
+    for t in threads:
+        t.join(max(0.0, deadline - time.monotonic()))
+    found = []
+    for e in engines:
+        version = said.get(e.name)
+        if version:
+            prefix = e.name + " "
+            plain = version[len(prefix) :] if version.startswith(prefix) else version
+            found.append((display_name(e.name), plain))
+    return sorted(found)
+
+
 def limit_memory(limit_bytes: int | None) -> bool:
     """Cap this process's address space (``RLIMIT_AS``); False where the
     platform cannot (no ``resource`` module, or the call is refused)."""
@@ -99,7 +146,7 @@ def worker_main(conn: Connection, solve_fn: SolveFn, memory_limit: int | None) -
     except Exception as exc:
         conn.send(("failed", type(exc).__name__))
         return
-    conn.send(("ready", os.getpid()))
+    conn.send(("ready", os.getpid(), oracle_versions()))
     while True:
         try:
             request = conn.recv()

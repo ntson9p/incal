@@ -12,12 +12,17 @@ Magic inputs (anything else goes to the real engine unchanged):
 ``RAISE``            raise inside the worker (an engine bug)
 ``DIE``              exit the worker process abruptly (a crash)
 ``ALLOC:<MiB>``      allocate that much memory (hits ``RLIMIT_AS``)
+``SPAWN:<path>``     start a process group in a session of its own, as an
+                     answer engine is started, write its id to ``path``,
+                     then sleep past any time limit
 """
 
 from __future__ import annotations
 
 import os
+import subprocess
 import time
+from pathlib import Path
 
 from incal.present.schema import SolutionDoc, SolutionStatus
 from incal_service.worker import WARMUP_REQUEST, EngineRequest, engine_solve
@@ -51,6 +56,16 @@ def fake_solve(request: EngineRequest) -> SolutionDoc:
         raise RuntimeError(SECRET)
     if latex == "DIE":
         os._exit(3)
+    if latex.startswith("SPAWN:"):
+        # a shell and its own child, like an engine and its helpers
+        group = subprocess.Popen(
+            ["/bin/sh", "-c", "sleep 600 & sleep 600"],
+            stdin=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+        Path(latex.split(":", 1)[1]).write_text(str(group.pid))
+        time.sleep(600)
+        return _real(request)
     if latex.startswith("ALLOC:"):
         block = bytearray(int(latex.split(":", 1)[1]) * 1024 * 1024)
         block[-1] = 1

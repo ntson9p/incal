@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import time
+from pathlib import Path
 
 import pytest
 
@@ -73,6 +74,37 @@ def test_timeout_kills_and_replaces_the_worker(make_client: ClientFactory) -> No
     retry = client.post("/v1/solve", json={"latex": "SLEEP:30"})
     assert retry.status_code == 202  # solved again, not served from the cache
     wait_job(client, retry.json()["job_id"], timeout=10)
+
+
+def _live_members(group: int) -> list[int]:
+    """Processes of process group ``group`` that have not exited."""
+    found = []
+    for entry in os.listdir("/proc"):
+        if not entry.isdigit():
+            continue
+        try:
+            stat = Path(f"/proc/{entry}/stat").read_bytes()
+        except OSError:
+            continue
+        state, _ppid, pgrp = stat[stat.rfind(b")") + 2 :].split()[:3]
+        if int(pgrp) == group and state != b"Z":
+            found.append(int(entry))
+    return found
+
+
+@pytest.mark.skipif(not Path("/proc/self/stat").exists(), reason="needs /proc (Linux)")
+def test_timeout_kills_the_processes_the_worker_started(
+    make_client: ClientFactory, tmp_path: Path
+) -> None:
+    """An answer engine runs in a session of its own; when its worker is
+    killed mid-request it must go too, not compute on unattended."""
+    client = make_client(workers=1, sync_budget_s=5.0, time_limit_s=1.0)
+    started = tmp_path / "group"
+    r = client.post("/v1/solve", json={"latex": f"SPAWN:{started}"})
+    assert r.status_code == 200
+    assert r.json()["status"] == "timeout"
+    group = int(started.read_text())
+    wait_until(lambda: not _live_members(group), timeout=5)
 
 
 def test_timeout_within_the_sync_budget_is_a_200(make_client: ClientFactory) -> None:

@@ -53,12 +53,14 @@ def test_timings_only_on_request(client: TestClient) -> None:
     plain = client.post("/v1/solve", json={"latex": latex})
     timed = client.post("/v1/solve", json={"latex": latex, "options": {"timings": True}})
     assert "timings_ms" not in plain.json()
+    assert "work_units" not in plain.json()
     timings = timed.json()["timings_ms"]
     assert "total" in timings
     fresh = client.post(
         "/v1/solve", json={"latex": r"\frac{d}{dx}x^7", "options": {"timings": True}}
     )
     assert {"queue", "worker", "total"} <= set(fresh.json()["timings_ms"])
+    assert isinstance(fresh.json()["work_units"], int)
     # The cached copy never contains timings.
     assert render(timed.json(), None) == plain.text
 

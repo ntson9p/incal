@@ -488,13 +488,16 @@ def create_app(settings: Settings | None = None, *, solve_fn: SolveFn | None = N
         )
 
     @app.get("/v1/version", response_model=VersionResponse, summary="Versions")
-    async def version() -> VersionResponse:
+    async def version(service: ServiceDep) -> VersionResponse:
+        # The workers report the answer engines they can use; package
+        # metadata (SymPy alone) stands in until one has.
+        oracles = service.pool.oracles or tuple(oracle_versions())
         return VersionResponse(
             service_version=__version__,
             engine_version=engine_version(),
             engine_package_version=engine_package_version(),
             rules_version=rules_version(),
-            oracles=[OracleInfo(name=n, version=v) for n, v in oracle_versions()],
+            oracles=[OracleInfo(name=n, version=v) for n, v in oracles],
         )
 
     @app.get("/v1/source", response_model=SourceResponse, summary="Source code (AGPL-3.0 §13)")

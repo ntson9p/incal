@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 import subprocess
 import sys
 from dataclasses import replace
@@ -30,7 +31,15 @@ def test_version(client: TestClient) -> None:
     assert body["engine_version"] == incal.engine_version()
     assert body["engine_package_version"] == incal.__version__
     assert body["rules_version"] == incal.RULES_VERSION
-    assert body["oracles"] == [{"name": "SymPy", "version": metadata.version("sympy")}]
+    # SymPy always; FriCAS, Giac and Maxima where installed, as the workers
+    # report them, by name
+    oracles = body["oracles"]
+    assert {"name": "SymPy", "version": metadata.version("sympy")} in oracles
+    names = [o["name"] for o in oracles]
+    assert names == sorted(names)
+    installed = {"FriCAS": "fricas", "Giac": "giac", "Maxima": "maxima"}
+    assert set(names) - {"SymPy"} == {n for n, exe in installed.items() if shutil.which(exe)}
+    assert all(o["version"] for o in oracles)
 
 
 def test_source_without_commit(client: TestClient) -> None:

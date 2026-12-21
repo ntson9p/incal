@@ -8,8 +8,8 @@ job id (202) and kept for ``job_ttl_s`` after it ends so it can be polled.
 
 Determinism: a Solution is serialised by :func:`render` only; the cached
 text is exactly the text a fresh solve produces, so repeated requests get
-byte-identical bodies. ``timings_ms`` is added only on request and never
-cached.
+byte-identical bodies. ``timings_ms`` (and the engine's ``work_units``) is
+added only on request and never cached.
 
 Logging (INFO): problem hash, task, status and timings — never the input.
 """
@@ -43,14 +43,21 @@ ERROR_KEYS = {
 }
 
 
+MEASUREMENTS = ("timings_ms", "work_units")
+"""What the engine adds to a Solution with its timings (the workers always
+ask for them): sent only when the client asks, never cached."""
+
+
 def solution_body(
     doc: SolutionDoc | Mapping[str, object], timings: Mapping[str, float] | None
 ) -> dict[str, object]:
-    """A Solution as sent: keys in the engine's order, ``timings_ms`` only
-    when ``timings`` is given."""
-    body = {k: v for k, v in doc.items() if k != "timings_ms"}
+    """A Solution as sent: keys in the engine's order; ``timings_ms`` and
+    the engine's ``work_units`` only when ``timings`` is given."""
+    body = {k: v for k, v in doc.items() if k not in MEASUREMENTS}
     if timings is not None:
         body["timings_ms"] = dict(timings)
+        if "work_units" in doc:
+            body["work_units"] = doc["work_units"]
     return body
 
 

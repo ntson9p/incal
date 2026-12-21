@@ -11,6 +11,11 @@ that one process (``SIGKILL``) and the pool starts a replacement in the
 background; the job ends as ``timeout``. A worker that dies (crash, out of
 memory) is detected the same way (EOF on its pipe) and replaced.
 
+A worker is always killed with the processes it started (:func:`kill_tree`):
+the answer engines (FriCAS, Giac, Maxima) run in sessions of their own, and
+one killed in the middle of a request would otherwise go on computing, up
+to its own CPU limit, after its worker is gone.
+
 Why not the alternatives:
 
 * ``concurrent.futures.ProcessPoolExecutor`` cannot stop one running task;
@@ -41,6 +46,8 @@ import asyncio
 import contextlib
 import logging
 import multiprocessing
+import os
+import signal
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
@@ -110,6 +117,55 @@ class PoolStats:
     replaced: int = 0
 
 
+def child_pids(pid: int) -> list[int]:
+    """Processes whose parent is ``pid``, from ``/proc`` (Linux; an empty
+    list where there is no ``/proc``)."""
+    found: list[int] = []
+    try:
+        entries = os.listdir("/proc")
+    except OSError:
+        return found
+    for entry in entries:
+        if not entry.isdigit():
+            continue
+        try:
+            with open(f"/proc/{entry}/stat", "rb") as f:
+                stat = f.read()
+        except OSError:
+            continue
+        # "pid (comm) state ppid ...": comm may hold spaces and parentheses
+        fields = stat[stat.rfind(b")") + 2 :].split()
+        if len(fields) > 1 and int(fields[1]) == pid:
+            found.append(int(entry))
+    return sorted(found)
+
+
+def kill_tree(process: BaseProcess) -> None:
+    """``SIGKILL`` a worker and every process it started.
+
+    The worker is stopped first (``SIGSTOP``): it then starts no new process
+    and reaps none, so the ids of its children cannot be reused while they
+    are killed. A child that leads its own process group (an answer engine:
+    ``start_new_session``) is killed with its group, so the engine's own
+    helpers go too; any other child alone. Without ``/proc`` only the worker
+    is killed."""
+    pid = process.pid
+    if pid is None or process.exitcode is not None:
+        return
+    stop = getattr(signal, "SIGSTOP", None)
+    if stop is not None:
+        with contextlib.suppress(OSError):
+            os.kill(pid, stop)
+        for child in child_pids(pid):
+            with contextlib.suppress(OSError):
+                if os.getpgid(child) == child:
+                    os.killpg(child, signal.SIGKILL)
+                else:
+                    os.kill(child, signal.SIGKILL)
+    with contextlib.suppress(Exception):
+        process.kill()
+
+
 class _Worker:
     """Parent-side handle of one worker process. Blocking methods run in
     the pool's threads, never on the event loop."""
@@ -139,10 +195,10 @@ class _Worker:
         return Outcome("error", error=str(reply[1]), retire=bool(reply[2]))
 
     def kill(self) -> None:
-        """Stop the process now (SIGKILL) and reap it."""
+        """Stop the process and those it started now (SIGKILL) and reap it."""
         with contextlib.suppress(Exception):
             if self.process.is_alive():
-                self.process.kill()
+                kill_tree(self.process)
             self.process.join(5)
         with contextlib.suppress(Exception):
             self.conn.close()
@@ -191,6 +247,9 @@ class WorkerPool:
         self._admitted = 0
         self._background: set[asyncio.Task[None]] = set()
         self._closed = False
+        self.oracles: tuple[tuple[str, str], ...] = ()
+        """``(name, version)`` of the answer engines, as the last worker to
+        start reported them."""
 
     # -- state -------------------------------------------------------------
 
@@ -284,7 +343,7 @@ class WorkerPool:
                 # The thread still owns the worker: killing the process makes
                 # its poll return at once; the worker is then replaced.
                 with contextlib.suppress(Exception):
-                    worker.process.kill()
+                    kill_tree(worker.process)
                 self._retire(worker, "cancelled")
                 raise
             self._after(worker, outcome)
@@ -319,7 +378,7 @@ class WorkerPool:
         log.debug("retiring solver worker pid=%d reason=%s", worker.pid, reason)
         if self._closed:
             with contextlib.suppress(Exception):
-                worker.process.kill()
+                kill_tree(worker.process)
             return
         task = asyncio.get_running_loop().create_task(self._replace(worker, graceful))
         self._background.add(task)
@@ -341,7 +400,7 @@ class WorkerPool:
                 continue
             if self._closed:  # close() ran while the thread was finishing
                 with contextlib.suppress(Exception):
-                    new.process.kill()
+                    kill_tree(new.process)
                 return
             self._workers[new.pid] = new
             self._idle.put_nowait(new)
@@ -373,6 +432,7 @@ class WorkerPool:
         if message[0] != "ready":
             worker.kill()
             raise WorkerStartError(f"warm-up failed: {message[1]}")
+        self.oracles = tuple((str(name), str(version)) for name, version in message[2])
         if self._closed:  # close() ran while this worker was starting
             worker.kill()
             raise PoolClosedError("the solver pool is shutting down")
