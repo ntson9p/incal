@@ -6,16 +6,26 @@ import pytest
 
 from incal.ir.build import PI, E, add, deriv, frac, mul, num, power, sin, sqrt, sub, sym
 from incal.ir.nodes import (
+    EMPTY_SET,
     Add,
+    And,
     Apply,
+    Const,
+    ConstKind,
     Derivative,
+    Eq,
+    FiniteSet,
     Frac,
+    In,
     Int,
+    Interval,
     Meta,
     Mul,
     Neg,
+    Or,
     Pow,
     Rat,
+    Union,
     WildSeq,
 )
 from incal.ir.normal import (
@@ -129,3 +139,21 @@ def test_canonical_key_ignores_order_and_nesting() -> None:
 def test_constants_and_roots() -> None:
     assert sqrt(x).index == Int(2)
     assert E != PI
+
+
+def test_statement_and_set_nodes() -> None:
+    x = sym("x")
+    a, b = Eq(x, Int(2)), Eq(x, Int(3))
+    for cls in (And, Or, Union):
+        with pytest.raises(ValueError, match="two items"):
+            cls((a,))
+    with pytest.raises(ValueError, match="infinite end"):
+        Interval(Int(0), Const(ConstKind.INF), False, False)
+    assert FiniteSet(()) == EMPTY_SET
+    assert Interval(Int(0), Int(1), True, False) != Interval(Int(0), Int(1), False, True)
+    # the order of the cases is kept (it is the order shown)
+    assert Or((a, b)) != Or((b, a))
+    assert canonical_key(Or((a, b))) != canonical_key(Or((b, a)))
+    member = In(x, FiniteSet((Int(2), Int(3))))
+    assert member.children() == (x, FiniteSet((Int(2), Int(3))))
+    assert member.replace_at((1, 0), Int(5)) == In(x, FiniteSet((Int(5), Int(3))))

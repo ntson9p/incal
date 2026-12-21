@@ -740,6 +740,146 @@ class Ge(Expr):
 
 
 # ---------------------------------------------------------------------------
+# Statements and sets (ADR-0017)
+# ---------------------------------------------------------------------------
+@dataclass(frozen=True, slots=True)
+class And(Expr):
+    """All items hold: an equation with the conditions it is solved under
+    (``x^2 = x + 2 \\text{ and } x \\ge 0``)."""
+
+    items: tuple[Expr, ...]
+    meta: Meta | None = field(default=_NO_META, compare=False, hash=False, repr=False)
+
+    def __post_init__(self) -> None:
+        if len(self.items) < 2 and not _is_seq_pattern(self.items):
+            raise ValueError("an And has at least two items")
+
+    def children(self) -> tuple[Expr, ...]:
+        return self.items
+
+    def rebuild(self, children: tuple[Expr, ...]) -> Expr:
+        return And(children, self.meta)
+
+
+@dataclass(frozen=True, slots=True)
+class Or(Expr):
+    """At least one item holds: the cases of a solution
+    (``x = 2 \\text{ or } x = 3``)."""
+
+    items: tuple[Expr, ...]
+    meta: Meta | None = field(default=_NO_META, compare=False, hash=False, repr=False)
+
+    def __post_init__(self) -> None:
+        if len(self.items) < 2 and not _is_seq_pattern(self.items):
+            raise ValueError("an Or has at least two items")
+
+    def children(self) -> tuple[Expr, ...]:
+        return self.items
+
+    def rebuild(self, children: tuple[Expr, ...]) -> Expr:
+        return Or(children, self.meta)
+
+
+@dataclass(frozen=True, slots=True)
+class In(Expr):
+    """Membership ``element \\in set`` (``x \\in \\varnothing``,
+    ``k \\in \\mathbb{Z}``)."""
+
+    element: Expr
+    set: Expr
+    meta: Meta | None = field(default=_NO_META, compare=False, hash=False, repr=False)
+
+    def children(self) -> tuple[Expr, ...]:
+        return (self.element, self.set)
+
+    def rebuild(self, children: tuple[Expr, ...]) -> Expr:
+        element, set_ = children
+        return In(element, set_, self.meta)
+
+
+@dataclass(frozen=True, slots=True)
+class FiniteSet(Expr):
+    """``{a, b, …}`` in the order written; with no items, the empty set."""
+
+    items: tuple[Expr, ...] = ()
+    meta: Meta | None = field(default=_NO_META, compare=False, hash=False, repr=False)
+
+    def children(self) -> tuple[Expr, ...]:
+        return self.items
+
+    def rebuild(self, children: tuple[Expr, ...]) -> Expr:
+        return FiniteSet(children, self.meta)
+
+
+@dataclass(frozen=True, slots=True)
+class Interval(Expr):
+    """An interval of real numbers; an infinite end is always open."""
+
+    lo: Expr
+    hi: Expr
+    left_open: bool
+    right_open: bool
+    meta: Meta | None = field(default=_NO_META, compare=False, hash=False, repr=False)
+
+    def __post_init__(self) -> None:
+        lo_inf = isinstance(self.lo, Const) and self.lo.kind in (ConstKind.INF, ConstKind.NEG_INF)
+        hi_inf = isinstance(self.hi, Const) and self.hi.kind in (ConstKind.INF, ConstKind.NEG_INF)
+        if (lo_inf and not self.left_open) or (hi_inf and not self.right_open):
+            raise ValueError("an infinite end of an interval is open")
+
+    def children(self) -> tuple[Expr, ...]:
+        return (self.lo, self.hi)
+
+    def rebuild(self, children: tuple[Expr, ...]) -> Expr:
+        lo, hi = children
+        return Interval(lo, hi, self.left_open, self.right_open, self.meta)
+
+    def head(self) -> tuple[object, ...]:
+        return ("Interval", self.left_open, self.right_open)
+
+
+@dataclass(frozen=True, slots=True)
+class Union(Expr):
+    """The union of sets, in the order written."""
+
+    items: tuple[Expr, ...]
+    meta: Meta | None = field(default=_NO_META, compare=False, hash=False, repr=False)
+
+    def __post_init__(self) -> None:
+        if len(self.items) < 2 and not _is_seq_pattern(self.items):
+            raise ValueError("a Union has at least two items")
+
+    def children(self) -> tuple[Expr, ...]:
+        return self.items
+
+    def rebuild(self, children: tuple[Expr, ...]) -> Expr:
+        return Union(children, self.meta)
+
+
+class SetKind(Enum):
+    """Named sets of numbers."""
+
+    REALS = "reals"
+    INTEGERS = "integers"
+
+
+@dataclass(frozen=True, slots=True)
+class NamedSet(Expr):
+    """ℝ or ℤ."""
+
+    kind: SetKind
+    meta: Meta | None = field(default=_NO_META, compare=False, hash=False, repr=False)
+
+    def head(self) -> tuple[object, ...]:
+        return ("NamedSet", self.kind.value)
+
+
+REALS = NamedSet(SetKind.REALS)
+INTEGERS = NamedSet(SetKind.INTEGERS)
+EMPTY_SET = FiniteSet(())
+
+
+# ---------------------------------------------------------------------------
 # Pattern wildcards (only ever appear in rule patterns)
 # ---------------------------------------------------------------------------
 Guard = Callable[[Expr, "Mapping[str, object]"], bool]

@@ -4,21 +4,33 @@ import pytest
 
 from incal.ir.build import E, add, apply, frac, mul, power, sin, sqrt, sym
 from incal.ir.nodes import (
+    EMPTY_SET,
+    INTEGERS,
+    REALS,
+    And,
     Apply,
+    Const,
+    ConstKind,
     Dec,
     Derivative,
     Eq,
     Expr,
+    FiniteSet,
     Frac,
+    Ge,
+    In,
     Int,
     Integral,
+    Interval,
     Limit,
     Meta,
     Ne,
     Neg,
+    Or,
     Pow,
     Rat,
     Root,
+    Union,
 )
 from incal.parse import parse_latex
 from incal.present.latex import to_latex
@@ -201,3 +213,39 @@ def test_number_arguments_are_consistent() -> None:
 def test_special_functions_read_back(fn: str) -> None:
     e = Apply(fn, (sym("x"),))
     assert parse_latex(to_latex(e)).expr == e
+
+
+# -- statements and sets (ADR-0017) -------------------------------------------------------
+def test_statements_and_sets_print() -> None:
+
+    roots = Or((Eq(x, Int(2)), Eq(x, Neg(Int(1)))))
+    k = sym("k")
+    cases: list[tuple[Expr, str, str]] = [
+        (roots, "x = 2 \\text{ or } x = -1", "x = 2 or x = -1"),
+        (
+            And((roots, Ge(x, Int(0)))),
+            "(x = 2 \\text{ or } x = -1) \\text{ and } x \\ge 0",
+            "(x = 2 or x = -1) and x >= 0",
+        ),
+        (In(x, EMPTY_SET), "x \\in \\varnothing", "x in {}"),
+        (In(x, REALS), "x \\in \\mathbb{R}", "x in R"),
+        (In(k, INTEGERS), "k \\in \\mathbb{Z}", "k in Z"),
+        (In(x, FiniteSet((Int(2), Int(3)))), "x \\in \\left\\{2, 3\\right\\}", "x in {2, 3}"),
+        (
+            In(
+                x,
+                Union(
+                    (
+                        Interval(Const(ConstKind.NEG_INF), Int(1), True, True),
+                        Interval(Int(3), Const(ConstKind.INF), False, True),
+                    )
+                ),
+            ),
+            "x \\in \\left(-\\infty, 1\\right) \\cup \\left[3, \\infty\\right)",
+            "x in (-oo, 1) U [3, oo)",
+        ),
+        (In(x, Interval(Int(1), Int(3), False, True)), "x \\in \\left[1, 3\\right)", "x in [1, 3)"),
+    ]
+    for expr, latex, text in cases:
+        assert to_latex(expr) == latex
+        assert to_text(expr) == text

@@ -7,6 +7,8 @@
   ``trust`` limited to ``\\htmlClass``). ``color=True`` emits
   ``\\color{…}`` instead, for static exports.
 * The output re-parses to the same tree with ``incal.parse`` (round trip).
+  Statements and sets (``\\text{ or }``, ``\\in``, intervals; ADR-0017)
+  are printed for reading; the parser reads them as their packages land.
 """
 
 from __future__ import annotations
@@ -16,6 +18,7 @@ from collections.abc import Mapping
 from incal.ir.nodes import (
     SPECIAL_FUNCTIONS,
     Add,
+    And,
     Apply,
     At,
     Bounds,
@@ -25,23 +28,30 @@ from incal.ir.nodes import (
     Derivative,
     Eq,
     Expr,
+    FiniteSet,
     Frac,
     Ge,
     Gt,
+    In,
     Int,
     Integral,
+    Interval,
     Le,
     Limit,
     Lt,
     Mul,
+    NamedSet,
     Ne,
     Neg,
+    Or,
     Path,
     Pow,
     Rat,
     Root,
+    SetKind,
     Sym,
     Tuple,
+    Union,
     Wild,
     WildSeq,
     int_text,
@@ -81,6 +91,11 @@ _CONSTANTS = {
     ConstKind.UNDEFINED: "\\text{undefined}",
 }
 _RELATIONS = {"Ne": "\\neq", "Lt": "<", "Le": "\\le", "Gt": ">", "Ge": "\\ge"}
+CONNECTIVES = {"And": "\\text{ and }", "Or": "\\text{ or }"}
+"""The words between the items of ``And`` and ``Or``: English, like the
+first release; they move to the message files with a second locale
+(ADR-0017 §1)."""
+_SETS = {SetKind.REALS: "\\mathbb{R}", SetKind.INTEGERS: "\\mathbb{Z}"}
 _TALL = ("\\frac", "\\int", "\\sum", "\\prod", "\\lim", "\\sqrt")
 _COLORS = ("#1565c0", "#c62828", "#2e7d32", "#6a1b9a", "#ef6c00", "#00838f")
 
@@ -96,8 +111,12 @@ def precedence(expr: Expr) -> int:
     """Binding strength of the node's outermost operator."""
     if isinstance(expr, Tuple) and "bare" in expr.hints():
         return 0
-    if isinstance(expr, (Eq, Ne, Lt, Le, Gt, Ge)):
+    if isinstance(expr, (And, Or)):
+        return 0
+    if isinstance(expr, (Eq, Ne, Lt, Le, Gt, Ge, In)):
         return PREC_REL
+    if isinstance(expr, Union):
+        return PREC_ADD
     if isinstance(expr, Add):
         return PREC_ADD
     if isinstance(expr, Neg):
@@ -228,6 +247,27 @@ class _Printer:
         if isinstance(e, (Ne, Lt, Le, Gt, Ge)):
             lhs, rhs = self.p(e.lhs, (*path, 0), PREC_ADD), self.p(e.rhs, (*path, 1), PREC_ADD)
             return f"{lhs} {_RELATIONS[type(e).__name__]} {rhs}"
+        if isinstance(e, (And, Or)):
+            items = [self.p(t, (*path, i), PREC_REL) for i, t in enumerate(e.items)]
+            return f" {CONNECTIVES[type(e).__name__]} ".join(items)
+        if isinstance(e, In):
+            element = self.p(e.element, (*path, 0), PREC_ADD)
+            return f"{element} \\in {self.p(e.set, (*path, 1), PREC_ADD)}"
+        if isinstance(e, FiniteSet):
+            if not e.items:
+                return "\\varnothing"
+            items = [self.p(t, (*path, i), 0) for i, t in enumerate(e.items)]
+            return f"\\left\\{{{', '.join(items)}\\right\\}}"
+        if isinstance(e, Interval):
+            lo, hi = self.p(e.lo, (*path, 0), 0), self.p(e.hi, (*path, 1), 0)
+            left = "\\left(" if e.left_open else "\\left["
+            right = "\\right)" if e.right_open else "\\right]"
+            return f"{left}{lo}, {hi}{right}"
+        if isinstance(e, Union):
+            items = [self.p(t, (*path, i), PREC_ADD + 1) for i, t in enumerate(e.items)]
+            return " \\cup ".join(items)
+        if isinstance(e, NamedSet):
+            return _SETS[e.kind]
         if isinstance(e, Wild):
             return f"\\mathtt{{{e.name}}}"
         if isinstance(e, WildSeq):

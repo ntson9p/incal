@@ -101,6 +101,7 @@ from incal.ir.normal import canonical_key, rational_value
 from incal.ir.subst import substitute
 from incal.verify.evaluate import KNOWN_FUNCTIONS, Functions, Mpc, exact_value, mp_value
 from incal.verify.limits import is_no_limit, structural_check, witnessed_no_limit
+from incal.verify.relations import is_statement, same_solutions
 
 SAMPLES = 6
 MAX_DRAWS = 80
@@ -814,19 +815,31 @@ def _on_boundary(e: Expr, env: dict[Sym, mpmath.mpf]) -> bool:
 
 # -- steps -----------------------------------------------------------------------------
 def step_equivalence(
-    step: Step, symbolic: SymbolicCheck | None = None, conditions: tuple[Expr, ...] = ()
+    step: Step,
+    symbolic: SymbolicCheck | None = None,
+    conditions: tuple[Expr, ...] = (),
+    unknown: Sym | None = None,
 ) -> Verification:
     """The check a step states: ``before ≡ after`` (up to a constant where
     indefinite integrals occur), with the step's new variables replaced by
     their values, where the step's conditions (and ``conditions``) hold.
     A step that says a limit does not exist and names sequences in its
-    bindings is checked along them (:func:`.limits.witnessed_no_limit`)."""
+    bindings is checked along them (:func:`.limits.witnessed_no_limit`).
+    With an ``unknown``, a step on statements (equations, ``and``/``or``)
+    states that both sides have the same real solutions in it
+    (:mod:`.relations`, ADR-0017)."""
     if isinstance(step.before, Limit) and is_no_limit(step.after) and step.bindings:
         return witnessed_no_limit(step.before, step.bindings)
     before = _with_bindings(step.before, step.bindings)
     after = _with_bindings(step.after, step.bindings)
-    x = _integration_variable(step.before, step.after, step.bindings)
     where = (*conditions, *step.conditions_added)
+    if unknown is not None and (is_statement(before) or is_statement(after)):
+
+        def compare(a: Expr, b: Expr, at: tuple[Expr, ...]) -> Verification:
+            return equivalent(a, b, symbolic, at)
+
+        return same_solutions(before, after, unknown, compare, where)
+    x = _integration_variable(step.before, step.after, step.bindings)
     if x is not None:
         return equivalent_up_to_constant(before, after, x, symbolic, where)
     return equivalent(before, after, symbolic, where)
@@ -862,15 +875,19 @@ def _integration_variable(
 
 
 def verify_step(
-    step: Step, symbolic: SymbolicCheck | None = None, conditions: tuple[Expr, ...] = ()
+    step: Step,
+    symbolic: SymbolicCheck | None = None,
+    conditions: tuple[Expr, ...] = (),
+    unknown: Sym | None = None,
 ) -> Step:
     """Attach verification to a step and, recursively, to its children,
     checking only where ``conditions`` hold. A check derivation (a child of
     kind ``check``) that does not verify in full is dropped: the step it
-    checks stands on its own verification."""
-    verified = (verify_step(c, symbolic, conditions) for c in step.children)
+    checks stands on its own verification. Steps on statements are checked
+    for the same solutions in ``unknown`` (:func:`step_equivalence`)."""
+    verified = (verify_step(c, symbolic, conditions, unknown) for c in step.children)
     children = tuple(c for c in verified if c.kind is not StepKind.CHECK or _all_verified(c))
-    v = step_equivalence(step, symbolic, conditions)
+    v = step_equivalence(step, symbolic, conditions, unknown)
     if v.status is VStatus.UNKNOWN:
         v = _by_its_steps(step, children) or v
     return replace(step, children=children, verification=v)
@@ -910,12 +927,14 @@ def _by_its_steps(step: Step, children: tuple[Step, ...]) -> Verification | None
     return Verification(worst, "follows from its steps, each verified")
 
 
-def verify_derivation(d: Derivation, symbolic: SymbolicCheck | None = None) -> Derivation:
+def verify_derivation(
+    d: Derivation, symbolic: SymbolicCheck | None = None, unknown: Sym | None = None
+) -> Derivation:
     """Verify every step of a derivation. The solution holds under the
     conditions its steps state (docs/05 §7), so every step is checked where
-    all of them hold."""
+    all of them hold. ``unknown`` is the unknown of an equation."""
     where = derivation_conditions(d.steps)
-    return replace(d, steps=tuple(verify_step(s, symbolic, where) for s in d.steps))
+    return replace(d, steps=tuple(verify_step(s, symbolic, where, unknown) for s in d.steps))
 
 
 def derivation_conditions(steps: tuple[Step, ...]) -> tuple[Expr, ...]:
