@@ -690,7 +690,7 @@ ERRORS = [
     ("\\foo", "parse-unknown-command", (0, 4)),
     ("x\\sinx", "parse-unknown-command", (1, 6)),
     ("\\int x", "parse-integral-missing-differential", (0, 6)),
-    ("x \\le 1", "parse-unsupported", (2, 5)),
+    ("1<x>2", "parse-chained-relation", (3, 4)),
     ("x!", "parse-unsupported", (1, 2)),
     ("\\sum x", "parse-unsupported", (0, 4)),
     ("x^2'", "parse-prime-after-power", (0, 4)),

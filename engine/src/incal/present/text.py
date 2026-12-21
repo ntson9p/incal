@@ -51,6 +51,7 @@ from incal.present.latex import (
     PREC_MUL,
     PREC_POW,
     PREC_REL,
+    is_chain,
     is_dependent,
     precedence,
 )
@@ -152,6 +153,14 @@ def _node(e: Expr) -> str:
     if isinstance(e, (Ne, Lt, Le, Gt, Ge)):
         op = {"Ne": "!=", "Lt": "<", "Le": "<=", "Gt": ">", "Ge": ">="}[type(e).__name__]
         return f"{_p(e.lhs, PREC_ADD)} {op} {_p(e.rhs, PREC_ADD)}"
+    if isinstance(e, And) and is_chain(e):
+        first, second = e.items
+        assert isinstance(first, (Lt, Le, Gt, Ge)) and isinstance(second, (Lt, Le, Gt, Ge))
+        ops = {"Lt": "<", "Le": "<=", "Gt": ">", "Ge": ">="}
+        return (
+            f"{_p(first.lhs, PREC_ADD)} {ops[type(first).__name__]} {_p(first.rhs, PREC_ADD)} "
+            f"{ops[type(second).__name__]} {_p(second.rhs, PREC_ADD)}"
+        )
     if isinstance(e, (And, Or)):
         word = " and " if isinstance(e, And) else " or "
         return word.join(_p(t, PREC_REL) for t in e.items)

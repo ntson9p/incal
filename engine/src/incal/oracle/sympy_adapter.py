@@ -22,6 +22,7 @@ from incal.ir.nodes import (
     EMPTY_SET,
     REALS,
     Add,
+    And,
     Apply,
     At,
     Bounds,
@@ -32,18 +33,26 @@ from incal.ir.nodes import (
     Domain,
     Eq,
     Expr,
+    FiniteSet,
     Frac,
+    Ge,
+    Gt,
     In,
     Int,
     Integral,
+    Interval,
+    Le,
     Limit,
+    Lt,
     Mul,
+    Ne,
     Neg,
     Or,
     Pow,
     Rat,
     Root,
     Sym,
+    Union,
 )
 from incal.oracle.errors import NoLimitError, OracleError
 from incal.oracle.limits import time_limit
@@ -189,7 +198,21 @@ def to_sympy(e: Expr) -> SympyExpr:
         return sympy.Integral(f, (x, to_sympy(e.lower), to_sympy(e.upper)))
     if isinstance(e, Eq):
         return sympy.Eq(to_sympy(e.lhs), to_sympy(e.rhs), evaluate=False)
+    if isinstance(e, (Ne, Lt, Le, Gt, Ge)):
+        relation = _RELATIONALS[type(e)]
+        return relation(to_sympy(e.lhs), to_sympy(e.rhs), evaluate=False)
     raise OracleError(f"{type(e).__name__} is not supported by the SymPy adapter yet")
+
+
+_PERIODIC = frozenset({"sin", "cos", "tan", "cot", "sec", "csc"})
+
+_RELATIONALS: dict[type[Expr], Any] = {
+    Ne: sympy.Ne,
+    Lt: sympy.Lt,
+    Le: sympy.Le,
+    Gt: sympy.Gt,
+    Ge: sympy.Ge,
+}
 
 
 def from_sympy(s: SympyExpr) -> Expr:
@@ -405,15 +428,19 @@ SOLVE_SECONDS = 8.0
 """Time limit of one ``solveset``."""
 
 
-def solve_real(equation: Eq, var: Sym, seconds: float = SOLVE_SECONDS) -> Expr:
+def solve_real(equation: Expr, var: Sym, seconds: float = SOLVE_SECONDS) -> Expr:
     """The real solutions of ``equation`` in ``var`` as a solved statement
     (ADR-0017 §4): ``x = a or x = b``, ``x = a + p k`` for a family
     (``k`` an integer symbol not used by the equation), ``x \\in
-    \\varnothing`` or ``x \\in \\mathbb{R}``.
+    \\varnothing`` or ``x \\in \\mathbb{R}``. An inequality (``<``, ``≤``,
+    ``>``, ``≥``, ``≠``, or a chain of two as ``and``) is answered as
+    ``x \\in S`` for an interval, a finite set or a union of them.
 
     Raises :class:`OracleError` when SymPy answers with something else
-    (a condition set, an interval, a root it cannot write in radicals) or
-    runs out of time."""
+    (a condition set, a root it cannot write in radicals) or runs out of
+    time."""
+    if not isinstance(equation, Eq):
+        return _solve_inequality(equation, var, seconds)
     x = _symbol(var)
     lhs, rhs = to_sympy(equation.lhs), to_sympy(equation.rhs)
     with time_limit(seconds):
@@ -428,6 +455,146 @@ def solve_real(equation: Eq, var: Sym, seconds: float = SOLVE_SECONDS) -> Expr:
     if not cases:
         return In(var, EMPTY_SET)
     return cases[0] if len(cases) == 1 else Or(tuple(cases))
+
+
+def _solve_inequality(statement: Expr, var: Sym, seconds: float) -> Expr:
+    """``var ∈ S`` for the real solutions of an inequality or a chain."""
+    parts = statement.items if isinstance(statement, And) else (statement,)
+    if not all(isinstance(p, (Ne, Lt, Le, Gt, Ge)) for p in parts):
+        raise OracleError(f"{type(statement).__name__} is not an inequality")
+    if any(isinstance(n, Apply) and n.fn in _PERIODIC for _, n in statement.walk()):
+        # SymPy 1.14 answers sin(x) > 1/2 over the reals with (pi/6, 5pi/6) only
+        raise OracleError("SymPy solves periodic inequalities in one period only")
+    x = _symbol(var)
+    relations = [to_sympy(p) for p in parts]
+    with time_limit(seconds):
+        found = _defined_set(statement, var, x)
+        for r in relations:
+            found = sympy.Intersection(found, sympy.solveset(r, x, sympy.S.Reals))
+        if found is sympy.S.Reals:
+            return In(var, REALS)
+        if found is sympy.S.EmptySet:
+            return In(var, EMPTY_SET)
+        pieces = [_rational_ends(p) for p in _real_pieces(found)]
+    pieces.sort(key=_piece_order)
+    items = tuple(_set_piece(p) for p in pieces)
+    return In(var, items[0] if len(items) == 1 else Union(items))
+
+
+_DEFINED_EVERYWHERE = frozenset(
+    {"exp", "sinh", "cosh", "tanh", "arctan", "arccot", "arsinh", "abs", "erf", "erfc", "erfi"}
+)
+
+
+def _defined_set(statement: Expr, var: Sym, x: SympyExpr) -> SympyExpr:
+    """The real numbers where every term of ``statement`` is defined, read
+    from the IR before SymPy sees it: SymPy turns ``(x-2)·(x-2)^{-1}`` into
+    ``1`` and would keep ``x = 2``. Raises :class:`OracleError` for a term
+    whose domain is not modelled here."""
+    found = sympy.S.Reals
+    for _, n in statement.walk():
+        if n.free_of(var):
+            continue
+        for r in _domain_relations(n, var):
+            found = sympy.Intersection(found, sympy.solveset(r, x, sympy.S.Reals))
+    return found
+
+
+def _domain_relations(n: Expr, var: Sym) -> list[SympyExpr]:
+    """Relations on ``var`` that say where the node ``n`` itself is defined
+    (its arguments have their own)."""
+    if isinstance(n, (Sym, Add, Mul, Neg, Eq, Ne, Lt, Le, Gt, Ge, And)):
+        return []
+    if isinstance(n, Frac):
+        return [sympy.Ne(to_sympy(n.den), 0)]
+    if isinstance(n, Pow):
+        exponent = to_sympy(n.exp)
+        if not n.exp.free_of(var):
+            if n.base.free_of(var) and to_sympy(n.base).is_positive is True:
+                return []
+            raise OracleError("a power with a variable exponent and base")
+        if not exponent.is_Rational:
+            raise OracleError("a power with an irrational exponent")
+        base = to_sympy(n.base)
+        if exponent.is_integer:
+            return [sympy.Ne(base, 0)] if exponent < 0 else []
+        return [sympy.Gt(base, 0) if exponent < 0 else sympy.Ge(base, 0)]
+    if isinstance(n, Root) and isinstance(n.index, Int) and n.index.value >= 2:
+        return [sympy.Ge(to_sympy(n.radicand), 0)] if n.index.value % 2 == 0 else []
+    if isinstance(n, Apply):
+        if n.fn in _DEFINED_EVERYWHERE and len(n.args) == 1:
+            return []
+        if n.fn == "ln" and len(n.args) == 1:
+            return [sympy.Gt(to_sympy(n.args[0]), 0)]
+        if n.fn == "log" and len(n.args) == 2 and n.args[0].free_of(var):
+            return [sympy.Gt(to_sympy(n.args[1]), 0)]
+        if n.fn in ("arcsin", "arccos") and len(n.args) == 1:
+            u = to_sympy(n.args[0])
+            return [sympy.Ge(u, -1), sympy.Le(u, 1)]
+    raise OracleError(f"no domain for {type(n).__name__} in an inequality")
+
+
+def _real_pieces(s: SympyExpr) -> list[SympyExpr]:
+    """``s`` as a list of intervals and finite sets (a complement of points
+    in an interval is split at the points)."""
+    if isinstance(s, (sympy.Interval, sympy.FiniteSet)):
+        return [s]
+    if isinstance(s, sympy.Union):
+        return [p for a in s.args for p in _real_pieces(a)]
+    if s is sympy.S.Reals:
+        return [sympy.Interval(-sympy.oo, sympy.oo)]
+    if isinstance(s, sympy.Complement) and isinstance(s.args[1], sympy.FiniteSet):
+        whole, points = _real_pieces(s.args[0]), s.args[1]
+        out: list[SympyExpr] = []
+        for piece in whole:
+            if not isinstance(piece, sympy.Interval):
+                raise OracleError("SymPy removes points from a set that is not an interval")
+            inside = sorted(
+                (v for v in points.args if piece.contains(v) is sympy.true),
+                key=lambda v: (v.evalf(30), sympy.default_sort_key(v)),
+            )
+            lo, left_open = piece.start, piece.left_open
+            for v in inside:
+                out.append(sympy.Interval(lo, v, left_open, True))
+                lo, left_open = v, True
+            out.append(sympy.Interval(lo, piece.end, left_open, piece.right_open))
+        return out
+    raise OracleError(f"SymPy answers with a {type(s).__name__}")
+
+
+def _rational_ends(p: SympyExpr) -> SympyExpr:
+    """``p`` with each end or point that simplifies to a rational number
+    written as that number (SymPy leaves ``(1/2)^x > 8`` at
+    ``x < -\\log 8/\\log 2``)."""
+
+    def tidy(v: SympyExpr) -> SympyExpr:
+        if v.is_Rational or v in (sympy.oo, -sympy.oo):
+            return v
+        simple = sympy.simplify(v)
+        return simple if simple.is_Rational else v
+
+    if isinstance(p, sympy.FiniteSet):
+        return sympy.FiniteSet(*(tidy(v) for v in p.args))
+    return sympy.Interval(tidy(p.start), tidy(p.end), p.left_open, p.right_open)
+
+
+def _piece_order(p: SympyExpr) -> tuple[Any, Any]:
+    start = p.start if isinstance(p, sympy.Interval) else min(p.args, key=lambda v: v.evalf(30))
+    value = -sympy.oo if start is -sympy.oo else start.evalf(30)
+    return (value, sympy.default_sort_key(p))
+
+
+def _set_piece(p: SympyExpr) -> Expr:
+    """An interval or a finite set of real numbers, in the IR."""
+    if isinstance(p, sympy.FiniteSet):
+        if any(v.is_real is not True for v in p.args):
+            raise OracleError("SymPy gives a solution that is not known to be real")
+        ordered = sorted(p.args, key=lambda v: (v.evalf(30), sympy.default_sort_key(v)))
+        return FiniteSet(tuple(from_sympy(v) for v in ordered))
+    ends = (p.start, p.end)
+    if any(e not in (sympy.oo, -sympy.oo) and e.is_real is not True for e in ends):
+        raise OracleError("SymPy gives an interval whose ends are not known to be real")
+    return Interval(from_sympy(p.start), from_sympy(p.end), bool(p.left_open), bool(p.right_open))
 
 
 def _times_log_base(difference: SympyExpr, x: sympy.Symbol, found: SympyExpr) -> SympyExpr:

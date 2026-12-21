@@ -125,6 +125,7 @@ from incal.ir.nodes import (
     Gt,
     In,
     Int,
+    Interval,
     Le,
     Lt,
     Mul,
@@ -137,11 +138,14 @@ from incal.ir.nodes import (
     Root,
     SetKind,
     Sym,
+    Union,
 )
 from incal.ir.normal import canonical_key, rational_value
 from incal.ir.subst import substitute
 from incal.verify.evaluate import exact_value, mp_value
+from incal.verify.monotone import reduce_statement
 from incal.verify.polynomial import degree_bound, interpolate, read_polynomial
+from incal.verify.signs import decide
 
 SymbolicCheck = Callable[[Expr, Expr], bool | None]
 Compare = Callable[[Expr, Expr, tuple[Expr, ...]], Verification]
@@ -166,6 +170,22 @@ MAX_RESIDUES = 48
 
 TRIG_PERIODS = {"sin": 2, "cos": 2, "sec": 2, "csc": 2, "tan": 1, "cot": 1}
 """The period of each trigonometric function, as a multiple of π."""
+
+
+def has_inequality(s: Expr) -> bool:
+    """``s`` is a statement of P4.6, checked also by the sign and
+    monotone-function certificates: it has an order relation (``<``, ``≤``,
+    ``>``, ``≥``) or an interval, or it has ``≠`` and no equation.
+    Equations, with or without conditions such as ``x ≠ 1``, keep the
+    certificates of P4.1 to P4.5."""
+    nodes = [n for _, n in s.walk()]
+    if any(
+        isinstance(n, (Lt, Le, Gt, Ge))
+        or (isinstance(n, In) and isinstance(n.set, (Interval, Union)))
+        for n in nodes
+    ):
+        return True
+    return any(isinstance(n, Ne) for n in nodes) and not any(isinstance(n, Eq) for n in nodes)
 
 
 def is_statement(e: Expr) -> bool:
@@ -570,7 +590,37 @@ class _Checker:
         cases = self._polynomials(_cases(na), _cases(nb))
         if cases is not None:
             return cases
+        if has_inequality(na) or has_inequality(nb):
+            for last in (self._signs(na, nb, context), self._reduced(na, nb, context)):
+                if last is not None:
+                    return last
         return Verification(VStatus.UNKNOWN, "no certificate for this step")
+
+    # signs, monotone functions (P4.6) -------------------------------------------------
+    def _signs(self, a: Expr, b: Expr, context: tuple[Expr, ...]) -> Verification | None:
+        """Statements on signs of rational functions, decided exactly
+        (:mod:`.signs`)."""
+
+        def equal(p: Expr, q: Expr) -> VStatus:
+            return self.compare(p, q, ()).status
+
+        return decide(a, b, self.x, equal, (*self.conditions, *context))
+
+    def _reduced(self, a: Expr, b: Expr, context: tuple[Expr, ...]) -> Verification | None:
+        """One statement without an outer monotone function in its
+        inequalities (:mod:`.monotone`), compared again."""
+        for first in (True, False):
+            found = reduce_statement(a if first else b, self.x)
+            if found is None:
+                continue
+            new, numeric = found
+            inner = self.same(new, b, context) if first else self.same(a, new, context)
+            if inner.status in (VStatus.PASSED, VStatus.NUMERIC):
+                status = VStatus.NUMERIC if numeric else inner.status
+                return Verification(status, f"without a monotone function: {inner.method}")
+            if inner.status is VStatus.FAILED and not numeric:
+                return Verification(VStatus.FAILED, f"without a monotone function: {inner.method}")
+        return None
 
     # -- in terms of one expression ----------------------------------------------------
     def _in_terms_of(self, a: Expr, b: Expr) -> Verification | None:
@@ -1988,6 +2038,7 @@ __all__ = [
     "domain_conditions",
     "exact_square",
     "finite_values",
+    "has_inequality",
     "integer_parameters",
     "is_statement",
     "linear_in",

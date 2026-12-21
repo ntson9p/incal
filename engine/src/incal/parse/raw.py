@@ -213,12 +213,15 @@ class RAbs:
 
 @dataclass(frozen=True, slots=True)
 class RRel:
-    """``lhs = rhs``; ``op`` is the span of the ``=``."""
+    """``lhs rel rhs``; ``op`` is the span of the relation sign and ``rel``
+    the relation (``=``, ``<``, ``<=``, ``>``, ``>=``, ``!=``). In a chain
+    ``a < x \\le b`` the ``lhs`` is the first relation, ``a < x``."""
 
     lhs: Raw
     rhs: Raw
     op: Span
     span: Span
+    rel: str = "="
 
 
 type Raw = (

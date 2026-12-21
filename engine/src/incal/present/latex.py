@@ -107,6 +107,19 @@ def to_latex(
     return _Printer(dict(highlights or {}), color).p(expr, (), 0)
 
 
+def is_chain(e: Expr) -> bool:
+    """``a < x and x \\le b`` (two inequalities that point the same way and
+    share the middle term): written as the chain ``a < x \\le b``."""
+    if not (isinstance(e, And) and len(e.items) == 2):
+        return False
+    first, second = e.items
+    if isinstance(first, (Lt, Le)) and isinstance(second, (Lt, Le)):
+        return first.rhs == second.lhs
+    if isinstance(first, (Gt, Ge)) and isinstance(second, (Gt, Ge)):
+        return first.rhs == second.lhs
+    return False
+
+
 def precedence(expr: Expr) -> int:
     """Binding strength of the node's outermost operator."""
     if isinstance(expr, Tuple) and "bare" in expr.hints():
@@ -247,6 +260,14 @@ class _Printer:
         if isinstance(e, (Ne, Lt, Le, Gt, Ge)):
             lhs, rhs = self.p(e.lhs, (*path, 0), PREC_ADD), self.p(e.rhs, (*path, 1), PREC_ADD)
             return f"{lhs} {_RELATIONS[type(e).__name__]} {rhs}"
+        if isinstance(e, And) and is_chain(e):
+            first, second = e.items
+            assert isinstance(first, (Lt, Le, Gt, Ge)) and isinstance(second, (Lt, Le, Gt, Ge))
+            lo = self.p(first.lhs, (*path, 0, 0), PREC_ADD)
+            mid = self.p(first.rhs, (*path, 0, 1), PREC_ADD)
+            hi = self.p(second.rhs, (*path, 1, 1), PREC_ADD)
+            op1, op2 = _RELATIONS[type(first).__name__], _RELATIONS[type(second).__name__]
+            return f"{lo} {op1} {mid} {op2} {hi}"
         if isinstance(e, (And, Or)):
             items = [self.p(t, (*path, i), PREC_REL) for i, t in enumerate(e.items)]
             return f" {CONNECTIVES[type(e).__name__]} ".join(items)

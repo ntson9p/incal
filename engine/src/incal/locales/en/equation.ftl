@@ -358,7 +358,7 @@ eq-trig-order = We list the families in order of their first angle.
 
 ## Routing errors
 
-route-solve-form = Write an equation to solve, for example 2x+3=7.
-route-solve-calculus = Equations with derivatives, integrals or limits in them are not supported yet.
-route-solve-no-unknown = The equation has no unknown to solve for.
-route-solve-parameters = Equations with several letters are not supported yet; write an equation in one unknown, for example x^2-5x+6=0.
+route-solve-form = Write an equation or an inequality to solve, for example 2x+3=7 or 2x+3<7.
+route-solve-calculus = Equations and inequalities with derivatives, integrals or limits in them are not supported yet.
+route-solve-no-unknown = There is no unknown to solve for.
+route-solve-parameters = Equations and inequalities with several letters are not supported yet; write one in one unknown, for example x^2-5x+6=0.

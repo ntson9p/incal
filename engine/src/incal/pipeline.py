@@ -46,6 +46,7 @@ from incal.ir.nodes import (
     INTEGERS,
     REALS,
     Add,
+    And,
     At,
     Bounds,
     Derivative,
@@ -57,10 +58,13 @@ from incal.ir.nodes import (
     In,
     Int,
     Integral,
+    Interval,
     Limit,
     Neg,
     Or,
+    Rat,
     Sym,
+    Union,
 )
 from incal.ir.normal import canonical_key
 from incal.ir.subst import substitute
@@ -89,6 +93,8 @@ from incal.solvers.check import antiderivative_check
 from incal.solvers.derivative import has_derivative, solve_derivative_partial
 from incal.solvers.derivative.variants import solve_implicit, solve_line, solve_point
 from incal.solvers.equation import solve_equation
+from incal.solvers.inequality import inequality_form, is_set_answer, solve_inequality
+from incal.solvers.inequality.forms import is_number
 from incal.solvers.integral import integrate_partial, realify
 from incal.solvers.integral.definite import solve_definite
 from incal.solvers.integral.improper import is_divergent
@@ -207,6 +213,8 @@ def _solve_problem(
 ) -> SolutionDoc:
     if problem.kind == "equation":
         return _solve_equation_problem(source, problem, bundle, clock, use_oracle)
+    if problem.kind == "inequality":
+        return _solve_inequality_problem(source, problem, bundle, clock, use_oracle)
     ctx = Context(
         variable=problem.variable,
         locale=bundle.locale,
@@ -949,6 +957,163 @@ def _outside_domain(goal: Eq, x: Sym, v: Expr) -> bool:
     a number that is not positive)?"""
     conditions = domain_conditions(goal, x)
     return any(holds_at(c, x, v) is False for c in conditions or ())
+
+
+# -- inequalities (ADR-0017 §4, P4.6) -------------------------------------------------------
+def _solve_inequality_problem(
+    source: str, problem: Problem, bundle: Bundle, clock: _Clock, use_oracle: bool
+) -> SolutionDoc:
+    """Steps to the real solutions in interval notation, verified step by
+    step; the answer is checked on its own (the sign certificate, else test
+    points and agreement with SymPy's set). The inequality form of the
+    answer is its alternate form."""
+    goal, x = problem.goal, problem.variable
+    assert x is not None
+    ctx = Context(variable=x, locale=bundle.locale)
+    found = solve_inequality(goal, x, ctx)
+    clock.lap("steps")
+    symbolic = _symbolic_check() if use_oracle else None
+
+    def compare(a: Expr, b: Expr, where: tuple[Expr, ...]) -> Verification:
+        return equivalent(a, b, symbolic, where)
+
+    derivation = None if found is None else verify_derivation(found, symbolic, unknown=x)
+    outcome = _decide_inequality(goal, x, derivation, compare, use_oracle)
+    clock.lap("verify")
+    steps = steps_doc(outcome.steps, bundle) if outcome.steps else []
+    answer: AnswerDoc | None = None
+    if outcome.answer is not None:
+        written = inequality_form(outcome.answer, x)
+        alt = [math_doc(written)] if written is not None else []
+        answer = AnswerDoc(
+            latex=to_latex(outcome.answer), text=to_text(outcome.answer), alt_forms=alt
+        )
+    clock.lap("present")
+    return SolutionDoc(
+        schema=SCHEMA_ID,
+        status=outcome.status,
+        engine_version=engine_version(),
+        problem=_problem_doc(source, problem),
+        assumptions=[],
+        answer=answer,
+        conditions=[],
+        verification=outcome.verification,
+        steps=steps,
+    )
+
+
+def _decide_inequality(
+    goal: Expr, x: Sym, d: Derivation | None, compare: Compare, use_oracle: bool
+) -> _Outcome:
+    """As :func:`_decide_equation`, for an answer in interval notation."""
+    if d is not None and is_set_answer(d.result, x):
+        step_status = worst_status(d.steps) if d.steps else VStatus.PASSED
+        if step_status != VStatus.FAILED:
+            check = _set_answer_check(goal, d.result, x, compare, use_oracle)
+            if check.status != VStatus.FAILED:
+                return _Outcome(
+                    "full_steps",
+                    d.steps,
+                    d.result,
+                    None,
+                    _vdoc(_weakest(step_status, check.status), f"steps; {check.method}"),
+                )
+    if use_oracle:
+        oracle_answer = _oracle_set(goal, x)
+        if oracle_answer is not None:
+            check = _set_answer_check(goal, oracle_answer, x, compare, use_oracle=False)
+            if check.status != VStatus.FAILED:
+                return _Outcome(
+                    "answer_only",
+                    (),
+                    oracle_answer,
+                    None,
+                    _vdoc(check.status, f"{ORACLE_NAME} answer; {check.method}"),
+                )
+    return _Outcome("unsolved", (), None, None, _vdoc(VStatus.UNKNOWN, "no verified answer"))
+
+
+def _set_answer_check(
+    goal: Expr, answer: Expr, x: Sym, compare: Compare, use_oracle: bool
+) -> Verification:
+    """The answer has exactly the solutions of ``goal``: by a certificate
+    (the sign certificate decides inequalities of rational functions), else
+    by test points (inside each piece, at each end and just beside it) and
+    agreement with SymPy's set (``unknown`` without it)."""
+    direct = same_solutions(goal, answer, x, compare)
+    if direct.status != VStatus.UNKNOWN:
+        return direct
+    written = inequality_form(answer, x) or answer
+    tested = 0
+    for v in _test_points(answer, x):
+        want, got = _truth(goal, x, v), _truth(written, x, v)
+        if want is None or got is None:
+            continue
+        if want != got:
+            return Verification(
+                VStatus.FAILED, f"at x = {to_text(v)} the answer and the inequality differ"
+            )
+        tested += 1
+    what = f"the answer agrees with the inequality at {tested} test points"
+    oracle_answer = _oracle_set(goal, x) if use_oracle else None
+    if oracle_answer is None:
+        return Verification(VStatus.UNKNOWN, f"{what}; completeness not checked")
+    agree = same_solutions(answer, oracle_answer, x, compare)
+    if agree.status == VStatus.FAILED:
+        return Verification(VStatus.FAILED, f"{ORACLE_NAME} finds another set")
+    return Verification(
+        _weakest(VStatus.NUMERIC, agree.status), f"{what}; {ORACLE_NAME} finds the same set"
+    )
+
+
+def _test_points(answer: Expr, x: Sym) -> list[Expr]:
+    """Numbers to test an answer ``x \\in S`` at: a point inside each piece,
+    each finite end, and points a little to either side of it."""
+    assert isinstance(answer, In)
+    s = answer.set
+    items = s.items if isinstance(s, Union) else (s,)
+    points: list[Expr] = []
+    small = Rat(1, 1000)
+    for item in items:
+        if isinstance(item, FiniteSet):
+            for v in item.items:
+                points.extend((v, sub(v, small), add(v, small)))
+        elif isinstance(item, Interval):
+            ends = [e for e in (item.lo, item.hi) if is_number(e)]
+            for e in ends:
+                points.extend((e, sub(e, small), add(e, small)))
+            if len(ends) == 2:
+                points.append(Frac(add(item.lo, item.hi), Int(2)))
+            elif ends:
+                points.append(add(ends[0], Int(1)) if is_number(item.lo) else sub(ends[0], Int(1)))
+            else:
+                points.append(Int(0))
+    if not items or s == REALS:
+        points.append(Int(0))
+    return points
+
+
+def _truth(statement: Expr, x: Sym, v: Expr) -> bool | None:
+    """Does ``statement`` hold at ``x = v`` (``None``: cannot tell)?"""
+    if isinstance(statement, (And, Or)):
+        values = [_truth(i, x, v) for i in statement.items]
+        if isinstance(statement, And):
+            return False if False in values else (None if None in values else True)
+        return True if True in values else (None if None in values else False)
+    if isinstance(statement, In) and statement.element == x:
+        return True if statement.set == REALS else (False if statement.set == EMPTY_SET else None)
+    return holds_at(statement, x, v)
+
+
+def _oracle_set(goal: Expr, x: Sym) -> Expr | None:
+    """SymPy's real solutions of an inequality as ``x \\in S``."""
+    from incal import oracle  # noqa: PLC0415 - SymPy loads lazily
+
+    try:
+        found = oracle.solve_real(goal, x)
+    except (oracle.OracleError, TypeError, ValueError, NotImplementedError):
+        return None
+    return found if is_set_answer(found, x) else None
 
 
 def problem_hash(task: str, goal: Expr | None, source: str) -> str:

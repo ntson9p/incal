@@ -219,25 +219,32 @@ DELIMITER_SIDE: dict[str, str] = {
 BRACKET_COMMANDS: dict[str, str] = {"lbrack": "[", "rbrack": "]", "vert": "|"}
 """Delimiter commands with a plain-character equivalent."""
 
-# -- friendly errors --------------------------------------------------------
-_INEQUALITY = "Inequalities come in a later version (Phase 4)."
+RELATIONS: dict[str, str] = {
+    "=": "=",
+    "<": "<",
+    ">": ">",
+    "lt": "<",
+    "gt": ">",
+    "le": "<=",
+    "leq": "<=",
+    "leqslant": "<=",
+    "ge": ">=",
+    "geq": ">=",
+    "geqslant": ">=",
+    "ne": "!=",
+    "neq": "!=",
+}
+"""Relation characters and commands, by the relation they write: ``=``,
+``<``, ``<=``, ``>``, ``>=``, ``!=`` (also ``<=`` and ``>=`` typed as two
+characters, and the Unicode ``≤ ≥ ≠``, which normalize to commands)."""
 
+# -- friendly errors --------------------------------------------------------
 UNSUPPORTED: dict[str, str] = {
     "oint": "Line integrals come in a later version (Phase 6).",
     "sum": "Sums come in a later version (Phase 5).",
     "prod": "Products with `\\prod` come in a later version (Phase 5).",
     "limsup": "Upper and lower limits come in a later version.",
     "liminf": "Upper and lower limits come in a later version.",
-    "le": _INEQUALITY,
-    "leq": _INEQUALITY,
-    "leqslant": _INEQUALITY,
-    "ge": _INEQUALITY,
-    "geq": _INEQUALITY,
-    "geqslant": _INEQUALITY,
-    "lt": _INEQUALITY,
-    "gt": _INEQUALITY,
-    "ne": _INEQUALITY,
-    "neq": _INEQUALITY,
     "approx": "",
     "pm": "",
     "mp": "",
@@ -316,8 +323,6 @@ ENVIRONMENTS: dict[str, str] = {
 
 CHAR_ERRORS: dict[str, tuple[str, str]] = {
     "!": ("parse-unsupported", "Factorials (`!`) come in a later version (Phase 7)."),
-    "<": ("parse-unsupported", _INEQUALITY),
-    ">": ("parse-unsupported", _INEQUALITY),
     "*": (
         "parse-unsupported",
         "Write multiplication as `\\cdot` or `\\times`, or put the factors side by side.",
@@ -333,7 +338,10 @@ CHAR_ERRORS: dict[str, tuple[str, str]] = {
 
 KNOWN_COMMANDS: tuple[str, ...] = tuple(
     sorted(
-        ATOMS | FUNCTIONS | {"frac", "sqrt", "cdot", "times", "int", "lim", "partial"},
+        ATOMS
+        | FUNCTIONS
+        | {"frac", "sqrt", "cdot", "times", "int", "lim", "partial"}
+        | {"leq", "geq", "neq"},
         key=lambda s: (-len(s), s),
     )
 )
