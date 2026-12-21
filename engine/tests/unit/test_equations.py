@@ -130,8 +130,10 @@ def test_the_linear_method_leaves_other_equations() -> None:
     for latex in (r"x^2-5x+6=0", r"e^{x}=5", r"\frac{1}{x}=2"):
         goal, var = _goal(latex)
         assert solve_linear(goal, var, Context(variable=var)) is None
-    goal, var = _goal(r"\sin x=1")  # a later work package (P4.5)
+    goal, var = _goal(r"\sin x+\cos x=1")  # a later work package
     assert solve_equation(goal, var, Context(variable=var)) is None
+    goal, var = _goal(r"\sin x=1")  # the trigonometric method (P4.5)
+    assert solve_equation(goal, var, Context(variable=var)) is not None
     goal, var = _goal(r"e^{x}=5")  # the exponential method (P4.4)
     assert solve_equation(goal, var, Context(variable=var)) is not None
     goal, var = _goal(r"\frac{1}{x}=2")  # the rational method (P4.3)
@@ -234,11 +236,18 @@ def test_answer_only_from_sympy_with_a_complete_check() -> None:
 
 
 def test_families_state_their_integer_condition() -> None:
-    doc = solve(r"\sin(x)=0")
+    # SymPy's families, with no method for the equation yet (a sin x + b cos x = c)
+    doc = solve(r"\sin x+\cos x=1")
     assert doc["status"] == "answer_only"
     assert [c["latex"] for c in doc["conditions"]] == [r"k \in \mathbb{Z}"]
-    # completeness of a family is not checked in P4.0: not "passed"
+    # completeness of SymPy's families is not checked: not "passed"
     assert doc["verification"]["status"] == "unknown"
+    # with steps (P4.5): the general solution's certificate shows it complete
+    doc = solve(r"\sin(x)=0")
+    assert doc["status"] == "full_steps"
+    assert doc["answer"] is not None and doc["answer"]["latex"] == r"x = \pi k"
+    assert [c["latex"] for c in doc["conditions"]] == [r"k \in \mathbb{Z}"]
+    assert doc["verification"]["status"] == "passed"
 
 
 def test_an_oracle_set_that_fails_the_check_is_not_shown() -> None:

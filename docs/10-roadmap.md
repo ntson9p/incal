@@ -298,8 +298,8 @@ certificates. The work packages, in order:
 | P4.2 | Equation corpus v1 with oracle expectations, a CI gate (0 failed, 0 unknown steps) | done |
 | P4.3 | Rational, radical and absolute-value equations: domains stated, squaring with its condition, candidates checked. Not yet: two roots that are not alone on the two sides (squaring twice), answers such as `x ≠ 1` (sets, P4.6) | done |
 | P4.4 | Exponential and logarithmic equations: injective functions, the domain of logarithms. Not yet: two bases that are not powers of one number (`2^x = 3^{x+1}`), logarithms to different bases, `a^x + a^{-x}`, a coefficient that is not whole (`\frac{1}{2}\ln x`) | done |
-| P4.5 | Trigonometric equations: general solutions with `k ∈ ℤ`, solutions in an interval | next |
-| P4.6 | Inequalities: the parser's `<`, `\le`, chained; sign charts; answers as intervals | |
+| P4.5 | Trigonometric equations: general solutions with `k ∈ ℤ` from the unit circle, the reciprocal functions, a linear argument, polynomials in one function, common factors, homogeneous equations, the Pythagorean identity, double angles; families combined or tidied at the end. Not yet: `a\sin x + b\cos x = c`, `\sin A = \sin B`, sums to products, `\tan` next to `\sin` or `\cos`; solutions in an interval (with systems, P4.7) | done |
+| P4.6 | Inequalities: the parser's `<`, `\le`, chained; sign charts; answers as intervals | next |
 | P4.7 | Systems (`cases`): substitution, elimination; linear systems by rows | |
 | P4.8 | Parameters (ADR-0015) and numerical roots with a "may be incomplete" flag; named numerical methods | |
 | P4.9 | Function analysis, applications of derivatives and integrals, optimization, trig identity proofs | |
@@ -358,6 +358,33 @@ terms of one expression" (two statements that depend on `x` only through
 one `t(x)` and have the same solutions as statements in `t`). The equation
 corpus now has 321 full steps (all 28 exponential and logarithmic problems
 gated) and 10 answers only, with 0 failed or unchecked steps and p95 34 ms.
+
+P4.5 (2026-12-21): trigonometric equations with steps. `f(u) = c` for
+`\sin`, `\cos`, `\tan` is read on the unit circle: the angles in one turn
+(from the table of special values, else `\arcsin`, `\arccos`, `\arctan`)
+plus a whole number of periods, or no solution when `c` is out of range;
+`\sec`, `\csc`, `\cot` become the function they invert. A linear argument
+is solved for `x` family by family (`-k` written as `k`). Other equations
+are brought to that form: a polynomial in one function is solved for it
+(the substitution of P4.4), a common factor is taken out, a homogeneous
+equation in `\sin u` and `\cos u` is divided by a power of `\cos u` (which
+is not 0 at any solution), even powers of one function are rewritten by
+`\sin^2 u + \cos^2 u = 1`, and a double angle by its formula. At the end,
+families that repeat sooner are combined (`\sin x\cos x = 0` gives
+`x = \frac{\pi k}{2}`), else each first angle is put between 0 and the
+period and the families are listed in order. Semantics (ADR-0017 §3,
+clarified): a statement with `k` is solved by `x` when it holds for some
+integer `k`. New certificates: general solution, reciprocal function,
+division by a power of the cosine, families by residues. A trigonometric
+corpus ([equations_trig_v1.md](../engine/tests/corpora/equations_trig_v1.md),
+92 equations, references as families from SymPy confirmed by Giac with
+`all_trig_solutions`) has 87 full steps, all gated, and 5 answers only
+(the "not yet" list), with 0 failed or unchecked steps and p95 under 0.4 s;
+the equation corpus v1 is unchanged. Making it showed that SymPy 1.14
+evaluates `\tan\left(\frac{3\pi}{4} + \pi k\right)` to 1 for an integer `k`
+(the 50-digit check caught it; the oracle adapter now gives SymPy
+`\frac{\sin u}{\cos u}` there), and that a power after a substitution
+printed as `(\cos x)^{2}`.
 Fixed on the way: `1x + 0 = 27` counted as solved (no step wrote `x = 27`);
 the SymPy answer check of logarithms to a base other than `e` (SymPy leaves
 `\log_2 x+\log_2(x-2)=3` unsolved; the equation times `\ln 2` is now

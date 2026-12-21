@@ -58,6 +58,26 @@ tries them in turn; it does not know which rule made the step.
   in the exponent) that both contain: with a new unknown for ``t(x)``,
   statements with the same real solutions say the same at every ``x``
   (``(\\ln x)^2 = 4`` and ``\\ln x = 2 or \\ln x = -2``).
+* **General solution.** ``f(u) = c`` (``f`` trigonometric, ``c`` a
+  number) becomes ``u = a_1 + p_1 k or …`` (``k`` any integer): in a
+  common period of ``f`` and the ``p_i`` the angles ``a_i + j p_i`` are
+  distinct, each solves ``f(u) = c``, and there are as many as ``f`` takes
+  that value there (``\\sin`` takes a value in ``(−1, 1)`` twice in each
+  ``2π``, ``±1`` once, others never; ``\\tan`` each value once in each
+  ``π``). Then no solution is missing.
+* **Divided by a power of the cosine.** ``a``, a polynomial in ``\\sin u``
+  and ``\\cos u``, becomes ``b``, a polynomial of degree ``n`` in
+  ``\\tan u``, when ``lhs − rhs`` of ``a`` is a number times ``\\cos^n u``
+  times that of ``b`` and is not 0 where ``\\cos u = 0``.
+* **Families.** ``x = a + p k or …`` for an integer ``k`` and periods
+  ``p`` that are rational multiples of π: two such statements (with
+  numbers too) are compared through their residues in a common period,
+  each pair of residues shown congruent by an identity. Statements with
+  an integer parameter are solved by ``x`` when they hold for some ``k``;
+  a step that is the same for each ``k`` (moving terms, dividing by a
+  number) keeps the solutions, and is checked as above with ``k`` a
+  symbol: the constant factor is found at ``k = 1`` and the identity is
+  checked at several integers ``k``.
 * **Candidates checked.** ``(x = a_1 or …) and C`` becomes the ``a_i`` that
   satisfy ``C``, each found by evaluating ``C`` at that number.
 * **No solution in a part.** ``A and C`` becomes ``x \in \varnothing``
@@ -79,7 +99,8 @@ from __future__ import annotations
 import random
 from collections.abc import Callable
 from fractions import Fraction
-from typing import Any
+from math import lcm
+from typing import Any, Literal
 
 import mpmath
 
@@ -95,6 +116,7 @@ from incal.ir.nodes import (
     Const,
     ConstKind,
     Dec,
+    Domain,
     Eq,
     Expr,
     FiniteSet,
@@ -135,6 +157,15 @@ ZERO_TOL = mpmath.mpf(10) ** -30
 an exact or symbolic check confirms it."""
 
 _ORDER = (VStatus.FAILED, VStatus.UNKNOWN, VStatus.NUMERIC, VStatus.PASSED)
+
+PARAMETER_VALUE = 1
+"""The integer an integer parameter is fixed at to find a constant factor."""
+
+MAX_RESIDUES = 48
+"""Families are compared through at most this many residues each."""
+
+TRIG_PERIODS = {"sin": 2, "cos": 2, "sec": 2, "csc": 2, "tan": 1, "cot": 1}
+"""The period of each trigonometric function, as a multiple of π."""
 
 
 def is_statement(e: Expr) -> bool:
@@ -191,10 +222,12 @@ def finite_values(s: Expr, x: Sym) -> tuple[Expr, ...] | None:
     ``x \\in \\{a_1, …\\}``; none for ``x \\in \\varnothing``), or ``None``
     for any other statement."""
     if isinstance(s, Eq) and s.lhs == x and s.rhs.free_of(x):
-        return (s.rhs,)
+        return None if integer_parameters(s.rhs) else (s.rhs,)
     if isinstance(s, In) and s.element == x and isinstance(s.set, FiniteSet):
         items = s.set.items
-        return items if all(v.free_of(x) for v in items) else None
+        if any(not v.free_of(x) or integer_parameters(v) for v in items):
+            return None
+        return items
     if isinstance(s, Or):
         out: list[Expr] = []
         for item in s.items:
@@ -204,6 +237,143 @@ def finite_values(s: Expr, x: Sym) -> tuple[Expr, ...] | None:
             out.extend(values)
         return tuple(out)
     return None
+
+
+def integer_parameters(e: Expr) -> tuple[Sym, ...]:
+    """The symbols of ``e`` that stand for any integer (``k``), sorted."""
+    return tuple(s for s in e.free_symbols() if s.domain is Domain.INTEGER)
+
+
+Family = tuple[Expr, Expr]
+"""``(a, p)`` for the solutions ``x = a + p k``, ``k`` any integer."""
+
+
+def solution_families(s: Expr, x: Sym) -> tuple[tuple[Expr, ...], tuple[Family, ...]] | None:
+    """The numbers and the families of ``x = a_1 or … or x = b + p k or …``
+    (``k`` an integer parameter, written so that ``x`` is linear in it);
+    ``None`` for any other statement. A statement with a family is solved
+    by ``x`` when one of its items holds for some integer ``k``."""
+    if _is_empty(s, x):
+        return (), ()
+    values = finite_values(s, x)
+    if values is not None:
+        return values, ()
+    found_values: list[Expr] = []
+    families: list[Family] = []
+    for item in s.items if isinstance(s, Or) else (s,):
+        if not (isinstance(item, Eq) and item.lhs == x and item.rhs.free_of(x)):
+            return None
+        params = integer_parameters(item.rhs)
+        if not params:
+            found_values.append(item.rhs)
+            continue
+        if len(params) != 1 or not linear_in(item.rhs, params[0]):
+            return None
+        k = params[0]
+        families.append((_constant_part(item.rhs, k), _coefficient_of(item.rhs, k)))
+    return tuple(found_values), tuple(families)
+
+
+def _constant_part(e: Expr, k: Sym) -> Expr:
+    """``e`` at ``k = 0`` (linear in ``k``, as written), read structurally:
+    the terms with ``k`` are left out rather than multiplied by 0."""
+    if e.free_of(k):
+        return e
+    if e == k:
+        return Int(0)
+    if isinstance(e, Add):
+        parts = [p for p in (_constant_part(t, k) for t in e.terms) if p != Int(0)]
+        return Int(0) if not parts else parts[0] if len(parts) == 1 else Add(tuple(parts))
+    if isinstance(e, Neg):
+        inner = _constant_part(e.arg, k)
+        return Int(0) if inner == Int(0) else Neg(inner)
+    if isinstance(e, Mul):
+        others = [f for f in e.factors if f.free_of(k)]
+        inner = _constant_part(next(f for f in e.factors if not f.free_of(k)), k)
+        return Int(0) if inner == Int(0) else mul(*others, inner)
+    assert isinstance(e, Frac)
+    inner = _constant_part(e.num, k)
+    return Int(0) if inner == Int(0) else Frac(inner, e.den)
+
+
+def _coefficient_of(e: Expr, k: Sym) -> Expr:
+    """The coefficient of ``k`` in ``e`` (linear in ``k``, as written)."""
+    if e == k:
+        return Int(1)
+    if e.free_of(k):
+        return Int(0)
+    if isinstance(e, Add):
+        parts = [_coefficient_of(t, k) for t in e.terms if not t.free_of(k)]
+        return parts[0] if len(parts) == 1 else Add(tuple(parts))
+    if isinstance(e, Neg):
+        return Neg(_coefficient_of(e.arg, k))
+    if isinstance(e, Mul):
+        others = [f for f in e.factors if f.free_of(k)]
+        inner = _coefficient_of(next(f for f in e.factors if not f.free_of(k)), k)
+        if inner == Int(1):
+            return mul(*others) if others else Int(1)
+        return mul(*others, inner)
+    assert isinstance(e, Frac)
+    return Frac(_coefficient_of(e.num, k), e.den)
+
+
+def exact_square(e: Expr) -> Fraction | None:
+    """``e^2`` when it is rational and ``e`` is a product or quotient of
+    rationals and square roots of rationals (``\\frac{\\sqrt{3}}{2}``)."""
+    q = rational_value(e)
+    if q is not None:
+        return q * q
+    if isinstance(e, Neg):
+        return exact_square(e.arg)
+    if isinstance(e, Mul):
+        out = Fraction(1)
+        for f in e.factors:
+            v = exact_square(f)
+            if v is None:
+                return None
+            out *= v
+        return out
+    if isinstance(e, Frac):
+        a, b = exact_square(e.num), exact_square(e.den)
+        return None if a is None or not b else a / b
+    if isinstance(e, Root) and rational_value(e.index) == 2:
+        r = rational_value(e.radicand)
+        return r if r is not None and r >= 0 else None
+    if isinstance(e, Pow) and rational_value(e.exp) == Fraction(1, 2):
+        r = rational_value(e.base)
+        return r if r is not None and r >= 0 else None
+    return None
+
+
+def linear_in(e: Expr, k: Sym) -> bool:
+    """``e`` is written as a polynomial of degree at most 1 in ``k``."""
+    if e.free_of(k) or e == k:
+        return True
+    if isinstance(e, Add):
+        return all(linear_in(t, k) for t in e.terms)
+    if isinstance(e, Neg):
+        return linear_in(e.arg, k)
+    if isinstance(e, Mul):
+        with_k = [f for f in e.factors if not f.free_of(k)]
+        return len(with_k) == 1 and linear_in(with_k[0], k)
+    if isinstance(e, Frac):
+        return e.den.free_of(k) and linear_in(e.num, k)
+    return False
+
+
+PI = Const(ConstKind.PI)
+_PI_SYMBOL = Sym("π")
+
+
+def pi_multiple(e: Expr) -> Fraction | None:
+    """``q`` when the number ``e`` is exactly ``q π`` for a rational ``q``
+    (read as a polynomial in π, exactly), else ``None``."""
+    if e.free_symbols():
+        return None
+    p = read_polynomial(substitute(e, {PI: _PI_SYMBOL}), _PI_SYMBOL)
+    if p is None or len(p) > 2 or (p and p[0] != 0):
+        return None
+    return p[1] if len(p) == 2 else Fraction(0)
 
 
 def _is_everything(s: Expr, x: Sym) -> bool:
@@ -289,6 +459,10 @@ def _condition_of(n: Expr, x: Sym) -> tuple[Expr, ...] | None:
     if isinstance(n, Apply):
         if n.fn in _ENTIRE and len(n.args) == 1:
             return ()
+        if n.fn in ("tan", "sec") and len(n.args) == 1:
+            return (Ne(Apply("cos", n.args), Int(0)),)
+        if n.fn in ("cot", "csc") and len(n.args) == 1:
+            return (Ne(Apply("sin", n.args), Int(0)),)
         if n.fn == "ln" and len(n.args) == 1:
             return (Gt(n.args[0], Int(0)),)
         if n.fn == "log" and len(n.args) == 2 and n.args[0].free_of(x):
@@ -383,6 +557,9 @@ class _Checker:
         fa, fb = finite_values(na, x), finite_values(nb, x)
         if fa is not None and fb is not None:
             return self._same_numbers(fa, fb, context)
+        sa, sb = solution_families(na, x), solution_families(nb, x)
+        if sa is not None and sb is not None:
+            return self._same_families(sa, sb)
         for found in (self._structure(na, nb, context), self._specific(na, nb, fb, context)):
             if found is not None:
                 return found
@@ -527,7 +704,7 @@ class _Checker:
             if transformed is not None:
                 return transformed
             if isinstance(b, Eq):
-                found = self._equations(a, b, context)
+                found = self._equations(a, b, context) or self._divided_by_cos(a, b)
                 if found is not None:
                     return found
             if fb is not None:
@@ -587,7 +764,7 @@ class _Checker:
             point = self._point(f, g)
             if point is None:
                 continue
-            fp, gp = substitute(f, {x: num(point)}), substitute(g, {x: num(point)})
+            fp, gp = self._at(f, point), self._at(g, point)
             # g(x)·f(p) ≡ f(x)·g(p): g is a constant multiple of f
             check = self.compare(mul(g, fp), mul(f, gp), where)
             if check.status in (VStatus.PASSED, VStatus.NUMERIC):
@@ -652,19 +829,31 @@ class _Checker:
 
     def _point(self, f: Expr, g: Expr) -> Fraction | None:
         """A rational point where ``f`` and ``g`` are defined, real and
-        nonzero (so ``g = c·f`` has ``c ≠ 0``)."""
+        nonzero (so ``g = c·f`` has ``c ≠ 0``), with each integer parameter
+        at :data:`PARAMETER_VALUE` (see :meth:`_at`)."""
         rng = random.Random(f"{canonical_key(f)}|{canonical_key(g)}")
+        fixed = {
+            k: mpmath.mpf(PARAMETER_VALUE) for k in (*integer_parameters(f), *integer_parameters(g))
+        }
         with mpmath.workdps(DPS):
             # wider ranges only after 40 usual draws: a domain such as x > 20
             for scale in (1,) * 40 + (10, 100) * 20:
                 p = Fraction(rng.randint(-40, 40) * scale, rng.randint(3, 17))
-                env = {self.x: mpmath.mpf(p.numerator) / p.denominator}
+                env = {self.x: mpmath.mpf(p.numerator) / p.denominator, **fixed}
                 vf, vg = mp_value(f, env), mp_value(g, env)
                 if vf is None or vg is None or not (_real(vf) and _real(vg)):
                     continue
                 if abs(vf) > ZERO_TOL and abs(vg) > ZERO_TOL:
                     return p
         return None
+
+    def _at(self, e: Expr, point: Fraction) -> Expr:
+        """``e`` at ``x = point`` and each integer parameter at
+        :data:`PARAMETER_VALUE`: ``g(x, k)·f(p, 1) ≡ f(x, k)·g(p, 1)`` makes
+        ``g`` a multiple of ``f`` by a number that does not depend on ``k``."""
+        mapping: dict[Expr, Expr] = {self.x: num(point)}
+        mapping.update({k: Int(PARAMETER_VALUE) for k in integer_parameters(e)})
+        return substitute(e, mapping)
 
     # polynomials ---------------------------------------------------------------------
     def _polynomials(self, a: tuple[Expr, ...], b: tuple[Expr, ...]) -> Verification | None:
@@ -829,7 +1018,6 @@ class _Checker:
         polynomials = self._polynomials((a,), b.items)
         if polynomials is not None:
             return polynomials
-        x = self.x
         whole = self._domain(a, context)
         if whole is None:
             return None
@@ -846,8 +1034,8 @@ class _Checker:
         if point is None:
             return None
         check = self.compare(
-            mul(product, substitute(g, {x: num(point)})),
-            mul(g, substitute(product, {x: num(point)})),
+            mul(product, self._at(g, point)),
+            mul(g, self._at(product, point)),
             self._where(context),
         )
         if check.status not in (VStatus.PASSED, VStatus.NUMERIC):
@@ -873,6 +1061,8 @@ class _Checker:
                 found = self._exponent(power, right, b, context)
             elif (logarithm := logarithm_parts(left, x)) is not None:
                 found = self._logarithm(logarithm, right, b, context)
+            elif (trig := trig_parts(left, x)) is not None:
+                found = self._general_solution(trig, right, b) or self._reciprocal(trig, right, b)
             if found is not None:
                 return found
         return None
@@ -1172,8 +1362,7 @@ class _Checker:
         point = self._point(f, g)
         if point is None:
             return None
-        x = self.x
-        fp, gp = substitute(f, {x: num(point)}), substitute(g, {x: num(point)})
+        fp, gp = self._at(f, point), self._at(g, point)
         check = self.compare(mul(g, fp), mul(f, gp), self._where(context))
         if check.status not in (VStatus.PASSED, VStatus.NUMERIC):
             return None
@@ -1287,6 +1476,241 @@ class _Checker:
             if p is None or not domain.excludes_roots_of(p):
                 return None
         return Verification(VStatus.PASSED, "states where it is defined")
+
+    # trigonometric equations -----------------------------------------------------------
+    def _general_solution(self, trig: tuple[str, Expr], c: Expr, b: Expr) -> Verification | None:
+        """``f(u) = c`` for a number ``c`` becomes ``u = a_1 + p_1 k or …``:
+        in a common period ``L`` of ``f`` and the ``p_i``, the angles
+        ``a_i + j p_i`` are distinct, each solves ``f(u) = c``, and there
+        are as many as ``f`` takes the value ``c`` in ``L`` (two, one or
+        none in each period of ``sin``, ``cos``, ``sec``, ``csc``; one
+        of ``tan``, ``cot``). So the families hold every solution."""
+        x = self.x
+        fn, u = trig
+        if not c.free_of(x) or c.free_symbols():
+            return None
+        counted = self._trig_count(fn, c)
+        if counted is None:
+            return None
+        count, status = counted
+        name = f"\\{fn}"
+        if count == 0:
+            if _is_empty(b, x):
+                return Verification(status, f"no solution: {name} never takes this value")
+            return None
+        families: list[Family] = []
+        for item in _cases(b):
+            if not (isinstance(item, Eq) and item.lhs == u and item.rhs.free_of(x)):
+                return None
+            found = solution_families(Eq(x, item.rhs), x)
+            if found is None or found[0]:
+                return None
+            families.extend(found[1])
+        periods = self._periods(families)
+        if periods is None:
+            return None
+        period = _lcm(Fraction(TRIG_PERIODS[fn]), *periods)
+        angles = self._residues(families, period)
+        if angles is None:
+            return None
+        statuses = [status]
+        for r in angles:
+            check = self.compare(Apply(fn, (r,)), c, ())
+            if check.status == VStatus.FAILED:
+                return Verification(
+                    VStatus.FAILED, f"a listed angle does not solve the equation: {check.method}"
+                )
+            if check.status == VStatus.UNKNOWN:
+                return None
+            statuses.append(check.status)
+        if not _distinct_modulo(angles, period):
+            return Verification(VStatus.UNKNOWN, "an angle is listed twice")
+        expected = count * int(period / TRIG_PERIODS[fn])
+        if len(angles) != expected:
+            return Verification(
+                VStatus.FAILED,
+                f"{name} takes this value {expected} times in a period of {period}π; "
+                f"{len(angles)} listed",
+            )
+        return Verification(
+            _weakest(*statuses),
+            f"general solution: each angle solves it, {expected} in a period of {period}π",
+        )
+
+    def _reciprocal(self, trig: tuple[str, Expr], c: Expr, b: Expr) -> Verification | None:
+        """``\\sec u = c`` becomes ``\\cos u = \\frac{1}{c}`` (``\\csc`` and
+        ``\\sin``, ``\\cot`` and ``\\tan`` alike) for a number ``c ≠ 0``;
+        ``\\cot u = 0`` becomes ``\\cos u = 0``. Where the function on the
+        left is defined, it is one over the other (and the cotangent is 0
+        exactly where the cosine is)."""
+        fn, u = trig
+        other = {"sec": "cos", "csc": "sin", "cot": "tan"}.get(fn)
+        if other is None or not isinstance(b, Eq) or c.free_symbols():
+            return None
+        found = trig_parts(b.lhs, self.x)
+        if found is None or found[1] != u or not b.rhs.free_of(self.x):
+            return None
+        d = b.rhs
+        if fn == "cot" and self._sign(c) == 0:
+            if found[0] != "cos" or self._sign(d) != 0:
+                return None
+            return Verification(VStatus.PASSED, "the cotangent is 0 exactly where the cosine is")
+        if found[0] != other or self._sign(c) in (None, 0):
+            return None
+        check = self.compare(mul(c, d), Int(1), ())
+        if check.status not in (VStatus.PASSED, VStatus.NUMERIC):
+            return None
+        return Verification(check.status, f"one over the other function: {check.method}")
+
+    def _trig_count(self, fn: str, c: Expr) -> tuple[int, VStatus] | None:
+        """How often ``f`` takes the value ``c`` in one period, with the
+        status of that count (``passed`` when ``c^2`` is rational)."""
+        if fn in ("tan", "cot"):
+            return 1, VStatus.PASSED
+        square = exact_square(c)
+        status = VStatus.PASSED if square is not None else VStatus.NUMERIC
+        sign = self._sign(sub(mul(c, c), Int(1))) if square is None else (square > 1) - (square < 1)
+        if sign is None:
+            return None
+        if fn in ("sin", "cos"):
+            return {1: 0, 0: 1, -1: 2}[sign], status
+        if square == 0 or (square is None and self._sign(c) == 0):
+            return 0, status
+        return {1: 2, 0: 1, -1: 0}[sign], status
+
+    def _periods(self, families: tuple[Family, ...] | list[Family]) -> list[Fraction] | None:
+        """Each family's period as a positive multiple of π (exact)."""
+        out: list[Fraction] = []
+        for _, p in families:
+            q = pi_multiple(p)
+            if q is None or q == 0:
+                return None
+            out.append(abs(q))
+        return out
+
+    def _residues(
+        self, families: tuple[Family, ...] | list[Family], period: Fraction
+    ) -> list[Expr] | None:
+        """The angles ``a + j p`` of the families in ``[a, a + L)`` for the
+        common period ``L = period·π`` (a multiple of every ``p``)."""
+        periods = self._periods(families)
+        if periods is None:
+            return None
+        angles: list[Expr] = []
+        for (a, _), q in zip(families, periods, strict=True):
+            n = period / q
+            if n.denominator != 1 or len(angles) + int(n) > MAX_RESIDUES:
+                return None
+            angles.extend(a if j == 0 else Add((a, mul(num(j * q), PI))) for j in range(int(n)))
+        return angles
+
+    def _same_families(
+        self,
+        a: tuple[tuple[Expr, ...], tuple[Family, ...]],
+        b: tuple[tuple[Expr, ...], tuple[Family, ...]],
+    ) -> Verification:
+        """Two lists of numbers and families of solutions are the same set:
+        in a common period ``L`` of all the families, each residue of one
+        side is a residue of the other, and each number of one side is a
+        number of the other or lies in one of its families."""
+        (va, fa), (vb, fb) = a, b
+        if not fa and not fb:
+            return self._same_numbers(va, vb, ())
+        if not (fa and fb):
+            return Verification(VStatus.FAILED, "only one side has infinitely many solutions")
+        qa, qb = self._periods(fa), self._periods(fb)
+        if qa is None or qb is None:
+            return Verification(VStatus.UNKNOWN, "a period is not a rational multiple of π")
+        period = _lcm(*qa, *qb)
+        ra, rb = self._residues(fa, period), self._residues(fb, period)
+        if ra is None or rb is None:
+            return Verification(VStatus.UNKNOWN, "too many residues to compare")
+        statuses: list[VStatus] = []
+        for left, right in ((ra, rb), (rb, ra)):
+            for r in left:
+                found = self._match(r, [(t, period) for t in right])
+                if found is None:
+                    return Verification(VStatus.UNKNOWN, "a residue could not be compared")
+                if found is False:
+                    return Verification(
+                        VStatus.FAILED, "the families differ: a residue has no match"
+                    )
+                statuses.append(found)
+        for values, numbers, families, periods in ((va, vb, fb, qb), (vb, va, fa, qa)):
+            for v in values:
+                found = self._match(v, [(f[0], q) for f, q in zip(families, periods, strict=True)])
+                if found is False:
+                    same = self._same_numbers((v,), numbers, ()) if numbers else None
+                    if same is None or same.status == VStatus.FAILED:
+                        return Verification(
+                            VStatus.FAILED, "a solution of one side is not one of the other"
+                        )
+                    found = same.status
+                if found is None or found == VStatus.UNKNOWN:
+                    return Verification(VStatus.UNKNOWN, "a solution could not be compared")
+                statuses.append(found)
+        return Verification(
+            _weakest(VStatus.PASSED, *statuses), f"the same solutions modulo {period}π"
+        )
+
+    def _match(
+        self, r: Expr, candidates: list[tuple[Expr, Fraction]]
+    ) -> VStatus | Literal[False] | None:
+        """The status of ``r ≡ s (mod p π)`` for the first candidate ``(s, p)``
+        that it is congruent to at 50 digits, confirmed by ``compare``;
+        ``False`` when it is clearly congruent to none; ``None`` when that
+        cannot be told."""
+        with mpmath.workdps(DPS):
+            value = mp_value(r, {})
+            if value is None or not _real(value):
+                return None
+            for s, p in candidates:
+                other = mp_value(s, {})
+                if other is None or not _real(other) or p == 0:
+                    return None
+                step = mpmath.mpf(p.numerator) / p.denominator * mpmath.pi
+                quotient = mpmath.re(value - other) / step
+                n = int(mpmath.nint(quotient))
+                if abs(quotient - n) > ZERO_TOL:
+                    continue
+                check = self.compare(sub(r, s), mul(num(n * p), PI), ())
+                if check.status in (VStatus.PASSED, VStatus.NUMERIC):
+                    return check.status
+                return None
+        return False
+
+    def _divided_by_cos(self, a: Eq, b: Eq) -> Verification | None:
+        """``a``, a polynomial in ``sin u`` and ``cos u``, becomes ``b``, a
+        polynomial of degree ``n`` in ``tan u``: ``lhs − rhs`` of ``a`` is
+        a constant times ``cos^n u`` times that of ``b``, and it is not 0
+        where ``cos u = 0`` (``sin u = ±1`` there), where ``b`` is not
+        defined."""
+        x = self.x
+        tangents = {n for _, n in b.walk() if trig_parts(n, x) is not None}
+        if len(tangents) != 1:
+            return None
+        tangent = tangents.pop()
+        assert isinstance(tangent, Apply)
+        if tangent.fn != "tan":
+            return None
+        u = tangent.args[0]
+        h = difference(b)
+        n = _degree_in(h, tangent)
+        if n is None or domain_conditions(a, x) != ():
+            return None
+        sine, cosine = Apply("sin", (u,)), Apply("cos", (u,))
+        g = difference(a)
+        for s in (Int(1), Int(-1)):
+            at_zero = substitute(g, {cosine: Int(0), sine: s})
+            if not at_zero.free_of(x) or self._sign(at_zero) in (None, 0):
+                return None
+        check = self._multiple(mul(Pow(cosine, Int(n)), h), g, ())
+        if check is None:
+            return None
+        return Verification(
+            check.status,
+            f"divided by a power of cos u, which is not 0 at any solution: {check.method}",
+        )
 
     # set form ------------------------------------------------------------------------
     def _same_numbers(
@@ -1409,6 +1833,69 @@ def log_of(base: Expr, value: Expr) -> Expr:
     return Apply("log", (base, value))
 
 
+def trig_parts(e: Expr, x: Sym) -> tuple[str, Expr] | None:
+    """``(f, u)`` for ``f(u)``, ``f`` one of the six trigonometric functions
+    and ``u`` depending on ``x``; ``None`` otherwise."""
+    if isinstance(e, Apply) and e.fn in TRIG_PERIODS and len(e.args) == 1:
+        u = e.args[0]
+        if not u.free_of(x):
+            return e.fn, u
+    return None
+
+
+def _degree_in(h: Expr, t: Expr) -> int | None:
+    """The highest power of ``t`` in ``h`` when ``t`` appears only bare or
+    raised to whole positive powers (the shape of a polynomial in ``t``;
+    the identity that uses it checks the rest), else ``None``."""
+    found = 0
+    for path, n in h.walk():
+        if n != t:
+            continue
+        parent = h.at(path[:-1]) if path else None
+        if isinstance(parent, Pow) and path[-1] == 0:
+            q = rational_value(parent.exp)
+            if q is None or q.denominator != 1 or q < 1:
+                return None
+            found = max(found, int(q))
+        else:
+            found = max(found, 1)
+    return found or None
+
+
+def _lcm(*values: Fraction) -> Fraction:
+    """The least common multiple of positive rationals."""
+    out = values[0]
+    for v in values[1:]:
+        out = Fraction(
+            lcm(out.numerator, v.numerator),
+            _gcd(out.denominator, v.denominator),
+        )
+    return out
+
+
+def _gcd(a: int, b: int) -> int:
+    while b:
+        a, b = b, a % b
+    return a
+
+
+def _distinct_modulo(angles: list[Expr], period: Fraction) -> bool:
+    """No two angles differ by a multiple of ``period``·π (at 50 digits,
+    clearly)."""
+    with mpmath.workdps(DPS):
+        step = mpmath.mpf(period.numerator) / period.denominator * mpmath.pi
+        values: list[Any] = [mp_value(a, {}) for a in angles]
+        if any(v is None for v in values):
+            return False
+        reduced = [mpmath.re(v) / step for v in values]
+        for i in range(len(reduced)):
+            for j in range(i + 1, len(reduced)):
+                d = reduced[i] - reduced[j]
+                if abs(d - mpmath.nint(d)) <= ZERO_TOL:
+                    return False
+        return True
+
+
 def _usable_base(a: Expr) -> bool:
     q = rational_value(a)
     return (q is not None and q > 0 and q != 1) or a == Const(ConstKind.E)
@@ -1496,10 +1983,17 @@ def _real(v: Any) -> bool:
 
 __all__ = [
     "STATEMENTS",
+    "TRIG_PERIODS",
     "difference",
     "domain_conditions",
+    "exact_square",
     "finite_values",
+    "integer_parameters",
     "is_statement",
+    "linear_in",
     "normal",
+    "pi_multiple",
     "same_solutions",
+    "solution_families",
+    "trig_parts",
 ]

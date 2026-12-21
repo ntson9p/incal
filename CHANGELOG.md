@@ -70,6 +70,26 @@ not change.
   defined wherever the stated conditions hold, and for two statements that
   depend on `x` only through one expression `t(x)` (a logarithm, a power
   or an absolute value) and have the same solutions as statements in `t`.
+- Trigonometric equations with steps: `\sin u = c`, `\cos u = c`,
+  `\tan u = c` give their general solutions (`x = \frac{\pi}{6} + 2\pi k`
+  or `x = \frac{5\pi}{6} + 2\pi k`, with `k ∈ ℤ`), from the special
+  angles or by `\arcsin`, `\arccos`, `\arctan`, or no solution out of
+  range; `\sec`, `\csc`, `\cot` become `\cos`, `\sin`, `\tan`; a linear
+  argument is solved for `x`; polynomials in one function, common factors,
+  homogeneous equations (divided by a power of `\cos u`), the Pythagorean
+  identity and double angles bring other equations to that form; families
+  that repeat sooner are combined, and the others are written with their
+  first angle in one period, in order. New rule ids `eq.trig_*` and
+  message keys `eq-trig-*`.
+- Verifier certificates for the general solution of `f(u) = c`, the
+  reciprocal functions, division by a power of the cosine, and families
+  compared by their residues modulo a common period. A statement with `k`
+  is solved by `x` when it holds for some integer `k` (ADR-0017 §3,
+  clarified).
+- The trigonometric equation corpus v1 (92 equations; each stores its real
+  solutions as families `[a, p]`, `x = a + p k`, from SymPy, confirmed by
+  Giac and for 30 of them by incal's certificates), run by the CI job
+  `equations`. `--check-answers` compares families by their residues.
 
 ### Changed
 

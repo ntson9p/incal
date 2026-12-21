@@ -40,11 +40,12 @@ from incal.core.rules import Context
 from incal.core.search import best
 from incal.core.steps import Derivation, Level, Msg, Step, StepKind, Verification, VStatus
 from incal.core.work import metered
-from incal.ir.build import add, sub
+from incal.ir.build import add, mul, sub
 from incal.ir.nodes import (
     EMPTY_SET,
     INTEGERS,
     REALS,
+    Add,
     At,
     Bounds,
     Derivative,
@@ -101,7 +102,13 @@ from incal.verify import (
 )
 from incal.verify.check import SymbolicCheck, algebraic_view, derivation_conditions
 from incal.verify.limits import NO_LIMIT, is_no_limit
-from incal.verify.relations import domain_conditions, finite_values, holds_at, same_solutions
+from incal.verify.relations import (
+    domain_conditions,
+    finite_values,
+    holds_at,
+    same_solutions,
+    solution_families,
+)
 
 ORACLE_NAME = "SymPy"
 
@@ -859,9 +866,9 @@ def _decide_equation(
 
 
 def _solved(e: Expr, x: Sym) -> bool:
-    """A solved form: values (``x = a or …``, ``x \\in \\varnothing``)
-    or every real number."""
-    if finite_values(e, x) is not None:
+    """A solved form: values and families (``x = a or x = b + p k or …``,
+    ``x \\in \\varnothing``) or every real number."""
+    if solution_families(e, x) is not None:
         return True
     return isinstance(e, In) and e.element == x and e.set == REALS
 
@@ -875,7 +882,8 @@ def _answer_check(
     direct = same_solutions(goal, answer, x, compare)
     if direct.status != VStatus.UNKNOWN:
         return direct
-    values = finite_values(answer, x)
+    found = solution_families(answer, x)
+    values = None if found is None else (*found[0], *(_family_value(f) for f in found[1]))
     statuses: list[VStatus] = []
     for v in values or ():
         if _outside_domain(goal, x, v):
@@ -904,6 +912,13 @@ def _answer_check(
     return Verification(
         _weakest(satisfied, agree.status), f"{what}; {ORACLE_NAME} finds the same solutions"
     )
+
+
+def _family_value(family: tuple[Expr, Expr]) -> Expr:
+    """``a + p k`` for the family ``(a, p)``: substituted with ``k`` a symbol,
+    the check evaluates it at several integers ``k``."""
+    start, period = family
+    return Add((start, mul(period, FAMILY_INDEX)))
 
 
 def _oracle_solutions(goal: Eq, x: Sym) -> Expr | None:
@@ -953,6 +968,9 @@ def _problem_doc(source: str, problem: Problem) -> ProblemDoc:
         hash=problem_hash(problem.task, problem.goal, source),
     )
 
+
+FAMILY_INDEX = Sym("k", Domain.INTEGER)
+"""The integer a family of solutions is evaluated at in the answer check."""
 
 RESOURCE_ERRORS = ("solve-too-deep", "solve-out-of-memory")
 """The ``error_key`` of an ``unsolved`` document when the solver ran out of

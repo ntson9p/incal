@@ -264,6 +264,98 @@ eq-log-number = We write \({ $value }\) as a logarithm with the same base, \({ $
 eq-log-combine = We combine the logarithms on each side into one: a sum of logarithms is the logarithm of the product, and \(c \log u = \log u^c\).
     .title = Combine the logarithms
 
+## Trigonometric equations
+
+eq-swap-sides-trig = We swap the two sides, so that the trigonometric function is on the left.
+    .title = Swap the sides
+
+eq-isolate-trig = We move the other terms to the right side, so that the trigonometric function stands alone.
+    .title = Isolate the trigonometric function
+
+eq-trig-general-sin = On the unit circle the sine is the height of the point, and it equals { $c } at two angles in one turn, { $first } and { $second }. The sine repeats every \(2\pi\), so the solutions are these angles plus \(2\pi { $k }\), for every integer { $k }.
+    .title = Write the general solution
+
+eq-trig-general-sin-one = On the unit circle the sine is the height of the point, and it equals { $c } only at { $angle } in one turn. The sine repeats every \(2\pi\), so the solutions are this angle plus \(2\pi { $k }\), for every integer { $k }.
+    .title = Write the general solution
+
+eq-trig-general-sin-zero = The sine is 0 exactly at the multiples of \(\pi\), so \({ $u } = \pi { $k }\) for every integer { $k }.
+    .title = Write the general solution
+
+eq-trig-general-sin-inverse = { $c } is not the sine of a special angle, so we use the inverse sine: \(\arcsin\) gives the angle between \(-\pi/2\) and \(\pi/2\) with that sine, and \(\pi\) minus it has the same sine. The sine repeats every \(2\pi\), so adding \(2\pi { $k }\) gives every solution, for every integer { $k }.
+    .title = Write the general solution
+
+eq-trig-general-cos = On the unit circle the cosine is the first coordinate of the point, and it equals { $c } at two angles in one turn, { $first } and { $second }. The cosine repeats every \(2\pi\), so the solutions are these angles plus \(2\pi { $k }\), for every integer { $k }.
+    .title = Write the general solution
+
+eq-trig-general-cos-one = On the unit circle the cosine is the first coordinate of the point, and it equals { $c } only at { $angle } in one turn. The cosine repeats every \(2\pi\), so the solutions are this angle plus \(2\pi { $k }\), for every integer { $k }.
+    .title = Write the general solution
+
+eq-trig-general-cos-zero = The cosine is 0 exactly at { $angle } and at every multiple of \(\pi\) away from it, so \({ $u } = { $angle } + \pi { $k }\) for every integer { $k }.
+    .title = Write the general solution
+
+eq-trig-general-cos-inverse = { $c } is not the cosine of a special angle, so we use the inverse cosine: \(\arccos\) gives the angle between 0 and \(\pi\) with that cosine, and its mirror image below the horizontal axis has the same cosine. The cosine repeats every \(2\pi\), so adding \(2\pi { $k }\) gives every solution, for every integer { $k }.
+    .title = Write the general solution
+
+eq-trig-general-tan = The tangent equals { $c } at { $angle }, and it repeats every \(\pi\), so the solutions are this angle plus \(\pi { $k }\), for every integer { $k }.
+    .title = Write the general solution
+
+eq-trig-general-tan-inverse = { $c } is not the tangent of a special angle, so we use the inverse tangent: \(\arctan\) gives the angle between \(-\pi/2\) and \(\pi/2\) with that tangent. The tangent repeats every \(\pi\), so adding \(\pi { $k }\) gives every solution, for every integer { $k }.
+    .title = Write the general solution
+
+eq-trig-range-sin = The sine is always between \(-1\) and 1, so it never equals { $c }: there is no solution.
+    .title = No solution
+
+eq-trig-range-cos = The cosine is always between \(-1\) and 1, so it never equals { $c }: there is no solution.
+    .title = No solution
+
+eq-trig-range-sec = The secant is one over the cosine, which is between \(-1\) and 1, so the secant is never strictly between \(-1\) and 1 and never equals { $c }: there is no solution.
+    .title = No solution
+
+eq-trig-range-csc = The cosecant is one over the sine, which is between \(-1\) and 1, so the cosecant is never strictly between \(-1\) and 1 and never equals { $c }: there is no solution.
+    .title = No solution
+
+eq-trig-reciprocal-sec = The secant is one over the cosine, so the equation says that the cosine of the same angle is one over { $c }.
+    .title = Use the cosine
+
+eq-trig-reciprocal-csc = The cosecant is one over the sine, so the equation says that the sine of the same angle is one over { $c }.
+    .title = Use the sine
+
+eq-trig-reciprocal-cot = The cotangent is one over the tangent, so the equation says that the tangent of the same angle is one over { $c }.
+    .title = Use the tangent
+
+eq-trig-cot-zero = The cotangent is the cosine over the sine, so it is 0 exactly where the cosine is 0.
+    .title = Use the cosine
+
+eq-trig-relabel = As { $k } runs through all the integers, so does \(-{ $k }\), so we write each family with a plus sign.
+    .title = Tidy the families
+
+eq-trig-collect = We move every term to the left side.
+    .title = Move every term to the left
+
+eq-trig-divide-cos = Where the cosine is 0 the sine is \(\pm 1\), and the equation does not hold there, so no solution has cosine 0. We divide both sides by { $power } and use \(\tan = \sin/\cos\).
+    .title = Divide by the cosine
+
+eq-trig-divide-cos-power = Every term has the same degree in the sine and the cosine. Where the cosine is 0 the sine is \(\pm 1\), and the equation does not hold there, so no solution has cosine 0. We divide both sides by { $power } and use \(\tan = \sin/\cos\).
+    .title = Divide by a power of the cosine
+
+eq-trig-pythagorean = We use \(\sin^2 + \cos^2 = 1\), in the form { $identity }, so that only one trigonometric function is left.
+    .title = Use the Pythagorean identity
+
+eq-trig-double-angle = We use the double-angle formula { $identity }, so that every trigonometric function has the same angle.
+    .title = Use the double-angle formula
+
+eq-trig-combine = The solutions repeat with a shorter period, so we write them as fewer families, still for every integer { $k }.
+    .title = Combine the families
+
+eq-trig-shift = Adding a whole number of periods to the first angle gives the same family, since { $k } plus an integer runs through all the integers too. So we write each first angle between 0 and its period, and list the families in order.
+    .title = Tidy the families
+
+eq-trig-shift-one = Adding a whole number of periods to the first angle gives the same family, since { $k } plus an integer runs through all the integers too. So we write the first angle between 0 and the period.
+    .title = Tidy the family
+
+eq-trig-order = We list the families in order of their first angle.
+    .title = Order the families
+
 ## Routing errors
 
 route-solve-form = Write an equation to solve, for example 2x+3=7.

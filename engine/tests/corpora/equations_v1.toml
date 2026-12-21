@@ -7,8 +7,8 @@
 # their one letter (ADR-0017): the real solutions. `\log_b` is the logarithm
 # to base b, `\ln` the natural logarithm; `|u|` and `\left|u\right|` are the
 # absolute value; `\sqrt[3]{u}` is the real cube root. Trigonometric
-# equations (families x = a + p k, k an integer) and equations with
-# parameters are not in v1: the reference format below stores finite sets.
+# equations (families x = a + p k, k an integer) are in
+# equations_trig_v1.toml; equations with parameters are not in v1.
 #
 # Keys besides id/latex (the loader ignores unknown keys):
 #   category, difficulty  informational ("easy" | "medium" | "hard");

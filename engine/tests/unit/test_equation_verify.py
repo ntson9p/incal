@@ -21,6 +21,7 @@ from incal.ir.nodes import (
     EMPTY_SET,
     REALS,
     And,
+    Apply,
     Eq,
     Expr,
     FiniteSet,
@@ -290,7 +291,11 @@ def test_domain_conditions() -> None:
         Ge(add(x, Int(2)), Int(0)),
         Gt(x, Int(0)),
     }
-    assert domain_conditions(parse_latex(r"\tan x").expr, x) is None
+    # the tangent and the secant need cos x ≠ 0, the cotangent and the cosecant sin x ≠ 0
+    cos_x, sin_x = Apply("cos", (x,)), Apply("sin", (x,))
+    assert domain_conditions(parse_latex(r"\tan x").expr, x) == (Ne(cos_x, Int(0)),)
+    assert domain_conditions(parse_latex(r"\csc x").expr, x) == (Ne(sin_x, Int(0)),)
+    assert domain_conditions(parse_latex(r"\arcsin x").expr, x) is None  # not written yet
     assert domain_conditions(parse_latex(r"x^2+\sin x").expr, x) == ()
     assert domain_conditions(Frac(Int(1), x), x) == (Ne(x, Int(0)),)
 

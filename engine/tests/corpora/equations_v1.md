@@ -112,8 +112,10 @@ the TOML file.
    task `solve` (`incal.router.route`). The result must be an equation in
    one unknown.
 2. It asks SymPy for the real solutions (`incal.oracle.solve_real`:
-   `solveset` over the reals). Families, condition sets, intervals and roots
-   that SymPy cannot write in radicals are not stored.
+   `solveset` over the reals). Condition sets, intervals and roots that
+   SymPy cannot write in radicals are not stored. Families (`x = a + p k`)
+   are stored as `oracle_families`; v1 has none (they are in
+   [equations_trig_v1.md](equations_trig_v1.md)).
 3. It asks Giac for `solve(lhs = rhs, x)` (real solutions by default)
    through a warm Giac process of `incal.oracle.engines`. Giac's list is
    read into incal IR with incal's own grammar; nothing is passed to `eval`,

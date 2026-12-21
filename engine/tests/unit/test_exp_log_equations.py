@@ -274,7 +274,7 @@ def test_a_polynomial_in_a_logarithm_is_solved_for_it_then_for_x() -> None:
         r"2^x=x+3",  # the unknown outside the exponent too
         r"\ln x=x-1",
         r"\frac{1}{2}\ln x=\ln 3",  # a coefficient that is not whole
-        r"\sin x=1",  # a later work package
+        r"\sin x+\cos x=1",  # a sin x + b cos x = c: a later work package
     ],
 )
 def test_what_the_methods_leave_to_the_answer_engines(latex: str) -> None:

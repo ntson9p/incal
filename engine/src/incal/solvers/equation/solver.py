@@ -26,11 +26,15 @@ The methods, tried in order:
    power of the base), or a polynomial in one power;
 7. :mod:`.logarithmic`: the unknown inside logarithms of one base,
    combined into one on each side, then removed by the definition of the
-   logarithm or by equating the arguments (with ``u > 0`` kept).
+   logarithm or by equating the arguments (with ``u > 0`` kept);
+8. :mod:`.trigonometric`: the unknown inside trigonometric functions: one
+   function isolated and its general solution (families ``x = a + p k``
+   for every integer ``k``), a polynomial in one function, and ``\\sin``
+   and ``\\cos`` together (a common factor, dividing by a power of
+   ``\\cos``, the Pythagorean identity, double angles).
 
-Methods 3 to 7 solve what they leave by these same methods, then check the
-candidates against the conditions they kept (:mod:`.conditions`).
-Trigonometric equations come in a later work package (docs/10, Phase 4).
+Methods 3 to 8 solve what they leave by these same methods; 3 to 7 then
+check the candidates against the conditions they kept (:mod:`.conditions`).
 """
 
 from __future__ import annotations
@@ -46,6 +50,7 @@ from incal.solvers.equation.logarithmic import solve_logarithmic
 from incal.solvers.equation.polynomial import solve_polynomial
 from incal.solvers.equation.radical import solve_radical
 from incal.solvers.equation.rational import solve_rational
+from incal.solvers.equation.trigonometric import solve_trigonometric
 
 
 def solve_equation(goal: Eq, x: Sym, ctx: Context) -> Derivation | None:
@@ -63,6 +68,7 @@ def solve_equation(goal: Eq, x: Sym, ctx: Context) -> Derivation | None:
         solve_absolute,
         solve_exponential,
         solve_logarithmic,
+        solve_trigonometric,
     ):
         found = other(goal, x, ctx, solve_equation)
         if found is not None:

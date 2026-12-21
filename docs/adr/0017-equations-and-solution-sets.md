@@ -71,6 +71,16 @@ the unknown**, for every value of the integer parameters, wherever the
 solution's conditions on other symbols hold. Every step of an equation
 solution is an equivalence. There are no "may add roots" steps.
 
+*Clarified 2026-12-21 (P4.5).* A statement with an integer parameter `k`
+is solved by `x` when it holds for **some** integer `k`: its solutions are
+the union of its families over `k \in \mathbb{Z}`. Steps keep that set. A
+step that holds for each `k` separately (`2x = \frac{\pi}{3} + 2\pi k` to
+`x = \frac{\pi}{6} + \pi k`) keeps it too, but some steps keep only the
+set: the general solution of `\sin u = c` (no `k` before, `k` after),
+writing `-k` as `k`, adding a period to a first angle, and combining
+families (`\frac{\pi}{4} + \pi k` or `\frac{3\pi}{4} + \pi k` is
+`\frac{\pi}{4} + \frac{\pi k}{2}`).
+
 - Squaring keeps its condition: `\sqrt{A} = B` becomes
   `A = B^2 \text{ and } B \ge 0`.
 - Multiplying by an expression keeps its exclusions: `\frac{A}{D} = C`
@@ -112,6 +122,10 @@ certificate.
 | set form | `x = a \text{ or } x = b` and `x \in \{a, b\}`; a chained inequality and its interval |
 | squared, with its condition | `\sqrt{A} = B` becomes `A' = B' \text{ and } B \ge 0`, with `A' ≡ A` and `B' ≡ B^2` |
 | injective function | `f(L) = f(R) ⇔ L = R` for `f` one-to-one on the range: `e^u`, `a^u`, odd powers and roots, `\ln` and `\log_a` with `L, R > 0` stated or implied |
+| general solution (P4.5) | `f(u) = c` for `f` among `\sin`, `\cos`, `\tan` becomes `u = a_i + p k`, `p` the period of `f`: each `a_i` solves it, no two are equal modulo `p`, and there are as many as `f` takes the value `c` in one period (two, one or none; read exactly from `c^2` when `c` is a product or quotient of rationals and square roots of rationals, else at 50 digits) |
+| reciprocal function (P4.5) | `\sec u = c` and `\cos u = d` with `c d = 1`; likewise `\csc` and `\sin`, `\cot` and `\tan`; `\cot u = 0` and `\cos u = 0` |
+| divided by a power of the cosine (P4.5) | `P(\sin u, \cos u) = 0`, homogeneous of degree `n`, becomes `Q(\tan u) = 0` with `P = \cos^n u \cdot Q(\tan u)`, and `P \ne 0` where `\cos u = 0` (there `\sin u = \pm 1`) |
+| families (P4.5) | two lists of values and families `a + p k` with the same residues modulo a common period (every `p` a rational multiple of `\pi`, at most 48 residues), each residue matched by the comparison |
 
 Rule-specific certificates (trigonometric general solutions, substitution
 `u = e^x`) join this list with their packages. Each is tested with wrong
@@ -129,7 +143,9 @@ corpus gate allows none.
 - **Check of the answer**, independent of the steps:
   1. *Every solution satisfies the original equation*: exact evaluation
      where the numbers are rational, otherwise 50 digits plus the symbolic
-     upgrade (docs/07 §1.3). For a family, several integers `k` are tried.
+     upgrade (docs/07 §1.3). For a family, several integers `k` are tried
+     (drawn from 1 to 12 with the problem's seed), and the symbolic test
+     is told that `k` is an integer.
   2. *No solution is missing*: for a polynomial with rational
      coefficients, Sturm's count of distinct real roots. Otherwise the
      oracle's solution set (SymPy `solveset` over ℝ; other engines through

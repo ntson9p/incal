@@ -28,17 +28,15 @@ The equation left for the arguments is solved by the other methods
 from __future__ import annotations
 
 from collections import Counter
-from dataclasses import replace
 from fractions import Fraction
 
 from incal.algebra import poly
 from incal.core.rules import Context
-from incal.core.steps import Derivation, Msg, Param, Step
+from incal.core.steps import Derivation, Param
 from incal.ir.build import E, add, mul, num
-from incal.ir.nodes import EMPTY_SET, Add, And, Eq, Expr, Gt, In, Int, Mul, Neg, Pow, Sym
+from incal.ir.nodes import Add, And, Eq, Expr, Gt, Int, Mul, Neg, Pow, Sym
 from incal.ir.normal import rational_value
-from incal.ir.subst import substitute
-from incal.solvers.equation.common import Steps, sides
+from incal.solvers.equation.common import Steps
 from incal.solvers.equation.conditions import (
     Solve,
     Solver,
@@ -51,12 +49,11 @@ from incal.solvers.equation.conditions import (
 )
 from incal.solvers.equation.exponential import signed_terms, solve_rest
 from incal.solvers.equation.isolate import solve_constant
-from incal.solvers.equation.polynomial import solve_each
+from incal.solvers.equation.substitution import polynomial_in
 from incal.solvers.integral.common import as_poly
 from incal.verify.relations import (
     any_logarithm,
     domain_conditions,
-    finite_values,
     log_of,
     logarithm_parts,
 )
@@ -306,52 +303,7 @@ def _polynomial_in_log(goal: Eq, x: Sym, ctx: Context, solve: Solver) -> Derivat
     t = next((n for _, n in goal.walk() if logarithm_parts(n, x) is not None), None)
     if t is None:
         return None
-    name = next(n for n in ("t", "u", "w") if n != x.name)
-    t_sym = Sym(name)
-    in_t = substitute(goal, {t: t_sym})
-    assert isinstance(in_t, Eq)
-    if not in_t.free_of(x):
-        return None
-    found = sides(in_t, t_sym)
-    if found is None or poly.degree(poly.sub(*found)) < 2:
-        return None
-    inner = solve(in_t, t_sym, ctx)
-    if inner is None or finite_values(inner.result, t_sym) is None:
-        return None
-    back: dict[Expr, Expr] = {t_sym: t, In(t_sym, EMPTY_SET): In(x, EMPTY_SET)}
-    s = Steps(goal)
-    steps = [_back(st, back) for st in inner.steps]
-    s.current = substitute(inner.result, back)
-    if steps and steps[-1].rule_id == "eq.solve_each":
-        s.current = steps.pop().before  # each equation is solved for x at once below
-    s.steps.extend(steps)
-    if s.current == In(x, EMPTY_SET):
-        return s.derivation()
-    if not solve_each(s, x, ctx, solve):
-        return None
-    return s.derivation()
-
-
-def _back(st: Step, back: dict[Expr, Expr]) -> Step:
-    """``st`` with the logarithm in place of the new unknown."""
-
-    def msg(m: Msg) -> Msg:
-        return Msg(m.key, tuple((k, _put(v, back)) for k, v in m.params))
-
-    return replace(
-        st,
-        before=substitute(st.before, back),
-        after=substitute(st.after, back),
-        title=msg(st.title),
-        explanation=None if st.explanation is None else msg(st.explanation),
-        bindings=tuple((k, substitute(v, back)) for k, v in st.bindings),
-        conditions_added=tuple(substitute(c, back) for c in st.conditions_added),
-        children=tuple(_back(c, back) for c in st.children),
-    )
-
-
-def _put(v: Param, back: dict[Expr, Expr]) -> Param:
-    return substitute(v, back) if isinstance(v, Expr) else v
+    return polynomial_in(goal, x, t, ctx, solve)
 
 
 def _same_base(a: Expr, b: Expr) -> bool:

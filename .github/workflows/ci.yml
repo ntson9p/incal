@@ -207,15 +207,28 @@ jobs:
             --jobs "$(nproc)" --fingerprint equations-b.json
           cmp equations-a.json equations-b.json
 
-      - name: The stored reference sets still verify
-        run: python tools/equation_corpus_check.py --check --quiet
+      - name: Trigonometric equation corpus v1 (families x = a + p k; the same gates)
+        run: |
+          PYTHONHASHSEED=0 incal corpus run tests/corpora/equations_trig_v1.toml \
+            --jobs "$(nproc)" --check-answers --no-unknown-steps --p95-ms 2000 \
+            --fingerprint trig-a.json --html corpus-trig-report.html
+          PYTHONHASHSEED=12345 incal corpus run tests/corpora/equations_trig_v1.toml \
+            --jobs "$(nproc)" --fingerprint trig-b.json
+          cmp trig-a.json trig-b.json
 
-      - name: Upload the review report
+      - name: The stored reference sets still verify
+        run: |
+          python tools/equation_corpus_check.py --check --quiet
+          python tools/equation_corpus_check.py tests/corpora/equations_trig_v1.toml --check --quiet
+
+      - name: Upload the review reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: corpus-equations-report
-          path: engine/corpus-equations-report.html
+          path: |
+            engine/corpus-equations-report.html
+            engine/corpus-trig-report.html
           if-no-files-found: ignore
 
   # HTTP service (service/, ADR-0014): lint, types and tests against the

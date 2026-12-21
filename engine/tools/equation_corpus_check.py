@@ -32,9 +32,12 @@ A development tool, not engine code. For every problem of an equation corpus
    ``confirmed_by`` back into the TOML file, next to the problem's other
    keys.
 
-SymPy's families (``x = a + p k``, ``k`` an integer), condition sets,
-intervals and roots it cannot write in radicals are not stored: the corpus
-format holds finite sets, every real number or no solution.
+SymPy's families (``x = a + p k`` for every integer ``k``, from
+trigonometric equations) are stored as ``oracle_families``: pairs
+``[a, p]`` beside the values. Giac is then asked for all of its periodic
+solutions (``all_trig_solutions``), and the verifier compares the two as
+residues modulo a common period. Condition sets, intervals and roots SymPy
+cannot write in radicals are not stored.
 
 Problems that already store a verified set keep it (``--recompute`` asks the
 oracles again). ``--check`` only verifies what is stored (substitution, and
@@ -69,9 +72,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from incal.core.steps import Verification, VStatus
+from incal.ir.build import mul
 from incal.ir.nodes import (
     EMPTY_SET,
     REALS,
+    Add,
     Apply,
     Dec,
     Domain,
@@ -92,7 +97,7 @@ from incal.parse import ParseError, parse_latex
 from incal.present.latex import to_latex
 from incal.router import RouteError, route
 from incal.verify import equivalent
-from incal.verify.relations import difference, finite_values, same_solutions
+from incal.verify.relations import difference, same_solutions, solution_families
 
 DEFAULT_CORPUS = Path(__file__).resolve().parents[1] / "tests" / "corpora" / "equations_v1.toml"
 SYMPY_SECONDS = 30.0
@@ -108,6 +113,12 @@ PROBLEM_SECONDS = 300.0
 OK = (VStatus.PASSED, VStatus.NUMERIC)
 GIAC_NAME = "incalr0"
 """The unknown's name in Giac requests."""
+K = Sym("k", Domain.INTEGER)
+"""The integer of a family of solutions."""
+GIAC_K = "incalk0"
+"""Its name in Giac's answers (Giac calls it ``n_1``, ``n_2``, …)."""
+
+Family = tuple[str, str]
 
 
 # -- problems ------------------------------------------------------------------------------
@@ -123,6 +134,7 @@ class Problem:
     values: tuple[str, ...] | None = None
     all_real: bool = False
     confirmed_by: tuple[str, ...] = ()
+    families: tuple[Family, ...] = ()
 
 
 @dataclass
@@ -135,6 +147,8 @@ class Outcome:
     """The stored values (``None`` with ``all_real``)."""
     all_real: bool = False
     confirmed_by: tuple[str, ...] = ()
+    families: tuple[Family, ...] = ()
+    """The stored families ``(a, p)``: ``x = a + p k``."""
     notes: list[str] = field(default_factory=list)
     status: str = ""
     """The weakest verification status of the accepted set and how."""
@@ -158,6 +172,7 @@ def load_problems(path: Path) -> list[Problem]:
                 values=None if values is None else tuple(str(v) for v in values),
                 all_real=bool(raw.get("oracle_all_real", False)),
                 confirmed_by=tuple(str(s) for s in raw.get("confirmed_by", ())),
+                families=tuple((str(a), str(q)) for a, q in raw.get("oracle_families", ())),
             )
         )
     return out
@@ -171,14 +186,22 @@ def read_equation(latex: str) -> tuple[Eq, Sym]:
     return problem.goal, problem.variable
 
 
-def solution_set(values: Sequence[Expr] | None, x: Sym) -> Expr:
-    """The solved statement of ``values`` (``None``: every real number)."""
+def solution_set(
+    values: Sequence[Expr] | None, x: Sym, families: Sequence[tuple[Expr, Expr]] = ()
+) -> Expr:
+    """The solved statement of ``values`` and ``families`` (``None``:
+    every real number)."""
     if values is None:
         return In(x, REALS)
-    if not values:
+    cases = (*(Eq(x, v) for v in values), *(Eq(x, family(a, q)) for a, q in families))
+    if not cases:
         return In(x, EMPTY_SET)
-    cases = tuple(Eq(x, v) for v in values)
     return cases[0] if len(cases) == 1 else Or(cases)
+
+
+def family(a: Expr, q: Expr) -> Expr:
+    """``a + q k``."""
+    return Add((a, mul(q, K)))
 
 
 # -- verification ----------------------------------------------------------------------
@@ -227,7 +250,8 @@ class Verdict:
 def verify_set(goal: Eq, x: Sym, found: Expr, giac: Expr | str) -> Verdict:
     """Substitution, the certificate and agreement with Giac (module doc, 3.)."""
     notes: list[str] = []
-    values = finite_values(found, x)
+    read = solution_families(found, x)
+    values = None if read is None else [*read[0], *(family(a, q) for a, q in read[1])]
     statuses: list[VStatus] = []
     diff = difference(goal)
     for v in values or ():
@@ -272,9 +296,7 @@ def ask_sympy(goal: Eq, x: Sym) -> Expr | str:
         return "SymPy: no answer in time"
     except (OracleError, ValueError, TypeError, NotImplementedError) as err:
         return f"SymPy: {err}"[:160]
-    if any(s.domain is Domain.INTEGER for s in found.free_symbols()):
-        return f"SymPy gives a family ({to_latex(found)}); v1 stores finite sets"
-    if finite_values(found, x) is None and found != In(x, REALS):
+    if solution_families(found, x) is None and found != In(x, REALS):
         return f"SymPy's answer is not a set of values: {to_latex(found)}"
     return found
 
@@ -307,15 +329,19 @@ def ask_giac(goal: Eq, x: Sym) -> Expr | str:
         call = f"solve({printer.print(goal.lhs)}={printer.print(goal.rhs)},{GIAC_NAME})"
     except PrintError as err:
         return f"Giac: {err}"
+    periodic = any(isinstance(n, Apply) and n.fn in TRIG for _, n in goal.walk())
 
     def script(m: Markers) -> str:
         head, n = m.head, m.nonce
         pre, suf = f'"{head}"+"{n}:"', f'":{n}>>"'
+        setting = f"all_trig_solutions:={int(periodic)}:;"
         return "\n".join(
             [
                 f'print("{head}"+"{n}:begin>>"):;',
+                setting,
                 f"try {{ incalq{n}:={call}; incals{n}:=string(incalq{n}); }} "
                 f'catch(incale{n}) {{ incals{n}:="!error"; print(incale{n}); }}:;',
+                "all_trig_solutions:=0:;",
                 f'incalemit({pre},{suf},"a",incals{n}):;',
                 f'print("{head}"+"{n}:end>>"):;',
                 "",
@@ -348,13 +374,13 @@ def read_giac_list(text: str, x: Sym, engine: GiacEngine) -> Expr | str:
     items = split_top_level(whole[1:-1])
     if items == [GIAC_NAME]:
         return In(x, REALS)
-    reader = engine.reader({x: GIAC_NAME})
+    reader = engine.reader({x: GIAC_NAME, K: GIAC_K})
     values: list[Expr] = []
     for item in items:
         if "rootof" in item:
             return "Giac answers with rootof"
         try:
-            v = reader.read(item)
+            v = reader.read(re.sub(r"\bn_\d+\b", GIAC_K, item))
         except ReadError as err:
             return f"Giac: {err.detail}"[:160]
         if x in v.free_symbols() or any(isinstance(n, Dec) for _, n in v.walk()):
@@ -362,7 +388,10 @@ def read_giac_list(text: str, x: Sym, engine: GiacEngine) -> Expr | str:
         if any(isinstance(n, Apply) and n.fn in ("re", "im", "conj") for _, n in v.walk()):
             return f"Giac's value {item[:60]} is not a plain real number"
         values.append(v)
-    return solution_set(values, x)
+    statement = solution_set(values, x)
+    if solution_families(statement, x) is None:
+        return f"Giac's answer is not a list of values and families: {text[:80]}"
+    return statement
 
 
 def split_top_level(text: str) -> list[str]:
@@ -383,6 +412,9 @@ def split_top_level(text: str) -> list[str]:
     return parts
 
 
+TRIG = ("sin", "cos", "tan", "cot", "sec", "csc")
+
+
 # -- solving and checking one problem -------------------------------------------------------
 def solve_problem(p: Problem) -> Outcome:
     """Ask both oracles and accept SymPy's set if the checks pass it."""
@@ -390,23 +422,30 @@ def solve_problem(p: Problem) -> Outcome:
     found = ask_sympy(goal, x)
     if isinstance(found, str):
         return Outcome(p.id, False, notes=[found])
-    values = finite_values(found, x)
+    read = solution_families(found, x)
     stored: list[str] = []
-    for v in values or ():
+    families: list[Family] = []
+    for v in read[0] if read is not None else ():
         form = stored_form(v)
         if form is None:
             return Outcome(p.id, False, notes=[f"{to_latex(v)} does not read back"])
         stored.append(form[0])
+    for a, q in read[1] if read is not None else ():
+        start, period = stored_form(a), stored_form(q)
+        if start is None or period is None:
+            return Outcome(p.id, False, notes=[f"{to_latex(family(a, q))} does not read back"])
+        families.append((start[0], period[0]))
     giac = ask_giac(goal, x)
     verdict = verify_set(goal, x, found, giac)
     return Outcome(
         p.id,
         verdict.ok,
-        values=None if values is None else tuple(stored),
-        all_real=values is None,
+        values=None if read is None else tuple(stored),
+        all_real=read is None,
         confirmed_by=verdict.confirmed_by,
         notes=list(verdict.notes),
         status=verdict.status,
+        families=tuple(families),
     )
 
 
@@ -417,7 +456,8 @@ def check_problem(p: Problem) -> Outcome:
         return Outcome(p.id, False, notes=["no stored set"])
     goal, x = read_equation(p.latex)
     values = None if p.all_real else [parse_latex(v).expr for v in p.values or ()]
-    found = solution_set(values, x)
+    families = [(parse_latex(a).expr, parse_latex(q).expr) for a, q in p.families]
+    found = solution_set(values, x, families)
     giac: Expr | str = "Giac not asked"
     if "certificate" not in p.confirmed_by:
         giac = ask_giac(goal, x)
@@ -432,6 +472,7 @@ def check_problem(p: Problem) -> Outcome:
         confirmed_by=p.confirmed_by,
         notes=list(verdict.notes),
         status=verdict.status,
+        families=p.families,
     )
 
 
@@ -459,7 +500,7 @@ def work(job: tuple[Problem, bool, bool]) -> Outcome:
 
 
 # -- writing the TOML file ---------------------------------------------------------------------
-_MANAGED_KEYS = ("oracle", "oracle_values", "oracle_all_real", "confirmed_by")
+_MANAGED_KEYS = ("oracle", "oracle_values", "oracle_all_real", "oracle_families", "confirmed_by")
 
 
 def toml_string(s: str) -> str:
@@ -476,6 +517,9 @@ def managed_lines(out: Outcome) -> list[str]:
         lines.append("oracle_all_real = true")
     else:
         lines.append("oracle_values = [" + ", ".join(map(toml_string, out.values or ())) + "]")
+    if out.families:
+        pairs = (f"[{toml_string(a)}, {toml_string(q)}]" for a, q in out.families)
+        lines.append("oracle_families = [" + ", ".join(pairs) + "]")
     lines.append("confirmed_by = [" + ", ".join(f'"{c}"' for c in out.confirmed_by) + "]")
     return lines
 
@@ -508,6 +552,9 @@ def kind(o: Outcome) -> str:
     if o.all_real:
         return "all real"
     n = len(o.values or ())
+    if o.families:
+        m = len(o.families)
+        return f"{m} famil{'y' if m == 1 else 'ies'}" + (f" + {n} values" if n else "")
     return "none" if n == 0 else ("1 value" if n == 1 else f"{n} values")
 
 
@@ -636,6 +683,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         if not args.quiet:
             mark = "ok  " if out.ok else "FAIL"
             what = "x in R" if out.all_real else "{" + ", ".join(out.values or ()) + "}"
+            if out.families:
+                what += " + " + ", ".join(f"{a} + ({q})k" for a, q in out.families)
             detail = out.status if out.ok else "; ".join(out.notes)
             print(f"{mark} {out.id:<8} {out.seconds:5.1f}s  {what}  [{detail}]", flush=True)
     if not args.check:

@@ -167,6 +167,10 @@ def to_sympy(e: Expr) -> SympyExpr:
             return sympy.hyper([a, b], [c], z)
         if e.fn == "digamma":
             return sympy.polygamma(0, args[0])  # SymPy's digamma is polygamma(0, ·)
+        if e.fn == "tan" and any(s.domain is Domain.INTEGER for s in e.args[0].free_symbols()):
+            # SymPy 1.14 evaluates tan(a + π k), k an integer symbol, wrongly
+            # (tan(3π/4 + π k) to 1); its sin and cos are right.
+            return sympy.sin(args[0]) / sympy.cos(args[0])
         fn = _FUNCS.get(e.fn)
         if fn is None:
             return sympy.Function(e.fn)(*args)
@@ -463,7 +467,7 @@ def _solution_cases(s: SympyExpr, var: Sym, k: Sym) -> list[Expr] | None:
         return parts
     if isinstance(s, sympy.ImageSet) and s.base_sets == (sympy.S.Integers,):
         (n,) = s.lamda.variables
-        body = sympy.expand(s.lamda.expr)
+        body = sympy.expand(_reciprocal_inverses(s.lamda.expr))
         period, start = body.coeff(n, 1), body.coeff(n, 0)
         if period == 0 or body != sympy.expand(start + period * n):
             raise OracleError("SymPy gives a family that is not an arithmetic progression")
@@ -473,6 +477,14 @@ def _solution_cases(s: SympyExpr, var: Sym, k: Sym) -> list[Expr] | None:
         family = step if start == 0 else add(from_sympy(start), step)
         return [Eq(var, family)]
     raise OracleError(f"SymPy answers with a {type(s).__name__}")
+
+
+def _reciprocal_inverses(e: SympyExpr) -> SympyExpr:
+    """``e`` with ``asec a`` as ``acos(1/a)`` and ``acsc a`` as ``asin(1/a)``
+    (how SymPy defines them), so that it can tell that the values are real."""
+    return e.replace(sympy.asec, lambda a: sympy.acos(1 / a)).replace(
+        sympy.acsc, lambda a: sympy.asin(1 / a)
+    )
 
 
 def evaluate_task(expr: Expr) -> Expr:
