@@ -27,7 +27,10 @@ The method is the one a teacher picks (ADR-0017 §5):
   factored and each factor gives a case (:mod:`.homogeneous`);
 * other systems that are not linear (three equations, or three unknowns):
   substitution one unknown at a time, an equation left without unknowns
-  checked (:func:`.substitution.by_substitution_in_turn`).
+  checked (:func:`.substitution.by_substitution_in_turn`);
+* failing those, an equation with a common factor (``2x = 2\\lambda x``)
+  splits the system into a case for each factor, each solved as a system
+  of its own (:mod:`.cases`; the systems of Lagrange multipliers).
 """
 
 from __future__ import annotations
@@ -35,6 +38,7 @@ from __future__ import annotations
 from incal.core.rules import Context
 from incal.core.steps import Derivation
 from incal.ir.nodes import Eq, Expr, Sym
+from incal.solvers.system.cases import by_cases
 from incal.solvers.system.common import items_of, linear
 from incal.solvers.system.homogeneous import by_factoring
 from incal.solvers.system.linear import by_elimination, by_rows
@@ -43,8 +47,22 @@ from incal.solvers.system.single import by_each_equation
 from incal.solvers.system.substitution import by_substitution, by_substitution_in_turn
 
 
-def solve_system(goal: Expr, unknowns: tuple[Sym, ...], ctx: Context) -> Derivation | None:
-    """Steps from ``goal`` to its real solutions in ``unknowns``, or ``None``."""
+def solve_system(
+    goal: Expr, unknowns: tuple[Sym, ...], ctx: Context, *, depth: int = 0
+) -> Derivation | None:
+    """Steps from ``goal`` to its real solutions in ``unknowns``, or ``None``;
+    ``depth`` counts the cases this system is inside (:mod:`.cases`)."""
+    found = _by_its_method(goal, unknowns, ctx)
+    if found is not None:
+        return found
+    return by_cases(goal, unknowns, ctx, solve_system, _plain, depth)
+
+
+def _plain(goal: Expr, unknowns: tuple[Sym, ...], ctx: Context, **_: object) -> Derivation | None:
+    return _by_its_method(goal, unknowns, ctx)
+
+
+def _by_its_method(goal: Expr, unknowns: tuple[Sym, ...], ctx: Context) -> Derivation | None:
     items = items_of(goal)
     if len(items) < 2 or not all(isinstance(i, Eq) for i in items):
         return None

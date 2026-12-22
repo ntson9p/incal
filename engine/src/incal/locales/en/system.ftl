@@ -94,6 +94,26 @@ sys-free = Every equation holds whatever { $free } is, so { $free } can be any r
 sys-free-several = Every equation holds whatever { $free } are, so they can be any real numbers; the other unknowns depend on them.
     .title = { $free } are free
 
+## Cases by a common factor
+
+sys-factor-common = With every term on the left, { $equation } has the common factor { $factor }, which we take out: { $result }.
+    .title = Factor out { $factor }
+
+sys-zero-product-factors = A product is 0 exactly when one of its factors is 0, so { $equation } holds exactly when { $parts }.
+    .title = Set each factor equal to 0
+
+sys-cases-factors = The system splits into { $n } cases, one for each factor; we solve each case on its own.
+    .title = Split into cases
+
+sys-case = We solve the system in the case { $condition }.
+    .title = Case { $k }: { $condition }
+
+sys-collect = The solutions of the system are those of the cases together.
+    .title = Collect the solutions
+
+sys-collect-none = No case has a solution, so the system has no solution.
+    .title = No solution
+
 ## Elimination
 
 sys-standard-form = We write each equation with the unknowns on the left, in the same order, and the number on the right.

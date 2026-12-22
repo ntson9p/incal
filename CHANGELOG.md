@@ -370,6 +370,16 @@ changes only by new optional fields (`AnswerDoc.complete`, `searched`,
   print with subscripts (`f_{x}(x, y)`, `f_{xy}(x, y)`). New refusals:
   `critical-unsolved-several`, `critical-infinite-several`,
   `extrema-undecided-several`, `optimize-unclassified`.
+- Systems by cases (P4.9d-3): an equation with a common factor splits a
+  system into a case for each factor, each solved as a system of its own
+  under a step for the case (`2x = 2\lambda x` to `2x(1 - \lambda) = 0`, so
+  `x = 0` or `\lambda = 1`), after an unknown or a power is put into the
+  other equations where that is needed (`\lambda = yz`; `x^2 = 2y^2`). Of 13
+  textbook systems of Lagrange multipliers and their checks tried, 10
+  now have verified steps (5 before). The zero-product certificate accepts a
+  different power for each factor (`x^2(y - 1) = 0`). The system corpus
+  has 8 such systems more (category `cases`, 182 problems, all with
+  full steps; the 174 others unchanged).
 - A product of square roots of rational numbers is written as one root
   (`\frac{\sqrt{2}\sqrt{\frac{1}{2}}}{2} = \frac{1}{2}`, `val.surd_product`).
 - Equations: a number factor that is not rational (`\ln 2`, `\pi`,

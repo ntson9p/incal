@@ -277,6 +277,31 @@ Items 1 to 3 were confirmed with P4.0, items 4 and 5 with P4.7.
     left is checked (dropped when it holds, no solution when it does not);
     with several cases, only equations in one unknown are solved. Then
     back substitution in reverse order, the unknowns not given free.
+  - since P4.9d-3, when no method above applies: **cases by a common
+    factor** (`incal.solvers.system.cases`), the method of the systems of
+    Lagrange multipliers. While no equation has a common factor, an
+    unknown is brought to `u = E` from an equation where it appears
+    linearly with a rational coefficient (the unknowns taken from the
+    last, so a multiplier `\lambda` goes first) and put into the other
+    equations; failing that, a power `u^k = E` is put in where `u` appears
+    only as `u^k` (`x^2 = 2y^2` into `x^2 + y^2 = 3`); after each, the
+    methods above are tried again. Then the equation with a common factor
+    is written with 0 on the right and the factor taken out (`2x = 2\lambda
+    x` to `2x(1 - \lambda) = 0`: a rational number times powers of
+    unknowns times a polynomial, read exactly), each factor set to 0 (`x =
+    0 \text{ or } \lambda = 1`, a linear factor solved for its first
+    unknown with a rational coefficient), one case for each factor, and
+    each case solved as a system of its own by these methods (a case may
+    split again, at most 3 deep). A step for each case holds the case's
+    steps and is checked by them (the case's part of the statement, from
+    its system to its solutions). Last, the solutions of the cases are put
+    together, each point once, in order; none when no case has one. The
+    zero-product certificate also accepts a different power for each
+    factor (`x^2(y - \lambda) = 0` to `x = 0 \text{ or } y = \lambda`):
+    the powers `m_i \ge 1` whose degrees add up to the equation's are
+    tried (at most 24), each by the identity `f = c \prod d_i^{m_i}` with
+    `c ≠ 0`, and a product of polynomials is 0 exactly where one of them
+    is.
 
   An equation in one unknown inside a system is solved by the equation
   methods, as one step holding their steps; since P4.7e that includes a
