@@ -7,9 +7,9 @@ real number solves. This is work package P4.2 of
 reference set of its real solutions (`oracle_values`, or
 `oracle_all_real`). The set comes from SymPy, and incal's verifier
 accepted it with a confirmation from Giac or from its own certificates.
-321 problems have a `full_steps` gate: the native rules solved them with
+324 problems have a `full_steps` gate: the native rules solved them with
 verified steps (246 when the corpus was made, 47 more with P4.3, 28 more
-with P4.4).
+with P4.4, 3 more with P4.7e).
 
 ## Provenance
 
@@ -64,7 +64,7 @@ sets.
 
 | category | prefix | problems | easy | medium | hard | full steps | content |
 |---|---|---:|---:|---:|---:|---:|---|
-| linear | `lin` | 42 | 23 | 19 | 0 | 39 | one and two steps, the unknown on both sides, brackets, fractions, decimals, irrational coefficients, other letters |
+| linear | `lin` | 42 | 23 | 19 | 0 | 42 | one and two steps, the unknown on both sides, brackets, fractions, decimals, irrational coefficients, other letters |
 | identity | `idc` | 12 | 6 | 6 | 0 | 12 | identities (every real number) and contradictions (no solution), also after expanding squares |
 | pure_power | `pow` | 30 | 21 | 8 | 1 | 30 | `x^n = k` once the power is isolated: even and odd n, k positive, negative or zero, perfect powers and surds |
 | quadratic_factor | `qfa` | 43 | 21 | 20 | 2 | 43 | quadratics with rational roots: sum and product, the AC method, a common factor, perfect squares, rearranged first, fraction coefficients |
@@ -80,7 +80,7 @@ sets.
 | exponential | `exp` | 16 | 7 | 7 | 2 | 16 | equal bases, logarithms, quadratics in `a^x` |
 | logarithmic | `log` | 12 | 7 | 4 | 1 | 12 | definitions, combining logarithms, domains |
 | no_rational_root | `hig` | 7 | 0 | 0 | 7 | 3 | cubics that need Cardano's formula; quartics with irrational roots |
-| **total** | | **331** | **128** | **162** | **41** | **321** | |
+| **total** | | **331** | **128** | **162** | **41** | **324** | |
 
 Difficulty mix: 39 % easy, 49 % medium, 12 % hard. Solution sets: 1 value
 117, 2 values 147, 3 values 24, 4 values 10, 5 values 1, no solution 24,
@@ -236,3 +236,16 @@ seeds. All 16 exponential and 12 logarithmic problems now have a
 with irrational coefficients (`lin029`, `lin030`, `lin041`), the quadratics
 in x³ (`qua015`, `qua021`) and the polynomials without a rational root
 (`hig001`, `hig002`, `hig003`, `hig008`).
+
+## After P4.7e (real-number coefficients)
+
+The same run (2026-12-22): 324 full steps, 7 answers only, 0 unsolved; no
+verification fails, no step is left unchecked, every answer holds the
+reference set; p50 10 ms, p95 45 ms on 2 workers; the same native solutions
+under two hash seeds. The linear equations with irrational coefficients
+(`lin029`, `lin030`, `lin041`) now have a `full_steps` gate: a linear
+equation whose numbers are real is solved as one with rational numbers,
+and a root left in the denominator is rationalized (`\sqrt{3}x-3=0` gives
+`x = \frac{3}{\sqrt{3}}`, then `x = \sqrt{3}`). Left with an answer only:
+`rad011`, the quadratics in x³ (`qua015`, `qua021`) and the polynomials
+without a rational root (`hig001`, `hig002`, `hig003`, `hig008`).

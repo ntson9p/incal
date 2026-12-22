@@ -17,7 +17,7 @@ from typing import Any
 
 import sympy
 
-from incal.ir.build import PI, E, I, add, mul, num
+from incal.ir.build import PI, E, I, add, mul, num, system_answer
 from incal.ir.nodes import (
     EMPTY_SET,
     REALS,
@@ -455,6 +455,95 @@ def solve_real(equation: Expr, var: Sym, seconds: float = SOLVE_SECONDS) -> Expr
     if not cases:
         return In(var, EMPTY_SET)
     return cases[0] if len(cases) == 1 else Or(tuple(cases))
+
+
+MAX_SYSTEM_SOLUTIONS = 24
+"""More real solutions than this are not read (the answer would not be
+checked point by point in time)."""
+
+
+def solve_system(system: Expr, unknowns: tuple[Sym, ...], seconds: float = SOLVE_SECONDS) -> Expr:
+    """The real solutions of a system of equations in ``unknowns`` as a
+    solved statement (ADR-0017 §6, :func:`incal.ir.build.system_answer`):
+    ``x = a and y = b``, an ``or`` of such points, ``(x, y) \\in
+    \\varnothing``, or the unknowns that are not free written in terms of
+    the free ones (``x = 2 - y and y \\in \\mathbb{R}``).
+
+    A linear system is solved by ``linsolve`` (its free unknowns are the
+    later ones, as in row reduction); another one by ``solve`` over real
+    symbols. Raises :class:`OracleError` when a value is not real or its
+    reality is unknown, when a solution with free unknowns is not a
+    polynomial in them (it would hold only for some of their values), and
+    when SymPy finds no answer or runs out of time."""
+    equations = system.items if isinstance(system, And) else (system,)
+    if not all(isinstance(e, Eq) for e in equations):
+        raise OracleError("a system of equations is expected")
+    syms = [_symbol(u) for u in unknowns]
+    diffs = [to_sympy(e.lhs) - to_sympy(e.rhs) for e in equations if isinstance(e, Eq)]
+    with time_limit(seconds):
+        if all(_degree_at_most_one(d, syms) for d in diffs):
+            found = sympy.linsolve(diffs, syms)
+            solutions = [dict(zip(syms, point, strict=True)) for point in found]
+        else:
+            solutions = sympy.solve(diffs, syms, dict=True)
+        points = [p for p in (_real_point(sol, syms) for sol in solutions) if p is not None]
+    if len(points) > MAX_SYSTEM_SOLUTIONS:
+        raise OracleError("too many solutions")
+    points.sort(key=_point_order)
+    distinct = list(dict.fromkeys(tuple(points)))
+    return system_answer([[_value_ir(v) for v in p] for p in distinct], unknowns)
+
+
+def _degree_at_most_one(d: SympyExpr, syms: list[SympyExpr]) -> bool:
+    """``d`` is a polynomial of degree at most 1 in ``syms`` (other symbols
+    are not allowed: a system has no parameters yet)."""
+    if d.free_symbols - set(syms):
+        raise OracleError("the system has symbols that are not unknowns")
+    try:
+        p = sympy.Poly(d, *syms)
+    except sympy.PolynomialError:
+        return False
+    return bool(p.total_degree() <= 1)
+
+
+def _real_point(
+    solution: dict[SympyExpr, SympyExpr], syms: list[SympyExpr]
+) -> tuple[SympyExpr | None, ...] | None:
+    """The values of one solution in the order of ``syms`` (``None`` for a
+    free unknown), or ``None`` when it is not real."""
+    free = [s for s in syms if solution.get(s, s) == s]
+    values: list[SympyExpr | None] = []
+    for s in syms:
+        v: SympyExpr = solution.get(s, s)
+        if v == s:
+            values.append(None)
+            continue
+        if v.free_symbols - set(free):
+            raise OracleError("a value depends on an unknown that is not free")
+        if free and not (v.is_polynomial(*free) and v.is_real):
+            raise OracleError("a solution with free unknowns holds only for some of their values")
+        real = v.is_real
+        if real is False:
+            return None
+        if real is None:
+            raise OracleError(f"cannot tell whether {v} is real")
+        values.append(v)
+    return tuple(values)
+
+
+def _point_order(point: tuple[SympyExpr | None, ...]) -> tuple[Any, ...]:
+    """Points in increasing order of their coordinates (free ones first)."""
+    keys: list[Any] = []
+    for v in point:
+        if v is None or v.free_symbols:
+            keys.append((0, 0.0, str(v)))
+        else:
+            keys.append((1, float(sympy.N(v, 30)), sympy.srepr(v)))
+    return tuple(keys)
+
+
+def _value_ir(v: SympyExpr | None) -> Expr | None:
+    return None if v is None else from_sympy(v)
 
 
 def _solve_inequality(statement: Expr, var: Sym, seconds: float) -> Expr:

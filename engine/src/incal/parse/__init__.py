@@ -18,6 +18,9 @@ brackets, ``|x|``; the elementary functions (``\\sin`` … ``\\ln \\exp \\log``,
 ``\\frac{\\partial}{\\partial x}``, ``(…)'``); evaluation bars
 ``\\left. … \\right|_{x=a}``; integrals ``\\int … dx``; limits
 ``\\lim_{x\\to a}``; one ``=``; comma lists and points ``(a, b)``.
+Phase 4 adds the relations ``< \\le > \\ge \\ne`` and chains of two, and
+systems (:mod:`incal.parse.system`): ``\\begin{cases}`` and the like, one
+relation per line.
 
 Never uses ``eval``/``sympify``/``parse_expr``; does not import SymPy.
 Any string either parses or raises :class:`ParseError`; input size and
@@ -32,8 +35,9 @@ from incal.parse.errors import ParseError, Span
 from incal.parse.interpret import ABS_BARS, COMMA_LIST, check_overrides, interpret
 from incal.parse.normalize import normalize
 from incal.parse.pratt import MAX_DEPTH, MAX_DIGITS, Parser
-from incal.parse.raw import Raw
+from incal.parse.raw import Raw, RSystem
 from incal.parse.result import Assumption, ParseResult
+from incal.parse.system import system_rows
 from incal.parse.tokens import Kind, Token, scan
 
 MAX_LENGTH = 4096
@@ -85,6 +89,16 @@ def _read(
     tried both ways. If only one reading parses it is taken without an
     assumption; if both do, ``abs-bars`` records the choice.
     """
+    system = system_rows(tokens, source)
+    if system is not None:
+        rows, span = system
+        raws: list[Raw] = []
+        found: list[Assumption] = []
+        for row in rows:
+            raw_row, extra_row = _read(row, source, overrides)
+            raws.append(raw_row)
+            found.extend(extra_row)
+        return RSystem(tuple(raws), span), found
     parser = Parser(tokens, source)
     try:
         raw = parser.parse()

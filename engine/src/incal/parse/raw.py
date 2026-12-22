@@ -224,6 +224,15 @@ class RRel:
     rel: str = "="
 
 
+@dataclass(frozen=True, slots=True)
+class RSystem:
+    """A system written as an environment (``\\begin{cases} … \\end{cases}``):
+    its lines, one relation each (:mod:`incal.parse.system`)."""
+
+    rows: tuple[Raw, ...]
+    span: Span
+
+
 type Raw = (
     RNum
     | RLetter
@@ -244,6 +253,7 @@ type Raw = (
     | RLimit
     | RAbs
     | RRel
+    | RSystem
 )
 
 
@@ -261,6 +271,8 @@ def children(raw: Raw) -> tuple[Raw, ...]:
         return (raw.inner,) if isinstance(raw, RGroup) else (raw.arg,)
     if isinstance(raw, RTuple):
         return raw.items
+    if isinstance(raw, RSystem):
+        return raw.rows
     if isinstance(raw, RSum):
         return (raw.first, *(term for _, _, term in raw.rest))
     if isinstance(raw, RProduct):

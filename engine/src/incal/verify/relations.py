@@ -985,6 +985,12 @@ class _Checker:
     def _roots(self, a: Eq, values: tuple[Expr, ...], context: tuple[Expr, ...]) -> Verification:
         x = self.x
         g = difference(a)
+        if not values and g.free_of(x):
+            # no unknown left (\pi = 3): no solution when the sides differ
+            sign = number_sign(g)
+            if sign is not None and sign[0] != 0:
+                status = VStatus.NUMERIC if sign[1] else VStatus.PASSED
+                return Verification(status, "no unknown left, and the two sides differ")
         p = read_polynomial(g, x)
         if p is None:
             power = self._power_of_number(a, values)

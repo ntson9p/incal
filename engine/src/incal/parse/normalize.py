@@ -182,6 +182,8 @@ def _delimiter(tokens: Sequence[Token], i: int, out: list[Token]) -> int:
             out.append(Token(Kind.CMD, marker, cmd.start, d.end))
     elif d.is_cmd("lbrack", "rbrack"):
         out.append(Token(Kind.CHAR, vocab.BRACKET_COMMANDS[d.text], cmd.start, d.end))
+    elif d.is_cmd("lbrace", "rbrace"):  # \left\lbrace: a brace, as \left\{
+        out.append(Token(Kind.CMD, "{" if d.text == "lbrace" else "}", cmd.start, d.end))
     elif d.is_cmd("{", "}", "|", "langle", "rangle", "lfloor", "rfloor", "lceil", "rceil"):
         out.append(Token(Kind.CMD, d.text, cmd.start, d.end))  # rejected by the parser
     else:

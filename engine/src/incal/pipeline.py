@@ -40,13 +40,14 @@ from incal.core.rules import Context
 from incal.core.search import best
 from incal.core.steps import Derivation, Level, Msg, Step, StepKind, Verification, VStatus
 from incal.core.work import metered
-from incal.ir.build import add, mul, sub
+from incal.ir.build import add, mul, sub, system_answer, unknowns_of
 from incal.ir.nodes import (
     EMPTY_SET,
     INTEGERS,
     REALS,
     Add,
     And,
+    Apply,
     At,
     Bounds,
     Derivative,
@@ -63,7 +64,9 @@ from incal.ir.nodes import (
     Neg,
     Or,
     Rat,
+    Root,
     Sym,
+    Tuple,
     Union,
 )
 from incal.ir.normal import canonical_key
@@ -99,6 +102,7 @@ from incal.solvers.integral import integrate_partial, realify
 from incal.solvers.integral.definite import solve_definite
 from incal.solvers.integral.improper import is_divergent
 from incal.solvers.limit import solve_limit
+from incal.solvers.system import solve_system
 from incal.verify import (
     equivalent,
     equivalent_up_to_constant,
@@ -109,12 +113,15 @@ from incal.verify import (
 from incal.verify.check import SymbolicCheck, algebraic_view, derivation_conditions
 from incal.verify.limits import NO_LIMIT, is_no_limit
 from incal.verify.relations import (
+    difference,
     domain_conditions,
     finite_values,
     holds_at,
     same_solutions,
     solution_families,
 )
+from incal.verify.signs import number_sign
+from incal.verify.systems import same_system_solutions, system_points
 
 ORACLE_NAME = "SymPy"
 
@@ -215,6 +222,8 @@ def _solve_problem(
         return _solve_equation_problem(source, problem, bundle, clock, use_oracle)
     if problem.kind == "inequality":
         return _solve_inequality_problem(source, problem, bundle, clock, use_oracle)
+    if problem.kind == "system":
+        return _solve_system_problem(source, problem, bundle, clock, use_oracle)
     ctx = Context(
         variable=problem.variable,
         locale=bundle.locale,
@@ -1114,6 +1123,196 @@ def _oracle_set(goal: Expr, x: Sym) -> Expr | None:
     except (oracle.OracleError, TypeError, ValueError, NotImplementedError):
         return None
     return found if is_set_answer(found, x) else None
+
+
+# -- systems (ADR-0017 §6, P4.7) -----------------------------------------------------------
+def _solve_system_problem(
+    source: str, problem: Problem, bundle: Bundle, clock: _Clock, use_oracle: bool
+) -> SolutionDoc:
+    """Steps to the real solutions of a system, verified step by step; the
+    answer is checked on its own (exactly for a linear system, else each
+    solution substituted and SymPy's solutions compared). The points are
+    the alternate form: ``(x, y) = (3, 2)``, or the set of them."""
+    goal, unknowns = problem.goal, problem.unknowns
+    ctx = Context(variable=unknowns[0], locale=bundle.locale)
+    found = solve_system(goal, unknowns, ctx)
+    clock.lap("steps")
+    symbolic = _symbolic_check() if use_oracle else None
+
+    def compare(a: Expr, b: Expr, where: tuple[Expr, ...]) -> Verification:
+        return equivalent(a, b, symbolic, where)
+
+    derivation = None if found is None else verify_derivation(found, symbolic, unknowns=unknowns)
+    outcome = _decide_system(goal, unknowns, derivation, compare, use_oracle)
+    clock.lap("verify")
+    steps = steps_doc(outcome.steps, bundle) if outcome.steps else []
+    answer: AnswerDoc | None = None
+    if outcome.answer is not None:
+        alt = _points_form(outcome.answer, unknowns)
+        answer = AnswerDoc(
+            latex=to_latex(outcome.answer),
+            text=to_text(outcome.answer),
+            alt_forms=[] if alt is None else [math_doc(alt)],
+        )
+    clock.lap("present")
+    return SolutionDoc(
+        schema=SCHEMA_ID,
+        status=outcome.status,
+        engine_version=engine_version(),
+        problem=_problem_doc(source, problem),
+        assumptions=[],
+        answer=answer,
+        conditions=[],
+        verification=outcome.verification,
+        steps=steps,
+    )
+
+
+def _points_form(answer: Expr, unknowns: tuple[Sym, ...]) -> Expr | None:
+    """The solutions as points: ``(x, y) = (3, 2)``, or ``(x, y) \\in
+    \\{(2, 3), (3, 2)\\}`` (none when an unknown is free or there is one
+    unknown)."""
+    points = system_points(answer, unknowns)
+    if len(unknowns) < 2 or not points or any(v is None for p in points for v in p):
+        return None
+    tuples = [Tuple(tuple(v for v in p if v is not None)) for p in points]
+    element = unknowns_of(unknowns)
+    if len(tuples) == 1:
+        return Eq(element, tuples[0])
+    return In(element, FiniteSet(tuple(tuples)))
+
+
+def _decide_system(
+    goal: Expr, unknowns: tuple[Sym, ...], d: Derivation | None, compare: Compare, use_oracle: bool
+) -> _Outcome:
+    """As :func:`_decide_equation`, for the solved form of a system. The
+    answer is written inline in the unknowns' order (``x = 3 \\text{ and }
+    y = 2``), the last step's solved form rebuilt from its points."""
+    points = None if d is None else system_points(d.result, unknowns)
+    if d is not None and points is not None:
+        step_status = worst_status(d.steps) if d.steps else VStatus.PASSED
+        if step_status != VStatus.FAILED:
+            answer = system_answer(points, unknowns)
+            check = _system_answer_check(goal, answer, unknowns, compare, use_oracle)
+            if check.status != VStatus.FAILED:
+                return _Outcome(
+                    "full_steps",
+                    d.steps,
+                    answer,
+                    None,
+                    _vdoc(_weakest(step_status, check.status), f"steps; {check.method}"),
+                )
+    if use_oracle:
+        oracle_answer = _oracle_system(goal, unknowns)
+        if oracle_answer is not None:
+            check = _system_answer_check(goal, oracle_answer, unknowns, compare, use_oracle=False)
+            if check.status != VStatus.FAILED:
+                return _Outcome(
+                    "answer_only",
+                    (),
+                    oracle_answer,
+                    None,
+                    _vdoc(check.status, f"{ORACLE_NAME} answer; {check.method}"),
+                )
+    return _Outcome("unsolved", (), None, None, _vdoc(VStatus.UNKNOWN, "no verified answer"))
+
+
+def _system_answer_check(
+    goal: Expr, answer: Expr, unknowns: tuple[Sym, ...], compare: Compare, use_oracle: bool
+) -> Verification:
+    """The answer has exactly the solutions of the system: by a certificate
+    (exact for linear equations), else every solution satisfies every
+    equation (as an identity in the free unknowns) and SymPy finds the same
+    solutions (``unknown`` without it)."""
+    direct = same_system_solutions(goal, answer, unknowns, compare)
+    if direct.status != VStatus.UNKNOWN:
+        return direct
+    points = system_points(answer, unknowns)
+    if points is None:
+        return Verification(VStatus.UNKNOWN, "the answer is not a list of solutions")
+    equations = goal.items if isinstance(goal, And) else (goal,)
+    statuses: list[VStatus] = []
+    for point in points:
+        mapping: dict[Expr, Expr] = {
+            u: v for u, v in zip(unknowns, point, strict=True) if v is not None
+        }
+        for eq in equations:
+            if not isinstance(eq, Eq):
+                return Verification(VStatus.UNKNOWN, "not a system of equations")
+            if _undefined_at(eq, mapping):
+                return Verification(
+                    VStatus.FAILED, "a solution is outside the domain: a side is undefined there"
+                )
+            check = compare(substitute(difference(eq), mapping), Int(0), ())
+            if check.status == VStatus.FAILED:
+                return Verification(
+                    VStatus.FAILED,
+                    f"a solution does not satisfy {to_text(eq)}: {check.method}",
+                )
+            statuses.append(check.status)
+    satisfied = _weakest(None, min(statuses, key=_ORDER.index)) if statuses else VStatus.PASSED
+    what = "each solution satisfies every equation" if points else "no solution to substitute"
+    oracle_answer = _oracle_system(goal, unknowns) if use_oracle else None
+    if oracle_answer is None:
+        return Verification(VStatus.UNKNOWN, f"{what}; completeness not checked")
+    agree = same_system_solutions(answer, oracle_answer, unknowns, compare)
+    if agree.status == VStatus.FAILED:
+        return Verification(VStatus.FAILED, f"{ORACLE_NAME} finds other solutions")
+    return Verification(
+        _weakest(satisfied, agree.status), f"{what}; {ORACLE_NAME} finds the same solutions"
+    )
+
+
+def _undefined_at(eq: Eq, mapping: dict[Expr, Expr]) -> bool:
+    """Is a side of ``eq`` proven undefined at the point (a denominator 0, a
+    negative radicand of an even root, a logarithm of a number that is not
+    positive)? Only decided where every unknown has a number."""
+    for _, n in eq.walk():
+        condition: tuple[str, Expr] | None = None
+        if isinstance(n, Frac) and n.den.free_symbols():
+            condition = ("ne", n.den)
+        elif isinstance(n, Root) and n.index == Int(2):
+            condition = ("ge", n.radicand)
+        elif isinstance(n, Apply) and n.fn == "ln" and len(n.args) == 1:
+            condition = ("gt", n.args[0])
+        if condition is None:
+            continue
+        kind, e = condition
+        value = substitute(e, mapping)
+        if value.free_symbols():
+            continue
+        sign = number_sign(value)
+        if sign is None:
+            if kind != "ge":
+                return True  # zero (or not real) where it must not be
+            continue
+        if (kind == "gt" and sign[0] <= 0) or (kind == "ge" and sign[0] < 0):
+            return True
+    return False
+
+
+def _oracle_system(goal: Expr, unknowns: tuple[Sym, ...]) -> Expr | None:
+    """SymPy's real solutions of a system, without the points where an
+    equation is undefined (SymPy can cancel ``\\frac{x}{x}`` first)."""
+    from incal import oracle  # noqa: PLC0415 - SymPy loads lazily
+
+    try:
+        found = oracle.solve_system(goal, unknowns)
+    except (oracle.OracleError, TypeError, ValueError, NotImplementedError):
+        return None
+    points = system_points(found, unknowns)
+    if points is None:
+        return None
+    equations = [e for e in (goal.items if isinstance(goal, And) else (goal,)) if isinstance(e, Eq)]
+    kept = [
+        p
+        for p in points
+        if not any(
+            _undefined_at(eq, {u: v for u, v in zip(unknowns, p, strict=True) if v is not None})
+            for eq in equations
+        )
+    ]
+    return found if len(kept) == len(points) else system_answer(kept, unknowns)
 
 
 def problem_hash(task: str, goal: Expr | None, source: str) -> str:

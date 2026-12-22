@@ -1,0 +1,1815 @@
+# Phase 4 system corpus v1: textbook-style systems of equations in two to
+# four real unknowns (and a few in one), written in-house by an AI agent;
+# provenance, the category table, oracle usage and the limits are in
+# systems_v1.md.
+#
+# Inputs follow docs/04-latex-input.md and ADR-0017 §6: equations separated
+# by commas, or one system environment (cases, array with a brace, aligned,
+# gathered) with a line per equation. They are solved with task "solve" for
+# their letters, the unknowns in alphabetical order: the real solutions, each
+# written as its equations, joined by "or". Systems with inequalities and
+# systems with parameters are not in v1.
+#
+# Keys besides id/latex (the loader ignores unknown keys):
+#   category, difficulty  informational ("easy" | "medium" | "hard");
+#   oracle                "sympy": the reference solutions are SymPy's
+#                         (linsolve for a linear system, its free unknowns
+#                         the later ones; solve over real symbols otherwise);
+#   oracle_solutions      each solution as its equations `u = value` in
+#                         LaTeX, in the unknowns' order; an unknown that is
+#                         not given is free (any real number); [] when there
+#                         is no solution;
+#   confirmed_by          how incal's checks confirmed the solutions, besides
+#                         each one satisfying every equation: "certificate"
+#                         (incal's system certificates prove them equivalent
+#                         to the system; exact for linear systems) and/or
+#                         "giac" (Giac's solve gives the same solutions).
+#                         Written by tools/system_corpus_check.py, which
+#                         documents the rules.
+#
+#   expect_status         "full_steps": the gate `incal corpus run` checks
+#                         (set for every problem the native methods solve
+#                         with verified steps; it only ever gets added).
+#
+# `incal corpus run --check-answers` also checks every answer against the
+# reference solutions. LaTeX is written in TOML literal strings ('...'), so
+# a backslash is a single backslash.
+
+title = "Phase 4 systems v1"
+family = "system"
+
+# ---------------------------------------------------------------------------
+# substitution (sub, 25): Two linear equations in two unknowns where an unknown has the coefficient 1 or -1: solve that equation for it and substitute; equations already solved for an unknown, other letters.
+# ---------------------------------------------------------------------------
+
+[[problem]]
+id = "sub001"
+latex = 'x+y=10, x-y=2'
+expect_status = "full_steps"
+category = "substitution"
+difficulty = "easy"
+oracle = "sympy"
+oracle_solutions = [['x = 6', 'y = 4']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "sub002"
+latex = 'x+y=5, x-y=1'
+expect_status = "full_steps"
+category = "substitution"
+difficulty = "easy"
+oracle = "sympy"
+oracle_solutions = [['x = 3', 'y = 2']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "sub003"
+latex = 'y=3x-5, 2x+y=10'
+expect_status = "full_steps"
+category = "substitution"
+difficulty = "easy"
+oracle = "sympy"
+oracle_solutions = [['x = 3', 'y = 4']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "sub004"
+latex = 'x=2y+1, 3x-4y=7'
+expect_status = "full_steps"
+category = "substitution"
+difficulty = "easy"
+oracle = "sympy"
+oracle_solutions = [['x = 5', 'y = 2']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "sub005"
+latex = 'y=-x+4, y=x-2'
+expect_status = "full_steps"
+category = "substitution"
+difficulty = "easy"
+oracle = "sympy"
+oracle_solutions = [['x = 3', 'y = 1']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "sub006"
+latex = 'x+y=0, x-y=6'
+expect_status = "full_steps"
+category = "substitution"
+difficulty = "easy"
+oracle = "sympy"
+oracle_solutions = [['x = 3', 'y = -3']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "sub007"
+latex = 'y=4, 2x+y=10'
+expect_status = "full_steps"
+category = "substitution"
+difficulty = "easy"
+oracle = "sympy"
+oracle_solutions = [['x = 3', 'y = 4']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "sub008"
+latex = 'x=3y, 2x+y=14'
+expect_status = "full_steps"
+category = "substitution"
+difficulty = "easy"
+oracle = "sympy"
+oracle_solutions = [['x = 6', 'y = 2']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "sub009"
+latex = '3x+y=11, x-2y=-1'
+expect_status = "full_steps"
+category = "substitution"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = 3', 'y = 2']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "sub010"
+latex = '2x-y=7, x+3y=0'
+expect_status = "full_steps"
+category = "substitution"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = 3', 'y = -1']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "sub011"
+latex = 'x+2y=8, 3x-y=3'
+expect_status = "full_steps"
+category = "substitution"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = 2', 'y = 3']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "sub012"
+latex = 'y=2x+1, 3x+2y=16'
+expect_status = "full_steps"
+category = "substitution"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = 2', 'y = 5']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "sub013"
+latex = 'x-3y=-5, 2x+y=4'
+expect_status = "full_steps"
+category = "substitution"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = 1', 'y = 2']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "sub014"
+latex = '4x+y=9, 3x-2y=4'
+expect_status = "full_steps"
+category = "substitution"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = 2', 'y = 1']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "sub015"
+latex = 'y=5-x, 3x-y=7'
+expect_status = "full_steps"
+category = "substitution"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = 3', 'y = 2']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "sub016"
+latex = '-x+y=2, 4x+3y=15'
+expect_status = "full_steps"
+category = "substitution"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = \frac{9}{7}', 'y = \frac{23}{7}']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "sub017"
+latex = 'a+b=3, a-b=1'
+expect_status = "full_steps"
+category = "substitution"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['a = 2', 'b = 1']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "sub018"
+latex = '2u-v=3, u+v=6'
+expect_status = "full_steps"
+category = "substitution"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['u = 3', 'v = 3']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "sub019"
+latex = 'p+q=12, p=2q'
+expect_status = "full_steps"
+category = "substitution"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['p = 8', 'q = 4']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "sub020"
+latex = 'x=-y, 3x+5y=8'
+expect_status = "full_steps"
+category = "substitution"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = -4', 'y = 4']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "sub021"
+latex = '5x-y=13, 2x+3y=12'
+expect_status = "full_steps"
+category = "substitution"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = 3', 'y = 2']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "sub022"
+latex = 'x-y=-3, 7x+2y=-3'
+expect_status = "full_steps"
+category = "substitution"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = -1', 'y = 2']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "sub023"
+latex = 'x+4y=1, 2x+9y=3'
+expect_status = "full_steps"
+category = "substitution"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['x = -3', 'y = 1']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "sub024"
+latex = 'y=\frac{1}{2}x+1, x+2y=10'
+expect_status = "full_steps"
+category = "substitution"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['x = 4', 'y = 3']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "sub025"
+latex = '6x-y=-8, 4x+2y=0'
+expect_status = "full_steps"
+category = "substitution"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['x = -1', 'y = 2']]
+confirmed_by = ["certificate", "giac"]
+
+# ---------------------------------------------------------------------------
+# elimination (elm, 22): Two linear equations in two unknowns where no unknown has the coefficient 1 or -1: multiply them by the smallest whole numbers that make the coefficients of one unknown equal or opposite, then add or subtract.
+# ---------------------------------------------------------------------------
+
+[[problem]]
+id = "elm001"
+latex = '3x+2y=7, 5x-2y=1'
+expect_status = "full_steps"
+category = "elimination"
+difficulty = "easy"
+oracle = "sympy"
+oracle_solutions = [['x = 1', 'y = 2']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "elm002"
+latex = '2x+3y=13, 2x-5y=-3'
+expect_status = "full_steps"
+category = "elimination"
+difficulty = "easy"
+oracle = "sympy"
+oracle_solutions = [['x = \frac{7}{2}', 'y = 2']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "elm003"
+latex = '5x+2y=4, 3x+4y=-6'
+expect_status = "full_steps"
+category = "elimination"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = 2', 'y = -3']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "elm004"
+latex = '7x-3y=1, 4x+5y=-9'
+expect_status = "full_steps"
+category = "elimination"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = -\frac{22}{47}', 'y = -\frac{67}{47}']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "elm005"
+latex = '4x+3y=24, 2x+5y=26'
+expect_status = "full_steps"
+category = "elimination"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = 3', 'y = 4']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "elm006"
+latex = '2x+3y=12, 3x-2y=5'
+expect_status = "full_steps"
+category = "elimination"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = 3', 'y = 2']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "elm007"
+latex = '3x+2y=16, 2x+3y=14'
+expect_status = "full_steps"
+category = "elimination"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = 4', 'y = 2']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "elm008"
+latex = '2x+5y=1, 3x-2y=11'
+expect_status = "full_steps"
+category = "elimination"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = 3', 'y = -1']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "elm009"
+latex = '6x+5y=17, 4x+3y=11'
+expect_status = "full_steps"
+category = "elimination"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = 2', 'y = 1']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "elm010"
+latex = '3x-4y=10, 5x+6y=4'
+expect_status = "full_steps"
+category = "elimination"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = 2', 'y = -1']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "elm011"
+latex = '8x-3y=7, 5x-2y=4'
+expect_status = "full_steps"
+category = "elimination"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = 2', 'y = 3']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "elm012"
+latex = '3x+5y=-7, 2x-3y=8'
+expect_status = "full_steps"
+category = "elimination"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = 1', 'y = -2']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "elm013"
+latex = '3a+2b=7, 4a-3b=15'
+expect_status = "full_steps"
+category = "elimination"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['a = 3', 'b = -1']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "elm014"
+latex = '2s+3t=7, 3s+5t=11'
+expect_status = "full_steps"
+category = "elimination"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['s = 2', 't = 1']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "elm015"
+latex = '3x+2y=7, 2x+3y=8'
+expect_status = "full_steps"
+category = "elimination"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = 1', 'y = 2']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "elm016"
+latex = '12x+17y=211, 17x+12y=194'
+expect_status = "full_steps"
+category = "elimination"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['x = \frac{766}{145}', 'y = \frac{1259}{145}']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "elm017"
+latex = '9x+4y=-2, 7x+6y=10'
+expect_status = "full_steps"
+category = "elimination"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['x = -2', 'y = 4']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "elm018"
+latex = '4x-6y=2, 6x+9y=21'
+expect_status = "full_steps"
+category = "elimination"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['x = 2', 'y = 1']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "elm019"
+latex = '10x+3y=13, 7x+2y=9'
+expect_status = "full_steps"
+category = "elimination"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['x = 1', 'y = 1']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "elm020"
+latex = '2x+7y=3, 4x+5y=-3'
+expect_status = "full_steps"
+category = "elimination"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['x = -2', 'y = 1']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "elm021"
+latex = '5x-3y=21, 2x+7y=-8'
+expect_status = "full_steps"
+category = "elimination"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['x = 3', 'y = -2']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "elm022"
+latex = '11x+6y=5, 4x+3y=1'
+expect_status = "full_steps"
+category = "elimination"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['x = 1', 'y = -1']]
+confirmed_by = ["certificate", "giac"]
+
+# ---------------------------------------------------------------------------
+# written forms (lfm, 22): Linear systems as they are written in exercises: fractions, decimals, brackets, terms on either side, the system environments of LaTeX (cases, array with a brace, aligned, gathered).
+# ---------------------------------------------------------------------------
+
+[[problem]]
+id = "lfm001"
+latex = '\begin{cases} 2a+3b=7 \\ a-b=1 \end{cases}'
+expect_status = "full_steps"
+category = "written forms"
+difficulty = "easy"
+oracle = "sympy"
+oracle_solutions = [['a = 2', 'b = 1']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lfm002"
+latex = '\begin{aligned} y &= 2x + 3 \\ y &= -x + 6 \end{aligned}'
+expect_status = "full_steps"
+category = "written forms"
+difficulty = "easy"
+oracle = "sympy"
+oracle_solutions = [['x = 1', 'y = 5']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lfm003"
+latex = '\begin{cases} x = 2y - 1 \\ 3x + y = 11 \end{cases}'
+expect_status = "full_steps"
+category = "written forms"
+difficulty = "easy"
+oracle = "sympy"
+oracle_solutions = [['x = 3', 'y = 2']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lfm004"
+latex = 'x+y-3=0, 2x-y-3=0'
+expect_status = "full_steps"
+category = "written forms"
+difficulty = "easy"
+oracle = "sympy"
+oracle_solutions = [['x = 2', 'y = 1']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lfm005"
+latex = '7=x+y, 1=x-y'
+expect_status = "full_steps"
+category = "written forms"
+difficulty = "easy"
+oracle = "sympy"
+oracle_solutions = [['x = 4', 'y = 3']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lfm006"
+latex = '\left\{\begin{array}{l} 3x-2y=4 \\ 5x+2y=12 \end{array}\right.'
+expect_status = "full_steps"
+category = "written forms"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = 2', 'y = 1']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lfm007"
+latex = '\begin{gathered} 4x-y=5 \\ 2x+3y=13 \end{gathered}'
+expect_status = "full_steps"
+category = "written forms"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = 2', 'y = 3']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lfm008"
+latex = '\frac{x}{3}+\frac{y}{2}=4, \frac{x}{2}-\frac{y}{4}=1'
+expect_status = "full_steps"
+category = "written forms"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = \frac{9}{2}', 'y = 5']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lfm009"
+latex = '0.2x+0.3y=1.3, 0.5x-0.1y=0.4'
+expect_status = "full_steps"
+category = "written forms"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = \frac{25}{17}', 'y = \frac{57}{17}']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lfm010"
+latex = '2(x+1)-3(y-2)=11, 4x+y=6'
+expect_status = "full_steps"
+category = "written forms"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = \frac{3}{2}', 'y = 0']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lfm011"
+latex = '1.5x+2y=7, 3x-4y=2'
+expect_status = "full_steps"
+category = "written forms"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = \frac{8}{3}', 'y = \frac{3}{2}']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lfm012"
+latex = 'x+y=1000, 0.05x+0.08y=62'
+expect_status = "full_steps"
+category = "written forms"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = 600', 'y = 400']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lfm013"
+latex = '\frac{x+y}{2}=3, \frac{x-y}{3}=1'
+expect_status = "full_steps"
+category = "written forms"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = \frac{9}{2}', 'y = \frac{3}{2}']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lfm014"
+latex = 'x+y=7, 2x=y+2'
+expect_status = "full_steps"
+category = "written forms"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = 3', 'y = 4']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lfm015"
+latex = '3x=2y, x+y=10'
+expect_status = "full_steps"
+category = "written forms"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = 4', 'y = 6']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lfm016"
+latex = '2x-3=y, x+2y=9'
+expect_status = "full_steps"
+category = "written forms"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = 3', 'y = 3']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lfm017"
+latex = '5x=3y+1, 2y=4x-2'
+expect_status = "full_steps"
+category = "written forms"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = 2', 'y = 3']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lfm018"
+latex = '\frac{1}{2}x+\frac{1}{3}y=5, \frac{1}{4}x-\frac{1}{6}y=-1'
+expect_status = "full_steps"
+category = "written forms"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['x = 3', 'y = \frac{21}{2}']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lfm019"
+latex = '0.4x-0.3y=0.5, 0.2x+0.5y=2.5'
+expect_status = "full_steps"
+category = "written forms"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['x = \frac{50}{13}', 'y = \frac{45}{13}']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lfm020"
+latex = '4(2x-y)=3(x+1)+2, x-(y-1)=3'
+expect_status = "full_steps"
+category = "written forms"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['x = -3', 'y = -5']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lfm021"
+latex = '\frac{2x-1}{3}=y, x+y=7'
+expect_status = "full_steps"
+category = "written forms"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['x = \frac{22}{5}', 'y = \frac{13}{5}']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lfm022"
+latex = '3(x-y)=6, 2(x+y)=10'
+expect_status = "full_steps"
+category = "written forms"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['x = \frac{7}{2}', 'y = \frac{3}{2}']]
+confirmed_by = ["certificate", "giac"]
+
+# ---------------------------------------------------------------------------
+# special linear (lsp, 16): Two linear equations with no solution (parallel lines) or infinitely many (one equation a multiple of the other; the later unknown is free), equations with one unknown, a system already solved.
+# ---------------------------------------------------------------------------
+
+[[problem]]
+id = "lsp001"
+latex = 'y=3, x=-2'
+expect_status = "full_steps"
+category = "special linear"
+difficulty = "easy"
+oracle = "sympy"
+oracle_solutions = [['x = -2', 'y = 3']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lsp002"
+latex = '2x=4, 3y=9'
+expect_status = "full_steps"
+category = "special linear"
+difficulty = "easy"
+oracle = "sympy"
+oracle_solutions = [['x = 2', 'y = 3']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lsp003"
+latex = 'x=4, x+y=9'
+expect_status = "full_steps"
+category = "special linear"
+difficulty = "easy"
+oracle = "sympy"
+oracle_solutions = [['x = 4', 'y = 5']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lsp004"
+latex = '5y=10, x+y=7'
+expect_status = "full_steps"
+category = "special linear"
+difficulty = "easy"
+oracle = "sympy"
+oracle_solutions = [['x = 5', 'y = 2']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lsp005"
+latex = 'x+y=1, 2x+2y=3'
+expect_status = "full_steps"
+category = "special linear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = []
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lsp006"
+latex = '3x-6y=9, -x+2y=-3'
+expect_status = "full_steps"
+category = "special linear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = 2y + 3']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lsp007"
+latex = 'x+2y=3, 2x+4y=7'
+expect_status = "full_steps"
+category = "special linear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = []
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lsp008"
+latex = '3x+4y=0, 6x+8y=0'
+expect_status = "full_steps"
+category = "special linear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = -\frac{4y}{3}']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lsp009"
+latex = 'x-y=4, 2x-2y=8'
+expect_status = "full_steps"
+category = "special linear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = y + 4']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lsp010"
+latex = 'y=2x+1, y=2x-3'
+expect_status = "full_steps"
+category = "special linear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = []
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lsp011"
+latex = '4x-2y=6, y=2x-3'
+expect_status = "full_steps"
+category = "special linear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = \frac{y}{2} + \frac{3}{2}']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lsp012"
+latex = 'x+y=5, x+y=5'
+expect_status = "full_steps"
+category = "special linear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = 5 - y']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lsp013"
+latex = '2x+3y=6, 2x+3y=12'
+expect_status = "full_steps"
+category = "special linear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = []
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lsp014"
+latex = '0.5x+y=2, x+2y=4'
+expect_status = "full_steps"
+category = "special linear"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['x = 4 - 2y']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lsp015"
+latex = '\frac{x}{2}+\frac{y}{3}=1, 3x+2y=5'
+expect_status = "full_steps"
+category = "special linear"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = []
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lsp016"
+latex = '6x-9y=12, 4x-6y=8'
+expect_status = "full_steps"
+category = "special linear"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['x = \frac{3y}{2} + 2']]
+confirmed_by = ["certificate", "giac"]
+
+# ---------------------------------------------------------------------------
+# three unknowns (ln3, 20): Three linear equations in three unknowns: eliminate an unknown row by row with whole numbers, then substitute back.
+# ---------------------------------------------------------------------------
+
+[[problem]]
+id = "ln3001"
+latex = 'x+y+z=3, x-y+z=1, 2x+y-z=2'
+expect_status = "full_steps"
+category = "three unknowns"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = 1', 'y = 1', 'z = 1']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "ln3002"
+latex = 'x+y=5, y+z=7, x+z=6'
+expect_status = "full_steps"
+category = "three unknowns"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = 2', 'y = 3', 'z = 4']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "ln3003"
+latex = 'p+q+r=6, p-q=0, q-r=1'
+expect_status = "full_steps"
+category = "three unknowns"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['p = \frac{7}{3}', 'q = \frac{7}{3}', 'r = \frac{4}{3}']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "ln3004"
+latex = 'x+y+z=6, 2x-y+z=3, x+2y-z=2'
+expect_status = "full_steps"
+category = "three unknowns"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = 1', 'y = 2', 'z = 3']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "ln3005"
+latex = '\begin{cases} x+y+z=10 \\ x-y=1 \\ y-z=2 \end{cases}'
+expect_status = "full_steps"
+category = "three unknowns"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = \frac{14}{3}', 'y = \frac{11}{3}', 'z = \frac{5}{3}']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "ln3006"
+latex = 'x=2y, y=3z, x+y+z=20'
+expect_status = "full_steps"
+category = "three unknowns"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = 12', 'y = 6', 'z = 2']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "ln3007"
+latex = 'x+y-z=0, 2x-y+z=3, x+2y+2z=9'
+expect_status = "full_steps"
+category = "three unknowns"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = 1', 'y = \frac{3}{2}', 'z = \frac{5}{2}']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "ln3008"
+latex = '2a+b+c=7, a+2b+c=8, a+b+2c=9'
+expect_status = "full_steps"
+category = "three unknowns"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['a = 1', 'b = 2', 'c = 3']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "ln3009"
+latex = 'x+2y-z=4, 2x-y+3z=9, 3x+y+2z=13'
+expect_status = "full_steps"
+category = "three unknowns"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['x = \frac{22}{5} - z', 'y = z - \frac{1}{5}']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "ln3010"
+latex = 'x-y+z=2, 2x+y-z=1, -x+2y+3z=9'
+expect_status = "full_steps"
+category = "three unknowns"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['x = 1', 'y = \frac{7}{5}', 'z = \frac{12}{5}']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "ln3011"
+latex = '2x+3y+z=1, x+y+z=0, 3x+4y+2z=1'
+expect_status = "full_steps"
+category = "three unknowns"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['x = -2z - 1', 'y = z + 1']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "ln3012"
+latex = 'x-2y+3z=7, 2x+y+z=4, -3x+2y-2z=-10'
+expect_status = "full_steps"
+category = "three unknowns"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['x = 2', 'y = -1', 'z = 1']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "ln3013"
+latex = '2x+y-z=8, -3x-y+2z=-11, -2x+y+2z=-3'
+expect_status = "full_steps"
+category = "three unknowns"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['x = 2', 'y = 3', 'z = -1']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "ln3014"
+latex = 'x+y+z=2, 2x+3y+z=5, x-y+2z=-1'
+expect_status = "full_steps"
+category = "three unknowns"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['x = -1', 'y = 2', 'z = 1']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "ln3015"
+latex = '3x+2y-z=1, 2x-2y+4z=-2, -x+\frac{1}{2}y-z=0'
+expect_status = "full_steps"
+category = "three unknowns"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['x = 1', 'y = -2', 'z = -2']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "ln3016"
+latex = 'x+2y+3z=14, 2x-y+z=3, 3x+y-z=2'
+expect_status = "full_steps"
+category = "three unknowns"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['x = 1', 'y = 2', 'z = 3']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "ln3017"
+latex = '4x-y+z=7, x+3y-2z=1, 2x+y+3z=12'
+expect_status = "full_steps"
+category = "three unknowns"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['x = \frac{3}{2}', 'y = \frac{3}{2}', 'z = \frac{5}{2}']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "ln3018"
+latex = '5x-2y+z=16, x+y-z=2, 3x+4y+2z=13'
+expect_status = "full_steps"
+category = "three unknowns"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['x = \frac{125}{41}', 'y = \frac{12}{41}', 'z = \frac{55}{41}']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "ln3019"
+latex = '\begin{aligned} x+2y&=5 \\ y+2z&=8 \\ z+2x&=5 \end{aligned}'
+expect_status = "full_steps"
+category = "three unknowns"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['x = 1', 'y = 2', 'z = 3']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "ln3020"
+latex = '0.5x+y+z=4, x-0.5y+z=2, x+y-0.5z=1'
+expect_status = "full_steps"
+category = "three unknowns"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['x = \frac{4}{7}', 'y = \frac{32}{21}', 'z = \frac{46}{21}']]
+confirmed_by = ["certificate", "giac"]
+
+# ---------------------------------------------------------------------------
+# other linear (lbg, 15): Linear systems that are not square or not uniquely solvable: four unknowns, fewer equations than unknowns (free unknowns), more equations than unknowns, repeated, dependent and inconsistent equations.
+# ---------------------------------------------------------------------------
+
+[[problem]]
+id = "lbg001"
+latex = 'x+y=3, x+y+z=5'
+expect_status = "full_steps"
+category = "other linear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = 3 - y', 'z = 2']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lbg002"
+latex = 'x+y+z=1, x-y=0'
+expect_status = "full_steps"
+category = "other linear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = \frac{1}{2} - \frac{z}{2}', 'y = \frac{1}{2} - \frac{z}{2}']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lbg003"
+latex = 'x+y=5, x-y=1, 2x+y=8'
+expect_status = "full_steps"
+category = "other linear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = 3', 'y = 2']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lbg004"
+latex = 'x+y=5, x-y=1, x+2y=9'
+expect_status = "full_steps"
+category = "other linear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = []
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lbg005"
+latex = 'x+y=2, x+y=2, x+y=2'
+expect_status = "full_steps"
+category = "other linear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = 2 - y']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lbg006"
+latex = 'x+y+z=6, x+y+z=7, x-y=1'
+expect_status = "full_steps"
+category = "other linear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = []
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lbg007"
+latex = 'x+y+z=1, 2x+2y+2z=2, 3x+3y+3z=3'
+expect_status = "full_steps"
+category = "other linear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = -y - z + 1']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lbg008"
+latex = 'x+2y+z=4, 2x+4y+2z=8, x-y+z=1'
+expect_status = "full_steps"
+category = "other linear"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['x = 2 - z', 'y = 1']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lbg009"
+latex = 'x+y+z=3, x+2y+3z=6, 2x+3y+4z=9'
+expect_status = "full_steps"
+category = "other linear"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['x = z', 'y = 3 - 2z']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lbg010"
+latex = 'x+y+z=3, x+2y+3z=6, 2x+3y+4z=10'
+expect_status = "full_steps"
+category = "other linear"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = []
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lbg011"
+latex = 'x-y+2z-w=1, 2x+y-z+w=4'
+expect_status = "full_steps"
+category = "other linear"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['w = -y + \frac{5z}{3} + \frac{2}{3}', 'x = \frac{5}{3} - \frac{z}{3}']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lbg012"
+latex = 'a+b+c+d=4, a-b=0, c-d=0, a+c=2'
+expect_status = "full_steps"
+category = "other linear"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['a = 2 - d', 'b = 2 - d', 'c = d']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lbg013"
+latex = 'x+y-z+w=2, x-y+z+w=0, x+y+z-w=4, -x+y+z+w=2'
+expect_status = "full_steps"
+category = "other linear"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['w = 0', 'x = 1', 'y = 2', 'z = 1']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lbg014"
+latex = 'x+y+z+w=10, x-y+z-w=2, x+y-z-w=0, x-y-z+w=0'
+expect_status = "full_steps"
+category = "other linear"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['w = 2', 'x = 3', 'y = 2', 'z = 3']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "lbg015"
+latex = '2x+y+z+w=5, x+2y+z+w=6, x+y+2z+w=7, x+y+z+2w=8'
+expect_status = "full_steps"
+category = "other linear"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['w = \frac{14}{5}', 'x = -\frac{1}{5}', 'y = \frac{4}{5}', 'z = \frac{9}{5}']]
+confirmed_by = ["certificate", "giac"]
+
+# ---------------------------------------------------------------------------
+# nonlinear (nln, 40): Two equations in two unknowns, at least one not linear: a line and a circle, parabola or hyperbola (solve the linear one and substitute, one case per value), two conics whose squares are proportional (eliminate the squares), a product and a sum, exponentials, logarithms, roots, quotients and absolute values.
+# ---------------------------------------------------------------------------
+
+[[problem]]
+id = "nln001"
+latex = 'y=x^2, y=x'
+expect_status = "full_steps"
+category = "nonlinear"
+difficulty = "easy"
+oracle = "sympy"
+oracle_solutions = [['x = 0', 'y = 0'], ['x = 1', 'y = 1']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "nln002"
+latex = 'y=2^x, y=8'
+expect_status = "full_steps"
+category = "nonlinear"
+difficulty = "easy"
+oracle = "sympy"
+oracle_solutions = [['x = 3', 'y = 8']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "nln003"
+latex = '\ln x + y = 1, y = 1'
+expect_status = "full_steps"
+category = "nonlinear"
+difficulty = "easy"
+oracle = "sympy"
+oracle_solutions = [['x = 1', 'y = 1']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "nln004"
+latex = 'y=|x|, y=2'
+expect_status = "full_steps"
+category = "nonlinear"
+difficulty = "easy"
+oracle = "sympy"
+oracle_solutions = [['x = -2', 'y = 2'], ['x = 2', 'y = 2']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "nln005"
+latex = 'e^x+y=3, y=2'
+expect_status = "full_steps"
+category = "nonlinear"
+difficulty = "easy"
+oracle = "sympy"
+oracle_solutions = [['x = 0', 'y = 2']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "nln006"
+latex = '\log_2 x + y = 3, y = 1'
+expect_status = "full_steps"
+category = "nonlinear"
+difficulty = "easy"
+oracle = "sympy"
+oracle_solutions = [['x = 4', 'y = 1']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "nln007"
+latex = 'x^2+y^2=10, x+y=4'
+expect_status = "full_steps"
+category = "nonlinear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = 1', 'y = 3'], ['x = 3', 'y = 1']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "nln008"
+latex = 'x^2-y^2=16, x+y=8'
+expect_status = "full_steps"
+category = "nonlinear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = 5', 'y = 3']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "nln009"
+latex = 'xy=12, x+y=7'
+expect_status = "full_steps"
+category = "nonlinear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = 3', 'y = 4'], ['x = 4', 'y = 3']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "nln010"
+latex = 'xy=-6, x-y=5'
+expect_status = "full_steps"
+category = "nonlinear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = 2', 'y = -3'], ['x = 3', 'y = -2']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "nln011"
+latex = 'y=x^2-4, y=2x-1'
+expect_status = "full_steps"
+category = "nonlinear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = -1', 'y = -3'], ['x = 3', 'y = 5']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "nln012"
+latex = 'y=x^2, y=x+6'
+expect_status = "full_steps"
+category = "nonlinear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = -2', 'y = 4'], ['x = 3', 'y = 9']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "nln013"
+latex = 'y=x^2+1, y=2x'
+expect_status = "full_steps"
+category = "nonlinear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = 1', 'y = 2']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "nln014"
+latex = 'y=x^2+2, y=x'
+expect_status = "full_steps"
+category = "nonlinear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = []
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "nln015"
+latex = 'x^2+y^2=25, y=x+1'
+expect_status = "full_steps"
+category = "nonlinear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = -4', 'y = -3'], ['x = 3', 'y = 4']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "nln016"
+latex = 'x^2+2y^2=9, x-y=0'
+expect_status = "full_steps"
+category = "nonlinear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = -\sqrt{3}', 'y = -\sqrt{3}'], ['x = \sqrt{3}', 'y = \sqrt{3}']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "nln017"
+latex = 'y^2=4x, x+y=3'
+expect_status = "full_steps"
+category = "nonlinear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = 1', 'y = 2'], ['x = 9', 'y = -6']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "nln018"
+latex = 'x^2+y^2=20, x^2-y^2=12'
+expect_status = "full_steps"
+category = "nonlinear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = -4', 'y = -2'], ['x = -4', 'y = 2'], ['x = 4', 'y = -2'], ['x = 4', 'y = 2']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "nln019"
+latex = 'x^2+y^2=13, x^2-y^2=5'
+expect_status = "full_steps"
+category = "nonlinear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = -3', 'y = -2'], ['x = -3', 'y = 2'], ['x = 3', 'y = -2'], ['x = 3', 'y = 2']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "nln020"
+latex = 'y=x^2-2x, y=x-2'
+expect_status = "full_steps"
+category = "nonlinear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = 1', 'y = -1'], ['x = 2', 'y = 0']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "nln021"
+latex = 'y=x^3, y=4x'
+expect_status = "full_steps"
+category = "nonlinear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = -2', 'y = -8'], ['x = 0', 'y = 0'], ['x = 2', 'y = 8']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "nln022"
+latex = 'y=\sin x, y=2'
+expect_status = "full_steps"
+category = "nonlinear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = []
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "nln023"
+latex = 'x^2+y^2=1, x^2+y^2=4'
+expect_status = "full_steps"
+category = "nonlinear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = []
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "nln024"
+latex = '\begin{cases} y = x^2 - 3x \\ y = x - 4 \end{cases}'
+expect_status = "full_steps"
+category = "nonlinear"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = 2', 'y = -2']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "nln025"
+latex = 'x^2+y^2=25, 3x+4y=25'
+expect_status = "full_steps"
+category = "nonlinear"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['x = 3', 'y = 4']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "nln026"
+latex = 'x^2+y^2=4, x^2-y=2'
+expect_status = "full_steps"
+category = "nonlinear"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['x = -\sqrt{3}', 'y = 1'], ['x = 0', 'y = -2'], ['x = \sqrt{3}', 'y = 1']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "nln027"
+latex = '3x^2+y^2=21, x^2-y^2=3'
+expect_status = "full_steps"
+category = "nonlinear"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['x = -\sqrt{6}', 'y = -\sqrt{3}'], ['x = -\sqrt{6}', 'y = \sqrt{3}'], ['x = \sqrt{6}', 'y = -\sqrt{3}'], ['x = \sqrt{6}', 'y = \sqrt{3}']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "nln028"
+latex = 'x^2+y^2-2x=3, x+y=1'
+expect_status = "full_steps"
+category = "nonlinear"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['x = 1 - \sqrt{2}', 'y = \sqrt{2}'], ['x = 1 + \sqrt{2}', 'y = -\sqrt{2}']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "nln029"
+latex = 'y=\sqrt{x}, y=x-2'
+expect_status = "full_steps"
+category = "nonlinear"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['x = 4', 'y = 2']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "nln030"
+latex = 'y=\frac{2}{x}, y=x+1'
+expect_status = "full_steps"
+category = "nonlinear"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['x = -2', 'y = -1'], ['x = 1', 'y = 2']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "nln031"
+latex = 'x^3+y=9, x-y=-7'
+expect_status = "full_steps"
+category = "nonlinear"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['x = 1', 'y = 8']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "nln032"
+latex = 'x+y=2, x^2+xy+y^2=3'
+expect_status = "full_steps"
+category = "nonlinear"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['x = 1', 'y = 1']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "nln033"
+latex = '2x+y=5, x^2+y^2=10'
+expect_status = "full_steps"
+category = "nonlinear"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['x = 1', 'y = 3'], ['x = 3', 'y = -1']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "nln034"
+latex = 'x+2y=4, xy=2'
+expect_status = "full_steps"
+category = "nonlinear"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['x = 2', 'y = 1']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "nln035"
+latex = 'y=x^2-2x+1, y=-x^2+3x'
+expect_status = "full_steps"
+category = "nonlinear"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['x = \frac{5}{4} - \frac{\sqrt{17}}{4}', 'y = \frac{9}{8} - \frac{\sqrt{17}}{8}'], ['x = \frac{\sqrt{17}}{4} + \frac{5}{4}', 'y = \frac{\sqrt{17}}{8} + \frac{9}{8}']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "nln036"
+latex = 'x^2+xy=12, x-y=2'
+expect_status = "full_steps"
+category = "nonlinear"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['x = -2', 'y = -4'], ['x = 3', 'y = 1']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "nln037"
+latex = '(x-1)^2+(y-2)^2=5, y=2x'
+expect_status = "full_steps"
+category = "nonlinear"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['x = 0', 'y = 0'], ['x = 2', 'y = 4']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "nln038"
+latex = 'x^2-4y^2=0, x+y=3'
+expect_status = "full_steps"
+category = "nonlinear"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['x = 2', 'y = 1'], ['x = 6', 'y = -3']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "nln039"
+latex = 'y=\frac{x+1}{x-1}, y=x'
+expect_status = "full_steps"
+category = "nonlinear"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['x = 1 - \sqrt{2}', 'y = 1 - \sqrt{2}'], ['x = 1 + \sqrt{2}', 'y = 1 + \sqrt{2}']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "nln040"
+latex = 'x+\frac{1}{y}=3, xy=2'
+expect_status = "full_steps"
+category = "nonlinear"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['x = 2', 'y = 1']]
+confirmed_by = ["giac"]
+
+# ---------------------------------------------------------------------------
+# one unknown (one, 5): Several equations in one unknown: solve each, then keep the common solutions.
+# ---------------------------------------------------------------------------
+
+[[problem]]
+id = "one001"
+latex = 'x+1=3, 2x=4'
+expect_status = "full_steps"
+category = "one unknown"
+difficulty = "easy"
+oracle = "sympy"
+oracle_solutions = [['x = 2']]
+confirmed_by = ["certificate", "giac"]
+
+[[problem]]
+id = "one002"
+latex = 'x^2=4, x+2=0'
+expect_status = "full_steps"
+category = "one unknown"
+difficulty = "easy"
+oracle = "sympy"
+oracle_solutions = [['x = -2']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "one003"
+latex = 'x^2=9, x^3=27'
+expect_status = "full_steps"
+category = "one unknown"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = 3']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "one004"
+latex = '2x+1=5, x^2=1'
+expect_status = "full_steps"
+category = "one unknown"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = []
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "one005"
+latex = 'x^2-5x+6=0, x^2-4=0'
+expect_status = "full_steps"
+category = "one unknown"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = 2']]
+confirmed_by = ["giac"]
+
+# ---------------------------------------------------------------------------
+# beyond the methods (oth, 9): Systems beyond the first methods (P4.7c), solved with steps since P4.7e: irrational coefficients, three equations that are not all linear, equations to divide by an unknown, homogeneous quadratics, unknowns in denominators.
+# ---------------------------------------------------------------------------
+
+[[problem]]
+id = "oth001"
+latex = 'x+y=\pi, x-y=1'
+expect_status = "full_steps"
+category = "beyond the methods"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = \frac{1}{2} + \frac{\pi}{2}', 'y = -\frac{1}{2} + \frac{\pi}{2}']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "oth002"
+latex = '\sqrt{2}x+y=1, x-y=0'
+expect_status = "full_steps"
+category = "beyond the methods"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = -1 + \sqrt{2}', 'y = -1 + \sqrt{2}']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "oth003"
+latex = 'x+y+z=6, xy=2, z=3'
+expect_status = "full_steps"
+category = "beyond the methods"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['x = 1', 'y = 2', 'z = 3'], ['x = 2', 'y = 1', 'z = 3']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "oth004"
+latex = 'x+y+z=10, x-y=2, x^2=16'
+expect_status = "full_steps"
+category = "beyond the methods"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['x = -4', 'y = -6', 'z = 20'], ['x = 4', 'y = 2', 'z = 4']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "oth005"
+latex = 'x+y=2, x-y=0, x^2+y^2=2'
+expect_status = "full_steps"
+category = "beyond the methods"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['x = 1', 'y = 1']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "oth006"
+latex = 'x^2+y^2=8, xy=4'
+expect_status = "full_steps"
+category = "beyond the methods"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['x = -2', 'y = -2'], ['x = 2', 'y = 2']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "oth007"
+latex = 'x^2+y^2=5, xy=2'
+expect_status = "full_steps"
+category = "beyond the methods"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['x = -2', 'y = -1'], ['x = -1', 'y = -2'], ['x = 1', 'y = 2'], ['x = 2', 'y = 1']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "oth008"
+latex = 'x^2+y^2=10, x^2-3xy+2y^2=0'
+expect_status = "full_steps"
+category = "beyond the methods"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['x = -2\sqrt{2}', 'y = -\sqrt{2}'], ['x = -\sqrt{5}', 'y = -\sqrt{5}'], ['x = \sqrt{5}', 'y = \sqrt{5}'], ['x = 2\sqrt{2}', 'y = \sqrt{2}']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "oth009"
+latex = '\frac{1}{x}+\frac{1}{y}=5, \frac{1}{x}-\frac{1}{y}=1'
+expect_status = "full_steps"
+category = "beyond the methods"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['x = \frac{1}{3}', 'y = \frac{1}{2}']]
+confirmed_by = ["giac"]

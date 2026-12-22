@@ -300,8 +300,8 @@ certificates. The work packages, in order:
 | P4.4 | Exponential and logarithmic equations: injective functions, the domain of logarithms. Not yet: two bases that are not powers of one number (`2^x = 3^{x+1}`), logarithms to different bases, `a^x + a^{-x}`, a coefficient that is not whole (`\frac{1}{2}\ln x`) | done |
 | P4.5 | Trigonometric equations: general solutions with `k ∈ ℤ` from the unit circle, the reciprocal functions, a linear argument, polynomials in one function, common factors, homogeneous equations, the Pythagorean identity, double angles; families combined or tidied at the end. Not yet: `a\sin x + b\cos x = c`, `\sin A = \sin B`, sums to products, `\tan` next to `\sin` or `\cos`; solutions in an interval (with systems, P4.7) | done |
 | P4.6 | Inequalities: the parser's `<`, `\le`, `\ne`, chained; answers as intervals (the inequality form as an alternate form); linear inequalities and chains, sign charts of polynomials and fractions, absolute values, roots, powers and logarithms; the sign certificate. Not yet: an irrational coefficient of the unknown (`x\sqrt{2} > 2`), periodic inequalities, two logarithms or powers of different bases, a fraction whose numerator is 0 (`\frac{x}{x} \ge 1`) | done |
-| P4.7 | Systems (`cases`): substitution, elimination; linear systems by rows | next |
-| P4.8 | Parameters (ADR-0015) and numerical roots with a "may be incomplete" flag; named numerical methods | |
+| P4.7 | Systems (`cases`, `array`, `aligned`, comma lists): two linear equations by substitution (a coefficient ±1) or elimination, more by rows with back substitution, free unknowns stated; two nonlinear equations by substitution with cases, or by eliminating proportional squares; several equations in one unknown; the system certificates; since P4.7e also real-number coefficients, three or more equations by substitution in turn, dividing by an unknown that cannot be 0 (`xy = 4`), a homogeneous quadratic factored, and unknowns in denominators. Not yet: systems where no unknown can be isolated or eliminated (`x^2+y^2=2, x^3+y^3=2`), a homogeneous quadratic with irrational factors next to a nonlinear equation, underdetermined nonlinear systems with several cases, systems with inequalities | done |
+| P4.8 | Parameters (ADR-0015) and numerical roots with a "may be incomplete" flag; named numerical methods | next |
 | P4.9 | Function analysis, applications of derivatives and integrals, optimization, trig identity proofs | |
 
 P4.2 (2026-12-21): the equation corpus v1 (`tests/corpora/equations_v1.toml`,
@@ -418,6 +418,53 @@ or Giac (170)) has 174 full steps, all gated, and 1 answer only, with 0
 failed or unchecked steps and p95 26 ms; the equation corpora are unchanged.
 Making it showed that Giac answers `[]` for `x \ne 3` (so it is not asked
 about `≠`) and that SymPy leaves two logarithms to base 2 unsolved.
+
+P4.7 (2026-12-21): systems of equations with steps. The parser reads a
+system written as `\begin{cases}`, `array` with `\left\{ … \right.`,
+`aligned`, `gathered` and their relatives, or as equations separated by
+commas; its unknowns are its letters in alphabetical order. The answer is
+`x = 3 \text{ and } y = 2`, an "or" of such solutions, `x = 2 - y
+\text{ and } y \in \mathbb{R}` (the later unknowns free, as in row
+reduction), or `\left(x, y\right) \in \varnothing`, with the points as
+the alternate form; SymPy's solutions (`linsolve`, else `solve` over real
+symbols) are the `answer_only` fallback. Methods, the teacher's pick
+confirmed by the product owner: two linear equations by substitution when
+an unknown has the coefficient 1 or −1, otherwise by elimination with the
+smallest whole-number multipliers; three or more (or a different number of
+equations and unknowns) by rows (`R_2 \to R_2 - 2R_1`, whole numbers, a
+common factor divided out, `0 = 0` dropped, `0 = c` ends with no solution),
+then back substitution; two nonlinear equations by substitution (one case
+for each value of the unknown found first, cases without a solution
+dropped) or, when the squares of an unknown are proportional, by
+eliminating them; several equations in one unknown by their common
+solutions. Each step highlights the equations it changes. Certificates
+(ADR-0017 §6): one unknown, item by item, exact linear row spaces,
+substitution, combination of equations, cases. A system corpus
+([systems_v1.md](../engine/tests/corpora/systems_v1.md), 174 systems,
+references from SymPy confirmed by the certificate (122) and Giac (174))
+has 165 full steps, all gated, and 9 answers only (the "not yet" list),
+with 0 failed or unchecked steps and p95 39 ms; the equation and
+inequality corpora are unchanged. Making it showed that Giac answers
+`x^2+y^2=2, x^3+y^3=2` with floating-point numbers (the problem was
+dropped).
+
+P4.7e (2026-12-22): the 9 systems that P4.7 answered only now have
+verified steps. A linear equation whose numbers are real (`\pi`,
+`\sqrt{2}`) is solved like one with rational numbers, and a root left in
+a denominator is rationalized. Three or more equations that are not all
+linear are solved by substitution in turn: an unknown at a time, the
+values worked out, an equation with no unknown left checked. `xy = 4` is
+solved for `x` by dividing by `y`, which cannot be 0 because `y = 0`
+would give `0 = 4`. A homogeneous quadratic (`x^2-3xy+2y^2=0`) is
+factored, `(x - y)(x - 2y) = 0`, and each factor gives a case. Unknowns
+in denominators (`\frac{1}{x}+\frac{1}{y}=5`) are eliminated as in a
+linear system. New certificates: division by `c w^k` when the equation
+is false at `w = 0`, the zero product in several unknowns, a combination
+of equations on an unchanged domain, and an equation dropped once it
+holds. The system corpus has 174 full steps, all gated, with 0 failed or
+unchecked steps and p95 73 ms. The equation corpus gains 3 (`lin029`,
+`lin030`, `lin041`: 324 full steps, 7 answers only). The trigonometric
+equation and inequality corpora are unchanged.
 
 ## Phase 5 — Series, sums, recurrences, ODEs, transforms (≈ 12 weeks)
 

@@ -6,23 +6,31 @@ None of these simplify. ``add(a)`` returns ``a`` and ``add()`` returns
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from fractions import Fraction
 
 from incal.ir.nodes import (
+    EMPTY_SET,
+    REALS,
     Add,
+    And,
     Apply,
     Const,
     ConstKind,
     Derivative,
     Domain,
+    Eq,
     Expr,
     Frac,
+    In,
     Int,
     Mul,
     Neg,
+    Or,
     Pow,
     Root,
     Sym,
+    Tuple,
 )
 
 E = Const(ConstKind.E)
@@ -122,3 +130,26 @@ def ln(x: Expr) -> Expr:
 def deriv(expr: Expr, var: Sym, order: int = 1) -> Derivative:
     """``d^order/dvar^order expr``."""
     return Derivative(expr, var, order)
+
+
+def unknowns_of(unknowns: Sequence[Sym]) -> Expr:
+    """The unknowns of a system as one element: ``x`` alone, or the tuple
+    ``(x, y)``."""
+    return unknowns[0] if len(unknowns) == 1 else Tuple(tuple(unknowns))
+
+
+def system_answer(points: Sequence[Sequence[Expr | None]], unknowns: Sequence[Sym]) -> Expr:
+    """The solved form of the real solutions of a system (ADR-0017 §6):
+    a point is ``x = a and y = b``, several points are an ``or`` of them,
+    and none is ``(x, y) \\in \\varnothing``. A value ``None`` marks a free
+    unknown, stated as ``y \\in \\mathbb{R}`` (the other values are then
+    written in terms of it)."""
+    cases: list[Expr] = []
+    for point in points:
+        items: list[Expr] = [
+            In(u, REALS) if v is None else Eq(u, v) for u, v in zip(unknowns, point, strict=True)
+        ]
+        cases.append(items[0] if len(items) == 1 else And(tuple(items)))
+    if not cases:
+        return In(unknowns_of(unknowns), EMPTY_SET)
+    return cases[0] if len(cases) == 1 else Or(tuple(cases))

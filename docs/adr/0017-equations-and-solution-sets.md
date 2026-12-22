@@ -171,6 +171,8 @@ corpus gate allows none.
   L1 check derivation (substitute each solution, docs/13 §3.7).
 
 ### 5. Defaults (product choices, confirmed 2026-12-21)
+Items 1 to 3 were confirmed with P4.0, items 4 and 5 with P4.7.
+
 1. **Real solutions.** The unknown is real, as in Symbolab and as in
    Wolfram|Alpha's first result. A polynomial with non-real roots says so
    in a step ("no real solutions: the discriminant is negative"). Complex
@@ -184,6 +186,120 @@ corpus gate allows none.
    `x \approx 1.1673` and marked `numeric`. For equations that are not
    polynomial, the search covers a window, and the answer says that roots
    outside it are not ruled out ("may be incomplete", docs/13 §3.5).
+4. **Free unknowns of a system** (confirmed 2026-12-21, P4.7). When a
+   system has infinitely many solutions, the answer writes the other
+   unknowns in terms of the free ones and states each free one:
+   `x = 2 - y \text{ and } y \in \mathbb{R}`, as both reference products
+   do. The free unknowns are the later ones, as in row reduction.
+5. **The method for a linear system** (confirmed 2026-12-21, P4.7), one
+   path per problem: two equations by substitution when an unknown has the
+   coefficient `±1` in one of them, otherwise by elimination; three or
+   more by elimination on the rows (`R_2 \to R_2 - 2R_1`) and back
+   substitution. This is the shortest path without early fractions, as a
+   teacher would choose.
+
+### 6. Systems of equations (P4.7)
+- **Input.** A system is the whole input: `\begin{cases} x + y = 5 \\ x - y = 1
+  \end{cases}`, also with `dcases`, `rcases`, `array` (its column
+  specification is skipped), `aligned`, `align`, `gathered`, `gather` or
+  `eqnarray` (with or without `*`), with or without `\left\{ … \right.`
+  around it; or equations separated by commas (`x + y = 5, x - y = 1`).
+  A `&` next to a relation sign (`x + y &= 5`, `x + y & = & 5`) or at either
+  end of a line only aligns. Anywhere else it starts a second column, as in
+  a piecewise function, and is the error `parse-system-cell`. A line may
+  end with `,`, `;` or `.`. A line that is not a relation is
+  `parse-system-row`.
+- **IR and routing.** A system is `And(equations…)` with the print hint
+  `system`, written as `\begin{cases}`. `auto` and `solve` route a system
+  (at least one equation) to the kind `system`. Its unknowns are all its
+  letters in alphabetical order (`x, y, z`), at most 6; parameters
+  (ADR-0015) come with P4.8. A system with an inequality in it (a restricted
+  interval) is refused with `route-system-inequality` until it is solved.
+- **Meaning of a step.** As in §3, with the tuple of unknowns in place of
+  the unknown: both sides have the same real solutions `(x, y, …)`, the
+  points where every equation holds and is defined.
+- **Answer.** One solution: `x = 3 \text{ and } y = 2`, with the point
+  `\left(x, y\right) = \left(3, 2\right)` as alternate form. Several:
+  `\left(x = 2 \text{ and } y = 3\right) \text{ or } \left(x = 3 \text{ and } y = 2\right)`,
+  with `\left(x, y\right) \in \left\{\left(2, 3\right), \left(3, 2\right)\right\}`.
+  None: `\left(x, y\right) \in \varnothing`. Infinitely many: default 4.
+- **Certificates** (`incal.verify.systems`). Statements are first brought
+  to cases (a disjunctive normal form): `and` over `or` is distributed,
+  `u \in \mathbb{R}` and `0 = 0` are dropped, and a case with `0 = 5` or
+  `\left(x, y\right) \in \varnothing` has no solution.
+
+| Certificate | Holds when |
+|---|---|
+| one unknown | both statements use at most one of the unknowns: the certificates of §3 in it |
+| item by item | two `and` with as many items, paired (the same ones together, the others in order), each pair the same in one unknown (§3) or, for an equation in several, scaled: `lhs − rhs` after is a nonzero number times before (an identity) and both are defined on the same set; or divided (P4.7e): after is before divided by `c w^k`, a nonzero number times a power of an unknown, defined where before is and `w ≠ 0`, and before reads an equation between different numbers where `w = 0` (`xy = 4` to `y = \frac{4}{x}`: `0 = 4`), so no solution has `w = 0`. Covers solving one equation for an unknown, and an equation in one unknown solved inside a system |
+| zero product (P4.7e) | an equation becomes `d_1 = 0 \text{ or } … \text{ or } d_k = 0` (written any way, `x = 2y`) for polynomials without denominators whose product, each to the same power, is a nonzero number times `lhs − rhs` of the equation (an identity): `(x - y)(x - 2y) = 0` to `x = y \text{ or } x = 2y`; `(x - y)^2 = 0` to `x = y` |
+| linear systems | every equation is linear with rational coefficients (read exactly): both inconsistent, or both consistent with augmented matrices of the same row space (equal ranks of each and of both stacked), by exact Gaussian elimination. Two consistent linear systems have the same solutions exactly then, so a wrong step fails, with a point that solves one side only. Checks every step of a linear system and its answer |
+| substitution | an equation `u = E` (`E` free of `u`) is on both sides, and each other equation after is, item by item, the one before with `u` replaced by `E`; an equation that then holds between numbers may be dropped (P4.7e) |
+| combination | equations without roots or logarithms, and with the same excluded points on both sides (P4.7e: `x ≠ 0` for `\frac{1}{x}`; a denominator `c u^k w^m` excludes `u = 0` and `w = 0`): those on both sides are kept, and each other one after is `a` times its counterpart before plus numbers times kept ones, `a ≠ 0` (the numbers found exactly at random rational points where everything is defined, then the identity checked). Such a step can be undone where both sides are defined, and neither has a solution elsewhere, so it keeps the solutions |
+| cases | the same cases; or the cases paired one to one, each pair by the certificates above, as written (P4.7e) or after dropping cases without a solution (an equation in one unknown with no real root, contradicting linear equations, an item that `u = E` in the case makes an equation between different numbers) |
+
+- **Methods** (`incal.solvers.system`, P4.7; §5 items 4 and 5). One path
+  per problem:
+  - two linear equations in two unknowns: substitution when an unknown has
+    the coefficient `±1` in one of them (that equation solved for it, the
+    value put into the other, then back), otherwise elimination: both
+    equations multiplied by the smallest whole numbers that make the
+    coefficients of one unknown equal or opposite, then subtracted or
+    added;
+  - other linear systems (three or more equations, or a different number of
+    equations and unknowns): every equation written `a x + b y + … = c` with
+    whole numbers, then rows: a pivot with the coefficient `±1` where there
+    is one (rows swapped to bring it up), `R_j \to m R_j - k R_r` with the
+    smallest whole numbers, a common factor divided out, `0 = 0` dropped,
+    `0 = c` (`c ≠ 0`) giving no solution; then back substitution from the
+    last row; the unknowns no equation gives are free (`y \in \mathbb{R}`);
+  - two nonlinear equations in two unknowns: substitution (an equation in
+    one unknown solved first, else one written `u = E`, else one solved for
+    an unknown with a rational coefficient), one case for each value, the
+    cases without a solution dropped; or, when the terms with one unknown
+    are proportional in both (`x^2 + y^2 = 25`, `x^2 - y^2 = 7`), a
+    combination that removes it;
+  - several equations in one unknown: each solved, the common solutions
+    kept;
+  - since P4.7e: two equations where one is homogeneous of degree 2
+    (`x^2 - 3xy + 2y^2 = 0`) and factors with rational coefficients: every
+    term moved to the left, factored, each factor set to 0 and solved for
+    the unknown every factor has, then substitution in each case;
+    reciprocals of the unknowns (`\frac{1}{x} + \frac{1}{y} = 5`) read
+    as negative powers, so the combination that removes an unknown is
+    found as for proportional squares; an equation `c w^k u + R = S` solved
+    for `u` by dividing when it reads `0 = c'` with `c' ≠ 0` at `w = 0`
+    (`xy = 4`), tried after the other choices;
+  - since P4.7e, any other system of three or more equations: substitution
+    in turn. An equation in one unknown left is solved first, else one is
+    solved for an unknown as above; the value goes into every other
+    equation, the numbers are worked out, and an equation with no unknown
+    left is checked (dropped when it holds, no solution when it does not);
+    with several cases, only equations in one unknown are solved. Then
+    back substitution in reverse order, the unknowns not given free.
+
+  An equation in one unknown inside a system is solved by the equation
+  methods, as one step holding their steps; since P4.7e that includes a
+  linear equation whose numbers are real but not all rational (`(1 +
+  \sqrt{2})x = 1`, the sign of each coefficient decided exactly or at 50
+  digits), its value rationalized when a root is left in the denominator
+  (`\frac{1}{\sqrt{2} + 1}` to `\sqrt{2} - 1`). After a number is put in,
+  a fraction that it made a number is worked out (`\frac{1}{\frac{1}{3}}`
+  to `3`). Each step highlights the
+  equations it changes (focus only; the verifier checks the whole
+  statement). Every other system is SymPy's answer (`answer_only`).
+- **Check of the answer.** First the certificates above between the system
+  and its answer (exact for linear systems). Otherwise every solution is
+  substituted into every equation (exact or at 50 digits; with free
+  unknowns, an identity in them) and must not make a side undefined, and
+  SymPy's real solutions (`linsolve` for linear systems, else `solve` over
+  real symbols, without points where an equation is undefined) must be the
+  same points.
+- **Corpus answers.** A system corpus stores each solution as its
+  equations (`oracle_solutions = [['x = 3', 'y = 4'], ['x = 4', 'y = 3']]`,
+  an unknown not given being free, `[]` for none), and `incal corpus run
+  --check-answers` needs `same_system_solutions` to show the answer and the
+  reference the same.
 
 ## Consequences
 - The IR, printers, normal forms and the oracle adapter (`solveset` results:

@@ -23,6 +23,9 @@ eq-divide = We divide both sides by { $c }; it is not zero, so the solutions sta
 eq-multiply = We multiply both sides by { $c }; it is not zero, so the solutions stay the same.
     .title = Multiply both sides by { $c }
 
+eq-rationalize = We multiply the top and the bottom by { $c }, so that the denominator has no root; the value stays the same.
+    .title = Rationalize the denominator
+
 eq-identity = The two sides are equal whatever { $x } is, so every real number is a solution.
     .title = Every real number is a solution
 

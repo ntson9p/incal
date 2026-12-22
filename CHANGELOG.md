@@ -107,12 +107,59 @@ not change.
   certificate or Giac), run by the CI job `equations`;
   `--check-answers` compares inequality answers with these sets.
 
+- Systems of equations under `solve` and `auto`, written as
+  `\begin{cases} x+y=5 \\ x-y=1 \end{cases}` (also `dcases`, `rcases`,
+  `array` with `\left\{ … \right.`, `aligned`, `align`, `gathered`,
+  `gather`, `eqnarray`) or as equations separated by commas; the unknowns
+  are the letters in alphabetical order, at most 6. The answer is
+  `x = 3 and y = 2`, an "or" of such solutions, `x = 2 - y and y ∈ ℝ`
+  (free unknowns, the later ones), or `(x, y) ∈ ∅`, with the points
+  (`(x, y) ∈ {(3, 4), (4, 3)}`) as the alternate form.
+- Steps for systems (`sys.*` rule ids, `sys-*` message keys): two linear
+  equations by substitution when an unknown has the coefficient 1 or −1,
+  otherwise by elimination with the smallest whole-number multipliers;
+  three or more linear equations by rows (`R_2 → R_2 − 2R_1`), then back
+  substitution; two nonlinear equations by substitution with one case for
+  each value, or by eliminating proportional squares; several equations in
+  one unknown by their common solutions. Each step highlights the
+  equations it changes. Other systems get SymPy's solutions as
+  `answer_only`.
+- Verifier certificates for systems (`incal.verify.systems`): one unknown,
+  item by item, linear systems by exact row spaces, substitution,
+  combination of equations, and cases. An answer is checked by them, else
+  by substitution into every equation and agreement with SymPy.
+- More systems with steps (P4.7e): real-number coefficients
+  (`x+y=\pi, x-y=1`); three or more equations that are not all linear, by
+  substitution in turn (`sys-substitute-in`, `sys-substitute-others`,
+  `sys-check`, `sys-back-substitute-all`); solving `xy = 4` for `x` by
+  dividing by `y`, which cannot be 0 (`sys-solve-for-divide`); a
+  homogeneous quadratic factored into cases (`sys.move_all`, `sys.factor`,
+  `sys.zero_product`); unknowns in denominators
+  (`\frac{1}{x}+\frac{1}{y}=5`), eliminated as in a linear system, with
+  the fractions that become numbers worked out after a substitution.
+  New system certificates: division by `c w^k` when the equation is false
+  at `w = 0`, the zero product in several unknowns, a combination of
+  equations on an unchanged domain, and an equation dropped once it holds.
+  Every system of the corpus now has full steps.
+- Linear equations whose numbers are real (`\pi x = 2`,
+  `\sqrt{3}x - 3 = 0`), with the denominator rationalized at the end
+  (`eq.rationalize`, `eq-rationalize`).
+- Error keys `parse-system-form`, `parse-system-row`, `parse-system-cell`,
+  `route-system-inequality`, `route-system-size`.
+- The system corpus v1 (174 systems; each stores its solutions,
+  `oracle_solutions`, from SymPy, confirmed by Giac and for the linear ones
+  by incal's certificate), run by the CI job `equations`;
+  `--check-answers` compares system answers with these solutions.
+
 ### Changed
 
 - The `route-unsupported` message names equations among the problems
   the engine solves.
 - `x \le 1` and other relations other than `=` now parse (they were
   `parse-unsupported`); a chain `a < b \le c` is one statement.
+- `\begin{cases}` and the other system environments now parse as a system
+  (they were refused as coming in Phase 4), and so does a list of
+  equations separated by commas.
 
 ### Fixed
 
@@ -130,6 +177,11 @@ not change.
   `e` had no SymPy solutions to compare with (SymPy leaves
   `\log_2 x+\log_2(x-2)=3` unsolved); the equation times `\ln b` is now
   tried as well.
+- A rational equation with a power of a fraction
+  (`x^2 + \left(\frac{4}{x}\right)^2 = 8`) now has steps: it is cleared
+  with that power of the denominator (`x^2`).
+- An equation with no unknown left between different real numbers
+  (`\pi = 3`) is now shown to have no solution, so its step is checked.
 - The numerical identity check found no sample point under conditions
   such as `x > 4` (its points lie in `[-4, 4]`) and left such steps
   unchecked; it now also draws from wider ranges when the usual points
