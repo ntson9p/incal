@@ -39,7 +39,11 @@ them (:func:`claim_check`):
   not periodic;
 * ``increasing``/``decreasing``, ``local_max``/``local_min``: from the sign
   chart of ``f'`` that :mod:`incal.verify.chart` builds from the facts
-  (runs of one sign; the first-derivative test).
+  (runs of one sign; the first-derivative test); ``concave_up``,
+  ``concave_down``, ``inflection_points`` from the chart of ``f''``;
+* ``vertical_asymptotes``, ``horizontal_asymptotes``,
+  ``slant_asymptotes``: from the domain and the limits of ``f``
+  (:mod:`incal.verify.asymptotes`).
 
 The domain itself (:func:`function_domain`) extends
 :func:`incal.verify.relations.domain_conditions` with ``\arcsin``,
@@ -105,6 +109,7 @@ from incal.verify.check import (
 )
 from incal.verify.evaluate import exact_value, mp_value
 from incal.verify.intervals import UnsupportedError, box, derivative, enclose, precision
+from incal.verify.limits import is_no_limit
 from incal.verify.relations import (
     _condition_of,
     finite_values,
@@ -624,8 +629,32 @@ def _fact_candidates(
     return candidates_check(step.after, d, compare, facts)
 
 
+def _fact_vertical_candidates(
+    step: Step, d: Definition, compare: Compare, facts: Facts = NO_FACTS
+) -> Verification:
+    """The finite ends of the domain where ``f`` is not defined
+    (:func:`incal.verify.asymptotes.candidates_check`)."""
+    from incal.verify.asymptotes import candidates_check  # noqa: PLC0415 - it imports this module
+
+    return candidates_check(step.after, d, compare, facts)
+
+
+def _fact_no_limit(
+    step: Step, d: Definition, compare: Compare, facts: Facts = NO_FACTS
+) -> Verification:
+    """A periodic function that is not constant has no limit at ``±∞``
+    (:func:`incal.verify.asymptotes.no_limit_check`)."""
+    from incal.verify.asymptotes import no_limit_check  # noqa: PLC0415 - it imports this module
+
+    if not is_no_limit(step.after):
+        return Verification(VStatus.FAILED, "the step does not say that there is no limit")
+    return no_limit_check(step.before, d, compare, facts)
+
+
 FACTS: Final[dict[str, Callable[[Step, Definition, Compare, Facts], Verification]]] = {
     "fn.domain-of": _fact_domain_answer,
+    "fn.vertical-candidates": _fact_vertical_candidates,
+    "fn.periodic-no-limit": _fact_no_limit,
     "fn.substitute-derivative": _fact_substitute_derivative,
     "fn.critical-zeros": _fact_by_steps,
     "fn.second-zeros": _fact_by_steps,
@@ -657,9 +686,10 @@ def claims_of(e: Expr) -> tuple[Claim, ...] | None:
 def claim_check(c: Claim, d: Definition, compare: Compare, facts: Facts = NO_FACTS) -> Verification:
     """The certificate of the claim's kind (unknown for kinds it does not
     know yet), with the ``facts`` that verified steps established."""
+    from incal.verify.asymptotes import ASYMPTOTE_CLAIMS  # noqa: PLC0415 - it imports this module
     from incal.verify.chart import CHART_CLAIMS  # noqa: PLC0415 - it imports this module
 
-    check = CLAIMS.get(c.kind) or CHART_CLAIMS.get(c.kind)
+    check = CLAIMS.get(c.kind) or CHART_CLAIMS.get(c.kind) or ASYMPTOTE_CLAIMS.get(c.kind)
     if check is None:
         return Verification(VStatus.UNKNOWN, f"no certificate for {c.kind} claims")
     return check(c, d, compare, facts)
@@ -770,12 +800,23 @@ def _parity(sign: int) -> Callable[[Claim, Definition, Compare, Facts], Verifica
 
 def _value(e: Expr, x: Sym, a: Fraction) -> mpmath.mpf | None:
     """The real value of ``e`` at ``x = a`` (:data:`DPS` digits), or
-    ``None`` where it is undefined or not real."""
+    ``None`` where it is undefined or not real: a part that is not real
+    leaves ``e`` undefined, even when the whole comes out real
+    (``\\frac{x}{\\sqrt{x^2 - 4}}`` at 0 is ``\\frac{0}{2i} = 0``)."""
     with mpmath.workdps(DPS):
-        v = mp_value(e, {x: mpmath.mpf(a.numerator) / a.denominator})
-        if v is None or not mpmath.isfinite(v) or abs(mpmath.im(v)) > MARGIN:
+        env = {x: mpmath.mpf(a.numerator) / a.denominator}
+        v = mp_value(e, env)
+        if not _real_number(v):
             return None
+        for _, part in e.walk():
+            if not part.free_of(x) and not _real_number(mp_value(part, env)):
+                return None
+        assert v is not None
         return mpmath.re(v)
+
+
+def _real_number(v: mpmath.mpc | mpmath.mpf | None) -> bool:
+    return v is not None and bool(mpmath.isfinite(v)) and abs(mpmath.im(v)) <= MARGIN
 
 
 def _differs(u: mpmath.mpf, v: mpmath.mpf, sign: int = 1) -> bool:

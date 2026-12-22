@@ -305,6 +305,25 @@ changes only by new optional fields (`AnswerDoc.complete`, `searched`,
   `a + b\sqrt{m}` multiplied out, a minus taken into a sum, like roots
   collected (`f(2 - \sqrt{2}) = (6 - 4\sqrt{2})e^{\sqrt{2} - 2}`,
   `3\sqrt{3} - 9\sqrt{3} = -6\sqrt{3}`).
+- Asymptotes with steps (P4.9c-3): the domain; where a vertical
+  asymptote can be (an end of the domain where `f` is not defined); the
+  one-sided limits there from inside the domain, each worked out by the
+  limit solver; the limits at `\pm\infty` for horizontal asymptotes; and
+  for a slant asymptote `y = mx + b`, `m = \lim \frac{f(x)}{x}` and
+  `b = \lim (f(x) - mx)` (the term `mx` of `f` cancelled first:
+  `x - \ln x - x = -\ln x`). A finite one-sided limit is a hole, not an
+  asymptote, and the solution says so. A periodic function gets its
+  vertical asymptotes as a family (`\tan x`: `x = \frac{\pi}{2} + \pi k`):
+  `f(x + P) = f(x)` is checked, the one-sided limits are found at the
+  points of one period, and a periodic function that is not constant has
+  no limit at `\pm\infty`. The verifier checks every claim from its own
+  numerical limits (and the verified limits of the steps where a limit
+  does not exist). A limit with no steps yet is SymPy's, in a gap step
+  (`x\arctan x`: `partial_steps`). Refused: a domain that leaves out
+  infinitely many points of a function that does not repeat
+  (`asymptotes-periodic`: give an interval), a domain whose ends cannot
+  be found (`asymptotes-unsolved`), a limit that cannot be found
+  (`asymptotes-limit-unsolved`).
 
 ### Changed
 
@@ -328,6 +347,12 @@ changes only by new optional fields (`AnswerDoc.complete`, `searched`,
 
 ### Fixed
 
+- The verifier counted `\frac{x}{\sqrt{x^2-4}}` as defined at `0`
+  (`\frac{0}{\sqrt{-4}}` came out as `0`): a function is defined at a
+  point only where every part of it is real. The domains of
+  `\frac{x}{\sqrt{x^2-4}}` and `\frac{x}{\sqrt{x-4}}` now verify.
+- A condition such as `\cos x \ne 0` at `\frac{\pi}{2}`, too close to 0
+  to decide at 50 digits, is now decided by the identity check.
 - The verifier's own derivative wrote `(u^1)'` as `1 \cdot u^0 \cdot u'`,
   which is undefined where `u = 0`; it is `u'`. (Second derivatives of
   polynomials could not be evaluated at 0.)

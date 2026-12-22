@@ -302,16 +302,20 @@ hint.
   `route-region-bounds`, `route-axis-task`, `route-axis-form`,
   `route-prove-form`, `route-prove-variables`, `route-claim-input` (a
   claim under another task).
-- Solved so far (P4.9b, P4.9c-1, P4.9c-2): `domain`, `intercepts`,
-  `parity`, `period`; `critical_points`, `monotonicity`, `extrema`,
-  `concavity` and `inflection_points` in one variable. A function with
+- Solved so far (P4.9b, P4.9c-1, P4.9c-2, P4.9c-3): `domain`,
+  `intercepts`, `parity`, `period`; `critical_points`, `monotonicity`,
+  `extrema`, `concavity`, `inflection_points` and `asymptotes` in one
+  variable. A function with
   infinitely many critical points on ℝ (`x-2\sin x`) gets them as
   families under `critical_points`; `monotonicity` and `extrema` then
   need an interval (`x-2\sin x,\ 0 \le x \le 2\pi`), else
   `analysis-periodic`, and so do `concavity` and `inflection_points` with
   infinitely many points where `f''` is 0 or not defined (`\sin x`:
-  `inflection-periodic`). The other tasks are answered
-  `analysis-not-yet`.
+  `inflection-periodic`). A periodic function gets its vertical
+  asymptotes as a family (`\tan x`: `x = \frac{\pi}{2} + \pi k`); a
+  domain that leaves out infinitely many points of a function that does
+  not repeat (`\tan x + x`) needs an interval (`asymptotes-periodic`).
+  The other tasks are answered `analysis-not-yet`.
 
 ## 5. Errors
 

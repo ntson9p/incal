@@ -209,6 +209,49 @@ fn-concavity-apart = Where \({ $call } > 0\) the graph is concave up; where \({ 
 fn-inflection = An inflection point is a point where the function is continuous and the concavity changes, that is, where \({ $call }\) changes sign. Where the sign does not change there is none.
     .title = Inflection points
 
+## P4.9c: asymptotes
+
+fn-vertical-candidates = \({ $f }\) is continuous on its domain, so a vertical asymptote can only be where the domain ends at a point where \({ $f }\) is not defined: \({ $points }\).
+    .title = Where a vertical asymptote can be
+fn-vertical-candidates-none = \({ $f }\) is continuous on its domain, and the domain has no end where \({ $f }\) is not defined, so there is no place for a vertical asymptote.
+    .title = Where a vertical asymptote can be
+fn-periodic-shift = Since \({ $formula }\), the graph repeats every \({ $shift }\): the one-sided limits at all these points are those at the points of one stretch of length \({ $shift }\).
+    .title = Use the period
+fn-limit-left = We approach \({ $point }\) from the left, inside the domain: \({ $statement }\).
+    .title = Find \({ $limit }\)
+fn-limit-right = We approach \({ $point }\) from the right, inside the domain: \({ $statement }\).
+    .title = Find \({ $limit }\)
+fn-limit-infinity = A horizontal asymptote comes from a finite limit at infinity: \({ $statement }\).
+    .title = Find \({ $limit }\)
+fn-slant-slope = A slant asymptote \({ $form }\) needs a finite slope \(m \ne 0\), the limit of \({ $quotient }\): \({ $statement }\).
+    .title = The slope of a slant asymptote
+fn-slant-intercept = Its intercept \(b\) is the limit of the difference: \({ $statement }\).
+    .title = The intercept of a slant asymptote
+fn-slant-cancel = The terms \({ $term }\) cancel: \({ $statement }\).
+    .title = Cancel the terms in \({ $x }\)
+fn-periodic-no-limit = \({ $f }\) is periodic and not constant, so its values keep repeating: it has no limit as \({ $x } \to \infty\) or \({ $x } \to -\infty\).
+    .title = No limit at infinity
+fn-vertical-asymptotes = Where a one-sided limit is infinite, the graph has a vertical asymptote: \({ $lines }\).
+    .title = Vertical asymptotes
+fn-vertical-asymptotes-holes = Where a one-sided limit is infinite, the graph has a vertical asymptote: \({ $lines }\). At \({ $holes }\) the one-sided limits are finite, so there is none there.
+    .title = Vertical asymptotes
+fn-vertical-asymptotes-holes-only = At \({ $holes }\) the one-sided limits are finite, so the graph has no vertical asymptote.
+    .title = Vertical asymptotes
+fn-vertical-asymptotes-none = The graph has no vertical asymptote.
+    .title = Vertical asymptotes
+fn-horizontal-asymptotes = A finite limit at infinity gives a horizontal asymptote: \({ $lines }\).
+    .title = Horizontal asymptotes
+fn-horizontal-asymptotes-none = \({ $f }\) has no finite limit at infinity, so the graph has no horizontal asymptote.
+    .title = Horizontal asymptotes
+fn-horizontal-bounded = The domain is bounded, so \({ $x }\) cannot tend to \(\infty\) or \(-\infty\): the graph has no horizontal or slant asymptote.
+    .title = Horizontal asymptotes
+fn-horizontal-periodic = With no limit at infinity, the graph has no horizontal or slant asymptote.
+    .title = Horizontal asymptotes
+fn-slant-asymptotes = A finite slope \(m \ne 0\) with a finite intercept \(b\) gives a slant asymptote: \({ $lines }\).
+    .title = Slant asymptotes
+fn-slant-asymptotes-none = No end gives both a finite slope \(m \ne 0\) and a finite intercept \(b\), so the graph has no slant asymptote.
+    .title = Slant asymptotes
+
 assume-critical-interior = Critical points and local extrema are points inside the domain: an end of the domain is not one, even where the derivative is not defined there.
 analysis-derivative-unsolved = The derivative of the function could not be found and checked.
 critical-unsolved = The equation f′(x) = 0 could not be solved.
@@ -221,3 +264,6 @@ inflection-unsolved = The equation f″(x) = 0 could not be solved.
 inflection-undefined-unsolved = The points where the second derivative is not defined could not be found.
 inflection-periodic = The second derivative is 0 or not defined at infinitely many points. Give an interval, for example \sin x,\ 0 \le x \le 2\pi.
 analysis-linear = The second derivative is 0 on a whole interval: the graph is a straight line there, neither concave up nor concave down.
+asymptotes-periodic = The domain leaves out infinitely many points, and the function does not repeat in a way that shows its limits there. Give an interval, for example \tan x + x,\ -2 \le x \le 2.
+asymptotes-unsolved = The ends of the domain could not be found.
+asymptotes-limit-unsolved = A limit the asymptotes need could not be found.

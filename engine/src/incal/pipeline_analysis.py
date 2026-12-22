@@ -22,19 +22,25 @@ from incal import engine_version
 from incal.algebra.values import evaluate
 from incal.core.rules import Context
 from incal.core.steps import Derivation, Level, Step, Verification, VStatus
+from incal.ir.build import add, mul
 from incal.ir.nodes import (
     EMPTY_SET,
     INTEGERS,
     Apply,
     Claim,
+    Const,
+    ConstKind,
     Derivative,
     Domain,
     Eq,
     Expr,
     FiniteSet,
+    Frac,
     In,
     Int,
+    Limit,
     Meta,
+    Neg,
     Or,
     Sym,
     Tuple,
@@ -45,9 +51,18 @@ from incal.present.latex import to_latex
 from incal.present.schema import SCHEMA_ID, AnswerDoc, AssumptionDoc, MathDoc, SolutionDoc
 from incal.present.text import to_text
 from incal.solvers.analysis import AnalysisError, solve_domain, solve_parity, solve_period
+from incal.solvers.analysis.asymptotes import (
+    cancel_step,
+    candidates_step,
+    claim_step,
+    height,
+    limit_step,
+    no_limit_step,
+    shift_step,
+    statements,
+)
 from incal.solvers.analysis.chart import (
     Cell,
-    candidates_step,
     cells_of,
     chart_step,
     concavity,
@@ -61,6 +76,7 @@ from incal.solvers.analysis.chart import (
     undefined_step,
     zeros_step,
 )
+from incal.solvers.analysis.chart import candidates_step as inflection_candidates_step
 from incal.solvers.analysis.common import fact
 from incal.solvers.derivative import solve_derivative
 from incal.solvers.equation import solve_equation
@@ -79,6 +95,16 @@ from incal.verify.analysis import (
     interval_items,
     verify_analysis,
 )
+from incal.verify.asymptotes import (
+    Shape,
+    cancel_line,
+    end_point,
+    line,
+    line_term,
+    minus_line,
+    shape,
+    slope_quotient,
+)
 from incal.verify.chart import (
     Numbers,
     critical_check,
@@ -94,6 +120,7 @@ from incal.verify.chart import (
     value_of,
 )
 from incal.verify.check import verify_derivation, worst_status
+from incal.verify.limits import NO_LIMIT, is_no_limit
 from incal.verify.relations import holds_at
 
 if TYPE_CHECKING:
@@ -413,25 +440,7 @@ def _study(
     facts: dict[Expr, Fact] = {}
     steps: list[Step] = []
     answer_only = False
-    # the domain
-    where = domain_statement(d)
-    if where is None:
-        raise AnalysisError("domain-unsupported", "a part whose domain is not modelled")
-    domain = verify_analysis(solve_domain(d, ctx), d, symbolic)
-    domain_ok = domain_check(domain.result, d, compare, domain.steps)
-    if domain_ok.status not in (VStatus.PASSED, VStatus.NUMERIC):
-        raise AnalysisError("domain-unsolved", "the domain is not verified")
-    facts[where] = Fact(domain.result, domain_ok)
-    steps.append(
-        fact(
-            "fn.domain-of",
-            "fn-domain-of",
-            d.equation,
-            domain.result,
-            {"f": d.call},
-            children=domain.steps,
-        )
-    )
+    domain = _domain_fact(d, ctx, symbolic, compare, steps=steps, facts=facts)
     # the derivative
     found = solve_derivative(Derivative(d.body, x), ctx)
     if found is None:
@@ -476,7 +485,7 @@ def _study(
             raise AnalysisError(errors.undefined, "not a list of points")
         undefined.append((eq, eq_answer, eq_steps, values))
     n = Numbers(compare)
-    pieces = domain_pieces(domain.result, x, n)
+    pieces = domain_pieces(domain, x, n)
     if pieces is None:
         raise AnalysisError("analysis-periodic", "families of points left out of the domain")
     points: list[list[Expr]] = []
@@ -529,7 +538,7 @@ def _study(
     if order == 1:
         steps.append(critical_step(before, critical, x, _once(left_out, n)))
     else:
-        steps.append(candidates_step(d, before, critical, _once(left_out, n)))
+        steps.append(inflection_candidates_step(d, before, critical, _once(left_out, n)))
     ends = any((p.lo is not None and p.lo_in) or (p.hi is not None and p.hi_in) for p in pieces)
     notes = ("assume-critical-interior",) if ends and order == 1 else ()
     cells = None
@@ -539,6 +548,38 @@ def _study(
             raise AnalysisError("analysis-sign-undecided", "a sign is not decided")
         steps.append(chart_step(d, cells, all_cuts, order))
     return _Study(tuple(steps), facts, listed(critical, x), cells, answer_only, notes, first)
+
+
+def _domain_fact(
+    d: Definition,
+    ctx: Context,
+    symbolic: SymbolicCheck | None,
+    compare: Compare,
+    *,
+    steps: list[Step],
+    facts: dict[Expr, Fact],
+) -> Expr:
+    """The domain, as the first step and a fact (verified by the domain
+    certificate)."""
+    where = domain_statement(d)
+    if where is None:
+        raise AnalysisError("domain-unsupported", "a part whose domain is not modelled")
+    domain = verify_analysis(solve_domain(d, ctx), d, symbolic)
+    domain_ok = domain_check(domain.result, d, compare, domain.steps)
+    if domain_ok.status not in (VStatus.PASSED, VStatus.NUMERIC):
+        raise AnalysisError("domain-unsolved", "the domain is not verified")
+    facts[where] = Fact(domain.result, domain_ok)
+    steps.append(
+        fact(
+            "fn.domain-of",
+            "fn-domain-of",
+            d.equation,
+            domain.result,
+            {"f": d.call},
+            children=domain.steps,
+        )
+    )
+    return domain.result
 
 
 @dataclass(frozen=True)
@@ -701,6 +742,216 @@ def _inflection_points(
     return _claimed(d, study, answer, step, symbolic, compare, notes=False)
 
 
+# -- asymptotes (P4.9c-3) -------------------------------------------------------------------
+@dataclass
+class _Limits:
+    """The limits of an asymptote problem, each worked out by the limit
+    pipeline and filed as a fact; ``partial`` once the oracle closed a gap."""
+
+    d: Definition
+    ctx: Context
+    symbolic: SymbolicCheck | None
+    oracle: bool
+    facts: dict[Expr, Fact]
+    partial: bool = False
+
+    def find(
+        self,
+        expr: Expr,
+        point: Expr,
+        side: str | None,
+        key: str,
+        *,
+        shown: Expr | None = None,
+        cancel: tuple[Expr, Step] | None = None,
+    ) -> tuple[Expr, Step]:
+        """The limit of ``expr`` and the step that finds it; with ``cancel``
+        (``expr`` with like terms cancelled, and the step that does it), the
+        limit of that expression instead."""
+        from incal.pipeline import _decide_limit  # noqa: PLC0415 - imports this module
+
+        goal = Limit(expr, self.d.x, point, side)
+        solved = goal if cancel is None else Limit(cancel[0], self.d.x, point, side)
+        outcome = _decide_limit(solved, self.ctx, self.symbolic, self.oracle)
+        if outcome.answer is None or outcome.status not in ("full_steps", "partial_steps"):
+            raise AnalysisError("asymptotes-limit-unsolved", "a limit is not found")
+        self.partial = self.partial or outcome.status == "partial_steps"
+        v = outcome.verification
+        status, method = VStatus(v["status"]), v["method"]
+        if status is VStatus.UNKNOWN:
+            # "does not exist" has no value to compare: the chain of verified
+            # steps that shows it (witnesses) decides
+            chained = _chain_status(solved, outcome.answer, outcome.steps)
+            if chained is not None:
+                status, method = chained, "a verified chain of steps to the limit"
+        self.facts[goal] = Fact(outcome.answer, Verification(status, method))
+        children = outcome.steps if cancel is None else (cancel[1], *outcome.steps)
+        step = limit_step(self.d, goal, outcome.answer, children, key=key, shown=shown)
+        return outcome.answer, step
+
+
+def _asymptotes(
+    d: Definition, ctx: Context, symbolic: SymbolicCheck | None, compare: Compare, oracle: bool
+) -> _Found:
+    """The vertical asymptotes (where the domain ends and a one-sided limit
+    is infinite), the horizontal ones (finite limits at ``±∞``) and the
+    slant ones (``m`` and ``b`` where ``f \\to ±∞``)."""
+    if len(d.variables) != 1:
+        raise AnalysisError("analysis-not-yet", "several variables: P4.9d")
+    facts: dict[Expr, Fact] = {}
+    steps: list[Step] = []
+    domain = _domain_fact(d, ctx, symbolic, compare, steps=steps, facts=facts)
+    where = shape(domain, d, compare)
+    if isinstance(where, Verification):
+        family = any(k.domain is Domain.INTEGER for k in domain.free_symbols())
+        key = "asymptotes-periodic" if family else "asymptotes-unsolved"
+        raise AnalysisError(key, where.method)
+    limits = _Limits(d, ctx, symbolic, oracle, facts)
+    n = Numbers(compare)
+    vertical = _vertical(d, where, domain, limits, steps)
+    horizontal, at_infinity = _horizontal(d, where, domain, limits, steps=steps, n=n)
+    slant = _slant(d, at_infinity, limits, steps, compare)
+    answer = Tuple((vertical, horizontal, slant), Meta(hints=("parts",)))
+    derivation = Derivation(d.equation, answer, tuple(steps), float(len(steps)))
+    found = _decided(
+        d, derivation, lambda a, _steps: answer_check(a, d, compare, facts), symbolic, facts
+    )
+    if found.status == "full_steps" and limits.partial:
+        found = replace(found, status="partial_steps")
+    return found
+
+
+def _vertical(
+    d: Definition, where: Shape, domain: Expr, limits: _Limits, steps: list[Step]
+) -> Claim:
+    """The candidates, their one-sided limits and the vertical asymptotes."""
+    x = d.x
+    points = [c.point for c in where.candidates]
+    steps.append(candidates_step(d, domain, points))
+    shift = None if where.shift is None else _tidy(where.shift, limits.ctx)
+    if shift is not None:
+        steps.append(shift_step(d, shift))
+    lines: list[Expr] = []
+    holes: list[Expr] = []
+    for c in where.candidates:
+        shown = [_tidy(p, limits.ctx) for p in c.points] or [c.point]
+        hits: list[Expr] = []
+        for p in shown:
+            infinite = False
+            for side in c.sides:
+                key = "fn-limit-left" if side == "-" else "fn-limit-right"
+                value, step = limits.find(d.body, p, side, key)
+                steps.append(step)
+                infinite = infinite or _infinite(value) != 0
+            (hits if infinite else holes).append(p)
+        k = family_index(c.point)
+        if k is None:
+            lines.extend(Eq(x, h) for h in hits)
+        elif len(hits) == len(shown):
+            lines.append(Eq(x, c.point))
+        else:
+            assert shift is not None
+            lines.extend(Eq(x, add(h, mul(shift, k))) for h in hits)
+    claim = Claim("vertical_asymptotes", tuple(lines))
+    if lines:
+        key = "fn-vertical-asymptotes-holes" if holes else "fn-vertical-asymptotes"
+    else:
+        key = "fn-vertical-asymptotes-holes-only" if holes else "fn-vertical-asymptotes-none"
+    steps.append(claim_step(d, listed(points, x), claim, key=key, lines=lines, holes=holes))
+    return claim
+
+
+def _horizontal(
+    d: Definition, where: Shape, domain: Expr, limits: _Limits, *, steps: list[Step], n: Numbers
+) -> tuple[Claim, list[tuple[int, Expr]]]:
+    """The limits at ``±∞`` and the horizontal asymptotes; the limits for
+    the slant ones."""
+    x = d.x
+    at_infinity: list[tuple[int, Expr]] = []
+    values: list[Expr] = []
+    if where.shift is not None:
+        steps.append(no_limit_step(d, Limit(d.body, x, end_point(1), None), NO_LIMIT))
+    else:
+        for side in where.ends:
+            value, step = limits.find(d.body, end_point(side), None, "fn-limit-infinity")
+            steps.append(step)
+            at_infinity.append((side, value))
+            if _infinite(value) or is_no_limit(value):
+                continue
+            if not any(n.sign(value, v) == 0 for v in values):
+                values.append(value)
+    lines: list[Expr] = [Eq(height(d), v) for v in values]
+    claim = Claim("horizontal_asymptotes", tuple(lines))
+    if not where.ends:
+        steps.append(claim_step(d, domain, claim, key="fn-horizontal-bounded", lines=lines))
+    elif where.shift is not None:
+        steps.append(
+            claim_step(d, steps[-1].after, claim, key="fn-horizontal-periodic", lines=lines)
+        )
+    else:
+        before = statements(
+            [Eq(Limit(d.call, x, end_point(side), None), v) for side, v in at_infinity]
+        )
+        key = "fn-horizontal-asymptotes" if lines else "fn-horizontal-asymptotes-none"
+        steps.append(claim_step(d, before, claim, key=key, lines=lines))
+    return claim, at_infinity
+
+
+def _slant(
+    d: Definition,
+    at_infinity: list[tuple[int, Expr]],
+    limits: _Limits,
+    steps: list[Step],
+    compare: Compare,
+) -> Claim:
+    """Where ``f \\to ±∞``: ``m``, then ``b``, and the slant asymptotes."""
+    x = d.x
+    kept: list[Expr] = []
+    found: list[Expr] = []
+    for side, value in at_infinity:
+        if not _infinite(value):
+            continue
+        end = end_point(side)
+        m, step = limits.find(
+            slope_quotient(d.body, x), end, None, "fn-slant-slope", shown=Frac(d.call, x)
+        )
+        steps.append(step)
+        found.append(Eq(Limit(Frac(d.call, x), x, end, None), m))
+        if _infinite(m) or is_no_limit(m) or Numbers(compare).sign(m, Int(0)) == 0:
+            continue
+        shown = minus_line(d.call, m, x)
+        difference = minus_line(d.body, m, x)
+        rest = cancel_line(d.body, m, x)
+        cancel = None if rest is None else (rest, cancel_step(d, difference, rest, line_term(m, x)))
+        b, step = limits.find(
+            difference, end, None, "fn-slant-intercept", shown=shown, cancel=cancel
+        )
+        steps.append(step)
+        found.append(Eq(Limit(shown, x, end, None), b))
+        if _infinite(b) or is_no_limit(b):
+            continue
+        new = line(m, b, x)
+        if not any(compare(new, old, ()).status is VStatus.PASSED for old in kept):
+            kept.append(new)
+    lines: list[Expr] = [Eq(height(d), v) for v in kept]
+    claim = Claim("slant_asymptotes", tuple(lines))
+    if found:
+        key = "fn-slant-asymptotes" if lines else "fn-slant-asymptotes-none"
+        steps.append(claim_step(d, statements(found), claim, key=key, lines=lines))
+    return claim
+
+
+def _infinite(e: Expr) -> int:
+    """``1`` for ``∞``, ``-1`` for ``-∞``, else 0."""
+    if isinstance(e, Neg):
+        return -_infinite(e.arg)
+    if isinstance(e, Const) and e.kind is ConstKind.INF:
+        return 1
+    if isinstance(e, Const) and e.kind is ConstKind.NEG_INF:
+        return -1
+    return 0
+
+
 def _cells_tuple(study: _Study) -> Expr:
     return study.steps[-1].after
 
@@ -747,6 +998,7 @@ SOLVERS: Final[
     "extrema": _extrema,
     "concavity": _concavity,
     "inflection_points": _inflection_points,
+    "asymptotes": _asymptotes,
 }
 """The tasks of ADR-0018 that have a solver."""
 

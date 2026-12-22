@@ -316,6 +316,48 @@ How P4.9c-2 meets these (concavity, inflection points):
   (`f(2 - \sqrt{2}) = (6 - 4\sqrt{2})e^{\sqrt{2} - 2}`), each a verified
   step.
 
+How P4.9c-3 meets these (asymptotes):
+
+- **Where to look.** `f` is continuous on its domain (every function the
+  parser builds is), so a vertical asymptote can only be at a finite end
+  of the domain where `f` is not defined (`fn.vertical-candidates`): the
+  open ends of its intervals, less those only the given interval leaves
+  out (`\frac{1}{x}` on `0 < x < 1` is looked at in `0`, not `1`). The
+  verifier finds the same points from the verified domain fact
+  (`incal.verify.asymptotes.shape`).
+- **Vertical.** At each such point, the one-sided limits from inside the
+  domain, worked out by the limit solver (`fn.limit`, a limit
+  `\lim_{x\to c^\pm} f(x) = \pm\infty` for each side the domain
+  reaches). An infinite one gives the asymptote `x = c`; finite ones give
+  a hole, which the solution names (`fn-vertical-asymptotes-holes`).
+- **Horizontal and slant.** The limits at the ends `\pm\infty` the domain
+  reaches: a finite `L` gives `y = L` (one line when both ends agree);
+  where `f \to \pm\infty`, `m = \lim \frac{f(x)}{x}` (one fraction when
+  `f` is one) and, for `m` finite and not 0, `b = \lim (f(x) - mx)`,
+  with the term `mx` of `f` cancelled first in a verified step
+  (`fn.slant-cancel`); a finite `b` gives `y = mx + b`. A bounded domain
+  has neither (`fn-horizontal-bounded`).
+- **Periodic functions** (§2). Where the domain leaves out a family, the
+  solver looks for a shift `P` (a multiple of every family's spacing,
+  the smallest of the first four) with `f(x + P) = f(x)` checked as an
+  identity (`fn.periodic-shift`); the families' points in one period are
+  then the representatives whose one-sided limits are found, and the
+  claim is the family (`x = \frac{\pi}{2} + \pi k` for `\tan x`, found at
+  `\frac{\pi}{2}` only; `\sec x` at `\frac{\pi}{2}` and
+  `\frac{3\pi}{2}`). A periodic `f` that is not constant (two values
+  differ) has no limit at `\pm\infty` (`fn.periodic-no-limit`), so no
+  horizontal or slant asymptote. No such shift: `asymptotes-periodic`
+  (give an interval).
+- **The certificate** (`incal.verify.asymptotes`) recomputes every limit
+  numerically at 50 digits, and where a limit does not exist takes the
+  verified limit of the steps (the witnesses of `lim.oscillates`); the
+  claimed lines must be exactly the expected ones, a hole or an extra or
+  missing line fails. A limit that the limit solver leaves to SymPy is a
+  gap step, and the solution is `partial_steps`.
+- The verifier's domain test requires every part of `f` to be real at a
+  point (`\frac{x}{\sqrt{x^2-4}}` is not defined at 0, although
+  `\frac{0}{2i} = 0`).
+
 Statuses: `passed` when every fact is exact; `numeric` when a fact rests on
 interval arithmetic, a numerical limit or quadrature. A numerical
 critical point (ADR-0017 §7) gives values `f(c) \approx v` certified by
