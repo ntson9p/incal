@@ -164,6 +164,8 @@ class Definition:
     variables: tuple[Sym, ...]
     body: Expr
     interval: Expr | None = None
+    constraints: tuple[Constraint, ...] = ()
+    """The equality constraints of an optimization problem (P4.9d-3)."""
 
     @property
     def x(self) -> Sym:
@@ -183,6 +185,27 @@ class Definition:
     def at(self, *points: Expr) -> Expr:
         """``E`` with the variables replaced by ``points``."""
         return substitute(self.body, dict(zip(self.variables, points, strict=True)))
+
+
+@dataclass(frozen=True)
+class Constraint:
+    """A constraint ``g(x, y) = c`` of an optimization problem, as written
+    (``source``): ``g`` a function of the problem's variables (its own
+    :class:`Definition`), ``c`` free of them."""
+
+    function: Definition
+    value: Expr
+    source: Expr
+
+    @property
+    def equation(self) -> Eq:
+        """``g(x, y) = c``."""
+        return Eq(self.function.call, self.value)
+
+    @property
+    def written(self) -> Eq:
+        """``E = c``, the constraint with ``g`` written out."""
+        return Eq(self.function.body, self.value)
 
 
 def _worst(*statuses: VStatus) -> VStatus:
@@ -261,6 +284,13 @@ def expand(e: Expr, d: Definition) -> Expr:
     own = _own_derivative(e, d)
     if own is not None:
         return own
+    for c in d.constraints:  # g(a, b) and the partial derivatives of g
+        g = c.function
+        if isinstance(e, Apply) and e.fn == g.name and len(e.args) == len(g.variables):
+            return g.at(*(expand(a, d) for a in e.args))
+        own = _own_derivative(e, g)
+        if own is not None:
+            return own
     if isinstance(e, At) and (inner := _own_derivative(e.expr, d)) is not None:
         return substitute(inner, {e.var: expand(e.point, d)})
     kids = e.children()
@@ -597,10 +627,12 @@ def _fact_everywhere(
 ) -> Verification:
     """``f`` (of several variables) and its first and second partial
     derivatives are defined at every point
-    (:func:`incal.verify.several.defined_everywhere`)."""
+    (:func:`incal.verify.several.defined_everywhere`), and so are the
+    functions of its constraints."""
     from incal.verify.several import defined_everywhere  # noqa: PLC0415 - imports this module
 
-    if len(d.variables) < 2 or not defined_everywhere(d):
+    functions = (d, *(c.function for c in d.constraints))
+    if len(d.variables) < 2 or not all(defined_everywhere(g) for g in functions):
         return Verification(VStatus.UNKNOWN, "not shown defined everywhere")
     return Verification(VStatus.PASSED, "every condition of f and its partials always holds")
 
@@ -768,6 +800,13 @@ def _fact_range(
     return range_check(step.after, d, compare, facts)
 
 
+def _lagrange_fact(step: Step, d: Definition, compare: Compare, facts: Facts) -> Verification:
+    """The facts of Lagrange multipliers (:data:`incal.verify.lagrange.LAGRANGE_FACTS`)."""
+    from incal.verify.lagrange import LAGRANGE_FACTS  # noqa: PLC0415 - it imports this module
+
+    return LAGRANGE_FACTS[step.rule_id](step, d, compare, facts)
+
+
 FACTS: Final[dict[str, Callable[[Step, Definition, Compare, Facts], Verification]]] = {
     "fn.domain-of": _fact_domain_answer,
     "fn.range-values": _fact_range_values,
@@ -797,6 +836,13 @@ FACTS: Final[dict[str, Callable[[Step, Definition, Compare, Facts], Verification
     "fn.domain-conditions": _fact_domain,
     "fn.x-intercept-equation": _fact_x_intercepts,
     "fn.symmetric-domain": _fact_symmetric,
+    "opt.constraint": _lagrange_fact,
+    "opt.curve": _lagrange_fact,
+    "opt.written-out": _lagrange_fact,
+    "opt.regular-constant": _lagrange_fact,
+    "opt.regular": _fact_by_steps,
+    "opt.lagrange": _fact_by_steps,
+    "opt.lagrange-candidates": _lagrange_fact,
 }
 """The certificates of the steps that read a fact off the definition."""
 
@@ -819,13 +865,13 @@ def claim_check(c: Claim, d: Definition, compare: Compare, facts: Facts = NO_FAC
     from incal.verify.optimize import OPTIMIZE_CLAIMS  # noqa: PLC0415 - it imports this module
 
     if len(d.variables) > 1:
+        from incal.verify.lagrange import LAGRANGE_CLAIMS  # noqa: PLC0415 - it imports this module
         from incal.verify.several import SEVERAL_CLAIMS  # noqa: PLC0415 - it imports this module
 
-        several = SEVERAL_CLAIMS.get(c.kind)
+        several = (LAGRANGE_CLAIMS if d.constraints else SEVERAL_CLAIMS).get(c.kind)
         if several is None:
-            return Verification(
-                VStatus.UNKNOWN, f"no certificate for {c.kind} in several variables"
-            )
+            where = "under constraints" if d.constraints else "in several variables"
+            return Verification(VStatus.UNKNOWN, f"no certificate for {c.kind} {where}")
         return several(c, d, compare, facts)
     check = (
         CLAIMS.get(c.kind)
@@ -1372,6 +1418,7 @@ __all__ = [
     "CLAIMS",
     "FACTS",
     "NO_FACTS",
+    "Constraint",
     "Definition",
     "Fact",
     "Facts",

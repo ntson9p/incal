@@ -58,6 +58,7 @@ from incal.present.document import math_doc, steps_doc
 from incal.present.latex import to_latex
 from incal.present.schema import SCHEMA_ID, AnswerDoc, AssumptionDoc, MathDoc, SolutionDoc
 from incal.present.text import to_text
+from incal.router.analysis import OPTIMIZATION_TASKS
 from incal.solvers.analysis import AnalysisError, solve_domain, solve_parity, solve_period
 from incal.solvers.analysis.asymptotes import (
     cancel_step,
@@ -96,6 +97,7 @@ from incal.solvers.inequality import inequality_form, is_set_answer
 from incal.verify import equivalent
 from incal.verify.analysis import (
     NO_FACTS,
+    Constraint,
     Definition,
     Fact,
     Facts,
@@ -172,9 +174,13 @@ def solve_analysis_problem(
 
     fn = problem.function
     task = problem.task
-    if fn is None or task not in SOLVERS or fn.constraints:  # constraints: P4.9d-3
+    if fn is None or task not in SOLVERS or (fn.constraints and task not in OPTIMIZATION_TASKS):
         return _unsolved(source, problem, bundle, "analysis-not-yet")
-    d = Definition(fn.name, fn.variables, fn.body, fn.interval)
+    try:
+        constraints = _constraints(fn.name, fn.variables, fn.constraints)
+    except AnalysisError as err:
+        return _unsolved(source, problem, bundle, err.key)
+    d = Definition(fn.name, fn.variables, fn.body, fn.interval, constraints)
     ctx = Context(variable=d.x, locale=bundle.locale)
     symbolic = _symbolic_check() if use_oracle else None
 
@@ -188,6 +194,17 @@ def solve_analysis_problem(
     if found.answer is None or found.status == "unsolved":
         return _unsolved(source, problem, bundle, "analysis-unverified")
     return _document(source, problem, bundle, d, found)
+
+
+def _constraints(
+    name: str, variables: tuple[Sym, ...], equations: tuple[Eq, ...]
+) -> tuple[Constraint, ...]:
+    """The constraints of an optimization problem as ``g(x, y) = c``."""
+    if not equations:
+        return ()
+    from incal.pipeline_lagrange import constraints_of  # noqa: PLC0415 - imports this module
+
+    return constraints_of(name, variables, equations)
 
 
 # -- the tasks -----------------------------------------------------------------------
@@ -1242,7 +1259,7 @@ def _optimize(
         compare: Compare,
         oracle: bool,
     ) -> _Found:
-        if len(d.variables) != 1:
+        if len(d.variables) != 1 or d.constraints:
             from incal.pipeline_several import optimize  # noqa: PLC0415 - imports this module
 
             return optimize(d, ctx, symbolic, compare, oracle, kind)

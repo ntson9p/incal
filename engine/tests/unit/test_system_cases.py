@@ -130,6 +130,38 @@ def test_the_cases_give_sympys_solutions(source: str, names: str) -> None:
     assert "sys.zero_product" in rules and "sys.cases" in rules
 
 
+# an unknown out by dividing by another that cannot be 0 there (\lambda y = 1
+# gives y = 1/\lambda), and a single term that is a product (0 = -2\lambda y)
+DIVIDED = [
+    (r"1=\lambda y,\ 1=\lambda x,\ xy=1", "x y lambda"),
+    (r"1=2\lambda x,\ 0=-2\lambda y,\ x^2-y^2=1", "x y lambda"),
+    (r"0=2\lambda x,\ 1=-2\lambda y,\ x^2-y^2=1", "x y lambda"),
+    (r"0=2\lambda x,\ 1=2\lambda y,\ x^2+y^2=1", "x y lambda"),
+]
+
+
+@pytest.mark.parametrize(("source", "names"), DIVIDED)
+def test_systems_by_dividing_and_single_terms(source: str, names: str) -> None:
+    goal, unknowns = _statement(source), _unknowns(names)
+    found = solve_system(goal, unknowns, Context(variable=unknowns[0]))
+    assert found is not None
+    verified = verify_derivation(found, None, unknowns=unknowns)
+    statuses = {s.verification.status for s in _walk(verified.steps) if s.verification}
+    assert statuses <= {VStatus.PASSED, VStatus.NUMERIC}, statuses
+    assert _points(verified.result, unknowns) == _sympy_real_points(goal, unknowns)
+    for s in _walk(found.steps):
+        if s.rule_id.startswith("sys."):  # the equation steps inside carry conditions
+            assert sympy_points(s.before, unknowns) == sympy_points(s.after, unknowns), s.rule_id
+
+
+def test_a_negative_quotient_is_written_with_its_sign() -> None:
+    goal, unknowns = _statement(r"1=-2\lambda y,\ x=y"), _unknowns("x y lambda")
+    found = solve_system(goal, unknowns, Context(variable=unknowns[0]))
+    assert found is not None
+    shown = [to_latex(s.after) for s in _walk(found.steps)]
+    assert not any("\\frac{-1}" in s for s in shown), shown
+
+
 @pytest.mark.parametrize(("source", "names"), SOLVED[:4])
 def test_every_step_has_the_same_solutions_by_sympy(source: str, names: str) -> None:
     goal, unknowns = _statement(source), _unknowns(names)

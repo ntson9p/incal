@@ -432,8 +432,8 @@ How P4.9d-1 meets these (maximum and minimum in one variable, §5):
 - Values for the eye: a product of square roots of rational numbers is
   written as one `c\sqrt{m}` (`\frac{\sqrt{2}\sqrt{\frac{1}{2}}}{2} =
   \frac{1}{2}`, `val.surd_product`), a verified step.
-- Not yet: constraints (P4.9d-3), which answer `analysis-not-yet`
-  (several variables: P4.9d-2, below); a constant function (`analysis-constant`);
+- Not yet (several variables: P4.9d-2, and constraints: P4.9d-3, below):
+  a constant function (`analysis-constant`);
   a function with infinitely many critical points that does not repeat
   (`x + \sin x`: give an interval, `analysis-periodic`); critical points
   without steps (`e^x\sin x` on `[0, \pi]`: `analysis-unverified`); a limit
@@ -509,8 +509,85 @@ How P4.9d-2 meets these (several variables, §4 and §5):
   `x^9 - x = 0` leaves `x^6 + x^4 + x^2 + 1 = 0`, which the equation
   solver shows has no real root only with Sturm's theorem, in its
   numerical mode); infinitely many critical points (`\sin x + \cos y`);
-  bounded functions whose extreme value is only approached; constraints
-  (P4.9d-3).
+  bounded functions whose extreme value is only approached.
+
+How P4.9d-3 meets these (constraints, §4 and §5; `incal.verify.lagrange`):
+
+- **Input.** Each equation after the function is a constraint
+  (`xy,\ x+y=10`), written `g(x, y) = c` (`opt.constraint`): `g` is the
+  side with the variables when the other side is free of them
+  (`x^2 + y^2 = 1`), else the difference of the sides with `c = 0`
+  (`y = x^2`: `g = y - x^2`). The functions are named `g`, `h`, … and the
+  multipliers `\lambda`, `\mu`, skipping letters the problem uses. At
+  most two constraints, fewer than the variables
+  (`optimize-constraints-count`); two with one not linear are refused
+  (`optimize-constraints-form`), and so are linear ones with dependent
+  gradients (`optimize-constraints-dependent`). `f`, each `g` and their
+  partial derivatives must be defined everywhere
+  (`analysis-domain-several`). Under any other task, constraints are
+  `route-analysis-extra`.
+- **The candidates** (the theorem of Lagrange: where `f` takes a largest
+  or smallest value on the constraint set `S`, even a local one, the
+  gradients `∇g_j` are dependent or `∇f = λ_1 ∇g_1 + … + λ_m ∇g_m`):
+  the partial derivatives of `f` and of each `g` (`fn.partial`); where the
+  gradients are dependent, for linear constraints none, by their constant
+  gradients and their exact rank (`opt.regular-constant`), and for one
+  constraint the solutions of `∇g = 0, g = c` by the system solver
+  (`opt.regular`, the fact under its key); the Lagrange system written out
+  (`opt.written-out`) and solved by the system solver (`opt.lagrange`);
+  then the candidates, the points of its solutions and the points where
+  `∇g = 0` (`opt.lagrange-candidates`). The certificate builds its own
+  list from the verified facts and its own partial derivatives.
+- **Global claims, each only when proven** (`existence`); the answer is
+  then the best value at the candidates, at every candidate that takes it:
+  - *a closed and bounded constraint set*: the terms of the highest degree
+    of `g - c` grow in every direction, or `g` is a quadratic with a
+    definite Hessian, and a continuous `f` takes both extreme values on it
+    (`opt-maximum-bounded`; `x^2 - y^2` on `x^2 + y^2 = 1`);
+  - *`f` itself* falls (grows) without bound far out, a quadratic with a
+    definite Hessian or a polynomial that grows in every direction, so it
+    takes a largest (smallest) value on the closed set `S`
+    (`opt-minimum-constraint-quadratic`; `x^2 + y^2` on `xy = 1`);
+  - *the constraints solved*: linear ones, solved exactly by the verifier
+    for `m` of the variables (`linear_restriction`), or one constraint
+    `a u + B = 0` with a number `a \ne 0` and `B` a polynomial in the
+    others, a graph with every point regular (`graph_restrictions`); `F`,
+    `f` there as a function of the other variables, has a proof of its own
+    (`opt.restrict`, multiplied out by `alg.expand`,
+    `opt-maximum-restricted`; `xy` on `x + y = 10`: `f(x, 10 - x) = 10x -
+    x^2`).
+- **No maximum (minimum):** `f` along a line of linear constraints
+  (`opt.line`; `xy` on `x + y = 10` has no minimum); along points of one
+  constraint `A u + B = 0`, with polynomials `A` (not 0) and `B` in the
+  other variables, solved as `u = -\frac{B}{A}` where `A \ne 0` and
+  followed along a line of the others where `A` is not 0 (`opt.curve`,
+  whose certificate checks that the points satisfy every constraint and
+  the value of `f` there; `x + y` on `xy = 1`: `f(t, \frac{1}{t}) = t +
+  \frac{1}{t} \to \infty`); the limit by the limit pipeline, checked by the
+  verifier's own limit. Or no candidate at all, every point being regular
+  (`opt-maximum-no-candidates`; `y` on `x^2 - y^2 = 1`).
+- **Local claims** (two variables, one constraint, every point regular)
+  when no proof above applies: the second partial derivatives of `f` and
+  `g`, and at each solution `(x, y, λ)` the bordered Hessian `\det \bar H
+  = 2 g_x g_y L_{xy} - g_x^2 L_{yy} - g_y^2 L_{xx}`, with `L = f - λ g`
+  (`opt.bordered`): positive, a local maximum on `S`; negative, a local
+  minimum. The answer has the note `optimize-local-only-constraint`
+  (`x` on `x^2 - y^2 = 1`: `\text{local maximum: } f(-1, 0) = -1`). A
+  determinant 0, or no point with the verdict asked for, is
+  `optimize-unclassified`. The certificate takes its own determinant.
+- **The solvers underneath** (P4.9d-3b): the cases method of the system
+  solver also takes an unknown out by dividing by another that cannot be
+  0 there (`\lambda y = 1` gives `y = \frac{1}{\lambda}`, as `y = 0` would
+  read `0 = 1`) and splits on a single term with two or more unknowns
+  (`0 = -2\lambda y`); a negative quotient is written `-\frac{1}{2\lambda}`;
+  the rational-equation method takes a product of fractions as one
+  fraction (`\frac{1}{x} \cdot \frac{1}{x}` has the denominator `x^2`).
+- Not yet: two constraints with one not linear (the points where the
+  gradients are dependent need the minors of the Jacobian); three or more
+  constraints; inequality constraints (§4); local claims in three or more
+  variables; a constraint set that is not bounded and not a graph or
+  line along which `f` is shown unbounded (`x^2 + y^2` on `x^2 - y^2 = 1`
+  has no maximum: `optimize-unclassified`).
 
 Statuses: `passed` when every fact is exact; `numeric` when a fact rests on
 interval arithmetic, a numerical limit or quadrature. A numerical

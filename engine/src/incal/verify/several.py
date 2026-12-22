@@ -559,6 +559,7 @@ def growth(d: Definition, compare: Compare) -> int | None:
 
 
 DIRECTIONS: Final[dict[int, tuple[tuple[int, ...], ...]]] = {
+    1: ((1,),),
     2: ((1, 0), (0, 1), (1, 1), (1, -1), (1, 2), (2, 1), (1, -2), (2, -1)),
     3: (
         (1, 0, 0),

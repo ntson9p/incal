@@ -53,6 +53,7 @@ from incal.solvers.system.common import (
     lead_positive,
     no_solution,
     point_key,
+    solved_by_dividing,
     solved_for,
     substituted,
     used,
@@ -94,7 +95,8 @@ def by_cases(  # noqa: PLR0917 - the system, the methods and the depth
             s.current = found.result
             return s.derivation()
     i, factored = split
-    _factor(s, i, factored)
+    if any(t.factors for t in factored[2]):
+        _factor(s, i, factored)  # a single term (0 = -2\\lambda y) is a product already
     parts = _zero_product(s, i, factored, unknowns)
     items = items_of(s.current)
     cases = [[*items[:i], p, *items[i + 1 :]] for p in parts]
@@ -129,8 +131,11 @@ def _factorable(items: Sequence[Expr], unknowns: tuple[Sym, ...]) -> tuple[int, 
 
 
 def _common_factor(e: Eq, unknowns: tuple[Sym, ...]) -> Factored | None:
+    """The common factor of the terms of ``lhs - rhs``, when it and what is
+    left make two or more factors with unknowns; a single term
+    (``-2\\lambda y``) with two or more unknowns is such a product too."""
     terms = read_sum(sub(e.lhs, e.rhs), EXPANDED)
-    if len(terms) < 2:
+    if not terms:
         return None
     powers: list[dict[Sym, int]] = []
     for t in terms:
@@ -231,12 +236,16 @@ def _eliminate_one(s: SystemSteps, unknowns: tuple[Sym, ...], done: list[Expr]) 
     """Bring an unknown (the last ones first) to ``u = E`` from an equation
     where it appears linearly with a number as its coefficient, and replace
     it in the other equations; failing that, replace a power ``u^k = E``
-    where ``u`` appears in the others only as ``u^k``. ``False`` when there
-    is none. ``done`` holds what was replaced (the equation that gave it is
-    not used again)."""
-    if _eliminate_linear(s, unknowns, done):
-        return True
-    return _eliminate_power(s, unknowns, done)
+    where ``u`` appears in the others only as ``u^k``; failing that, divide
+    by a power of another unknown that cannot be 0 there (``\\lambda y = 1``
+    gives ``\\lambda = \\frac{1}{y}``: ``y = 0`` would read ``0 = 1``).
+    ``False`` when there is none. ``done`` holds what was replaced (the
+    equation that gave it is not used again)."""
+    return (
+        _eliminate_linear(s, unknowns, done)
+        or _eliminate_power(s, unknowns, done)
+        or _eliminate_divided(s, unknowns, done)
+    )
 
 
 def _eliminate_linear(s: SystemSteps, unknowns: tuple[Sym, ...], done: list[Expr]) -> bool:
@@ -258,12 +267,44 @@ def _eliminate_linear(s: SystemSteps, unknowns: tuple[Sym, ...], done: list[Expr
                 params: dict[str, Param] = {"equation": item, "u": u, "c": num(coef)}
                 key = "sys-solve-for-one" if abs(coef) == 1 else "sys-solve-for"
                 s.go(from_cases([items]), "sys.solve_for", key, params)
-            items = items_of(s.current)
-            for j in range(len(items)):
-                if j != i and u in used(items[j], unknowns):
-                    items[j] = substituted(items[j], u, equation.rhs)
-            params = {"u": u, "value": equation.rhs, "solved": equation}
-            s.go(from_cases([items]), "sys.substitute", "sys-substitute-others", params)
+            _put_in_others(s, i, u, equation, unknowns)
+            done.append(u)
+            return True
+    return False
+
+
+def _put_in_others(s: SystemSteps, i: int, u: Sym, equation: Eq, unknowns: tuple[Sym, ...]) -> None:
+    """``u = E`` (item ``i``) put into every other equation that has ``u``."""
+    items = items_of(s.current)
+    for j in range(len(items)):
+        if j != i and u in used(items[j], unknowns):
+            items[j] = substituted(items[j], u, equation.rhs)
+    params: dict[str, Param] = {"u": u, "value": equation.rhs, "solved": equation}
+    s.go(from_cases([items]), "sys.substitute", "sys-substitute-others", params)
+
+
+def _eliminate_divided(s: SystemSteps, unknowns: tuple[Sym, ...], done: list[Expr]) -> bool:
+    """An unknown (the first ones first: ``x`` rather than a multiplier
+    ``\\lambda``) from ``c w^k u = d``, divided by ``c w^k``
+    (:func:`incal.solvers.system.common.solved_by_dividing`), and put into
+    the other equations."""
+    items = items_of(s.current)
+    for u in unknowns:
+        if u in done:
+            continue
+        for i, item in enumerate(items):
+            if _gives_done(item, done):
+                continue
+            if not any(u in used(other, unknowns) for j, other in enumerate(items) if j != i):
+                continue
+            divided = solved_by_dividing(item, u, unknowns)
+            if divided is None:
+                continue
+            equation, c, w, reads = divided
+            items[i] = equation
+            params: dict[str, Param] = {"equation": item, "u": u, "c": c, "w": w, "zero": reads}
+            s.go(from_cases([items]), "sys.solve_for", "sys-solve-for-divide", params)
+            _put_in_others(s, i, u, equation, unknowns)
             done.append(u)
             return True
     return False

@@ -153,8 +153,6 @@ def _study(
 ) -> _Several:
     """Where ``f`` is defined, its first partial derivatives and the
     solutions of ``∇f = 0``."""
-    from incal.pipeline import _decide_system  # noqa: PLC0415 - imports this module
-
     _on_the_plane(d)
     steps: list[Step] = [everywhere_step(d)]
     facts: dict[Expr, Fact] = {}
@@ -179,13 +177,68 @@ def _study(
         dropped = [c for e in system.items if isinstance(e, Eq) for c in nonzero_factors(e.lhs)[1]]
         children.append(_nonzero_step(system, reduced, dropped))
         goal = reduced
-    unknowns = d.variables
-    local = Context(variable=d.x, locale=ctx.locale)
+    solved = solved_system(
+        goal,
+        d.variables,
+        ctx,
+        symbolic,
+        compare,
+        oracle,
+        ("critical-unsolved-several", "critical-infinite-several"),
+    )
+    # the fact is about the verifier's own partials: the written ones equal
+    # them, and the factors divided out are never 0
+    facts[gradient_key(d)] = Fact(
+        solved.answer, Verification(_worst(solved.status, *links), solved.method)
+    )
+    children.extend(solved.steps)
+    steps.append(
+        gradient_step(d, [partials[v] for v in d.variables], tuple(children), solved.answer)
+    )
+    steps.append(critical_step(d, solved.answer, solved.answer, len(solved.points)))
+    return _Several(
+        tuple(steps),
+        facts,
+        partials,
+        solved.points,
+        solved.answer,
+        solved.answer_only,
+    )
+
+
+@dataclass(frozen=True)
+class Solved:
+    """A system solved for the study: its solutions (finitely many points,
+    fully given), the steps, the status and method of their check, and
+    whether the solutions are SymPy's alone."""
+
+    answer: Expr
+    points: list[Point]
+    steps: tuple[Step, ...]
+    status: VStatus
+    method: str
+    answer_only: bool
+
+
+def solved_system(  # noqa: PLR0917 - the system, the checks and the refusals
+    goal: Expr,
+    unknowns: tuple[Sym, ...],
+    ctx: Context,
+    symbolic: SymbolicCheck | None,
+    compare: Compare,
+    oracle: bool,
+    errors: tuple[str, str],
+) -> Solved:
+    """``goal`` solved by the system solver (else SymPy's solutions, checked),
+    or refused with ``errors``: (not solved, infinitely many solutions)."""
+    from incal.pipeline import _decide_system  # noqa: PLC0415 - imports this module
+
+    local = Context(variable=unknowns[0], locale=ctx.locale)
     solved = solve_system(goal, unknowns, local)
     derivation = None if solved is None else verify_derivation(solved, symbolic, unknowns=unknowns)
     outcome = _decide_system(goal, unknowns, derivation, compare, oracle)
     if outcome.answer is None or outcome.status not in ("full_steps", "answer_only"):
-        raise AnalysisError("critical-unsolved-several", "grad f = 0 is not solved")
+        raise AnalysisError(errors[0], "the system is not solved")
     status = VStatus(outcome.verification["status"])
     method = outcome.verification["method"]
     if outcome.status == "full_steps" and status is VStatus.UNKNOWN:
@@ -194,23 +247,10 @@ def _study(
             status, method = chained, "a verified chain of steps to the solutions"
     points = system_points(outcome.answer, unknowns)
     if points is None or any(v is None for p in points for v in p):
-        raise AnalysisError("critical-infinite-several", "infinitely many critical points")
+        raise AnalysisError(errors[1], "infinitely many solutions")
     found = [tuple(v for v in p if v is not None) for p in points]
-    # the fact is about the verifier's own partials: the written ones equal
-    # them, and the factors divided out are never 0
-    facts[gradient_key(d)] = Fact(outcome.answer, Verification(_worst(status, *links), method))
-    children.extend(outcome.steps)
-    steps.append(
-        gradient_step(d, [partials[v] for v in d.variables], tuple(children), outcome.answer)
-    )
-    steps.append(critical_step(d, outcome.answer, outcome.answer, len(found)))
-    return _Several(
-        tuple(steps),
-        facts,
-        partials,
-        found,
-        outcome.answer,
-        outcome.status == "answer_only",
+    return Solved(
+        outcome.answer, found, outcome.steps, status, method, outcome.status == "answer_only"
     )
 
 
@@ -374,6 +414,10 @@ def optimize(  # noqa: PLR0917 - as the other tasks, and the kind
     proof that a critical point gives the largest (smallest) value of all,
     or ``\\text{no maximum}`` along a line; otherwise the local maxima
     (minima) the second-derivative test proves, with a note."""
+    if d.constraints:
+        from incal.pipeline_lagrange import optimize_constrained  # noqa: PLC0415 - imports this module
+
+        return optimize_constrained(d, ctx, symbolic, compare, oracle, kind)
     sign = 1 if kind == "maximum" else -1
     verdict = "max" if sign > 0 else "min"
     _on_the_plane(d)

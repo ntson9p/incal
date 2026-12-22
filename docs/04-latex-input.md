@@ -302,7 +302,7 @@ hint.
   `route-region-bounds`, `route-axis-task`, `route-axis-form`,
   `route-prove-form`, `route-prove-variables`, `route-claim-input` (a
   claim under another task).
-- Solved so far (P4.9b, P4.9c-1 to P4.9c-4, P4.9d-1, P4.9d-2): `domain`,
+- Solved so far (P4.9b, P4.9c-1 to P4.9c-4, P4.9d-1 to P4.9d-3): `domain`,
   `intercepts`, `parity`, `period`; `critical_points`, `monotonicity`,
   `extrema`, `concavity`, `inflection_points`, `asymptotes`, `range`,
   `maximize` and `minimize` in one variable. A function with
@@ -326,8 +326,12 @@ hint.
   (or space) for a function defined there with its partial derivatives;
   a maximum or minimum that is not proven to be the largest or smallest
   of all comes as the local ones, with the note `optimize-local-only`.
-  Constraints, the other tasks in several variables, and the tasks not
-  listed here are answered `analysis-not-yet`.
+  Under equality constraints (`xy,\ x+y=10`; one or two, fewer than the
+  variables), `maximize` and `minimize` by Lagrange multipliers; local
+  ones (two variables, one constraint, by the bordered Hessian) come with
+  the note `optimize-local-only-constraint`. The other tasks in several
+  variables, and the tasks not listed here, are answered
+  `analysis-not-yet`.
 
 ## 5. Errors
 

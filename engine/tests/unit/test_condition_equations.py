@@ -92,6 +92,11 @@ CASES = [
     (r"x^{-1}=2", None),
     (r"\frac{3}{x}-\frac{1}{x^2}=2", None),
     (r"\frac{1}{x}=0", None),
+    # a product of fractions: its denominator is the product of theirs (P4.9d-3)
+    (r"\frac{1}{x}\cdot\frac{1}{x}=1", ["eq.state_domain", "eq.clear_denominators"]),
+    (r"\frac{1}{x}\cdot\frac{1}{x+1}=\frac{1}{6}", None),
+    (r"\frac{2}{x}\cdot\frac{1}{x}+1=3", None),
+    (r"\frac{1}{x}\cdot\frac{x}{x+1}=2", None),
     # radical
     (r"\sqrt{x}=3", ["eq.raise_power"]),
     (r"\sqrt{x}=-2", ["eq.root_negative"]),

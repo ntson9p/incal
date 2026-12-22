@@ -380,6 +380,27 @@ changes only by new optional fields (`AnswerDoc.complete`, `searched`,
   different power for each factor (`x^2(y - 1) = 0`). The system corpus
   has 8 such systems more (category `cases`, 182 problems, all with
   full steps; the 174 others unchanged).
+- Maximum and minimum under equality constraints (P4.9d-3): `maximize` and
+  `minimize` with one or two equations after the function (`xy,\ x+y=10`),
+  by Lagrange multipliers. The steps write each constraint as `g(x, y) = c`,
+  find the points where the gradients of the constraints are dependent, and
+  solve the Lagrange system with steps, which gives the candidates. A
+  maximum or minimum is given only when proven: a closed and bounded
+  constraint set; `f` growing far out; or the constraints solved exactly
+  (linear ones, or a graph `u = P(\ldots)`) with a proof for `f` there.
+  `\text{no maximum}` is given along a line or a curve of the constraint
+  where `f` grows without bound (`x + y` on `xy = 1`, along `(t,
+  \frac{1}{t})`), or when there is no candidate. Otherwise the answer is
+  the local maxima (minima) by the bordered Hessian (two variables, one
+  constraint), with the note `optimize-local-only-constraint`. New error
+  keys: `optimize-constraints-count` (a one-variable function with a
+  constraint, `analysis-not-yet` before), `optimize-constraints-form`,
+  `optimize-constraints-dependent`, `lagrange-unsolved`, `lagrange-infinite`.
+  The system solver's cases method now also divides by an unknown that
+  cannot be 0 there (`\lambda y = 1`), and it splits on a single term with
+  two or more unknowns (`0 = -2\lambda y`). The rational-equation method
+  now reads a product of fractions as one fraction (`\frac{1}{x} \cdot
+  \frac{1}{x+1} = \frac{1}{6}`).
 - A product of square roots of rational numbers is written as one root
   (`\frac{\sqrt{2}\sqrt{\frac{1}{2}}}{2} = \frac{1}{2}`, `val.surd_product`).
 - Equations: a number factor that is not rational (`\ln 2`, `\pi`,
