@@ -55,6 +55,7 @@ from incal.present.latex import (
     PREC_MUL,
     PREC_POW,
     PREC_REL,
+    counted,
     is_chain,
     is_dependent,
     is_parts,
@@ -207,7 +208,7 @@ def _claim(e: Claim) -> str:
         return items[0] + phrase.one
     if not items:
         return phrase.none
-    return phrase.label(len(items)) + ", ".join(items)
+    return phrase.label(counted(e.items)) + ", ".join(items)
 
 
 _TEXT_NAMES = {

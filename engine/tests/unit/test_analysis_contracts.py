@@ -419,7 +419,7 @@ def test_every_new_routing_key_has_a_message() -> None:
 @pytest.mark.parametrize(
     ("source", "task"),
     [
-        (r"f(x)=\frac{1}{x-1}", "domain"),
+        (r"f(x)=\frac{1}{x-1}", "range"),
         (r"xy,\ x+y=10", "maximize"),
         (r"y=x^2,\ y=x,\ \text{about } y=-1", "volume"),
         (r"\sin^2 x+\cos^2 x=1", "prove"),

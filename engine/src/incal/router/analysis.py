@@ -33,9 +33,11 @@ from incal.ir.nodes import (
     Limit,
     Lt,
     Ne,
+    Pow,
     Sym,
     Tuple,
 )
+from incal.ir.normal import rational_value
 from incal.router.problem import Function, Problem, Region, RouteError, is_inequality
 
 ANALYSIS_TASKS: Final = (
@@ -104,7 +106,23 @@ def _function_problem(expr: Expr, task: str) -> Problem:
         )
     fn = Function(name, variables, body, interval, constraints)
     kind = "optimization" if task in OPTIMIZATION_TASKS else "analysis"
-    return Problem(task, Eq(fn.call, body), variables[0], kind=kind, shown=expr, function=fn)
+    notes = ("assume-principal-power",) if _odd_root_power(body) else ()
+    return Problem(
+        task, Eq(fn.call, body), variables[0], kind=kind, shown=expr, function=fn, notes=notes
+    )
+
+
+def _odd_root_power(body: Expr) -> bool:
+    """A power ``u^{p/q}`` with ``q`` odd and ``u`` not a number: the
+    principal power (real for ``u \\ge 0``) and the real root
+    (``\\sqrt[q]{u}^p``, real for every ``u``) differ, so the solution says
+    which one it reads (ADR-0018 §2)."""
+    for _, n in body.walk():
+        if isinstance(n, Pow) and n.base.free_symbols():
+            q = rational_value(n.exp)
+            if q is not None and q.denominator > 1 and q.denominator % 2 == 1:
+                return True
+    return False
 
 
 def _definition(item: Expr) -> tuple[str, tuple[Sym, ...] | None, Expr]:

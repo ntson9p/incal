@@ -208,6 +208,36 @@ The certificates, by kind:
   steps. `L \not\equiv R` needs a witness `x_0` in both domains where the
   sides differ.
 
+How P4.9b meets these (domain, intercepts, parity, period):
+
+- **Facts by step** (`incal.verify.analysis.FACTS`, by rule id): a part's
+  own conditions (`fn.domain-part`: a denominator `≠ 0`, a radicand
+  `\ge 0`, `\cos u \ne 0` for `\tan u`, `-1 \le u \le 1` for
+  `\arcsin u`, `u > 0` for `u^v`); all of them together
+  (`fn.domain-conditions`); a root `\ne 0` read as its radicand `\ne 0`
+  where the root is defined (`fn.domain-nonzero`); `c \ne 0` with `c`
+  trigonometric read as `x \ne a + bk` for the solutions of `c = 0`, by
+  the verified steps that solve it (`fn.domain-leave-out`); the equation
+  `f(x) = 0` (`fn.x-intercept-equation`); the interval kept
+  (`fn.in-interval`); a symmetric domain (`fn.symmetric-domain`); and the
+  period of one part (`fn.period-part`, checked as a claim on that part).
+- **A domain answer** with families of points left out is certified by
+  its chain: the steps lead from the `fn.domain-conditions` fact to the
+  answer, each verified (the same-solutions certificate does not decide
+  `\cos(2x) \ne 0` ⇔ `x \ne \frac{\pi}{4} + \frac{\pi k}{2}` directly).
+  Test points then check that `f` is defined exactly where the answer
+  says.
+- **The x-intercepts** use the equation pipeline's outcome as a fact when
+  the same-solutions certificate is `unknown` (`\frac{x^2-4}{x-1} = 0`,
+  `e^x - 2 = 0`): the solutions of `f(x) = 0` verified there, by their
+  steps and its own checks, are the listed abscissas.
+- **Witness values** are computed and compared at 50 digits, with the
+  margin `10^{-30}` relative to their size; `neither` is `failed` when the
+  verifier proves `f` even or odd. `f(0)` is computed by exact special
+  values (`\sin 0 = 0`).
+- **Powers** `u^{p/q}` (`q` odd) are principal powers, defined for
+  `u \ge 0`; the solution says so (assumption `assume-principal-power`).
+
 Statuses: `passed` when every fact is exact; `numeric` when a fact rests on
 interval arithmetic, a numerical limit or quadrature. A numerical
 critical point (ADR-0017 §7) gives values `f(c) \approx v` certified by

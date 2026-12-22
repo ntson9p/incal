@@ -242,6 +242,23 @@ changes only by new optional fields (`AnswerDoc.complete`, `searched`,
   `parse-unsupported-text`, and a claim under another task is
   `route-claim-input`. Derivatives of the problem's function print with
   primes (`f'(x)`, `f''(-1)`).
+- Domain, intercepts, parity and period with steps (P4.9b). `domain`
+  lists what each part needs (a denominator not 0, a radicand not
+  negative, a positive logarithm argument, `\cos u \ne 0` for `\tan u`,
+  `-1 \le u \le 1` for `\arcsin u`, …), solves the inequalities together
+  and leaves out families of points (`x \ne \frac{\pi}{2} + \pi k`);
+  `intercepts` solves `f(x) = 0` with the equation solver and computes
+  `f(0)`; `parity` checks the domain's symmetry, computes `f(-x)` and
+  compares, or gives a witness point; `period` finds the period of each
+  trigonometric part, their least common multiple, and a smaller period
+  when one repeats the function (`\sin x\cos x`: `\pi`). Every answer is
+  checked by its claim certificate (`incal.verify.analysis`); a smallest
+  period by witness points for each prime that could divide it. Powers
+  `u^{p/q}` (`q` odd) are read as principal powers, noted as
+  `assume-principal-power`. Refused: parts whose domain is not modelled
+  (`domain-unsupported`), conditions that cannot be solved
+  (`domain-unsolved`), periods of non-trigonometric functions
+  (`period-unknown`) and constants (`period-constant`).
 
 ### Changed
 

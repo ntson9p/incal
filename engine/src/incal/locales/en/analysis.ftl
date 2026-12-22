@@ -24,3 +24,114 @@ assume-region-axis = The region lies between the curve and the axis.
 assume-axis-x = The region turns about the x-axis.
 
 analysis-not-yet = This property is not computed yet.
+assume-principal-power = We read a power with a fractional exponent, such as x^(1/3), as the principal power: it is real for a base that is not negative. For the real cube root of a negative number, write \sqrt[3]{ "{" }x{ "}" }.
+
+analysis-unverified = The answer could not be verified, so it is not given.
+domain-unsupported = The function uses a part whose domain incal does not know yet.
+domain-unsolved = The conditions for the function to be defined could not be solved.
+parity-unsupported = The function uses a part whose domain incal does not know yet, so its symmetry cannot be checked.
+parity-undecided = incal could not decide whether the function is even, odd or neither.
+period-constant = A constant function repeats after every number, so it has no smallest period.
+period-unknown = incal finds the period of sums, products and powers of trigonometric functions of kx + c, and shows that a rational function is not periodic. This function is neither.
+intercepts-unsolved = The equation f(x) = 0 for the x-intercepts could not be solved.
+intercepts-interval-family = The x-intercepts form infinitely many points; give the function without an interval.
+
+## P4.9b: domain
+
+fn-domain-conditions = { $f } is defined where all of these conditions hold: \({ $conditions }\).
+    .title = Where the function is defined
+fn-domain-all = Every part of { $f } is defined for every real number: no denominator, even root, logarithm or other part needs a condition.
+    .title = Defined for every real number
+fn-domain-denominator = A denominator cannot be 0, so \({ $condition }\).
+    .title = The denominator { $denominator }
+fn-domain-root = The radicand of an even root cannot be negative, so \({ $condition }\).
+    .title = The radicand { $radicand }
+fn-domain-power = We read { $power } as the principal power: it is real for a base that is not negative, so \({ $condition }\).
+    .title = The power { $power }
+fn-domain-power-positive = We read { $power } as the principal power: with a negative exponent it is 1 over a power, so the base must be positive: \({ $condition }\).
+    .title = The power { $power }
+fn-domain-negative-power = A negative power is 1 over a power, so the base cannot be 0: \({ $condition }\).
+    .title = The power { $power }
+fn-domain-variable-power = A power with a variable exponent is defined for a positive base, so \({ $condition }\).
+    .title = The power { $power }
+fn-domain-log = A logarithm is defined only for a positive argument, so \({ $condition }\).
+    .title = The logarithm { $part }
+fn-domain-cos = { $part } is a quotient with the cosine of { $argument } in its denominator, so \({ $condition }\).
+    .title = The function { $part }
+fn-domain-sin = { $part } is a quotient with the sine of { $argument } in its denominator, so \({ $condition }\).
+    .title = The function { $part }
+fn-domain-arcsin = { $part } is defined only when its argument is between \(-1\) and \(1\): \({ $condition }\).
+    .title = The function { $part }
+fn-domain-artanh = { $part } is defined only when its argument is strictly between \(-1\) and \(1\): \({ $condition }\).
+    .title = The function { $part }
+fn-domain-arcosh = { $part } is defined only when its argument is at least 1: \({ $condition }\).
+    .title = The function { $part }
+fn-domain-part = { $part } needs \({ $condition }\).
+    .title = The part { $part }
+fn-domain-interval = We study the function only on the interval \({ $interval }\).
+    .title = The interval
+fn-domain-nonzero = Where the root or power is defined, it is 0 only when what is under it is 0, so \({ $condition }\) becomes \({ $radicand }\).
+    .title = A root that is not 0
+fn-domain-leave-out = \({ $equation }\) exactly when \({ $solutions }\) for an integer \(k\), so we leave out these points: \({ $excluded }\).
+    .title = Leave out the zeros of { $condition }
+fn-domain-leave-out-points = \({ $equation }\) exactly when \({ $solutions }\), so we leave out these points: \({ $excluded }\).
+    .title = Leave out the zeros of { $condition }
+
+## P4.9b: intercepts
+
+fn-x-intercept-equation = The graph meets the x-axis where \({ $f } = 0\), so we solve \({ $equation }\).
+    .title = The x-intercepts
+fn-x-intercepts = Each solution \(x = a\) gives a point \((a, 0)\) where the graph meets the x-axis.
+    .title = The points on the x-axis
+fn-x-intercepts-none = The equation has no real solution, so the graph does not meet the x-axis.
+    .title = No x-intercept
+fn-x-intercepts-interval = We keep the solutions in the interval \({ $interval }\).
+    .title = Solutions in the interval
+fn-y-intercept-substitute = The graph meets the y-axis where \(x = 0\), so we compute { $call }.
+    .title = The y-intercept
+fn-y-intercept = So the graph meets the y-axis at { $point }.
+    .title = The point on the y-axis
+fn-y-intercept-none = 0 is not in the domain of { $f }, so the graph does not meet the y-axis.
+    .title = No y-intercept
+
+## P4.9b: parity
+
+fn-parity-domain-all = { $f } is defined for every real number, so its domain is symmetric about 0.
+    .title = The domain
+fn-parity-domain = { $f } is defined where \({ $conditions }\).
+    .title = The domain
+fn-parity-not-symmetric = \(x = { $a }\) is in the domain but \(x = { $minus_a }\) is not, so the domain is not symmetric about 0 and { $f } is neither even nor odd.
+    .title = A domain that is not symmetric
+fn-parity-symmetric = Replacing \(x\) by \(-x\) in the conditions gives \({ $reflected }\), the same conditions, so the domain is symmetric about 0.
+    .title = A symmetric domain
+fn-parity-substitute = We replace \(x\) by \(-x\) in the formula of the function.
+    .title = Compute \(f(-x)\)
+fn-parity-factor = We take out the factor \(-1\).
+    .title = Take out \(-1\)
+fn-parity-recognize = This is { $call }.
+    .title = Compare with \(f(x)\)
+fn-parity-even = \(f(-x) = f(x)\) for every \(x\) in the domain, so { $f } is even.
+    .title = Even
+fn-parity-odd = \(f(-x) = -f(x)\) for every \(x\) in the domain, so { $f } is odd.
+    .title = Odd
+fn-parity-both = \(f(-x) = f(x)\) and \(f(-x) = -f(x)\) for every \(x\) in the domain (the function is 0), so { $f } is both even and odd.
+    .title = Even and odd
+fn-parity-neither = \(f(-x) = { $value }\) is neither { $call } nor { $minus_call }. For example, at \(x = { $a }\) we get \({ $fma }\) and \({ $fa }\): these values are neither equal nor opposite. So { $f } is neither even nor odd.
+    .title = Neither even nor odd
+
+## P4.9b: period
+
+fn-period-full = The sine, cosine, secant and cosecant of \(kx + c\) repeat every \({ $formula_period }\). Here \(\left|k\right| = { $k }\), so { $part } has period { $period }.
+    .title = The period of { $part }
+fn-period-half = The tangent and cotangent of \(kx + c\) repeat every \({ $formula_period }\). Here \(\left|k\right| = { $k }\), so { $part } has period { $period }.
+    .title = The period of { $part }
+fn-period-even = An even power or the absolute value of a sine or cosine of \(kx + c\) repeats every \({ $formula_period }\), because the sign no longer counts. Here \(\left|k\right| = { $k }\), so { $part } has period { $period }.
+    .title = The period of { $part }
+fn-period-one = The only part that changes with \(x\) is periodic, and the rest are numbers, so the function repeats with it: its period is { $period }.
+    .title = The period
+fn-period-lcm = The function repeats when all of its parts repeat together. The smallest such number is the least common multiple of { $periods }: { $period }.
+    .title = The period
+fn-period-smaller = All the parts repeat together after { $lcm }, the least common multiple of their periods, but the function already repeats after { $period }, and after no smaller number.
+    .title = The period
+fn-period-rational = A rational function that is not constant takes each value only finitely many times, so it is not periodic.
+    .title = Not periodic

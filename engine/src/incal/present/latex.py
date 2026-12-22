@@ -32,6 +32,7 @@ from incal.ir.nodes import (
     ConstKind,
     Dec,
     Derivative,
+    Domain,
     Eq,
     Expr,
     FiniteSet,
@@ -131,6 +132,13 @@ def is_system(e: Expr) -> bool:
     """A system of equations (an ``and`` with the hint ``system``): written
     as ``\\begin{cases} … \\\\ … \\end{cases}``, one item per line."""
     return isinstance(e, And) and "system" in e.hints()
+
+
+def counted(items: tuple[Expr, ...]) -> int:
+    """How many things the items of a claim name, for its label: a family
+    of points (``(\\pi k, 0)``, with an integer ``k``) counts as many."""
+    many = any(s.domain is Domain.INTEGER for i in items for s in i.free_symbols())
+    return max(len(items), 2) if many else len(items)
 
 
 def is_parts(e: Expr) -> bool:
@@ -474,7 +482,7 @@ class _Printer:
             return f"{items[0]} \\text{{{phrase.one}}}"
         if not items:
             return f"\\text{{{phrase.none}}}"
-        return f"\\text{{{phrase.label(len(items))}}} {',\\ '.join(items)}"
+        return f"\\text{{{phrase.label(counted(e.items))}}} {',\\ '.join(items)}"
 
     def _apply(self, e: Apply, path: Path, *, force_parens: bool) -> str:
         if is_dependent(e):

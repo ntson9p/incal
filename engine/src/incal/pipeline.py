@@ -236,7 +236,7 @@ def _solve_problem(
     if problem.kind == "iteration":
         return _solve_iteration_problem(source, problem, bundle, clock)
     if problem.kind in ANALYSIS_KINDS:
-        return solve_analysis_problem(source, problem, bundle)
+        return solve_analysis_problem(source, problem, bundle, use_oracle)
     ctx = Context(
         variable=problem.variable,
         locale=bundle.locale,

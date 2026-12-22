@@ -286,6 +286,10 @@ hint.
   (without it, the x-axis: `assume-axis-x`). `\text{…}` reads only these
   words (`parse-unsupported-text` otherwise, `parse-misplaced-text`
   inside an expression).
+- A power `u^{p/q}` with `q` odd is the principal power, real for
+  `u \ge 0` (assumption `assume-principal-power`): the domain of
+  `x^{2/3}(6-x)^{1/3}` is `[0, 6]`. Write `\sqrt[3]{u}` for the real cube
+  root.
 - Answers are claims with fixed words (`\text{increasing on } (1, \infty)`,
   `\text{local maximum: } f(-1) = 2`), statements (`x \in …`) or values
   (`V = \frac{8\pi}{15}`), several parts joined by `;\ `
