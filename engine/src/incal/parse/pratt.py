@@ -1150,11 +1150,15 @@ class Parser:
             return RPrime(base.base, base.order + order, _span(base, last))
         return RPrime(base, order, _span(base, last))
 
-    def _script(self, base: Raw) -> RPow:
+    def _script(self, base: Raw) -> RPow | RLetter:
         op = self._advance()
         if op.text == "_":
+            indexed = self._indexed(base, op)
+            if indexed is not None:
+                return indexed
             raise ParseError(
-                "Subscripts such as `x_1` are not supported yet; only `\\log_b` takes a subscript.",
+                "Subscripts other than a number after a letter (`x_0`, `x_{12}`) are not "
+                "supported yet; `\\log_b` also takes a subscript.",
                 op.span,
                 "parse-unsupported-subscript",
             )
@@ -1162,6 +1166,29 @@ class Parser:
             raise self._double_script(op)
         exp = self._script_group(op)
         return RPow(base, exp, _span(base, exp))
+
+    def _indexed(self, base: Raw, op: Token) -> RLetter | None:
+        """``x_0``, ``x_{12}``: a letter with a whole-number index (just after
+        the ``_`` in ``op``), one letter named ``x_0`` (ADR-0017 §9: the
+        start of an iteration); ``None`` for another subscript."""
+        if not isinstance(base, RLetter) or "_" in base.name:
+            return None
+        t = self._peek()
+        if t.kind is Kind.NUM and t.text.isdigit() and t.start == op.end:
+            if len(t.text) > 1:  # x_12 is x_{1} 2 in LaTeX
+                raise ParseError(
+                    f"Put an index longer than one digit in braces: `{base.name}_{{{t.text}}}`.",
+                    _span(op, t),
+                    "parse-script-needs-braces",
+                )
+            self._advance()
+            return RLetter(f"{base.name}_{t.text}", (base.span[0], t.end))
+        number, close = self._tok(self._pos + 1), self._tok(self._pos + 2)
+        braced = t.is_char("{") and close.is_char("}")
+        if braced and number.kind is Kind.NUM and number.text.isdigit():
+            self._pos += 3
+            return RLetter(f"{base.name}_{number.text}", (base.span[0], close.end))
+        return None
 
     def _script_group(self, op: Token) -> Raw:
         """The argument of ``^`` or ``_`` (just consumed as ``op``): a ``{group}``

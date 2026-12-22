@@ -43,6 +43,7 @@ Phase 4 adds equations (ADR-0017):
 from __future__ import annotations
 
 from dataclasses import dataclass
+from fractions import Fraction
 from typing import Final
 
 from incal.core.steps import VStatus
@@ -64,6 +65,7 @@ from incal.ir.nodes import (
     Sym,
     Tuple,
 )
+from incal.ir.normal import rational_value
 from incal.ir.subst import substitute
 from incal.solvers.derivative.variants import Implicit, Line, dependent
 from incal.verify import equivalent
@@ -83,8 +85,30 @@ TASKS = (
     "normal_line",
     "implicit_differentiate",
     "solve",
+    "newton",
+    "bisection",
+    "secant",
+    "fixed_point",
 )
 """Task names the API accepts."""
+
+METHODS: Final = ("newton", "bisection", "secant", "fixed_point")
+"""Named numerical methods (ADR-0017 §9): each a task."""
+
+MAX_ITERATIONS: Final = 60
+"""The most iterations a method takes (``n = 4`` asks for 4)."""
+
+
+@dataclass(frozen=True)
+class Iteration:
+    """The inputs of a named numerical method (ADR-0017 §9): the starting
+    values ``x_0`` (and ``x_1``), a bracket ``a \\le x \\le b`` for
+    bisection, and the number of iterations ``n`` (``None``: until the
+    values agree to 6 decimal places)."""
+
+    starts: tuple[Fraction, ...] = ()
+    bracket: tuple[Fraction, Fraction] | None = None
+    count: int | None = None
 
 
 class RouteError(ValueError):
@@ -122,6 +146,8 @@ class Problem:
     """The letters of an equation, inequality or system that are not
     unknowns (ADR-0017 §8): numbers that are not known, answered under
     conditions on them."""
+    iteration: Iteration | None = None
+    """The inputs of a named numerical method (kind ``iteration``)."""
 
 
 def route(expr: Expr, task: str = "auto") -> Problem:
@@ -137,6 +163,14 @@ def route(expr: Expr, task: str = "auto") -> Problem:
         return _line_problem(expr, task)
     if task == "implicit_differentiate":
         return _implicit_problem(expr, task)
+    if task in METHODS:
+        return _method_problem(expr, task)
+    if task in ("auto", "solve") and _method_inputs(expr):
+        raise RouteError(
+            "route-method-task",
+            "a starting value x_0 belongs to a numerical method: choose the task newton, "
+            "secant or fixed_point",
+        )
     if task in ("auto", "solve"):
         named = _named_unknowns(expr)
         if named is not None:
@@ -414,6 +448,138 @@ def _equation_problem(expr: Expr, named: Sym | None = None) -> Problem:
 # -- systems ------------------------------------------------------------------------
 MAX_UNKNOWNS = 6
 """The most unknowns a system may have."""
+
+
+def _method_problem(expr: Expr, task: str) -> Problem:
+    """An equation in one unknown and the inputs of a numerical method
+    (ADR-0017 §9): ``x^3-2x-5=0,\\ x_0=2``, ``x=\\cos x,\\ x_0=1``,
+    ``x^3-2x-5=0,\\ x_0=2,\\ x_1=3``, ``x^3-2x-5=0,\\ 2 \\le x \\le 3``,
+    with ``n=4`` for the number of iterations."""
+    items = expr.items if isinstance(expr, Tuple) and "bare" in expr.hints() else (expr,)
+    equations = [i for i in items if isinstance(i, Eq) and not _given(i)]
+    if len(equations) != 1:
+        raise RouteError(
+            "route-method-form",
+            "a numerical method takes one equation, then its starting values: x^3-2x-5=0, x_0=2",
+        )
+    (goal,) = equations
+    assert isinstance(goal, Eq)
+    letters = sorted(goal.free_symbols(), key=lambda v: v.name)
+    if len(letters) != 1 or "_" in letters[0].name:
+        raise RouteError(
+            "route-method-unknown", "a numerical method solves an equation in one letter"
+        )
+    (x,) = letters
+    if any(isinstance(n, (Derivative, Integral, Limit)) for _, n in goal.walk()):
+        raise RouteError("route-solve-calculus", "the equation has a derivative or an integral")
+    starts: dict[int, Fraction] = {}
+    bracket: tuple[Fraction, Fraction] | None = None
+    count: int | None = None
+    for item in items:
+        if item is goal:
+            continue
+        if isinstance(item, Eq) and isinstance(item.lhs, Sym) and item.lhs.name == "n":
+            count = _iterations(item.rhs)
+            continue
+        if isinstance(item, Eq) and isinstance(item.lhs, Sym) and _is_start(item.lhs, x):
+            starts[int(item.lhs.name.split("_")[1])] = _number(item.rhs)
+            continue
+        found = _bracket(item, x)
+        if found is None or bracket is not None:
+            raise RouteError(
+                "route-method-form",
+                f"{task}: write the starting value as x_0=2 (or a bracket 2 \\le x \\le 3)",
+            )
+        bracket = found
+    if sorted(starts) not in ([], [0], [0, 1]):
+        raise RouteError("route-method-start", "the starting values are x_0 (and x_1)")
+    given = tuple(starts[k] for k in sorted(starts))
+    _check_inputs(task, given, bracket, goal, x)
+    iteration = Iteration(given, bracket, count)
+    shown = expr if expr is not goal else None
+    return Problem(task, goal, x, kind="iteration", shown=shown, iteration=iteration)
+
+
+def _method_inputs(expr: Expr) -> bool:
+    """One equation in one letter ``x`` and starting values ``x_0 = 2``
+    (with ``n = 4``): the inputs of a numerical method."""
+    if not (isinstance(expr, Tuple) and "bare" in expr.hints()):
+        return False
+    equations = [i for i in expr.items if isinstance(i, Eq) and not _given(i)]
+    if len(equations) != 1:
+        return False
+    letters = equations[0].free_symbols()
+    if len(letters) != 1:
+        return False
+    (x,) = letters
+    starts = [i for i in expr.items if isinstance(i, Eq) and _given(i)]
+    return len(starts) == len(expr.items) - 1 and any(
+        isinstance(i.lhs, Sym) and _is_start(i.lhs, x) and rational_value(i.rhs) is not None
+        for i in starts
+    )
+
+
+def _given(e: Eq) -> bool:
+    """``x_0 = 2`` or ``n = 4``: an input of the method, not the equation."""
+    return isinstance(e.lhs, Sym) and (e.lhs.name == "n" or "_" in e.lhs.name)
+
+
+def _is_start(s: Sym, x: Sym) -> bool:
+    letter, _, index = s.name.partition("_")
+    return letter == x.name and index.isdigit()
+
+
+def _number(e: Expr) -> Fraction:
+    q = rational_value(e)
+    if q is None:
+        raise RouteError("route-method-start", "a starting value is a number such as 2 or 1.5")
+    return q
+
+
+def _iterations(e: Expr) -> int:
+    q = rational_value(e)
+    if q is None or q.denominator != 1 or not 1 <= q <= MAX_ITERATIONS:
+        raise RouteError(
+            "route-method-iterations",
+            f"the number of iterations n is a whole number from 1 to {MAX_ITERATIONS}",
+        )
+    return int(q)
+
+
+def _bracket(e: Expr, x: Sym) -> tuple[Fraction, Fraction] | None:
+    """``a \\le x \\le b`` (or with ``<``) with numbers ``a < b``."""
+    if not (isinstance(e, And) and len(e.items) == 2):
+        return None
+    low, high = e.items
+    if not (isinstance(low, (Le, Lt)) and isinstance(high, (Le, Lt))):
+        return None
+    if low.rhs != x or high.lhs != x:
+        return None
+    a, b = rational_value(low.lhs), rational_value(high.rhs)
+    if a is None or b is None or a >= b:
+        return None
+    return a, b
+
+
+def _check_inputs(
+    task: str,
+    starts: tuple[Fraction, ...],
+    bracket: tuple[Fraction, Fraction] | None,
+    goal: Eq,
+    x: Sym,
+) -> None:
+    if task == "bisection" and starts:
+        raise RouteError("route-method-start", "bisection starts from a bracket: 2 \\le x \\le 3")
+    if task != "bisection" and bracket is not None:
+        raise RouteError("route-method-start", f"{task} starts from a value: x_0=2")
+    if task == "secant" and len(starts) == 1:
+        raise RouteError("route-method-start", "the secant method starts from x_0 and x_1")
+    if task in ("newton", "fixed_point") and len(starts) > 1:
+        raise RouteError("route-method-start", f"{task} starts from one value: x_0")
+    if task == "fixed_point" and x not in (goal.lhs, goal.rhs):
+        raise RouteError(
+            "route-method-fixed-point", "a fixed-point iteration solves x = g(x): x=\\cos x"
+        )
 
 
 def is_system(e: Expr) -> bool:

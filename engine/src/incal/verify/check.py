@@ -100,6 +100,7 @@ from incal.ir.nodes import (
 from incal.ir.normal import canonical_key, rational_value
 from incal.ir.subst import substitute
 from incal.verify.evaluate import KNOWN_FUNCTIONS, Functions, Mpc, exact_value, mp_value
+from incal.verify.iteration import value_step
 from incal.verify.limits import is_no_limit, structural_check, witnessed_no_limit
 from incal.verify.relations import is_statement, same_solutions
 from incal.verify.systems import same_system_solutions
@@ -854,6 +855,9 @@ def step_equivalence(
     before = _with_bindings(step.before, step.bindings)
     after = _with_bindings(step.after, step.bindings)
     where = (*conditions, *step.conditions_added)
+    values = value_step(before, after, (*unknowns, *([unknown] if unknown else [])))
+    if values is not None:
+        return values  # the arithmetic of a numerical method (ADR-0017 §9)
     if (unknown is not None or unknowns) and (is_statement(before) or is_statement(after)):
 
         def compare(a: Expr, b: Expr, at: tuple[Expr, ...]) -> Verification:

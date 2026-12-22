@@ -106,6 +106,7 @@ from incal.solvers.inequality.forms import is_number
 from incal.solvers.integral import integrate_partial, realify
 from incal.solvers.integral.definite import solve_definite
 from incal.solvers.integral.improper import is_divergent
+from incal.solvers.iteration import MethodError, solve_method
 from incal.solvers.limit import solve_limit
 from incal.solvers.system import solve_system
 from incal.verify import (
@@ -230,6 +231,8 @@ def _solve_problem(
         return _solve_inequality_problem(source, problem, bundle, clock, use_oracle)
     if problem.kind == "system":
         return _solve_system_problem(source, problem, bundle, clock, use_oracle)
+    if problem.kind == "iteration":
+        return _solve_iteration_problem(source, problem, bundle, clock)
     ctx = Context(
         variable=problem.variable,
         locale=bundle.locale,
@@ -1563,6 +1566,53 @@ def _oracle_system(goal: Expr, unknowns: tuple[Sym, ...]) -> Expr | None:
         )
     ]
     return found if len(kept) == len(points) else system_answer(kept, unknowns)
+
+
+def _solve_iteration_problem(
+    source: str, problem: Problem, bundle: Bundle, clock: _Clock
+) -> SolutionDoc:
+    """A named numerical method (ADR-0017 §9): each iteration a step that
+    the verifier recomputes; the root, without ``n``, certified on its own
+    (one solution within half a unit of its last digit). A method that
+    cannot be carried out, or a step that does not verify, gives no
+    answer."""
+    goal, x, inputs = problem.goal, problem.variable, problem.iteration
+    assert isinstance(goal, Eq) and x is not None and inputs is not None
+    ctx = Context(variable=x, locale=bundle.locale)
+    task = problem.task
+    try:
+        found = solve_method(goal, x, task, inputs.starts, inputs.bracket, inputs.count, ctx)
+    except MethodError as err:
+        return _failure(source, task, "unsolved", _localized(bundle, err.key, str(err)), err.key)
+    clock.lap("steps")
+    d = verify_derivation(found, None, unknown=x)
+    clock.lap("verify")
+    status = worst_status(d.steps)
+    if status not in {VStatus.PASSED, VStatus.NUMERIC}:
+        key = "iteration-unverified"
+        return _failure(source, task, "unsolved", _localized(bundle, key, key), key)
+    key = "answer-method-iterate" if inputs.count is not None else "answer-method-root"
+    answer = AnswerDoc(latex=to_latex(d.result), text=to_text(d.result), alt_forms=[])
+    answer["complete"] = False
+    answer["note"] = bundle.format(key, {})
+    answer["note_key"] = key
+    method = "each iteration recomputed"
+    last = d.steps[-1].verification
+    if inputs.count is None and last is not None:
+        method += f"; {last.method}"  # the root
+    doc = SolutionDoc(
+        schema=SCHEMA_ID,
+        status="full_steps",
+        engine_version=engine_version(),
+        problem=_problem_doc(source, problem),
+        assumptions=[],
+        answer=answer,
+        conditions=[],
+        verification=_vdoc(status, method),
+        steps=steps_doc(d.steps, bundle),
+    )
+    clock.lap("present")
+    return doc
 
 
 def problem_hash(task: str, goal: Expr | None, source: str) -> str:

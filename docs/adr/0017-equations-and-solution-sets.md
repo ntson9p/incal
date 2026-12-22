@@ -455,6 +455,70 @@ Items 1 to 3 were confirmed with P4.0, items 4 and 5 with P4.7.
   verification is not `unknown`; SymPy's answer and numerical roots are
   not used: they do not say where they hold.
 
+### 9. Named numerical methods (P4.8c; confirmed 2026-12-22)
+- **Tasks.** `newton`, `secant`, `fixed_point` and `bisection`, one task per
+  method. The input is one equation in one letter, then its starting values
+  after commas: `x^3-2x-5=0,\ x_0=2` (Newton, fixed point),
+  `x^3-2x-5=0,\ x_0=2,\ x_1=3` (secant), `x^3-2x-5=0,\ 2 \le x \le 3`
+  (bisection; `<` works too). `n=4` asks for 4 iterations. A fixed-point
+  iteration needs the equation as `x = g(x)`. The parser reads `x_0`,
+  `x_{12}` as one letter (a letter with a number index), so these also work
+  as unknowns of a system (`x_1+x_2=3,\ x_1-x_2=1`). Under `solve` or
+  `auto`, an equation with starting values is refused with
+  `route-method-task` (choose a method); wrong inputs with
+  `route-method-form`, `route-method-start`, `route-method-iterations`,
+  `route-method-unknown`, `route-method-fixed-point`.
+- **Start.** Without one, the method starts where `f` changes sign between
+  whole numbers `k, k+1` in `[-20, 20]`, nearest 0 first (`0, -1, 1, -2,
+  …`), `f(x) = 0` being the equation with every term on the left (`x -
+  g(x)` for a fixed point), `f` defined on `[k, k+1]` (interval
+  arithmetic). Newton and the fixed-point iteration start from the end with
+  the smaller `|f|`, the secant method from both, bisection from the
+  interval. The step (`num.start`) shows `f` at both ends. A bisection
+  interval that is given is checked the same way (`num.bracket`).
+- **Steps.** Newton's method first shows `f'(x)` (`num.derivative`, with
+  the derivative solver's steps inside). Each iteration is one step that
+  states one value: the previous value, as shown, put into the formula,
+  then its value: `x_1 = 2 - \frac{2^3 - 2 \cdot 2 - 5}{3 \cdot 2^2 - 2}`
+  becomes `x_1 = 2.1`. A value is exact (`=`) when it is a decimal of at
+  most 8 places, else rounded to 8 places (`\approx`), and the next
+  iteration starts from the rounded value, so every step can be checked on
+  its own. Bisection: the midpoint and `f` there (`m_1 = \frac{2 + 3}{2}`,
+  `f(m_1) = 2.5^3 - 2 \cdot 2.5 - 5`), with places enough for the sign;
+  the explanation says which half keeps the root. A table (`num.table`, an
+  IR `Table` printed as `\begin{array}`) lists the values: `n, x_n`, or for
+  bisection `n, a_n, b_n, m_n, f(m_n)`.
+- **Stopping and the answer.** With `n`, the method takes `n` iterations
+  and the answer is the last value (`x_2 \approx 2.09456812`, note
+  `answer-method-iterate`). Otherwise it stops once the last two values
+  agree to 6 decimal places (bisection: both ends of the interval), at most
+  60 iterations; the answer is the last value to 6 places, `x \approx
+  2.094551` (note `answer-method-root`: the method finds one root, and the
+  equation may have others; `complete: false`). It is stated only when
+  interval arithmetic shows exactly one solution within half a unit of the
+  last digit (`num.root`); fewer places when 6 cannot be shown
+  (`num-root-fewer`); `x = c` when the last value makes `f` exactly 0. A
+  method that cannot go on is refused with a reason: `f'(x_n) = 0`
+  (`iteration-derivative-zero`), values beyond `10^6`
+  (`iteration-diverges`), no agreement after 60 iterations
+  (`iteration-no-convergence`), a value outside the domain
+  (`iteration-undefined`), no sign change (`iteration-no-start`,
+  `iteration-bracket-sign`), no root confirmed (`iteration-no-root`, a
+  multiple root).
+- **Verification** (`incal.verify.iteration`, no SymPy). A step from `L =
+  E` to `L = D` or `L \approx D`, the right sides numbers, is checked
+  without knowing the method: `E = D` by exact rational arithmetic, or `E`
+  within `\tfrac{1}{2}10^{-k}` of the `k`-place decimal `D` (exactly for a
+  rational `E`, else by interval arithmetic with outward rounding); a list
+  of such statements item by item. A statement about the unknown itself
+  (`x = 2`) is left to the certificates of equations. A table is checked
+  against the statements it lists, in order. The root step goes from `E
+  \text{ and } x \in (d - h, d + h)` to `x \approx d` and is checked by the
+  numerical-root certificate of §7. That the formula in each step is the
+  method's (the right `f'`, the previous value) is visible to the reader
+  and tested against SymPy, not checked by the verifier: the answer does
+  not rest on it, since the root is certified on its own.
+
 ## Consequences
 - The IR, printers, normal forms and the oracle adapter (`solveset` results:
   finite sets, ℤ-periodic image sets, intervals, unions) grow by the nodes

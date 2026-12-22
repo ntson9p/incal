@@ -195,6 +195,27 @@ changes only by new optional fields (`AnswerDoc.complete`, `searched`,
   factors read from the conditions; for systems, rows whose right-hand
   sides combine the same way, and a point that solves a square system
   whose determinant is nonzero.
+- Named numerical methods (P4.8c, ADR-0017 §9): the tasks `newton`,
+  `secant`, `fixed_point` and `bisection`, with starting values after a
+  comma (`x^3-2x-5=0,\ x_0=2`; `x_0, x_1` for the secant method; an
+  interval `2 \le x \le 3` for bisection) and `n=4` for the number of
+  iterations. Without a start, the method starts where the equation
+  changes sign between whole numbers near 0. Each iteration is a step
+  that the verifier recomputes (exact rational arithmetic, or interval
+  arithmetic for a value rounded to 8 places); a table lists the values
+  (a new IR node `Table`, printed as `\begin{array}`). Without `n`, the
+  method stops once two values agree to 6 decimal places, and the answer
+  `x \approx 2.094551` (note `answer-method-root`, `complete: false`) is
+  certified on its own: one solution within half a unit of the last digit.
+  With `n`, the answer is the last value (`answer-method-iterate`). New
+  error keys: `route-method-task`, `route-method-form`,
+  `route-method-start`, `route-method-iterations`, `route-method-unknown`,
+  `route-method-fixed-point`, and `iteration-*` for a method that cannot
+  go on (a zero derivative, values that diverge or do not settle, no sign
+  change, no root confirmed).
+- A letter with a number index is one letter: `x_0`, `x_{12}` (so systems
+  in `x_1, x_2, …` work too). A longer index without braces (`x_12`) is
+  refused with `parse-script-needs-braces`.
 
 ### Changed
 
@@ -207,6 +228,8 @@ changes only by new optional fields (`AnswerDoc.complete`, `searched`,
   `ax+b=0` under `auto` for `x`.
 - `x \le 1` and other relations other than `=` now parse (they were
   `parse-unsupported`); a chain `a < b \le c` is one statement.
+- Statements side by side (`x^3-2x-5=0,\ 2 \le x \le 3`) print without
+  brackets around a chain.
 - `\begin{cases}` and the other system environments now parse as a system
   (they were refused as coming in Phase 4), and so does a list of
   equations separated by commas.

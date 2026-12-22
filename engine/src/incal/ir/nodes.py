@@ -640,6 +640,28 @@ class Tuple(Expr):
         return Tuple(children, self.meta)
 
 
+@dataclass(frozen=True, slots=True)
+class Table(Expr):
+    """A table of values: a header row and rows with as many cells (the
+    iterations of a numerical method, ADR-0017 §9). Has no numeric value."""
+
+    header: tuple[Expr, ...]
+    rows: tuple[tuple[Expr, ...], ...]
+    meta: Meta | None = field(default=_NO_META, compare=False, hash=False, repr=False)
+
+    def __post_init__(self) -> None:
+        if not self.header or any(len(r) != len(self.header) for r in self.rows):
+            raise ValueError("every row of a Table has as many cells as its header")
+
+    def children(self) -> tuple[Expr, ...]:
+        return (*self.header, *(c for r in self.rows for c in r))
+
+    def rebuild(self, children: tuple[Expr, ...]) -> Expr:
+        n = len(self.header)
+        rows = tuple(children[i : i + n] for i in range(n, len(children), n))
+        return Table(children[:n], rows, self.meta)
+
+
 # ---------------------------------------------------------------------------
 # Relations
 # ---------------------------------------------------------------------------
