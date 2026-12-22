@@ -302,7 +302,7 @@ hint.
   `route-region-bounds`, `route-axis-task`, `route-axis-form`,
   `route-prove-form`, `route-prove-variables`, `route-claim-input` (a
   claim under another task).
-- Solved so far (P4.9b, P4.9c-1 to P4.9c-4, P4.9d-1): `domain`,
+- Solved so far (P4.9b, P4.9c-1 to P4.9c-4, P4.9d-1, P4.9d-2): `domain`,
   `intercepts`, `parity`, `period`; `critical_points`, `monotonicity`,
   `extrema`, `concavity`, `inflection_points`, `asymptotes`, `range`,
   `maximize` and `minimize` in one variable. A function with
@@ -321,8 +321,13 @@ hint.
   function, whose points are families (`\sin x`:
   `\text{maximum: } f\left(\frac{\pi}{2} + 2\pi k\right) = 1`); when only a
   limit reaches the largest value, the answer is `\text{no maximum}`.
-  `maximize` and `minimize` in several variables or with constraints, and
-  the other tasks, are answered `analysis-not-yet`.
+  In several variables (`f(x,y)=x^3-3xy+y^3`), `critical_points`,
+  `extrema` (two variables), `maximize` and `minimize` on the whole plane
+  (or space) for a function defined there with its partial derivatives;
+  a maximum or minimum that is not proven to be the largest or smallest
+  of all comes as the local ones, with the note `optimize-local-only`.
+  Constraints, the other tasks in several variables, and the tasks not
+  listed here are answered `analysis-not-yet`.
 
 ## 5. Errors
 

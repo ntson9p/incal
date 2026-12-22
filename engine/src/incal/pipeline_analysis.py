@@ -695,6 +695,10 @@ def _families_study(
 def _critical_points(
     d: Definition, ctx: Context, symbolic: SymbolicCheck | None, compare: Compare, oracle: bool
 ) -> _Found:
+    if len(d.variables) != 1:
+        from incal.pipeline_several import critical_points  # noqa: PLC0415 - imports this module
+
+        return critical_points(d, ctx, symbolic, compare, oracle)
     study = _study(d, ctx, symbolic, compare, oracle, chart=False)
     derivation = Derivation(d.equation, study.critical, study.steps, float(len(study.steps)))
     found = _decided(
@@ -719,6 +723,10 @@ def _monotonicity(
 def _extrema(
     d: Definition, ctx: Context, symbolic: SymbolicCheck | None, compare: Compare, oracle: bool
 ) -> _Found:
+    if len(d.variables) != 1:
+        from incal.pipeline_several import extrema as several  # noqa: PLC0415 - imports this module
+
+        return several(d, ctx, symbolic, compare, oracle)
     study = _study(d, ctx, symbolic, compare, oracle, chart=True)
     assert study.cells is not None
     answer, step = extrema(d, study.cells, _cells_tuple(study), ctx)
@@ -1235,7 +1243,9 @@ def _optimize(
         oracle: bool,
     ) -> _Found:
         if len(d.variables) != 1:
-            raise AnalysisError("analysis-not-yet", "several variables: P4.9d-2")
+            from incal.pipeline_several import optimize  # noqa: PLC0415 - imports this module
+
+            return optimize(d, ctx, symbolic, compare, oracle, kind)
         if d.body.free_of(d.x):
             raise AnalysisError("analysis-constant", "a constant function")
         try:
@@ -1462,6 +1472,12 @@ def _document(
         written = inequality_form(answer, d.x)
         if written is not None and written != answer:
             alt.append(math_doc(written))
+    if problem.task == "critical_points" and len(d.variables) > 1:
+        from incal.pipeline import _points_form  # noqa: PLC0415 - imports this module
+
+        points = _points_form(answer, d.variables)
+        if points is not None:
+            alt.append(math_doc(points))
     integers = [s for s in answer.free_symbols() if s.domain is Domain.INTEGER]
     return SolutionDoc(
         schema=SCHEMA_ID,

@@ -432,12 +432,85 @@ How P4.9d-1 meets these (maximum and minimum in one variable, §5):
 - Values for the eye: a product of square roots of rational numbers is
   written as one `c\sqrt{m}` (`\frac{\sqrt{2}\sqrt{\frac{1}{2}}}{2} =
   \frac{1}{2}`, `val.surd_product`), a verified step.
-- Not yet: several variables (P4.9d-2) and constraints (P4.9d-3), which
-  answer `analysis-not-yet`; a constant function (`analysis-constant`);
+- Not yet: constraints (P4.9d-3), which answer `analysis-not-yet`
+  (several variables: P4.9d-2, below); a constant function (`analysis-constant`);
   a function with infinitely many critical points that does not repeat
   (`x + \sin x`: give an interval, `analysis-periodic`); critical points
   without steps (`e^x\sin x` on `[0, \pi]`: `analysis-unverified`); a limit
   the method needs and cannot find (`optimize-limit-unsolved`).
+
+How P4.9d-2 meets these (several variables, §4 and §5):
+
+- **Where.** A function of several variables is studied on all of ℝⁿ:
+  `f` and the verifier's own first and second partial derivatives must be
+  defined at every point, each condition a part needs holding for every
+  real value by the sign its form shows (`x^2 + y^2 + 1 \ne 0`,
+  `e^u > 0`; `incal.verify.several.defined_everywhere`). Otherwise the
+  problem is refused (`analysis-domain-several`: `\ln x + y`, `|x| + y^2`,
+  `x^{2/3} + y^2`). Then `f` is differentiable everywhere and its
+  critical points are the solutions of `∇f = 0`. An interval is not
+  taken for several variables.
+- **Critical points.** `f` defined everywhere (`fn.domain-everywhere`),
+  each partial derivative by the derivative solver with the other
+  variables held constant (`fn.partial`, ∂-notation inside, written
+  `f_{x}(x, y)`), the system `f_x = 0, f_y = 0` (`fn.gradient-zero`:
+  the partials written out, `fn.gradient-written`, then the system
+  solver's steps, ADR-0017 §6). A factor that is never 0 is divided out
+  first (`-2xe^{-(x^2+y^2)} = 0` to `x = 0`, `fn.gradient-nonzero`,
+  certified by the sign of its form). The answer is the system's
+  solved form, with the points as the alternate form
+  (`(x, y) \in \{(0, 0), (1, 1)\}`). The certificate reads the fact the
+  verified chain files under `f_x = 0 and f_y = 0` (the written partials
+  checked equal to the verifier's own); the points must be finitely many
+  (`critical-infinite-several` otherwise: `x^2 + 2xy + y^2`).
+- **The second-derivative test** (two variables): the second partial
+  derivatives (`f_{xx}`, `f_{xy}`, `f_{yy}`), at each critical point their
+  values and `D = f_{xx} f_{yy} - f_{xy}^2` (`opt.hessian`), the values of
+  `f` at the maxima and minima (`opt.values`), and the claims
+  (`opt.second-derivative-test`). The certificate takes the verifier's
+  own Hessian at each critical point and signs its leading principal
+  minors (Sylvester's criterion, any number of variables): every one
+  positive, a local minimum; alternating from negative, a local maximum;
+  the last one not 0 and neither, a saddle point. Each claim must list
+  exactly the points with its verdict, with the values of `f`. When a
+  minor is 0 the test does not decide and `extrema` is refused
+  (`extrema-undecided-several`: `x^4 + y^4` at the origin). Three
+  variables have critical points but not yet the test in steps
+  (`analysis-not-yet`).
+- **Maximum and minimum on ℝⁿ**, each only when proven:
+  - *A line*: `f(t u) \to +\infty` (`-\infty`) as `t \to \infty` for a
+    direction `u` of a fixed list (`(1, 0), (0, 1), (1, 1), (1, -1), …`;
+    ten in three variables): `\text{no maximum}` (`opt.line`, the limit
+    by the limit pipeline, `opt.maximum`). The certificate takes its own
+    numerical limit along the same lines. This needs no critical point,
+    so it comes first.
+  - *A quadratic with a definite Hessian*: the verifier's own second
+    partials are numbers and the Hessian is negative (positive) definite,
+    so `f` is strictly concave (convex) and its one critical point gives
+    the largest (smallest) value (`opt-maximum-quadratic`).
+  - *A polynomial that grows in every direction*: the terms of the
+    highest degree `2k` are `c_1 x_1^{2k} + … + c_n x_n^{2k}` with every
+    `c_i` of one sign, so they are at least `c|p|^{2k}` and outgrow the
+    rest, and `f \to \pm\infty` as `|p| \to \infty`. A continuous `f` then
+    takes a smallest (largest) value, at a critical point: the best value
+    at the critical points, at every point that takes it
+    (`x^4 - 2x^2 + y^4`: `\text{minimum: } f(-1, 0) = -1,\ f(1, 0) = -1`;
+    `opt-minimum-growth`). The verifier's reading of `f` as a polynomial
+    is checked equal to `f`.
+  - Otherwise the local maxima (minima) by the test, with the note
+    `optimize-local-only` (`e^{-(x^2+y^2)}`: `\text{local maximum: }
+    f(0, 0) = 1`), or `optimize-unclassified` when the test proves none
+    (`\frac{1}{x^2+y^2+1}` has no minimum: it only approaches 0).
+  A claim of no maximum where a proof shows one, a maximum where a line
+  shows none, a wrong point, value or a point left out fails; a maximum
+  no proof shows is `unknown`.
+- Not yet: critical points whose system the system solver cannot solve
+  with steps (`analysis-unverified`; `x^4 + y^4 - 4xy`, whose equation
+  `x^9 - x = 0` leaves `x^6 + x^4 + x^2 + 1 = 0`, which the equation
+  solver shows has no real root only with Sturm's theorem, in its
+  numerical mode); infinitely many critical points (`\sin x + \cos y`);
+  bounded functions whose extreme value is only approached; constraints
+  (P4.9d-3).
 
 Statuses: `passed` when every fact is exact; `numeric` when a fact rests on
 interval arithmetic, a numerical limit or quadrature. A numerical

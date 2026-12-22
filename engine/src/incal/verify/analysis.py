@@ -271,7 +271,14 @@ def expand(e: Expr, d: Definition) -> Expr:
 
 
 def _own_derivative(e: Expr, d: Definition) -> Expr | None:
-    """The verifier's derivative for ``e = f^{(n)}(x)``, else ``None``."""
+    """The verifier's derivative for ``e = f^{(n)}(x)``, or a partial
+    derivative ``f_x(x, y)``, ``f_{xy}(x, y)`` of a function of several
+    variables; else ``None``."""
+    if len(d.variables) > 1:
+        from incal.verify.several import key_path, own_partial  # noqa: PLC0415 - imports this module
+
+        path = key_path(e, d)
+        return None if path is None else own_partial(d, path)
     if not (
         isinstance(e, Derivative) and e.expr == d.call and len(d.variables) == 1 and e.var == d.x
     ):
@@ -585,6 +592,87 @@ def _fact_substitute_derivative(
     return replace(v, method=f"f'(x) written out (where both are defined): {v.method}")
 
 
+def _fact_everywhere(
+    step: Step, d: Definition, _compare: Compare, _facts: Facts = NO_FACTS
+) -> Verification:
+    """``f`` (of several variables) and its first and second partial
+    derivatives are defined at every point
+    (:func:`incal.verify.several.defined_everywhere`)."""
+    from incal.verify.several import defined_everywhere  # noqa: PLC0415 - imports this module
+
+    if len(d.variables) < 2 or not defined_everywhere(d):
+        return Verification(VStatus.UNKNOWN, "not shown defined everywhere")
+    return Verification(VStatus.PASSED, "every condition of f and its partials always holds")
+
+
+def _fact_gradient(
+    step: Step, d: Definition, compare: Compare, _facts: Facts = NO_FACTS
+) -> Verification:
+    """``f_x = 0 and f_y = 0`` with each partial derivative written out: each
+    equal to the verifier's own (it is defined everywhere, :func:`_fact_everywhere`)."""
+    from incal.verify.several import gradient_key  # noqa: PLC0415 - imports this module
+
+    before, after = step.before, step.after
+    if before != gradient_key(d) or not isinstance(after, And):
+        return Verification(VStatus.FAILED, "not grad f = 0 written out")
+    assert isinstance(before, And)
+    if len(after.items) != len(before.items):
+        return Verification(VStatus.FAILED, "not one equation per variable")
+    statuses: list[VStatus] = []
+    for key, written in zip(before.items, after.items, strict=True):
+        if not (isinstance(key, Eq) and isinstance(written, Eq) and written.rhs == key.rhs):
+            return Verification(VStatus.FAILED, "not a partial derivative = 0 written out")
+        own = _own_derivative(key.lhs, d)
+        if own is None:
+            return Verification(VStatus.UNKNOWN, "a partial derivative the verifier cannot take")
+        v = compare(own, written.lhs, ())
+        if not _ok(v):
+            return Verification(v.status, f"a partial derivative written out: {v.method}")
+        statuses.append(v.status)
+    return Verification(_worst(*statuses), "each partial derivative written out")
+
+
+def _fact_nonzero_factors(
+    step: Step, _d: Definition, compare: Compare, _facts: Facts = NO_FACTS
+) -> Verification:
+    """A system with factors that are never 0 divided out
+    (:func:`incal.verify.several.nonzero_reduction_check`)."""
+    from incal.verify.several import nonzero_reduction_check  # noqa: PLC0415 - imports this module
+
+    return nonzero_reduction_check(step.before, step.after, compare)
+
+
+def _fact_point_values(
+    step: Step, d: Definition, compare: Compare, _facts: Facts = NO_FACTS
+) -> Verification:
+    """``f(a, b) = v`` at each listed point."""
+    items = step.after.items if isinstance(step.after, Tuple) else (step.after,)
+    statuses: list[VStatus] = []
+    for item in items:
+        if not (
+            isinstance(item, Eq)
+            and isinstance(item.lhs, Apply)
+            and item.lhs.fn == d.name
+            and len(item.lhs.args) == len(d.variables)
+        ):
+            return Verification(VStatus.FAILED, "a value is written f(a, b) = v")
+        v = compare(d.at(*item.lhs.args), item.rhs, ())
+        if not _ok(v):
+            return Verification(v.status, f"a value: {v.method}")
+        statuses.append(v.status)
+    return Verification(_worst(*statuses) if statuses else VStatus.PASSED, "each value put in")
+
+
+def _fact_critical_several(
+    step: Step, d: Definition, compare: Compare, facts: Facts = NO_FACTS
+) -> Verification:
+    """The critical points of a function of several variables
+    (:func:`incal.verify.several.critical_check_several`)."""
+    from incal.verify.several import critical_check_several  # noqa: PLC0415 - imports this module
+
+    return critical_check_several(step.after, d, compare, facts)
+
+
 def _fact_by_steps(
     step: Step, _d: Definition, _compare: Compare, _facts: Facts = NO_FACTS
 ) -> Verification:
@@ -691,6 +779,12 @@ FACTS: Final[dict[str, Callable[[Step, Definition, Compare, Facts], Verification
     "fn.periodic-no-limit": _fact_no_limit,
     "fn.substitute-derivative": _fact_substitute_derivative,
     "fn.critical-zeros": _fact_by_steps,
+    "fn.domain-everywhere": _fact_everywhere,
+    "fn.gradient-written": _fact_gradient,
+    "fn.gradient-zero": _fact_by_steps,
+    "fn.gradient-nonzero": _fact_nonzero_factors,
+    "fn.critical-points-several": _fact_critical_several,
+    "opt.values": _fact_point_values,
     "fn.second-zeros": _fact_by_steps,
     "fn.critical-points": _fact_critical,
     "fn.inflection-candidates": _fact_candidates,
@@ -724,6 +818,15 @@ def claim_check(c: Claim, d: Definition, compare: Compare, facts: Facts = NO_FAC
     from incal.verify.chart import CHART_CLAIMS  # noqa: PLC0415 - it imports this module
     from incal.verify.optimize import OPTIMIZE_CLAIMS  # noqa: PLC0415 - it imports this module
 
+    if len(d.variables) > 1:
+        from incal.verify.several import SEVERAL_CLAIMS  # noqa: PLC0415 - it imports this module
+
+        several = SEVERAL_CLAIMS.get(c.kind)
+        if several is None:
+            return Verification(
+                VStatus.UNKNOWN, f"no certificate for {c.kind} in several variables"
+            )
+        return several(c, d, compare, facts)
     check = (
         CLAIMS.get(c.kind)
         or CHART_CLAIMS.get(c.kind)

@@ -350,9 +350,26 @@ changes only by new optional fields (`AnswerDoc.complete`, `searched`,
   period, and its points are families (`\sin x`:
   `f(\frac{\pi}{2} + 2\pi k) = 1`). The verifier compares its own values
   and limits on its own sign chart; a wrong value, a point left out or
-  added, or a maximum claimed where there is none fails. Several
-  variables and constraints answer `analysis-not-yet` until P4.9d-2 and
-  P4.9d-3.
+  added, or a maximum claimed where there is none fails. Constraints
+  answer `analysis-not-yet` until P4.9d-3.
+- Functions of several variables (P4.9d-2): `critical_points`, `extrema`,
+  `maximize` and `minimize` on all of ℝⁿ for a function defined there
+  with its partial derivatives (`analysis-domain-several` otherwise).
+  Each partial derivative in steps, `∇f = 0` by the system solver (a
+  factor that is never 0, such as `e^{-(x^2+y^2)}`, divided out first),
+  the critical points with their points as the alternate form; the
+  second-derivative test in two variables (`D = f_{xx} f_{yy} - f_{xy}^2`
+  at each point: local maximum, local minimum or saddle point); a
+  maximum or minimum only when proven: `\text{no maximum}` along a line
+  `f(t u) \to \infty`, a quadratic with a definite Hessian, or a
+  polynomial whose highest-degree terms `c_1 x^{2k} + c_2 y^{2k}` make
+  it grow in every direction; otherwise the local ones with the note
+  `optimize-local-only`. The verifier checks the claims with its own
+  Hessian (Sylvester's criterion), its own limits and its own reading of
+  the polynomial. Partial derivatives of a function of several variables
+  print with subscripts (`f_{x}(x, y)`, `f_{xy}(x, y)`). New refusals:
+  `critical-unsolved-several`, `critical-infinite-several`,
+  `extrema-undecided-several`, `optimize-unclassified`.
 - A product of square roots of rational numbers is written as one root
   (`\frac{\sqrt{2}\sqrt{\frac{1}{2}}}{2} = \frac{1}{2}`, `val.surd_product`).
 - Equations: a number factor that is not rational (`\ln 2`, `\pi`,

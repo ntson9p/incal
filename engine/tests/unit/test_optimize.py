@@ -317,7 +317,6 @@ def test_the_end_of_the_period_is_the_family_of_0() -> None:
     [
         (r"f(x)=5", "maximize", "analysis-constant"),
         (r"f(x)=x+\sin x", "maximize", "analysis-periodic"),
-        (r"f(x,y)=x^2+y^2", "minimize", "analysis-not-yet"),
         (r"x^2,\ x=3", "maximize", "analysis-not-yet"),
     ],
 )
