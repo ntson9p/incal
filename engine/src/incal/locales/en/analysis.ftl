@@ -135,3 +135,61 @@ fn-period-smaller = All the parts repeat together after { $lcm }, the least comm
     .title = The period
 fn-period-rational = A rational function that is not constant takes each value only finitely many times, so it is not periodic.
     .title = Not periodic
+
+## P4.9c: critical points, monotonicity, local extrema
+
+fn-domain-members = In \({ $interval }\) only \({ $points }\) of the points \({ $family }\) lie, so we leave out just these.
+    .title = The points inside the interval
+fn-domain-members-none = None of the points \({ $family }\) lies in \({ $interval }\), so nothing is left out.
+    .title = The points inside the interval
+
+fn-domain-of = First we find where { $f } is defined.
+    .title = The domain
+fn-derivative = We differentiate { $f }.
+    .title = The derivative
+fn-one-fraction = We write \({ $call }\) as one fraction, so that we can read off where it is 0 and where it is not defined.
+    .title = One fraction
+fn-substitute-derivative = We write out \({ $call }\).
+    .title = Write out the derivative
+fn-critical-zeros = A critical point is a point inside the domain where the derivative is 0 or not defined. First we solve \({ $call } = 0\).
+    .title = Where the derivative is 0
+fn-derivative-undefined = \({ $call }\) is not defined where \({ $equation }\), so we solve that equation.
+    .title = Where the derivative is not defined
+fn-critical-points = The critical points are the solutions inside the domain: \({ $points }\).
+    .title = The critical points
+fn-critical-points-left-out = The critical points are the solutions inside the domain: \({ $points }\). We leave out \({ $left_out }\): it is not inside the domain.
+    .title = The critical points
+fn-critical-points-none = No point inside the domain makes the derivative 0 or undefined, so there is no critical point.
+    .title = No critical point
+fn-critical-points-none-left-out = We leave out \({ $left_out }\): it is not inside the domain. So no point inside the domain makes the derivative 0 or undefined, and there is no critical point.
+    .title = No critical point
+fn-sign-chart = The points \({ $points }\) cut the domain into intervals. On each one \({ $call }\) is defined, continuous and not 0, so it keeps one sign there. We test one point in each interval.
+    .title = The sign of the derivative
+fn-sign-chart-one = The point \({ $points }\) cuts the domain into intervals. On each one \({ $call }\) is defined, continuous and not 0, so it keeps one sign there. We test one point in each interval.
+    .title = The sign of the derivative
+fn-sign-chart-whole = \({ $call }\) is defined, continuous and never 0 inside the domain, so it keeps one sign on each interval of the domain. We test one point in each.
+    .title = The sign of the derivative
+fn-sign-test-positive = \({ $call }\) is positive, so the derivative is positive on \({ $interval }\).
+    .title = Test \(x = { $point }\)
+fn-sign-test-negative = \({ $call }\) is negative, so the derivative is negative on \({ $interval }\).
+    .title = Test \(x = { $point }\)
+fn-sign-test-positive-approx = \({ $approx }\) is positive, so the derivative is positive on \({ $interval }\).
+    .title = Test \(x = { $point }\)
+fn-sign-test-negative-approx = \({ $approx }\) is negative, so the derivative is negative on \({ $interval }\).
+    .title = Test \(x = { $point }\)
+fn-monotonicity = Where the derivative is positive the function is increasing; where it is negative, decreasing.
+    .title = Increasing and decreasing
+fn-monotonicity-joined = Where the derivative is positive the function is increasing; where it is negative, decreasing. Two neighbouring intervals with the same sign join into one, because the function is continuous at the point between them.
+    .title = Increasing and decreasing
+fn-extrema = By the first-derivative test, there is a local maximum where the derivative changes from positive to negative and a local minimum where it changes from negative to positive. Where the sign does not change there is neither.
+    .title = Local extrema
+fn-value-substitute = We substitute \(x = { $point }\) into the function.
+    .title = Compute \({ $call }\)
+
+assume-critical-interior = Critical points and local extrema are points inside the domain: an end of the domain is not one, even where the derivative is not defined there.
+analysis-derivative-unsolved = The derivative of the function could not be found and checked.
+critical-unsolved = The equation f′(x) = 0 could not be solved.
+critical-undefined-unsolved = The points where the derivative is not defined could not be found.
+analysis-periodic = The function has infinitely many critical points. Give an interval, for example \sin x,\ 0 \le x \le 2\pi.
+analysis-constant = The derivative is 0 on a whole interval: the function is constant there, so every point of it is a critical point.
+analysis-sign-undecided = The sign of the derivative could not be decided on an interval.

@@ -69,6 +69,8 @@ val-inverse-trig = We use the exact value { $formula }.
 
 val-log = A logarithm of a power of its base is the exponent: { $formula }.
     .title = Evaluate the logarithm
+val-surd = We take the whole powers out of the root: { $formula }.
+    .title = Simplify the root
 
 val-log-number = We write the number as a power and use \(\ln a^k = k\ln a\): { $formula }.
     .title = Simplify the logarithm

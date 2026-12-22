@@ -29,6 +29,7 @@ from incal.ir.nodes import (
     Frac,
     In,
     Int,
+    Interval,
     Le,
     Ne,
     Or,
@@ -155,23 +156,102 @@ def solve_domain(d: Definition, ctx: Context) -> Derivation:
     if not plain and not periodic:
         top = fact("fn.domain-conditions", "fn-domain-all", d.equation, In(x, REALS), {"f": d.call})
         return Derivation(d.equation, In(x, REALS), (top,), 1.0)
+
+    def conditions_step(stated: Expr) -> Step:
+        return fact(
+            "fn.domain-conditions",
+            "fn-domain-conditions",
+            d.equation,
+            stated,
+            {"f": d.call, "conditions": stated},
+            children=tuple(children),
+        )
+
     stated = _join([*plain, *periodic], x)
-    top = fact(
-        "fn.domain-conditions",
-        "fn-domain-conditions",
-        d.equation,
-        stated,
-        {"f": d.call, "conditions": stated},
-        children=tuple(children),
-    )
-    steps: list[Step] = [top]
+    steps: list[Step] = [conditions_step(stated)]
     current = list(_items(stated))
     if plain:
-        current = _solve_plain(plain, periodic, x, ctx, steps)
+        try:
+            current = _solve_plain(plain, periodic, x, ctx, steps)
+        except AnalysisError:
+            # ``\ln x \ne 0``: not an inequality the solver reads, so its
+            # equation is solved and its solutions left out, as for a family
+            moved = [c for c in plain if _transcendental(c, x)]
+            if not moved:
+                raise
+            plain = [c for c in plain if c not in moved]
+            periodic = [*moved, *periodic]
+            stated = _join([*plain, *periodic], x)
+            steps[:] = [conditions_step(stated)]
+            current = (
+                _solve_plain(plain, periodic, x, ctx, steps) if plain else list(_items(stated))
+            )
     for c in periodic:
         current = _leave_out(c, current, x, ctx, steps)
+    current = _members(current, x, ctx, steps)
     result = _join(current, x)
     return Derivation(d.equation, result, tuple(steps), float(len(steps)))
+
+
+def _transcendental(c: Expr, x: Sym) -> bool:
+    """``u \ne 0`` with a function (not ``|·|``) or a power with ``x`` in
+    the exponent in ``u``."""
+    return isinstance(c, Ne) and any(
+        (isinstance(n, Apply) and n.fn != "abs" and not n.free_of(x))
+        or (isinstance(n, Pow) and not n.exp.free_of(x))
+        for _, n in c.walk()
+    )
+
+
+def _members(current: list[Expr], x: Sym, ctx: Context, steps: list[Step]) -> list[Expr]:
+    """In a bounded interval, a family of points left out is replaced by its
+    members there (``x \\in (0, 2\\pi)`` and ``x \ne \\pi k``: ``x \ne \\pi``).
+    Left as it is when a member is an end that belongs to the interval, or
+    the members cannot be listed."""
+    from incal.verify.chart import family_members  # noqa: PLC0415 - verify imports solvers
+
+    sets = [c for c in current if isinstance(c, In) and isinstance(c.set, Interval)]
+    families = [
+        c
+        for c in current
+        if isinstance(c, Ne)
+        and c.lhs == x
+        and any(s.domain is Domain.INTEGER for s in c.rhs.free_symbols())
+    ]
+    if len(sets) != 1 or not families:
+        return current
+    interval = sets[0].set
+    assert isinstance(interval, Interval)
+    new: list[Expr] = []
+    found: list[Expr] = []
+    for c in current:
+        if c not in families:
+            new.append(c)
+            continue
+        assert isinstance(c, Ne)
+        listed = family_members(c.rhs, interval)
+        if listed is None:
+            return current
+        tidy = [_tidy(m, ctx) for m in listed]
+        added = [Ne(x, m) for m in tidy if Ne(x, m) not in new]
+        new.extend(added)
+        found.extend(m for m in tidy if m not in found)
+    shown = _join(new, x)
+    key = "fn-domain-members" if found else "fn-domain-members-none"
+    params: dict[str, Param] = {"interval": interval, "family": _join(list(families), x)}
+    if found:
+        equations: list[Expr] = [Eq(x, m) for m in found]
+        params["points"] = equations[0] if len(equations) == 1 else Or(tuple(equations))
+    steps.append(fact("fn.domain-members", key, _join(current, x), shown, params))
+    return new
+
+
+def _tidy(value: Expr, ctx: Context) -> Expr:
+    """A member ``a + bk`` at a number ``k``, worked out."""
+    from incal.algebra.values import evaluate  # noqa: PLC0415 - a small helper
+
+    found = next(iter(evaluate.run(value, ctx)), None)
+    return found.result if found is not None else value
 
 
 def _solve_plain(

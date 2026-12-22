@@ -14,7 +14,8 @@ answered ``unsolved`` with ``analysis-not-yet``.
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from itertools import pairwise
 from typing import TYPE_CHECKING, Final
 
 from incal import engine_version
@@ -26,6 +27,7 @@ from incal.ir.nodes import (
     INTEGERS,
     Apply,
     Claim,
+    Derivative,
     Domain,
     Eq,
     Expr,
@@ -34,14 +36,30 @@ from incal.ir.nodes import (
     Int,
     Meta,
     Or,
+    Sym,
     Tuple,
 )
+from incal.ir.subst import substitute
 from incal.present.document import math_doc, steps_doc
 from incal.present.latex import to_latex
-from incal.present.schema import SCHEMA_ID, AnswerDoc, MathDoc, SolutionDoc
+from incal.present.schema import SCHEMA_ID, AnswerDoc, AssumptionDoc, MathDoc, SolutionDoc
 from incal.present.text import to_text
 from incal.solvers.analysis import AnalysisError, solve_domain, solve_parity, solve_period
+from incal.solvers.analysis.chart import (
+    Cell,
+    cells_of,
+    chart_step,
+    critical_step,
+    derivative_steps,
+    extrema,
+    joined,
+    monotonicity,
+    one_fraction,
+    undefined_step,
+    zeros_step,
+)
 from incal.solvers.analysis.common import fact
+from incal.solvers.derivative import solve_derivative
 from incal.solvers.equation import solve_equation
 from incal.solvers.inequality import inequality_form, is_set_answer
 from incal.verify import equivalent
@@ -52,9 +70,24 @@ from incal.verify.analysis import (
     Facts,
     answer_check,
     domain_check,
+    domain_statement,
+    function_domain,
     in_domain,
     interval_items,
     verify_analysis,
+)
+from incal.verify.chart import (
+    Numbers,
+    critical_check,
+    cut_equations,
+    derivative_key,
+    domain_pieces,
+    family_index,
+    listed,
+    members,
+    ordered_points,
+    statement_values,
+    value_of,
 )
 from incal.verify.check import verify_derivation, worst_status
 from incal.verify.relations import holds_at
@@ -79,6 +112,8 @@ class _Found:
     steps: tuple[Step, ...]
     answer: Expr | None
     verification: Verification
+    notes: tuple[str, ...] = ()
+    """Assumptions the solution states (message keys)."""
 
 
 def solve_analysis_problem(
@@ -303,6 +338,294 @@ def _y_steps(d: Definition, ctx: Context) -> list[Step]:
     return steps
 
 
+# -- critical points, monotonicity, local extrema (P4.9c) ---------------------------------
+@dataclass(frozen=True)
+class _Study:
+    """What the steps of a sign chart found (:func:`_study`)."""
+
+    steps: tuple[Step, ...]
+    facts: Facts
+    critical: Expr
+    cells: list[list[Cell]] | None
+    answer_only: bool
+    notes: tuple[str, ...]
+
+
+def _equation_outcome(  # noqa: PLR0917 - the equation and the checks
+    goal: Eq, x: Sym, ctx: Context, symbolic: SymbolicCheck | None, compare: Compare, oracle: bool
+) -> tuple[Expr, tuple[Step, ...], Verification, bool] | None:
+    """The equation pipeline on ``goal``: its solutions, steps, verification
+    and whether they are SymPy's alone (``None``: unsolved)."""
+    from incal.pipeline import _decide_equation  # noqa: PLC0415 - imports this module
+
+    solved = solve_equation(goal, x, ctx)
+    derivation = None if solved is None else verify_derivation(solved, symbolic, unknown=x)
+    outcome = _decide_equation(goal, x, derivation, compare, oracle)
+    if outcome.answer is None or outcome.status == "unsolved":
+        return None
+    v = Verification(VStatus(outcome.verification["status"]), outcome.verification["method"])
+    if outcome.status == "full_steps" and v.status is VStatus.UNKNOWN:
+        # without SymPy the answer check leaves completeness open; a chain
+        # of verified steps from the equation to its solutions closes it
+        chained = _chain_status(goal, outcome.answer, outcome.steps)
+        if chained is not None:
+            v = Verification(chained, "a verified chain of steps to the solutions")
+    return outcome.answer, outcome.steps, v, outcome.status == "answer_only"
+
+
+def _chain_status(goal: Expr, answer: Expr, steps: tuple[Step, ...]) -> VStatus | None:
+    """The weakest status of steps that lead from ``goal`` to ``answer``,
+    each verified (each keeps the solutions); ``None`` otherwise."""
+    if not steps or steps[0].before != goal or steps[-1].after != answer:
+        return None
+    if any(a.after != b.before for a, b in pairwise(steps)):
+        return None
+    statuses = [s.verification.status if s.verification else VStatus.UNKNOWN for s in steps]
+    if not all(st in (VStatus.PASSED, VStatus.NUMERIC) for st in statuses):
+        return None
+    return min(statuses, key=_ORDER.index)
+
+
+def _study(
+    d: Definition,
+    ctx: Context,
+    symbolic: SymbolicCheck | None,
+    compare: Compare,
+    oracle: bool,
+    *,
+    chart: bool,
+) -> _Study:
+    """The domain, ``f'``, its zeros and the points where it is not
+    defined, the critical points and (with ``chart``) the sign chart."""
+    x = d.x
+    if len(d.variables) != 1:
+        raise AnalysisError("analysis-not-yet", "several variables: P4.9d")
+    facts: dict[Expr, Fact] = {}
+    steps: list[Step] = []
+    answer_only = False
+    # the domain
+    where = domain_statement(d)
+    if where is None:
+        raise AnalysisError("domain-unsupported", "a part whose domain is not modelled")
+    domain = verify_analysis(solve_domain(d, ctx), d, symbolic)
+    domain_ok = domain_check(domain.result, d, compare, domain.steps)
+    if domain_ok.status not in (VStatus.PASSED, VStatus.NUMERIC):
+        raise AnalysisError("domain-unsolved", "the domain is not verified")
+    facts[where] = Fact(domain.result, domain_ok)
+    steps.append(
+        fact(
+            "fn.domain-of",
+            "fn-domain-of",
+            d.equation,
+            domain.result,
+            {"f": d.call},
+            children=domain.steps,
+        )
+    )
+    # the derivative
+    found = solve_derivative(Derivative(d.body, x), ctx)
+    if found is None:
+        raise AnalysisError("analysis-derivative-unsolved", "no derivative")
+    derived = verify_derivation(found, symbolic)
+    status = worst_status(derived.steps) if derived.steps else VStatus.PASSED
+    if status not in (VStatus.PASSED, VStatus.NUMERIC):
+        raise AnalysisError("analysis-derivative-unsolved", "the derivative is not verified")
+    tidy = one_fraction(derived.result, x)
+    written = tidy if tidy is not None else derived.result
+    steps.extend(derivative_steps(d, derived.result, derived.steps, tidy))
+    facts[derivative_key(d)] = Fact(written, Verification(status, "the derivative's steps"))
+    # f'(x) = 0
+    goal = Eq(written, Int(0))
+    zeros = _equation_outcome(goal, x, ctx, symbolic, compare, oracle)
+    if zeros is None:
+        raise AnalysisError("critical-unsolved", "f'(x) = 0 is not solved")
+    zeros_answer, zero_steps, zeros_ok, alone = zeros
+    answer_only = answer_only or alone
+    facts[goal] = Fact(zeros_answer, zeros_ok)
+    steps.append(zeros_step(d, written, zero_steps, zeros_answer))
+    zero_values = statement_values(zeros_answer, x)
+    if zero_values is None:
+        raise AnalysisError("analysis-constant", "f' = 0 on an interval")
+    # where f' is not defined
+    cuts = cut_equations(d, written)
+    if cuts is None:
+        raise AnalysisError("domain-unsupported", "a derivative whose domain is not modelled")
+    undefined: list[tuple[Eq, Expr, tuple[Step, ...], list[Expr]]] = []
+    for eq in cuts[0]:
+        solved = _equation_outcome(eq, x, ctx, symbolic, compare, oracle)
+        if solved is None:
+            raise AnalysisError("critical-undefined-unsolved", "a cut equation is not solved")
+        eq_answer, eq_steps, eq_ok, alone = solved
+        answer_only = answer_only or alone
+        facts[eq] = Fact(eq_answer, eq_ok)
+        values = statement_values(eq_answer, x)
+        if values is None:
+            raise AnalysisError("critical-undefined-unsolved", "not a list of points")
+        undefined.append((eq, eq_answer, eq_steps, values))
+    n = Numbers(compare)
+    pieces = domain_pieces(domain.result, x, n)
+    if pieces is None:
+        raise AnalysisError("analysis-periodic", "families of points left out of the domain")
+    points: list[list[Expr]] = []
+    inside: list[list[Expr]] = [[] for _ in range(len(undefined) + 1)]  # 0: the zeros
+    for piece in pieces:
+        here: list[Expr] = []
+        for i, values in enumerate([zero_values, *(u[3] for u in undefined)]):
+            for v in values:
+                listed_members = members(n, v, piece.lo, piece.hi)
+                if listed_members is None:
+                    return _families_study(d, steps, facts, zeros_answer, undefined, chart=chart)
+                if family_index(v) is not None:
+                    listed_members = [_tidy(m, ctx) for m in listed_members]
+                here.extend(listed_members)
+                inside[i].extend(listed_members)
+        ordered = ordered_points(here, n)
+        if ordered is None:
+            raise AnalysisError("critical-unsolved", "points that cannot be ordered")
+        points.append(ordered)
+    # the equations a reader sees: those of f' as written with a solution, and
+    # the verifier's others only for points they alone give
+    visible = cut_equations(d, written, only_written=True)
+    seen = {} if visible is None else dict.fromkeys(visible[0])
+    shown = [i for i, u in enumerate(undefined) if u[0] in seen and u[3]]
+    covered = [*inside[0], *(m for i in shown for m in inside[i + 1])]
+    for i, _ in enumerate(undefined):
+        if i not in shown and any(
+            not any(n.sign(m, c) == 0 for c in covered) for m in inside[i + 1]
+        ):
+            shown.append(i)
+            covered.extend(inside[i + 1])
+    shown.sort()
+    for i in shown:
+        eq, eq_answer, eq_steps, _ = undefined[i]
+        steps.append(undefined_step(eq, eq_steps, eq_answer, d))
+    critical: list[Expr] = []
+    for c in (c for piece in points for c in piece):
+        if any(n.sign(c, z) == 0 for z in inside[0]):
+            critical.append(c)
+        elif value_of(substitute(written, {x: c})) is None:
+            critical.append(c)  # f'(c) is not defined
+    found_values = [v for v in zero_values if family_index(v) is None] + [
+        v for i in shown for v in undefined[i][3] if family_index(v) is None
+    ]
+    all_cuts = [c for piece in points for c in piece]
+    left_out = [v for v in found_values if not any(n.sign(v, c) == 0 for c in all_cuts)]
+    before = joined([zeros_answer, *(undefined[i][1] for i in shown)], x)
+    steps.append(critical_step(before, critical, x, _once(left_out, n)))
+    notes = (
+        ("assume-critical-interior",)
+        if any((p.lo is not None and p.lo_in) or (p.hi is not None and p.hi_in) for p in pieces)
+        else ()
+    )
+    cells = None
+    if chart:
+        cells = cells_of(pieces, points, written, x, ctx=ctx, n=n)
+        if cells is None:
+            raise AnalysisError("analysis-sign-undecided", "a sign of f' is not decided")
+        steps.append(chart_step(d, cells, all_cuts))
+    return _Study(tuple(steps), facts, listed(critical, x), cells, answer_only, notes)
+
+
+def _tidy(value: Expr, ctx: Context) -> Expr:
+    """A member of a family, simplified (``\\frac{\\pi}{4} + \\pi \\cdot 1`` is
+    ``\\frac{5\\pi}{4}``)."""
+    found = next(iter(evaluate.run(value, ctx)), None)
+    return found.result if found is not None else value
+
+
+def _once(values: list[Expr], n: Numbers) -> list[Expr]:
+    out: list[Expr] = []
+    for v in values:
+        if not any(n.sign(v, w) == 0 for w in out):
+            out.append(v)
+    return out
+
+
+def _families_study(
+    d: Definition,
+    steps: list[Step],
+    facts: dict[Expr, Fact],
+    zeros: Expr,
+    undefined: list[tuple[Eq, Expr, tuple[Step, ...], list[Expr]]],
+    *,
+    chart: bool,
+) -> _Study:
+    """Families of critical points without a bounded interval: the zeros of
+    ``f'`` themselves, when ``f`` and ``f'`` are defined everywhere."""
+    if chart or d.interval is not None or function_domain(d.body, d.x) != ():
+        raise AnalysisError("analysis-periodic", "a family of points in an unbounded interval")
+    if any(u[3] for u in undefined):
+        raise AnalysisError("analysis-periodic", "f' is not defined at some points")
+    return _Study(tuple(steps), facts, zeros, None, False, ())
+
+
+def _critical_points(
+    d: Definition, ctx: Context, symbolic: SymbolicCheck | None, compare: Compare, oracle: bool
+) -> _Found:
+    study = _study(d, ctx, symbolic, compare, oracle, chart=False)
+    derivation = Derivation(d.equation, study.critical, study.steps, float(len(study.steps)))
+    found = _decided(
+        d,
+        derivation,
+        lambda a, _steps: critical_check(a, d, compare, study.facts),
+        symbolic,
+        study.facts,
+    )
+    return _finished(found, study)
+
+
+def _monotonicity(
+    d: Definition, ctx: Context, symbolic: SymbolicCheck | None, compare: Compare, oracle: bool
+) -> _Found:
+    study = _study(d, ctx, symbolic, compare, oracle, chart=True)
+    assert study.cells is not None
+    answer, step = monotonicity(study.cells, _cells_tuple(study))
+    return _claimed(d, study, answer, step, symbolic, compare, notes=False)
+
+
+def _extrema(
+    d: Definition, ctx: Context, symbolic: SymbolicCheck | None, compare: Compare, oracle: bool
+) -> _Found:
+    study = _study(d, ctx, symbolic, compare, oracle, chart=True)
+    assert study.cells is not None
+    answer, step = extrema(d, study.cells, _cells_tuple(study), ctx)
+    return _claimed(d, study, answer, step, symbolic, compare, notes=True)
+
+
+def _cells_tuple(study: _Study) -> Expr:
+    return study.steps[-1].after
+
+
+def _claimed(  # noqa: PLR0917 - the study, its claims and the checks
+    d: Definition,
+    study: _Study,
+    answer: Expr,
+    step: Step,
+    symbolic: SymbolicCheck | None,
+    compare: Compare,
+    *,
+    notes: bool,
+) -> _Found:
+    steps = (*study.steps, step)
+    derivation = Derivation(d.equation, answer, steps, float(len(steps)))
+    found = _decided(
+        d,
+        derivation,
+        lambda a, _steps: answer_check(a, d, compare, study.facts),
+        symbolic,
+        study.facts,
+    )
+    return _finished(found, study if notes else replace(study, notes=()))
+
+
+def _finished(found: _Found, study: _Study) -> _Found:
+    """The status (``answer_only`` when an equation was solved by SymPy
+    alone) and the notes of the study."""
+    if found.status == "full_steps" and study.answer_only:
+        found = _Found("answer_only", (), found.answer, found.verification)
+    return replace(found, notes=study.notes)
+
+
 SOLVERS: Final[
     dict[str, Callable[[Definition, Context, SymbolicCheck | None, Compare, bool], _Found]]
 ] = {
@@ -310,6 +633,9 @@ SOLVERS: Final[
     "intercepts": _intercepts,
     "parity": _parity,
     "period": _period,
+    "critical_points": _critical_points,
+    "monotonicity": _monotonicity,
+    "extrema": _extrema,
 }
 """The tasks of ADR-0018 that have a solver."""
 
@@ -318,7 +644,7 @@ SOLVERS: Final[
 def _document(
     source: str, problem: Problem, bundle: Bundle, d: Definition, found: _Found
 ) -> SolutionDoc:
-    from incal.pipeline import _problem_doc, _vdoc  # noqa: PLC0415 - imports this module
+    from incal.pipeline import _localized, _problem_doc, _vdoc  # noqa: PLC0415 - imports this module
 
     assert found.answer is not None
     answer = found.answer
@@ -333,7 +659,15 @@ def _document(
         status=found.status,  # type: ignore[typeddict-item]
         engine_version=engine_version(),
         problem=_problem_doc(source, problem),
-        assumptions=[],
+        assumptions=[
+            AssumptionDoc(
+                id=key,
+                message_key=key,
+                message=_localized(bundle, key, key),
+                chosen=problem.task,
+            )
+            for key in found.notes
+        ],
         answer=AnswerDoc(latex=to_latex(answer), text=to_text(answer), alt_forms=alt),
         conditions=[math_doc(In(k, INTEGERS)) for k in integers],
         verification=_vdoc(found.verification.status, found.verification.method),

@@ -38,10 +38,15 @@ The methods, tried in order:
    and ``\\cos`` together (a common factor, dividing by a power of
    ``\\cos``, the Pythagorean identity, double angles).
 
-Methods 3 to 8 solve what they leave by these same methods; 3 to 7 then
-check the candidates against the conditions they kept (:mod:`.conditions`).
+9. :mod:`.factored`: a product or a fraction equal to 0 whose factors are
+   not all polynomials (``e^{-x}(1 - x) = 0``), each factor or the
+   numerator set to 0 where the product is defined.
 
-9. :mod:`.numeric`, only when asked (``numeric=True``, after the answer
+Methods 3 to 9 solve what they leave by these same methods; 3 to 7 and 9
+then check the candidates against the conditions they kept
+(:mod:`.conditions`).
+
+10. :mod:`.numeric`, only when asked (``numeric=True``, after the answer
    engines found no exact answer): numerical roots, by Sturm's theorem for
    a polynomial and by interval arithmetic otherwise (ADR-0017 §7).
 """
@@ -56,6 +61,7 @@ from incal.ir.nodes import Eq, Sym
 from incal.solvers.equation.absolute import solve_absolute
 from incal.solvers.equation.common import is_solved
 from incal.solvers.equation.exponential import solve_exponential
+from incal.solvers.equation.factored import solve_factored
 from incal.solvers.equation.isolate import solve_linear, solve_power
 from incal.solvers.equation.literal import solve_literal
 from incal.solvers.equation.logarithmic import solve_logarithmic
@@ -89,6 +95,7 @@ def solve_equation(
         solve_exponential,
         solve_logarithmic,
         solve_trigonometric,
+        solve_factored,
     ):
         found = other(goal, x, ctx, solve)
         if found is not None:

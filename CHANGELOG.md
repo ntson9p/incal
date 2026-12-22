@@ -259,6 +259,32 @@ changes only by new optional fields (`AnswerDoc.complete`, `searched`,
   (`domain-unsupported`), conditions that cannot be solved
   (`domain-unsolved`), periods of non-trigonometric functions
   (`period-unknown`) and constants (`period-constant`).
+- Critical points, monotonicity and local extrema with steps (P4.9c-1).
+  The steps a teacher writes: the domain, `f'(x)` (written as one
+  fraction when it is a sum with denominators), `f'(x) = 0` solved, the
+  equations where `f'` is not defined, the critical points inside the
+  domain, a sign chart with one test point per interval, then the
+  increasing and decreasing intervals (joined across a point where `f`
+  is continuous) or the local extrema by the first-derivative test with
+  their values (`3\sqrt{3}`, not `3^{3/2}`). The verifier checks each
+  claim from facts it computes itself: its own derivative, the cut
+  points and an exact sign chart (`incal.verify.chart`). Ends of the
+  domain are not critical points (`assume-critical-interior`). A family
+  of critical points on ℝ is answered as a family; monotonicity and
+  extrema then need an interval (`analysis-periodic`). Refused: a
+  constant function (`analysis-constant`), a derivative or an equation
+  that cannot be solved (`analysis-derivative-unsolved`,
+  `critical-unsolved`, `critical-undefined-unsolved`).
+- Equations: a fraction is 0 where its numerator is and its denominator
+  is not (`eq.zero_fraction`; `eq.fraction_never_zero` for a number on
+  top); a product of factors in `x` is 0 where one is, its domain stated
+  first (`eq.state_domain`); a power `u^q` (`q > 0`) is 0 where `u` is.
+  `\frac{1 - \ln x}{x^2} = 0`, `x\sqrt{4-x^2} = 0` and
+  `\frac{5x-10}{3x^{1/3}} = 0` now have steps.
+- Domains: in a bounded interval the points of a family left out are
+  listed (`\tan x` on `(-\frac{\pi}{2}, \frac{\pi}{2})` is defined on the
+  whole interval; `\frac{1}{\sin x}` on `(0, 2\pi)` leaves out `\pi`);
+  `\ln x \ne 0` leaves out `x = 1` (`\frac{x}{\ln x}`).
 
 ### Changed
 
@@ -269,6 +295,7 @@ changes only by new optional fields (`AnswerDoc.complete`, `searched`,
   `route-solve-unknown-absent` (a letter after the comma that is not in
   the problem). `A=lw` under `solve` is now solved for `w`, and
   `ax+b=0` under `auto` for `x`.
+- `\ln \frac{1}{e}` and `\ln \frac{1}{e^u}` are worked out (`-1`, `-u`).
 - `x \le 1` and other relations other than `=` now parse (they were
   `parse-unsupported`); a chain `a < b \le c` is one statement.
 - Statements side by side (`x^3-2x-5=0,\ 2 \le x \le 3`) print without

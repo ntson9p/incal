@@ -26,7 +26,7 @@ from incal.algebra.terms import read_sum
 from incal.core.rules import Context, RewriteRule, RuleRegistry
 from incal.core.steps import Level, Param
 from incal.core.strategy import Strategy, attempt, first_rule, label, repeat, seq, somewhere
-from incal.ir.build import mul, num
+from incal.ir.build import mul, neg, num
 from incal.ir.match import Bindings, get_expr
 from incal.ir.nodes import (
     Apply,
@@ -282,8 +282,8 @@ def _inverse_trig_value(e: Expr) -> Expr | None:
 
 # -- logarithms and exponentials ---------------------------------------------------------
 def _log_value(e: Expr) -> Expr | None:
-    """``\\ln 1 = 0``, ``\\ln e = 1``, ``\\ln e^u = u``; ``\\log_b 1 = 0``,
-    ``\\log_b b = 1``, ``\\log_b b^u = u``, ``\\log_2 8 = 3``."""
+    """``\\ln 1 = 0``, ``\\ln e = 1``, ``\\ln e^u = u``, ``\\ln \\frac{1}{e^u} = -u``;
+    ``\\log_b 1 = 0``, ``\\log_b b = 1``, ``\\log_b b^u = u``, ``\\log_2 8 = 3``."""
     if not isinstance(e, Apply):
         return None
     if e.fn == "ln" and len(e.args) == 1:
@@ -301,6 +301,11 @@ def _log_value(e: Expr) -> Expr | None:
         return Int(1)
     if isinstance(arg, Pow) and arg.base == base:
         return arg.exp
+    if isinstance(arg, Frac) and rational_value(arg.num) == 1:
+        if arg.den == base:
+            return Int(-1)  # \\ln \\frac{1}{e} = -1
+        if isinstance(arg.den, Pow) and arg.den.base == base:
+            return neg(arg.den.exp)
     k = _integer_log(rational_value(base), rational_value(arg))
     return None if k is None else Int(k)
 
@@ -474,6 +479,26 @@ def _elliptic_value(e: Expr) -> Expr | None:
     return Int(0)
 
 
+def _surd_value(e: Expr) -> Expr | None:
+    """``a^{p/n}`` for a whole number ``a > 1`` and ``p/n > 1`` or ``p > 1``,
+    with the whole powers taken out of the root (``3^{3/2} = 3\\sqrt{3}``,
+    ``2^{2/3} = \\sqrt[3]{4}``)."""
+    if not isinstance(e, Pow):
+        return None
+    a, q = rational_value(e.base), rational_value(e.exp)
+    if a is None or q is None or a.denominator != 1 or a <= 1 or q.denominator == 1 or q < 0:
+        return None
+    whole, rest = q.numerator // q.denominator, q - q.numerator // q.denominator
+    if whole == 0 and rest.numerator == 1:
+        return None  # \\sqrt{3}, \\sqrt[3]{2}: already a root
+    base = int(a)
+    inside = base**rest.numerator
+    if inside > 10**12:
+        return None
+    root: Expr = Root(Int(inside), Int(rest.denominator))
+    return root if whole == 0 else mul(Int(base**whole), root)
+
+
 # -- rules --------------------------------------------------------------------------
 def _value_rule(
     rule_id: str, message: str, value: Callable[[Expr], Expr | None], cost: float = 0.5
@@ -513,6 +538,9 @@ HYPERBOLIC = _value_rule("val.hyperbolic", "val-hyperbolic", _hyperbolic_value)
 ABS = _value_rule("val.abs", "val-abs", _abs_value)
 SPECIAL = _value_rule("val.special", "val-special", _special_value)
 ELLIPTIC = _value_rule("val.elliptic", "val-elliptic", _elliptic_value)
+SURD = _value_rule("val.surd", "val-surd", _surd_value)
+"""Not one of :data:`VALUE_RULES`: a last tidy of a value for the eye
+(:data:`tidy_surds`), which ``simplify`` would undo."""
 
 VALUE_RULES: tuple[RewriteRule, ...] = (
     TRIG,
@@ -538,8 +566,12 @@ evaluate: Strategy = label(
 """Work out a numeric expression: tidy it, then put in every exact value
 and tidy again, while exact values apply."""
 
+tidy_surds: Strategy = label("tidy-surds", repeat(somewhere(first_rule(SURD)), limit=10))
+"""Whole powers taken out of roots, once a value is worked out."""
+
 
 __all__ = [
+    "SURD",
     "VALUE_RULES",
     "evaluate",
     "log_ratio",
@@ -548,4 +580,5 @@ __all__ = [
     "registry",
     "surd_expr",
     "surd_of",
+    "tidy_surds",
 ]

@@ -237,6 +237,51 @@ How P4.9b meets these (domain, intercepts, parity, period):
   values (`\sin 0 = 0`).
 - **Powers** `u^{p/q}` (`q` odd) are principal powers, defined for
   `u \ge 0`; the solution says so (assumption `assume-principal-power`).
+- **Members of a family** in a bounded interval: `x \in I` and
+  `x \ne a + bk` becomes `x \ne m_1, …` for the members inside `I`
+  (`fn.domain-members`); certified when each listed point equals a member
+  and each member is listed (`incal.verify.chart.members_check`). A
+  member at an end that belongs to `I` keeps the family form.
+- **Conditions such as `\ln x \ne 0`**, which the inequality solver does
+  not read, leave out the solutions of `\ln x = 0` as a family would
+  (`fn.domain-leave-out`), certified where the other conditions make the
+  logarithm defined.
+
+How P4.9c-1 meets these (critical points, monotonicity, local extrema):
+
+- **The derivative** `V` is the verifier's own (`intervals.derivative`,
+  unsimplified). The solver's `f'(x)` (the derivative solver, then one
+  fraction, `fn.one-fraction`) is a fact checked equal to `V` where `f`
+  and both derivatives are defined. Facts are keyed by their statement:
+  the domain, `f'(x)`, `f'(x) = 0`, and each **cut equation**: `u = 0`
+  for a condition `u \ne 0` of `V` or of `f'(x)` that the domain of `f`
+  does not state, and `u = 0` for `u > 0` where the domain has `u \ge 0`.
+  Other new conditions must be implied by the domain (checked).
+- **Cut points:** the interior points of the domain (its intervals split
+  at points left out) that solve `f'(x) = 0` or a cut equation, families
+  enumerated in a bounded interval, ordered exactly (a 50-digit value
+  only when exact signs fail). Between neighbours `f'` is defined,
+  continuous and not 0, so one test point decides its sign
+  (`incal.verify.chart.sign_chart`); the solver shows the same cells with
+  the same simplest test points (`fn.sign-chart`, `fn.sign-test`).
+- **A critical point** is a cut point where `f'` is 0, or not defined
+  (`V` undefined there, or the one-sided limits of `f'` differ, are
+  infinite or are 0). A family of zeros on ℝ, with `f` and `f'` defined
+  everywhere, is the critical-point answer itself; monotonicity and
+  extrema then need an interval (`analysis-periodic`).
+- **Ends of the domain** are never critical points or local extrema
+  (§8); when the domain has an end that belongs to it, the solution says
+  so (assumption `assume-critical-interior`).
+- **Equations without the SymPy check** (the verifier's own path): the
+  equation pipeline's answer check leaves completeness open, so the fact
+  takes the status of the verified chain of steps from the equation to
+  its solutions, which keeps the solutions at each step.
+- New equation steps: a fraction is 0 where its numerator is and its
+  denominator is not (`eq.zero_fraction`, or `eq.fraction_never_zero` for
+  a number on top); a product of factors in `x` is 0 where one is, under
+  the domain stated first (`eq.state_domain`, `eq.zero_product`); a power
+  `u^q` with `q > 0` is 0 where `u` is. Candidates are checked against the
+  stated conditions, a condition with an undefined side failing.
 
 Statuses: `passed` when every fact is exact; `numeric` when a fact rests on
 interval arithmetic, a numerical limit or quadrature. A numerical

@@ -903,9 +903,12 @@ class _Decision:
 
 
 def _fraction(v: mpmath.mpf) -> Fraction:
+    """The binary value of ``v``, exactly (``man_exp`` has no sign: the sign
+    is read apart)."""
     with mpmath.workdps(DPS + 10):
-        m, e = mpmath.mpf(v).man_exp
-        return Fraction(int(m)) * (Fraction(2) ** int(e))
+        sign, man, exp, _ = mpmath.mpf(v)._mpf_
+        value = Fraction(int(man)) * (Fraction(2) ** int(exp))
+        return -value if sign else value
 
 
 def _below(p: _Place) -> Fraction:
@@ -940,23 +943,36 @@ def _simplest_above(lo: Fraction, hi: Fraction | None) -> Fraction:
     return n + 1 / _simplest_above(1 / high, None if low == 0 else 1 / low)
 
 
+_BISECTIONS = range(400)
+"""Bisections of a root's interval before a test point is given up (two
+places this close are not told apart: the decision is left undecided)."""
+
+
+def _narrow(root: _Root, done: Callable[[_Root], bool]) -> None:
+    for _ in _BISECTIONS:
+        if done(root):
+            return
+        root.bisect()
+    raise _UndecidedError
+
+
 def _between(left: _Place, right: _Place) -> Fraction:
     """A rational number strictly between two neighbouring places."""
     if left.root is not None and right.root is not None:
         a, b = left.root, right.root
-        while not a.hi < b.lo:
+        for _ in _BISECTIONS:
+            if a.hi < b.lo:
+                return simplest(a.hi, b.lo)
             a.bisect()
             b.bisect()
-        return simplest(a.hi, b.lo)
+        raise _UndecidedError
     lo = _fraction(left.value) if left.root is None else left.root.hi
     hi = _fraction(right.value) if right.root is None else right.root.lo
     if left.root is not None:
-        while not left.root.hi < hi:
-            left.root.bisect()
+        _narrow(left.root, lambda r: r.hi < hi)
         lo = left.root.hi
     if right.root is not None:
-        while not lo < right.root.lo:
-            right.root.bisect()
+        _narrow(right.root, lambda r: lo < r.lo)
         hi = right.root.lo
     if not lo < hi:
         raise _UndecidedError

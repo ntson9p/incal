@@ -201,11 +201,15 @@ def solve(
         doc = _resource_failure(latex, task, bundle, "solve-too-deep")
     except MemoryError:
         doc = _resource_failure(latex, task, bundle, "solve-out-of-memory")
-    doc["assumptions"] = assumptions + [
-        AssumptionDoc(
-            id=key, message_key=key, message=_localized(bundle, key, key), chosen=problem.task
-        )
-        for key in problem.notes
+    doc["assumptions"] = [
+        *assumptions,
+        *doc["assumptions"],
+        *(
+            AssumptionDoc(
+                id=key, message_key=key, message=_localized(bundle, key, key), chosen=problem.task
+            )
+            for key in problem.notes
+        ),
     ]
     return _measured(doc, clock, meter.spent) if timings else doc
 

@@ -28,6 +28,10 @@ tries them in turn; it does not know which rule made the step.
   ``k = 0`` (``x \in \varnothing``) is "no real root".
 * **Zero product.** ``A_1 A_2 \cdots = 0`` becomes ``A_1 = 0 or A_2 = 0 or …``
   with each ``A_i`` defined where the product is.
+* **Zero fraction.** ``\\frac{N}{D} = 0`` becomes ``N = 0 and D ≠ 0``;
+  ``u^q = 0`` becomes ``u = 0`` for a rational ``q > 0``.
+* **Members of a family.** In a bounded interval, ``x \\ne a + bk`` becomes
+  ``x \\ne m_1, …``, the members inside (:func:`incal.verify.chart.members_check`).
 * **Every real number.** ``lhs − rhs ≡ 0`` on a domain that is all of ℝ.
 * **Times a polynomial.** As "scaled", with ``M`` a polynomial (rational
   coefficients, found by interpolation) whose real zeros the domain
@@ -263,6 +267,49 @@ def normal(s: Expr, x: Sym) -> Expr:
 
 def _is_empty(s: Expr, x: Sym) -> bool:
     return isinstance(s, In) and s.element == x and s.set == EMPTY_SET
+
+
+def _zero_fraction(a: Expr, b: Expr) -> Verification | None:
+    """``\\frac{N}{D} = 0`` and ``N = 0 \\text{ and } D \\neq 0`` (either way
+    round): the fraction is defined and 0 exactly where ``N`` and ``D`` are
+    defined, ``D`` is not 0 and ``N`` is 0, which is where both conditions
+    on the right hold. With a number other than 0 on top, the fraction is
+    never 0."""
+    for p, q in ((a, b), (b, a)):
+        if not isinstance(p, Eq):
+            continue
+        frac = p.lhs if p.rhs == Int(0) else p.rhs if p.lhs == Int(0) else None
+        if not isinstance(frac, Frac):
+            continue
+        top = rational_value(frac.num)
+        if isinstance(q, In) and q.set == EMPTY_SET and top is not None and top != 0:
+            return Verification(VStatus.PASSED, "a fraction with a nonzero number on top")
+        if not isinstance(q, And) or len(q.items) != 2:
+            continue
+        if set(q.items) == {Eq(frac.num, Int(0)), Ne(frac.den, Int(0))}:
+            return Verification(
+                VStatus.PASSED,
+                "a fraction is 0 exactly when its numerator is 0 and its denominator is not",
+            )
+    return None
+
+
+def _zero_power(a: Expr, b: Expr) -> Verification | None:
+    """``u^q = 0`` and ``u = 0`` for a rational ``q > 0`` (either way round):
+    the power is defined and 0 exactly where ``u = 0`` (``0^q = 0``; a
+    principal power is defined at 0)."""
+    for p, q in ((a, b), (b, a)):
+        if not (isinstance(p, Eq) and isinstance(q, Eq) and Int(0) in (p.lhs, p.rhs)):
+            continue
+        power = p.lhs if p.rhs == Int(0) else p.rhs
+        if not isinstance(power, Pow):
+            continue
+        exponent = rational_value(power.exp)
+        if exponent is None or exponent <= 0:
+            continue
+        if {q.lhs, q.rhs} == {power.base, Int(0)}:
+            return Verification(VStatus.PASSED, "a positive power is 0 exactly when its base is")
+    return None
 
 
 def finite_values(s: Expr, x: Sym) -> tuple[Expr, ...] | None:
@@ -612,6 +659,14 @@ class _Checker:
         sa, sb = solution_families(na, x), solution_families(nb, x)
         if sa is not None and sb is not None:
             return self._same_families(sa, sb)
+        fraction = _zero_fraction(a, b) or _zero_power(a, b)
+        if fraction is not None:
+            return fraction
+        from incal.verify.chart import members_check  # noqa: PLC0415 - imports this module
+
+        listed = members_check(a, b, self.x, self.compare)
+        if listed is not None and listed.status is not VStatus.UNKNOWN:
+            return listed
         for found in (self._structure(na, nb, context), self._specific(na, nb, fb, context)):
             if found is not None:
                 return found

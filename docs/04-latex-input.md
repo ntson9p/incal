@@ -302,6 +302,13 @@ hint.
   `route-region-bounds`, `route-axis-task`, `route-axis-form`,
   `route-prove-form`, `route-prove-variables`, `route-claim-input` (a
   claim under another task).
+- Solved so far (P4.9b, P4.9c-1): `domain`, `intercepts`, `parity`,
+  `period`; `critical_points`, `monotonicity` and `extrema` in one
+  variable. A function with infinitely many critical points on ℝ
+  (`x-2\sin x`) gets them as families under `critical_points`;
+  `monotonicity` and `extrema` then need an interval
+  (`x-2\sin x,\ 0 \le x \le 2\pi`), else `analysis-periodic`. The other
+  tasks are answered `analysis-not-yet`.
 
 ## 5. Errors
 
