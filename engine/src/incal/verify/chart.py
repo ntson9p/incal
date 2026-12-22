@@ -1,6 +1,7 @@
 r"""The sign chart of ``f'`` (ADR-0018 §4, P4.9c): critical points,
 monotonicity and local extrema, certified from facts that verified steps
-establish, never from the steps that state the claims.
+establish, never from the steps that state the claims; the sign chart of
+``f''``: concavity and inflection points.
 
 The verifier differentiates the body itself (``V``, with
 :func:`incal.verify.intervals.derivative`, which does not use the solvers)
@@ -43,6 +44,19 @@ The claims then follow:
   ``E'`` is undefined, ``f'(c)`` exists exactly when the one-sided limits
   of ``E'`` are finite and equal, and is then their value (a numerical
   limit). Critical points are interior points of the domain (ADR-0018 §8).
+
+The chart of ``f''`` is built the same way from the facts ``f''(x)``,
+``f''(x) = 0`` and its cut equations, which include those of ``f'``. Its
+claims:
+
+* ``f`` is concave up (down) on each cell where ``f'' > 0`` (``< 0``):
+  ``f'`` increases (decreases) there. Two such cells that meet at ``c``
+  join when ``f'(c^-) \le f'(c^+)`` (``\ge``), which holds where ``f'(c)``
+  exists, and fails at a cusp or a corner that bends the other way
+  (:func:`slope_joins`); the claimed open intervals must be exactly these
+  runs;
+* an inflection point is a cut point where the sign of ``f''`` changes:
+  ``f`` is continuous there and its concavity changes.
 
 Assumptions (ADR-0018 §4): the elementary rules give ``f'`` wherever ``V``
 is defined, and ``f`` is continuous on its domain.
@@ -162,21 +176,24 @@ def own_derivative(d: Definition, order: int = 1) -> Expr | None:
 
 
 def cut_equations(
-    d: Definition, written: Expr, *, only_written: bool = False
+    d: Definition, written: Expr, *, order: int = 1, only_written: bool = False
 ) -> tuple[tuple[Eq, ...], tuple[Expr, ...]] | None:
-    """The cut equations of ``f'`` written as ``written`` (see the module),
-    and the new conditions that the domain must imply; ``None`` when a
-    domain is not modelled. With ``only_written``, those of ``written``
-    alone (the ones a reader sees)."""
+    """The cut equations of ``f'`` (``f''`` for ``order`` 2) written as
+    ``written`` (see the module), and the new conditions that the domain
+    must imply; ``None`` when a domain is not modelled. For ``f''`` they
+    include those of ``f'``: ``f''`` is not defined where ``f'`` is not.
+    With ``only_written``, those of ``written`` alone (the ones a reader
+    sees)."""
     x = d.x
-    own = own_derivative(d)
+    own = [own_derivative(d, k) for k in range(1, order + 1)]
     body = function_domain(d.body, x)
-    if own is None or body is None:
+    if any(o is None for o in own) or body is None:
         return None
     known = {*body, *interval_items(d.interval)}
     equations: dict[Eq, None] = {}
     implied: dict[Expr, None] = {}
-    for e in (written,) if only_written else (own, written):
+    sources = (written,) if only_written else (*(o for o in own if o is not None), written)
+    for e in sources:
         conditions = function_domain(e, x)
         if conditions is None:
             return None
@@ -558,14 +575,17 @@ class Cuts:
     method: str
 
 
-def cut_points(d: Definition, compare: Compare, facts: Facts) -> Cuts | Verification:
-    """The cut points of ``f'`` in the domain (see the module), from the
-    facts; else a verification (``unknown``) saying what is missing."""
+def cut_points(
+    d: Definition, compare: Compare, facts: Facts, order: int = 1
+) -> Cuts | Verification:
+    """The cut points of ``f'`` (``f''`` for ``order`` 2) in the domain (see
+    the module), from the facts; else a verification (``unknown``) saying
+    what is missing."""
     x = d.x
-    own = own_derivative(d)
+    own = own_derivative(d, order)
     if own is None:
         return _unknown("a part the verifier cannot differentiate")
-    written_fact = facts.get(derivative_key(d))
+    written_fact = facts.get(derivative_key(d, order))
     if written_fact is None or not _ok(written_fact.verification):
         return _unknown("no verified derivative")
     written = written_fact.statement
@@ -590,7 +610,7 @@ def cut_points(d: Definition, compare: Compare, facts: Facts) -> Cuts | Verifica
     pieces = domain_pieces(domain_fact.statement, x, n)
     if pieces is None:
         return _unknown("a domain that is not a list of intervals in a bounded range")
-    cuts = cut_equations(d, written)
+    cuts = cut_equations(d, written, order=order)
     if cuts is None:
         return _unknown("a derivative whose domain is not modelled")
     equations, implied = cuts
@@ -601,11 +621,11 @@ def cut_points(d: Definition, compare: Compare, facts: Facts) -> Cuts | Verifica
         statuses.append(holds.status)
     zeros_fact = facts.get(Eq(written, Int(0)))
     if zeros_fact is None or not _ok(zeros_fact.verification):
-        return _unknown("the equation f'(x) = 0 is not solved")
+        return _unknown(f"the equation {_name(order)}(x) = 0 is not solved")
     statuses.append(zeros_fact.verification.status)
     zero_values = statement_values(zeros_fact.statement, x)
     if zero_values is None:
-        return _unknown("the solutions of f'(x) = 0 are not listed")
+        return _unknown(f"the solutions of {_name(order)}(x) = 0 are not listed")
     candidates: list[Expr] = []
     for eq in equations:
         found = facts.get(eq)
@@ -639,8 +659,12 @@ def cut_points(d: Definition, compare: Compare, facts: Facts) -> Cuts | Verifica
         own,
         written,
         _worst(*statuses),
-        "the domain, the derivative and the solutions of its cut equations",
+        f"the domain, {_name(order)} and the solutions of its cut equations",
     )
+
+
+def _name(order: int) -> str:
+    return "f" + "'" * order
 
 
 @dataclass(frozen=True)
@@ -656,28 +680,44 @@ class Cell:
 
 @dataclass(frozen=True)
 class Chart:
-    """The cells of each interval of the domain, in order."""
+    """The cells of each interval of the domain, in order, and for each
+    cut point between two cells whether cells of the same sign stay apart
+    there (:func:`slope_joins`; never for ``f'``)."""
 
     pieces: tuple[tuple[Cell, ...], ...]
     status: VStatus
     method: str
+    apart: tuple[tuple[bool, ...], ...] = ()
+
+    def _apart(self, piece: int, cut: int) -> bool:
+        return bool(self.apart) and self.apart[piece][cut]
 
     def runs(self, sign: int) -> list[tuple[End, End]]:
-        """The maximal open intervals where ``f'`` has the sign ``sign``
-        except at cut points (neighbouring cells joined)."""
+        """The maximal open intervals where the derivative has the sign
+        ``sign`` except at cut points (neighbouring cells joined, unless
+        they stay apart)."""
         out: list[tuple[End, End]] = []
-        for cells in self.pieces:
+        for p, cells in enumerate(self.pieces):
             i = 0
             while i < len(cells):
                 if cells[i].sign != sign:
                     i += 1
                     continue
                 j = i
-                while j + 1 < len(cells) and cells[j + 1].sign == sign:
+                while j + 1 < len(cells) and cells[j + 1].sign == sign and not self._apart(p, j):
                     j += 1
                 out.append((cells[i].lo, cells[j].hi))
                 i = j + 1
         return out
+
+    def changes(self) -> list[Expr]:
+        """The cut points where the sign changes."""
+        return [
+            a.hi
+            for cells in self.pieces
+            for a, b in pairwise(cells)
+            if a.sign != b.sign and a.hi is not None
+        ]
 
     def turns(self, kind: str) -> list[Expr]:
         """The cut points where the sign changes from ``+`` to ``-``
@@ -691,9 +731,12 @@ class Chart:
         return out
 
 
-def sign_chart(d: Definition, compare: Compare, facts: Facts) -> Chart | Verification:
-    """The sign chart of ``f'`` (see the module)."""
-    cuts = cut_points(d, compare, facts)
+def sign_chart(
+    d: Definition, compare: Compare, facts: Facts, order: int = 1
+) -> Chart | Verification:
+    """The sign chart of ``f'`` (``f''`` for ``order`` 2, with the cut
+    points where cells of one sign stay apart; see the module)."""
+    cuts = cut_points(d, compare, facts, order)
     if isinstance(cuts, Verification):
         return cuts
     n = Numbers(compare)
@@ -706,12 +749,61 @@ def sign_chart(d: Definition, compare: Compare, facts: Facts) -> Chart | Verific
                 return _unknown("no test point between two cut points")
             sign = _sign_at(cuts.own, d.x, t, n)
             if sign is None:
-                return _unknown(f"the sign of f' at the test point {t} is not decided")
+                return _unknown(f"the sign of {_name(order)} at the test point {t} is not decided")
             cells.append(Cell(a, b, sign, t))
         pieces.append(tuple(cells))
+    apart: list[tuple[bool, ...]] = []
+    if order == 2:
+        first = own_derivative(d)
+        assert first is not None  # the second derivative was taken
+        for cells_ in pieces:
+            flags: list[bool] = []
+            for left, right in pairwise(cells_):
+                joins = True
+                if left.sign == right.sign and left.hi is not None:
+                    found = slope_joins(first, d.x, left.hi, left.sign, n)
+                    if found is None:
+                        return _unknown(f"cannot tell whether f' jumps at {left.hi}")
+                    joins = found
+                flags.append(not joins)
+            apart.append(tuple(flags))
     status = _worst(cuts.status, VStatus.NUMERIC if n.numeric else VStatus.PASSED)
     count = sum(len(c) for c in pieces)
-    return Chart(tuple(pieces), status, f"sign chart of f' with {count} cells; {cuts.method}")
+    return Chart(
+        tuple(pieces),
+        status,
+        f"sign chart of {_name(order)} with {count} cells; {cuts.method}",
+        tuple(apart),
+    )
+
+
+def slope_joins(first: Expr, x: Sym, c: Expr, sign: int, n: Numbers | None = None) -> bool | None:
+    r"""May two cells where ``f''`` has the sign ``sign`` be joined across
+    the cut point ``c``, with ``f'`` written as ``first``? ``f`` is
+    continuous at ``c``; ``f'`` increases (``sign`` 1) or decreases on each
+    cell, with one-sided limits ``L`` at ``c^-`` and ``R`` at ``c^+``. ``f``
+    is convex across ``c`` exactly when ``L \le R`` (concave when
+    ``L \ge R``): so where ``f'(c)`` exists (``first`` defined at ``c``, or
+    ``L = R`` finite) the cells join (``x^4``, ``x^{4/3}``), at a corner
+    they join when the slope jumps the right way (``x^2 + |x|``), at a cusp
+    they do not (``\sqrt[3]{x^2}``). ``None``: undecided."""
+    if value_of(substitute(first, {x: c})) is not None:
+        return True
+    left, right = _limit(first, x, c, "-"), _limit(first, x, c, "+")
+    if left is None or right is None:
+        return None
+    if n is not None:
+        n.numeric = True
+    with mpmath.workdps(DPS):
+        if (
+            mpmath.isfinite(left)
+            and mpmath.isfinite(right)
+            and abs(left - right) <= MARGIN * max(1, abs(left))
+        ):
+            return True  # f'(c) exists
+        if mpmath.isnan(left) or mpmath.isnan(right):
+            return None
+        return bool(left <= right) if sign > 0 else bool(left >= right)
 
 
 def _sign_at(e: Expr, x: Sym, t: Fraction, n: Numbers) -> int | None:
@@ -863,24 +955,30 @@ def _match(
     return True
 
 
+_POSITIVE: Final = ("increasing", "concave_up")
+
+
 def monotone_check(c: Claim, d: Definition, compare: Compare, facts: Facts) -> Verification:
     """``increasing`` (``decreasing``): the claimed open intervals are
-    exactly the runs of cells where ``f' > 0`` (``< 0``)."""
-    chart = sign_chart(d, compare, facts)
+    exactly the runs of cells where ``f' > 0`` (``< 0``); ``concave_up``
+    (``concave_down``): where ``f'' > 0`` (``< 0``), joined only where
+    :func:`slope_joins` allows."""
+    order = 2 if c.kind.startswith("concave") else 1
+    chart = sign_chart(d, compare, facts, order)
     if isinstance(chart, Verification):
         return chart
     claimed: list[tuple[End, End]] = []
     for item in c.items:
         ends = _interval_ends(item)
         if ends is None:
-            return _failed("monotonicity is stated on open intervals")
+            return _failed(f"{c.kind}: stated on open intervals")
         claimed.append(ends)
     n = Numbers(compare)
-    same = _match(n, claimed, chart.runs(1 if c.kind == "increasing" else -1))
+    same = _match(n, claimed, chart.runs(1 if c.kind in _POSITIVE else -1))
     if same is None:
         return _unknown("the ends of an interval cannot be compared")
     if not same:
-        return _failed(f"{c.kind}: not the intervals where f' has that sign")
+        return _failed(f"{c.kind}: not the intervals where {_name(order)} has that sign")
     status = _worst(chart.status, VStatus.NUMERIC if n.numeric else VStatus.PASSED)
     return Verification(status, f"{c.kind}: the runs of the {chart.method}")
 
@@ -922,10 +1020,76 @@ def extremum_check(c: Claim, d: Definition, compare: Compare, facts: Facts) -> V
     return Verification(_worst(*statuses), f"{c.kind}: first-derivative test on the {chart.method}")
 
 
-def cells_check(cells: Expr, d: Definition, compare: Compare, facts: Facts) -> Verification:
+def inflection_check(c: Claim, d: Definition, compare: Compare, facts: Facts) -> Verification:
+    """``inflection_points``: the claimed points ``(c, v)`` are exactly the
+    cut points where ``f''`` changes sign (``f`` is continuous there, an
+    interior point of its domain), and ``v = f(c)``."""
+    chart = sign_chart(d, compare, facts, 2)
+    if isinstance(chart, Verification):
+        return chart
+    expected = chart.changes()
+    n = Numbers(compare)
+    statuses = [chart.status]
+    points: list[Expr] = []
+    for item in c.items:
+        if not (isinstance(item, Tuple) and len(item.items) == 2):
+            return _failed("an inflection point is a point (c, f(c))")
+        point, claimed = item.items
+        value = compare(d.at(point), claimed, ())
+        if not _ok(value):
+            return Verification(value.status, f"the value at {point}: {value.method}")
+        statuses.append(value.status)
+        points.append(point)
+    if len(points) != len(expected):
+        return _failed(f"inflection points: {len(expected)} points, not {len(points)}")
+    for p in points:
+        found = [n.sign(p, e) for e in expected]
+        if 0 not in found:
+            if None in found:
+                return _unknown("the points cannot be compared")
+            return _failed(f"inflection points: f'' does not change sign at {p}")
+    statuses.append(VStatus.NUMERIC if n.numeric else VStatus.PASSED)
+    return Verification(
+        _worst(*statuses), f"inflection points: where f'' changes sign on the {chart.method}"
+    )
+
+
+def chart_points(
+    d: Definition, compare: Compare, facts: Facts, order: int = 1
+) -> tuple[list[Expr], VStatus] | Verification:
+    """All the cut points of the chart of ``f'`` (``f''``), in order."""
+    cuts = cut_points(d, compare, facts, order)
+    if isinstance(cuts, Verification):
+        return cuts
+    n = Numbers(compare)
+    ordered = ordered_points([c for piece in cuts.points for c in piece], n)
+    if ordered is None:
+        return _unknown("cut points that cannot be ordered")
+    return ordered, _worst(cuts.status, VStatus.NUMERIC if n.numeric else VStatus.PASSED)
+
+
+def candidates_check(
+    answer: Expr, d: Definition, compare: Compare, facts: Facts, order: int = 2
+) -> Verification:
+    """The points a solver lists before the sign chart of ``f''`` (where it
+    is 0 or not defined, inside the domain) are its cut points."""
+    found = chart_points(d, compare, facts, order)
+    if isinstance(found, Verification):
+        return found
+    values, status = found
+    same = same_solutions(listed(values, d.x), answer, d.x, compare)
+    final = _worst(status, same.status) if _ok(same) else same.status
+    return Verification(
+        final, f"the points where {_name(order)} is 0 or not defined: {same.method}"
+    )
+
+
+def cells_check(
+    cells: Expr, d: Definition, compare: Compare, facts: Facts, order: int = 1
+) -> Verification:
     """The intervals a solver's sign chart shows (open intervals, a tuple
     of them or one alone) are the verifier's cells."""
-    chart = sign_chart(d, compare, facts)
+    chart = sign_chart(d, compare, facts, order)
     if isinstance(chart, Verification):
         return chart
     claimed: list[tuple[End, End]] = []
@@ -949,6 +1113,9 @@ CHART_CLAIMS: Final[dict[str, Callable[[Claim, Definition, Compare, Facts], Veri
     "decreasing": monotone_check,
     "local_max": extremum_check,
     "local_min": extremum_check,
+    "concave_up": monotone_check,
+    "concave_down": monotone_check,
+    "inflection_points": inflection_check,
 }
 """The claim certificates that rest on the sign chart."""
 
@@ -960,7 +1127,9 @@ __all__ = [
     "Cuts",
     "Numbers",
     "Piece",
+    "candidates_check",
     "cells_check",
+    "chart_points",
     "critical_check",
     "critical_points",
     "cut_equations",
@@ -969,6 +1138,7 @@ __all__ = [
     "domain_pieces",
     "family_index",
     "family_members",
+    "inflection_check",
     "listed",
     "members",
     "members_check",
@@ -976,6 +1146,7 @@ __all__ = [
     "own_derivative",
     "sign_chart",
     "simplest_between",
+    "slope_joins",
     "statement_values",
     "value_of",
 ]

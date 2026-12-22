@@ -154,7 +154,7 @@ fn-substitute-derivative = We write out \({ $call }\).
 fn-critical-zeros = A critical point is a point inside the domain where the derivative is 0 or not defined. First we solve \({ $call } = 0\).
     .title = Where the derivative is 0
 fn-derivative-undefined = \({ $call }\) is not defined where \({ $equation }\), so we solve that equation.
-    .title = Where the derivative is not defined
+    .title = Where \({ $call }\) is not defined
 fn-critical-points = The critical points are the solutions inside the domain: \({ $points }\).
     .title = The critical points
 fn-critical-points-left-out = The critical points are the solutions inside the domain: \({ $points }\). We leave out \({ $left_out }\): it is not inside the domain.
@@ -164,18 +164,18 @@ fn-critical-points-none = No point inside the domain makes the derivative 0 or u
 fn-critical-points-none-left-out = We leave out \({ $left_out }\): it is not inside the domain. So no point inside the domain makes the derivative 0 or undefined, and there is no critical point.
     .title = No critical point
 fn-sign-chart = The points \({ $points }\) cut the domain into intervals. On each one \({ $call }\) is defined, continuous and not 0, so it keeps one sign there. We test one point in each interval.
-    .title = The sign of the derivative
+    .title = The sign of \({ $call }\)
 fn-sign-chart-one = The point \({ $points }\) cuts the domain into intervals. On each one \({ $call }\) is defined, continuous and not 0, so it keeps one sign there. We test one point in each interval.
-    .title = The sign of the derivative
+    .title = The sign of \({ $call }\)
 fn-sign-chart-whole = \({ $call }\) is defined, continuous and never 0 inside the domain, so it keeps one sign on each interval of the domain. We test one point in each.
-    .title = The sign of the derivative
-fn-sign-test-positive = \({ $call }\) is positive, so the derivative is positive on \({ $interval }\).
+    .title = The sign of \({ $call }\)
+fn-sign-test-positive = \({ $call }\) is positive, so \({ $sign }\) on \({ $interval }\).
     .title = Test \(x = { $point }\)
-fn-sign-test-negative = \({ $call }\) is negative, so the derivative is negative on \({ $interval }\).
+fn-sign-test-negative = \({ $call }\) is negative, so \({ $sign }\) on \({ $interval }\).
     .title = Test \(x = { $point }\)
-fn-sign-test-positive-approx = \({ $approx }\) is positive, so the derivative is positive on \({ $interval }\).
+fn-sign-test-positive-approx = \({ $approx }\) is positive, so \({ $sign }\) on \({ $interval }\).
     .title = Test \(x = { $point }\)
-fn-sign-test-negative-approx = \({ $approx }\) is negative, so the derivative is negative on \({ $interval }\).
+fn-sign-test-negative-approx = \({ $approx }\) is negative, so \({ $sign }\) on \({ $interval }\).
     .title = Test \(x = { $point }\)
 fn-monotonicity = Where the derivative is positive the function is increasing; where it is negative, decreasing.
     .title = Increasing and decreasing
@@ -186,10 +186,38 @@ fn-extrema = By the first-derivative test, there is a local maximum where the de
 fn-value-substitute = We substitute \(x = { $point }\) into the function.
     .title = Compute \({ $call }\)
 
+## P4.9c: concavity, inflection points
+
+fn-second-derivative = We differentiate \({ $call }\) once more.
+    .title = The second derivative
+fn-second-zeros = The concavity can change only where the second derivative is 0 or not defined. First we solve \({ $call } = 0\).
+    .title = Where the second derivative is 0
+fn-inflection-candidates = Inside the domain, \({ $call }\) is 0 or not defined only at \({ $points }\).
+    .title = Where the concavity can change
+fn-inflection-candidates-left-out = Inside the domain, \({ $call }\) is 0 or not defined only at \({ $points }\). We leave out \({ $left_out }\): it is not inside the domain.
+    .title = Where the concavity can change
+fn-inflection-candidates-none = No point inside the domain makes \({ $call }\) 0 or undefined.
+    .title = Where the concavity can change
+fn-inflection-candidates-none-left-out = We leave out \({ $left_out }\): it is not inside the domain. So no point inside the domain makes \({ $call }\) 0 or undefined.
+    .title = Where the concavity can change
+fn-concavity = Where \({ $call } > 0\) the graph is concave up; where \({ $call } < 0\), concave down.
+    .title = Concavity
+fn-concavity-joined = Where \({ $call } > 0\) the graph is concave up; where \({ $call } < 0\), concave down. Two neighbouring intervals with the same sign join into one, because the slope \({ $slope }\) keeps rising (concave up) or falling (concave down) across the point between them.
+    .title = Concavity
+fn-concavity-apart = Where \({ $call } > 0\) the graph is concave up; where \({ $call } < 0\), concave down. At \({ $points }\) the sign is the same on both sides, but the slope \({ $slope }\) jumps against the concavity there (a corner or a cusp), so the intervals on either side stay apart.
+    .title = Concavity
+fn-inflection = An inflection point is a point where the function is continuous and the concavity changes, that is, where \({ $call }\) changes sign. Where the sign does not change there is none.
+    .title = Inflection points
+
 assume-critical-interior = Critical points and local extrema are points inside the domain: an end of the domain is not one, even where the derivative is not defined there.
 analysis-derivative-unsolved = The derivative of the function could not be found and checked.
 critical-unsolved = The equation f′(x) = 0 could not be solved.
 critical-undefined-unsolved = The points where the derivative is not defined could not be found.
 analysis-periodic = The function has infinitely many critical points. Give an interval, for example \sin x,\ 0 \le x \le 2\pi.
 analysis-constant = The derivative is 0 on a whole interval: the function is constant there, so every point of it is a critical point.
-analysis-sign-undecided = The sign of the derivative could not be decided on an interval.
+analysis-sign-undecided = The sign of a derivative could not be decided on an interval.
+analysis-second-derivative-unsolved = The second derivative of the function could not be found and checked.
+inflection-unsolved = The equation f″(x) = 0 could not be solved.
+inflection-undefined-unsolved = The points where the second derivative is not defined could not be found.
+inflection-periodic = The second derivative is 0 or not defined at infinitely many points. Give an interval, for example \sin x,\ 0 \le x \le 2\pi.
+analysis-linear = The second derivative is 0 on a whole interval: the graph is a straight line there, neither concave up nor concave down.

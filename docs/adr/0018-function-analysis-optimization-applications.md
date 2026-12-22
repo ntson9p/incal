@@ -283,6 +283,39 @@ How P4.9c-1 meets these (critical points, monotonicity, local extrema):
   `u^q` with `q > 0` is 0 where `u` is. Candidates are checked against the
   stated conditions, a condition with an undefined side failing.
 
+How P4.9c-2 meets these (concavity, inflection points):
+
+- **The second derivative** is the derivative solver on `f'` as written
+  (`fn.derivative`, "We differentiate f'(x) once more"), one fraction if
+  needed; the fact `f''(x)` is checked equal to the verifier's own second
+  derivative. The cut equations of `f''` include those of the verifier's
+  `f'`: `f''` is not defined where `f'` is not. The chart of `f''` is
+  built as for `f'`; the points that cut it (`fn.inflection-candidates`:
+  where `f''` is 0 or not defined, inside the domain) are checked to be
+  exactly its cut points.
+- **Joining across a point** is where concavity differs from
+  monotonicity. Two cells where `f'' > 0` that meet at `c` (with `f`
+  continuous at `c`) form one interval of convexity exactly when the
+  one-sided limits of the slope satisfy `f'(c^-) \le f'(c^+)` (`\ge` for
+  `f'' < 0`): so they join where `f'(c)` exists (`x^4`, `x^{4/3}`) and at
+  a corner whose slope jumps the right way (`x^2 + |x|` is concave up on
+  ℝ), and stay apart at a corner the other way (`x^2 - |x|`) or a cusp
+  (`\sqrt[3]{x^2}` is concave down on `(-\infty, 0)` and `(0, \infty)`, not
+  on ℝ). The verifier reads `f'(c)` from its own `f'`, else numerical
+  one-sided limits (`incal.verify.chart.slope_joins`); the solution says
+  when it keeps two intervals apart (`fn-concavity-apart`).
+- **An inflection point** is a cut point where `f''` changes sign: `f`
+  is continuous there (an interior point of its domain) and the concavity
+  changes (Stewart's definition, §8: corners count, `|x^2 - 4|` at `±2`);
+  the claimed value is checked as `f(c)`.
+- Not yet: infinitely many points where `f''` is 0 or not defined, on ℝ
+  (`\sin x` without an interval: `inflection-periodic`); a function whose
+  second derivative is 0 on an interval (`analysis-linear`).
+- Values for the eye: powers of `a + b\sqrt{m}` multiplied out, a minus
+  taken into a sum of numbers, like roots collected
+  (`f(2 - \sqrt{2}) = (6 - 4\sqrt{2})e^{\sqrt{2} - 2}`), each a verified
+  step.
+
 Statuses: `passed` when every fact is exact; `numeric` when a fact rests on
 interval arithmetic, a numerical limit or quadrature. A numerical
 critical point (ADR-0017 §7) gives values `f(c) \approx v` certified by

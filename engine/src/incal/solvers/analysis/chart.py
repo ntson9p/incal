@@ -1,5 +1,5 @@
-r"""Critical points, monotonicity and local extrema (ADR-0018, P4.9c): the
-steps a teacher writes.
+r"""Critical points, monotonicity and local extrema; concavity and
+inflection points (ADR-0018, P4.9c): the steps a teacher writes.
 
 1. the domain (the steps of :mod:`.domain`);
 2. the derivative (the derivative solver), written as one fraction when it
@@ -13,6 +13,13 @@ steps a teacher writes.
 6. the claims: ``f`` increases (decreases) on the runs of intervals where
    ``f' > 0`` (``< 0``); a local maximum (minimum) where the sign changes
    from ``+`` to ``-`` (``-`` to ``+``), the first-derivative test.
+
+For concavity the same steps go one derivative further: ``f''`` (the
+derivative solver on ``f'``), the points where it is 0 or not defined, its
+sign chart; ``f`` is concave up (down) on the runs where ``f'' > 0``
+(``< 0``), joined across a point only where the slope ``f'`` does not jump
+against the concavity (:func:`incal.verify.chart.slope_joins`), and has an
+inflection point where ``f''`` changes sign.
 
 The pipeline (:mod:`incal.pipeline_analysis`) solves and verifies the
 sub-problems; this module builds the steps from what they found. The
@@ -45,7 +52,9 @@ from incal.ir.nodes import (
     Eq,
     Expr,
     Frac,
+    Gt,
     Interval,
+    Lt,
     Meta,
     Neg,
     Or,
@@ -95,20 +104,34 @@ def one_fraction(e: Expr, x: Sym) -> Expr | None:
 
 
 def derivative_steps(
-    d: Definition, raw: Expr, steps: tuple[Step, ...], tidy: Expr | None
+    d: Definition, raw: Expr, steps: tuple[Step, ...], tidy: Expr | None, order: int = 1
 ) -> list[Step]:
-    """``f'(x)`` by the derivative solver's steps, then as one fraction."""
-    call = derivative_key(d)
-    out = [fact("fn.derivative", "fn-derivative", call, raw, {"f": d.call}, children=steps)]
+    """``f'(x)`` (``f''(x)``, from ``f'(x)``) by the derivative solver's
+    steps, then as one fraction."""
+    call = derivative_key(d, order)
+    if order == 1:
+        first = fact("fn.derivative", "fn-derivative", call, raw, {"f": d.call}, children=steps)
+    else:
+        first = fact(
+            "fn.derivative",
+            "fn-second-derivative",
+            call,
+            raw,
+            {"call": derivative_key(d, order - 1)},
+            children=steps,
+        )
+    out = [first]
     if tidy is not None and tidy != raw:
         out.append(fact("fn.one-fraction", "fn-one-fraction", raw, tidy, {"call": call}))
     return out
 
 
-def zeros_step(d: Definition, written: Expr, steps: tuple[Step, ...], answer: Expr) -> Step:
-    """``f'(x) = 0`` solved: ``f'(x)`` written out, then the equation's
-    steps."""
-    call = derivative_key(d)
+def zeros_step(
+    d: Definition, written: Expr, steps: tuple[Step, ...], answer: Expr, order: int = 1
+) -> Step:
+    """``f'(x) = 0`` (``f''(x) = 0``) solved: the derivative written out,
+    then the equation's steps."""
+    call = derivative_key(d, order)
     goal = Eq(call, num(0))
     first = fact(
         "fn.substitute-derivative",
@@ -118,24 +141,25 @@ def zeros_step(d: Definition, written: Expr, steps: tuple[Step, ...], answer: Ex
         {"call": call},
         level=Level.MINOR,
     )
-    return fact(
-        "fn.critical-zeros",
-        "fn-critical-zeros",
-        goal,
-        answer,
-        {"call": call},
-        children=(first, *steps),
+    rule, key = (
+        ("fn.critical-zeros", "fn-critical-zeros")
+        if order == 1
+        else ("fn.second-zeros", "fn-second-zeros")
     )
+    return fact(rule, key, goal, answer, {"call": call}, children=(first, *steps))
 
 
-def undefined_step(eq: Eq, steps: tuple[Step, ...], answer: Expr, d: Definition) -> Step:
-    """Where ``f'`` is not defined: the solutions of a cut equation."""
+def undefined_step(
+    eq: Eq, steps: tuple[Step, ...], answer: Expr, d: Definition, order: int = 1
+) -> Step:
+    """Where ``f'`` (``f''``) is not defined: the solutions of a cut
+    equation."""
     return fact(
         "fn.derivative-undefined",
         "fn-derivative-undefined",
         eq,
         answer,
-        {"equation": eq, "call": derivative_key(d)},
+        {"equation": eq, "call": derivative_key(d, order)},
         children=steps,
     )
 
@@ -149,6 +173,19 @@ def critical_step(before: Expr, points: list[Expr], x: Sym, left_out: list[Expr]
         params["left_out"] = listed(left_out, x)
         key += "-left-out"
     return fact("fn.critical-points", key, before, after, params)
+
+
+def candidates_step(d: Definition, before: Expr, points: list[Expr], left_out: list[Expr]) -> Step:
+    """The points where ``f''`` is 0 or not defined, inside the domain:
+    only there can the concavity change."""
+    x = d.x
+    after = listed(points, x)
+    params: dict[str, Param] = {"points": after, "call": derivative_key(d, 2)}
+    key = "fn-inflection-candidates" if points else "fn-inflection-candidates-none"
+    if left_out:
+        params["left_out"] = listed(left_out, x)
+        key += "-left-out"
+    return fact("fn.inflection-candidates", key, before, after, params)
 
 
 # -- the sign chart ------------------------------------------------------------------
@@ -208,9 +245,9 @@ def _value(e: Expr, x: Sym, t: Fraction, ctx: Context) -> Expr:
     return found.result if found is not None else written
 
 
-def chart_step(d: Definition, cells: list[list[Cell]], cuts: list[Expr]) -> Step:
-    """The sign chart: a verified test in each cell."""
-    call = derivative_key(d)
+def chart_step(d: Definition, cells: list[list[Cell]], cuts: list[Expr], order: int = 1) -> Step:
+    """The sign chart of ``f'`` (``f''``): a verified test in each cell."""
+    call = derivative_key(d, order)
     tests: list[Step] = []
     for cell in (c for piece in cells for c in piece):
         point = num(cell.test)
@@ -219,6 +256,7 @@ def chart_step(d: Definition, cells: list[list[Cell]], cuts: list[Expr]) -> Step
             "point": point,
             "interval": cell.interval(),
             "call": At(call, d.x, point),
+            "sign": Gt(call, num(0)) if cell.sign > 0 else Lt(call, num(0)),
         }
         if rational_value(cell.value) is None:
             key += "-approx"
@@ -261,18 +299,25 @@ def bare(items: list[Expr]) -> Expr:
     return items[0] if len(items) == 1 else Tuple(tuple(items), Meta(hints=("bare",)))
 
 
-def runs(cells: list[list[Cell]], sign: int) -> list[Interval]:
-    """The open intervals where ``f'`` has the sign ``sign`` (neighbouring
-    cells joined across their cut point)."""
+def runs(
+    cells: list[list[Cell]], sign: int, apart: list[list[bool]] | None = None
+) -> list[Interval]:
+    """The open intervals where the derivative has the sign ``sign``
+    (neighbouring cells joined across their cut point, unless ``apart``
+    says they stay apart there)."""
     out: list[Interval] = []
-    for piece in cells:
+    for p, piece in enumerate(cells):
         i = 0
         while i < len(piece):
             if piece[i].sign != sign:
                 i += 1
                 continue
             j = i
-            while j + 1 < len(piece) and piece[j + 1].sign == sign:
+            while (
+                j + 1 < len(piece)
+                and piece[j + 1].sign == sign
+                and not (apart is not None and apart[p][j])
+            ):
                 j += 1
             out.append(Cell(piece[i].lo, piece[j].hi, Fraction(0), num(0), sign).interval())
             i = j + 1
@@ -289,6 +334,53 @@ def monotonicity(cells: list[list[Cell]], intervals: Expr) -> tuple[Expr, Step]:
     joins = any(a.sign == b.sign for piece in cells for a, b in pairwise(piece))
     key = "fn-monotonicity-joined" if joins else "fn-monotonicity"
     return answer, fact("fn.monotonicity", key, intervals, answer)
+
+
+def concavity(
+    d: Definition, cells: list[list[Cell]], intervals: Expr, apart: list[list[bool]]
+) -> tuple[Expr, Step]:
+    """Concave up and concave down on the runs of signs of ``f''``."""
+    up, down = (
+        Claim("concave_up", tuple(runs(cells, 1, apart))),
+        Claim("concave_down", tuple(runs(cells, -1, apart))),
+    )
+    answer = Tuple((up, down), Meta(hints=("parts",)))
+    same = [
+        (a.hi, apart[p][j])
+        for p, piece in enumerate(cells)
+        for j, (a, b) in enumerate(pairwise(piece))
+        if a.sign == b.sign and a.hi is not None
+    ]
+    kept = [c for c, stays in same if stays]
+    params: dict[str, Param] = {"call": derivative_key(d, 2), "slope": derivative_key(d)}
+    if kept:
+        key = "fn-concavity-apart"
+        params["points"] = bare(kept)
+    elif same:
+        key = "fn-concavity-joined"
+    else:
+        key = "fn-concavity"
+    return answer, fact("fn.concavity", key, intervals, answer, params)
+
+
+def inflections(
+    d: Definition, cells: list[list[Cell]], intervals: Expr, ctx: Context
+) -> tuple[Expr, Step]:
+    """The inflection points: where ``f''`` changes sign, with the value of
+    ``f`` at each (computed in steps)."""
+    points: list[Expr] = []
+    values: list[Step] = []
+    for piece in cells:
+        for a, b in pairwise(piece):
+            if a.sign == b.sign or a.hi is None:
+                continue
+            steps, value = value_steps(d, a.hi, ctx)
+            values.extend(steps)
+            points.append(Tuple((a.hi, value)))
+    answer = Claim("inflection_points", tuple(points))
+    params: dict[str, Param] = {"call": derivative_key(d, 2)}
+    step = fact("fn.inflection", "fn-inflection", intervals, answer, params, children=tuple(values))
+    return answer, step
 
 
 def extrema(
@@ -355,11 +447,14 @@ def joined(statements: list[Expr], x: Sym) -> Expr:
 __all__ = [
     "Cell",
     "bare",
+    "candidates_step",
     "cells_of",
     "chart_step",
+    "concavity",
     "critical_step",
     "derivative_steps",
     "extrema",
+    "inflections",
     "joined",
     "monotonicity",
     "one_fraction",

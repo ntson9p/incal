@@ -47,11 +47,14 @@ from incal.present.text import to_text
 from incal.solvers.analysis import AnalysisError, solve_domain, solve_parity, solve_period
 from incal.solvers.analysis.chart import (
     Cell,
+    candidates_step,
     cells_of,
     chart_step,
+    concavity,
     critical_step,
     derivative_steps,
     extrema,
+    inflections,
     joined,
     monotonicity,
     one_fraction,
@@ -86,6 +89,7 @@ from incal.verify.chart import (
     listed,
     members,
     ordered_points,
+    slope_joins,
     statement_values,
     value_of,
 )
@@ -349,6 +353,8 @@ class _Study:
     cells: list[list[Cell]] | None
     answer_only: bool
     notes: tuple[str, ...]
+    first: Expr | None = None
+    """``f'`` as written (the slope, for the concavity's joins)."""
 
 
 def _equation_outcome(  # noqa: PLR0917 - the equation and the checks
@@ -394,10 +400,14 @@ def _study(
     oracle: bool,
     *,
     chart: bool,
+    order: int = 1,
 ) -> _Study:
     """The domain, ``f'``, its zeros and the points where it is not
-    defined, the critical points and (with ``chart``) the sign chart."""
+    defined, the critical points and (with ``chart``) the sign chart. With
+    ``order`` 2, ``f''`` in place of ``f'``: its zeros, where it is not
+    defined, the points inside the domain and its sign chart."""
     x = d.x
+    errors = _ERRORS[order]
     if len(d.variables) != 1:
         raise AnalysisError("analysis-not-yet", "several variables: P4.9d")
     facts: dict[Expr, Fact] = {}
@@ -434,33 +444,36 @@ def _study(
     written = tidy if tidy is not None else derived.result
     steps.extend(derivative_steps(d, derived.result, derived.steps, tidy))
     facts[derivative_key(d)] = Fact(written, Verification(status, "the derivative's steps"))
+    first = written
+    if order == 2:
+        written = _second_derivative(d, first, ctx, symbolic, steps=steps, facts=facts)
     # f'(x) = 0
     goal = Eq(written, Int(0))
     zeros = _equation_outcome(goal, x, ctx, symbolic, compare, oracle)
     if zeros is None:
-        raise AnalysisError("critical-unsolved", "f'(x) = 0 is not solved")
+        raise AnalysisError(errors.unsolved, "the derivative = 0 is not solved")
     zeros_answer, zero_steps, zeros_ok, alone = zeros
     answer_only = answer_only or alone
     facts[goal] = Fact(zeros_answer, zeros_ok)
-    steps.append(zeros_step(d, written, zero_steps, zeros_answer))
+    steps.append(zeros_step(d, written, zero_steps, zeros_answer, order))
     zero_values = statement_values(zeros_answer, x)
     if zero_values is None:
-        raise AnalysisError("analysis-constant", "f' = 0 on an interval")
+        raise AnalysisError(errors.constant, "the derivative is 0 on an interval")
     # where f' is not defined
-    cuts = cut_equations(d, written)
+    cuts = cut_equations(d, written, order=order)
     if cuts is None:
         raise AnalysisError("domain-unsupported", "a derivative whose domain is not modelled")
     undefined: list[tuple[Eq, Expr, tuple[Step, ...], list[Expr]]] = []
     for eq in cuts[0]:
         solved = _equation_outcome(eq, x, ctx, symbolic, compare, oracle)
         if solved is None:
-            raise AnalysisError("critical-undefined-unsolved", "a cut equation is not solved")
+            raise AnalysisError(errors.undefined, "a cut equation is not solved")
         eq_answer, eq_steps, eq_ok, alone = solved
         answer_only = answer_only or alone
         facts[eq] = Fact(eq_answer, eq_ok)
         values = statement_values(eq_answer, x)
         if values is None:
-            raise AnalysisError("critical-undefined-unsolved", "not a list of points")
+            raise AnalysisError(errors.undefined, "not a list of points")
         undefined.append((eq, eq_answer, eq_steps, values))
     n = Numbers(compare)
     pieces = domain_pieces(domain.result, x, n)
@@ -474,7 +487,9 @@ def _study(
             for v in values:
                 listed_members = members(n, v, piece.lo, piece.hi)
                 if listed_members is None:
-                    return _families_study(d, steps, facts, zeros_answer, undefined, chart=chart)
+                    return _families_study(
+                        d, steps, facts, zeros_answer, undefined, chart=chart, order=order
+                    )
                 if family_index(v) is not None:
                     listed_members = [_tidy(m, ctx) for m in listed_members]
                 here.extend(listed_members)
@@ -485,7 +500,7 @@ def _study(
         points.append(ordered)
     # the equations a reader sees: those of f' as written with a solution, and
     # the verifier's others only for points they alone give
-    visible = cut_equations(d, written, only_written=True)
+    visible = cut_equations(d, written, order=order, only_written=True)
     seen = {} if visible is None else dict.fromkeys(visible[0])
     shown = [i for i, u in enumerate(undefined) if u[0] in seen and u[3]]
     covered = [*inside[0], *(m for i in shown for m in inside[i + 1])]
@@ -498,11 +513,11 @@ def _study(
     shown.sort()
     for i in shown:
         eq, eq_answer, eq_steps, _ = undefined[i]
-        steps.append(undefined_step(eq, eq_steps, eq_answer, d))
+        steps.append(undefined_step(eq, eq_steps, eq_answer, d, order))
     critical: list[Expr] = []
     for c in (c for piece in points for c in piece):
-        if any(n.sign(c, z) == 0 for z in inside[0]):
-            critical.append(c)
+        if order == 2 or any(n.sign(c, z) == 0 for z in inside[0]):
+            critical.append(c)  # f''(c) = 0, or not defined: every cut point
         elif value_of(substitute(written, {x: c})) is None:
             critical.append(c)  # f'(c) is not defined
     found_values = [v for v in zero_values if family_index(v) is None] + [
@@ -511,19 +526,72 @@ def _study(
     all_cuts = [c for piece in points for c in piece]
     left_out = [v for v in found_values if not any(n.sign(v, c) == 0 for c in all_cuts)]
     before = joined([zeros_answer, *(undefined[i][1] for i in shown)], x)
-    steps.append(critical_step(before, critical, x, _once(left_out, n)))
-    notes = (
-        ("assume-critical-interior",)
-        if any((p.lo is not None and p.lo_in) or (p.hi is not None and p.hi_in) for p in pieces)
-        else ()
-    )
+    if order == 1:
+        steps.append(critical_step(before, critical, x, _once(left_out, n)))
+    else:
+        steps.append(candidates_step(d, before, critical, _once(left_out, n)))
+    ends = any((p.lo is not None and p.lo_in) or (p.hi is not None and p.hi_in) for p in pieces)
+    notes = ("assume-critical-interior",) if ends and order == 1 else ()
     cells = None
     if chart:
         cells = cells_of(pieces, points, written, x, ctx=ctx, n=n)
         if cells is None:
-            raise AnalysisError("analysis-sign-undecided", "a sign of f' is not decided")
-        steps.append(chart_step(d, cells, all_cuts))
-    return _Study(tuple(steps), facts, listed(critical, x), cells, answer_only, notes)
+            raise AnalysisError("analysis-sign-undecided", "a sign is not decided")
+        steps.append(chart_step(d, cells, all_cuts, order))
+    return _Study(tuple(steps), facts, listed(critical, x), cells, answer_only, notes, first)
+
+
+@dataclass(frozen=True)
+class _Errors:
+    """The error keys of a study of ``f'`` or ``f''``."""
+
+    unsolved: str
+    constant: str
+    undefined: str
+    periodic: str
+
+
+_ERRORS: Final = {
+    1: _Errors(
+        "critical-unsolved", "analysis-constant", "critical-undefined-unsolved", "analysis-periodic"
+    ),
+    2: _Errors(
+        "inflection-unsolved",
+        "analysis-linear",
+        "inflection-undefined-unsolved",
+        "inflection-periodic",
+    ),
+}
+
+
+def _second_derivative(
+    d: Definition,
+    first: Expr,
+    ctx: Context,
+    symbolic: SymbolicCheck | None,
+    *,
+    steps: list[Step],
+    facts: dict[Expr, Fact],
+) -> Expr:
+    """``f''``: the derivative solver on ``f'`` as written, its steps and
+    its fact; the result as one fraction when it has denominators."""
+    x = d.x
+    found = solve_derivative(Derivative(first, x), ctx)
+    if found is None:
+        raise AnalysisError("analysis-second-derivative-unsolved", "no second derivative")
+    derived = verify_derivation(found, symbolic)
+    status = worst_status(derived.steps) if derived.steps else VStatus.PASSED
+    if status not in (VStatus.PASSED, VStatus.NUMERIC):
+        raise AnalysisError(
+            "analysis-second-derivative-unsolved", "the second derivative is not verified"
+        )
+    tidy = one_fraction(derived.result, x)
+    written = tidy if tidy is not None else derived.result
+    steps.extend(derivative_steps(d, derived.result, derived.steps, tidy, order=2))
+    facts[derivative_key(d, 2)] = Fact(
+        written, Verification(status, "the second derivative's steps")
+    )
+    return written
 
 
 def _tidy(value: Expr, ctx: Context) -> Expr:
@@ -549,9 +617,12 @@ def _families_study(
     undefined: list[tuple[Eq, Expr, tuple[Step, ...], list[Expr]]],
     *,
     chart: bool,
+    order: int,
 ) -> _Study:
     """Families of critical points without a bounded interval: the zeros of
     ``f'`` themselves, when ``f`` and ``f'`` are defined everywhere."""
+    if order == 2:
+        raise AnalysisError(_ERRORS[2].periodic, "a family of points in an unbounded interval")
     if chart or d.interval is not None or function_domain(d.body, d.x) != ():
         raise AnalysisError("analysis-periodic", "a family of points in an unbounded interval")
     if any(u[3] for u in undefined):
@@ -590,6 +661,44 @@ def _extrema(
     assert study.cells is not None
     answer, step = extrema(d, study.cells, _cells_tuple(study), ctx)
     return _claimed(d, study, answer, step, symbolic, compare, notes=True)
+
+
+def _concavity(
+    d: Definition, ctx: Context, symbolic: SymbolicCheck | None, compare: Compare, oracle: bool
+) -> _Found:
+    study = _study(d, ctx, symbolic, compare, oracle, chart=True, order=2)
+    assert study.cells is not None
+    answer, step = concavity(d, study.cells, _cells_tuple(study), _apart(d, study, compare))
+    return _claimed(d, study, answer, step, symbolic, compare, notes=False)
+
+
+def _apart(d: Definition, study: _Study, compare: Compare) -> list[list[bool]]:
+    """For each cut point of the chart of ``f''``: do neighbouring cells of
+    one sign stay apart there (the slope jumps against the concavity)?"""
+    assert study.cells is not None and study.first is not None
+    n = Numbers(compare)
+    out: list[list[bool]] = []
+    for piece in study.cells:
+        flags: list[bool] = []
+        for a, b in pairwise(piece):
+            joins = True
+            if a.sign == b.sign and a.hi is not None:
+                found = slope_joins(study.first, d.x, a.hi, a.sign, n)
+                if found is None:
+                    raise AnalysisError("analysis-sign-undecided", "a jump of f' is not decided")
+                joins = found
+            flags.append(not joins)
+        out.append(flags)
+    return out
+
+
+def _inflection_points(
+    d: Definition, ctx: Context, symbolic: SymbolicCheck | None, compare: Compare, oracle: bool
+) -> _Found:
+    study = _study(d, ctx, symbolic, compare, oracle, chart=True, order=2)
+    assert study.cells is not None
+    answer, step = inflections(d, study.cells, _cells_tuple(study), ctx)
+    return _claimed(d, study, answer, step, symbolic, compare, notes=False)
 
 
 def _cells_tuple(study: _Study) -> Expr:
@@ -636,6 +745,8 @@ SOLVERS: Final[
     "critical_points": _critical_points,
     "monotonicity": _monotonicity,
     "extrema": _extrema,
+    "concavity": _concavity,
+    "inflection_points": _inflection_points,
 }
 """The tasks of ADR-0018 that have a solver."""
 

@@ -29,6 +29,7 @@ from incal.core.strategy import Strategy, attempt, first_rule, label, repeat, se
 from incal.ir.build import mul, neg, num
 from incal.ir.match import Bindings, get_expr
 from incal.ir.nodes import (
+    Add,
     Apply,
     Const,
     ConstKind,
@@ -499,6 +500,88 @@ def _surd_value(e: Expr) -> Expr | None:
     return root if whole == 0 else mul(Int(base**whole), root)
 
 
+MAX_SURD_POWER = 6
+"""``(a + b\\sqrt{m})^n`` is multiplied out up to this ``n``."""
+
+
+def _surd_power_value(e: Expr) -> Expr | None:
+    """``(a + b\\sqrt{m})^n`` for rational ``a``, ``b`` and a whole ``n``
+    from 2 to :data:`MAX_SURD_POWER`, multiplied out
+    (``(2 - \\sqrt{2})^2 = 6 - 4\\sqrt{2}``)."""
+    if not isinstance(e, Pow) or not isinstance(e.base, Add):
+        return None
+    n = rational_value(e.exp)
+    if n is None or n.denominator != 1 or not 2 <= n <= MAX_SURD_POWER:
+        return None
+    a, b, m = Fraction(0), Fraction(0), 0
+    for t in e.base.terms:
+        s = surd_of(t)
+        if s is None:
+            return None
+        if s[1] == 1:
+            a += s[0]
+        elif m in (0, s[1]):
+            m, b = s[1], b + s[0]
+        else:
+            return None
+    if m == 0 or b == 0:
+        return None
+    top, root = Fraction(1), Fraction(0)  # (a + b√m)^k = top + root·√m
+    for _ in range(int(n)):
+        top, root = top * a + root * b * m, top * b + root * a
+    return _surd_sum([(top, 1), (root, m)])
+
+
+def _surd_sum(parts: list[Surd]) -> Expr:
+    """``c_1\\sqrt{m_1} + …`` with like roots collected, in the order they
+    come, terms that are 0 left out."""
+    collected: dict[int, Fraction] = {}
+    for c, m in parts:
+        collected[m] = collected.get(m, Fraction(0)) + c
+    terms = [surd_expr((c, m)) for m, c in collected.items() if c != 0]
+    if not terms:
+        return num(0)
+    return terms[0] if len(terms) == 1 else Add(tuple(terms))
+
+
+def _like_surds_value(e: Expr) -> Expr | None:
+    """A sum of numbers ``c\\sqrt{m}`` with two like roots, collected
+    (``3\\sqrt{3} - 9\\sqrt{3} = -6\\sqrt{3}``)."""
+    if not isinstance(e, Add):
+        return None
+    parts: list[Surd] = []
+    for t in e.terms:
+        found = surd_of(t)
+        if found is None:
+            return None
+        parts.append(found)
+    if len({m for _, m in parts}) == len(parts):
+        return None
+    return _surd_sum(parts)
+
+
+def _negated_sum_value(e: Expr) -> Expr | None:
+    """``-(a - b)`` for numbers, the minus taken inside, positive terms
+    first (``-(2 - \\sqrt{2}) = \\sqrt{2} - 2``)."""
+    if not (isinstance(e, Neg) and isinstance(e.arg, Add)) or e.free_symbols():
+        return None
+    terms = [_minus(t) for t in e.arg.terms]
+    terms.sort(key=_negative)
+    return Add(tuple(terms))
+
+
+def _minus(t: Expr) -> Expr:
+    if isinstance(t, Neg):
+        return t.arg
+    v = rational_value(t)
+    return Neg(t) if v is None else num(-v)
+
+
+def _negative(t: Expr) -> bool:
+    v = rational_value(t)
+    return isinstance(t, Neg) or (v is not None and v < 0)
+
+
 # -- rules --------------------------------------------------------------------------
 def _value_rule(
     rule_id: str, message: str, value: Callable[[Expr], Expr | None], cost: float = 0.5
@@ -541,6 +624,10 @@ ELLIPTIC = _value_rule("val.elliptic", "val-elliptic", _elliptic_value)
 SURD = _value_rule("val.surd", "val-surd", _surd_value)
 """Not one of :data:`VALUE_RULES`: a last tidy of a value for the eye
 (:data:`tidy_surds`), which ``simplify`` would undo."""
+SURD_POWER = _value_rule("val.surd_power", "val-surd-power", _surd_power_value)
+NEGATED_SUM = _value_rule("val.negated_sum", "val-negated-sum", _negated_sum_value)
+LIKE_SURDS = _value_rule("val.like_surds", "val-like-surds", _like_surds_value)
+"""With :data:`SURD`, tidies of values for the eye (:data:`tidy_surds`)."""
 
 VALUE_RULES: tuple[RewriteRule, ...] = (
     TRIG,
@@ -566,12 +653,24 @@ evaluate: Strategy = label(
 """Work out a numeric expression: tidy it, then put in every exact value
 and tidy again, while exact values apply."""
 
-tidy_surds: Strategy = label("tidy-surds", repeat(somewhere(first_rule(SURD)), limit=10))
-"""Whole powers taken out of roots, once a value is worked out."""
+tidy_surds: Strategy = label(
+    "tidy-surds",
+    seq(
+        repeat(somewhere(first_rule(SURD_POWER, NEGATED_SUM)), limit=10),
+        repeat(somewhere(first_rule(SURD)), limit=10),
+        repeat(somewhere(first_rule(LIKE_SURDS)), limit=10),
+    ),
+)
+"""Once a value is worked out: powers of sums with square roots multiplied
+out, minus signs taken into sums, whole powers taken out of roots, then
+like roots collected."""
 
 
 __all__ = [
+    "LIKE_SURDS",
+    "NEGATED_SUM",
     "SURD",
+    "SURD_POWER",
     "VALUE_RULES",
     "evaluate",
     "log_ratio",

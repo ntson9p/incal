@@ -602,21 +602,35 @@ def _fact_critical(
 def _fact_cells(
     step: Step, d: Definition, compare: Compare, facts: Facts = NO_FACTS
 ) -> Verification:
-    """The cells of the sign chart, each tested by a verified step inside."""
+    """The cells of the sign chart of ``f'`` or ``f''`` (the step's
+    left side), each tested by a verified step inside."""
     from incal.verify.chart import cells_check  # noqa: PLC0415 - it imports this module
 
-    cells = cells_check(step.after, d, compare, facts)
+    order = step.before.order if isinstance(step.before, Derivative) else 1
+    cells = cells_check(step.after, d, compare, facts, order)
     statuses = [c.verification.status if c.verification else VStatus.UNKNOWN for c in step.children]
     if not _ok(cells) or not all(st in (VStatus.PASSED, VStatus.NUMERIC) for st in statuses):
         return cells if not _ok(cells) else Verification(VStatus.UNKNOWN, "a test is not verified")
     return Verification(_worst(cells.status, *statuses), cells.method)
 
 
+def _fact_candidates(
+    step: Step, d: Definition, compare: Compare, facts: Facts = NO_FACTS
+) -> Verification:
+    """The points where ``f''`` is 0 or not defined, inside the domain
+    (:func:`incal.verify.chart.candidates_check`)."""
+    from incal.verify.chart import candidates_check  # noqa: PLC0415 - it imports this module
+
+    return candidates_check(step.after, d, compare, facts)
+
+
 FACTS: Final[dict[str, Callable[[Step, Definition, Compare, Facts], Verification]]] = {
     "fn.domain-of": _fact_domain_answer,
     "fn.substitute-derivative": _fact_substitute_derivative,
     "fn.critical-zeros": _fact_by_steps,
+    "fn.second-zeros": _fact_by_steps,
     "fn.critical-points": _fact_critical,
+    "fn.inflection-candidates": _fact_candidates,
     "fn.sign-chart": _fact_cells,
     "fn.domain-leave-out": _fact_leave_out,
     "fn.domain-nonzero": _fact_nonzero,

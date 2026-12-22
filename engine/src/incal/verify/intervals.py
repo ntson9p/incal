@@ -326,6 +326,8 @@ def _power_derivative(e: Pow, x: Sym) -> Expr:
     db = derivative(e.base, x)
     if e.exp.free_of(x):
         n = rational_value(e.exp)
+        if n == 1:
+            return db  # (u^1)' = u', defined where u is (u^0 is not, at u = 0)
         lower = Add((e.exp, Neg(Int(1)))) if n is None else num(n - 1)
         return Mul((e.exp, Pow(e.base, lower), db))
     de = derivative(e.exp, x)

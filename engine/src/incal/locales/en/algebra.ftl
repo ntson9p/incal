@@ -71,6 +71,14 @@ val-log = A logarithm of a power of its base is the exponent: { $formula }.
     .title = Evaluate the logarithm
 val-surd = We take the whole powers out of the root: { $formula }.
     .title = Simplify the root
+val-surd-power = We multiply out the power: { $formula }.
+    .title = Multiply out
+val-negated-sum = We take the minus sign into the brackets: { $formula }.
+    .title = Remove the brackets
+val-like-surds = We collect the like roots: { $formula }.
+    .title = Collect like roots
+tidy-surds = We write the value in its simplest form: powers multiplied out, minus signs inside the brackets, roots simplified.
+    .title = Tidy the value
 
 val-log-number = We write the number as a power and use \(\ln a^k = k\ln a\): { $formula }.
     .title = Simplify the logarithm

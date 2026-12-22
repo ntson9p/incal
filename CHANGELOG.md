@@ -285,6 +285,26 @@ changes only by new optional fields (`AnswerDoc.complete`, `searched`,
   listed (`\tan x` on `(-\frac{\pi}{2}, \frac{\pi}{2})` is defined on the
   whole interval; `\frac{1}{\sin x}` on `(0, 2\pi)` leaves out `\pi`);
   `\ln x \ne 0` leaves out `x = 1` (`\frac{x}{\ln x}`).
+- Concavity and inflection points with steps (P4.9c-2): the domain,
+  `f'(x)`, `f''(x)` (differentiating `f'(x)` once more), `f''(x) = 0`, the
+  equations where `f''` is not defined, the points inside the domain
+  where the concavity can change, a sign chart of `f''`, then the
+  intervals concave up and down or the inflection points `(c, f(c))`.
+  Two intervals of one sign are joined across a point only where the
+  slope does not jump against the concavity: `x^2 + |x|` is concave up on
+  ℝ, `\sqrt[3]{x^2}` is concave down on `(-\infty, 0)` and `(0, \infty)`
+  (a cusp, which the solution explains). An inflection point is where
+  `f''` changes sign and `f` is continuous (corners count). The verifier
+  checks the claims from its own second derivative and sign chart.
+  Refused: infinitely many such points on ℝ (`inflection-periodic`: give
+  an interval), a straight line (`analysis-linear`), a second derivative
+  or an equation that cannot be solved
+  (`analysis-second-derivative-unsolved`, `inflection-unsolved`,
+  `inflection-undefined-unsolved`).
+- Values in analysis answers are tidied in verified steps: powers of
+  `a + b\sqrt{m}` multiplied out, a minus taken into a sum, like roots
+  collected (`f(2 - \sqrt{2}) = (6 - 4\sqrt{2})e^{\sqrt{2} - 2}`,
+  `3\sqrt{3} - 9\sqrt{3} = -6\sqrt{3}`).
 
 ### Changed
 
@@ -296,6 +316,8 @@ changes only by new optional fields (`AnswerDoc.complete`, `searched`,
   the problem). `A=lw` under `solve` is now solved for `w`, and
   `ax+b=0` under `auto` for `x`.
 - `\ln \frac{1}{e}` and `\ln \frac{1}{e^u}` are worked out (`-1`, `-u`).
+- The sign-test steps of a sign chart say `f'(x) > 0` (or `f''(x) < 0`) on
+  the interval, and their titles name the derivative.
 - `x \le 1` and other relations other than `=` now parse (they were
   `parse-unsupported`); a chain `a < b \le c` is one statement.
 - Statements side by side (`x^3-2x-5=0,\ 2 \le x \le 3`) print without
@@ -306,6 +328,13 @@ changes only by new optional fields (`AnswerDoc.complete`, `searched`,
 
 ### Fixed
 
+- The verifier's own derivative wrote `(u^1)'` as `1 \cdot u^0 \cdot u'`,
+  which is undefined where `u = 0`; it is `u'`. (Second derivatives of
+  polynomials could not be evaluated at 0.)
+- A step that solves one part of an `or` into a solution another part
+  already has (`x = 0 \text{ or } \sqrt[3]{x} = 0` to `x = 0 \text{ or } x = 0`)
+  had no certificate; an item with the same solutions as one kept may now
+  be dropped.
 - `\frac{x}{x}=1` was answered "every real number" (and `\sqrt{x}\sqrt{x}`
   read as `x`): the polynomial methods now take only sides written as
   polynomials, and the "every real number" check fails for an equation

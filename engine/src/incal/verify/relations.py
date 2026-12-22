@@ -809,9 +809,9 @@ class _Checker:
         elif len(rb) == 1 and ra:
             results = [self.same(_join(kind, ra, self.x), rb[0], inner)]
         elif not rb:
-            results = [self.same(item, neutral, inner) for item in ra]
+            results = [self._dropped(item, neutral, common, inner) for item in ra]
         elif not ra:
-            results = [self.same(neutral, item, inner) for item in rb]
+            results = [self._dropped(item, neutral, common, inner) for item in rb]
         else:
             return None
         if results is None:
@@ -820,6 +820,23 @@ class _Checker:
         if worst in (VStatus.FAILED, VStatus.UNKNOWN):
             return None  # other certificates may still hold for the whole
         return Verification(worst, "item by item: " + "; ".join(r.method for r in results))
+
+    def _dropped(
+        self, item: Expr, neutral: Expr, kept: list[Expr], context: tuple[Expr, ...]
+    ) -> Verification:
+        """An item one side has and the other has not: it stands for
+        nothing (no solution in an ``or``, every number in an ``and``), or
+        has the same solutions as an item both sides keep (``p`` or ``q``
+        is ``q`` when ``p`` and ``q`` have the same solutions; so is
+        ``p`` and ``q``)."""
+        found = self.same(item, neutral, context)
+        if found.status in (VStatus.PASSED, VStatus.NUMERIC):
+            return found
+        for k in kept:
+            same = self.same(item, k, context)
+            if same.status in (VStatus.PASSED, VStatus.NUMERIC):
+                return Verification(same.status, f"the same as an item kept: {same.method}")
+        return found
 
     def _items(self, s: Expr, kind: type[And] | type[Or]) -> tuple[tuple[Expr, ...], bool]:
         """The items of ``s`` read as a ``kind`` statement, and whether it
