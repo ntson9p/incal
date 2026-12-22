@@ -73,8 +73,8 @@ def test_y_equals_f_keeps_its_v1_reading() -> None:
     [
         (power(x, 2), "route-solve-form"),
         (Eq(Int(2), Int(2)), "route-solve-no-unknown"),
-        (Eq(add(x, y), Int(3)), "route-solve-parameters"),
-        (Eq(y, power(x, 2)), "route-solve-parameters"),
+        (Eq(add(sym("a"), sym("b")), Int(3)), "route-solve-unknown"),
+        (Eq(mul(sym("p"), sym("V")), mul(sym("n"), sym("R"), sym("T"))), "route-solve-unknown"),
         (Eq(deriv(power(x, 2), x), Int(4)), "route-solve-calculus"),
     ],
 )
@@ -286,7 +286,7 @@ def test_no_oracle_gives_numerical_roots() -> None:
 
 def test_route_errors_are_unsolved_with_their_key() -> None:
     # as in v1: the input parses, but the problem is not one we solve yet
-    doc = solve(r"x+y=3", "solve")
+    doc = solve(r"a+b=3", "solve")
     assert doc["status"] == "unsolved"
-    assert doc["error_key"] == "route-solve-parameters"
+    assert doc["error_key"] == "route-solve-unknown"
     assert doc["error"]

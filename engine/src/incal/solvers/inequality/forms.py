@@ -99,6 +99,8 @@ def inequality_form(answer: Expr, x: Sym) -> Expr | None:
     """The inequality an answer ``x \\in S`` stands for (``2 < x \\le 3``,
     ``x < -2 \\text{ or } x \\ge 1``, ``x = 0 \\text{ or } x \\ge 1``);
     ``None`` for ``\\mathbb{R}`` and ``\\varnothing``, which have none."""
+    if isinstance(answer, In) and answer.element == x and isinstance(answer.set, Interval):
+        return _interval_statement(answer.set, x)  # also with parameters (ADR-0017 §8)
     if not is_set_answer(answer, x):
         return None
     assert isinstance(answer, In)

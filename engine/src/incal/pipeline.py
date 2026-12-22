@@ -57,11 +57,14 @@ from incal.ir.nodes import (
     Expr,
     FiniteSet,
     Frac,
+    Gt,
     In,
     Int,
     Integral,
     Interval,
     Limit,
+    Lt,
+    Ne,
     Neg,
     Or,
     Rat,
@@ -97,6 +100,7 @@ from incal.solvers.check import antiderivative_check
 from incal.solvers.derivative import has_derivative, solve_derivative_partial
 from incal.solvers.derivative.variants import solve_implicit, solve_line, solve_point
 from incal.solvers.equation import solve_equation
+from incal.solvers.equation.literal import negated
 from incal.solvers.inequality import inequality_form, is_set_answer, solve_inequality
 from incal.solvers.inequality.forms import is_number
 from incal.solvers.integral import integrate_partial, realify
@@ -333,6 +337,9 @@ class _Outcome:
     searched: Expr | None = None
     """Numerical roots (ADR-0017 §7): the window the answer holds in, when
     it may miss solutions beyond it."""
+    cases: tuple[Expr, ...] = ()
+    """Parameters (ADR-0017 §8): the conditions of the main case the answer
+    holds in, apart from those for the problem to be defined."""
 
 
 def _steps(problem: Problem, ctx: Context) -> Derivation:
@@ -827,7 +834,12 @@ def _solve_equation_problem(
     def numeric(digits: int) -> Derivation | None:
         return solve_equation(goal, x, ctx, numeric=True, digits=digits)
 
-    outcome = _decide_equation(goal, x, derivation, compare, use_oracle, numeric)
+    if problem.parameters:
+        # ADR-0017 §8: the answer holds under the conditions its steps
+        # state; SymPy's answer and numerical roots do not say under which.
+        outcome = _decide_parametric(goal, x, derivation, compare)
+    else:
+        outcome = _decide_equation(goal, x, derivation, compare, use_oracle, numeric)
     clock.lap("verify")
     steps = steps_doc(outcome.steps, bundle) if outcome.steps else []
     answer: AnswerDoc | None = None
@@ -842,6 +854,10 @@ def _solve_equation_problem(
         )
         integers = [s for s in outcome.answer.free_symbols() if s.domain is Domain.INTEGER]
         conditions = [math_doc(In(k, INTEGERS)) for k in integers]
+        if outcome.conditions:
+            conditions.extend(math_doc(c) for c in outcome.conditions)
+        if outcome.cases:
+            _main_case(answer, outcome.cases, bundle)
         if outcome.searched is not None:
             window = math_doc(outcome.searched)
             conditions.append(window)
@@ -863,6 +879,73 @@ def _solve_equation_problem(
         verification=outcome.verification,
         steps=steps,
     )
+
+
+def _decide_parametric(goal: Expr, x: Sym, d: Derivation | None, compare: Compare) -> _Outcome:
+    """ADR-0017 §8: ``full_steps`` when the steps are verified and reach
+    solutions that the answer check accepts where the conditions on the
+    parameters that the steps state hold; else ``unsolved``. No SymPy
+    answer and no numerical roots: they do not say under which conditions
+    they hold."""
+    if d is not None:
+        where = tuple(c for c in derivation_conditions(d.steps) if c.free_of(x))
+        if isinstance(goal, Eq):
+            found = _steps_outcome(goal, x, d, compare, use_oracle=False, where=where)
+        else:
+            found = _parametric_set(goal, x, d, compare, where)
+        if found is not None and found.verification["status"] != VStatus.UNKNOWN.value:
+            domain = {
+                c
+                for top in d.steps
+                for st in top.walk_solution()
+                if st.rule_id in ("eq.parameter_domain", "ineq.parameter_domain")
+                for c in st.conditions_added
+            }
+            cases = tuple(c for c in where if c not in domain)
+            return replace(found, conditions=_implied_dropped(where), cases=cases)
+    return _Outcome("unsolved", (), None, None, _vdoc(VStatus.UNKNOWN, "no verified answer"))
+
+
+def _implied_dropped(conditions: tuple[Expr, ...]) -> tuple[Expr, ...]:
+    """``a \\ne 0`` left out when ``a > 0`` or ``a < 0`` is also there."""
+    signed = {c.lhs for c in conditions if isinstance(c, (Gt, Lt)) and c.rhs == Int(0)}
+    return tuple(
+        c for c in conditions if not (isinstance(c, Ne) and c.rhs == Int(0) and c.lhs in signed)
+    )
+
+
+def _parametric_set(
+    goal: Expr, x: Sym, d: Derivation, compare: Compare, where: tuple[Expr, ...]
+) -> _Outcome | None:
+    """``full_steps`` for verified steps to an interval whose ends hold
+    parameters, certified to have the solutions of ``goal`` (ADR-0017 §8)."""
+    if not (isinstance(d.result, In) and d.result.element == x):
+        return None
+    step_status = worst_status(d.steps) if d.steps else VStatus.PASSED
+    if step_status == VStatus.FAILED:
+        return None
+    check = same_solutions(goal, d.result, x, compare, where)
+    if check.status in (VStatus.FAILED, VStatus.UNKNOWN):
+        return None
+    status = _weakest(step_status, check.status)
+    return _Outcome("full_steps", d.steps, d.result, None, _vdoc(status, f"steps; {check.method}"))
+
+
+def _main_case(answer: AnswerDoc, conditions: tuple[Expr, ...], bundle: Bundle) -> None:
+    """The note of an answer that holds under ``conditions`` on the
+    parameters (ADR-0017 §8): them, and the cases left out."""
+    joined = conditions[0] if len(conditions) == 1 else And(conditions)
+    others = tuple(negated(c) for c in conditions)
+    excluded = others[0] if len(others) == 1 else Or(others)
+    key = "answer-main-case"
+    answer["note"] = bundle.format(
+        key,
+        {
+            "condition": MathValue(to_latex(joined), to_text(joined)),
+            "excluded": MathValue(to_latex(excluded), to_text(excluded)),
+        },
+    )
+    answer["note_key"] = key
 
 
 def _decide_equation(  # noqa: PLR0917 - the problem, its steps and the checks
@@ -891,15 +974,20 @@ def _decide_equation(  # noqa: PLR0917 - the problem, its steps and the checks
     return _Outcome("unsolved", (), None, None, _vdoc(VStatus.UNKNOWN, "no verified answer"))
 
 
-def _steps_outcome(
-    goal: Eq, x: Sym, d: Derivation | None, compare: Compare, use_oracle: bool
+def _steps_outcome(  # noqa: PLR0917 - the problem, its steps and the checks
+    goal: Eq,
+    x: Sym,
+    d: Derivation | None,
+    compare: Compare,
+    use_oracle: bool,
+    where: tuple[Expr, ...] = (),
 ) -> _Outcome | None:
     """``full_steps`` for verified steps to exact solutions that the answer
-    check accepts."""
+    check accepts (where the conditions ``where`` hold)."""
     if d is not None and _solved(d.result, x):
         step_status = worst_status(d.steps) if d.steps else VStatus.PASSED
         if step_status != VStatus.FAILED:
-            check = _answer_check(goal, d.result, x, compare, use_oracle)
+            check = _answer_check(goal, d.result, x, compare, use_oracle, where)
             if check.status != VStatus.FAILED:
                 return _Outcome(
                     "full_steps",
@@ -990,13 +1078,19 @@ def _solved(e: Expr, x: Sym) -> bool:
     return isinstance(e, In) and e.element == x and e.set == REALS
 
 
-def _answer_check(
-    goal: Eq, answer: Expr, x: Sym, compare: Compare, use_oracle: bool
+def _answer_check(  # noqa: PLR0917 - the problem, its answer and the checks
+    goal: Eq,
+    answer: Expr,
+    x: Sym,
+    compare: Compare,
+    use_oracle: bool,
+    where: tuple[Expr, ...] = (),
 ) -> Verification:
-    """Every value solves ``goal`` and none is missing: by a certificate
+    """Every value solves ``goal`` and none is missing (where the
+    conditions ``where`` on the parameters hold): by a certificate
     (Sturm's count for a polynomial), else by substitution and agreement
     with SymPy's solutions (``unknown`` when that cannot be had)."""
-    direct = same_solutions(goal, answer, x, compare)
+    direct = same_solutions(goal, answer, x, compare, where)
     if direct.status != VStatus.UNKNOWN:
         return direct
     found = solution_families(answer, x)
@@ -1007,7 +1101,7 @@ def _answer_check(
             return Verification(
                 VStatus.FAILED, "a solution is outside the domain: a side is undefined there"
             )
-        check = compare(substitute(sub(goal.lhs, goal.rhs), {x: v}), Int(0), ())
+        check = compare(substitute(sub(goal.lhs, goal.rhs), {x: v}), Int(0), where)
         if check.status == VStatus.FAILED:
             return Verification(
                 VStatus.FAILED, f"a solution does not satisfy the equation: {check.method}"
@@ -1105,7 +1199,10 @@ def _solve_inequality_problem(
         return equivalent(a, b, symbolic, where)
 
     derivation = None if found is None else verify_derivation(found, symbolic, unknown=x)
-    outcome = _decide_inequality(goal, x, derivation, compare, use_oracle)
+    if problem.parameters:
+        outcome = _decide_parametric(goal, x, derivation, compare)
+    else:
+        outcome = _decide_inequality(goal, x, derivation, compare, use_oracle)
     clock.lap("verify")
     steps = steps_doc(outcome.steps, bundle) if outcome.steps else []
     answer: AnswerDoc | None = None
@@ -1115,6 +1212,8 @@ def _solve_inequality_problem(
         answer = AnswerDoc(
             latex=to_latex(outcome.answer), text=to_text(outcome.answer), alt_forms=alt
         )
+        if outcome.cases:
+            _main_case(answer, outcome.cases, bundle)
     clock.lap("present")
     return SolutionDoc(
         schema=SCHEMA_ID,
@@ -1123,7 +1222,7 @@ def _solve_inequality_problem(
         problem=_problem_doc(source, problem),
         assumptions=[],
         answer=answer,
-        conditions=[],
+        conditions=[math_doc(c) for c in outcome.conditions],
         verification=outcome.verification,
         steps=steps,
     )
@@ -1261,7 +1360,10 @@ def _solve_system_problem(
         return equivalent(a, b, symbolic, where)
 
     derivation = None if found is None else verify_derivation(found, symbolic, unknowns=unknowns)
-    outcome = _decide_system(goal, unknowns, derivation, compare, use_oracle)
+    if problem.parameters:
+        outcome = _decide_parametric_system(goal, unknowns, derivation, compare)
+    else:
+        outcome = _decide_system(goal, unknowns, derivation, compare, use_oracle)
     clock.lap("verify")
     steps = steps_doc(outcome.steps, bundle) if outcome.steps else []
     answer: AnswerDoc | None = None
@@ -1272,6 +1374,8 @@ def _solve_system_problem(
             text=to_text(outcome.answer),
             alt_forms=[] if alt is None else [math_doc(alt)],
         )
+        if outcome.cases:
+            _main_case(answer, outcome.cases, bundle)
     clock.lap("present")
     return SolutionDoc(
         schema=SCHEMA_ID,
@@ -1280,7 +1384,7 @@ def _solve_system_problem(
         problem=_problem_doc(source, problem),
         assumptions=[],
         answer=answer,
-        conditions=[],
+        conditions=[math_doc(c) for c in outcome.conditions],
         verification=outcome.verification,
         steps=steps,
     )
@@ -1331,6 +1435,34 @@ def _decide_system(
                     oracle_answer,
                     None,
                     _vdoc(check.status, f"{ORACLE_NAME} answer; {check.method}"),
+                )
+    return _Outcome("unsolved", (), None, None, _vdoc(VStatus.UNKNOWN, "no verified answer"))
+
+
+def _decide_parametric_system(
+    goal: Expr, unknowns: tuple[Sym, ...], d: Derivation | None, compare: Compare
+) -> _Outcome:
+    """ADR-0017 §8 for a system: ``full_steps`` when the steps are verified
+    and the answer is certified to have the solutions of the system where
+    the conditions the steps state hold; else ``unsolved`` (no SymPy
+    answer: it does not say under which conditions it holds)."""
+    points = None if d is None else system_points(d.result, unknowns)
+    if d is not None and points is not None:
+        step_status = worst_status(d.steps) if d.steps else VStatus.PASSED
+        free = [c for c in derivation_conditions(d.steps) if all(c.free_of(u) for u in unknowns)]
+        where = tuple(free)
+        if step_status not in (VStatus.FAILED, VStatus.UNKNOWN):
+            answer = system_answer(points, unknowns)
+            check = same_system_solutions(goal, answer, unknowns, compare, where)
+            if check.status in (VStatus.PASSED, VStatus.NUMERIC):
+                return _Outcome(
+                    "full_steps",
+                    d.steps,
+                    answer,
+                    None,
+                    _vdoc(_weakest(step_status, check.status), f"steps; {check.method}"),
+                    conditions=_implied_dropped(where),
+                    cases=where,
                 )
     return _Outcome("unsolved", (), None, None, _vdoc(VStatus.UNKNOWN, "no verified answer"))
 

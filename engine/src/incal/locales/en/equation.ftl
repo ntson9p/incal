@@ -414,9 +414,56 @@ eq-refine-roots-one-exact = We halve the interval again and again, keeping the h
 
 answer-incomplete = We searched for solutions only for { $window }; there may be others outside it.
 
+## Parameters (ADR-0017 §8)
+
+eq-parameter-domain = The equation is defined only when { $condition }, so we solve it for those values of the parameters.
+    .title = Where the equation is defined
+
+eq-clear-denominators-parameter = We multiply both sides by the least common denominator \({ $lcd }\) and cancel. It is not 0 where the equation is defined, so the solutions stay the same.
+    .title = Multiply both sides by { $lcd }
+
+eq-factor-unknown = We take out { $x }, the common factor of the terms that have it.
+    .title = Factor out { $x }
+
+eq-divide-parameter = We divide both sides by { $c }. That needs { $condition }; the case { $excluded } is left out.
+    .title = Divide both sides by { $c }
+
+eq-multiply-parameter = We multiply both sides by { $c }. That needs { $condition }; the case { $excluded } is left out.
+    .title = Multiply both sides by { $c }
+
+eq-square-root-parameter = The numbers whose square is \({ $k }\) are \({ $root }\) and \(-{ $root }\). They are real when { $condition }; when { $excluded } there is no real solution.
+    .title = Take the square root
+
+eq-even-root-parameter = The real numbers whose { $n }th power is \({ $k }\) are \({ $root }\) and \(-{ $root }\). They are real when { $condition }; when { $excluded } there is no real solution.
+    .title = Take the { $n }th root
+
+eq-quadratic-formula-parameter = We use the quadratic formula \({ $x } = {"\\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}"}\) with \(a = { $a }\), \(b = { $b }\) and \(c = { $c }\); the discriminant is \(b^2 - 4ac = { $d }\). The formula gives the real solutions when { $condition }; the case { $excluded } is left out.
+    .title = Use the quadratic formula
+
+eq-quadratic-formula-parameter-real = We use the quadratic formula \({ $x } = {"\\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}"}\) with \(a = { $a }\), \(b = { $b }\) and \(c = { $c }\). The discriminant \(b^2 - 4ac = { $d }\) is never negative, so the solutions are real.
+    .title = Use the quadratic formula
+
+ineq-parameter-domain = The inequality is defined only when { $condition }, so we solve it for those values of the parameters.
+    .title = Where the inequality is defined
+
+ineq-divide-parameter = We divide both sides by { $c }. It is positive when { $condition }, and then the inequality keeps its direction; the case { $excluded } is left out.
+    .title = Divide both sides by { $c }
+
+ineq-multiply-parameter = We multiply both sides by { $c }. It is positive when { $condition }, and then the inequality keeps its direction; the case { $excluded } is left out.
+    .title = Multiply both sides by { $c }
+
+ineq-divide-parameter-negative = We divide both sides by { $c }. It is negative when { $condition }, and then the inequality sign turns around; the case { $excluded } is left out.
+    .title = Divide both sides by { $c } and turn the sign around
+
+ineq-multiply-parameter-negative = We multiply both sides by { $c }. It is negative when { $condition }, and then the inequality sign turns around; the case { $excluded } is left out.
+    .title = Multiply both sides by { $c } and turn the sign around
+
+answer-main-case = This answer holds when { $condition }. The case { $excluded } is not solved here.
+
 ## Routing errors
 
 route-solve-form = Write an equation or an inequality to solve, for example 2x+3=7 or 2x+3<7.
 route-solve-calculus = Equations and inequalities with derivatives, integrals or limits in them are not supported yet.
 route-solve-no-unknown = There is no unknown to solve for.
-route-solve-parameters = Equations and inequalities with several letters are not supported yet; write one in one unknown, for example x^2-5x+6=0.
+route-solve-unknown = We cannot tell which letter to solve for. Write it after a comma, for example A=\pi r^2, r (one letter for an equation, one for each unknown of a system).
+route-solve-unknown-absent = Each letter after the comma must be an unknown of the problem, written once, for example x+y=a, x-y=b, x, y.

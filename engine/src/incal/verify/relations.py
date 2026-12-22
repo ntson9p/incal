@@ -155,6 +155,7 @@ from incal.ir.subst import substitute
 from incal.verify.evaluate import exact_value, mp_value
 from incal.verify.monotone import reduce_statement
 from incal.verify.numeric import has_approx, numeric_certificate, numeric_shape
+from incal.verify.parametric import parametric_certificate
 from incal.verify.polynomial import degree_bound, interpolate, read_polynomial
 from incal.verify.signs import FLIPPED, decide, number_sign
 from incal.verify.signs import RELATIONS as SIGN_RELATIONS
@@ -216,11 +217,16 @@ def same_solutions(
     ``x``, where the ``conditions`` on other symbols hold? Last, when no
     exact certificate decides, interval arithmetic (ADR-0017 §7) for an
     equation said to have no solution (``e^x = x`` and ``x \\in
-    \\varnothing``) or bracketed in intervals."""
+    \\varnothing``) or bracketed in intervals. Before that, for statements
+    with parameters, the certificates of :mod:`incal.verify.parametric`
+    (ADR-0017 §8)."""
     found = _Checker(x, compare, conditions).same(a, b, ())
     if found.status is not VStatus.UNKNOWN:
         return found
     na, nb = normal(a, x), normal(b, x)
+    with_parameters = parametric_certificate(na, nb, x, compare, conditions)
+    if with_parameters is not None:
+        return with_parameters
     if not (numeric_shape(na, x) or numeric_shape(nb, x)):
         return found
     last = numeric_certificate(na, nb, x, compare, conditions)

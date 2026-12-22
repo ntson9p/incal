@@ -208,7 +208,7 @@ def test_inequalities_route_to_solve() -> None:
     ("latex", "key"),
     [
         ("2<3", "route-solve-no-unknown"),
-        ("x+y<1", "route-solve-parameters"),
+        ("a+b<1", "route-solve-unknown"),
         ("\\frac{d}{dx}x^2<1", "route-solve-calculus"),
     ],
 )

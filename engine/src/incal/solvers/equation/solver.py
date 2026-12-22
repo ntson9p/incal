@@ -13,7 +13,9 @@ The methods, tried in order:
    statement), and pure powers ``a x^n + b = c x^n + d``, ended by a root;
    :mod:`.real_linear`: linear equations whose numbers are real but not
    all rational (``2x + \\sqrt{3} = 5``), with a surd denominator
-   rationalized;
+   rationalized; :mod:`.literal`: equations with parameters (letters
+   other than the unknown, ADR-0017 §8) that are linear, a pure power or
+   a quadratic in the unknown, under the conditions their steps state;
 2. :mod:`.polynomial`: other polynomial equations, by factoring and the
    zero product, or the quadratic formula; each factor is solved by these
    same methods;
@@ -55,6 +57,7 @@ from incal.solvers.equation.absolute import solve_absolute
 from incal.solvers.equation.common import is_solved
 from incal.solvers.equation.exponential import solve_exponential
 from incal.solvers.equation.isolate import solve_linear, solve_power
+from incal.solvers.equation.literal import solve_literal
 from incal.solvers.equation.logarithmic import solve_logarithmic
 from incal.solvers.equation.numeric import solve_numeric
 from incal.solvers.equation.polynomial import solve_polynomial
@@ -73,7 +76,7 @@ def solve_equation(
     (a factor, a case)."""
     if is_solved(goal, x):
         return Derivation.identity(goal)
-    for method in (solve_linear, solve_power, solve_real_linear):
+    for method in (solve_linear, solve_power, solve_real_linear, solve_literal):
         found = method(goal, x, ctx)
         if found is not None:
             return found

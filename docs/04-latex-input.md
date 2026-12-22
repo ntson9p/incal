@@ -213,10 +213,23 @@ hint.
 - Solutions are real by default ([ADR-0017](adr/0017-equations-and-solution-sets.md) §5).
 - Errors (`unsolved` with an `error_key`): `route-solve-form` (`solve` on
   something that is not an equation), `route-solve-no-unknown` (`2=2`),
-  `route-solve-parameters` (more than one letter, until ADR-0015's
-  parameters come to equations), `route-solve-calculus` (a derivative,
-  integral or limit in the equation; differential equations are Phase 5).
-- Not yet: inequalities, systems (`cases`), equations with parameters.
+  `route-solve-unknown` (several letters and none of them `x`, `y`, `z`,
+  `w`, `t`: name the unknown after a comma), `route-solve-unknown-absent`
+  (a letter after the comma that the problem does not have),
+  `route-solve-calculus` (a derivative, integral or limit in the equation;
+  differential equations are Phase 5).
+- **Unknowns and parameters** (ADR-0017 §8). The unknown is the letter
+  after a comma (`A=\pi r^2,\ r`; a system names one letter per unknown,
+  `x+y=a,\ x-y=b,\ x,\ y`); else `x`, then `y`, `z`, `w`, `t`; else the
+  only letter. Every other letter is a parameter, and the answer holds
+  under the conditions the steps state (`x = -\frac{b}{a}` for
+  `a \ne 0`). `auto` solves an equation with several letters when its
+  unknown is named, or when exactly one of its letters is `x`, `y`, `z`,
+  `w` or `t` (`ax+b=0`; `x^2+y^2=25` is not read); `y = mx + b` keeps its
+  v1 reading. An inequality is always solved. A system without named unknowns is solved for all its
+  letters when they are no more than its equations, else for its letters
+  among `x`, `y`, `z`, `w`, `t` when those are at least as many as the
+  equations.
 
 ## 5. Errors
 

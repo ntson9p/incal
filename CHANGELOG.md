@@ -36,7 +36,8 @@ changes only by new optional fields (`AnswerDoc.complete`, `searched`,
   own: each value by substitution, and none missing by Sturm's theorem for
   rational polynomials, else by agreement with SymPy.
 - Error keys `route-solve-form`, `route-solve-no-unknown`,
-  `route-solve-parameters`, `route-solve-calculus`.
+  `route-solve-unknown`, `route-solve-unknown-absent`,
+  `route-solve-calculus`.
 - The equation corpus v1 (331 equations; each stores its real solutions,
   from SymPy, confirmed by Giac or by incal's certificates) and the CI job
   `equations`.
@@ -175,11 +176,35 @@ changes only by new optional fields (`AnswerDoc.complete`, `searched`,
   an answer.
 - `\approx` parses (an answer item, so that answers parse back); a problem
   with `\approx` is refused as `route-solve-form`.
+- Parameters (P4.8b, ADR-0017 §8). The unknown is the letter after a
+  comma (`A=\pi r^2,\ r`; for a system one per unknown,
+  `x+y=a,\ x-y=b,\ x,\ y`), else `x`, `y`, `z`, `w`, `t` in that order;
+  the other letters are real parameters. Equations linear in the unknown
+  or in a power of it, and quadratics, are solved with steps in the main
+  case: each step states the condition it needs (`a \ne 0` to divide by
+  `a`, `A \ge 0` for `\sqrt{\frac{A}{\pi}}`, `a > 0` to divide an
+  inequality), the answer lists every condition in `conditions`, and a
+  note (`note_key` `answer-main-case`) names the case left out ("The case
+  a = 0 is not solved here"). Where the problem is defined only for some
+  values (`\frac{x}{b} = c`), a first step says so
+  (`eq.parameter_domain`). Linear inequalities with parameters, and
+  systems with parameters on the right-hand sides or in the coefficients
+  (`x+y=a, x-y=b`; `ax+y=1, x-y=0`), are solved the same way.
+- Verifier certificates with parameters (`incal.verify.parametric`): exact
+  identities in the unknown and the parameters, with signs and nonzero
+  factors read from the conditions; for systems, rows whose right-hand
+  sides combine the same way, and a point that solves a square system
+  whose determinant is nonzero.
 
 ### Changed
 
 - The `route-unsupported` message names equations among the problems
   the engine solves.
+- `route-solve-parameters` is replaced by `route-solve-unknown` (which
+  letter to solve for cannot be told: write it after a comma) and
+  `route-solve-unknown-absent` (a letter after the comma that is not in
+  the problem). `A=lw` under `solve` is now solved for `w`, and
+  `ax+b=0` under `auto` for `x`.
 - `x \le 1` and other relations other than `=` now parse (they were
   `parse-unsupported`); a chain `a < b \le c` is one statement.
 - `\begin{cases}` and the other system environments now parse as a system

@@ -29,8 +29,11 @@ Phase 4 adds equations (ADR-0017):
 
 * ``auto`` and ``solve``: an equation in one unknown, solved for it over
   the real numbers. ``auto`` keeps reading ``y = f(x)`` as "find
-  ``\\frac{dy}{dx}``" (v1); equations with more than one letter
-  (parameters, ADR-0015) are not solved yet;
+  ``\\frac{dy}{dx}``" (v1). ``solve`` takes the unknown named after a
+  comma (``A = \\pi r^2,\\ r``), else ``x``, ``y``, ``z``, ``w`` or ``t``;
+  the other letters are parameters (ADR-0017 §8). ``auto`` solves an
+  equation with several letters when the unknown is named, or when
+  exactly one of its letters is one of those (``ax + b = 0``);
 * ``auto`` and ``solve``: an inequality in one unknown, or a chain of two;
 * ``auto`` and ``solve``: a system of equations (``\\begin{cases}``, or
   equations separated by commas), solved for all its letters over the
@@ -40,6 +43,7 @@ Phase 4 adds equations (ADR-0017):
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Final
 
 from incal.core.steps import VStatus
 from incal.ir.nodes import (
@@ -111,9 +115,13 @@ class Problem:
     line: Line | None = None
     implicit: Implicit | None = None
     notes: tuple[str, ...] = ()
+    """Message keys of the readings the router chose (assumptions)."""
     unknowns: tuple[Sym, ...] = ()
     """The unknowns of a system, in the order its answer lists them."""
-    """Message keys of the readings the router chose (assumptions)."""
+    parameters: tuple[Sym, ...] = ()
+    """The letters of an equation, inequality or system that are not
+    unknowns (ADR-0017 §8): numbers that are not known, answered under
+    conditions on them."""
 
 
 def route(expr: Expr, task: str = "auto") -> Problem:
@@ -129,6 +137,18 @@ def route(expr: Expr, task: str = "auto") -> Problem:
         return _line_problem(expr, task)
     if task == "implicit_differentiate":
         return _implicit_problem(expr, task)
+    if task in ("auto", "solve"):
+        named = _named_unknowns(expr)
+        if named is not None:
+            relations, unknowns = named
+            if len(relations) > 1:
+                return _system_problem(Tuple(relations, Meta(hints=("bare",))), unknowns)
+            if len(unknowns) > 1:
+                raise RouteError(
+                    "route-solve-unknown",
+                    "one equation is solved for one unknown; write one letter after the comma",
+                )
+            return _equation_problem(relations[0], unknowns[0])
     if task in ("auto", "solve") and is_system(expr):
         return _system_problem(expr)
     if task == "solve":
@@ -166,7 +186,7 @@ def route(expr: Expr, task: str = "auto") -> Problem:
             )
         if task == "differentiate":
             return _implicit_problem(expr, task)
-        if task == "auto" and _one_unknown(expr):
+        if task == "auto" and (_one_unknown(expr) or _one_usual_letter(expr)):
             return _equation_problem(expr)
     if task == "differentiate":
         if isinstance(expr, Tuple):
@@ -300,6 +320,14 @@ def _one_unknown(eq: Eq) -> bool:
     return len(eq.free_symbols()) == 1 and not _has_task_nodes(eq)
 
 
+def _one_usual_letter(eq: Eq) -> bool:
+    """An equation with parameters whose unknown is plain: exactly one of
+    its letters is in :data:`UNKNOWN_ORDER` (``ax + b = 0``, not
+    ``x^2 + y^2 = 25``), without calculus in it."""
+    usual = [s for s in eq.free_symbols() if s.name in UNKNOWN_ORDER]
+    return len(usual) == 1 and not _has_task_nodes(eq)
+
+
 def _has_task_nodes(e: Expr) -> bool:
     return any(isinstance(n, (Derivative, At, Integral, Limit)) for _, n in e.walk()) or any(
         isinstance(n, Apply) and "dependent" in n.hints() for _, n in e.walk()
@@ -313,8 +341,49 @@ def is_inequality(e: Expr) -> bool:
     return isinstance(e, (Lt, Le, Gt, Ge, Ne))
 
 
-def _equation_problem(expr: Expr) -> Problem:
-    """Solve an equation or an inequality for its unknown (ADR-0017 §2)."""
+UNKNOWN_ORDER: Final = ("x", "y", "z", "w", "t")
+"""The letters taken as the unknown, in this order, when the problem does
+not name it (ADR-0017 §8); every other letter is a parameter."""
+
+
+def _named_unknowns(expr: Expr) -> tuple[tuple[Expr, ...], tuple[Sym, ...]] | None:
+    """``A = \\pi r^2,\\ r`` or ``x+y=a,\\ x-y=b,\\ x,\\ y``: relations,
+    then the letters to solve for; ``None`` for any other input."""
+    if not (isinstance(expr, Tuple) and "bare" in expr.hints()):
+        return None
+    items = expr.items
+    split = next((i for i, item in enumerate(items) if isinstance(item, Sym)), None)
+    if split is None or split == 0:
+        return None
+    relations, letters = items[:split], items[split:]
+    if not all(isinstance(r, (Eq, Ne, Lt, Le, Gt, Ge)) or is_inequality(r) for r in relations):
+        return None
+    if not all(isinstance(u, Sym) for u in letters):
+        return None
+    unknowns = tuple(u for u in letters if isinstance(u, Sym))
+    used = {s for r in relations for s in r.free_symbols()}
+    if len(set(unknowns)) != len(unknowns) or not set(unknowns) <= used:
+        raise RouteError(
+            "route-solve-unknown-absent",
+            "each letter after the relations must be an unknown of them, written once",
+        )
+    return relations, unknowns
+
+
+def _default_unknown(free: tuple[Sym, ...]) -> Sym | None:
+    if len(free) == 1:
+        return free[0]
+    for name in UNKNOWN_ORDER:
+        for s in free:
+            if s.name == name:
+                return s
+    return None
+
+
+def _equation_problem(expr: Expr, named: Sym | None = None) -> Problem:
+    """Solve an equation or an inequality for its unknown (ADR-0017 §2):
+    ``named``, else :data:`UNKNOWN_ORDER`, else its only letter. The other
+    letters are parameters (§8)."""
     inequality = is_inequality(expr)
     if not (isinstance(expr, Eq) or inequality):
         raise RouteError(
@@ -330,13 +399,16 @@ def _equation_problem(expr: Expr) -> Problem:
     free = expr.free_symbols()
     if not free:
         raise RouteError("route-solve-no-unknown", f"the {noun} has no unknown to solve for")
-    if len(free) > 1:
+    unknown = named if named is not None else _default_unknown(free)
+    if unknown is None:
         names = ", ".join(s.name for s in free)
         raise RouteError(
-            "route-solve-parameters",
-            f"{what} with several letters ({names}) are not supported yet",
+            "route-solve-unknown",
+            f"which letter is the unknown ({names})? write it after a comma, as A=\\pi r^2, r",
         )
-    return Problem("solve", expr, free[0], kind="inequality" if inequality else "equation")
+    parameters = tuple(s for s in free if s != unknown)
+    kind = "inequality" if inequality else "equation"
+    return Problem("solve", expr, unknown, kind=kind, parameters=parameters)
 
 
 # -- systems ------------------------------------------------------------------------
@@ -360,8 +432,11 @@ def is_system(e: Expr) -> bool:
     )
 
 
-def _system_problem(expr: Expr) -> Problem:
-    """Solve a system of equations for all its letters (ADR-0017 §6)."""
+def _system_problem(expr: Expr, named: tuple[Sym, ...] = ()) -> Problem:
+    """Solve a system of equations (ADR-0017 §6, §8) for the ``named``
+    unknowns, else for all its letters when they are no more than its
+    equations, else for its letters among :data:`UNKNOWN_ORDER` when they
+    are at least as many as the equations, else for all its letters."""
     assert isinstance(expr, (And, Tuple))
     items = expr.items
     if not all(isinstance(i, Eq) for i in items):
@@ -374,16 +449,24 @@ def _system_problem(expr: Expr) -> Problem:
             "route-solve-calculus",
             "equations with derivatives, integrals or limits in them are not supported yet",
         )
-    unknowns = tuple(sorted({s for i in items for s in i.free_symbols()}, key=lambda s: s.name))
-    if not unknowns:
+    letters = tuple(sorted({s for i in items for s in i.free_symbols()}, key=lambda s: s.name))
+    if not letters:
         raise RouteError("route-solve-no-unknown", "the system has no unknown to solve for")
+    usual = tuple(s for s in letters if s.name in UNKNOWN_ORDER)
+    if named:
+        unknowns = named
+    elif len(letters) > len(items) and len(usual) >= len(items):
+        unknowns = usual
+    else:
+        unknowns = letters
+    parameters = tuple(s for s in letters if s not in unknowns)
     if len(unknowns) > MAX_UNKNOWNS:
         raise RouteError(
             "route-system-size",
             f"systems with more than {MAX_UNKNOWNS} unknowns are not supported yet",
         )
     goal = And(items, Meta(hints=("system",)))
-    return Problem("solve", goal, None, kind="system", unknowns=unknowns)
+    return Problem("solve", goal, None, kind="system", unknowns=unknowns, parameters=parameters)
 
 
 def choose_variable(expr: Expr) -> Sym:

@@ -67,8 +67,9 @@ from fractions import Fraction
 
 import mpmath
 
+from incal.algebra.terms import Options, Term, expand, read_sum, write_sum
 from incal.core.steps import Verification, VStatus
-from incal.ir.build import add, mul, num
+from incal.ir.build import add, mul, neg, num
 from incal.ir.nodes import (
     EMPTY_SET,
     REALS,
@@ -102,6 +103,7 @@ from incal.ir.normal import canonical_key, rational_value
 from incal.ir.subst import substitute
 from incal.present.text import to_text
 from incal.verify.evaluate import exact_value, mp_value
+from incal.verify.parametric import Facts
 from incal.verify.relations import Compare, difference, same_solutions
 from incal.verify.signs import number_sign
 
@@ -109,6 +111,9 @@ MAX_CASES = 64
 """Statements with more cases than this are not compared."""
 
 DPS = 50
+EXPANDED = Options(factor=False, expand=True, combine=True)
+MAX_DETERMINANT = 4
+"""Square systems with letters in the coefficients up to this size."""
 ZERO_TOL = mpmath.mpf(10) ** -30
 
 _ORDER = (VStatus.FAILED, VStatus.UNKNOWN, VStatus.NUMERIC, VStatus.PASSED)
@@ -459,6 +464,20 @@ def _witness(rows: Sequence[Row], other: Sequence[Row], n: int) -> list[Fraction
     return None
 
 
+def _determinant(m: Sequence[Sequence[Expr]]) -> Expr:
+    """The determinant, by expansion along the first row, expanded."""
+    if len(m) == 1:
+        return m[0][0]
+    terms: list[Expr] = []
+    for j, a in enumerate(m[0]):
+        if rational_value(a) == 0:
+            continue
+        minor = [list(r[:j]) + list(r[j + 1 :]) for r in m[1:]]
+        term = mul(a, _determinant(minor))
+        terms.append(neg(term) if j % 2 else term)
+    return expand(add(*terms)) if len(terms) > 1 else (expand(terms[0]) if terms else Int(0))
+
+
 # -- the checker ---------------------------------------------------------------------------
 class _Checker:
     def __init__(
@@ -562,7 +581,15 @@ class _Checker:
         """Two cases (``and`` of items): the same solutions?"""
         if _case_key(a) == _case_key(b):
             return Verification(VStatus.PASSED, "the same equations")
-        for method in (self._linear, self._matched, self._substituted, self._combined):
+        methods = (
+            self._linear,
+            self._linear_parametric,
+            self._unique_point,
+            self._matched,
+            self._substituted,
+            self._combined,
+        )
+        for method in methods:
             found = method(a, b)
             if found is not None:
                 return found
@@ -640,6 +667,143 @@ class _Checker:
         which = "first" if first else "second"
         shown = f" at {self._show(witness)}" if witness is not None else ""
         return Verification(VStatus.FAILED, f"linear; only the {which} holds{shown}")
+
+    def _linear_parametric(self, a: Case, b: Case) -> Verification | None:
+        """Linear equations with rational coefficients whose right-hand
+        sides hold parameters (``x + y = a``, ADR-0017 §8): when the rows of
+        each side are independent, as many on both, and each row of ``b``
+        is a combination of the rows of ``a`` whose right-hand sides
+        combine the same way (an identity in the parameters), the two have
+        the same solutions for every value of the parameters (the
+        combination can be undone)."""
+        ra, rb = self._parametric_rows(a), self._parametric_rows(b)
+        if ra is None or rb is None or len(ra) != len(rb):
+            return None
+        n = len(self.unknowns)
+        coefs_a = [(*r[0], Fraction(0)) for r in ra]
+        coefs_b = [(*r[0], Fraction(0)) for r in rb]
+        if _rank(coefs_a, n) != len(ra) or _rank(coefs_b, n) != len(rb):
+            return None
+        statuses: list[VStatus] = []
+        for coefs, const in rb:
+            # coefs = Σ m_j · (row j of a), solved over the rationals
+            columns = [(*(r[0][c] for r in ra), coefs[c]) for c in range(n)]
+            if not _consistent(columns, len(ra)):
+                return None
+            m = _a_solution(columns, len(ra))
+            combined = add(*(mul(num(k), r[1]) for k, r in zip(m, ra, strict=True) if k))
+            check = self.compare(const, combined if any(m) else Int(0), self.conditions)
+            if check.status not in _OK:
+                return None
+            statuses.append(check.status)
+        return Verification(
+            _weakest(*statuses),
+            "linear with parameters on the right: the same equations up to combinations",
+        )
+
+    def _unique_point(self, a: Case, b: Case) -> Verification | None:
+        """One side is a point ``u_i = v_i`` (free of the unknowns), the
+        other ``n`` linear equations in the ``n`` unknowns whose
+        coefficients hold parameters (``ax + y = 1``, ADR-0017 §8): the
+        point solves every equation (an identity in the parameters) and the
+        determinant of the coefficients is not 0 where the conditions hold,
+        so the point is the only solution."""
+        for system, point in ((a, b), (b, a)):
+            values = self._point_values(point)
+            if values is None:
+                continue
+            found = self._only_solution(system, values)
+            if found is not None:
+                return found
+        return None
+
+    def _point_values(self, case: Case) -> dict[Expr, Expr] | None:
+        values: dict[Expr, Expr] = {}
+        for item in case:
+            if not (isinstance(item, Eq) and item.lhs in self.unknowns):
+                return None
+            if any(not item.rhs.free_of(u) for u in self.unknowns) or item.lhs in values:
+                return None
+            values[item.lhs] = item.rhs
+        return values if len(values) == len(self.unknowns) else None
+
+    def _only_solution(self, system: Case, values: dict[Expr, Expr]) -> Verification | None:
+        n = len(self.unknowns)
+        if len(system) != n or n > MAX_DETERMINANT:
+            return None
+        facts = Facts(self.conditions, self.compare)
+        matrix: list[list[Expr]] = []
+        for item in system:
+            if not isinstance(item, Eq) or not facts.defined(difference(item)):
+                return None
+            row = self._symbolic_row(difference(item))
+            if row is None:
+                return None
+            matrix.append(row)
+        if not all(facts.defined(v) for v in values.values()):
+            return None
+        det = _determinant(matrix)
+        if not facts.nonzero(det):
+            return None
+        statuses: list[VStatus] = []
+        for item in system:
+            assert isinstance(item, Eq)
+            check = self.compare(
+                substitute(item.lhs, values), substitute(item.rhs, values), self.conditions
+            )
+            if check.status not in _OK:
+                return None
+            statuses.append(check.status)
+        return Verification(
+            _weakest(*statuses),
+            f"the point solves every equation, and the determinant {to_text(det)} is not 0",
+        )
+
+    def _symbolic_row(self, d: Expr) -> list[Expr] | None:
+        """The coefficients of the unknowns in ``d`` (linear, each free of
+        the unknowns)."""
+        coefs: list[list[Expr]] = [[] for _ in self.unknowns]
+        for t in read_sum(expand(d), EXPANDED):
+            inside = [f for f in t.factors if any(not f[0].free_of(u) for u in self.unknowns)]
+            if not inside:
+                continue
+            if len(inside) != 1 or inside[0][1] != 1 or inside[0][0] not in self.unknowns:
+                return None
+            rest = tuple(f for f in t.factors if f is not inside[0])
+            coefs[self.unknowns.index(inside[0][0])].append(write_sum([Term(t.coef, rest)]))
+        return [add(*c) if len(c) > 1 else (c[0] if c else Int(0)) for c in coefs]
+
+    def _parametric_rows(self, case: Case) -> list[tuple[Row, Expr]] | None:
+        """Each item as ``(a_1, …, a_n)`` and ``c`` for ``a·x = c``: rational
+        coefficients, ``c`` free of the unknowns with parameters in it and
+        defined where the conditions hold; ``None`` without parameters."""
+        if not case or not any(
+            v not in self.unknowns for item in case for v in item.free_symbols()
+        ):
+            return None
+        facts = Facts(self.conditions, self.compare)
+        rows: list[tuple[Row, Expr]] = []
+        for item in case:
+            if not isinstance(item, Eq):
+                return None
+            d = difference(item)
+            if not facts.defined(d):
+                return None
+            coefs = [Fraction(0)] * len(self.unknowns)
+            rest: list[Expr] = []
+            for t in read_sum(expand(d), EXPANDED):
+                if all(b.free_of(u) for b, _ in t.factors for u in self.unknowns):
+                    rest.append(write_sum([t]))
+                    continue
+                if len(t.factors) != 1 or t.factors[0][1] != 1:
+                    return None
+                base = t.factors[0][0]
+                if base not in self.unknowns:
+                    return None
+                coefs[self.unknowns.index(base)] += t.coef
+            const = neg(add(*rest)) if len(rest) > 1 else (neg(rest[0]) if rest else Int(0))
+            rows.append((tuple(coefs), const))
+        return rows
 
     def _show(self, point: Sequence[Fraction]) -> str:
         names = ", ".join(u.name for u in self.unknowns)
@@ -721,8 +885,10 @@ class _Checker:
 
     def _scaled(self, p: Eq, q: Eq) -> Verification | None:
         """``lhs − rhs`` of ``q`` is a nonzero number times that of ``p``, and
-        both are defined on the same set."""
-        dp, dq = domain_key(p, self.unknowns), domain_key(q, self.unknowns)
+        both are defined on the same set (for every value of the
+        parameters: their denominators count too)."""
+        letters = self._letters((p, q))
+        dp, dq = domain_key(p, letters), domain_key(q, letters)
         if dp is None or dp != dq:
             return None
         f, g = difference(p), difference(q)
@@ -773,15 +939,21 @@ class _Checker:
                 )
         return None
 
+    def _letters(self, exprs: Sequence[Expr]) -> tuple[Sym, ...]:
+        """The unknowns, then the parameters of ``exprs`` (the other real
+        letters, by name; ADR-0017 §8)."""
+        others = {v for e in exprs for v in e.free_symbols() if v not in self.unknowns}
+        return (*self.unknowns, *sorted(others, key=lambda v: v.name))
+
     def _nonzero_point(self, exprs: Sequence[Expr]) -> dict[Expr, Expr] | None:
-        """A rational point where every one of ``exprs`` is defined, real
-        and nonzero."""
+        """A rational point (in the unknowns and the parameters) where every
+        one of ``exprs`` is defined, real and nonzero."""
         rng = random.Random("|".join(canonical_key(e) for e in exprs))
+        letters = self._letters(exprs)
         with mpmath.workdps(DPS):
             for scale in (1,) * 40 + (10, 100) * 20:
                 point = {
-                    u: Fraction(rng.randint(-40, 40) * scale, rng.randint(3, 17))
-                    for u in self.unknowns
+                    u: Fraction(rng.randint(-40, 40) * scale, rng.randint(3, 17)) for u in letters
                 }
                 env = {u: mpmath.mpf(v.numerator) / v.denominator for u, v in point.items()}
                 values = [mp_value(e, env) for e in exprs]

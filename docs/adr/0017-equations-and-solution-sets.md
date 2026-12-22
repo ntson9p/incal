@@ -381,6 +381,80 @@ Items 1 to 3 were confirmed with P4.0, items 4 and 5 with P4.7.
   (`x \ne 3`) the root found may be one it excludes, and the verdict is
   `unknown`.
 
+### 8. Parameters (P4.8b; confirmed 2026-12-22)
+- **The unknown.** For `solve` (and `auto`), the unknown is the letter
+  written after a comma: `A=\pi r^2,\ r`; for a system one letter for each
+  unknown, `x+y=a,\ x-y=b,\ x,\ y`. The letters must be distinct and appear
+  in the problem (`route-solve-unknown-absent`). Without them the unknown
+  is `x`, else `y`, `z`, `w`, `t` in that order; for a system with more
+  letters than equations, the letters of that list (when there are enough
+  of them), else all letters. Every other letter is a **parameter**, a real
+  number (`Problem.parameters`). An equation with several letters and none
+  of the list, and no comma, is refused (`route-solve-unknown`). `auto`
+  keeps the v1 readings: an explicit function (`y = mx + b`, `A=\pi r^2`)
+  is differentiated; an equation with exactly one of `x, y, z, w, t` among
+  other letters (`ax + b = 0`) is solved for it.
+- **Main case and conditions.** A step that needs a condition on the
+  parameters says so and adds it (`Step.conditions_added`): dividing by `a`
+  needs `a \ne 0` (`eq-divide-parameter`: "That needs a ≠ 0; the case a = 0
+  is left out"), a square root of `s` needs `s \ge 0`, the quadratic formula
+  `a \ne 0` and `b^2 - 4ac \ge 0` (unless the discriminant is plainly
+  nonnegative), dividing an inequality by `a` takes `a > 0` (or, for a
+  coefficient written with a minus sign, `-a` negative for `a > 0`, the sign
+  turning around). Where the problem itself is defined only for some values
+  (`\frac{x}{b} = c`: `b \ne 0`), a first step `eq.parameter_domain` (or
+  `ineq.parameter_domain`) states it. Conditions are written simply:
+  positive factors left out (`\frac{A}{\pi} \ge 0` is `A \ge 0`), `a^2 > 0`
+  as `a \ne 0`, `a - b > 0` as `a > b`, `bc - ab \ne 0` as `c \ne a` after
+  taking out the common factor `b` (itself `\ne 0` by the domain). The
+  answer document lists every condition in `conditions` (an `a \ne 0`
+  implied by `a > 0` is left out), and, when a step left a case out, a
+  note (`answer-main-case`): "This answer holds when a ≠ 0. The case a = 0
+  is not solved here." The excluded cases are named, not solved (a later
+  addition: a case split would be another answer form).
+- **Methods.** Equations polynomial in the unknown, of degree 1 in it or in
+  a power of it (`x^3 = a`, `V=\frac{4}{3}\pi r^3`), or of degree 2:
+  `solvers.equation.literal`. Each side is kept as written when nothing on
+  it needs collecting. A sum over monomial denominators in the parameters
+  is first multiplied by their least common multiple
+  (`eq-clear-denominators-parameter`). Linear: move the terms with the
+  unknown left and the others right, take out the unknown when several
+  terms have it (`(a + b)x = c`, `eq.factor_unknown`), divide (or multiply
+  by `\frac{1}{c}` for a fraction). A pure power: then a root (an odd one
+  for any value, an even one with its condition). Degree 2: with no
+  constant term, take out `x` (`x(ax + b) = 0`) and solve each factor;
+  otherwise the quadratic formula. When the unknown cancels and the rest
+  depends on the parameters (`x + a = x + b`), there are two cases and the
+  problem is not solved. Linear inequalities: the same steps, then the
+  interval (`x \in (\frac{b}{a}, \infty)`), its inequality form an
+  alternate form. Systems: the system methods of §6 with the equation
+  methods above inside. With parameters only on the right-hand sides the
+  equations are not read as rows of numbers, so substitution is used even
+  when no coefficient is `±1` (a known limit: elimination would avoid early
+  fractions). Letters in the coefficients (`ax + y = 1`) work when
+  substitution reaches an equation linear in one unknown.
+- **Verification** (`incal.verify.parametric`, without SymPy). A step is
+  checked where all the conditions of the derivation hold. The certificates
+  are exact identities in the unknown and the parameters, checked by the
+  usual comparison (exact rational evaluation), with signs read from the
+  structure and the conditions (`Facts`): `f = 0` and `g = 0` are the same
+  when `g ≡ k f` for a nonzero rational `k`, or `g f_k ≡ f g_k` for leading
+  coefficients proven nonzero; `f = 0` and its values when the leading
+  coefficient is nonzero and `f ≡ c \prod (x - v_i)` (a single value
+  solving a linear equation; `\pm s^{1/n}` for an even pure power);
+  `f > 0` and `g > 0` when `g ≡ k f` with `k > 0` known; a zero product
+  when `f ≡ \prod g_i`; values defined (denominators nonzero, even
+  radicands nonnegative) by the conditions. Systems: rows with rational
+  coefficients and right-hand sides in the parameters are compared as in
+  §6, the right-hand sides combining the same way (an identity); a point
+  with letters in the coefficients solves the system when it satisfies
+  every equation and the determinant is nonzero by the conditions; the
+  random points of the system certificates take values for the
+  parameters too, and denominators in the parameters count in a domain.
+  An answer with parameters is accepted only with steps whose
+  verification is not `unknown`; SymPy's answer and numerical roots are
+  not used: they do not say where they hold.
+
 ## Consequences
 - The IR, printers, normal forms and the oracle adapter (`solveset` results:
   finite sets, ℤ-periodic image sets, intervals, unions) grow by the nodes

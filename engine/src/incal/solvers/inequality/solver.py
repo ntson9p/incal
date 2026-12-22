@@ -31,6 +31,7 @@ from incal.core.steps import Derivation
 from incal.ir.nodes import And, Eq, Expr, Or, Sym
 from incal.solvers.equation import solve_equation
 from incal.solvers.equation.common import Steps
+from incal.solvers.equation.literal import solve_literal_inequality
 from incal.solvers.inequality.absolute import solve_absolute
 from incal.solvers.inequality.chart import solve_by_signs
 from incal.solvers.inequality.common import from_equation, solve_parts
@@ -40,6 +41,7 @@ from incal.solvers.inequality.monotone import solve_exponential, solve_logarithm
 from incal.solvers.inequality.radical import solve_radical
 
 METHODS = (
+    solve_literal_inequality,
     solve_linear,
     solve_chain,
     solve_by_signs,
