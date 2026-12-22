@@ -146,9 +146,16 @@ def _denominators(goal: Eq, x: Sym) -> list[poly.Poly] | None:
     for path, n in goal.walk():
         d: Expr | None = None
         power = 1
+        if path in raised:
+            continue
+        if isinstance(n, Mul):
+            product = _product_denominator(n, x)
+            if product is not None:  # \frac{1}{x} \cdot \frac{1}{x} has the denominator x^2
+                found.append(product)
+                has_x = True
+                raised.update((*path, i) for i in range(len(n.factors)))
+            continue
         if isinstance(n, Frac):
-            if path in raised:
-                continue
             d = n.den
         elif isinstance(n, Pow):
             k = rational_value(n.exp)
@@ -172,6 +179,37 @@ def _denominators(goal: Eq, x: Sym) -> list[poly.Poly] | None:
             has_x = True
         found.append(poly.power(p, power))
     return found if has_x else []
+
+
+def _product_denominator(e: Mul, x: Sym) -> poly.Poly | None:
+    """The denominator of a product with two or more factors that have
+    ``x`` in a denominator (``\\frac{1}{x} \\cdot \\frac{2}{x + 1}``): the
+    product of theirs, each a polynomial; ``None`` for any other product
+    (its factors are then read on their own). Fractions inside a factor
+    are still read on their own."""
+    dens: list[poly.Poly] = []
+    for f in e.factors:
+        if isinstance(f, Frac):
+            d, k = f.den, 1
+        elif isinstance(f, Pow):
+            n = rational_value(f.exp)
+            if n is None or n >= 0 or n.denominator != 1:
+                continue
+            d, k = f.base, int(-n)
+        else:
+            continue
+        if d.free_of(x):
+            continue
+        p = as_poly(d, x) if is_polynomial(d, x) else None
+        if p is None or not p:
+            return None
+        dens.append(poly.power(p, k))
+    if len(dens) < 2:
+        return None
+    product: poly.Poly = (Fraction(1),)
+    for q in dens:
+        product = poly.mul(product, q)
+    return product
 
 
 # -- the least common denominator ----------------------------------------------------------------

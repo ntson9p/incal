@@ -173,6 +173,38 @@ def _primed(f: Apply, order: int, argument: str) -> str:
     return _symbol(f.fn) + "'" * order + f"({argument})"
 
 
+MAX_SUBSCRIPTS = 3
+"""Partial derivatives of a user function of several variables up to this
+order are written with subscripts."""
+
+
+def partial_subscripts(e: Derivative) -> tuple[Apply, tuple[Sym, ...]] | None:
+    """``f(x, y)`` and the variables, in the order of differentiation, when
+    ``e`` is a partial derivative of a user function of several variables:
+    written ``f_{x}(x, y)``, ``f_{xy}(x, y)`` (first ``x``, then ``y``);
+    ``f_{xy}`` alone when ``f(x, y)`` has the ``short`` hint. A derivative
+    with the ``partial`` hint (of a partial-derivative problem) keeps its
+    ``\\frac{\\partial}{\\partial x}`` form."""
+    path: list[Sym] = []
+    inner: Expr = e
+    while isinstance(inner, Derivative):
+        if "partial" in inner.hints():
+            return None  # a partial-derivative problem keeps its ∂ form
+        path[:0] = [inner.var] * inner.order
+        inner = inner.expr
+    if not (
+        isinstance(inner, Apply)
+        and not inner.is_known
+        and not is_dependent(inner)
+        and len(inner.args) >= 2
+        and all(isinstance(a, Sym) for a in inner.args)
+        and all(v in inner.args for v in path)
+        and len(path) <= MAX_SUBSCRIPTS
+    ):
+        return None
+    return inner, tuple(path)
+
+
 def prime_at(e: At) -> Apply | None:
     """``f(x)`` when ``e`` is such a derivative at a point: ``f'(-1)``."""
     if isinstance(e.expr, Derivative) and e.var == e.expr.var:
@@ -186,7 +218,9 @@ def precedence(expr: Expr) -> int:
         return 0
     if isinstance(expr, Claim):
         return PREC_REL if PHRASES[expr.kind].layout == "relation" else 0
-    if isinstance(expr, Derivative) and prime_function(expr) is not None:
+    if isinstance(expr, Derivative) and (
+        prime_function(expr) is not None or partial_subscripts(expr) is not None
+    ):
         return PREC_ATOM
     if isinstance(expr, At) and prime_at(expr) is not None:
         return PREC_ATOM
@@ -288,6 +322,13 @@ class _Printer:
             return f"\\frac{{d^{{{e.order}}}{name}}}{{d{var}^{{{e.order}}}}}"
         if isinstance(e, Derivative) and (f := prime_function(e)) is not None:
             return _primed(f, e.order, self.p(e.var, (*path, 1), 0))
+        if isinstance(e, Derivative) and (found := partial_subscripts(e)) is not None:
+            g, variables = found
+            names = "".join(self.p(v, (*path, 1), PREC_ATOM) for v in variables)
+            if "short" in g.hints():
+                return f"{_symbol(g.fn)}_{{{names}}}"
+            args = ", ".join(self.p(a, (*path, 0, i), 0) for i, a in enumerate(g.args))
+            return f"{_symbol(g.fn)}_{{{names}}}({args})"
         if isinstance(e, Derivative):
             var = self.p(e.var, (*path, 1), PREC_ATOM)
             d = "\\partial " if "partial" in e.hints() else "d"

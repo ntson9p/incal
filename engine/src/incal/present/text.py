@@ -59,6 +59,7 @@ from incal.present.latex import (
     is_chain,
     is_dependent,
     is_parts,
+    partial_subscripts,
     precedence,
 )
 
@@ -136,6 +137,12 @@ def _node(e: Expr) -> str:
         order = f"^{e.order}" if e.order > 1 else ""
         assert isinstance(e.expr, Apply)
         return f"d{order}{e.expr.fn}/d{e.var.name}{order}"
+    if isinstance(e, Derivative) and (found := partial_subscripts(e)) is not None:
+        g, variables = found
+        names = "".join(v.name for v in variables)
+        if "short" in g.hints():
+            return f"{g.fn}_{names}"
+        return f"{g.fn}_{names}({', '.join(_p(a, 0) for a in g.args)})"
     if isinstance(e, Derivative):
         order = f"^{e.order}" if e.order > 1 else ""
         d = "∂" if "partial" in e.hints() else "d"

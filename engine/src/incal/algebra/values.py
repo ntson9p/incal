@@ -26,9 +26,10 @@ from incal.algebra.terms import read_sum
 from incal.core.rules import Context, RewriteRule, RuleRegistry
 from incal.core.steps import Level, Param
 from incal.core.strategy import Strategy, attempt, first_rule, label, repeat, seq, somewhere
-from incal.ir.build import mul, num
+from incal.ir.build import mul, neg, num
 from incal.ir.match import Bindings, get_expr
 from incal.ir.nodes import (
+    Add,
     Apply,
     Const,
     ConstKind,
@@ -36,6 +37,7 @@ from incal.ir.nodes import (
     Expr,
     Frac,
     Int,
+    Mul,
     Neg,
     Pow,
     Root,
@@ -282,8 +284,8 @@ def _inverse_trig_value(e: Expr) -> Expr | None:
 
 # -- logarithms and exponentials ---------------------------------------------------------
 def _log_value(e: Expr) -> Expr | None:
-    """``\\ln 1 = 0``, ``\\ln e = 1``, ``\\ln e^u = u``; ``\\log_b 1 = 0``,
-    ``\\log_b b = 1``, ``\\log_b b^u = u``, ``\\log_2 8 = 3``."""
+    """``\\ln 1 = 0``, ``\\ln e = 1``, ``\\ln e^u = u``, ``\\ln \\frac{1}{e^u} = -u``;
+    ``\\log_b 1 = 0``, ``\\log_b b = 1``, ``\\log_b b^u = u``, ``\\log_2 8 = 3``."""
     if not isinstance(e, Apply):
         return None
     if e.fn == "ln" and len(e.args) == 1:
@@ -301,6 +303,11 @@ def _log_value(e: Expr) -> Expr | None:
         return Int(1)
     if isinstance(arg, Pow) and arg.base == base:
         return arg.exp
+    if isinstance(arg, Frac) and rational_value(arg.num) == 1:
+        if arg.den == base:
+            return Int(-1)  # \\ln \\frac{1}{e} = -1
+        if isinstance(arg.den, Pow) and arg.den.base == base:
+            return neg(arg.den.exp)
     k = _integer_log(rational_value(base), rational_value(arg))
     return None if k is None else Int(k)
 
@@ -474,6 +481,225 @@ def _elliptic_value(e: Expr) -> Expr | None:
     return Int(0)
 
 
+def _surd_value(e: Expr) -> Expr | None:
+    """``a^{p/n}`` for a whole number ``a > 1`` and ``p/n > 1`` or ``p > 1``,
+    with the whole powers taken out of the root (``3^{3/2} = 3\\sqrt{3}``,
+    ``2^{2/3} = \\sqrt[3]{4}``)."""
+    if not isinstance(e, Pow):
+        return None
+    a, q = rational_value(e.base), rational_value(e.exp)
+    if a is None or q is None or a.denominator != 1 or a <= 1 or q.denominator == 1 or q < 0:
+        return None
+    whole, rest = q.numerator // q.denominator, q - q.numerator // q.denominator
+    if whole == 0 and rest.numerator == 1:
+        return None  # \\sqrt{3}, \\sqrt[3]{2}: already a root
+    base = int(a)
+    inside = base**rest.numerator
+    if inside > 10**12:
+        return None
+    root: Expr = Root(Int(inside), Int(rest.denominator))
+    return root if whole == 0 else mul(Int(base**whole), root)
+
+
+MAX_SURD_POWER = 6
+"""``(a + b\\sqrt{m})^n`` is multiplied out up to this ``n``."""
+
+
+def _surd_power_value(e: Expr) -> Expr | None:
+    """``(a + b\\sqrt{m})^n`` for rational ``a``, ``b`` and a whole ``n``
+    from 2 to :data:`MAX_SURD_POWER`, multiplied out
+    (``(2 - \\sqrt{2})^2 = 6 - 4\\sqrt{2}``)."""
+    if not isinstance(e, Pow) or not isinstance(e.base, Add):
+        return None
+    n = rational_value(e.exp)
+    if n is None or n.denominator != 1 or not 2 <= n <= MAX_SURD_POWER:
+        return None
+    a, b, m = Fraction(0), Fraction(0), 0
+    for t in e.base.terms:
+        s = surd_of(t)
+        if s is None:
+            return None
+        if s[1] == 1:
+            a += s[0]
+        elif m in (0, s[1]):
+            m, b = s[1], b + s[0]
+        else:
+            return None
+    if m == 0 or b == 0:
+        return None
+    top, root = Fraction(1), Fraction(0)  # (a + b√m)^k = top + root·√m
+    for _ in range(int(n)):
+        top, root = top * a + root * b * m, top * b + root * a
+    return _surd_sum([(top, 1), (root, m)])
+
+
+def _surd_sum(parts: list[Surd]) -> Expr:
+    """``c_1\\sqrt{m_1} + …`` with like roots collected, in the order they
+    come, terms that are 0 left out."""
+    collected: dict[int, Fraction] = {}
+    for c, m in parts:
+        collected[m] = collected.get(m, Fraction(0)) + c
+    terms = [surd_expr((c, m)) for m, c in collected.items() if c != 0]
+    if not terms:
+        return num(0)
+    return terms[0] if len(terms) == 1 else Add(tuple(terms))
+
+
+def _surd_product_value(e: Expr) -> Expr | None:
+    """A product or quotient of rational numbers and square roots of
+    positive rational numbers, as one ``c\\sqrt{m}`` with ``m`` square-free
+    (``\\frac{\\sqrt{2}\\sqrt{\\frac{1}{2}}}{2} = \\frac{1}{2}``,
+    ``\\sqrt{\\frac{1}{2}} = \\frac{\\sqrt{2}}{2}``): ``\\sqrt{p/q} = \\sqrt{pq}/q``."""
+    if not isinstance(e, (Mul, Frac, Neg, Root)) or e.free_symbols():
+        return None
+    if any(isinstance(n, (Apply, Const)) for _, n in e.walk()):
+        return None
+    if not any(isinstance(n, Root) for _, n in e.walk()):
+        return None
+    terms = read_sum(e)
+    if len(terms) != 1:
+        return None
+    c, n = terms[0].coef, 1
+    for base, exp in terms[0].factors:
+        k = rational_value(base)
+        if k is None or k <= 0 or exp not in (Fraction(1, 2), Fraction(-1, 2)):
+            return None
+        if exp == Fraction(-1, 2):
+            k = 1 / k
+        c /= k.denominator
+        c, n = times_sqrt(c, n, k.numerator * k.denominator)
+    out = surd_expr((c, n))
+    return None if out == e else out
+
+
+def _like_surds_value(e: Expr) -> Expr | None:
+    """A sum of numbers ``c\\sqrt{m}`` with two like roots, collected
+    (``3\\sqrt{3} - 9\\sqrt{3} = -6\\sqrt{3}``)."""
+    if not isinstance(e, Add):
+        return None
+    parts: list[Surd] = []
+    for t in e.terms:
+        found = surd_of(t)
+        if found is None:
+            return None
+        parts.append(found)
+    if len({m for _, m in parts}) == len(parts):
+        return None
+    return _surd_sum(parts)
+
+
+Quadratic = tuple[Fraction, Fraction, int]
+"""``p + q\\sqrt{m}`` (``m = 0`` when ``q = 0``)."""
+
+
+def _quadratic(e: Expr) -> Quadratic | None:
+    """``e`` as ``p + q\\sqrt{m}`` with rational ``p``, ``q`` and one ``m``,
+    exactly (a quotient divided out), or ``None``."""
+    one = surd_of(e)
+    if one is not None:
+        c, n = one
+        return (c, Fraction(0), 0) if n == 1 else (Fraction(0), c, n)
+    if isinstance(e, Neg):
+        inner = _quadratic(e.arg)
+        return None if inner is None else (-inner[0], -inner[1], inner[2])
+    if isinstance(e, Add):
+        total: Quadratic = (Fraction(0), Fraction(0), 0)
+        for t in e.terms:
+            part = _quadratic(t)
+            if part is None:
+                return None
+            found = _plus(total, part)
+            if found is None:
+                return None
+            total = found
+        return total
+    if isinstance(e, Mul):
+        product: Quadratic = (Fraction(1), Fraction(0), 0)
+        for f in e.factors:
+            part = _quadratic(f)
+            if part is None:
+                return None
+            found = _times(product, part)
+            if found is None:
+                return None
+            product = found
+        return product
+    if isinstance(e, Frac):
+        top, bottom = _quadratic(e.num), _quadratic(e.den)
+        if top is None or bottom is None:
+            return None
+        c, d, m = bottom
+        norm = c * c - d * d * m
+        if norm == 0:
+            return None
+        return _times(top, (c / norm, -d / norm, m))
+    return None
+
+
+def _same_root(a: Quadratic, b: Quadratic) -> int | None:
+    if a[1] and b[1] and a[2] != b[2]:
+        return None
+    return a[2] if a[1] else b[2]
+
+
+def _plus(a: Quadratic, b: Quadratic) -> Quadratic | None:
+    m = _same_root(a, b)
+    if m is None:
+        return None
+    q = a[1] + b[1]
+    return (a[0] + b[0], q, m if q else 0)
+
+
+def _times(a: Quadratic, b: Quadratic) -> Quadratic | None:
+    m = _same_root(a, b)
+    if m is None:
+        return None
+    p = a[0] * b[0] + a[1] * b[1] * m
+    q = a[0] * b[1] + a[1] * b[0]
+    return (p, q, m if q else 0)
+
+
+def _rationalized_value(e: Expr) -> Expr | None:
+    """A quotient of numbers with a square root in the denominator, as
+    ``p + q\\sqrt{m}`` (``-\\frac{2(2 - \\sqrt{2})}{\\sqrt{2}} = 2 - 2\\sqrt{2}``)."""
+    inner = e.arg if isinstance(e, Neg) else e
+    if not isinstance(inner, Frac) or e.free_symbols() or _quadratic(inner.den) is None:
+        return None
+    if _quadratic(inner.den) == (rational_value(inner.den), Fraction(0), 0):
+        return None  # a rational denominator: nothing to clear
+    found = _quadratic(e)
+    if found is None:
+        return None
+    p, q, m = found
+    if not q:
+        return num(p)
+    if p < 0 < q:  # the positive term first: \\sqrt{3} - 1
+        return Add((surd_expr((q, m)), num(p)))
+    return _surd_sum([(p, 1), (q, m)])
+
+
+def _negated_sum_value(e: Expr) -> Expr | None:
+    """``-(a - b)`` for numbers, the minus taken inside, positive terms
+    first (``-(2 - \\sqrt{2}) = \\sqrt{2} - 2``)."""
+    if not (isinstance(e, Neg) and isinstance(e.arg, Add)) or e.free_symbols():
+        return None
+    terms = [_minus(t) for t in e.arg.terms]
+    terms.sort(key=_negative)
+    return Add(tuple(terms))
+
+
+def _minus(t: Expr) -> Expr:
+    if isinstance(t, Neg):
+        return t.arg
+    v = rational_value(t)
+    return Neg(t) if v is None else num(-v)
+
+
+def _negative(t: Expr) -> bool:
+    v = rational_value(t)
+    return isinstance(t, Neg) or (v is not None and v < 0)
+
+
 # -- rules --------------------------------------------------------------------------
 def _value_rule(
     rule_id: str, message: str, value: Callable[[Expr], Expr | None], cost: float = 0.5
@@ -513,6 +739,15 @@ HYPERBOLIC = _value_rule("val.hyperbolic", "val-hyperbolic", _hyperbolic_value)
 ABS = _value_rule("val.abs", "val-abs", _abs_value)
 SPECIAL = _value_rule("val.special", "val-special", _special_value)
 ELLIPTIC = _value_rule("val.elliptic", "val-elliptic", _elliptic_value)
+SURD = _value_rule("val.surd", "val-surd", _surd_value)
+"""Not one of :data:`VALUE_RULES`: a last tidy of a value for the eye
+(:data:`tidy_surds`), which ``simplify`` would undo."""
+SURD_POWER = _value_rule("val.surd_power", "val-surd-power", _surd_power_value)
+NEGATED_SUM = _value_rule("val.negated_sum", "val-negated-sum", _negated_sum_value)
+LIKE_SURDS = _value_rule("val.like_surds", "val-like-surds", _like_surds_value)
+RATIONALIZE = _value_rule("val.rationalize", "val-rationalize", _rationalized_value)
+SURD_PRODUCT = _value_rule("val.surd_product", "val-surd-product", _surd_product_value)
+"""With :data:`SURD`, tidies of values for the eye (:data:`tidy_surds`)."""
 
 VALUE_RULES: tuple[RewriteRule, ...] = (
     TRIG,
@@ -538,8 +773,29 @@ evaluate: Strategy = label(
 """Work out a numeric expression: tidy it, then put in every exact value
 and tidy again, while exact values apply."""
 
+tidy_surds: Strategy = label(
+    "tidy-surds",
+    seq(
+        repeat(somewhere(first_rule(RATIONALIZE)), limit=10),
+        repeat(somewhere(first_rule(SURD_POWER, NEGATED_SUM)), limit=10),
+        repeat(somewhere(first_rule(SURD)), limit=10),
+        repeat(somewhere(first_rule(SURD_PRODUCT)), limit=10),
+        repeat(somewhere(first_rule(LIKE_SURDS)), limit=10),
+    ),
+)
+"""Once a value is worked out: square roots cleared from denominators,
+powers of sums with square roots multiplied out, minus signs taken into
+sums, whole powers taken out of roots, products of square roots
+multiplied, then like roots collected."""
+
 
 __all__ = [
+    "LIKE_SURDS",
+    "NEGATED_SUM",
+    "RATIONALIZE",
+    "SURD",
+    "SURD_POWER",
+    "SURD_PRODUCT",
     "VALUE_RULES",
     "evaluate",
     "log_ratio",
@@ -548,4 +804,5 @@ __all__ = [
     "registry",
     "surd_expr",
     "surd_of",
+    "tidy_surds",
 ]

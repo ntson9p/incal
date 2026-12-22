@@ -259,6 +259,156 @@ changes only by new optional fields (`AnswerDoc.complete`, `searched`,
   (`domain-unsupported`), conditions that cannot be solved
   (`domain-unsolved`), periods of non-trigonometric functions
   (`period-unknown`) and constants (`period-constant`).
+- Critical points, monotonicity and local extrema with steps (P4.9c-1).
+  The steps a teacher writes: the domain, `f'(x)` (written as one
+  fraction when it is a sum with denominators), `f'(x) = 0` solved, the
+  equations where `f'` is not defined, the critical points inside the
+  domain, a sign chart with one test point per interval, then the
+  increasing and decreasing intervals (joined across a point where `f`
+  is continuous) or the local extrema by the first-derivative test with
+  their values (`3\sqrt{3}`, not `3^{3/2}`). The verifier checks each
+  claim from facts it computes itself: its own derivative, the cut
+  points and an exact sign chart (`incal.verify.chart`). Ends of the
+  domain are not critical points (`assume-critical-interior`). A family
+  of critical points on ℝ is answered as a family; monotonicity and
+  extrema then need an interval (`analysis-periodic`). Refused: a
+  constant function (`analysis-constant`), a derivative or an equation
+  that cannot be solved (`analysis-derivative-unsolved`,
+  `critical-unsolved`, `critical-undefined-unsolved`).
+- Equations: a fraction is 0 where its numerator is and its denominator
+  is not (`eq.zero_fraction`; `eq.fraction_never_zero` for a number on
+  top); a product of factors in `x` is 0 where one is, its domain stated
+  first (`eq.state_domain`); a power `u^q` (`q > 0`) is 0 where `u` is.
+  `\frac{1 - \ln x}{x^2} = 0`, `x\sqrt{4-x^2} = 0` and
+  `\frac{5x-10}{3x^{1/3}} = 0` now have steps.
+- Domains: in a bounded interval the points of a family left out are
+  listed (`\tan x` on `(-\frac{\pi}{2}, \frac{\pi}{2})` is defined on the
+  whole interval; `\frac{1}{\sin x}` on `(0, 2\pi)` leaves out `\pi`);
+  `\ln x \ne 0` leaves out `x = 1` (`\frac{x}{\ln x}`).
+- Concavity and inflection points with steps (P4.9c-2): the domain,
+  `f'(x)`, `f''(x)` (differentiating `f'(x)` once more), `f''(x) = 0`, the
+  equations where `f''` is not defined, the points inside the domain
+  where the concavity can change, a sign chart of `f''`, then the
+  intervals concave up and down or the inflection points `(c, f(c))`.
+  Two intervals of one sign are joined across a point only where the
+  slope does not jump against the concavity: `x^2 + |x|` is concave up on
+  ℝ, `\sqrt[3]{x^2}` is concave down on `(-\infty, 0)` and `(0, \infty)`
+  (a cusp, which the solution explains). An inflection point is where
+  `f''` changes sign and `f` is continuous (corners count). The verifier
+  checks the claims from its own second derivative and sign chart.
+  Refused: infinitely many such points on ℝ (`inflection-periodic`: give
+  an interval), a straight line (`analysis-linear`), a second derivative
+  or an equation that cannot be solved
+  (`analysis-second-derivative-unsolved`, `inflection-unsolved`,
+  `inflection-undefined-unsolved`).
+- Values in analysis answers are tidied in verified steps: powers of
+  `a + b\sqrt{m}` multiplied out, a minus taken into a sum, like roots
+  collected (`f(2 - \sqrt{2}) = (6 - 4\sqrt{2})e^{\sqrt{2} - 2}`,
+  `3\sqrt{3} - 9\sqrt{3} = -6\sqrt{3}`).
+- Asymptotes with steps (P4.9c-3): the domain; where a vertical
+  asymptote can be (an end of the domain where `f` is not defined); the
+  one-sided limits there from inside the domain, each worked out by the
+  limit solver; the limits at `\pm\infty` for horizontal asymptotes; and
+  for a slant asymptote `y = mx + b`, `m = \lim \frac{f(x)}{x}` and
+  `b = \lim (f(x) - mx)` (the term `mx` of `f` cancelled first:
+  `x - \ln x - x = -\ln x`). A finite one-sided limit is a hole, not an
+  asymptote, and the solution says so. A periodic function gets its
+  vertical asymptotes as a family (`\tan x`: `x = \frac{\pi}{2} + \pi k`):
+  `f(x + P) = f(x)` is checked, the one-sided limits are found at the
+  points of one period, and a periodic function that is not constant has
+  no limit at `\pm\infty`. The verifier checks every claim from its own
+  numerical limits (and the verified limits of the steps where a limit
+  does not exist). A limit with no steps yet is SymPy's, in a gap step
+  (`x\arctan x`: `partial_steps`). Refused: a domain that leaves out
+  infinitely many points of a function that does not repeat
+  (`asymptotes-periodic`: give an interval), a domain whose ends cannot
+  be found (`asymptotes-unsolved`), a limit that cannot be found
+  (`asymptotes-limit-unsolved`).
+- The range with steps (P4.9c-4): after the domain, `f'` and its sign
+  chart, the values of `f` at the points of the domain that cut the chart
+  or end it, the limits at the other ends of the intervals of the chart,
+  the image of each interval (the open interval between its limits, as
+  `f` is continuous and strictly monotonic there), and their union
+  (`\frac{x^2}{x^2-4}`: `f(x) \in (-\infty, 0] \cup (1, \infty)`). A
+  periodic function's range is found on one period, after
+  `f(x + P) = f(x)` is checked (`\sin x + \cos x`:
+  `[-\sqrt{2}, \sqrt{2}]`); a constant function takes its one value. The
+  verifier builds the union from its own sign chart, values and
+  numerical limits; a wrong end, an end closed that is open, or a piece
+  or value left out fails. Refused: a function with infinitely many
+  critical points that does not repeat (`x + \sin x`:
+  `analysis-periodic`), a limit that cannot be found
+  (`range-limit-unsolved`).
+- Maximum and minimum in one variable with steps (P4.9d-1), the tasks
+  `maximize` and `minimize`, by the closed-interval method: the domain,
+  `f'` and the critical points, the values at the critical points and at
+  the ends in the domain, the limits at the other ends, and the largest
+  (smallest), at every point where `f` takes it
+  (`x^3 - 3x,\ -2 \le x \le 2`: `\text{maximum: } f(-1) = 2,\ f(2) = 2`);
+  `\text{no maximum}` when only a limit reaches it
+  (`\frac{x}{\sqrt{x^2+1}}`). A periodic function is studied on one
+  period, and its points are families (`\sin x`:
+  `f(\frac{\pi}{2} + 2\pi k) = 1`). The verifier compares its own values
+  and limits on its own sign chart; a wrong value, a point left out or
+  added, or a maximum claimed where there is none fails. Constraints
+  answer `analysis-not-yet` until P4.9d-3.
+- Functions of several variables (P4.9d-2): `critical_points`, `extrema`,
+  `maximize` and `minimize` on all of ℝⁿ for a function defined there
+  with its partial derivatives (`analysis-domain-several` otherwise).
+  Each partial derivative in steps, `∇f = 0` by the system solver (a
+  factor that is never 0, such as `e^{-(x^2+y^2)}`, divided out first),
+  the critical points with their points as the alternate form; the
+  second-derivative test in two variables (`D = f_{xx} f_{yy} - f_{xy}^2`
+  at each point: local maximum, local minimum or saddle point); a
+  maximum or minimum only when proven: `\text{no maximum}` along a line
+  `f(t u) \to \infty`, a quadratic with a definite Hessian, or a
+  polynomial whose highest-degree terms `c_1 x^{2k} + c_2 y^{2k}` make
+  it grow in every direction; otherwise the local ones with the note
+  `optimize-local-only`. The verifier checks the claims with its own
+  Hessian (Sylvester's criterion), its own limits and its own reading of
+  the polynomial. Partial derivatives of a function of several variables
+  print with subscripts (`f_{x}(x, y)`, `f_{xy}(x, y)`). New refusals:
+  `critical-unsolved-several`, `critical-infinite-several`,
+  `extrema-undecided-several`, `optimize-unclassified`.
+- Systems by cases (P4.9d-3): an equation with a common factor splits a
+  system into a case for each factor, each solved as a system of its own
+  under a step for the case (`2x = 2\lambda x` to `2x(1 - \lambda) = 0`, so
+  `x = 0` or `\lambda = 1`), after an unknown or a power is put into the
+  other equations where that is needed (`\lambda = yz`; `x^2 = 2y^2`). Of 13
+  textbook systems of Lagrange multipliers and their checks tried, 10
+  now have verified steps (5 before). The zero-product certificate accepts a
+  different power for each factor (`x^2(y - 1) = 0`). The system corpus
+  has 8 such systems more (category `cases`, 182 problems, all with
+  full steps; the 174 others unchanged).
+- Maximum and minimum under equality constraints (P4.9d-3): `maximize` and
+  `minimize` with one or two equations after the function (`xy,\ x+y=10`),
+  by Lagrange multipliers. The steps write each constraint as `g(x, y) = c`,
+  find the points where the gradients of the constraints are dependent, and
+  solve the Lagrange system with steps, which gives the candidates. A
+  maximum or minimum is given only when proven: a closed and bounded
+  constraint set; `f` growing far out; or the constraints solved exactly
+  (linear ones, or a graph `u = P(\ldots)`) with a proof for `f` there.
+  `\text{no maximum}` is given along a line or a curve of the constraint
+  where `f` grows without bound (`x + y` on `xy = 1`, along `(t,
+  \frac{1}{t})`), or when there is no candidate. Otherwise the answer is
+  the local maxima (minima) by the bordered Hessian (two variables, one
+  constraint), with the note `optimize-local-only-constraint`. New error
+  keys: `optimize-constraints-count` (a one-variable function with a
+  constraint, `analysis-not-yet` before), `optimize-constraints-form`,
+  `optimize-constraints-dependent`, `lagrange-unsolved`, `lagrange-infinite`.
+  The system solver's cases method now also divides by an unknown that
+  cannot be 0 there (`\lambda y = 1`), and it splits on a single term with
+  two or more unknowns (`0 = -2\lambda y`). The rational-equation method
+  now reads a product of fractions as one fraction (`\frac{1}{x} \cdot
+  \frac{1}{x+1} = \frac{1}{6}`).
+- A product of square roots of rational numbers is written as one root
+  (`\frac{\sqrt{2}\sqrt{\frac{1}{2}}}{2} = \frac{1}{2}`, `val.surd_product`).
+- Equations: a number factor that is not rational (`\ln 2`, `\pi`,
+  `\sqrt{2}`) is divided out like a rational one (`2^x\ln 2 = 0`), so
+  the critical points, monotonicity and range of `2^x` have steps.
+- Values are tidied with a square root cleared from a denominator
+  (`-\frac{2(2 - \sqrt{2})}{\sqrt{2}} = 2 - 2\sqrt{2}`), in the
+  extrema of `\frac{x^2+1}{x-1}` too.
 
 ### Changed
 
@@ -269,6 +419,9 @@ changes only by new optional fields (`AnswerDoc.complete`, `searched`,
   `route-solve-unknown-absent` (a letter after the comma that is not in
   the problem). `A=lw` under `solve` is now solved for `w`, and
   `ax+b=0` under `auto` for `x`.
+- `\ln \frac{1}{e}` and `\ln \frac{1}{e^u}` are worked out (`-1`, `-u`).
+- The sign-test steps of a sign chart say `f'(x) > 0` (or `f''(x) < 0`) on
+  the interval, and their titles name the derivative.
 - `x \le 1` and other relations other than `=` now parse (they were
   `parse-unsupported`); a chain `a < b \le c` is one statement.
 - Statements side by side (`x^3-2x-5=0,\ 2 \le x \le 3`) print without
@@ -279,6 +432,19 @@ changes only by new optional fields (`AnswerDoc.complete`, `searched`,
 
 ### Fixed
 
+- The verifier counted `\frac{x}{\sqrt{x^2-4}}` as defined at `0`
+  (`\frac{0}{\sqrt{-4}}` came out as `0`): a function is defined at a
+  point only where every part of it is real. The domains of
+  `\frac{x}{\sqrt{x^2-4}}` and `\frac{x}{\sqrt{x-4}}` now verify.
+- A condition such as `\cos x \ne 0` at `\frac{\pi}{2}`, too close to 0
+  to decide at 50 digits, is now decided by the identity check.
+- The verifier's own derivative wrote `(u^1)'` as `1 \cdot u^0 \cdot u'`,
+  which is undefined where `u = 0`; it is `u'`. (Second derivatives of
+  polynomials could not be evaluated at 0.)
+- A step that solves one part of an `or` into a solution another part
+  already has (`x = 0 \text{ or } \sqrt[3]{x} = 0` to `x = 0 \text{ or } x = 0`)
+  had no certificate; an item with the same solutions as one kept may now
+  be dropped.
 - `\frac{x}{x}=1` was answered "every real number" (and `\sqrt{x}\sqrt{x}`
   read as `x`): the polynomial methods now take only sides written as
   polynomials, and the "every real number" check fails for an equation

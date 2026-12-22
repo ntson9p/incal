@@ -78,7 +78,7 @@ _NO_FUNCTIONS: Functions = {}
 
 def exact_value(expr: Expr, env: Mapping[Sym, Fraction]) -> Fraction | None:
     """Exact value at rational ``env``, or ``None`` if not a rational
-    function of the symbols (or undefined there)."""
+    function of the symbols, with absolute values (or undefined there)."""
     if isinstance(expr, Int):
         return Fraction(expr.value)
     if isinstance(expr, Rat):
@@ -118,6 +118,9 @@ def exact_value(expr: Expr, env: Mapping[Sym, Fraction]) -> Fraction | None:
         if b == 0 and e <= 0:  # 0^0 and 0^(-n) are undefined
             return None
         return b ** int(e)
+    if isinstance(expr, Apply) and expr.fn == "abs" and len(expr.args) == 1:
+        v = exact_value(expr.args[0], env)
+        return None if v is None else abs(v)
     if isinstance(expr, At):
         point = exact_value(expr.point, env)
         return None if point is None else exact_value(expr.expr, {**env, expr.var: point})

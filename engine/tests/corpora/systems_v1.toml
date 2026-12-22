@@ -1813,3 +1813,86 @@ difficulty = "hard"
 oracle = "sympy"
 oracle_solutions = [['x = \frac{1}{3}', 'y = \frac{1}{2}']]
 confirmed_by = ["giac"]
+
+# -- P4.9d-3: an equation with a common factor splits the system into cases
+# (the systems of Lagrange multipliers, nabla f = lambda nabla g) -----------
+
+[[problem]]
+id = "cas001"
+latex = '2x=2\lambda x, 4y=2\lambda y, x^2+y^2=1'
+expect_status = "full_steps"
+category = "cases"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['\lambda = 1', 'x = -1', 'y = 0'], ['\lambda = 1', 'x = 1', 'y = 0'], ['\lambda = 2', 'x = 0', 'y = -1'], ['\lambda = 2', 'x = 0', 'y = 1']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "cas002"
+latex = 'yz=\lambda, xz=\lambda, xy=\lambda, x+y+z=3'
+expect_status = "full_steps"
+category = "cases"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['\lambda = 0', 'x = 0', 'y = 0', 'z = 3'], ['\lambda = 0', 'x = 0', 'y = 3', 'z = 0'], ['\lambda = 0', 'x = 3', 'y = 0', 'z = 0'], ['\lambda = 1', 'x = 1', 'y = 1', 'z = 1']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "cas003"
+latex = '2xy=2\lambda x, x^2=2\lambda y, x^2+y^2=3'
+expect_status = "full_steps"
+category = "cases"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['\lambda = -1', 'x = -\sqrt{2}', 'y = -1'], ['\lambda = -1', 'x = \sqrt{2}', 'y = -1'], ['\lambda = 0', 'x = 0', 'y = -\sqrt{3}'], ['\lambda = 0', 'x = 0', 'y = \sqrt{3}'], ['\lambda = 1', 'x = -\sqrt{2}', 'y = 1'], ['\lambda = 1', 'x = \sqrt{2}', 'y = 1']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "cas004"
+latex = '2x=\lambda y, 2y=\lambda x, xy=1'
+expect_status = "full_steps"
+category = "cases"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['\lambda = 2', 'x = -1', 'y = -1'], ['\lambda = 2', 'x = 1', 'y = 1']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "cas005"
+latex = 'y=2\lambda x, x=8\lambda y, x^2+4y^2=8'
+expect_status = "full_steps"
+category = "cases"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['\lambda = -\frac{1}{4}', 'x = -2', 'y = 1'], ['\lambda = -\frac{1}{4}', 'x = 2', 'y = -1'], ['\lambda = \frac{1}{4}', 'x = -2', 'y = -1'], ['\lambda = \frac{1}{4}', 'x = 2', 'y = 1']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "cas006"
+latex = 'xy=2x, x^2+y^2=4'
+expect_status = "full_steps"
+category = "cases"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = 0', 'y = -2'], ['x = 0', 'y = 2']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "cas007"
+latex = 'x^2y=x^2, x^2+y^2=2'
+expect_status = "full_steps"
+category = "cases"
+difficulty = "medium"
+oracle = "sympy"
+oracle_solutions = [['x = -1', 'y = 1'], ['x = 0', 'y = -\sqrt{2}'], ['x = 0', 'y = \sqrt{2}'], ['x = 1', 'y = 1']]
+confirmed_by = ["giac"]
+
+[[problem]]
+id = "cas008"
+latex = '3x^2=2\lambda x, 3y^2=2\lambda y, x^2+y^2=1'
+expect_status = "full_steps"
+category = "cases"
+difficulty = "hard"
+oracle = "sympy"
+oracle_solutions = [['\lambda = -\frac{3}{2}', 'x = -1', 'y = 0'], ['\lambda = -\frac{3}{2}', 'x = 0', 'y = -1'], ['\lambda = -\frac{3\sqrt{2}}{4}', 'x = -\frac{\sqrt{2}}{2}', 'y = -\frac{\sqrt{2}}{2}'], ['\lambda = \frac{3\sqrt{2}}{4}', 'x = \frac{\sqrt{2}}{2}', 'y = \frac{\sqrt{2}}{2}'], ['\lambda = \frac{3}{2}', 'x = 0', 'y = 1'], ['\lambda = \frac{3}{2}', 'x = 1', 'y = 0']]
+confirmed_by = ["giac"]

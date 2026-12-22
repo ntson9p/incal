@@ -24,6 +24,8 @@ from collections.abc import Callable
 from dataclasses import replace
 from fractions import Fraction
 
+import mpmath
+
 from incal.algebra import poly
 from incal.core.rules import Context
 from incal.core.steps import Derivation, Level, Param, Step
@@ -36,17 +38,24 @@ from incal.ir.nodes import (
     Eq,
     Expr,
     FiniteSet,
+    Ge,
+    Gt,
     In,
     Int,
+    Le,
+    Lt,
     Mul,
+    Ne,
     Neg,
     Or,
     Sym,
 )
 from incal.ir.normal import rational_value
+from incal.ir.subst import substitute
 from incal.solvers.equation.common import Steps, is_polynomial, is_solved, plain, polynomial
 from incal.solvers.equation.polynomial import solve_each
 from incal.solvers.integral.common import as_poly
+from incal.verify.evaluate import mp_value
 from incal.verify.relations import finite_values, holds_at
 
 Solver = Callable[[Eq, Sym, Context], Derivation | None]
@@ -130,7 +139,7 @@ def check(s: Steps, values: tuple[Expr, ...], conditions: tuple[Expr, ...], x: S
     kept: list[Expr] = []
     rejected: list[Expr] = []
     for v in values:
-        holds = [holds_at(c, x, v) for c in conditions]
+        holds = [_holds(c, x, v) for c in conditions]
         if any(h is None for h in holds):
             return False
         (kept if all(holds) else rejected).append(v)
@@ -147,6 +156,28 @@ def check(s: Steps, values: tuple[Expr, ...], conditions: tuple[Expr, ...], x: S
         key += "-one" if len(rejected) == 1 else "-many"
     s.go(answer(kept, x), "eq.check_candidates", key, params, level=Level.MAJOR)
     return True
+
+
+def _holds(c: Expr, x: Sym, v: Expr) -> bool | None:
+    """Is the condition ``c`` true at ``x = v``? A condition holds only where
+    its sides are defined, so it is false where one is not."""
+    found = holds_at(c, x, v)
+    if found is not None or not isinstance(c, (Ne, Ge, Gt, Le, Lt, Eq)):
+        return found
+    for side in (c.lhs, c.rhs):
+        if not _defined(substitute(side, {x: v})):
+            return False
+    return None
+
+
+def _defined(e: Expr) -> bool:
+    with mpmath.workdps(50):
+        value = mp_value(e, {})
+    return (
+        value is not None
+        and mpmath.isfinite(value)
+        and abs(mpmath.im(value)) <= 1e-40 * max(1, abs(value))
+    )
 
 
 def answer(values: list[Expr], x: Sym) -> Expr:

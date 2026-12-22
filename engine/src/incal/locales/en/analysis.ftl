@@ -135,3 +135,151 @@ fn-period-smaller = All the parts repeat together after { $lcm }, the least comm
     .title = The period
 fn-period-rational = A rational function that is not constant takes each value only finitely many times, so it is not periodic.
     .title = Not periodic
+
+## P4.9c: critical points, monotonicity, local extrema
+
+fn-domain-members = In \({ $interval }\) only \({ $points }\) of the points \({ $family }\) lie, so we leave out just these.
+    .title = The points inside the interval
+fn-domain-members-none = None of the points \({ $family }\) lies in \({ $interval }\), so nothing is left out.
+    .title = The points inside the interval
+
+fn-domain-of = First we find where { $f } is defined.
+    .title = The domain
+fn-derivative = We differentiate { $f }.
+    .title = The derivative
+fn-one-fraction = We write \({ $call }\) as one fraction, so that we can read off where it is 0 and where it is not defined.
+    .title = One fraction
+fn-substitute-derivative = We write out \({ $call }\).
+    .title = Write out the derivative
+fn-critical-zeros = A critical point is a point inside the domain where the derivative is 0 or not defined. First we solve \({ $call } = 0\).
+    .title = Where the derivative is 0
+fn-derivative-undefined = \({ $call }\) is not defined where \({ $equation }\), so we solve that equation.
+    .title = Where \({ $call }\) is not defined
+fn-critical-points = The critical points are the solutions inside the domain: \({ $points }\).
+    .title = The critical points
+fn-critical-points-left-out = The critical points are the solutions inside the domain: \({ $points }\). We leave out \({ $left_out }\): it is not inside the domain.
+    .title = The critical points
+fn-critical-points-none = No point inside the domain makes the derivative 0 or undefined, so there is no critical point.
+    .title = No critical point
+fn-critical-points-none-left-out = We leave out \({ $left_out }\): it is not inside the domain. So no point inside the domain makes the derivative 0 or undefined, and there is no critical point.
+    .title = No critical point
+fn-sign-chart = The points \({ $points }\) cut the domain into intervals. On each one \({ $call }\) is defined, continuous and not 0, so it keeps one sign there. We test one point in each interval.
+    .title = The sign of \({ $call }\)
+fn-sign-chart-one = The point \({ $points }\) cuts the domain into intervals. On each one \({ $call }\) is defined, continuous and not 0, so it keeps one sign there. We test one point in each interval.
+    .title = The sign of \({ $call }\)
+fn-sign-chart-whole = \({ $call }\) is defined, continuous and never 0 inside the domain, so it keeps one sign on each interval of the domain. We test one point in each.
+    .title = The sign of \({ $call }\)
+fn-sign-test-positive = \({ $call }\) is positive, so \({ $sign }\) on \({ $interval }\).
+    .title = Test \(x = { $point }\)
+fn-sign-test-negative = \({ $call }\) is negative, so \({ $sign }\) on \({ $interval }\).
+    .title = Test \(x = { $point }\)
+fn-sign-test-positive-approx = \({ $approx }\) is positive, so \({ $sign }\) on \({ $interval }\).
+    .title = Test \(x = { $point }\)
+fn-sign-test-negative-approx = \({ $approx }\) is negative, so \({ $sign }\) on \({ $interval }\).
+    .title = Test \(x = { $point }\)
+fn-monotonicity = Where the derivative is positive the function is increasing; where it is negative, decreasing.
+    .title = Increasing and decreasing
+fn-monotonicity-joined = Where the derivative is positive the function is increasing; where it is negative, decreasing. Two neighbouring intervals with the same sign join into one, because the function is continuous at the point between them.
+    .title = Increasing and decreasing
+fn-extrema = By the first-derivative test, there is a local maximum where the derivative changes from positive to negative and a local minimum where it changes from negative to positive. Where the sign does not change there is neither.
+    .title = Local extrema
+fn-value-substitute = We substitute \(x = { $point }\) into the function.
+    .title = Compute \({ $call }\)
+
+## P4.9c: concavity, inflection points
+
+fn-second-derivative = We differentiate \({ $call }\) once more.
+    .title = The second derivative
+fn-second-zeros = The concavity can change only where the second derivative is 0 or not defined. First we solve \({ $call } = 0\).
+    .title = Where the second derivative is 0
+fn-inflection-candidates = Inside the domain, \({ $call }\) is 0 or not defined only at \({ $points }\).
+    .title = Where the concavity can change
+fn-inflection-candidates-left-out = Inside the domain, \({ $call }\) is 0 or not defined only at \({ $points }\). We leave out \({ $left_out }\): it is not inside the domain.
+    .title = Where the concavity can change
+fn-inflection-candidates-none = No point inside the domain makes \({ $call }\) 0 or undefined.
+    .title = Where the concavity can change
+fn-inflection-candidates-none-left-out = We leave out \({ $left_out }\): it is not inside the domain. So no point inside the domain makes \({ $call }\) 0 or undefined.
+    .title = Where the concavity can change
+fn-concavity = Where \({ $call } > 0\) the graph is concave up; where \({ $call } < 0\), concave down.
+    .title = Concavity
+fn-concavity-joined = Where \({ $call } > 0\) the graph is concave up; where \({ $call } < 0\), concave down. Two neighbouring intervals with the same sign join into one, because the slope \({ $slope }\) keeps rising (concave up) or falling (concave down) across the point between them.
+    .title = Concavity
+fn-concavity-apart = Where \({ $call } > 0\) the graph is concave up; where \({ $call } < 0\), concave down. At \({ $points }\) the sign is the same on both sides, but the slope \({ $slope }\) jumps against the concavity there (a corner or a cusp), so the intervals on either side stay apart.
+    .title = Concavity
+fn-inflection = An inflection point is a point where the function is continuous and the concavity changes, that is, where \({ $call }\) changes sign. Where the sign does not change there is none.
+    .title = Inflection points
+
+## P4.9c: asymptotes
+
+fn-vertical-candidates = \({ $f }\) is continuous on its domain, so a vertical asymptote can only be where the domain ends at a point where \({ $f }\) is not defined: \({ $points }\).
+    .title = Where a vertical asymptote can be
+fn-vertical-candidates-none = \({ $f }\) is continuous on its domain, and the domain has no end where \({ $f }\) is not defined, so there is no place for a vertical asymptote.
+    .title = Where a vertical asymptote can be
+fn-periodic-shift = Since \({ $formula }\), the graph repeats every \({ $shift }\): the one-sided limits at all these points are those at the points of one stretch of length \({ $shift }\).
+    .title = Use the period
+fn-limit-left = We approach \({ $point }\) from the left, inside the domain: \({ $statement }\).
+    .title = Find \({ $limit }\)
+fn-limit-right = We approach \({ $point }\) from the right, inside the domain: \({ $statement }\).
+    .title = Find \({ $limit }\)
+fn-limit-infinity = A horizontal asymptote comes from a finite limit at infinity: \({ $statement }\).
+    .title = Find \({ $limit }\)
+fn-slant-slope = A slant asymptote \({ $form }\) needs a finite slope \(m \ne 0\), the limit of \({ $quotient }\): \({ $statement }\).
+    .title = The slope of a slant asymptote
+fn-slant-intercept = Its intercept \(b\) is the limit of the difference: \({ $statement }\).
+    .title = The intercept of a slant asymptote
+fn-slant-cancel = The terms \({ $term }\) cancel: \({ $statement }\).
+    .title = Cancel the terms in \({ $x }\)
+fn-periodic-no-limit = \({ $f }\) is periodic and not constant, so its values keep repeating: it has no limit as \({ $x } \to \infty\) or \({ $x } \to -\infty\).
+    .title = No limit at infinity
+fn-vertical-asymptotes = Where a one-sided limit is infinite, the graph has a vertical asymptote: \({ $lines }\).
+    .title = Vertical asymptotes
+fn-vertical-asymptotes-holes = Where a one-sided limit is infinite, the graph has a vertical asymptote: \({ $lines }\). At \({ $holes }\) the one-sided limits are finite, so there is none there.
+    .title = Vertical asymptotes
+fn-vertical-asymptotes-holes-only = At \({ $holes }\) the one-sided limits are finite, so the graph has no vertical asymptote.
+    .title = Vertical asymptotes
+fn-vertical-asymptotes-none = The graph has no vertical asymptote.
+    .title = Vertical asymptotes
+fn-horizontal-asymptotes = A finite limit at infinity gives a horizontal asymptote: \({ $lines }\).
+    .title = Horizontal asymptotes
+fn-horizontal-asymptotes-none = \({ $f }\) has no finite limit at infinity, so the graph has no horizontal asymptote.
+    .title = Horizontal asymptotes
+fn-horizontal-bounded = The domain is bounded, so \({ $x }\) cannot tend to \(\infty\) or \(-\infty\): the graph has no horizontal or slant asymptote.
+    .title = Horizontal asymptotes
+fn-horizontal-periodic = With no limit at infinity, the graph has no horizontal or slant asymptote.
+    .title = Horizontal asymptotes
+fn-slant-asymptotes = A finite slope \(m \ne 0\) with a finite intercept \(b\) gives a slant asymptote: \({ $lines }\).
+    .title = Slant asymptotes
+fn-slant-asymptotes-none = No end gives both a finite slope \(m \ne 0\) and a finite intercept \(b\), so the graph has no slant asymptote.
+    .title = Slant asymptotes
+
+## P4.9c: range
+
+fn-range-period = Since \({ $formula }\) for every \({ $x }\) in the domain, \({ $f }\) takes on its whole domain exactly the values it takes on one period, \({ $interval }\). We find the range there.
+    .title = Use the period
+fn-range-constant = \({ $f }\) takes the one value \({ $value }\) at every point of its domain, and the domain is not empty: \({ $answer }\).
+    .title = A constant function
+fn-range-values = \({ $f }\) is defined at these points of its domain, so it takes these values: \({ $values }\).
+    .title = The values at these points
+fn-range-limit = The domain is unbounded at this end, so we find the limit there: \({ $statement }\).
+    .title = Find \({ $limit }\)
+fn-range-images = On each interval of the sign chart, \({ $f }\) is continuous and strictly increasing or decreasing, so it takes exactly the values between its limits at the two ends: \({ $images }\).
+    .title = The values on each interval
+fn-range = The range is the union of these intervals and the values at the points: \({ $answer }\).
+    .title = The range
+
+assume-critical-interior = Critical points and local extrema are points inside the domain: an end of the domain is not one, even where the derivative is not defined there.
+analysis-derivative-unsolved = The derivative of the function could not be found and checked.
+critical-unsolved = The equation f′(x) = 0 could not be solved.
+critical-undefined-unsolved = The points where the derivative is not defined could not be found.
+analysis-periodic = The function has infinitely many critical points. Give an interval, for example \sin x,\ 0 \le x \le 2\pi.
+analysis-constant = The derivative is 0 on a whole interval: the function is constant there, so every point of it is a critical point.
+analysis-sign-undecided = The sign of a derivative could not be decided on an interval.
+analysis-second-derivative-unsolved = The second derivative of the function could not be found and checked.
+inflection-unsolved = The equation f″(x) = 0 could not be solved.
+inflection-undefined-unsolved = The points where the second derivative is not defined could not be found.
+inflection-periodic = The second derivative is 0 or not defined at infinitely many points. Give an interval, for example \sin x,\ 0 \le x \le 2\pi.
+analysis-linear = The second derivative is 0 on a whole interval: the graph is a straight line there, neither concave up nor concave down.
+asymptotes-periodic = The domain leaves out infinitely many points, and the function does not repeat in a way that shows its limits there. Give an interval, for example \tan x + x,\ -2 \le x \le 2.
+asymptotes-unsolved = The ends of the domain could not be found.
+asymptotes-limit-unsolved = A limit the asymptotes need could not be found.
+range-limit-unsolved = A limit the range needs could not be found.

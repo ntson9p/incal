@@ -2,7 +2,8 @@ r"""Facts and claims about a function (ADR-0018 §4).
 
 The verifier is given the problem's definition ``f(x) := E``
 (:class:`Definition`). A step is checked after :func:`expand` writes every
-``f(a)`` as ``E`` at ``a``; statements are then compared by their real
+``f(a)`` as ``E`` at ``a`` (and ``f'(x)``, ``f'(a)`` with the verifier's
+own derivative); statements are then compared by their real
 solutions in ``x`` (:func:`statement_check`, which also takes ``and``
 statements part by part and conditions ``c \ne 0`` that leave out families
 of points), values by equality.
@@ -10,7 +11,11 @@ of points), values by equality.
 *Facts* are steps that read something off the definition, each with its
 own certificate (:data:`FACTS`): the condition one part of ``E`` needs to
 be defined, the conditions of the whole domain, the equation of the
-x-intercepts, the symmetry of the domain.
+x-intercepts, the symmetry of the domain; for P4.9c, the domain answer
+(``fn.domain-of``), ``f'(x)`` written out (``fn.substitute-derivative``),
+the equation ``f'(x) = 0`` solved by its steps (``fn.critical-zeros``),
+the critical points and the sign chart, checked against the facts the
+pipeline gathered (:mod:`incal.verify.chart`).
 
 *Claims* (:class:`incal.ir.nodes.Claim`) are checked by the certificate of
 their kind, from the definition alone, never from the step that states
@@ -31,7 +36,14 @@ them (:func:`claim_check`):
   (``M`` an interval-arithmetic bound of ``|E'|`` on a period, ``Δ`` a
   difference of two values), those dividing ``T/d`` when the domain leaves
   out the points ``a + dk``. A rational function that is not constant is
-  not periodic.
+  not periodic;
+* ``increasing``/``decreasing``, ``local_max``/``local_min``: from the sign
+  chart of ``f'`` that :mod:`incal.verify.chart` builds from the facts
+  (runs of one sign; the first-derivative test); ``concave_up``,
+  ``concave_down``, ``inflection_points`` from the chart of ``f''``;
+* ``vertical_asymptotes``, ``horizontal_asymptotes``,
+  ``slant_asymptotes``: from the domain and the limits of ``f``
+  (:mod:`incal.verify.asymptotes`).
 
 The domain itself (:func:`function_domain`) extends
 :func:`incal.verify.relations.domain_conditions` with ``\arcsin``,
@@ -58,9 +70,11 @@ from incal.ir.nodes import (
     Add,
     And,
     Apply,
+    At,
     Claim,
     Const,
     ConstKind,
+    Derivative,
     Domain,
     Eq,
     Expr,
@@ -95,6 +109,7 @@ from incal.verify.check import (
 )
 from incal.verify.evaluate import exact_value, mp_value
 from incal.verify.intervals import UnsupportedError, box, derivative, enclose, precision
+from incal.verify.limits import is_no_limit
 from incal.verify.relations import (
     _condition_of,
     finite_values,
@@ -149,6 +164,8 @@ class Definition:
     variables: tuple[Sym, ...]
     body: Expr
     interval: Expr | None = None
+    constraints: tuple[Constraint, ...] = ()
+    """The equality constraints of an optimization problem (P4.9d-3)."""
 
     @property
     def x(self) -> Sym:
@@ -168,6 +185,27 @@ class Definition:
     def at(self, *points: Expr) -> Expr:
         """``E`` with the variables replaced by ``points``."""
         return substitute(self.body, dict(zip(self.variables, points, strict=True)))
+
+
+@dataclass(frozen=True)
+class Constraint:
+    """A constraint ``g(x, y) = c`` of an optimization problem, as written
+    (``source``): ``g`` a function of the problem's variables (its own
+    :class:`Definition`), ``c`` free of them."""
+
+    function: Definition
+    value: Expr
+    source: Expr
+
+    @property
+    def equation(self) -> Eq:
+        """``g(x, y) = c``."""
+        return Eq(self.function.call, self.value)
+
+    @property
+    def written(self) -> Eq:
+        """``E = c``, the constraint with ``g`` written out."""
+        return Eq(self.function.body, self.value)
 
 
 def _worst(*statuses: VStatus) -> VStatus:
@@ -237,14 +275,51 @@ def domain_statement(d: Definition) -> Expr | None:
 
 # -- expanding the definition --------------------------------------------------------
 def expand(e: Expr, d: Definition) -> Expr:
-    """``e`` with every ``f(a)`` written as the body at ``a``."""
+    """``e`` with every ``f(a)`` written as the body at ``a``, and ``f'(x)``,
+    ``f''(x)``, ``f'(a)`` as the verifier's own derivatives
+    (:func:`incal.verify.intervals.derivative`; left as they are where its
+    rules do not apply)."""
     if isinstance(e, Apply) and e.fn == d.name and len(e.args) == len(d.variables):
         return d.at(*(expand(a, d) for a in e.args))
+    own = _own_derivative(e, d)
+    if own is not None:
+        return own
+    for c in d.constraints:  # g(a, b) and the partial derivatives of g
+        g = c.function
+        if isinstance(e, Apply) and e.fn == g.name and len(e.args) == len(g.variables):
+            return g.at(*(expand(a, d) for a in e.args))
+        own = _own_derivative(e, g)
+        if own is not None:
+            return own
+    if isinstance(e, At) and (inner := _own_derivative(e.expr, d)) is not None:
+        return substitute(inner, {e.var: expand(e.point, d)})
     kids = e.children()
     if not kids:
         return e
     new = tuple(expand(c, d) for c in kids)
     return e if new == kids else e.rebuild(new)
+
+
+def _own_derivative(e: Expr, d: Definition) -> Expr | None:
+    """The verifier's derivative for ``e = f^{(n)}(x)``, or a partial
+    derivative ``f_x(x, y)``, ``f_{xy}(x, y)`` of a function of several
+    variables; else ``None``."""
+    if len(d.variables) > 1:
+        from incal.verify.several import key_path, own_partial  # noqa: PLC0415 - imports this module
+
+        path = key_path(e, d)
+        return None if path is None else own_partial(d, path)
+    if not (
+        isinstance(e, Derivative) and e.expr == d.call and len(d.variables) == 1 and e.var == d.x
+    ):
+        return None
+    body = d.body
+    try:
+        for _ in range(e.order):
+            body = derivative(body, d.x)
+    except UnsupportedError:
+        return None
+    return body
 
 
 # -- statements ----------------------------------------------------------------------
@@ -261,6 +336,11 @@ def _periodic_condition(c: Expr, x: Sym) -> bool:
     return isinstance(c, Ne) and any(
         isinstance(n, Apply) and n.fn in TRIG and not n.free_of(x) for _, n in c.walk()
     )
+
+
+def _points_left_out(c: Expr) -> bool:
+    """``x \ne a`` for a number or a family ``a``."""
+    return isinstance(c, Ne) and isinstance(c.lhs, Sym) and c.rhs.free_of(c.lhs)
 
 
 def _excluded_points(c: Expr) -> bool:
@@ -339,7 +419,9 @@ def _single_and(items: tuple[Expr, ...]) -> Expr:
 
 
 # -- facts ---------------------------------------------------------------------------
-def _fact_domain_part(step: Step, d: Definition, compare: Compare) -> Verification:
+def _fact_domain_part(
+    step: Step, d: Definition, compare: Compare, _facts: Facts = NO_FACTS
+) -> Verification:
     """One part of the body and the condition it needs."""
     if not d.body.contains(step.before):
         return Verification(VStatus.FAILED, "not a part of the function")
@@ -351,7 +433,9 @@ def _fact_domain_part(step: Step, d: Definition, compare: Compare) -> Verificati
     return statement_check(_single_and(own), step.after, d.x, compare)
 
 
-def _fact_domain(step: Step, d: Definition, compare: Compare) -> Verification:
+def _fact_domain(
+    step: Step, d: Definition, compare: Compare, _facts: Facts = NO_FACTS
+) -> Verification:
     """All the conditions of the domain (and the interval)."""
     if expand(step.before, d) != expand(d.equation, d) and step.before != d.equation:
         return Verification(VStatus.FAILED, "not the function's definition")
@@ -362,7 +446,9 @@ def _fact_domain(step: Step, d: Definition, compare: Compare) -> Verification:
     return replace(v, method=f"the domain conditions: {v.method}")
 
 
-def _fact_x_intercepts(step: Step, d: Definition, compare: Compare) -> Verification:
+def _fact_x_intercepts(
+    step: Step, d: Definition, compare: Compare, _facts: Facts = NO_FACTS
+) -> Verification:
     """The x-intercepts are where ``f(x) = 0``."""
     if step.before != d.equation:
         return Verification(VStatus.FAILED, "not the function's definition")
@@ -371,7 +457,9 @@ def _fact_x_intercepts(step: Step, d: Definition, compare: Compare) -> Verificat
     return replace(v, method=f"the equation f(x) = 0: {v.method}")
 
 
-def _fact_symmetric(step: Step, d: Definition, compare: Compare) -> Verification:
+def _fact_symmetric(
+    step: Step, d: Definition, compare: Compare, _facts: Facts = NO_FACTS
+) -> Verification:
     """The domain conditions at ``-x`` have the same solutions as at ``x``
     (and the step's right side is them at ``-x``)."""
     x = d.x
@@ -382,7 +470,9 @@ def _fact_symmetric(step: Step, d: Definition, compare: Compare) -> Verification
     return Verification(status, f"the conditions at -x: {written.method}; the same: {same.method}")
 
 
-def _fact_period_part(step: Step, d: Definition, compare: Compare) -> Verification:
+def _fact_period_part(
+    step: Step, d: Definition, compare: Compare, _facts: Facts = NO_FACTS
+) -> Verification:
     """The period of one part of the body, by the period certificate of
     that part as a function."""
     if not d.body.contains(step.before) or not isinstance(step.after, Claim):
@@ -391,7 +481,9 @@ def _fact_period_part(step: Step, d: Definition, compare: Compare) -> Verificati
     return claim_check(step.after, part, compare)
 
 
-def _fact_in_interval(step: Step, d: Definition, compare: Compare) -> Verification:
+def _fact_in_interval(
+    step: Step, d: Definition, compare: Compare, _facts: Facts = NO_FACTS
+) -> Verification:
     """The solutions that lie in the interval."""
     interval = interval_items(d.interval)
     if not interval:
@@ -401,11 +493,14 @@ def _fact_in_interval(step: Step, d: Definition, compare: Compare) -> Verificati
     return replace(v, method=f"the solutions in the interval: {v.method}")
 
 
-def _fact_leave_out(step: Step, d: Definition, compare: Compare) -> Verification:
-    """``c \\ne 0`` (``c`` defined for every ``x``) becomes ``x \\ne a_i`` for
-    the solutions ``x = a_i`` of ``c = 0``: directly, else by the step's
-    sub-steps, which solve ``c = 0`` and are each verified (the negation
-    of the same solutions has the same solutions)."""
+def _fact_leave_out(
+    step: Step, d: Definition, compare: Compare, _facts: Facts = NO_FACTS
+) -> Verification:
+    """``c \\ne 0`` becomes ``x \\ne a_i`` for the solutions ``x = a_i`` of
+    ``c = 0``: directly, else by the step's sub-steps, which solve ``c = 0``
+    and are each verified (the negation of the same solutions has the same
+    solutions), when ``c`` is defined for every ``x`` or wherever the other
+    conditions hold."""
     x = d.x
     direct = statement_check(step.before, step.after, x, compare)
     if direct.status is not VStatus.UNKNOWN:
@@ -413,11 +508,23 @@ def _fact_leave_out(step: Step, d: Definition, compare: Compare) -> Verification
     left, right = _items(step.before), _items(step.after)
     gone = [c for c in left if c not in right]
     new = [c for c in right if c not in left and c != In(x, REALS)]
-    if len(gone) != 1 or not isinstance(gone[0], Ne) or not all(_excluded_points(c) for c in new):
+    if len(gone) != 1 or not isinstance(gone[0], Ne) or not all(_points_left_out(c) for c in new):
         return direct
     (c,) = gone
-    if function_domain(sub_(c), x) != ():
+    needed = function_domain(sub_(c), x)
+    if needed is None:
         return direct
+    implied = VStatus.PASSED
+    if needed:
+        # ``\ln x \ne 0`` beside ``x > 0``: where the others hold, ``c`` is
+        # defined, so there ``c \ne 0`` and ``x \ne a_i`` agree
+        others = tuple(i for i in left if i != c)
+        if not others:
+            return direct
+        check = statement_check(_single_and(others), _single_and((*others, *needed)), x, compare)
+        if not _ok(check):
+            return direct
+        implied = check.status
     chain = [s for s in step.children if s.kind is not StepKind.CHECK]
     if not chain or chain[0].before != _equation(c):
         return direct
@@ -435,7 +542,8 @@ def _fact_leave_out(step: Step, d: Definition, compare: Compare) -> Verification
     if not all(st in (VStatus.PASSED, VStatus.NUMERIC) for st in statuses):
         return direct
     return Verification(
-        _worst(*statuses), "the points left out: the solutions of c = 0, by its verified steps"
+        _worst(*statuses, implied),
+        "the points left out: the solutions of c = 0, by its verified steps",
     )
 
 
@@ -453,7 +561,9 @@ def _vanishing_with(e: Expr) -> Expr | None:
     return None
 
 
-def _fact_nonzero(step: Step, d: Definition, compare: Compare) -> Verification:
+def _fact_nonzero(
+    step: Step, d: Definition, compare: Compare, _facts: Facts = NO_FACTS
+) -> Verification:
     """One condition ``r \\ne 0`` becomes ``u \\ne 0`` for a root or power
     ``r`` of ``u`` (:func:`_vanishing_with`), the other conditions unchanged,
     and the conditions ``r`` needs to be defined among them: where they all
@@ -478,7 +588,246 @@ def _fact_nonzero(step: Step, d: Definition, compare: Compare) -> Verification:
     )
 
 
-FACTS: Final[dict[str, Callable[[Step, Definition, Compare], Verification]]] = {
+def _fact_domain_answer(
+    step: Step, d: Definition, compare: Compare, _facts: Facts = NO_FACTS
+) -> Verification:
+    """The domain, found by the steps inside (the certificate of the
+    ``domain`` answer, :func:`domain_check`)."""
+    if step.before != d.equation:
+        return Verification(VStatus.FAILED, "not the function's definition")
+    return domain_check(step.after, d, compare, step.children)
+
+
+def _fact_substitute_derivative(
+    step: Step, d: Definition, compare: Compare, _facts: Facts = NO_FACTS
+) -> Verification:
+    """``f'(x)`` in a relation replaced by an expression equal to the
+    verifier's own derivative wherever both are defined."""
+    before, after = step.before, step.after
+    if not (
+        isinstance(before, (Eq, Ne, Lt, Le, Gt, Ge))
+        and type(after) is type(before)
+        and isinstance(after, (Eq, Ne, Lt, Le, Gt, Ge))
+        and after.rhs == before.rhs
+    ):
+        return Verification(VStatus.FAILED, "not f'(x) replaced in a relation")
+    own = _own_derivative(before.lhs, d)
+    if own is None:
+        return Verification(VStatus.UNKNOWN, "not a derivative the verifier can take")
+    parts = [function_domain(e, d.x) for e in (d.body, own, after.lhs)]
+    if any(p is None for p in parts):
+        return Verification(VStatus.UNKNOWN, "a derivative whose domain is not modelled")
+    where = tuple(c for p in parts if p is not None for c in p)
+    v = compare(own, after.lhs, (*where, *interval_items(d.interval)))
+    return replace(v, method=f"f'(x) written out (where both are defined): {v.method}")
+
+
+def _fact_everywhere(
+    step: Step, d: Definition, _compare: Compare, _facts: Facts = NO_FACTS
+) -> Verification:
+    """``f`` (of several variables) and its first and second partial
+    derivatives are defined at every point
+    (:func:`incal.verify.several.defined_everywhere`), and so are the
+    functions of its constraints."""
+    from incal.verify.several import defined_everywhere  # noqa: PLC0415 - imports this module
+
+    functions = (d, *(c.function for c in d.constraints))
+    if len(d.variables) < 2 or not all(defined_everywhere(g) for g in functions):
+        return Verification(VStatus.UNKNOWN, "not shown defined everywhere")
+    return Verification(VStatus.PASSED, "every condition of f and its partials always holds")
+
+
+def _fact_gradient(
+    step: Step, d: Definition, compare: Compare, _facts: Facts = NO_FACTS
+) -> Verification:
+    """``f_x = 0 and f_y = 0`` with each partial derivative written out: each
+    equal to the verifier's own (it is defined everywhere, :func:`_fact_everywhere`)."""
+    from incal.verify.several import gradient_key  # noqa: PLC0415 - imports this module
+
+    before, after = step.before, step.after
+    if before != gradient_key(d) or not isinstance(after, And):
+        return Verification(VStatus.FAILED, "not grad f = 0 written out")
+    assert isinstance(before, And)
+    if len(after.items) != len(before.items):
+        return Verification(VStatus.FAILED, "not one equation per variable")
+    statuses: list[VStatus] = []
+    for key, written in zip(before.items, after.items, strict=True):
+        if not (isinstance(key, Eq) and isinstance(written, Eq) and written.rhs == key.rhs):
+            return Verification(VStatus.FAILED, "not a partial derivative = 0 written out")
+        own = _own_derivative(key.lhs, d)
+        if own is None:
+            return Verification(VStatus.UNKNOWN, "a partial derivative the verifier cannot take")
+        v = compare(own, written.lhs, ())
+        if not _ok(v):
+            return Verification(v.status, f"a partial derivative written out: {v.method}")
+        statuses.append(v.status)
+    return Verification(_worst(*statuses), "each partial derivative written out")
+
+
+def _fact_nonzero_factors(
+    step: Step, _d: Definition, compare: Compare, _facts: Facts = NO_FACTS
+) -> Verification:
+    """A system with factors that are never 0 divided out
+    (:func:`incal.verify.several.nonzero_reduction_check`)."""
+    from incal.verify.several import nonzero_reduction_check  # noqa: PLC0415 - imports this module
+
+    return nonzero_reduction_check(step.before, step.after, compare)
+
+
+def _fact_point_values(
+    step: Step, d: Definition, compare: Compare, _facts: Facts = NO_FACTS
+) -> Verification:
+    """``f(a, b) = v`` at each listed point."""
+    items = step.after.items if isinstance(step.after, Tuple) else (step.after,)
+    statuses: list[VStatus] = []
+    for item in items:
+        if not (
+            isinstance(item, Eq)
+            and isinstance(item.lhs, Apply)
+            and item.lhs.fn == d.name
+            and len(item.lhs.args) == len(d.variables)
+        ):
+            return Verification(VStatus.FAILED, "a value is written f(a, b) = v")
+        v = compare(d.at(*item.lhs.args), item.rhs, ())
+        if not _ok(v):
+            return Verification(v.status, f"a value: {v.method}")
+        statuses.append(v.status)
+    return Verification(_worst(*statuses) if statuses else VStatus.PASSED, "each value put in")
+
+
+def _fact_critical_several(
+    step: Step, d: Definition, compare: Compare, facts: Facts = NO_FACTS
+) -> Verification:
+    """The critical points of a function of several variables
+    (:func:`incal.verify.several.critical_check_several`)."""
+    from incal.verify.several import critical_check_several  # noqa: PLC0415 - imports this module
+
+    return critical_check_several(step.after, d, compare, facts)
+
+
+def _fact_by_steps(
+    step: Step, _d: Definition, _compare: Compare, _facts: Facts = NO_FACTS
+) -> Verification:
+    """A group shown by its steps: they form a chain from the group's left
+    side to its right side, each verified."""
+    return _by_its_steps(step, step.children) or Verification(
+        VStatus.UNKNOWN, "the steps inside do not lead to the result"
+    )
+
+
+def _fact_critical(
+    step: Step, d: Definition, compare: Compare, facts: Facts = NO_FACTS
+) -> Verification:
+    """The critical points (:func:`incal.verify.chart.critical_check`)."""
+    from incal.verify.chart import critical_check  # noqa: PLC0415 - it imports this module
+
+    return critical_check(step.after, d, compare, facts)
+
+
+def _fact_cells(
+    step: Step, d: Definition, compare: Compare, facts: Facts = NO_FACTS
+) -> Verification:
+    """The cells of the sign chart of ``f'`` or ``f''`` (the step's
+    left side), each tested by a verified step inside."""
+    from incal.verify.chart import cells_check  # noqa: PLC0415 - it imports this module
+
+    order = step.before.order if isinstance(step.before, Derivative) else 1
+    cells = cells_check(step.after, d, compare, facts, order)
+    statuses = [c.verification.status if c.verification else VStatus.UNKNOWN for c in step.children]
+    if not _ok(cells) or not all(st in (VStatus.PASSED, VStatus.NUMERIC) for st in statuses):
+        return cells if not _ok(cells) else Verification(VStatus.UNKNOWN, "a test is not verified")
+    return Verification(_worst(cells.status, *statuses), cells.method)
+
+
+def _fact_candidates(
+    step: Step, d: Definition, compare: Compare, facts: Facts = NO_FACTS
+) -> Verification:
+    """The points where ``f''`` is 0 or not defined, inside the domain
+    (:func:`incal.verify.chart.candidates_check`)."""
+    from incal.verify.chart import candidates_check  # noqa: PLC0415 - it imports this module
+
+    return candidates_check(step.after, d, compare, facts)
+
+
+def _fact_vertical_candidates(
+    step: Step, d: Definition, compare: Compare, facts: Facts = NO_FACTS
+) -> Verification:
+    """The finite ends of the domain where ``f`` is not defined
+    (:func:`incal.verify.asymptotes.candidates_check`)."""
+    from incal.verify.asymptotes import candidates_check  # noqa: PLC0415 - it imports this module
+
+    return candidates_check(step.after, d, compare, facts)
+
+
+def _fact_no_limit(
+    step: Step, d: Definition, compare: Compare, facts: Facts = NO_FACTS
+) -> Verification:
+    """A periodic function that is not constant has no limit at ``±∞``
+    (:func:`incal.verify.asymptotes.no_limit_check`)."""
+    from incal.verify.asymptotes import no_limit_check  # noqa: PLC0415 - it imports this module
+
+    if not is_no_limit(step.after):
+        return Verification(VStatus.FAILED, "the step does not say that there is no limit")
+    return no_limit_check(step.before, d, compare, facts)
+
+
+def _fact_range_values(
+    step: Step, d: Definition, compare: Compare, facts: Facts = NO_FACTS
+) -> Verification:
+    """``f(c) = v`` at points of the domain
+    (:func:`incal.verify.image.values_check`)."""
+    from incal.verify.image import values_check  # noqa: PLC0415 - it imports this module
+
+    return values_check(step.after, d, compare)
+
+
+def _fact_range_images(
+    step: Step, d: Definition, compare: Compare, facts: Facts = NO_FACTS
+) -> Verification:
+    """The image of each cell of the sign chart
+    (:func:`incal.verify.image.images_check`)."""
+    from incal.verify.image import images_check  # noqa: PLC0415 - it imports this module
+
+    return images_check(step.after, d, compare, facts)
+
+
+def _fact_range(
+    step: Step, d: Definition, compare: Compare, facts: Facts = NO_FACTS
+) -> Verification:
+    """``f(x) \\in S``, the range (:func:`incal.verify.image.range_check`)."""
+    from incal.verify.image import range_check  # noqa: PLC0415 - it imports this module
+
+    return range_check(step.after, d, compare, facts)
+
+
+def _lagrange_fact(step: Step, d: Definition, compare: Compare, facts: Facts) -> Verification:
+    """The facts of Lagrange multipliers (:data:`incal.verify.lagrange.LAGRANGE_FACTS`)."""
+    from incal.verify.lagrange import LAGRANGE_FACTS  # noqa: PLC0415 - it imports this module
+
+    return LAGRANGE_FACTS[step.rule_id](step, d, compare, facts)
+
+
+FACTS: Final[dict[str, Callable[[Step, Definition, Compare, Facts], Verification]]] = {
+    "fn.domain-of": _fact_domain_answer,
+    "fn.range-values": _fact_range_values,
+    "opt.candidates": _fact_range_values,
+    "fn.range-images": _fact_range_images,
+    "fn.range-constant": _fact_range,
+    "fn.range": _fact_range,
+    "fn.vertical-candidates": _fact_vertical_candidates,
+    "fn.periodic-no-limit": _fact_no_limit,
+    "fn.substitute-derivative": _fact_substitute_derivative,
+    "fn.critical-zeros": _fact_by_steps,
+    "fn.domain-everywhere": _fact_everywhere,
+    "fn.gradient-written": _fact_gradient,
+    "fn.gradient-zero": _fact_by_steps,
+    "fn.gradient-nonzero": _fact_nonzero_factors,
+    "fn.critical-points-several": _fact_critical_several,
+    "opt.values": _fact_point_values,
+    "fn.second-zeros": _fact_by_steps,
+    "fn.critical-points": _fact_critical,
+    "fn.inflection-candidates": _fact_candidates,
+    "fn.sign-chart": _fact_cells,
     "fn.domain-leave-out": _fact_leave_out,
     "fn.domain-nonzero": _fact_nonzero,
     "fn.period-part": _fact_period_part,
@@ -487,6 +836,13 @@ FACTS: Final[dict[str, Callable[[Step, Definition, Compare], Verification]]] = {
     "fn.domain-conditions": _fact_domain,
     "fn.x-intercept-equation": _fact_x_intercepts,
     "fn.symmetric-domain": _fact_symmetric,
+    "opt.constraint": _lagrange_fact,
+    "opt.curve": _lagrange_fact,
+    "opt.written-out": _lagrange_fact,
+    "opt.regular-constant": _lagrange_fact,
+    "opt.regular": _fact_by_steps,
+    "opt.lagrange": _fact_by_steps,
+    "opt.lagrange-candidates": _lagrange_fact,
 }
 """The certificates of the steps that read a fact off the definition."""
 
@@ -504,7 +860,25 @@ def claims_of(e: Expr) -> tuple[Claim, ...] | None:
 def claim_check(c: Claim, d: Definition, compare: Compare, facts: Facts = NO_FACTS) -> Verification:
     """The certificate of the claim's kind (unknown for kinds it does not
     know yet), with the ``facts`` that verified steps established."""
-    check = CLAIMS.get(c.kind)
+    from incal.verify.asymptotes import ASYMPTOTE_CLAIMS  # noqa: PLC0415 - it imports this module
+    from incal.verify.chart import CHART_CLAIMS  # noqa: PLC0415 - it imports this module
+    from incal.verify.optimize import OPTIMIZE_CLAIMS  # noqa: PLC0415 - it imports this module
+
+    if len(d.variables) > 1:
+        from incal.verify.lagrange import LAGRANGE_CLAIMS  # noqa: PLC0415 - it imports this module
+        from incal.verify.several import SEVERAL_CLAIMS  # noqa: PLC0415 - it imports this module
+
+        several = (LAGRANGE_CLAIMS if d.constraints else SEVERAL_CLAIMS).get(c.kind)
+        if several is None:
+            where = "under constraints" if d.constraints else "in several variables"
+            return Verification(VStatus.UNKNOWN, f"no certificate for {c.kind} {where}")
+        return several(c, d, compare, facts)
+    check = (
+        CLAIMS.get(c.kind)
+        or CHART_CLAIMS.get(c.kind)
+        or ASYMPTOTE_CLAIMS.get(c.kind)
+        or OPTIMIZE_CLAIMS.get(c.kind)
+    )
     if check is None:
         return Verification(VStatus.UNKNOWN, f"no certificate for {c.kind} claims")
     return check(c, d, compare, facts)
@@ -615,12 +989,23 @@ def _parity(sign: int) -> Callable[[Claim, Definition, Compare, Facts], Verifica
 
 def _value(e: Expr, x: Sym, a: Fraction) -> mpmath.mpf | None:
     """The real value of ``e`` at ``x = a`` (:data:`DPS` digits), or
-    ``None`` where it is undefined or not real."""
+    ``None`` where it is undefined or not real: a part that is not real
+    leaves ``e`` undefined, even when the whole comes out real
+    (``\\frac{x}{\\sqrt{x^2 - 4}}`` at 0 is ``\\frac{0}{2i} = 0``)."""
     with mpmath.workdps(DPS):
-        v = mp_value(e, {x: mpmath.mpf(a.numerator) / a.denominator})
-        if v is None or not mpmath.isfinite(v) or abs(mpmath.im(v)) > MARGIN:
+        env = {x: mpmath.mpf(a.numerator) / a.denominator}
+        v = mp_value(e, env)
+        if not _real_number(v):
             return None
+        for _, part in e.walk():
+            if not part.free_of(x) and not _real_number(mp_value(part, env)):
+                return None
+        assert v is not None
         return mpmath.re(v)
+
+
+def _real_number(v: mpmath.mpc | mpmath.mpf | None) -> bool:
+    return v is not None and bool(mpmath.isfinite(v)) and abs(mpmath.im(v)) <= MARGIN
 
 
 def _differs(u: mpmath.mpf, v: mpmath.mpf, sign: int = 1) -> bool:
@@ -1014,7 +1399,7 @@ def _step_check(
 ) -> Verification:
     fact = FACTS.get(step.rule_id)
     if fact is not None:
-        return fact(step, d, compare)
+        return fact(step, d, compare, facts)
     if claims_of(step.after) is not None:
         return answer_check(step.after, d, compare, facts)
     before, after = expand(step.before, d), expand(step.after, d)
@@ -1033,6 +1418,7 @@ __all__ = [
     "CLAIMS",
     "FACTS",
     "NO_FACTS",
+    "Constraint",
     "Definition",
     "Fact",
     "Facts",

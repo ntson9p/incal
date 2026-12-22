@@ -302,6 +302,36 @@ hint.
   `route-region-bounds`, `route-axis-task`, `route-axis-form`,
   `route-prove-form`, `route-prove-variables`, `route-claim-input` (a
   claim under another task).
+- Solved so far (P4.9b, P4.9c-1 to P4.9c-4, P4.9d-1 to P4.9d-3): `domain`,
+  `intercepts`, `parity`, `period`; `critical_points`, `monotonicity`,
+  `extrema`, `concavity`, `inflection_points`, `asymptotes`, `range`,
+  `maximize` and `minimize` in one variable. A function with
+  infinitely many critical points on ℝ (`x-2\sin x`) gets them as
+  families under `critical_points`; `monotonicity` and `extrema` then
+  need an interval (`x-2\sin x,\ 0 \le x \le 2\pi`), else
+  `analysis-periodic`, and so do `concavity` and `inflection_points` with
+  infinitely many points where `f''` is 0 or not defined (`\sin x`:
+  `inflection-periodic`). A periodic function gets its vertical
+  asymptotes as a family (`\tan x`: `x = \frac{\pi}{2} + \pi k`); a
+  domain that leaves out infinitely many points of a function that does
+  not repeat (`\tan x + x`) needs an interval (`asymptotes-periodic`).
+  The range of a periodic function is found on one period (`\sin x`:
+  `[-1, 1]`); one that does not repeat (`x + \sin x`) needs an interval
+  (`analysis-periodic`). So are the maximum and minimum of a periodic
+  function, whose points are families (`\sin x`:
+  `\text{maximum: } f\left(\frac{\pi}{2} + 2\pi k\right) = 1`); when only a
+  limit reaches the largest value, the answer is `\text{no maximum}`.
+  In several variables (`f(x,y)=x^3-3xy+y^3`), `critical_points`,
+  `extrema` (two variables), `maximize` and `minimize` on the whole plane
+  (or space) for a function defined there with its partial derivatives;
+  a maximum or minimum that is not proven to be the largest or smallest
+  of all comes as the local ones, with the note `optimize-local-only`.
+  Under equality constraints (`xy,\ x+y=10`; one or two, fewer than the
+  variables), `maximize` and `minimize` by Lagrange multipliers; local
+  ones (two variables, one constraint, by the bordered Hessian) come with
+  the note `optimize-local-only-constraint`. The other tasks in several
+  variables, and the tasks not listed here, are answered
+  `analysis-not-yet`.
 
 ## 5. Errors
 

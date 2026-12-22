@@ -78,6 +78,15 @@ eq-factor-ac-square = This is a quadratic in { $u }. We look for two numbers who
 eq-zero-product = A product is 0 exactly when one of its factors is 0.
     .title = Set each factor equal to 0
 
+eq-zero-fraction = A fraction is 0 exactly when its numerator is 0 and its denominator is not 0.
+    .title = Set the numerator equal to 0
+
+eq-fraction-never-zero = The numerator { $value } is not 0, so the fraction is never 0: there is no solution.
+    .title = The fraction is never 0
+
+eq-state-domain-factors = The product is defined only where each factor is, so we keep \({ $condition }\) and check the solutions against it at the end.
+    .title = Where the product is defined
+
 eq-zero-power = A power is 0 exactly when its base is 0.
     .title = Set the base equal to 0
 

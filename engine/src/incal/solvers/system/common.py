@@ -335,7 +335,12 @@ def solved_by_dividing(e: Expr, u: Sym, unknowns: Sequence[Sym]) -> tuple[Eq, Ex
     if not rational_value(expand(substitute(rest, zero))):
         return None  # where w = 0 the equation could hold
     reads = Eq(expand(substitute(e.lhs, zero)), expand(substitute(e.rhs, zero)))
+    if terms[0].coef < 0:  # 1 = \lambda x: x = \frac{1}{\lambda}, not \frac{-1}{-\lambda}
+        coef, rest = expand(neg(coef)), neg(rest)
     value = lead_positive(expand(neg(rest)))
+    q = rational_value(value)
+    if q is not None and q < 0:  # -\\frac{1}{2\\lambda}, not \\frac{-1}{2\\lambda}
+        return Eq(u, Neg(Frac(num(-q), coef))), coef, w, reads
     return Eq(u, Frac(value, coef)), coef, w, reads
 
 

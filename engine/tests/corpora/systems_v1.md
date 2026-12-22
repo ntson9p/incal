@@ -1,7 +1,7 @@
 # System corpus v1 (`systems_v1.toml`)
 
-This corpus has 174 textbook-style systems of equations. It is work
-package P4.7 of [docs/10](../../../docs/10-roadmap.md) Phase 4.
+This corpus has 182 textbook-style systems of equations. It is work
+package P4.7 (and 8 systems of P4.9d-3) of [docs/10](../../../docs/10-roadmap.md) Phase 4.
 
 Every problem stores the reference solutions of its system
 (`oracle_solutions`). The solutions come from SymPy. incal's verifier
@@ -10,7 +10,9 @@ certificates or Giac confirm that none is missing. Every problem has a
 `full_steps` gate: the native methods of P4.7 solve them with verified
 steps. The 9 of category "beyond the methods" were the first methods'
 (P4.7c) known limits, answered by SymPy; P4.7e gave them steps (see
-[Limits](#limits-what-is-not-in-v1)).
+[Limits](#limits-what-is-not-in-v1)). The 8 of category "cases" (P4.9d-3,
+2026-12-22) have an equation with a common factor, as the systems of
+Lagrange multipliers do: it splits the system into cases.
 
 ## Provenance
 
@@ -61,9 +63,10 @@ steps. The 9 of category "beyond the methods" were the first methods'
 | nonlinear | `nln` | 40 | 6 | 18 | 16 | 40 | a line with a circle, parabola, hyperbola or cubic; two conics with proportional squares; products and sums; exponentials, logarithms, roots, quotients, an absolute value, a sine; no solution |
 | one unknown | `one` | 5 | 2 | 3 | 0 | 5 | several equations in one unknown: their common solutions |
 | beyond the methods | `oth` | 9 | 0 | 2 | 7 | 9 | irrational coefficients, three equations that are not all linear, `x^2 + y^2 = 8, xy = 4`, a homogeneous quadratic, unknowns in denominators |
-| **total** | | **174** | **27** | **86** | **61** | **174** | |
+| cases | `cas` | 8 | 0 | 4 | 4 | 8 | an equation with a common factor: Lagrange systems `2x = 2\lambda x, 4y = 2\lambda y, x^2 + y^2 = 1` (with `\lambda` eliminated first, or a power `x^2` replaced), `xy = 2x, x^2 + y^2 = 4`, `x^2 y = x^2` |
+| **total** | | **182** | **27** | **90** | **65** | **182** | |
 
-The difficulty mix is 16 % easy, 49 % medium and 35 % hard. The reference
+The difficulty mix is 15 % easy, 49 % medium and 36 % hard. The reference
 solutions:
 
 | category | problems | certificate | giac | dropped | none | 1 solution | 2 solutions | 3 solutions | 4 solutions | free unknowns |
@@ -77,14 +80,17 @@ solutions:
 | nonlinear | 40 | 1 | 40 | 0 | 3 | 13 | 19 | 2 | 3 | 0 |
 | one unknown | 5 | 1 | 5 | 0 | 1 | 4 | 0 | 0 | 0 | 0 |
 | beyond the methods | 9 | 0 | 9 | 0 | 0 | 4 | 3 | 0 | 2 | 0 |
+| cases | 8 | 0 | 8 | 0 | 0 | 0 | 2 | 0 | 4 | 0 |
 
 Every linear system with rational coefficients was confirmed by both
 sources: the linear certificate compares the system and its solutions
-exactly. The other 52 were confirmed by Giac alone:
+exactly. Two of the 8 cases have 6 solutions, which the table has no
+column for. The other 60 were confirmed by Giac alone:
 
 - the nonlinear systems, except `x^2+y^2=1, x^2+y^2=4` (no solution, shown
   by a combination of the equations);
 - 4 of the systems in one unknown;
+- the 8 cases;
 - the 9 beyond the methods, among them the linear `x+y=\pi, x-y=1` and
   `\sqrt{2}x+y=1, x-y=0`: the linear certificate reads rational
   coefficients only.
@@ -160,6 +166,9 @@ confirmed them. The CI job `equations` runs it.
 ```bash
 PYTHONHASHSEED=0 incal corpus run tests/corpora/systems_v1.toml --jobs 4 --check-answers --no-unknown-steps --p95-ms 2000
 ```
+
+On 2026-12-22 (P4.9d-3): 182 `full_steps`, all gated; the 174 of P4.7
+unchanged (the same fingerprint), the 8 cases new.
 
 On 2026-12-22 (P4.7e): 174 `full_steps`, all gated. No step failed or was
 left unchecked. All 174 answers are shown to have the reference

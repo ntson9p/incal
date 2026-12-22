@@ -201,11 +201,15 @@ def solve(
         doc = _resource_failure(latex, task, bundle, "solve-too-deep")
     except MemoryError:
         doc = _resource_failure(latex, task, bundle, "solve-out-of-memory")
-    doc["assumptions"] = assumptions + [
-        AssumptionDoc(
-            id=key, message_key=key, message=_localized(bundle, key, key), chosen=problem.task
-        )
-        for key in problem.notes
+    doc["assumptions"] = [
+        *assumptions,
+        *doc["assumptions"],
+        *(
+            AssumptionDoc(
+                id=key, message_key=key, message=_localized(bundle, key, key), chosen=problem.task
+            )
+            for key in problem.notes
+        ),
     ]
     return _measured(doc, clock, meter.spent) if timings else doc
 
@@ -717,15 +721,7 @@ def _oracle_answer(problem: Problem, complete: bool) -> _Found | None:
             return None
         return _Found(definite.value, definite.engine, definite.conditions)
     if problem.kind == "limit" and isinstance(goal, Limit):
-        verdict = answers.limit_verdict(
-            goal.expr, goal.var, goal.point, goal.side, complete=complete
-        )
-        found = verdict.answer
-        if found is not None:
-            return _Found(found.value, found.engine, found.conditions, found.agreed)
-        # SymPy's "no limit" (NoLimitError) confirms steps that find none;
-        # the other engines' claims are not used
-        return _sympy(NO_LIMIT) if ORACLE_NAME in verdict.no_limit else None
+        return _oracle_limit(goal, complete)
     try:
         if problem.kind == "line" and problem.line is not None:
             ln = problem.line
@@ -745,6 +741,45 @@ def _oracle_answer(problem: Problem, complete: bool) -> _Found | None:
     except (oracle.OracleError, TypeError, ValueError, NotImplementedError):
         return None
     return None
+
+
+def _oracle_limit(goal: Limit, complete: bool) -> _Found | None:
+    """The oracle portfolio's value of a limit."""
+    from incal.oracle import answers  # noqa: PLC0415 - engines start lazily
+
+    verdict = answers.limit_verdict(goal.expr, goal.var, goal.point, goal.side, complete=complete)
+    found = verdict.answer
+    if found is not None:
+        return _Found(found.value, found.engine, found.conditions, found.agreed)
+    # SymPy's "no limit" (NoLimitError) confirms steps that find none;
+    # the other engines' claims are not used
+    return _sympy(NO_LIMIT) if ORACLE_NAME in verdict.no_limit else None
+
+
+def _decide_limit(
+    goal: Limit, ctx: Context, symbolic: SymbolicCheck | None, use_oracle: bool
+) -> _Outcome:
+    """A limit inside another problem (an asymptote of a function): the
+    rules' steps, decided on their own check (the limit evaluated
+    numerically); where they stop early, the oracle portfolio's value
+    closes the gap as for a limit problem, shown as a named gap step
+    (``partial_steps``) even when no rule applies."""
+    found_steps = solve_limit(goal, ctx) or Derivation.identity(goal)
+    derivation = verify_derivation(found_steps, symbolic)
+    outcome = _decide(goal, derivation, None, symbolic)
+    if outcome.answer is not None or not use_oracle:
+        return outcome
+    found = _oracle_limit(goal, complete=False)
+    outcome = _decide(goal, derivation, found, symbolic)
+    if outcome.status == "answer_only" and found is not None and outcome.answer is not None:
+        gap = verify_step(
+            _gap_step(goal, outcome.answer, found.engine, found.conditions),
+            symbolic,
+            found.conditions,
+        )
+        if gap.verification is not None and gap.verification.status != VStatus.FAILED:
+            return replace(outcome, status="partial_steps", steps=(gap,))
+    return outcome
 
 
 def _sympy(value: Expr) -> _Found:

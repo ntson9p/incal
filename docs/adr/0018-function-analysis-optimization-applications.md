@@ -58,11 +58,12 @@ in P4.9; it can be built on these tasks later.
   `a < x < b`, mixed, or one-sided (`x \ge 0`). The
   analysis tasks other than `parity` and `period`, and `maximize`,
   `minimize`, take one. A periodic function whose answer would be
-  infinitely many intervals (`monotonicity`, `concavity`, `range` with
-  pieces, `extrema` of `\sin x`) needs one: `route-analysis-periodic`
+  infinitely many intervals (`monotonicity`, `concavity`, `extrema` of
+  `\sin x`) needs one: `route-analysis-periodic`
   ("give an interval such as `0 \le x \le 2\pi`"). Critical points,
   intercepts and asymptotes of periodic functions are given as families
-  (`x = \frac{\pi}{2} + \pi k`, `k ∈ ℤ`).
+  (`x = \frac{\pi}{2} + \pi k`, `k ∈ ℤ`); the range of a periodic
+  function is its range on one period (P4.9c-4).
 - **Constraints** (`maximize`, `minimize`): equations after the function,
   `xy,\ x+y=10`; several for several multipliers. Inequality constraints
   in several variables (KKT, linear programming) are not in P4.9.
@@ -237,6 +238,356 @@ How P4.9b meets these (domain, intercepts, parity, period):
   values (`\sin 0 = 0`).
 - **Powers** `u^{p/q}` (`q` odd) are principal powers, defined for
   `u \ge 0`; the solution says so (assumption `assume-principal-power`).
+- **Members of a family** in a bounded interval: `x \in I` and
+  `x \ne a + bk` becomes `x \ne m_1, …` for the members inside `I`
+  (`fn.domain-members`); certified when each listed point equals a member
+  and each member is listed (`incal.verify.chart.members_check`). A
+  member at an end that belongs to `I` keeps the family form.
+- **Conditions such as `\ln x \ne 0`**, which the inequality solver does
+  not read, leave out the solutions of `\ln x = 0` as a family would
+  (`fn.domain-leave-out`), certified where the other conditions make the
+  logarithm defined.
+
+How P4.9c-1 meets these (critical points, monotonicity, local extrema):
+
+- **The derivative** `V` is the verifier's own (`intervals.derivative`,
+  unsimplified). The solver's `f'(x)` (the derivative solver, then one
+  fraction, `fn.one-fraction`) is a fact checked equal to `V` where `f`
+  and both derivatives are defined. Facts are keyed by their statement:
+  the domain, `f'(x)`, `f'(x) = 0`, and each **cut equation**: `u = 0`
+  for a condition `u \ne 0` of `V` or of `f'(x)` that the domain of `f`
+  does not state, and `u = 0` for `u > 0` where the domain has `u \ge 0`.
+  Other new conditions must be implied by the domain (checked).
+- **Cut points:** the interior points of the domain (its intervals split
+  at points left out) that solve `f'(x) = 0` or a cut equation, families
+  enumerated in a bounded interval, ordered exactly (a 50-digit value
+  only when exact signs fail). Between neighbours `f'` is defined,
+  continuous and not 0, so one test point decides its sign
+  (`incal.verify.chart.sign_chart`); the solver shows the same cells with
+  the same simplest test points (`fn.sign-chart`, `fn.sign-test`).
+- **A critical point** is a cut point where `f'` is 0, or not defined
+  (`V` undefined there, or the one-sided limits of `f'` differ, are
+  infinite or are 0). A family of zeros on ℝ, with `f` and `f'` defined
+  everywhere, is the critical-point answer itself; monotonicity and
+  extrema then need an interval (`analysis-periodic`).
+- **Ends of the domain** are never critical points or local extrema
+  (§8); when the domain has an end that belongs to it, the solution says
+  so (assumption `assume-critical-interior`).
+- **Equations without the SymPy check** (the verifier's own path): the
+  equation pipeline's answer check leaves completeness open, so the fact
+  takes the status of the verified chain of steps from the equation to
+  its solutions, which keeps the solutions at each step.
+- New equation steps: a fraction is 0 where its numerator is and its
+  denominator is not (`eq.zero_fraction`, or `eq.fraction_never_zero` for
+  a number on top); a product of factors in `x` is 0 where one is, under
+  the domain stated first (`eq.state_domain`, `eq.zero_product`); a power
+  `u^q` with `q > 0` is 0 where `u` is. Candidates are checked against the
+  stated conditions, a condition with an undefined side failing.
+
+How P4.9c-2 meets these (concavity, inflection points):
+
+- **The second derivative** is the derivative solver on `f'` as written
+  (`fn.derivative`, "We differentiate f'(x) once more"), one fraction if
+  needed; the fact `f''(x)` is checked equal to the verifier's own second
+  derivative. The cut equations of `f''` include those of the verifier's
+  `f'`: `f''` is not defined where `f'` is not. The chart of `f''` is
+  built as for `f'`; the points that cut it (`fn.inflection-candidates`:
+  where `f''` is 0 or not defined, inside the domain) are checked to be
+  exactly its cut points.
+- **Joining across a point** is where concavity differs from
+  monotonicity. Two cells where `f'' > 0` that meet at `c` (with `f`
+  continuous at `c`) form one interval of convexity exactly when the
+  one-sided limits of the slope satisfy `f'(c^-) \le f'(c^+)` (`\ge` for
+  `f'' < 0`): so they join where `f'(c)` exists (`x^4`, `x^{4/3}`) and at
+  a corner whose slope jumps the right way (`x^2 + |x|` is concave up on
+  ℝ), and stay apart at a corner the other way (`x^2 - |x|`) or a cusp
+  (`\sqrt[3]{x^2}` is concave down on `(-\infty, 0)` and `(0, \infty)`, not
+  on ℝ). The verifier reads `f'(c)` from its own `f'`, else numerical
+  one-sided limits (`incal.verify.chart.slope_joins`); the solution says
+  when it keeps two intervals apart (`fn-concavity-apart`).
+- **An inflection point** is a cut point where `f''` changes sign: `f`
+  is continuous there (an interior point of its domain) and the concavity
+  changes (Stewart's definition, §8: corners count, `|x^2 - 4|` at `±2`);
+  the claimed value is checked as `f(c)`.
+- Not yet: infinitely many points where `f''` is 0 or not defined, on ℝ
+  (`\sin x` without an interval: `inflection-periodic`); a function whose
+  second derivative is 0 on an interval (`analysis-linear`).
+- Values for the eye: powers of `a + b\sqrt{m}` multiplied out, a minus
+  taken into a sum of numbers, like roots collected
+  (`f(2 - \sqrt{2}) = (6 - 4\sqrt{2})e^{\sqrt{2} - 2}`), each a verified
+  step.
+
+How P4.9c-3 meets these (asymptotes):
+
+- **Where to look.** `f` is continuous on its domain (every function the
+  parser builds is), so a vertical asymptote can only be at a finite end
+  of the domain where `f` is not defined (`fn.vertical-candidates`): the
+  open ends of its intervals, less those only the given interval leaves
+  out (`\frac{1}{x}` on `0 < x < 1` is looked at in `0`, not `1`). The
+  verifier finds the same points from the verified domain fact
+  (`incal.verify.asymptotes.shape`).
+- **Vertical.** At each such point, the one-sided limits from inside the
+  domain, worked out by the limit solver (`fn.limit`, a limit
+  `\lim_{x\to c^\pm} f(x) = \pm\infty` for each side the domain
+  reaches). An infinite one gives the asymptote `x = c`; finite ones give
+  a hole, which the solution names (`fn-vertical-asymptotes-holes`).
+- **Horizontal and slant.** The limits at the ends `\pm\infty` the domain
+  reaches: a finite `L` gives `y = L` (one line when both ends agree);
+  where `f \to \pm\infty`, `m = \lim \frac{f(x)}{x}` (one fraction when
+  `f` is one) and, for `m` finite and not 0, `b = \lim (f(x) - mx)`,
+  with the term `mx` of `f` cancelled first in a verified step
+  (`fn.slant-cancel`); a finite `b` gives `y = mx + b`. A bounded domain
+  has neither (`fn-horizontal-bounded`).
+- **Periodic functions** (§2). Where the domain leaves out a family, the
+  solver looks for a shift `P` (a multiple of every family's spacing,
+  the smallest of the first four) with `f(x + P) = f(x)` checked as an
+  identity (`fn.periodic-shift`); the families' points in one period are
+  then the representatives whose one-sided limits are found, and the
+  claim is the family (`x = \frac{\pi}{2} + \pi k` for `\tan x`, found at
+  `\frac{\pi}{2}` only; `\sec x` at `\frac{\pi}{2}` and
+  `\frac{3\pi}{2}`). A periodic `f` that is not constant (two values
+  differ) has no limit at `\pm\infty` (`fn.periodic-no-limit`), so no
+  horizontal or slant asymptote. No such shift: `asymptotes-periodic`
+  (give an interval).
+- **The certificate** (`incal.verify.asymptotes`) recomputes every limit
+  numerically at 50 digits, and where a limit does not exist takes the
+  verified limit of the steps (the witnesses of `lim.oscillates`); the
+  claimed lines must be exactly the expected ones, a hole or an extra or
+  missing line fails. A limit that the limit solver leaves to SymPy is a
+  gap step, and the solution is `partial_steps`.
+- The verifier's domain test requires every part of `f` to be real at a
+  point (`\frac{x}{\sqrt{x^2-4}}` is not defined at 0, although
+  `\frac{0}{2i} = 0`).
+
+How P4.9c-4 meets these (range):
+
+- **Values and images.** After the study of P4.9c-1 (the domain, `f'`,
+  its zeros and the points where it is not defined, the sign chart): the
+  values at the points of the domain that cut the chart or end it
+  (`fn.range-values`, each `f(c)` worked out and tidied); the limits at
+  the ends of the cells that are not in the domain, finite or `\pm\infty`
+  (`fn.limit`, by the limit solver); the image of each cell, the open
+  interval between its limits at the two ends, the smaller first
+  (`fn.range-images`). The range is the union of the images and the
+  values, merged into sorted intervals (`fn.range`).
+- **The certificate** (`incal.verify.image`) builds the same union from
+  its own sign chart and cut points (`incal.verify.chart`), its own
+  values (every part of `f` real at `c`) and its own limits (50 digits,
+  or a verified fact); the claimed set, merged, must have the same ends,
+  each closed or open alike. Ends are compared exactly for rational
+  numbers and quadratic surds, else to 50 digits (`numeric`).
+  `fn.range-values` also checks that each point is in the interval `f`
+  is given on; `fn.range-images` checks each cell and its image against
+  the verifier's.
+- **Periodic functions** (§2). Where the study finds infinitely many
+  critical points on ℝ, the period is found (`fn.period`), `f(x + P) =
+  f(x)` is checked as an identity (`fn.range-period`), and the range is
+  found on `[0, P]`: it is the range on the whole domain. A function that
+  does not repeat (`x + \sin x`) needs an interval
+  (`analysis-periodic`).
+- **A constant function** (`f(x) = 5`) takes its one value on its
+  domain, which must not be empty (`fn.range-constant`).
+- Values for the eye: a square root is cleared from a denominator
+  (`-\frac{2(2 - \sqrt{2})}{\sqrt{2}} = 2 - 2\sqrt{2}`, `val.rationalize`),
+  a verified step; the values of `extrema` gain it too.
+- Not yet: critical points the equation solver does not find with steps
+  (`\sqrt{x-1} + \sqrt{3-x}`, `\sec x`: `analysis-unverified`; some sums
+  of absolute values, `|x-1| + |x+1|`: `critical-unsolved`), numerical
+  critical points; a limit the range needs and cannot find:
+  `range-limit-unsolved`.
+
+How P4.9d-1 meets these (maximum and minimum in one variable, §5):
+
+- **The closed-interval method.** After the domain, `f'` and the
+  critical points (the study of P4.9c-1, without the sign chart): the
+  values of `f` at the critical points and at the ends of the domain that
+  belong to it (`opt.candidates`, each `f(c)` worked out and tidied), the
+  limits at the ends that do not (`\pm\infty`, or a point the domain leaves
+  out: `fn.limit`), and the largest (smallest) of them (`opt.maximum`,
+  `opt.minimum`). When a limit is larger than every value, or infinite,
+  there is no maximum (`\text{no maximum}`, with the limit that shows it).
+  The answer lists every point where `f` takes the maximum
+  (`x^3 - 3x` on `[-2, 2]`: `f(-1) = 2,\ f(2) = 2`).
+- **The certificate** (`incal.verify.optimize`) uses the verifier's own
+  images (`incal.verify.image`): on each cell of its sign chart of `f'`,
+  `f` is continuous and strictly monotonic, so its values there are an
+  open interval and it takes no largest value inside a cell. The largest
+  of the values at the points that cut the chart or end the domain and
+  of the limits at the open ends (each its own: 50 digits, or a verified
+  fact) is the maximum if a value reaches it; the claim must list exactly
+  the points with that value, or say there is none when only a limit
+  reaches it. A wrong value, a point left out or added, or a maximum
+  claimed where there is none fails.
+- **Periodic functions.** Where the study finds infinitely many critical
+  points on ℝ, as for the range: the period (`fn.period`),
+  `f(x + P) = f(x)` checked (`opt.period`), the method on `[0, P]`, then
+  the points as families `c + Pk` (`opt.periodic`; `P` is the family of
+  `0`): `\sin x`: `\text{maximum: } f(\frac{\pi}{2} + 2\pi k) = 1`. The
+  certificate checks the families on ℝ with a verified period fact
+  (the period certificate checks `f(x + P) = f(x)` and that the shift
+  keeps the domain): `f` takes on ℝ exactly its values on `[0, P]`, so
+  each family must have the step `P` and stand for a point of `[0, P)`
+  where `f` takes the maximum, each such point once. The range's
+  periodic answer is now checked on ℝ the same way.
+- Values for the eye: a product of square roots of rational numbers is
+  written as one `c\sqrt{m}` (`\frac{\sqrt{2}\sqrt{\frac{1}{2}}}{2} =
+  \frac{1}{2}`, `val.surd_product`), a verified step.
+- Not yet (several variables: P4.9d-2, and constraints: P4.9d-3, below):
+  a constant function (`analysis-constant`);
+  a function with infinitely many critical points that does not repeat
+  (`x + \sin x`: give an interval, `analysis-periodic`); critical points
+  without steps (`e^x\sin x` on `[0, \pi]`: `analysis-unverified`); a limit
+  the method needs and cannot find (`optimize-limit-unsolved`).
+
+How P4.9d-2 meets these (several variables, §4 and §5):
+
+- **Where.** A function of several variables is studied on all of ℝⁿ:
+  `f` and the verifier's own first and second partial derivatives must be
+  defined at every point, each condition a part needs holding for every
+  real value by the sign its form shows (`x^2 + y^2 + 1 \ne 0`,
+  `e^u > 0`; `incal.verify.several.defined_everywhere`). Otherwise the
+  problem is refused (`analysis-domain-several`: `\ln x + y`, `|x| + y^2`,
+  `x^{2/3} + y^2`). Then `f` is differentiable everywhere and its
+  critical points are the solutions of `∇f = 0`. An interval is not
+  taken for several variables.
+- **Critical points.** `f` defined everywhere (`fn.domain-everywhere`),
+  each partial derivative by the derivative solver with the other
+  variables held constant (`fn.partial`, ∂-notation inside, written
+  `f_{x}(x, y)`), the system `f_x = 0, f_y = 0` (`fn.gradient-zero`:
+  the partials written out, `fn.gradient-written`, then the system
+  solver's steps, ADR-0017 §6). A factor that is never 0 is divided out
+  first (`-2xe^{-(x^2+y^2)} = 0` to `x = 0`, `fn.gradient-nonzero`,
+  certified by the sign of its form). The answer is the system's
+  solved form, with the points as the alternate form
+  (`(x, y) \in \{(0, 0), (1, 1)\}`). The certificate reads the fact the
+  verified chain files under `f_x = 0 and f_y = 0` (the written partials
+  checked equal to the verifier's own); the points must be finitely many
+  (`critical-infinite-several` otherwise: `x^2 + 2xy + y^2`).
+- **The second-derivative test** (two variables): the second partial
+  derivatives (`f_{xx}`, `f_{xy}`, `f_{yy}`), at each critical point their
+  values and `D = f_{xx} f_{yy} - f_{xy}^2` (`opt.hessian`), the values of
+  `f` at the maxima and minima (`opt.values`), and the claims
+  (`opt.second-derivative-test`). The certificate takes the verifier's
+  own Hessian at each critical point and signs its leading principal
+  minors (Sylvester's criterion, any number of variables): every one
+  positive, a local minimum; alternating from negative, a local maximum;
+  the last one not 0 and neither, a saddle point. Each claim must list
+  exactly the points with its verdict, with the values of `f`. When a
+  minor is 0 the test does not decide and `extrema` is refused
+  (`extrema-undecided-several`: `x^4 + y^4` at the origin). Three
+  variables have critical points but not yet the test in steps
+  (`analysis-not-yet`).
+- **Maximum and minimum on ℝⁿ**, each only when proven:
+  - *A line*: `f(t u) \to +\infty` (`-\infty`) as `t \to \infty` for a
+    direction `u` of a fixed list (`(1, 0), (0, 1), (1, 1), (1, -1), …`;
+    ten in three variables): `\text{no maximum}` (`opt.line`, the limit
+    by the limit pipeline, `opt.maximum`). The certificate takes its own
+    numerical limit along the same lines. This needs no critical point,
+    so it comes first.
+  - *A quadratic with a definite Hessian*: the verifier's own second
+    partials are numbers and the Hessian is negative (positive) definite,
+    so `f` is strictly concave (convex) and its one critical point gives
+    the largest (smallest) value (`opt-maximum-quadratic`).
+  - *A polynomial that grows in every direction*: the terms of the
+    highest degree `2k` are `c_1 x_1^{2k} + … + c_n x_n^{2k}` with every
+    `c_i` of one sign, so they are at least `c|p|^{2k}` and outgrow the
+    rest, and `f \to \pm\infty` as `|p| \to \infty`. A continuous `f` then
+    takes a smallest (largest) value, at a critical point: the best value
+    at the critical points, at every point that takes it
+    (`x^4 - 2x^2 + y^4`: `\text{minimum: } f(-1, 0) = -1,\ f(1, 0) = -1`;
+    `opt-minimum-growth`). The verifier's reading of `f` as a polynomial
+    is checked equal to `f`.
+  - Otherwise the local maxima (minima) by the test, with the note
+    `optimize-local-only` (`e^{-(x^2+y^2)}`: `\text{local maximum: }
+    f(0, 0) = 1`), or `optimize-unclassified` when the test proves none
+    (`\frac{1}{x^2+y^2+1}` has no minimum: it only approaches 0).
+  A claim of no maximum where a proof shows one, a maximum where a line
+  shows none, a wrong point, value or a point left out fails; a maximum
+  no proof shows is `unknown`.
+- Not yet: critical points whose system the system solver cannot solve
+  with steps (`analysis-unverified`; `x^4 + y^4 - 4xy`, whose equation
+  `x^9 - x = 0` leaves `x^6 + x^4 + x^2 + 1 = 0`, which the equation
+  solver shows has no real root only with Sturm's theorem, in its
+  numerical mode); infinitely many critical points (`\sin x + \cos y`);
+  bounded functions whose extreme value is only approached.
+
+How P4.9d-3 meets these (constraints, §4 and §5; `incal.verify.lagrange`):
+
+- **Input.** Each equation after the function is a constraint
+  (`xy,\ x+y=10`), written `g(x, y) = c` (`opt.constraint`): `g` is the
+  side with the variables when the other side is free of them
+  (`x^2 + y^2 = 1`), else the difference of the sides with `c = 0`
+  (`y = x^2`: `g = y - x^2`). The functions are named `g`, `h`, … and the
+  multipliers `\lambda`, `\mu`, skipping letters the problem uses. At
+  most two constraints, fewer than the variables
+  (`optimize-constraints-count`); two with one not linear are refused
+  (`optimize-constraints-form`), and so are linear ones with dependent
+  gradients (`optimize-constraints-dependent`). `f`, each `g` and their
+  partial derivatives must be defined everywhere
+  (`analysis-domain-several`). Under any other task, constraints are
+  `route-analysis-extra`.
+- **The candidates** (the theorem of Lagrange: where `f` takes a largest
+  or smallest value on the constraint set `S`, even a local one, the
+  gradients `∇g_j` are dependent or `∇f = λ_1 ∇g_1 + … + λ_m ∇g_m`):
+  the partial derivatives of `f` and of each `g` (`fn.partial`); where the
+  gradients are dependent, for linear constraints none, by their constant
+  gradients and their exact rank (`opt.regular-constant`), and for one
+  constraint the solutions of `∇g = 0, g = c` by the system solver
+  (`opt.regular`, the fact under its key); the Lagrange system written out
+  (`opt.written-out`) and solved by the system solver (`opt.lagrange`);
+  then the candidates, the points of its solutions and the points where
+  `∇g = 0` (`opt.lagrange-candidates`). The certificate builds its own
+  list from the verified facts and its own partial derivatives.
+- **Global claims, each only when proven** (`existence`); the answer is
+  then the best value at the candidates, at every candidate that takes it:
+  - *a closed and bounded constraint set*: the terms of the highest degree
+    of `g - c` grow in every direction, or `g` is a quadratic with a
+    definite Hessian, and a continuous `f` takes both extreme values on it
+    (`opt-maximum-bounded`; `x^2 - y^2` on `x^2 + y^2 = 1`);
+  - *`f` itself* falls (grows) without bound far out, a quadratic with a
+    definite Hessian or a polynomial that grows in every direction, so it
+    takes a largest (smallest) value on the closed set `S`
+    (`opt-minimum-constraint-quadratic`; `x^2 + y^2` on `xy = 1`);
+  - *the constraints solved*: linear ones, solved exactly by the verifier
+    for `m` of the variables (`linear_restriction`), or one constraint
+    `a u + B = 0` with a number `a \ne 0` and `B` a polynomial in the
+    others, a graph with every point regular (`graph_restrictions`); `F`,
+    `f` there as a function of the other variables, has a proof of its own
+    (`opt.restrict`, multiplied out by `alg.expand`,
+    `opt-maximum-restricted`; `xy` on `x + y = 10`: `f(x, 10 - x) = 10x -
+    x^2`).
+- **No maximum (minimum):** `f` along a line of linear constraints
+  (`opt.line`; `xy` on `x + y = 10` has no minimum); along points of one
+  constraint `A u + B = 0`, with polynomials `A` (not 0) and `B` in the
+  other variables, solved as `u = -\frac{B}{A}` where `A \ne 0` and
+  followed along a line of the others where `A` is not 0 (`opt.curve`,
+  whose certificate checks that the points satisfy every constraint and
+  the value of `f` there; `x + y` on `xy = 1`: `f(t, \frac{1}{t}) = t +
+  \frac{1}{t} \to \infty`); the limit by the limit pipeline, checked by the
+  verifier's own limit. Or no candidate at all, every point being regular
+  (`opt-maximum-no-candidates`; `y` on `x^2 - y^2 = 1`).
+- **Local claims** (two variables, one constraint, every point regular)
+  when no proof above applies: the second partial derivatives of `f` and
+  `g`, and at each solution `(x, y, λ)` the bordered Hessian `\det \bar H
+  = 2 g_x g_y L_{xy} - g_x^2 L_{yy} - g_y^2 L_{xx}`, with `L = f - λ g`
+  (`opt.bordered`): positive, a local maximum on `S`; negative, a local
+  minimum. The answer has the note `optimize-local-only-constraint`
+  (`x` on `x^2 - y^2 = 1`: `\text{local maximum: } f(-1, 0) = -1`). A
+  determinant 0, or no point with the verdict asked for, is
+  `optimize-unclassified`. The certificate takes its own determinant.
+- **The solvers underneath** (P4.9d-3b): the cases method of the system
+  solver also takes an unknown out by dividing by another that cannot be
+  0 there (`\lambda y = 1` gives `y = \frac{1}{\lambda}`, as `y = 0` would
+  read `0 = 1`) and splits on a single term with two or more unknowns
+  (`0 = -2\lambda y`); a negative quotient is written `-\frac{1}{2\lambda}`;
+  the rational-equation method takes a product of fractions as one
+  fraction (`\frac{1}{x} \cdot \frac{1}{x}` has the denominator `x^2`).
+- Not yet: two constraints with one not linear (the points where the
+  gradients are dependent need the minors of the Jacobian); three or more
+  constraints; inequality constraints (§4); local claims in three or more
+  variables; a constraint set that is not bounded and not a graph or
+  line along which `f` is shown unbounded (`x^2 + y^2` on `x^2 - y^2 = 1`
+  has no maximum: `optimize-unclassified`).
 
 Statuses: `passed` when every fact is exact; `numeric` when a fact rests on
 interval arithmetic, a numerical limit or quadrature. A numerical

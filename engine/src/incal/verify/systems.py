@@ -64,6 +64,7 @@ from __future__ import annotations
 import random
 from collections.abc import Sequence
 from fractions import Fraction
+from typing import Final
 
 import mpmath
 
@@ -867,11 +868,20 @@ class _Checker:
         dq = [linear_degree(g, self.unknowns) for g in factors]
         if df is None or any(d is None or d < 1 for d in dq):
             return None
-        total = sum(d for d in dq if d is not None)
-        if df % total:
-            return None
-        m = df // total
-        g = mul(*(power_of(h, m) for h in factors)) if len(factors) > 1 else power_of(factors[0], m)
+        degrees = [d for d in dq if d is not None]
+        for powers in _powers(df, degrees):
+            found = self._product_of(f, factors, powers)
+            if found is not None:
+                return found
+        return None
+
+    def _product_of(
+        self, f: Expr, factors: list[Expr], powers: Sequence[int]
+    ) -> Verification | None:
+        """``f`` is a nonzero number times the product of the ``factors`` to
+        the ``powers`` (an identity, checked by ``compare``)."""
+        raised = [power_of(h, m) for h, m in zip(factors, powers, strict=True)]
+        g = mul(*raised) if len(raised) > 1 else raised[0]
         point = self._nonzero_point((f, g))
         if point is None:
             return None
@@ -1067,6 +1077,41 @@ class _Checker:
         for i, c in enumerate(pivots):
             out[c] = m[i][width]
         return out
+
+
+MAX_POWERS: Final = 24
+"""How many ways to raise the factors of a zero product are tried."""
+
+
+def _powers(degree: int, degrees: Sequence[int]) -> list[tuple[int, ...]]:
+    """The powers ``m_i \\ge 1`` with ``\\sum m_i d_i`` equal to ``degree`` (an
+    upper bound of the degree of the product), the same power for every
+    factor first (``(x - y)^2 = 0``), then the others, at most
+    :data:`MAX_POWERS` (``x^2(y - \\lambda) = 0`` to ``x = 0 \\text{ or }
+    y = \\lambda``). A product of polynomials, each to a power ``\\ge 1``, is 0
+    exactly where one of them is."""
+    out: list[tuple[int, ...]] = []
+    total = sum(degrees)
+    if total and degree % total == 0:
+        out.append((degree // total,) * len(degrees))
+
+    def extend(prefix: tuple[int, ...], left: int) -> None:
+        if len(out) >= MAX_POWERS:
+            return
+        k = len(prefix)
+        if k == len(degrees):
+            if left == 0 and prefix not in out:
+                out.append(prefix)
+            return
+        rest = sum(degrees[k + 1 :])
+        m = 1
+        while m * degrees[k] + rest <= left:
+            extend((*prefix, m), left - m * degrees[k])
+            m += 1
+
+    if len(degrees) > 1:
+        extend((), degree)
+    return out[:MAX_POWERS]
 
 
 def power_of(e: Expr, m: int) -> Expr:
