@@ -911,12 +911,19 @@ def test_limit_of_e_power_keeps_the_constant() -> None:
         "2y\\frac{dy}{dx}",
         "\\int_{0}^{1} x^{2}\\,dx",
         "\\lim_{x\\to 0^{+}} \\frac{1}{x}",
-        "f(x) = x^{2},\\ \\left. \\frac{d}{dx}(f(x)) \\right|_{x=3}",
+        "f(x) = x^{2},\\ f'(3)",
     ],
 )
 def test_printer_output_reads_back(latex: str) -> None:
     e = parse_latex(latex).expr
     assert to_latex(e) == latex
+
+
+def test_a_derivative_of_the_function_at_a_point_prints_with_a_prime() -> None:
+    """The Leibniz form reads as the same tree, printed ``f'(3)`` (ADR-0018 §4)."""
+    leibniz = parse_latex("f(x) = x^{2},\\ \\left. \\frac{d}{dx}(f(x)) \\right|_{x=3}").expr
+    assert leibniz == parse_latex("f(x) = x^{2},\\ f'(3)").expr
+    assert to_latex(leibniz) == "f(x) = x^{2},\\ f'(3)"
 
 
 def test_product_reading_of_a_call_prints_unambiguously() -> None:

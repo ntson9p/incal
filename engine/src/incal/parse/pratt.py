@@ -57,6 +57,7 @@ from incal.parse.raw import (
     RRel,
     RRoot,
     RSum,
+    RText,
     RTuple,
     children,
     strip,
@@ -136,7 +137,7 @@ _DESCENDING = (">", ">=")
 def _check_chain(first: RRel, rel: str, op: Span) -> None:
     """A second relation after ``first`` must continue an inequality chain
     in the same direction (``a < x \\le b`` or ``a > x \\ge b``)."""
-    if first.rel in ("=", "~=") or rel in ("=", "~="):
+    if first.rel in ("=", "~=", "===") or rel in ("=", "~=", "==="):
         raise ParseError(
             "Only one `=` is supported for now; write each equation separately.",
             op,
@@ -351,6 +352,8 @@ class Parser:
             return RLetter(t.text, t.span)
         if t.kind is Kind.FN:
             return self._function()
+        if t.kind is Kind.TEXT:
+            return self._phrase()
         if t.kind is Kind.CMD:
             if t.text in vocab.ATOMS:
                 self._advance()
@@ -1053,6 +1056,8 @@ class Parser:
         if k is Kind.EOF:
             return 0
         lbp = BP_JUXT
+        if k is Kind.TEXT:
+            raise self._misplaced_phrase(t)
         if k is Kind.LETTER:
             if self._is_differential(self._pos):
                 return 0
@@ -1116,6 +1121,43 @@ class Parser:
                     self.ambiguous_bars.append(i)
             return 0
         return BP_JUXT
+
+    def _phrase(self) -> RText:
+        """``\\text{about } y = -1``: a phrase the parser reads and the
+        relation after it, up to the next comma (ADR-0018 §2)."""
+        t = self._advance()
+        phrase = vocab.PHRASES.get(" ".join(t.text.split()).lower())
+        if phrase is None:
+            raise self._unsupported_text(t)
+        if self._depth > 1 or self._delims:
+            raise self._misplaced_phrase(t)
+        if self._ends_operand(self._peek()):
+            raise ParseError(
+                f"Something is missing after `{self._show(t)}`: write a line such as "
+                "`\\text{about } y = -1`.",
+                t.span,
+                "parse-missing-operand",
+            )
+        body = self._expr(0)
+        return RText(phrase, body, _span(t, body))
+
+    def _unsupported_text(self, t: Token) -> ParseError:
+        return ParseError(
+            f"`{self._show(t)}` is not supported: the only words the input reads are "
+            "`\\text{about }` before an axis, as in `y=x^2,\\ y=x,\\ \\text{about } y=-1`.",
+            t.span,
+            "parse-unsupported-text",
+        )
+
+    def _misplaced_phrase(self, t: Token) -> ParseError:
+        if " ".join(t.text.split()).lower() not in vocab.PHRASES:
+            return self._unsupported_text(t)
+        return ParseError(
+            f"`{self._show(t)}` starts an item of a list: write it after a comma, as in "
+            "`y=x^2,\\ y=x,\\ \\text{about } y=-1`.",
+            t.span,
+            "parse-misplaced-text",
+        )
 
     def _relate(self, left: Raw) -> RRel:
         """``left`` followed by a relation sign and its right side; a second

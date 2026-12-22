@@ -257,6 +257,48 @@ hint.
   `iteration-bracket-sign`, `iteration-bracket-domain`,
   `iteration-undefined`, `iteration-no-root`).
 
+### 4.6 Function analysis, optimization, applications, identities: input conventions (Phase 4, P4.9)
+
+| Problem | LaTeX (examples) | `task` |
+|---|---|---|
+| a property of a function | `f(x)=x^3-3x`, `y=\frac{1}{x-1}`, `x^2e^{-x}`, `g(t)=\sin t`; on an interval: `x^3-3x,\ -2 \le x \le 3` | `domain`, `range`, `intercepts`, `parity`, `period`, `asymptotes`, `critical_points`, `monotonicity`, `extrema`, `concavity`, `inflection_points` |
+| several variables | `f(x,y)=x^2+xy+y^2`, `x^3-3xy+y^3` | `critical_points`, `extrema` |
+| optimization | `x^3-3x,\ -2 \le x \le 3`; `xy,\ x+y=10`; `x^2+y^2+z^2,\ x+y+z=1` | `maximize`, `minimize` |
+| area | `y=x^2,\ y=x`; `y=x^2,\ x=0,\ x=1`; `y=\sin x,\ 0 \le x \le \pi`; `x=y^2,\ x=4` | `area` |
+| volume of revolution | `y=x^2,\ y=x,\ \text{about } y=-1`; `y=\sqrt{x},\ 0 \le x \le 4` (about the x-axis) | `volume` |
+| arc length | `y=x^{3/2},\ 0 \le x \le 1` | `arc_length` |
+| identity | `\sin^2 x+\cos^2 x=1` (`prove`); `\tan x \equiv \frac{\sin x}{\cos x}` (`prove` or `auto`) | `prove` |
+
+- The function is `f(x)=E` (any letter applied to letters keeps its name),
+  `y=E` or `E` (named `f`, or `g` when `f` is a letter of `E`). One
+  variable, except for `critical_points`, `extrema`, `maximize` and
+  `minimize` (at most 4: the arguments of `f(x,y)=…`, else the letters in
+  the order `x, y, z, w`, then alphabetical). Parameters are refused
+  (`route-analysis-parameters`).
+- After the function: one interval of its variable (an inequality or a
+  chain), except for `parity` and `period`; for `maximize` and `minimize`
+  in several variables, equality constraints instead.
+- Regions: curves all `y=f(x)` with the lines `x=a`, `x=b` or
+  `a \le x \le b`, or all `x=g(y)` with `y` bounds. One curve with bounds
+  is the region between it and the axis (assumption `assume-region-axis`);
+  two curves without bounds enclose the region between their first and
+  last intersections. `\text{about } y=c` or `x=c` is the axis of a volume
+  (without it, the x-axis: `assume-axis-x`). `\text{…}` reads only these
+  words (`parse-unsupported-text` otherwise, `parse-misplaced-text`
+  inside an expression).
+- Answers are claims with fixed words (`\text{increasing on } (1, \infty)`,
+  `\text{local maximum: } f(-1) = 2`), statements (`x \in …`) or values
+  (`V = \frac{8\pi}{15}`), several parts joined by `;\ `
+  ([ADR-0018](adr/0018-function-analysis-optimization-applications.md) §3).
+- Errors: `route-function-form`, `route-function-calculus`,
+  `route-function-unknown`, `route-analysis-parameters`,
+  `route-analysis-variables`, `route-analysis-interval-variable`,
+  `route-analysis-extra`, `route-analysis-whole`, `route-region-letters`,
+  `route-region-form`, `route-region-mixed`, `route-region-curves`,
+  `route-region-bounds`, `route-axis-task`, `route-axis-form`,
+  `route-prove-form`, `route-prove-variables`, `route-claim-input` (a
+  claim under another task).
+
 ## 5. Errors
 
 Errors are part of the user experience: point at the position, say what was

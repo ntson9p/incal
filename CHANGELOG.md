@@ -227,6 +227,22 @@ changes only by new optional fields (`AnswerDoc.complete`, `searched`,
   `x \approx d` within half a unit of its last digit of one root, every
   root once for `solve`, the `n`-th value equal.
 
+- Contracts for function analysis, optimization, applications of
+  integrals and identity proofs (P4.9a,
+  [ADR-0018](docs/adr/0018-function-analysis-optimization-applications.md)):
+  the tasks `domain`, `range`, `intercepts`, `parity`, `period`,
+  `asymptotes`, `critical_points`, `monotonicity`, `extrema`, `concavity`,
+  `inflection_points`, `maximize`, `minimize`, `area`, `volume`,
+  `arc_length` and `prove` are accepted and routed (inputs in docs/04
+  §4.6); until each gets its solver it is answered `unsolved` with
+  `analysis-not-yet`. Claims in answers have fixed words
+  (`\text{local maximum: } f(-1) = 2`, parts joined by `;\ `). The
+  parser reads `\text{about } y=-1` (the axis of a volume) and `\equiv`
+  (an identity, `prove` under `auto`); any other `\text{…}` is
+  `parse-unsupported-text`, and a claim under another task is
+  `route-claim-input`. Derivatives of the problem's function print with
+  primes (`f'(x)`, `f''(-1)`).
+
 ### Changed
 
 - The `route-unsupported` message names equations among the problems

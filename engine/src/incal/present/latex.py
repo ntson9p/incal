@@ -8,13 +8,17 @@
   ``\\color{…}`` instead, for static exports.
 * The output re-parses to the same tree with ``incal.parse`` (round trip).
   Statements and sets (``\\text{ or }``, ``\\in``, intervals; ADR-0017)
-  are printed for reading; the parser reads them as their packages land.
+  and claims (``\\text{local maximum: } f(-1) = 2``, ADR-0018 §3) are
+  printed for reading; the parser reads them as their packages land.
+* A derivative of the problem's function in its variable is written with
+  primes: ``f'(x)``, ``f''(-1)`` (up to the third order).
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping
 
+from incal.ir.claims import PARTS_LATEX, PHRASES
 from incal.ir.nodes import (
     SPECIAL_FUNCTIONS,
     Add,
@@ -23,6 +27,7 @@ from incal.ir.nodes import (
     Approx,
     At,
     Bounds,
+    Claim,
     Const,
     ConstKind,
     Dec,
@@ -128,10 +133,55 @@ def is_system(e: Expr) -> bool:
     return isinstance(e, And) and "system" in e.hints()
 
 
+def is_parts(e: Expr) -> bool:
+    """An answer in parts (a tuple with the hint ``parts``, ADR-0018 §3):
+    written with ``;\\ `` between them."""
+    return isinstance(e, Tuple) and "parts" in e.hints()
+
+
+MAX_PRIMES = 3
+"""Derivatives of a user function up to this order are written with primes."""
+
+
+def prime_function(e: Derivative) -> Apply | None:
+    """``f(x)`` when ``e`` is a derivative of a user function of one
+    variable in that variable, of order at most :data:`MAX_PRIMES`: written
+    ``f'(x)``, ``f''(x)`` (ADR-0018 §4; a higher order keeps the Leibniz
+    form)."""
+    f = e.expr
+    if (
+        isinstance(f, Apply)
+        and not f.is_known
+        and not is_dependent(f)
+        and f.args == (e.var,)
+        and e.order <= MAX_PRIMES
+    ):
+        return f
+    return None
+
+
+def _primed(f: Apply, order: int, argument: str) -> str:
+    """``f'(x)``: the name, ``order`` primes, the argument."""
+    return _symbol(f.fn) + "'" * order + f"({argument})"
+
+
+def prime_at(e: At) -> Apply | None:
+    """``f(x)`` when ``e`` is such a derivative at a point: ``f'(-1)``."""
+    if isinstance(e.expr, Derivative) and e.var == e.expr.var:
+        return prime_function(e.expr)
+    return None
+
+
 def precedence(expr: Expr) -> int:
     """Binding strength of the node's outermost operator."""
-    if isinstance(expr, Tuple) and "bare" in expr.hints():
+    if isinstance(expr, Tuple) and ("bare" in expr.hints() or "parts" in expr.hints()):
         return 0
+    if isinstance(expr, Claim):
+        return PREC_REL if PHRASES[expr.kind].layout == "relation" else 0
+    if isinstance(expr, Derivative) and prime_function(expr) is not None:
+        return PREC_ATOM
+    if isinstance(expr, At) and prime_at(expr) is not None:
+        return PREC_ATOM
     if is_system(expr):
         return PREC_ATOM
     if isinstance(expr, (And, Or)):
@@ -228,6 +278,8 @@ class _Printer:
             if e.order == 1:
                 return f"\\frac{{d{name}}}{{d{var}}}"
             return f"\\frac{{d^{{{e.order}}}{name}}}{{d{var}^{{{e.order}}}}}"
+        if isinstance(e, Derivative) and (f := prime_function(e)) is not None:
+            return _primed(f, e.order, self.p(e.var, (*path, 1), 0))
         if isinstance(e, Derivative):
             var = self.p(e.var, (*path, 1), PREC_ATOM)
             d = "\\partial " if "partial" in e.hints() else "d"
@@ -236,6 +288,9 @@ class _Printer:
             else:
                 op = f"\\frac{{{d.strip()}^{{{e.order}}}}}{{{d}{var}^{{{e.order}}}}}"
             return f"{op}{paren(self.p(e.expr, (*path, 0), 0))}"
+        if isinstance(e, At) and (f := prime_at(e)) is not None:
+            assert isinstance(e.expr, Derivative)
+            return _primed(f, e.expr.order, self.p(e.point, (*path, 2), 0))
         if isinstance(e, At):
             body = self.p(e.expr, (*path, 0), 0)
             var = self.p(e.var, (*path, 1), PREC_ATOM)
@@ -253,6 +308,10 @@ class _Printer:
             columns = "|".join("c" for _ in range(n))
             body = " \\\\ ".join(lines[1:])
             return f"\\begin{{array}}{{{columns}}} {lines[0]} \\\\ \\hline {body} \\end{{array}}"
+        if isinstance(e, Tuple) and is_parts(e):
+            return PARTS_LATEX.join(self.p(t, (*path, i), 0) for i, t in enumerate(e.items))
+        if isinstance(e, Claim):
+            return self._claim(e, path)
         if isinstance(e, Tuple):
             bare = "bare" in e.hints()  # items side by side: a chain needs no brackets
             level = 0 if bare else PREC_REL
@@ -403,6 +462,19 @@ class _Printer:
             return f"{paren(self.p(e.base, (*path, 0), 0))}^{{{exp}}}"
         base = self.p(e.base, (*path, 0), PREC_POW + 1)
         return f"{base}^{{{exp}}}"
+
+    def _claim(self, e: Claim, path: Path) -> str:
+        """A claim in its words (:mod:`incal.ir.claims`)."""
+        phrase = PHRASES[e.kind]
+        if phrase.layout == "relation":
+            lhs, rhs = (self.p(t, (*path, i), PREC_ADD) for i, t in enumerate(e.items))
+            return f"{lhs} {phrase.one} {rhs}"
+        items = [self.p(t, (*path, i), PREC_REL) for i, t in enumerate(e.items)]
+        if phrase.layout == "subject":
+            return f"{items[0]} \\text{{{phrase.one}}}"
+        if not items:
+            return f"\\text{{{phrase.none}}}"
+        return f"\\text{{{phrase.label(len(items))}}} {',\\ '.join(items)}"
 
     def _apply(self, e: Apply, path: Path, *, force_parens: bool) -> str:
         if is_dependent(e):

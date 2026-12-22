@@ -24,6 +24,7 @@ class Kind(Enum):
     LETTER = "letter"  # one ASCII letter
     CMD = "command"  # ``\\frac`` → ``frac``; ``\\,`` → ``,``
     FN = "function"  # a function name (``\\sin``, ``\\operatorname{arccot}``)
+    TEXT = "text"  # ``\\text{about }`` → ``about `` (the braces' content as written)
     CHAR = "character"  # any other single character: ``+ - = ^ _ ( ) [ ] { } |`` …
     EOF = "end of input"
 
@@ -173,7 +174,28 @@ def _command(source: str, i: int, tokens: list[Token]) -> int:
     if is_letter(source[j]):
         while j < len(source) and is_letter(source[j]):
             j += 1
+        if source[i + 1 : j] == "text":
+            end = _text_end(source, j)
+            if end is not None:
+                start = source.index("{", j) + 1
+                tokens.append(Token(Kind.TEXT, source[start : end - 1], i, end))
+                return end
         tokens.append(Token(Kind.CMD, source[i + 1 : j], i, j))
         return j
     tokens.append(Token(Kind.CMD, source[j], i, j + 1))
     return j + 1
+
+
+def _text_end(source: str, j: int) -> int | None:
+    """The end of ``{…}`` after ``\\text`` (``j`` just after the name), or
+    None: no braces, a nested brace or no closing brace (the command is then
+    read as a command, and reported as unsupported)."""
+    k = j
+    while k < len(source) and source[k].isspace():
+        k += 1
+    if k >= len(source) or source[k] != "{":
+        return None
+    close = source.find("}", k + 1)
+    if close < 0 or "{" in source[k + 1 : close]:
+        return None
+    return close + 1

@@ -234,11 +234,18 @@ RELATIONS: dict[str, str] = {
     "ne": "!=",
     "neq": "!=",
     "approx": "~=",
+    "equiv": "===",
 }
 """Relation characters and commands, by the relation they write: ``=``,
 ``<``, ``<=``, ``>``, ``>=``, ``!=``, ``~=`` (``\\approx``, read so that an
 answer parses back, ADR-0017 §7; never a problem) (also ``<=`` and ``>=`` typed as two
-characters, and the Unicode ``≤ ≥ ≠``, which normalize to commands)."""
+characters, and the Unicode ``≤ ≥ ≠``, which normalize to commands);
+``===`` (``\\equiv``) is an identity to prove (ADR-0018 §2)."""
+
+PHRASES: dict[str, str] = {"about": "about"}
+"""The words of ``\\text{…}`` the parser reads, by the claim kind they start
+(ADR-0018 §2: ``\\text{about } y = -1``, the axis of a volume of
+revolution); spaces around the words and their case do not matter."""
 
 # -- friendly errors --------------------------------------------------------
 UNSUPPORTED: dict[str, str] = {

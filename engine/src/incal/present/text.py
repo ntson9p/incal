@@ -6,6 +6,7 @@ The format is a conventional calculator syntax: ``3*x^2 + 5*x - 7``,
 
 from __future__ import annotations
 
+from incal.ir.claims import PARTS_TEXT, PHRASES, RELATION_TEXT
 from incal.ir.nodes import (
     Add,
     And,
@@ -13,6 +14,7 @@ from incal.ir.nodes import (
     Approx,
     At,
     Bounds,
+    Claim,
     Const,
     ConstKind,
     Dec,
@@ -55,6 +57,7 @@ from incal.present.latex import (
     PREC_REL,
     is_chain,
     is_dependent,
+    is_parts,
     precedence,
 )
 
@@ -143,6 +146,10 @@ def _node(e: Expr) -> str:
     if isinstance(e, Table):
         rows = [e.header, *e.rows]
         return "; ".join(" | ".join(_p(c, 0) for c in r) for r in rows)
+    if isinstance(e, Tuple) and is_parts(e):
+        return PARTS_TEXT.join(_p(t, 0) for t in e.items)
+    if isinstance(e, Claim):
+        return _claim(e)
     if isinstance(e, Tuple):
         inner = ", ".join(_p(t, 0) for t in e.items)
         return inner if "bare" in e.hints() else f"({inner})"
@@ -187,6 +194,20 @@ def _node(e: Expr) -> str:
     if isinstance(e, WildSeq):
         return f"{e.name}___"
     raise TypeError(f"no text form for {type(e).__name__}")  # pragma: no cover
+
+
+def _claim(e: Claim) -> str:
+    """A claim in its words (:mod:`incal.ir.claims`)."""
+    phrase = PHRASES[e.kind]
+    if phrase.layout == "relation":
+        lhs, rhs = (_p(t, PREC_ADD) for t in e.items)
+        return f"{lhs} {RELATION_TEXT[e.kind]} {rhs}"
+    items = [_p(t, PREC_REL) for t in e.items]
+    if phrase.layout == "subject":
+        return items[0] + phrase.one
+    if not items:
+        return phrase.none
+    return phrase.label(len(items)) + ", ".join(items)
 
 
 _TEXT_NAMES = {
