@@ -29,8 +29,11 @@ Phase 4 adds equations (ADR-0017):
 
 * ``auto`` and ``solve``: an equation in one unknown, solved for it over
   the real numbers. ``auto`` keeps reading ``y = f(x)`` as "find
-  ``\\frac{dy}{dx}``" (v1); equations with more than one letter
-  (parameters, ADR-0015) are not solved yet;
+  ``\\frac{dy}{dx}``" (v1). ``solve`` takes the unknown named after a
+  comma (``A = \\pi r^2,\\ r``), else ``x``, ``y``, ``z``, ``w`` or ``t``;
+  the other letters are parameters (ADR-0017 §8). ``auto`` solves an
+  equation with several letters when the unknown is named, or when
+  exactly one of its letters is one of those (``ax + b = 0``);
 * ``auto`` and ``solve``: an inequality in one unknown, or a chain of two;
 * ``auto`` and ``solve``: a system of equations (``\\begin{cases}``, or
   equations separated by commas), solved for all its letters over the
@@ -40,6 +43,8 @@ Phase 4 adds equations (ADR-0017):
 from __future__ import annotations
 
 from dataclasses import dataclass
+from fractions import Fraction
+from typing import Final
 
 from incal.core.steps import VStatus
 from incal.ir.nodes import (
@@ -60,6 +65,7 @@ from incal.ir.nodes import (
     Sym,
     Tuple,
 )
+from incal.ir.normal import rational_value
 from incal.ir.subst import substitute
 from incal.solvers.derivative.variants import Implicit, Line, dependent
 from incal.verify import equivalent
@@ -79,8 +85,30 @@ TASKS = (
     "normal_line",
     "implicit_differentiate",
     "solve",
+    "newton",
+    "bisection",
+    "secant",
+    "fixed_point",
 )
 """Task names the API accepts."""
+
+METHODS: Final = ("newton", "bisection", "secant", "fixed_point")
+"""Named numerical methods (ADR-0017 §9): each a task."""
+
+MAX_ITERATIONS: Final = 60
+"""The most iterations a method takes (``n = 4`` asks for 4)."""
+
+
+@dataclass(frozen=True)
+class Iteration:
+    """The inputs of a named numerical method (ADR-0017 §9): the starting
+    values ``x_0`` (and ``x_1``), a bracket ``a \\le x \\le b`` for
+    bisection, and the number of iterations ``n`` (``None``: until the
+    values agree to 6 decimal places)."""
+
+    starts: tuple[Fraction, ...] = ()
+    bracket: tuple[Fraction, Fraction] | None = None
+    count: int | None = None
 
 
 class RouteError(ValueError):
@@ -111,9 +139,15 @@ class Problem:
     line: Line | None = None
     implicit: Implicit | None = None
     notes: tuple[str, ...] = ()
+    """Message keys of the readings the router chose (assumptions)."""
     unknowns: tuple[Sym, ...] = ()
     """The unknowns of a system, in the order its answer lists them."""
-    """Message keys of the readings the router chose (assumptions)."""
+    parameters: tuple[Sym, ...] = ()
+    """The letters of an equation, inequality or system that are not
+    unknowns (ADR-0017 §8): numbers that are not known, answered under
+    conditions on them."""
+    iteration: Iteration | None = None
+    """The inputs of a named numerical method (kind ``iteration``)."""
 
 
 def route(expr: Expr, task: str = "auto") -> Problem:
@@ -129,6 +163,26 @@ def route(expr: Expr, task: str = "auto") -> Problem:
         return _line_problem(expr, task)
     if task == "implicit_differentiate":
         return _implicit_problem(expr, task)
+    if task in METHODS:
+        return _method_problem(expr, task)
+    if task in ("auto", "solve") and _method_inputs(expr):
+        raise RouteError(
+            "route-method-task",
+            "a starting value x_0 belongs to a numerical method: choose the task newton, "
+            "secant or fixed_point",
+        )
+    if task in ("auto", "solve"):
+        named = _named_unknowns(expr)
+        if named is not None:
+            relations, unknowns = named
+            if len(relations) > 1:
+                return _system_problem(Tuple(relations, Meta(hints=("bare",))), unknowns)
+            if len(unknowns) > 1:
+                raise RouteError(
+                    "route-solve-unknown",
+                    "one equation is solved for one unknown; write one letter after the comma",
+                )
+            return _equation_problem(relations[0], unknowns[0])
     if task in ("auto", "solve") and is_system(expr):
         return _system_problem(expr)
     if task == "solve":
@@ -166,7 +220,7 @@ def route(expr: Expr, task: str = "auto") -> Problem:
             )
         if task == "differentiate":
             return _implicit_problem(expr, task)
-        if task == "auto" and _one_unknown(expr):
+        if task == "auto" and (_one_unknown(expr) or _one_usual_letter(expr)):
             return _equation_problem(expr)
     if task == "differentiate":
         if isinstance(expr, Tuple):
@@ -300,6 +354,14 @@ def _one_unknown(eq: Eq) -> bool:
     return len(eq.free_symbols()) == 1 and not _has_task_nodes(eq)
 
 
+def _one_usual_letter(eq: Eq) -> bool:
+    """An equation with parameters whose unknown is plain: exactly one of
+    its letters is in :data:`UNKNOWN_ORDER` (``ax + b = 0``, not
+    ``x^2 + y^2 = 25``), without calculus in it."""
+    usual = [s for s in eq.free_symbols() if s.name in UNKNOWN_ORDER]
+    return len(usual) == 1 and not _has_task_nodes(eq)
+
+
 def _has_task_nodes(e: Expr) -> bool:
     return any(isinstance(n, (Derivative, At, Integral, Limit)) for _, n in e.walk()) or any(
         isinstance(n, Apply) and "dependent" in n.hints() for _, n in e.walk()
@@ -313,8 +375,49 @@ def is_inequality(e: Expr) -> bool:
     return isinstance(e, (Lt, Le, Gt, Ge, Ne))
 
 
-def _equation_problem(expr: Expr) -> Problem:
-    """Solve an equation or an inequality for its unknown (ADR-0017 §2)."""
+UNKNOWN_ORDER: Final = ("x", "y", "z", "w", "t")
+"""The letters taken as the unknown, in this order, when the problem does
+not name it (ADR-0017 §8); every other letter is a parameter."""
+
+
+def _named_unknowns(expr: Expr) -> tuple[tuple[Expr, ...], tuple[Sym, ...]] | None:
+    """``A = \\pi r^2,\\ r`` or ``x+y=a,\\ x-y=b,\\ x,\\ y``: relations,
+    then the letters to solve for; ``None`` for any other input."""
+    if not (isinstance(expr, Tuple) and "bare" in expr.hints()):
+        return None
+    items = expr.items
+    split = next((i for i, item in enumerate(items) if isinstance(item, Sym)), None)
+    if split is None or split == 0:
+        return None
+    relations, letters = items[:split], items[split:]
+    if not all(isinstance(r, (Eq, Ne, Lt, Le, Gt, Ge)) or is_inequality(r) for r in relations):
+        return None
+    if not all(isinstance(u, Sym) for u in letters):
+        return None
+    unknowns = tuple(u for u in letters if isinstance(u, Sym))
+    used = {s for r in relations for s in r.free_symbols()}
+    if len(set(unknowns)) != len(unknowns) or not set(unknowns) <= used:
+        raise RouteError(
+            "route-solve-unknown-absent",
+            "each letter after the relations must be an unknown of them, written once",
+        )
+    return relations, unknowns
+
+
+def _default_unknown(free: tuple[Sym, ...]) -> Sym | None:
+    if len(free) == 1:
+        return free[0]
+    for name in UNKNOWN_ORDER:
+        for s in free:
+            if s.name == name:
+                return s
+    return None
+
+
+def _equation_problem(expr: Expr, named: Sym | None = None) -> Problem:
+    """Solve an equation or an inequality for its unknown (ADR-0017 §2):
+    ``named``, else :data:`UNKNOWN_ORDER`, else its only letter. The other
+    letters are parameters (§8)."""
     inequality = is_inequality(expr)
     if not (isinstance(expr, Eq) or inequality):
         raise RouteError(
@@ -330,18 +433,153 @@ def _equation_problem(expr: Expr) -> Problem:
     free = expr.free_symbols()
     if not free:
         raise RouteError("route-solve-no-unknown", f"the {noun} has no unknown to solve for")
-    if len(free) > 1:
+    unknown = named if named is not None else _default_unknown(free)
+    if unknown is None:
         names = ", ".join(s.name for s in free)
         raise RouteError(
-            "route-solve-parameters",
-            f"{what} with several letters ({names}) are not supported yet",
+            "route-solve-unknown",
+            f"which letter is the unknown ({names})? write it after a comma, as A=\\pi r^2, r",
         )
-    return Problem("solve", expr, free[0], kind="inequality" if inequality else "equation")
+    parameters = tuple(s for s in free if s != unknown)
+    kind = "inequality" if inequality else "equation"
+    return Problem("solve", expr, unknown, kind=kind, parameters=parameters)
 
 
 # -- systems ------------------------------------------------------------------------
 MAX_UNKNOWNS = 6
 """The most unknowns a system may have."""
+
+
+def _method_problem(expr: Expr, task: str) -> Problem:
+    """An equation in one unknown and the inputs of a numerical method
+    (ADR-0017 §9): ``x^3-2x-5=0,\\ x_0=2``, ``x=\\cos x,\\ x_0=1``,
+    ``x^3-2x-5=0,\\ x_0=2,\\ x_1=3``, ``x^3-2x-5=0,\\ 2 \\le x \\le 3``,
+    with ``n=4`` for the number of iterations."""
+    items = expr.items if isinstance(expr, Tuple) and "bare" in expr.hints() else (expr,)
+    equations = [i for i in items if isinstance(i, Eq) and not _given(i)]
+    if len(equations) != 1:
+        raise RouteError(
+            "route-method-form",
+            "a numerical method takes one equation, then its starting values: x^3-2x-5=0, x_0=2",
+        )
+    (goal,) = equations
+    assert isinstance(goal, Eq)
+    letters = sorted(goal.free_symbols(), key=lambda v: v.name)
+    if len(letters) != 1 or "_" in letters[0].name:
+        raise RouteError(
+            "route-method-unknown", "a numerical method solves an equation in one letter"
+        )
+    (x,) = letters
+    if any(isinstance(n, (Derivative, Integral, Limit)) for _, n in goal.walk()):
+        raise RouteError("route-solve-calculus", "the equation has a derivative or an integral")
+    starts: dict[int, Fraction] = {}
+    bracket: tuple[Fraction, Fraction] | None = None
+    count: int | None = None
+    for item in items:
+        if item is goal:
+            continue
+        if isinstance(item, Eq) and isinstance(item.lhs, Sym) and item.lhs.name == "n":
+            count = _iterations(item.rhs)
+            continue
+        if isinstance(item, Eq) and isinstance(item.lhs, Sym) and _is_start(item.lhs, x):
+            starts[int(item.lhs.name.split("_")[1])] = _number(item.rhs)
+            continue
+        found = _bracket(item, x)
+        if found is None or bracket is not None:
+            raise RouteError(
+                "route-method-form",
+                f"{task}: write the starting value as x_0=2 (or a bracket 2 \\le x \\le 3)",
+            )
+        bracket = found
+    if sorted(starts) not in ([], [0], [0, 1]):
+        raise RouteError("route-method-start", "the starting values are x_0 (and x_1)")
+    given = tuple(starts[k] for k in sorted(starts))
+    _check_inputs(task, given, bracket, goal, x)
+    iteration = Iteration(given, bracket, count)
+    shown = expr if expr is not goal else None
+    return Problem(task, goal, x, kind="iteration", shown=shown, iteration=iteration)
+
+
+def _method_inputs(expr: Expr) -> bool:
+    """One equation in one letter ``x`` and starting values ``x_0 = 2``
+    (with ``n = 4``): the inputs of a numerical method."""
+    if not (isinstance(expr, Tuple) and "bare" in expr.hints()):
+        return False
+    equations = [i for i in expr.items if isinstance(i, Eq) and not _given(i)]
+    if len(equations) != 1:
+        return False
+    letters = equations[0].free_symbols()
+    if len(letters) != 1:
+        return False
+    (x,) = letters
+    starts = [i for i in expr.items if isinstance(i, Eq) and _given(i)]
+    return len(starts) == len(expr.items) - 1 and any(
+        isinstance(i.lhs, Sym) and _is_start(i.lhs, x) and rational_value(i.rhs) is not None
+        for i in starts
+    )
+
+
+def _given(e: Eq) -> bool:
+    """``x_0 = 2`` or ``n = 4``: an input of the method, not the equation."""
+    return isinstance(e.lhs, Sym) and (e.lhs.name == "n" or "_" in e.lhs.name)
+
+
+def _is_start(s: Sym, x: Sym) -> bool:
+    letter, _, index = s.name.partition("_")
+    return letter == x.name and index.isdigit()
+
+
+def _number(e: Expr) -> Fraction:
+    q = rational_value(e)
+    if q is None:
+        raise RouteError("route-method-start", "a starting value is a number such as 2 or 1.5")
+    return q
+
+
+def _iterations(e: Expr) -> int:
+    q = rational_value(e)
+    if q is None or q.denominator != 1 or not 1 <= q <= MAX_ITERATIONS:
+        raise RouteError(
+            "route-method-iterations",
+            f"the number of iterations n is a whole number from 1 to {MAX_ITERATIONS}",
+        )
+    return int(q)
+
+
+def _bracket(e: Expr, x: Sym) -> tuple[Fraction, Fraction] | None:
+    """``a \\le x \\le b`` (or with ``<``) with numbers ``a < b``."""
+    if not (isinstance(e, And) and len(e.items) == 2):
+        return None
+    low, high = e.items
+    if not (isinstance(low, (Le, Lt)) and isinstance(high, (Le, Lt))):
+        return None
+    if low.rhs != x or high.lhs != x:
+        return None
+    a, b = rational_value(low.lhs), rational_value(high.rhs)
+    if a is None or b is None or a >= b:
+        return None
+    return a, b
+
+
+def _check_inputs(
+    task: str,
+    starts: tuple[Fraction, ...],
+    bracket: tuple[Fraction, Fraction] | None,
+    goal: Eq,
+    x: Sym,
+) -> None:
+    if task == "bisection" and starts:
+        raise RouteError("route-method-start", "bisection starts from a bracket: 2 \\le x \\le 3")
+    if task != "bisection" and bracket is not None:
+        raise RouteError("route-method-start", f"{task} starts from a value: x_0=2")
+    if task == "secant" and len(starts) == 1:
+        raise RouteError("route-method-start", "the secant method starts from x_0 and x_1")
+    if task in ("newton", "fixed_point") and len(starts) > 1:
+        raise RouteError("route-method-start", f"{task} starts from one value: x_0")
+    if task == "fixed_point" and x not in (goal.lhs, goal.rhs):
+        raise RouteError(
+            "route-method-fixed-point", "a fixed-point iteration solves x = g(x): x=\\cos x"
+        )
 
 
 def is_system(e: Expr) -> bool:
@@ -360,8 +598,11 @@ def is_system(e: Expr) -> bool:
     )
 
 
-def _system_problem(expr: Expr) -> Problem:
-    """Solve a system of equations for all its letters (ADR-0017 §6)."""
+def _system_problem(expr: Expr, named: tuple[Sym, ...] = ()) -> Problem:
+    """Solve a system of equations (ADR-0017 §6, §8) for the ``named``
+    unknowns, else for all its letters when they are no more than its
+    equations, else for its letters among :data:`UNKNOWN_ORDER` when they
+    are at least as many as the equations, else for all its letters."""
     assert isinstance(expr, (And, Tuple))
     items = expr.items
     if not all(isinstance(i, Eq) for i in items):
@@ -374,16 +615,24 @@ def _system_problem(expr: Expr) -> Problem:
             "route-solve-calculus",
             "equations with derivatives, integrals or limits in them are not supported yet",
         )
-    unknowns = tuple(sorted({s for i in items for s in i.free_symbols()}, key=lambda s: s.name))
-    if not unknowns:
+    letters = tuple(sorted({s for i in items for s in i.free_symbols()}, key=lambda s: s.name))
+    if not letters:
         raise RouteError("route-solve-no-unknown", "the system has no unknown to solve for")
+    usual = tuple(s for s in letters if s.name in UNKNOWN_ORDER)
+    if named:
+        unknowns = named
+    elif len(letters) > len(items) and len(usual) >= len(items):
+        unknowns = usual
+    else:
+        unknowns = letters
+    parameters = tuple(s for s in letters if s not in unknowns)
     if len(unknowns) > MAX_UNKNOWNS:
         raise RouteError(
             "route-system-size",
             f"systems with more than {MAX_UNKNOWNS} unknowns are not supported yet",
         )
     goal = And(items, Meta(hints=("system",)))
-    return Problem("solve", goal, None, kind="system", unknowns=unknowns)
+    return Problem("solve", goal, None, kind="system", unknowns=unknowns, parameters=parameters)
 
 
 def choose_variable(expr: Expr) -> Sym:

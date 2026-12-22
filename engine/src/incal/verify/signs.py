@@ -772,15 +772,26 @@ class _Decision:
         numeric: list[tuple[int, mpmath.mpf]] = []
         for j, kind in enumerate(kinds):
             if isinstance(kind, Fraction):
-                where.append(next(i for i, r in enumerate(roots) if r.exact == kind))
+                # ``kind`` is a root of ``total``: the root of the interval
+                # holding it (the rational root search may skip it when the
+                # numbers are large)
+                found = next((i for i, r in enumerate(roots) if r.lo < kind <= r.hi), None)
+                if found is None:
+                    raise _UndecidedError
+                roots[found].exact = kind
+                where.append(found)
             elif isinstance(kind, tuple):
-                where.append(
-                    next(
+                found = next(
+                    (
                         i
                         for i, r in enumerate(roots)
                         if surd_sign(kind, r.lo) > 0 and surd_sign(kind, r.hi) <= 0
-                    )
+                    ),
+                    None,
                 )
+                if found is None:
+                    raise _UndecidedError
+                where.append(found)
             else:
                 where.append(-1)
                 numeric.append((j, kind))

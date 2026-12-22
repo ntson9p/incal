@@ -170,13 +170,13 @@ jobs:
           path: engine/corpus-limits-report.html
           if-no-files-found: ignore
 
-  # Equation, inequality and system corpora v1 (docs/10 Phase 4, P4.2, P4.5,
-  # P4.6, P4.7):
+  # Equation, inequality, system and numerical corpora v1 (docs/10 Phase 4,
+  # P4.2, P4.5, P4.6, P4.7, P4.8):
   # every gated problem keeps its full steps, no verification fails, no step
   # is left unchecked, every answer holds the reference solutions, p95 under
   # 2 s, the native solutions are the same under two hash seeds, and the
   # stored references still pass incal's verifier (Giac re-confirms those it
-  # confirmed).
+  # confirmed; SymPy and mpmath recompute the numerical roots).
   equations:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -236,12 +236,22 @@ jobs:
             --jobs "$(nproc)" --fingerprint systems-b.json
           cmp systems-a.json systems-b.json
 
+      - name: Numerical corpus v1 (numerical roots and the named methods; the same gates)
+        run: |
+          PYTHONHASHSEED=0 incal corpus run tests/corpora/numeric_v1.toml \
+            --jobs "$(nproc)" --check-answers --no-unknown-steps --p95-ms 2000 \
+            --fingerprint numeric-a.json --html corpus-numeric-report.html
+          PYTHONHASHSEED=12345 incal corpus run tests/corpora/numeric_v1.toml \
+            --jobs "$(nproc)" --fingerprint numeric-b.json
+          cmp numeric-a.json numeric-b.json
+
       - name: The stored reference sets still verify
         run: |
           python tools/equation_corpus_check.py --check --quiet
           python tools/equation_corpus_check.py tests/corpora/equations_trig_v1.toml --check --quiet
           python tools/inequality_corpus_check.py --check --quiet
           python tools/system_corpus_check.py --check --quiet
+          python tools/numeric_corpus_check.py --check --quiet
 
       - name: Upload the review reports
         if: always()
@@ -253,6 +263,7 @@ jobs:
             engine/corpus-trig-report.html
             engine/corpus-inequalities-report.html
             engine/corpus-systems-report.html
+            engine/corpus-numeric-report.html
           if-no-files-found: ignore
 
   # HTTP service (service/, ADR-0014): lint, types and tests against the

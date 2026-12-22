@@ -51,7 +51,7 @@ from incal.solvers.equation.common import (
     Steps,
     equation,
     is_polynomial,
-    is_solved,
+    is_value,
     plain,
     polynomial,
     sides,
@@ -137,12 +137,21 @@ def _written_factors(goal: Eq, x: Sym) -> list[Expr] | None:
 
 # -- to "polynomial = 0", factored ---------------------------------------------------------
 def _prepare(s: Steps, goal: Eq, x: Sym) -> list[Factor] | None:
+    q = zero_form(s, goal, x, (2, MAX_DEGREE))
+    return None if q is None else factorize(s, q, x)
+
+
+def zero_form(s: Steps, goal: Eq, x: Sym, degrees: tuple[int, int]) -> poly.Poly | None:
+    """Steps to ``q = 0`` for a polynomial equation whose degree is in the
+    range ``degrees``: the sides multiplied out, every term moved to the
+    left, and ``q`` with integer coefficients, primitive, and a positive
+    leading coefficient. ``None`` (and no steps) for other equations."""
     found = sides(goal, x)
     if found is None:
         return None
     left, right = found
     p = poly.sub(left, right)
-    if not 2 <= poly.degree(p) <= MAX_DEGREE:
+    if not degrees[0] <= poly.degree(p) <= degrees[1]:
         return None
     if not (plain(goal.lhs, x) and plain(goal.rhs, x)):
         s.go(equation(left, right, x), "eq.simplify_sides", "eq-simplify-sides", level=Level.MINOR)
@@ -170,7 +179,7 @@ def _prepare(s: Steps, goal: Eq, x: Sym) -> list[Factor] | None:
         else:
             message, params = "eq-multiply", {"c": num(1 / c)}
         s.go(Eq(polynomial(q, x), Int(0)), "eq.divide", message, params)
-    return factorize(s, q, x)
+    return q
 
 
 def factorize(
@@ -346,7 +355,7 @@ def solve_each(s: Steps, x: Sym, ctx: Context, solve: Solver) -> bool:
     i = 0
     while i < len(items):
         item = items[i]
-        if is_solved(item, x):
+        if is_value(item, x):
             i += 1
             continue
         assert isinstance(item, Eq)
@@ -425,7 +434,7 @@ def _lift(
 
 def _is_answer(e: Expr, x: Sym) -> bool:
     items = e.items if isinstance(e, Or) else (e,)
-    return e == In(x, EMPTY_SET) or all(is_solved(i, x) for i in items)
+    return e == In(x, EMPTY_SET) or all(is_value(i, x) for i in items)
 
 
 def _spread(e: Expr, x: Sym) -> list[Expr] | None:

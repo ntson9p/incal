@@ -32,7 +32,20 @@ from incal.ir.build import (
     sub,
     sym,
 )
-from incal.ir.nodes import ARITIES, KNOWN_FUNCTIONS, Add, Dec, Eq, Expr, Int, Mul, Neg, Pow, Root
+from incal.ir.nodes import (
+    ARITIES,
+    KNOWN_FUNCTIONS,
+    Add,
+    Dec,
+    Eq,
+    Expr,
+    Int,
+    Mul,
+    Neg,
+    Pow,
+    Root,
+    Sym,
+)
 from incal.parse import MAX_DEPTH, Assumption, ParseError, ParseResult, parse_latex
 from incal.parse.vocab import GREEK
 from incal.present.latex import to_latex
@@ -705,7 +718,8 @@ ERRORS = [
     ("\\log_10 x", "parse-script-needs-braces", (4, 7)),
     ("x^2^3", "parse-double-script", (3, 4)),
     ("\\sin^2^3 x", "parse-double-script", (6, 7)),
-    ("x_1", "parse-unsupported-subscript", (1, 2)),
+    ("x_a", "parse-unsupported-subscript", (1, 2)),
+    ("x_12", "parse-script-needs-braces", (1, 4)),
     ("\\sin_2 x", "parse-unsupported-subscript", (4, 5)),
     ("\\operatorname{Li}(x)", "parse-polylog-order", (0, 17)),
     ("2 3", "parse-adjacent-numbers", (0, 3)),
@@ -807,3 +821,14 @@ def test_parser_never_imports_sympy_or_evaluates_strings() -> None:
                 fn = node.func
                 name = fn.id if isinstance(fn, ast.Name) else getattr(fn, "attr", "")
                 assert name not in banned_calls, (path, name)
+
+
+@pytest.mark.parametrize(
+    ("source", "name", "latex"),
+    [("x_0", "x_0", "x_{0}"), ("x_{1}", "x_1", "x_{1}"), ("t_{12}", "t_12", "t_{12}")],
+)
+def test_a_letter_with_a_number_index_is_one_letter(source: str, name: str, latex: str) -> None:
+    # the start of an iteration, x_0 = 2 (ADR-0017 §9)
+    e = parse_latex(source).expr
+    assert e == Sym(name)
+    assert to_latex(e) == latex

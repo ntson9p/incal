@@ -53,19 +53,27 @@ def solve_real_linear(goal: Eq, x: Sym, ctx: Context) -> Derivation | None:
     if any(_sign(v) is None and not _is_zero(v) for v in (a, b, c, d)):
         return None  # a number that is not real, or too close to 0 to tell
     s = Steps(goal)
-    collected = Eq(_side(a, b, x), _side(c, d, x))
-    if collected != goal and not (_collected(goal.lhs, x) and _collected(goal.rhs, x)):
+    collected = Eq(linear_side(a, b, x), linear_side(c, d, x))
+    if collected != goal and not (is_collected(goal.lhs, x) and is_collected(goal.rhs, x)):
         s.go(collected, "eq.simplify_sides", "eq-simplify-sides", level=Level.MINOR)
     if _is_zero(a) and not _is_zero(c):
         a, b, c, d = c, d, a, b
         s.go(
-            Eq(_side(a, b, x), _side(c, d, x)), "eq.swap_sides", "eq-swap-sides", level=Level.MINOR
+            Eq(linear_side(a, b, x), linear_side(c, d, x)),
+            "eq.swap_sides",
+            "eq-swap-sides",
+            level=Level.MINOR,
         )
     if not _is_zero(c):
         a = expand(sub(a, c))
         moved, message = _moved(c)
         c = Int(0)
-        s.go(Eq(_side(a, b, x), d), "eq.move_unknown", message, {"term": _times(moved, x)})
+        s.go(
+            Eq(linear_side(a, b, x), d),
+            "eq.move_unknown",
+            message,
+            {"term": times_unknown(moved, x)},
+        )
     if _is_zero(a):
         rest = expand(sub(b, d))
         if _is_zero(rest):
@@ -80,7 +88,7 @@ def solve_real_linear(goal: Eq, x: Sym, ctx: Context) -> Derivation | None:
     if not _is_zero(b):
         moved, message = _moved(b)
         d = expand(sub(d, b))
-        s.go(Eq(_times(a, x), d), "eq.move_number", message, {"term": moved})
+        s.go(Eq(times_unknown(a, x), d), "eq.move_number", message, {"term": moved})
     if rational_value(a) != 1:
         value, message, by = (Int(0), "eq-divide", a) if _is_zero(d) else _divided(d, a)
         s.go(Eq(x, value), "eq.divide", message, {"c": by})
@@ -109,7 +117,7 @@ def _sign(e: Expr) -> int | None:
     return found[0]
 
 
-def _collected(side: Expr, x: Sym) -> bool:
+def is_collected(side: Expr, x: Sym) -> bool:
     """A side with nothing to collect: at most one term with ``x``, written
     ``x``, ``c x`` or ``\\frac{c x}{d}``, and numbers that do not combine."""
     terms = side.terms if isinstance(side, Add) else (side,)
@@ -133,7 +141,7 @@ def _monomial(t: Expr, x: Sym) -> bool:
     return False
 
 
-def _times(a: Expr, x: Sym) -> Expr:
+def times_unknown(a: Expr, x: Expr) -> Expr:
     """``a x``: ``x``, ``-x``, ``2x``, ``\\sqrt{2}x``, ``-\\sqrt{2}x``,
     ``\\left(\\sqrt{2} + 1\\right)x``."""
     q = rational_value(a)
@@ -142,17 +150,17 @@ def _times(a: Expr, x: Sym) -> Expr:
     if q == -1:
         return Neg(x)
     if isinstance(a, Neg):
-        return Neg(_times(a.arg, x))
+        return Neg(times_unknown(a.arg, x))
     return mul(a, x)
 
 
-def _side(a: Expr, b: Expr, x: Sym) -> Expr:
+def linear_side(a: Expr, b: Expr, x: Sym) -> Expr:
     """``a x + b``, the term with ``x`` first."""
     if _is_zero(a):
         return b
     if _is_zero(b):
-        return _times(a, x)
-    return add(_times(a, x), b)
+        return times_unknown(a, x)
+    return add(times_unknown(a, x), b)
 
 
 def _moved(e: Expr) -> tuple[Expr, str]:
@@ -182,7 +190,7 @@ def _divided(d: Expr, a: Expr) -> tuple[Expr, str, Expr]:
     top = expand(neg(d)) if negative else d
     if isinstance(b, Frac):
         by: Expr = b.den if rational_value(b.num) == 1 else Frac(b.den, b.num)
-        value = _over(expand(mul(_bracket(top), b.den)), b.num)
+        value = _over(expand(mul(bracketed(top), b.den)), b.num)
         return value, "eq-multiply", Neg(by) if negative else by
     return _over(top, b), "eq-divide", a
 
@@ -209,8 +217,8 @@ def _rationalize(s: Steps, x: Sym, value: Expr) -> None:
     conjugate = _conjugate(bottom)
     if conjugate is None:
         return
-    times = conjugate if rational_value(top) == 1 else mul(_bracket(top), _bracket(conjugate))
-    product = Mul((_bracket(bottom), _bracket(conjugate)))
+    times = conjugate if rational_value(top) == 1 else mul(bracketed(top), bracketed(conjugate))
+    product = Mul((bracketed(bottom), bracketed(conjugate)))
     after: Expr = Frac(times, product)
     s.go(
         Eq(x, Neg(after) if negative else after),
@@ -224,7 +232,7 @@ def _rationalize(s: Steps, x: Sym, value: Expr) -> None:
     s.go(Eq(x, worked), "eq.simplify_sides", "eq-simplify-sides", level=Level.MINOR)
 
 
-def _bracket(e: Expr) -> Expr:
+def bracketed(e: Expr) -> Expr:
     return Add(e.terms, PAREN) if isinstance(e, Add) else e
 
 
@@ -242,5 +250,5 @@ def _conjugate(a: Expr) -> Expr | None:
         conjugate = add(a.terms[0], expand(neg(a.terms[1])))
     else:
         return None
-    product = rational_value(expand(mul(_bracket(a), _bracket(conjugate))))
+    product = rational_value(expand(mul(bracketed(a), bracketed(conjugate))))
     return conjugate if product else None

@@ -457,6 +457,28 @@ def solve_real(equation: Expr, var: Sym, seconds: float = SOLVE_SECONDS) -> Expr
     return cases[0] if len(cases) == 1 else Or(tuple(cases))
 
 
+FACTOR_SECONDS = 2.0
+"""Time limit of one factorization over the rationals (fast in practice)."""
+
+
+def irreducible_degrees(expr: Expr, var: Sym, seconds: float = FACTOR_SECONDS) -> tuple[int, ...]:
+    """The degrees of the factors of the polynomial ``expr`` in ``var`` that
+    are irreducible over ℚ (SymPy's ``factor_list``), in increasing order.
+    ADR-0017 §7: SymPy is not asked to solve an equation with such a factor
+    of degree 4 or more. Raises :class:`OracleError` when ``expr`` is not a
+    polynomial with rational coefficients."""
+    x = _symbol(var)
+    try:
+        with time_limit(seconds):
+            p = sympy.Poly(to_sympy(expr), x)
+            if not p.domain.is_QQ and not p.domain.is_ZZ:
+                raise OracleError(f"coefficients in {p.domain}")
+            _, factors = sympy.factor_list(p)
+    except sympy.PolynomialError as err:
+        raise OracleError(f"not a polynomial: {err}") from err
+    return tuple(sorted(int(f.degree()) for f, _ in factors))
+
+
 MAX_SYSTEM_SOLUTIONS = 24
 """More real solutions than this are not read (the answer would not be
 checked point by point in time)."""

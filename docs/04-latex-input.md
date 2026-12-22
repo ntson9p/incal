@@ -213,10 +213,49 @@ hint.
 - Solutions are real by default ([ADR-0017](adr/0017-equations-and-solution-sets.md) §5).
 - Errors (`unsolved` with an `error_key`): `route-solve-form` (`solve` on
   something that is not an equation), `route-solve-no-unknown` (`2=2`),
-  `route-solve-parameters` (more than one letter, until ADR-0015's
-  parameters come to equations), `route-solve-calculus` (a derivative,
-  integral or limit in the equation; differential equations are Phase 5).
-- Not yet: inequalities, systems (`cases`), equations with parameters.
+  `route-solve-unknown` (several letters and none of them `x`, `y`, `z`,
+  `w`, `t`: name the unknown after a comma), `route-solve-unknown-absent`
+  (a letter after the comma that the problem does not have),
+  `route-solve-calculus` (a derivative, integral or limit in the equation;
+  differential equations are Phase 5).
+- **Unknowns and parameters** (ADR-0017 §8). The unknown is the letter
+  after a comma (`A=\pi r^2,\ r`; a system names one letter per unknown,
+  `x+y=a,\ x-y=b,\ x,\ y`); else `x`, then `y`, `z`, `w`, `t`; else the
+  only letter. Every other letter is a parameter, and the answer holds
+  under the conditions the steps state (`x = -\frac{b}{a}` for
+  `a \ne 0`). `auto` solves an equation with several letters when its
+  unknown is named, or when exactly one of its letters is `x`, `y`, `z`,
+  `w` or `t` (`ax+b=0`; `x^2+y^2=25` is not read); `y = mx + b` keeps its
+  v1 reading. An inequality is always solved. A system without named unknowns is solved for all its
+  letters when they are no more than its equations, else for its letters
+  among `x`, `y`, `z`, `w`, `t` when those are at least as many as the
+  equations.
+
+### 4.5 Numerical methods: input conventions (Phase 4, P4.8c)
+
+| Problem | LaTeX (examples) | `task` |
+|---|---|---|
+| Newton's method | `x^3-2x-5=0,\ x_0=2`, `x=\cos x` (no start), `x^3-2x-5=0,\ x_0=2,\ n=3` | `newton` |
+| secant method | `x^3-2x-5=0,\ x_0=2,\ x_1=3` | `secant` |
+| fixed-point iteration | `x=\cos x,\ x_0=1`, `x=\sqrt{x+2}` | `fixed_point` |
+| bisection | `x^3-2x-5=0,\ 2 \le x \le 3`, `x^3+x-1=0` (no interval) | `bisection` |
+
+- A letter with a number index is one letter: `x_0`, `x_{12}` (a longer
+  index needs braces: `x_12` is refused with `parse-script-needs-braces`).
+  Indexed letters also work as unknowns: `x_1+x_2=3,\ x_1-x_2=1`.
+- The equation has one letter; the starting values are written after
+  commas, `n=4` sets the number of iterations (1 to 60). Without a start,
+  the method starts where the equation changes sign between whole numbers
+  near 0. Without `n`, it iterates until two values agree to 6 decimal
+  places, and the answer is one root, `x \approx 2.094551`
+  ([ADR-0017](adr/0017-equations-and-solution-sets.md) §9).
+- Errors: `route-method-task` (a start under `solve` or `auto`),
+  `route-method-form`, `route-method-start`, `route-method-iterations`,
+  `route-method-unknown`, `route-method-fixed-point`, and the method's own
+  (`iteration-derivative-zero`, `iteration-diverges`,
+  `iteration-no-convergence`, `iteration-no-start`,
+  `iteration-bracket-sign`, `iteration-bracket-domain`,
+  `iteration-undefined`, `iteration-no-root`).
 
 ## 5. Errors
 

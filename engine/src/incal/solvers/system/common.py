@@ -354,8 +354,8 @@ def solve_item(s: Steps, case: int, i: int, u: Sym, ctx: Context) -> bool:
     d = solve_equation(item, u, replace(ctx, variable=u))
     if d is None or not d.steps:
         return False
-    if any(v != u for v in d.result.free_symbols()):
-        return False
+    if not set(d.result.free_symbols()) <= set(item.free_symbols()):
+        return False  # a new letter: a family with an integer k
     cases[case] = [*cases[case][:i], d.result, *cases[case][i + 1 :]]
     after = from_cases(cases)
     whole = len(cases) == 1 and len(cases[0]) == 1
@@ -421,7 +421,11 @@ def fractions_worked_out(before: Expr, after: Expr, u: Sym) -> Expr:
 
 def simplified(value: Expr) -> Expr | None:
     """A number worked out (``5 - 2`` is ``3``), or ``None`` when a part of
-    it is undefined or cannot be decided."""
+    it is undefined or cannot be decided. With parameters (ADR-0017 §8) the
+    value is defined where the conditions stated by the steps hold, which
+    the verifier checks."""
+    if value.free_symbols():
+        return one_fraction(expand(value))
     if not defined(value):
         return None
     out = one_fraction(expand(value))

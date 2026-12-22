@@ -10,6 +10,7 @@ from incal.ir.nodes import (
     Add,
     And,
     Apply,
+    Approx,
     At,
     Bounds,
     Const,
@@ -39,6 +40,7 @@ from incal.ir.nodes import (
     Root,
     SetKind,
     Sym,
+    Table,
     Tuple,
     Union,
     Wild,
@@ -138,6 +140,9 @@ def _node(e: Expr) -> str:
         return f"at({_p(e.expr, 0)}, {e.var.name} = {_p(e.point, 0)})"
     if isinstance(e, Bounds):
         return f"bounds({_p(e.expr, 0)}, {e.var.name}, {_p(e.lower, 0)}, {_p(e.upper, 0)})"
+    if isinstance(e, Table):
+        rows = [e.header, *e.rows]
+        return "; ".join(" | ".join(_p(c, 0) for c in r) for r in rows)
     if isinstance(e, Tuple):
         inner = ", ".join(_p(t, 0) for t in e.items)
         return inner if "bare" in e.hints() else f"({inner})"
@@ -150,8 +155,10 @@ def _node(e: Expr) -> str:
         return f"limit({_p(e.expr, 0)}, {e.var.name}, {_p(e.point, 0)}{side})"
     if isinstance(e, Eq):
         return f"{_p(e.lhs, PREC_ADD)} = {_p(e.rhs, PREC_ADD)}"
-    if isinstance(e, (Ne, Lt, Le, Gt, Ge)):
-        op = {"Ne": "!=", "Lt": "<", "Le": "<=", "Gt": ">", "Ge": ">="}[type(e).__name__]
+    if isinstance(e, (Approx, Ne, Lt, Le, Gt, Ge)):
+        op = {"Approx": "~=", "Ne": "!=", "Lt": "<", "Le": "<=", "Gt": ">", "Ge": ">="}[
+            type(e).__name__
+        ]
         return f"{_p(e.lhs, PREC_ADD)} {op} {_p(e.rhs, PREC_ADD)}"
     if isinstance(e, And) and is_chain(e):
         first, second = e.items

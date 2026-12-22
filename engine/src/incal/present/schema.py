@@ -90,6 +90,17 @@ class AnswerDoc(TypedDict):
     latex: str
     text: str
     alt_forms: list[MathDoc]
+    complete: NotRequired[bool]
+    """``false`` when the answer may miss solutions outside ``searched``
+    (numerical roots, ADR-0017 §7); absent when the answer is complete."""
+    searched: NotRequired[MathDoc]
+    """Where the solutions were searched, when ``complete`` is ``false``
+    (``-20 \\le x \\le 20``)."""
+    note: NotRequired[str]
+    """A sentence for the reader about the answer (why it may be
+    incomplete)."""
+    note_key: NotRequired[str]
+    """The message id of ``note``, stable for clients (``answer-incomplete``)."""
 
 
 class SolutionDoc(TypedDict):

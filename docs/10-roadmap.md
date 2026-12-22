@@ -301,8 +301,8 @@ certificates. The work packages, in order:
 | P4.5 | Trigonometric equations: general solutions with `k ∈ ℤ` from the unit circle, the reciprocal functions, a linear argument, polynomials in one function, common factors, homogeneous equations, the Pythagorean identity, double angles; families combined or tidied at the end. Not yet: `a\sin x + b\cos x = c`, `\sin A = \sin B`, sums to products, `\tan` next to `\sin` or `\cos`; solutions in an interval (with systems, P4.7) | done |
 | P4.6 | Inequalities: the parser's `<`, `\le`, `\ne`, chained; answers as intervals (the inequality form as an alternate form); linear inequalities and chains, sign charts of polynomials and fractions, absolute values, roots, powers and logarithms; the sign certificate. Not yet: an irrational coefficient of the unknown (`x\sqrt{2} > 2`), periodic inequalities, two logarithms or powers of different bases, a fraction whose numerator is 0 (`\frac{x}{x} \ge 1`) | done |
 | P4.7 | Systems (`cases`, `array`, `aligned`, comma lists): two linear equations by substitution (a coefficient ±1) or elimination, more by rows with back substitution, free unknowns stated; two nonlinear equations by substitution with cases, or by eliminating proportional squares; several equations in one unknown; the system certificates; since P4.7e also real-number coefficients, three or more equations by substitution in turn, dividing by an unknown that cannot be 0 (`xy = 4`), a homogeneous quadratic factored, and unknowns in denominators. Not yet: systems where no unknown can be isolated or eliminated (`x^2+y^2=2, x^3+y^3=2`), a homogeneous quadratic with irrational factors next to a nonlinear equation, underdetermined nonlinear systems with several cases, systems with inequalities | done |
-| P4.8 | Parameters (ADR-0015) and numerical roots with a "may be incomplete" flag; named numerical methods | next |
-| P4.9 | Function analysis, applications of derivatives and integrals, optimization, trig identity proofs | |
+| P4.8 | Parameters (ADR-0015): the unknown after a comma, the main case with its conditions, for linear and quadratic equations, linear inequalities and systems; numerical roots with a "may be incomplete" flag (Sturm's theorem for polynomials, interval arithmetic in `[-20, 20]` otherwise); the named methods `newton`, `secant`, `fixed_point`, `bisection` with an iteration table. Not yet: the excluded cases of a parameter solved (`a = 0`), parameters in other equations (radicals, logarithms, trigonometry), complex roots, a method on a root of even multiplicity, other methods | done |
+| P4.9 | Function analysis, applications of derivatives and integrals, optimization, trig identity proofs | next |
 
 P4.2 (2026-12-21): the equation corpus v1 (`tests/corpora/equations_v1.toml`,
 331 equations in one unknown, [equations_v1.md](../engine/tests/corpora/equations_v1.md))
@@ -465,6 +465,37 @@ holds. The system corpus has 174 full steps, all gated, with 0 failed or
 unchecked steps and p95 73 ms. The equation corpus gains 3 (`lin029`,
 `lin030`, `lin041`: 324 full steps, 7 answers only). The trigonometric
 equation and inequality corpora are unchanged.
+
+P4.8 (2026-12-22): parameters, numerical roots and named numerical
+methods (ADR-0017 §7–§9; the product choices of 2026-12-21 and
+2026-12-22). **Numerical roots** (P4.8a) are the last method for an
+equation that the exact methods and SymPy leave unsolved: Sturm's theorem
+counts and isolates the real roots of a polynomial, halved exactly; other
+equations are searched by interval arithmetic in `-20 \le x \le 20`, and
+the answer says when it may miss solutions outside (`complete: false`).
+Each value `x \approx 1.1673` is certified on its own: exactly one root
+within half a unit of the last digit, and no other root. **Parameters**
+(P4.8b): the unknown is the letter after a comma (`A=\pi r^2,\ r`), else
+`x`, `y`, `z`, `w`, `t`; the other letters are real parameters. Linear and
+quadratic equations, linear inequalities and systems are solved in the
+main case: each step states the condition it needs (`a \ne 0`,
+`A \ge 0`), the answer lists them, and a note names the case left out.
+New certificates are exact identities in the unknown and the parameters,
+with signs read from the conditions; `tests/unit/test_parameters.py`
+compares 47 answers with SymPy at sampled parameter values and shows that
+each condition is needed. **Named methods** (P4.8c): the tasks `newton`,
+`secant`, `fixed_point` and `bisection` (`x^3-2x-5=0,\ x_0=2`;
+`2 \le x \le 3`; `n=4`), each iteration a step the verifier recomputes,
+then a table; without `n` the method runs until 6 decimal places agree and
+the root is certified as above. A numerical corpus
+([numeric_v1.md](../engine/tests/corpora/numeric_v1.md), 72 problems: 28
+with task `solve`, 44 with a method) stores the real roots to 40 digits
+(SymPy's `real_roots`, or an mpmath sign scan confirmed by SymPy's
+`nsolve`) and the `n`-th values (SymPy): 72 full steps, all gated, every
+answer matching the references, 0 failed or unchecked steps, p95 332 ms.
+The equation, trigonometric equation, inequality and system corpora are
+unchanged. Making it showed a precision bug in the reference tool itself
+(polynomial roots read at 15 digits), which the corpus test caught.
 
 ## Phase 5 — Series, sums, recurrences, ODEs, transforms (≈ 12 weeks)
 

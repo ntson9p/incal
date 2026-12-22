@@ -233,9 +233,11 @@ RELATIONS: dict[str, str] = {
     "geqslant": ">=",
     "ne": "!=",
     "neq": "!=",
+    "approx": "~=",
 }
 """Relation characters and commands, by the relation they write: ``=``,
-``<``, ``<=``, ``>``, ``>=``, ``!=`` (also ``<=`` and ``>=`` typed as two
+``<``, ``<=``, ``>``, ``>=``, ``!=``, ``~=`` (``\\approx``, read so that an
+answer parses back, ADR-0017 §7; never a problem) (also ``<=`` and ``>=`` typed as two
 characters, and the Unicode ``≤ ≥ ≠``, which normalize to commands)."""
 
 # -- friendly errors --------------------------------------------------------
@@ -245,7 +247,6 @@ UNSUPPORTED: dict[str, str] = {
     "prod": "Products with `\\prod` come in a later version (Phase 5).",
     "limsup": "Upper and lower limits come in a later version.",
     "liminf": "Upper and lower limits come in a later version.",
-    "approx": "",
     "pm": "",
     "mp": "",
     "over": "Write division as `\\frac{a}{b}` or `a/b`.",

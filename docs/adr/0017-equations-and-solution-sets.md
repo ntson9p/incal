@@ -301,6 +301,224 @@ Items 1 to 3 were confirmed with P4.0, items 4 and 5 with P4.7.
   --check-answers` needs `same_system_solutions` to show the answer and the
   reference the same.
 
+### 7. Numerical roots (P4.8a; default 3 of §5)
+- **When.** Last: native steps with exact values first, then SymPy's exact
+  answer, then numerical roots. SymPy is not asked when the equation is a
+  polynomial with rational coefficients and a factor of degree 4 or more
+  that is irreducible over ℚ (SymPy's `factor_list`): its radical forms are
+  unreadable, and `solveset` can take its whole time limit on them
+  (`x^4 - 4x + 1`). The numerical method is then the last method of the
+  equation solver, so a polynomial factor left after exact factoring is
+  solved numerically inside the other steps: `(x - 1)(x^3 - 3x + 1) = 0`
+  gives `x = 1` exactly and three values `≈`.
+- **IR and form.** `Approx(x, d)`, written `x \approx 1.1673` (text
+  `x ~= 1.1673`), with `d` a decimal (`Dec`, negated for a negative value).
+  The parser reads `\approx` so that answers parse back. A problem with
+  `\approx` is refused by the router (`route-solve-form`). A value has
+  4 decimal places, or more so that it has 4 significant digits
+  (`0.0001234`), and keeps its trailing zeros. The same answer to 15
+  significant digits is an alternate form. A root that is a rational number
+  with denominator at most 12, and solves the equation exactly, is written
+  exactly (`2^x = x^2`: `x = 2`, `x = 4` and `x \approx -0.7667`).
+- **Meaning.** `x \approx d`, with `d` written to `k` decimal places, is one
+  solution `r` with `|r - d| \le \tfrac{1}{2}10^{-k}`. A statement whose
+  items are such values and exact values `x = c` has the solutions of `E`
+  when every interval `[d - h, d + h]` holds exactly one solution of `E`,
+  every `c` solves `E`, the intervals and the `c` are apart, and `E` has no
+  other solution where the step's conditions hold. A step to such a
+  statement is at best `numeric`, because a rounded value is never exact.
+- **Polynomials** with rational coefficients (degree at most
+  `poly.MAX_DEGREE`), on their squarefree part: Sturm's theorem counts the
+  real roots; they are isolated between integers, then tenths, hundredths
+  and so on, and each interval is halved, exactly in rationals, until both
+  ends round to the same value. Steps: `eq.bracket_roots` (`P = 0` to
+  `P = 0 \text{ and } x \in (1, 2)`, with the sign of `P` at the ends, a
+  `passed` step by the sign certificate of §3) and `eq.refine_roots` (to
+  `x \approx 1.1673`, by bisection). The certificate of the answer is exact:
+  Sturm's count in each `(d - h, d + h]` is 1, `P(d \pm h) \neq 0`, and the
+  count on ℝ equals the number of values.
+- **Other equations** `f(x) = 0`, `f = L - R` built from the functions the
+  verifier evaluates (`incal.verify.intervals`): interval arithmetic
+  (mpmath `iv`, rounded outward, 120 bits) on `f` and on its derivatives,
+  taken by a small differentiator in the verifier that does not use the
+  solvers. On an interval, `0 \notin F(I)` means no root. `0 \notin F'(I)`
+  (or `F'(I) \ge 0` or `\le 0` when `f` has no absolute value, so `f` is
+  analytic and not constant), with `f` of opposite signs at the ends, means
+  exactly one root. The search covers the window `[-20, 20]`, cut to the
+  bounds that the domain conditions give (`x > 0` for `\ln x`), by halving
+  intervals down to a width of `10^{-12}`. Points where the equation is
+  undefined and `|f|` is above `10^{6}` on both sides are poles, judged by
+  value, which keeps the result `numeric`.
+- **Outside the window.** On `[20, ∞)`, the root-free conclusion holds when
+  `F` excludes 0, or when for some derivative `f^{(j)}`, `j \le 3`,
+  `F^{(j)}` keeps the sign `s` on the tail and `f^{(j-1)}, …, f` have the
+  sign `s` at 20. Then each one moves away from 0 (`2^x - x^2`: `f'' > 0`,
+  `f'(20) > 0`, `f(20) > 0`). On `(-∞, -20]` the same holds with the
+  sign `(-1)^{j-i} s` for `f^{(i)}`. When a tail cannot be decided, the
+  answer holds only in the window, on that side (`x \le 20` when the left
+  tail is free of roots). The steps and the answer then carry the
+  condition `-20 \le x \le 20` (shown in `conditions`), and the answer
+  document says `complete: false` with the window in `searched` and a note
+  (`answer-incomplete`). A periodic equation such as `\tan x = x` is
+  always in this case. An interval of width `10^{-12}` inside the window
+  that is not a pole (a multiple root, an end of the domain) cannot be
+  decided: there is no numerical answer then. No root in the window and
+  a tail not decided is no answer either. The steps are `eq.move_all`
+  (to `f(x) = 0`), `eq.bracket_roots` and `eq.refine_roots`; when no root
+  is anywhere, `eq.no_real_roots` (`x \in \varnothing`), as for a
+  polynomial whose Sturm count is 0.
+- **Check of the answer**, independent of the steps: the certificate of the
+  meaning above. For a polynomial it is Sturm's. Otherwise each `≈` interval
+  must hold one root (sign change and monotonic), each exact value must
+  solve the equation (substitution, §4) with one root in an interval around
+  it, and the rest of the window must be root-free. This is covered by
+  halving intervals in the verifier's own search, plus the tails. A
+  missing root fails with its interval; a value with no root within
+  `h` fails too. SymPy is not asked. The same certificate decides a
+  claim of no solution for an equation that is not a polynomial
+  (`e^x = x`). A failure is only claimed when every condition of the
+  step on `x` is a bound the search reads; under another condition
+  (`x \ne 3`) the root found may be one it excludes, and the verdict is
+  `unknown`.
+
+### 8. Parameters (P4.8b; confirmed 2026-12-22)
+- **The unknown.** For `solve` (and `auto`), the unknown is the letter
+  written after a comma: `A=\pi r^2,\ r`; for a system one letter for each
+  unknown, `x+y=a,\ x-y=b,\ x,\ y`. The letters must be distinct and appear
+  in the problem (`route-solve-unknown-absent`). Without them the unknown
+  is `x`, else `y`, `z`, `w`, `t` in that order; for a system with more
+  letters than equations, the letters of that list (when there are enough
+  of them), else all letters. Every other letter is a **parameter**, a real
+  number (`Problem.parameters`). An equation with several letters and none
+  of the list, and no comma, is refused (`route-solve-unknown`). `auto`
+  keeps the v1 readings: an explicit function (`y = mx + b`, `A=\pi r^2`)
+  is differentiated; an equation with exactly one of `x, y, z, w, t` among
+  other letters (`ax + b = 0`) is solved for it.
+- **Main case and conditions.** A step that needs a condition on the
+  parameters says so and adds it (`Step.conditions_added`): dividing by `a`
+  needs `a \ne 0` (`eq-divide-parameter`: "That needs a ≠ 0; the case a = 0
+  is left out"), a square root of `s` needs `s \ge 0`, the quadratic formula
+  `a \ne 0` and `b^2 - 4ac \ge 0` (unless the discriminant is plainly
+  nonnegative), dividing an inequality by `a` takes `a > 0` (or, for a
+  coefficient written with a minus sign, `-a` negative for `a > 0`, the sign
+  turning around). Where the problem itself is defined only for some values
+  (`\frac{x}{b} = c`: `b \ne 0`), a first step `eq.parameter_domain` (or
+  `ineq.parameter_domain`) states it. Conditions are written simply:
+  positive factors left out (`\frac{A}{\pi} \ge 0` is `A \ge 0`), `a^2 > 0`
+  as `a \ne 0`, `a - b > 0` as `a > b`, `bc - ab \ne 0` as `c \ne a` after
+  taking out the common factor `b` (itself `\ne 0` by the domain). The
+  answer document lists every condition in `conditions` (an `a \ne 0`
+  implied by `a > 0` is left out), and, when a step left a case out, a
+  note (`answer-main-case`): "This answer holds when a ≠ 0. The case a = 0
+  is not solved here." The excluded cases are named, not solved (a later
+  addition: a case split would be another answer form).
+- **Methods.** Equations polynomial in the unknown, of degree 1 in it or in
+  a power of it (`x^3 = a`, `V=\frac{4}{3}\pi r^3`), or of degree 2:
+  `solvers.equation.literal`. Each side is kept as written when nothing on
+  it needs collecting. A sum over monomial denominators in the parameters
+  is first multiplied by their least common multiple
+  (`eq-clear-denominators-parameter`). Linear: move the terms with the
+  unknown left and the others right, take out the unknown when several
+  terms have it (`(a + b)x = c`, `eq.factor_unknown`), divide (or multiply
+  by `\frac{1}{c}` for a fraction). A pure power: then a root (an odd one
+  for any value, an even one with its condition). Degree 2: with no
+  constant term, take out `x` (`x(ax + b) = 0`) and solve each factor;
+  otherwise the quadratic formula. When the unknown cancels and the rest
+  depends on the parameters (`x + a = x + b`), there are two cases and the
+  problem is not solved. Linear inequalities: the same steps, then the
+  interval (`x \in (\frac{b}{a}, \infty)`), its inequality form an
+  alternate form. Systems: the system methods of §6 with the equation
+  methods above inside. With parameters only on the right-hand sides the
+  equations are not read as rows of numbers, so substitution is used even
+  when no coefficient is `±1` (a known limit: elimination would avoid early
+  fractions). Letters in the coefficients (`ax + y = 1`) work when
+  substitution reaches an equation linear in one unknown.
+- **Verification** (`incal.verify.parametric`, without SymPy). A step is
+  checked where all the conditions of the derivation hold. The certificates
+  are exact identities in the unknown and the parameters, checked by the
+  usual comparison (exact rational evaluation), with signs read from the
+  structure and the conditions (`Facts`): `f = 0` and `g = 0` are the same
+  when `g ≡ k f` for a nonzero rational `k`, or `g f_k ≡ f g_k` for leading
+  coefficients proven nonzero; `f = 0` and its values when the leading
+  coefficient is nonzero and `f ≡ c \prod (x - v_i)` (a single value
+  solving a linear equation; `\pm s^{1/n}` for an even pure power);
+  `f > 0` and `g > 0` when `g ≡ k f` with `k > 0` known; a zero product
+  when `f ≡ \prod g_i`; values defined (denominators nonzero, even
+  radicands nonnegative) by the conditions. Systems: rows with rational
+  coefficients and right-hand sides in the parameters are compared as in
+  §6, the right-hand sides combining the same way (an identity); a point
+  with letters in the coefficients solves the system when it satisfies
+  every equation and the determinant is nonzero by the conditions; the
+  random points of the system certificates take values for the
+  parameters too, and denominators in the parameters count in a domain.
+  An answer with parameters is accepted only with steps whose
+  verification is not `unknown`; SymPy's answer and numerical roots are
+  not used: they do not say where they hold.
+
+### 9. Named numerical methods (P4.8c; confirmed 2026-12-22)
+- **Tasks.** `newton`, `secant`, `fixed_point` and `bisection`, one task per
+  method. The input is one equation in one letter, then its starting values
+  after commas: `x^3-2x-5=0,\ x_0=2` (Newton, fixed point),
+  `x^3-2x-5=0,\ x_0=2,\ x_1=3` (secant), `x^3-2x-5=0,\ 2 \le x \le 3`
+  (bisection; `<` works too). `n=4` asks for 4 iterations. A fixed-point
+  iteration needs the equation as `x = g(x)`. The parser reads `x_0`,
+  `x_{12}` as one letter (a letter with a number index), so these also work
+  as unknowns of a system (`x_1+x_2=3,\ x_1-x_2=1`). Under `solve` or
+  `auto`, an equation with starting values is refused with
+  `route-method-task` (choose a method); wrong inputs with
+  `route-method-form`, `route-method-start`, `route-method-iterations`,
+  `route-method-unknown`, `route-method-fixed-point`.
+- **Start.** Without one, the method starts where `f` changes sign between
+  whole numbers `k, k+1` in `[-20, 20]`, nearest 0 first (`0, -1, 1, -2,
+  …`), `f(x) = 0` being the equation with every term on the left (`x -
+  g(x)` for a fixed point), `f` defined on `[k, k+1]` (interval
+  arithmetic). Newton and the fixed-point iteration start from the end with
+  the smaller `|f|`, the secant method from both, bisection from the
+  interval. The step (`num.start`) shows `f` at both ends. A bisection
+  interval that is given is checked the same way (`num.bracket`).
+- **Steps.** Newton's method first shows `f'(x)` (`num.derivative`, with
+  the derivative solver's steps inside). Each iteration is one step that
+  states one value: the previous value, as shown, put into the formula,
+  then its value: `x_1 = 2 - \frac{2^3 - 2 \cdot 2 - 5}{3 \cdot 2^2 - 2}`
+  becomes `x_1 = 2.1`. A value is exact (`=`) when it is a decimal of at
+  most 8 places, else rounded to 8 places (`\approx`), and the next
+  iteration starts from the rounded value, so every step can be checked on
+  its own. Bisection: the midpoint and `f` there (`m_1 = \frac{2 + 3}{2}`,
+  `f(m_1) = 2.5^3 - 2 \cdot 2.5 - 5`), with places enough for the sign;
+  the explanation says which half keeps the root. A table (`num.table`, an
+  IR `Table` printed as `\begin{array}`) lists the values: `n, x_n`, or for
+  bisection `n, a_n, b_n, m_n, f(m_n)`.
+- **Stopping and the answer.** With `n`, the method takes `n` iterations
+  and the answer is the last value (`x_2 \approx 2.09456812`, note
+  `answer-method-iterate`). Otherwise it stops once the last two values
+  agree to 6 decimal places (bisection: both ends of the interval), at most
+  60 iterations; the answer is the last value to 6 places, `x \approx
+  2.094551` (note `answer-method-root`: the method finds one root, and the
+  equation may have others; `complete: false`). It is stated only when
+  interval arithmetic shows exactly one solution within half a unit of the
+  last digit (`num.root`); fewer places when 6 cannot be shown
+  (`num-root-fewer`); `x = c` when the last value makes `f` exactly 0. A
+  method that cannot go on is refused with a reason: `f'(x_n) = 0`
+  (`iteration-derivative-zero`), values beyond `10^6`
+  (`iteration-diverges`), no agreement after 60 iterations
+  (`iteration-no-convergence`), a value outside the domain
+  (`iteration-undefined`), no sign change (`iteration-no-start`,
+  `iteration-bracket-sign`), no root confirmed (`iteration-no-root`, a
+  multiple root).
+- **Verification** (`incal.verify.iteration`, no SymPy). A step from `L =
+  E` to `L = D` or `L \approx D`, the right sides numbers, is checked
+  without knowing the method: `E = D` by exact rational arithmetic, or `E`
+  within `\tfrac{1}{2}10^{-k}` of the `k`-place decimal `D` (exactly for a
+  rational `E`, else by interval arithmetic with outward rounding); a list
+  of such statements item by item. A statement about the unknown itself
+  (`x = 2`) is left to the certificates of equations. A table is checked
+  against the statements it lists, in order. The root step goes from `E
+  \text{ and } x \in (d - h, d + h)` to `x \approx d` and is checked by the
+  numerical-root certificate of §7. That the formula in each step is the
+  method's (the right `f'`, the previous value) is visible to the reader
+  and tested against SymPy, not checked by the verifier: the answer does
+  not rest on it, since the root is certified on its own.
+
 ## Consequences
 - The IR, printers, normal forms and the oracle adapter (`solveset` results:
   finite sets, ℤ-periodic image sets, intervals, unions) grow by the nodes

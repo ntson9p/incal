@@ -19,6 +19,21 @@
           },
           "title": "Alt Forms",
           "type": "array"
+        },
+        "complete": {
+          "title": "Complete",
+          "type": "boolean"
+        },
+        "searched": {
+          "$ref": "#/$defs/MathDoc"
+        },
+        "note": {
+          "title": "Note",
+          "type": "string"
+        },
+        "note_key": {
+          "title": "Note Key",
+          "type": "string"
         }
       },
       "required": [

@@ -20,6 +20,7 @@ from incal.ir.nodes import (
     Add,
     And,
     Apply,
+    Approx,
     At,
     Bounds,
     Const,
@@ -50,6 +51,7 @@ from incal.ir.nodes import (
     Root,
     SetKind,
     Sym,
+    Table,
     Tuple,
     Union,
     Wild,
@@ -90,7 +92,7 @@ _CONSTANTS = {
     ConstKind.NEG_INF: "-\\infty",
     ConstKind.UNDEFINED: "\\text{undefined}",
 }
-_RELATIONS = {"Ne": "\\neq", "Lt": "<", "Le": "\\le", "Gt": ">", "Ge": "\\ge"}
+_RELATIONS = {"Approx": "\\approx", "Ne": "\\neq", "Lt": "<", "Le": "\\le", "Gt": ">", "Ge": "\\ge"}
 CONNECTIVES = {"And": "\\text{ and }", "Or": "\\text{ or }"}
 """The words between the items of ``And`` and ``Or``: English, like the
 first release; they move to the message files with a second locale
@@ -134,7 +136,7 @@ def precedence(expr: Expr) -> int:
         return PREC_ATOM
     if isinstance(expr, (And, Or)):
         return 0
-    if isinstance(expr, (Eq, Ne, Lt, Le, Gt, Ge, In)):
+    if isinstance(expr, (Eq, Approx, Ne, Lt, Le, Gt, Ge, In)):
         return PREC_REL
     if isinstance(expr, Union):
         return PREC_ADD
@@ -244,9 +246,18 @@ class _Printer:
             lo = self.p(e.lower, (*path, 2), 0)
             hi = self.p(e.upper, (*path, 3), 0)
             return f"\\left[ {body} \\right]_{{{lo}}}^{{{hi}}}"
+        if isinstance(e, Table):
+            cells = [self.p(c, (*path, i), 0) for i, c in enumerate(e.children())]
+            n = len(e.header)
+            lines = [" & ".join(cells[i : i + n]) for i in range(0, len(cells), n)]
+            columns = "|".join("c" for _ in range(n))
+            body = " \\\\ ".join(lines[1:])
+            return f"\\begin{{array}}{{{columns}}} {lines[0]} \\\\ \\hline {body} \\end{{array}}"
         if isinstance(e, Tuple):
-            items = [self.p(t, (*path, i), PREC_REL) for i, t in enumerate(e.items)]
-            if "bare" in e.hints():
+            bare = "bare" in e.hints()  # items side by side: a chain needs no brackets
+            level = 0 if bare else PREC_REL
+            items = [self.p(t, (*path, i), level) for i, t in enumerate(e.items)]
+            if bare:
                 return ",\\ ".join(items)
             return paren(", ".join(items))
         if isinstance(e, Integral):
@@ -265,7 +276,7 @@ class _Printer:
             return f"\\lim_{{{var}\\to {point}{side}}} {body}"
         if isinstance(e, Eq):
             return f"{self.p(e.lhs, (*path, 0), PREC_ADD)} = {self.p(e.rhs, (*path, 1), PREC_ADD)}"
-        if isinstance(e, (Ne, Lt, Le, Gt, Ge)):
+        if isinstance(e, (Approx, Ne, Lt, Le, Gt, Ge)):
             lhs, rhs = self.p(e.lhs, (*path, 0), PREC_ADD), self.p(e.rhs, (*path, 1), PREC_ADD)
             return f"{lhs} {_RELATIONS[type(e).__name__]} {rhs}"
         if isinstance(e, And) and is_chain(e):
@@ -522,6 +533,9 @@ def _symbol(name: str) -> str:
     }
     if name in greek:
         return f"\\{name}"
+    letter, _, index = name.partition("_")
+    if letter and (index.isdigit() or (len(index) == 1 and index.isalpha())):
+        return f"{_symbol(letter)}_{{{index}}}"  # x_0 is written x_{0}, x_n x_{n}
     if len(name) == 1:
         return name
     return f"\\mathrm{{{name}}}"

@@ -12,8 +12,9 @@ version is a new `/vN/` and `incal.solution/N`).
 
 Equations ([ADR-0017](docs/adr/0017-equations-and-solution-sets.md)).
 These are additions to `incal.solution/1`: the task, rule ids, message
-keys and error keys are open sets in the v1 contract, so the schema does
-not change.
+keys and error keys are open sets in the v1 contract, and the schema
+changes only by new optional fields (`AnswerDoc.complete`, `searched`,
+`note`, `note_key`, P4.8a).
 
 ### Added
 
@@ -35,7 +36,8 @@ not change.
   own: each value by substitution, and none missing by Sturm's theorem for
   rational polynomials, else by agreement with SymPy.
 - Error keys `route-solve-form`, `route-solve-no-unknown`,
-  `route-solve-parameters`, `route-solve-calculus`.
+  `route-solve-unknown`, `route-solve-unknown-absent`,
+  `route-solve-calculus`.
 - The equation corpus v1 (331 equations; each stores its real solutions,
   from SymPy, confirmed by Giac or by incal's certificates) and the CI job
   `equations`.
@@ -150,13 +152,94 @@ not change.
   `oracle_solutions`, from SymPy, confirmed by Giac and for the linear ones
   by incal's certificate), run by the CI job `equations`;
   `--check-answers` compares system answers with these solutions.
+- Numerical roots (P4.8a, ADR-0017 §7), the last method for an equation
+  that the exact methods and SymPy do not solve: `x \approx 1.1673` (text
+  `x ~= 1.1673`), with 4 decimal places or 4 significant digits, exact
+  values among them where a root is a small fraction (`2^x = x^2`: `x = 2`,
+  `x = 4`, `x \approx -0.7667`), and the same answer to 15 significant
+  digits as an alternate form. Polynomials are isolated by Sturm's theorem
+  and halved exactly (`eq.bracket_roots`, `eq.refine_roots`;
+  `eq.no_real_roots` when there is no real root); other equations are
+  searched by interval arithmetic in `-20 \le x \le 20` (`eq.move_all`
+  first). A numerical root inside other steps comes out of a factor
+  (`(x-1)(x^3-3x+1) = 0`). The answer check is a certificate of its own:
+  Sturm's count, or interval arithmetic that brackets each value and
+  rules out every other root, with the tails beyond the window. SymPy is
+  no longer asked to solve a polynomial with an irreducible factor of
+  degree 4 or more (`x^4 - 4x + 1 = 0` took its whole time limit). A
+  "no solution" answer to an equation that is not a polynomial is now
+  checked by interval arithmetic too.
+- `AnswerDoc` gets four optional fields: `complete` (`false` when the
+  answer may miss solutions), `searched` (where they were searched, as
+  `-20 \le x \le 20`), and `note` / `note_key` (`answer-incomplete`). The
+  window is also among the solution's `conditions`. `\tan x = x` is such
+  an answer.
+- `\approx` parses (an answer item, so that answers parse back); a problem
+  with `\approx` is refused as `route-solve-form`.
+- Parameters (P4.8b, ADR-0017 §8). The unknown is the letter after a
+  comma (`A=\pi r^2,\ r`; for a system one per unknown,
+  `x+y=a,\ x-y=b,\ x,\ y`), else `x`, `y`, `z`, `w`, `t` in that order;
+  the other letters are real parameters. Equations linear in the unknown
+  or in a power of it, and quadratics, are solved with steps in the main
+  case: each step states the condition it needs (`a \ne 0` to divide by
+  `a`, `A \ge 0` for `\sqrt{\frac{A}{\pi}}`, `a > 0` to divide an
+  inequality), the answer lists every condition in `conditions`, and a
+  note (`note_key` `answer-main-case`) names the case left out ("The case
+  a = 0 is not solved here"). Where the problem is defined only for some
+  values (`\frac{x}{b} = c`), a first step says so
+  (`eq.parameter_domain`). Linear inequalities with parameters, and
+  systems with parameters on the right-hand sides or in the coefficients
+  (`x+y=a, x-y=b`; `ax+y=1, x-y=0`), are solved the same way.
+- Verifier certificates with parameters (`incal.verify.parametric`): exact
+  identities in the unknown and the parameters, with signs and nonzero
+  factors read from the conditions; for systems, rows whose right-hand
+  sides combine the same way, and a point that solves a square system
+  whose determinant is nonzero.
+- Named numerical methods (P4.8c, ADR-0017 §9): the tasks `newton`,
+  `secant`, `fixed_point` and `bisection`, with starting values after a
+  comma (`x^3-2x-5=0,\ x_0=2`; `x_0, x_1` for the secant method; an
+  interval `2 \le x \le 3` for bisection) and `n=4` for the number of
+  iterations. Without a start, the method starts where the equation
+  changes sign between whole numbers near 0. Each iteration is a step
+  that the verifier recomputes (exact rational arithmetic, or interval
+  arithmetic for a value rounded to 8 places); a table lists the values
+  (a new IR node `Table`, printed as `\begin{array}`). Without `n`, the
+  method stops once two values agree to 6 decimal places, and the answer
+  `x \approx 2.094551` (note `answer-method-root`, `complete: false`) is
+  certified on its own: one solution within half a unit of the last digit.
+  With `n`, the answer is the last value (`answer-method-iterate`). New
+  error keys: `route-method-task`, `route-method-form`,
+  `route-method-start`, `route-method-iterations`, `route-method-unknown`,
+  `route-method-fixed-point`, and `iteration-*` for a method that cannot
+  go on (a zero derivative, values that diverge or do not settle, no sign
+  change, no root confirmed).
+- A letter with a number index is one letter: `x_0`, `x_{12}` (so systems
+  in `x_1, x_2, …` work too). A longer index without braces (`x_12`) is
+  refused with `parse-script-needs-braces`.
+- The numerical corpus v1 (P4.8d; 72 problems: 28 equations with
+  numerical roots and 44 named-method problems), run by the CI job
+  `equations` with the same gates. Each problem stores its real roots to
+  40 digits (`oracle_roots`; SymPy's `real_roots` for a polynomial, else an
+  mpmath sign scan of `[-20, 20]` confirmed by SymPy's `nsolve`) and, with
+  `n`, the method's last value (`oracle_iterate`, recomputed by SymPy);
+  `tools/numeric_corpus_check.py --check` recomputes them.
+  `--check-answers` for the family `numeric` compares the numbers: each
+  `x \approx d` within half a unit of its last digit of one root, every
+  root once for `solve`, the `n`-th value equal.
 
 ### Changed
 
 - The `route-unsupported` message names equations among the problems
   the engine solves.
+- `route-solve-parameters` is replaced by `route-solve-unknown` (which
+  letter to solve for cannot be told: write it after a comma) and
+  `route-solve-unknown-absent` (a letter after the comma that is not in
+  the problem). `A=lw` under `solve` is now solved for `w`, and
+  `ax+b=0` under `auto` for `x`.
 - `x \le 1` and other relations other than `=` now parse (they were
   `parse-unsupported`); a chain `a < b \le c` is one statement.
+- Statements side by side (`x^3-2x-5=0,\ 2 \le x \le 3`) print without
+  brackets around a chain.
 - `\begin{cases}` and the other system environments now parse as a system
   (they were refused as coming in Phase 4), and so does a list of
   equations separated by commas.
