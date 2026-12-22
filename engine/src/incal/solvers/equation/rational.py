@@ -142,15 +142,22 @@ def _denominators(goal: Eq, x: Sym) -> list[poly.Poly] | None:
     list when none has ``x``."""
     found: list[poly.Poly] = []
     has_x = False
-    for _, n in goal.walk():
+    raised: set[tuple[int, ...]] = set()  # fractions read with the power they are raised to
+    for path, n in goal.walk():
         d: Expr | None = None
         power = 1
         if isinstance(n, Frac):
+            if path in raised:
+                continue
             d = n.den
         elif isinstance(n, Pow):
             k = rational_value(n.exp)
             if k is not None and k < 0 and k.denominator == 1:
                 d, power = n.base, int(-k)
+            elif k is not None and k > 0 and k.denominator == 1 and isinstance(n.base, Frac):
+                # \left(\frac{4}{x}\right)^2 has the denominator x^2
+                d, power = n.base.den, int(k)
+                raised.add((*path, 0))
         if d is None:
             continue
         if d.free_of(x):

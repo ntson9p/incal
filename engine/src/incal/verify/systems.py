@@ -34,8 +34,15 @@ between different numbers (``0 = 5``) is dropped. Then:
   system and its answer.
 * **Substitution.** An equation ``u = E`` (``E`` free of ``u``) is on both
   sides, and every other equation after is the one before or, item by item
-  as above, the one before with ``u`` replaced by ``E``. Where ``u = E``
-  holds, both say the same.
+  as above, the one before with ``u`` replaced by ``E``; an equation before
+  may also be missing after when, with ``u`` replaced, it is one between
+  equal rational numbers. Where ``u = E`` holds, both say the same.
+* **Zero product.** An equation becomes ``d_1 = 0 \text{ or } … \text{ or }
+  d_k = 0`` (written any way): polynomials whose product, each to the same
+  power, is a nonzero number times ``lhs − rhs`` (``(x - y)(x - 2y) = 0``
+  to ``x = y \text{ or } x = 2y``). An item may also be divided by ``c
+  w^k`` when the item reads an equation between different numbers where
+  ``w = 0`` (``xy = 4`` to ``y = \frac{4}{x}``).
 * **Combination.** Equations without denominators, roots or logarithms:
   the ones that are the same on both sides are kept, and each other one
   after is ``a`` times the one before plus numbers times kept ones, with
@@ -44,8 +51,10 @@ between different numbers (``0 = 5``) is dropped. Then:
   so no solution is gained or lost.
 * **Cases.** Statements with the same cases are the same (distributing
   ``and`` over ``or``, reordering). Otherwise the cases are compared one
-  to one, after dropping cases that have no solution: an equation in one
-  unknown without a real solution, or contradicting linear equations.
+  to one, as they are or after dropping cases that have no solution: an
+  equation in one unknown without a real solution, contradicting linear
+  equations, or an equation that is one between different rational
+  numbers once a value ``u = E`` of the case is put in.
 
 A step with no certificate is ``unknown``.
 """
@@ -261,14 +270,14 @@ def domain_key(e: Expr, unknowns: Sequence[Sym]) -> frozenset[str] | None:
             continue
         if isinstance(n, Frac):
             if any(not n.den.free_of(u) for u in unknowns):
-                found.add("ne:" + canonical_key(n.den))
+                found.update(nonzero_keys(n.den, unknowns))
             continue
         if isinstance(n, Pow):
             q = rational_value(n.exp)
             if q is None or q.denominator != 1:
                 return None
             if q < 0:
-                found.add("ne:" + canonical_key(n.base))
+                found.update(nonzero_keys(n.base, unknowns))
             continue
         if isinstance(n, Root):
             index = rational_value(n.index)
@@ -285,6 +294,26 @@ def domain_key(e: Expr, unknowns: Sequence[Sym]) -> frozenset[str] | None:
                 continue
         return None
     return frozenset(found)
+
+
+def nonzero_keys(d: Expr, unknowns: Sequence[Sym]) -> set[str]:
+    """The keys of ``d ≠ 0``: one per unknown when ``d`` is a nonzero number
+    times powers of unknowns (``2x^2 y`` is not 0 exactly where ``x ≠ 0``
+    and ``y ≠ 0``), else the one key of ``d`` itself."""
+    factors: list[Expr] = list(d.factors) if isinstance(d, Mul) else [d]
+    names: set[str] = set()
+    for factor in factors:
+        f = factor.arg if isinstance(factor, Neg) else factor
+        if isinstance(f, Pow):
+            k = rational_value(f.exp)
+            if k is None or k.denominator != 1 or k < 1:
+                return {"ne:" + canonical_key(d)}
+            f = f.base
+        if isinstance(f, Sym) and f in unknowns:
+            names.add("ne:" + canonical_key(f))
+        elif not rational_value(f):
+            return {"ne:" + canonical_key(d)}
+    return names or {"ne:" + canonical_key(d)}
 
 
 # -- linear systems ------------------------------------------------------------------------
@@ -470,6 +499,12 @@ class _Checker:
         if len(ca) == 1 and len(cb) == 1:
             found = self._case(ca[0], cb[0])
             return found or Verification(VStatus.UNKNOWN, "no certificate for this step")
+        if len(ca) == len(cb):
+            # one to one as they are, before any case is found empty (a case
+            # may be seen to be empty on one side only)
+            paired = self._paired(ca, cb)
+            if paired is not None:
+                return paired
         statuses: list[VStatus] = []
         kept: list[list[Case]] = []
         for side in (ca, cb):
@@ -508,6 +543,21 @@ class _Checker:
             statuses.append(match[1].status)
         return Verification(_weakest(*statuses), "case by case, each the same")
 
+    def _paired(self, ca: list[Case], cb: list[Case]) -> Verification | None:
+        """Each case of ``ca`` the same as one of ``cb``, one to one."""
+        unmatched = list(cb)
+        statuses: list[VStatus] = []
+        for c in ca:
+            for d in unmatched:
+                found = self._case(c, d)
+                if found is not None and found.status in _OK:
+                    unmatched.remove(d)
+                    statuses.append(found.status)
+                    break
+            else:
+                return None
+        return Verification(_weakest(*statuses), "case by case, each the same")
+
     def _case(self, a: Case, b: Case) -> Verification | None:
         """Two cases (``and`` of items): the same solutions?"""
         if _case_key(a) == _case_key(b):
@@ -527,11 +577,23 @@ class _Checker:
         return None
 
     def _empty(self, c: Case) -> Verification | None:
-        """``c`` has no solution: contradicting linear equations, or an item
-        in one unknown with no real solution."""
+        """``c`` has no solution: contradicting linear equations, an item
+        that with ``u = E`` of ``c`` put in is an equation between different
+        rational numbers, or an item in one unknown with no real
+        solution."""
         rows = _rows(c, self.unknowns)
         if rows is not None and not _consistent(rows, len(self.unknowns)):
             return Verification(VStatus.PASSED, "the linear equations contradict each other")
+        for s in c:
+            if isinstance(s, Eq) and s.lhs in self.unknowns and s.rhs.free_of(s.lhs):
+                for item in c:
+                    if (
+                        item is not s
+                        and _truth(substitute(item, {s.lhs: s.rhs}), self.unknowns) is False
+                    ):
+                        return Verification(
+                            VStatus.PASSED, f"with {to_text(s)}, {to_text(item)} is false"
+                        )
         for item in c:
             used = _used(item, self.unknowns)
             if len(used) != 1:
@@ -617,8 +679,45 @@ class _Checker:
             found = same_solutions(p, q, x, self.compare, self.conditions)
             return found if found.status in _OK else None
         if isinstance(p, Eq) and isinstance(q, Eq):
-            return self._scaled(p, q)
+            multiple = self._scaled(p, q) or self._divided(p, q) or self._divided(q, p)
+            return multiple or self._zero_product(p, q)
+        if isinstance(p, Eq) and isinstance(q, Or):
+            return self._zero_product(p, q)
         return None
+
+    def _zero_product(self, p: Eq, q: Expr) -> Verification | None:
+        """``q`` is ``d_1 = 0 \\text{ or } … \\text{ or } d_k = 0`` (written
+        any way, as ``x = y``) for polynomials whose product, each to the same
+        power ``m``, is a nonzero number times ``lhs − rhs`` of ``p``
+        (``x^2 - 3xy + 2y^2 = 0`` to ``x = y \\text{ or } x = 2y``;
+        ``(x - y)^2 = 0`` to ``x = y``): a product of polynomials is 0
+        exactly where one of them is."""
+        parts = q.items if isinstance(q, Or) else (q,)
+        if not all(isinstance(e, Eq) for e in parts):
+            return None
+        if any(domain_key(e, self.unknowns) != frozenset() for e in (p, *parts)):
+            return None
+        f = difference(p)
+        factors = [difference(e) for e in parts if isinstance(e, Eq)]
+        df = linear_degree(f, self.unknowns)
+        dq = [linear_degree(g, self.unknowns) for g in factors]
+        if df is None or any(d is None or d < 1 for d in dq):
+            return None
+        total = sum(d for d in dq if d is not None)
+        if df % total:
+            return None
+        m = df // total
+        g = mul(*(power_of(h, m) for h in factors)) if len(factors) > 1 else power_of(factors[0], m)
+        point = self._nonzero_point((f, g))
+        if point is None:
+            return None
+        fp, gp = substitute(f, point), substitute(g, point)
+        if any(number_sign(v) is None for v in (fp, gp)):
+            return None
+        check = self.compare(mul(g, fp), mul(f, gp), self.conditions)
+        if check.status not in _OK:
+            return None
+        return Verification(check.status, f"a product that is 0 where a factor is: {check.method}")
 
     def _scaled(self, p: Eq, q: Eq) -> Verification | None:
         """``lhs − rhs`` of ``q`` is a nonzero number times that of ``p``, and
@@ -638,6 +737,41 @@ class _Checker:
         if check.status not in _OK:
             return None
         return Verification(check.status, f"a nonzero multiple: {check.method}")
+
+    def _divided(self, p: Eq, q: Eq) -> Verification | None:
+        """``q`` is ``p`` divided by ``c w^k``, a nonzero number times a power
+        of an unknown (``xy = 4`` to ``y = \\frac{4}{x}``): ``w^k`` times
+        ``lhs − rhs`` of ``q`` is a nonzero number times that of ``p``; ``q``
+        is defined where ``p`` is and ``w ≠ 0``; and where ``w = 0``, ``p``
+        reads an equation between different numbers (``0 = 4``), so no
+        solution has ``w = 0``."""
+        dp, dq = domain_key(p, self.unknowns), domain_key(q, self.unknowns)
+        if dp is None or dq is None or not dp <= dq:
+            return None
+        for _, n in q.walk():
+            if not isinstance(n, Frac):
+                continue
+            w = _power_of_unknown(n.den, self.unknowns)
+            if w is None or not dq - dp <= nonzero_keys(n.den, self.unknowns):
+                continue
+            f, g = difference(p), mul(n.den, difference(q))
+            at_zero = _constant(substitute(f, {w: Int(0)}), self.unknowns)
+            if not at_zero:
+                continue
+            point = self._nonzero_point((f, g))
+            if point is None:
+                continue
+            fp, gp = substitute(f, point), substitute(g, point)
+            if any(number_sign(v) is None for v in (fp, gp)):
+                continue
+            check = self.compare(mul(g, fp), mul(f, gp), self.conditions)
+            if check.status in _OK:
+                return Verification(
+                    check.status,
+                    f"divided by {to_text(n.den)}, which is not 0: where {w} = 0 the equation "
+                    f"reads {at_zero} = 0; {check.method}",
+                )
+        return None
 
     def _nonzero_point(self, exprs: Sequence[Expr]) -> dict[Expr, Expr] | None:
         """A rational point where every one of ``exprs`` is defined, real
@@ -662,7 +796,10 @@ class _Checker:
     def _substituted(self, a: Case, b: Case) -> Verification | None:
         """An equation ``u = E`` of ``a`` is also in ``b``; every other item of
         ``b`` is the one of ``a`` or, item by item, it with ``u`` replaced
-        by ``E``."""
+        by ``E``. An item of ``a`` that is not in ``b`` may be one that
+        always holds once ``u`` is replaced (``(2 - 1)^2 + 1^2 = 2``: an
+        equation between equal rational numbers); where ``u = E`` holds, so
+        does it."""
         keys_b = {canonical_key(i) for i in b}
         for s in a:
             if not (isinstance(s, Eq) and s.lhs in self.unknowns and s.rhs.free_of(s.lhs)):
@@ -670,10 +807,16 @@ class _Checker:
             if canonical_key(s) not in keys_b:
                 continue
             u = s.lhs
-            rest_a = _without(a, s)
+            rest_a = [
+                p
+                for p in _without(a, s)
+                if canonical_key(p) in keys_b
+                or _truth(substitute(p, {u: s.rhs}), self.unknowns) is not True
+            ]
+            dropped = len(rest_a) < len(a) - 1
             rest_b = _without(b, s)
             pairs = _pairs(rest_a, rest_b)
-            if pairs is None or not pairs:
+            if pairs is None or not (pairs or dropped):
                 continue
             statuses: list[VStatus] = []
             for p, q in pairs:
@@ -684,18 +827,29 @@ class _Checker:
                     break
                 statuses.append(found.status)
             else:
-                if statuses:
+                if statuses or dropped:
                     shown = to_text(s)
-                    return Verification(_weakest(*statuses), f"substitution of {shown}")
+                    held = "; an equation then holds" if dropped else ""
+                    return Verification(
+                        _weakest(VStatus.PASSED, *statuses), f"substitution of {shown}{held}"
+                    )
         return None
 
     # combination ---------------------------------------------------------------------
     def _combined(self, a: Case, b: Case) -> Verification | None:
         """Each changed equation of ``b`` is ``α`` times its counterpart in
-        ``a`` plus numbers times the equations kept, ``α ≠ 0``."""
+        ``a`` plus numbers times the equations kept, ``α ≠ 0``, on the same
+        domain: the unknowns that ``a`` and ``b`` exclude (``x ≠ 0`` for
+        ``\\frac{1}{x}``) are the same, so the step is reversible where
+        both are defined, and neither has a solution elsewhere."""
         if not all(isinstance(i, Eq) for i in (*a, *b)):
             return None
-        if any(domain_key(i, self.unknowns) != frozenset() for i in (*a, *b)):
+        keys = [domain_key(i, self.unknowns) for i in (*a, *b)]
+        if any(k is None or any(not c.startswith("ne:") for c in k) for k in keys):
+            return None
+        da = frozenset().union(*(k for k in keys[: len(a)] if k is not None))
+        db = frozenset().union(*(k for k in keys[len(a) :] if k is not None))
+        if da != db:
             return None
         keys_a = {canonical_key(i) for i in a}
         kept = [i for i in b if canonical_key(i) in keys_a]
@@ -723,12 +877,16 @@ class _Checker:
         points (exactly), if they are unique."""
         rng = random.Random("|".join(canonical_key(e) for e in (*basis, target)))
         rows: list[Row] = []
-        for _ in range(len(basis) + 3):
+        for _ in range(4 * (len(basis) + 3)):  # a point at a pole is skipped
+            if len(rows) == len(basis) + 3:
+                break
             point = {u: Fraction(rng.randint(-30, 30), rng.randint(1, 7)) for u in self.unknowns}
             values = [exact_value(e, point) for e in (*basis, target)]
             if any(v is None for v in values):
-                return None
+                continue
             rows.append(tuple(v for v in values if v is not None))
+        if len(rows) < len(basis) + 3:
+            return None
         width = len(basis)
         if _rank(rows, width) != width or not _consistent(rows, width):
             return None
@@ -737,6 +895,50 @@ class _Checker:
         for i, c in enumerate(pivots):
             out[c] = m[i][width]
         return out
+
+
+def power_of(e: Expr, m: int) -> Expr:
+    return e if m == 1 else Pow(e, Int(m))
+
+
+def _power_of_unknown(e: Expr, unknowns: Sequence[Sym]) -> Sym | None:
+    """``w`` when ``e`` is written ``c w^k``: an unknown, a positive whole
+    power of it, or either times a nonzero rational number."""
+    if isinstance(e, Neg):
+        return _power_of_unknown(e.arg, unknowns)
+    if isinstance(e, Mul) and len(e.factors) == 2 and rational_value(e.factors[0]):
+        e = e.factors[1]
+    if isinstance(e, Pow):
+        k = rational_value(e.exp)
+        if k is None or k.denominator != 1 or k < 1:
+            return None
+        e = e.base
+    return e if isinstance(e, Sym) and e in unknowns else None
+
+
+MAX_GRID = 729
+"""The most points :func:`_constant` evaluates."""
+
+
+def _constant(e: Expr, unknowns: Sequence[Sym]) -> Fraction | None:
+    """The number ``e`` is, when it is written as a polynomial in the
+    unknowns that is constant: exact, by its values on a grid of whole
+    points as wide as its degree in each direction (``0 \\cdot y - 4`` is
+    ``-4``)."""
+    used = [u for u in unknowns if not e.free_of(u)]
+    degree = linear_degree(e, unknowns)
+    if degree is None or (degree + 1) ** len(used) > MAX_GRID:
+        return None
+    values: set[Fraction] = set()
+    points: list[dict[Sym, Fraction]] = [{}]
+    for u in used:
+        points = [{**pt, u: Fraction(k)} for pt in points for k in range(degree + 1)]
+    for pt in points:
+        v = exact_value(e, pt)
+        if v is None:
+            return None
+        values.add(v)
+    return values.pop() if len(values) == 1 else None
 
 
 def _listed(s: Expr) -> Case:

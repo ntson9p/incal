@@ -9,6 +9,7 @@ from fractions import Fraction
 
 from incal.algebra import poly
 from incal.core.steps import Derivation, Level, Param, Step
+from incal.ir.build import add
 from incal.ir.nodes import Add, Eq, Expr, Frac, Mul, Neg, Pow, Sym
 from incal.ir.normal import rational_value
 from incal.solvers.integral.common import as_poly, poly_expr, rewrite_step
@@ -105,6 +106,31 @@ def polynomial(p: poly.Poly, x: Sym) -> Expr:
 def equation(left: poly.Poly, right: poly.Poly, x: Sym) -> Eq:
     """The equation ``left = right`` with tidy sides."""
     return Eq(polynomial(left, x), polynomial(right, x))
+
+
+def one_fraction(e: Expr) -> Expr:
+    """A sum of fractions with one denominator written over it, a positive
+    term first: ``\\frac{4\\sqrt{6}}{5} - \\frac{1}{5}`` is
+    ``\\frac{4\\sqrt{6} - 1}{5}``."""
+    if not isinstance(e, Add):
+        return e
+    tops: list[Expr] = []
+    den: Expr | None = None
+    for t in e.terms:
+        negative = isinstance(t, Neg)
+        body = t.arg if isinstance(t, Neg) else t
+        if not isinstance(body, Frac) or rational_value(body.den) is None:
+            return e
+        if den is not None and body.den != den:
+            return e
+        den = body.den
+        tops.append(Neg(body.num) if negative else body.num)
+    if den is None:
+        return e
+    positive = [k for k, t in enumerate(tops) if not isinstance(t, Neg)]
+    if positive and positive[0] > 0:
+        tops.insert(0, tops.pop(positive[0]))
+    return Frac(add(*tops), den)
 
 
 def step(

@@ -158,8 +158,8 @@ Row = tuple[str, str, Sequence[Sequence[str]]]
 
 ROW_IDS = ("sub001", "lsp005", "lsp006", "ln3001", "lbg011", "nln007", "nln023", "one002", "oth006")
 """One solution, none, a free unknown, three unknowns, two free unknowns,
-two solutions, none of a nonlinear system, one unknown, an answer from
-SymPy."""
+two solutions, none of a nonlinear system, one unknown, a system beyond
+the first methods (``xy = 4``)."""
 
 
 def _row(pid: str) -> Row:

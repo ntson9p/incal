@@ -21,7 +21,13 @@ The method is the one a teacher picks (ADR-0017 §5):
   (one unknown from an equation where it appears linearly, or from an
   equation in one unknown), the rest solved by the equation methods; else
   elimination when an unknown appears through the same terms in both
-  (``x^2 + y^2 = 13``, ``x^2 - y^2 = 5``) (:mod:`.powers`).
+  (``x^2 + y^2 = 13``, ``x^2 - y^2 = 5``, or ``\\frac{1}{x} + \\frac{1}{y} = 5``,
+  ``\\frac{1}{x} - \\frac{1}{y} = 1``) (:mod:`.powers`); else, when
+  one equation is homogeneous of degree 2 (``x^2 - 3xy + 2y^2 = 0``), it is
+  factored and each factor gives a case (:mod:`.homogeneous`);
+* other systems that are not linear (three equations, or three unknowns):
+  substitution one unknown at a time, an equation left without unknowns
+  checked (:func:`.substitution.by_substitution_in_turn`).
 """
 
 from __future__ import annotations
@@ -30,10 +36,11 @@ from incal.core.rules import Context
 from incal.core.steps import Derivation
 from incal.ir.nodes import Eq, Expr, Sym
 from incal.solvers.system.common import items_of, linear
+from incal.solvers.system.homogeneous import by_factoring
 from incal.solvers.system.linear import by_elimination, by_rows
 from incal.solvers.system.powers import by_eliminating_powers
 from incal.solvers.system.single import by_each_equation
-from incal.solvers.system.substitution import by_substitution
+from incal.solvers.system.substitution import by_substitution, by_substitution_in_turn
 
 
 def solve_system(goal: Expr, unknowns: tuple[Sym, ...], ctx: Context) -> Derivation | None:
@@ -57,5 +64,9 @@ def solve_system(goal: Expr, unknowns: tuple[Sym, ...], ctx: Context) -> Derivat
             )
         return by_rows(goal, unknowns, ctx)
     if len(items) == 2 and len(unknowns) == 2:
-        return by_substitution(goal, unknowns, ctx) or by_eliminating_powers(goal, unknowns, ctx)
-    return None
+        return (
+            by_substitution(goal, unknowns, ctx)
+            or by_eliminating_powers(goal, unknowns, ctx)
+            or by_factoring(goal, unknowns, ctx)
+        )
+    return by_substitution_in_turn(goal, unknowns, ctx)

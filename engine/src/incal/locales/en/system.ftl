@@ -16,11 +16,50 @@ sys-solve-for-one = In { $equation } the coefficient of { $u } is { $c }, so it 
 sys-solve-for = We solve { $equation } for { $u }: we move the other terms to the other side and divide by the coefficient of { $u }.
     .title = Solve { $equation } for { $u }
 
+sys-solve-for-divide = { $w } cannot be 0: then { $equation } would read { $zero }, which is false. So we may divide by { $c } to solve { $equation } for { $u }, and no solution is lost.
+    .title = Solve { $equation } for { $u }
+
 sys-substitute = We replace { $u } with { $value } in { $equation }. This leaves an equation with one unknown.
     .title = Substitute { $solved }
 
 sys-substitute-cases = In each case we replace { $u } with its value in { $equation }. This leaves an equation with one unknown.
     .title = Substitute the value of { $u }
+
+sys-substitute-in = We replace { $u } with { $value } in { $equation }.
+    .title = Substitute { $solved }
+
+sys-substitute-in-cases = In each case we replace { $u } with its value in { $equation }.
+    .title = Substitute the values of { $u }
+
+sys-substitute-others = We replace { $u } with { $value } in the other equations, so { $u } no longer appears in them.
+    .title = Substitute { $solved }
+
+sys-substitute-others-cases = In each case we replace { $u } with its value in the other equations, so { $u } no longer appears in them.
+    .title = Substitute the values of { $u }
+
+sys-check = With the values found, { $equation } reads { $result }, which is true, so it tells us nothing new and we drop it.
+    .title = Check the equation left
+
+sys-check-cases = In each case the equations left without unknowns are true, so they tell us nothing new and we drop them.
+    .title = Check the equations left
+
+sys-check-drop-cases = In some cases an equation left without unknowns is false, so those cases give no solution and we drop them.
+    .title = Drop the cases that fail
+
+sys-check-none = With the values found, { $equation } is false, so the system has no solution.
+    .title = No solution
+
+sys-check-none-cases = In every case an equation left without unknowns is false, so the system has no solution.
+    .title = No solution
+
+sys-move-all = We write { $equation } with every term on the left and 0 on the right.
+    .title = Move every term to the left
+
+sys-factor = Every term of { $poly } has degree 2 in { $u } and { $w }, so it factors like a quadratic.
+    .title = Factor { $poly }
+
+sys-zero-product = A product is 0 exactly when one of its factors is 0, so each factor gives { $u } in terms of { $w }.
+    .title = Set each factor equal to 0
 
 sys-cases = The system splits into { $n } cases, one for each value of { $u }; we finish each case on its own.
     .title = Split into cases
@@ -36,6 +75,9 @@ sys-back-substitute = Now that we know { $solved }, we put this value into { $eq
 
 sys-back-substitute-all = Now that we know { $solved }, we put this value into the equations above.
     .title = Substitute { $solved }
+
+sys-back-substitute-all-cases = In each case we put the value of { $u } into the equations above.
+    .title = Back-substitute
 
 sys-back-substitute-cases = In each case we put the value of { $u } into { $equation } to find the other unknown.
     .title = Substitute the value of { $u }

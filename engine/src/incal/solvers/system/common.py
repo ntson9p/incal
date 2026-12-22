@@ -18,7 +18,7 @@ import mpmath
 from incal.algebra.terms import expand, read_sum
 from incal.core.rules import Context
 from incal.core.steps import Level, Msg, Param, Step, StepKind
-from incal.ir.build import add, mul, num, sub
+from incal.ir.build import add, mul, neg, num, sub
 from incal.ir.nodes import (
     EMPTY_SET,
     REALS,
@@ -41,7 +41,7 @@ from incal.ir.nodes import (
 from incal.ir.normal import rational_value
 from incal.ir.subst import substitute
 from incal.solvers.equation import solve_equation
-from incal.solvers.equation.common import Steps, is_polynomial
+from incal.solvers.equation.common import Steps, is_polynomial, one_fraction
 from incal.solvers.integral.common import (
     EXPANDED,
     PAREN,
@@ -308,6 +308,37 @@ def solved_for(e: Expr, u: Sym, unknowns: Sequence[Sym]) -> tuple[Eq, Fraction] 
     return Eq(u, lead_positive(expand(mul(num(-1 / coef), rest)))), coef
 
 
+def solved_by_dividing(e: Expr, u: Sym, unknowns: Sequence[Sym]) -> tuple[Eq, Expr, Sym, Eq] | None:
+    """``e`` solved for ``u`` when ``u`` appears in it linearly with the
+    coefficient ``c w^k``, a nonzero number times a power of another
+    unknown ``w``, and ``e`` is false where ``w = 0`` (``xy = 4`` reads
+    ``0 = 4``): the solved equation (``y = \\frac{4}{x}``), the coefficient,
+    ``w``, and what ``e`` reads at ``w = 0``. Dividing by the coefficient
+    then loses no solution."""
+    if not isinstance(e, Eq) or u not in used(e, unknowns):
+        return None
+    if not all(is_polynomial(side, u) for side in (e.lhs, e.rhs)):
+        return None
+    coefficients = constant_coefficients(sub(e.lhs, e.rhs), u)
+    if coefficients is None or len(coefficients) != 2:
+        return None
+    rest, coef = coefficients
+    terms = read_sum(expand(coef), EXPANDED)
+    if len(terms) != 1 or len(terms[0].factors) != 1:
+        return None
+    w, k = terms[0].factors[0]
+    if not (isinstance(w, Sym) and w in unknowns and w != u):
+        return None
+    if not (isinstance(k, Fraction) and k.denominator == 1 and k >= 1):
+        return None
+    zero: dict[Expr, Expr] = {w: Int(0)}
+    if not rational_value(expand(substitute(rest, zero))):
+        return None  # where w = 0 the equation could hold
+    reads = Eq(expand(substitute(e.lhs, zero)), expand(substitute(e.rhs, zero)))
+    value = lead_positive(expand(neg(rest)))
+    return Eq(u, Frac(value, coef)), coef, w, reads
+
+
 # -- shared steps -------------------------------------------------------------------------------
 def solve_item(s: Steps, case: int, i: int, u: Sym, ctx: Context) -> bool:
     """Solve item ``i`` of a case, an equation in ``u`` alone, by the
@@ -361,7 +392,31 @@ def inserted(value: Expr) -> Expr:
 
 
 def substituted(item: Expr, u: Sym, value: Expr) -> Expr:
+    """``item`` with ``u`` replaced by ``value``, in brackets when it is a
+    sum inside a side; a side that is ``u`` alone becomes ``value`` itself
+    (``x = y`` gives ``x = \\sqrt{2} - 1``, not ``x = (\\sqrt{2} - 1)``)."""
+    if isinstance(item, Eq) and u in (item.lhs, item.rhs):
+        lhs = value if item.lhs == u else substituted(item.lhs, u, value)
+        rhs = value if item.rhs == u else substituted(item.rhs, u, value)
+        return Eq(lhs, rhs)
     return substitute(item, {u: inserted(value)})
+
+
+def fractions_worked_out(before: Expr, after: Expr, u: Sym) -> Expr:
+    """``after`` (``before`` with a number put in place of ``u``) with each
+    fraction that had ``u`` and is now a rational number worked out:
+    ``\\frac{1}{\\frac{1}{3}} + \\frac{1}{y} = 5`` gives ``3 + \\frac{1}{y} = 5``."""
+    if before == u or before.free_of(u):
+        return after
+    if isinstance(after, Frac) and not after.free_symbols():
+        value = rational_value(after)
+        if value is not None:
+            return num(value)
+    kids, new = before.children(), after.children()
+    if type(before) is not type(after) or len(kids) != len(new):
+        return after
+    worked = tuple(fractions_worked_out(b, a, u) for b, a in zip(kids, new, strict=True))
+    return after if worked == new else after.rebuild(worked)
 
 
 def simplified(value: Expr) -> Expr | None:
@@ -371,31 +426,6 @@ def simplified(value: Expr) -> Expr | None:
         return None
     out = one_fraction(expand(value))
     return out if defined(out) else None
-
-
-def one_fraction(e: Expr) -> Expr:
-    """A sum of fractions with one denominator written over it, a positive
-    term first: ``\\frac{4\\sqrt{6}}{5} - \\frac{1}{5}`` is
-    ``\\frac{4\\sqrt{6} - 1}{5}``."""
-    if not isinstance(e, Add):
-        return e
-    tops: list[Expr] = []
-    den: Expr | None = None
-    for t in e.terms:
-        negative = isinstance(t, Neg)
-        body = t.arg if isinstance(t, Neg) else t
-        if not isinstance(body, Frac) or rational_value(body.den) is None:
-            return e
-        if den is not None and body.den != den:
-            return e
-        den = body.den
-        tops.append(Neg(body.num) if negative else body.num)
-    if den is None:
-        return e
-    positive = [k for k, t in enumerate(tops) if not isinstance(t, Neg)]
-    if positive and positive[0] > 0:
-        tops.insert(0, tops.pop(positive[0]))
-    return Frac(add(*tops), den)
 
 
 def lead_positive(e: Expr) -> Expr:

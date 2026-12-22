@@ -324,6 +324,7 @@ confirmed_by = ["certificate", "giac"]
 [[problem]]
 id = "lin029"
 latex = '2x+\sqrt{2}=0'
+expect_status = "full_steps"
 category = "linear"
 difficulty = "medium"
 oracle = "sympy"
@@ -333,6 +334,7 @@ confirmed_by = ["certificate", "giac"]
 [[problem]]
 id = "lin030"
 latex = '\pi x=2'
+expect_status = "full_steps"
 category = "linear"
 difficulty = "medium"
 oracle = "sympy"
@@ -442,6 +444,7 @@ confirmed_by = ["certificate", "giac"]
 [[problem]]
 id = "lin041"
 latex = '\sqrt{3}x-3=0'
+expect_status = "full_steps"
 category = "linear"
 difficulty = "medium"
 oracle = "sympy"

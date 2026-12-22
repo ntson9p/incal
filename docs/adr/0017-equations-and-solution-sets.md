@@ -231,11 +231,12 @@ Items 1 to 3 were confirmed with P4.0, items 4 and 5 with P4.7.
 | Certificate | Holds when |
 |---|---|
 | one unknown | both statements use at most one of the unknowns: the certificates of §3 in it |
-| item by item | two `and` with as many items, paired (the same ones together, the others in order), each pair the same in one unknown (§3) or, for an equation in several, scaled: `lhs − rhs` after is a nonzero number times before (an identity) and both are defined on the same set. Covers solving one equation for an unknown, and an equation in one unknown solved inside a system |
+| item by item | two `and` with as many items, paired (the same ones together, the others in order), each pair the same in one unknown (§3) or, for an equation in several, scaled: `lhs − rhs` after is a nonzero number times before (an identity) and both are defined on the same set; or divided (P4.7e): after is before divided by `c w^k`, a nonzero number times a power of an unknown, defined where before is and `w ≠ 0`, and before reads an equation between different numbers where `w = 0` (`xy = 4` to `y = \frac{4}{x}`: `0 = 4`), so no solution has `w = 0`. Covers solving one equation for an unknown, and an equation in one unknown solved inside a system |
+| zero product (P4.7e) | an equation becomes `d_1 = 0 \text{ or } … \text{ or } d_k = 0` (written any way, `x = 2y`) for polynomials without denominators whose product, each to the same power, is a nonzero number times `lhs − rhs` of the equation (an identity): `(x - y)(x - 2y) = 0` to `x = y \text{ or } x = 2y`; `(x - y)^2 = 0` to `x = y` |
 | linear systems | every equation is linear with rational coefficients (read exactly): both inconsistent, or both consistent with augmented matrices of the same row space (equal ranks of each and of both stacked), by exact Gaussian elimination. Two consistent linear systems have the same solutions exactly then, so a wrong step fails, with a point that solves one side only. Checks every step of a linear system and its answer |
-| substitution | an equation `u = E` (`E` free of `u`) is on both sides, and each other equation after is, item by item, the one before with `u` replaced by `E` |
-| combination | equations without denominators, roots or logarithms: those on both sides are kept, and each other one after is `a` times its counterpart before plus numbers times kept ones, `a ≠ 0` (the numbers found exactly at random rational points, then the identity checked). Such a step can be undone, so it keeps the solutions |
-| cases | the same cases; or the cases paired one to one, each pair by the certificates above, after dropping cases without a solution (an equation in one unknown with no real root, contradicting linear equations) |
+| substitution | an equation `u = E` (`E` free of `u`) is on both sides, and each other equation after is, item by item, the one before with `u` replaced by `E`; an equation that then holds between numbers may be dropped (P4.7e) |
+| combination | equations without roots or logarithms, and with the same excluded points on both sides (P4.7e: `x ≠ 0` for `\frac{1}{x}`; a denominator `c u^k w^m` excludes `u = 0` and `w = 0`): those on both sides are kept, and each other one after is `a` times its counterpart before plus numbers times kept ones, `a ≠ 0` (the numbers found exactly at random rational points where everything is defined, then the identity checked). Such a step can be undone where both sides are defined, and neither has a solution elsewhere, so it keeps the solutions |
+| cases | the same cases; or the cases paired one to one, each pair by the certificates above, as written (P4.7e) or after dropping cases without a solution (an equation in one unknown with no real root, contradicting linear equations, an item that `u = E` in the case makes an equation between different numbers) |
 
 - **Methods** (`incal.solvers.system`, P4.7; §5 items 4 and 5). One path
   per problem:
@@ -259,10 +260,32 @@ Items 1 to 3 were confirmed with P4.0, items 4 and 5 with P4.7.
     are proportional in both (`x^2 + y^2 = 25`, `x^2 - y^2 = 7`), a
     combination that removes it;
   - several equations in one unknown: each solved, the common solutions
-    kept.
+    kept;
+  - since P4.7e: two equations where one is homogeneous of degree 2
+    (`x^2 - 3xy + 2y^2 = 0`) and factors with rational coefficients: every
+    term moved to the left, factored, each factor set to 0 and solved for
+    the unknown every factor has, then substitution in each case;
+    reciprocals of the unknowns (`\frac{1}{x} + \frac{1}{y} = 5`) read
+    as negative powers, so the combination that removes an unknown is
+    found as for proportional squares; an equation `c w^k u + R = S` solved
+    for `u` by dividing when it reads `0 = c'` with `c' ≠ 0` at `w = 0`
+    (`xy = 4`), tried after the other choices;
+  - since P4.7e, any other system of three or more equations: substitution
+    in turn. An equation in one unknown left is solved first, else one is
+    solved for an unknown as above; the value goes into every other
+    equation, the numbers are worked out, and an equation with no unknown
+    left is checked (dropped when it holds, no solution when it does not);
+    with several cases, only equations in one unknown are solved. Then
+    back substitution in reverse order, the unknowns not given free.
 
   An equation in one unknown inside a system is solved by the equation
-  methods, as one step holding their steps. Each step highlights the
+  methods, as one step holding their steps; since P4.7e that includes a
+  linear equation whose numbers are real but not all rational (`(1 +
+  \sqrt{2})x = 1`, the sign of each coefficient decided exactly or at 50
+  digits), its value rationalized when a root is left in the denominator
+  (`\frac{1}{\sqrt{2} + 1}` to `\sqrt{2} - 1`). After a number is put in,
+  a fraction that it made a number is worked out (`\frac{1}{\frac{1}{3}}`
+  to `3`). Each step highlights the
   equations it changes (focus only; the verifier checks the whole
   statement). Every other system is SymPy's answer (`answer_only`).
 - **Check of the answer.** First the certificates above between the system

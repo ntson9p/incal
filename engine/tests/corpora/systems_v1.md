@@ -6,10 +6,11 @@ package P4.7 of [docs/10](../../../docs/10-roadmap.md) Phase 4.
 Every problem stores the reference solutions of its system
 (`oracle_solutions`). The solutions come from SymPy. incal's verifier
 accepted them: each solution satisfies every equation, and incal's own
-certificates or Giac confirm that none is missing. 165 problems have a
+certificates or Giac confirm that none is missing. Every problem has a
 `full_steps` gate: the native methods of P4.7 solve them with verified
-steps. The other 9 (category "beyond the methods") are the methods' known
-limits, answered by SymPy and checked.
+steps. The 9 of category "beyond the methods" were the first methods'
+(P4.7c) known limits, answered by SymPy; P4.7e gave them steps (see
+[Limits](#limits-what-is-not-in-v1)).
 
 ## Provenance
 
@@ -59,8 +60,8 @@ limits, answered by SymPy and checked.
 | other linear | `lbg` | 15 | 0 | 7 | 8 | 15 | four unknowns, fewer equations than unknowns, more equations than unknowns, repeated, dependent and inconsistent equations |
 | nonlinear | `nln` | 40 | 6 | 18 | 16 | 40 | a line with a circle, parabola, hyperbola or cubic; two conics with proportional squares; products and sums; exponentials, logarithms, roots, quotients, an absolute value, a sine; no solution |
 | one unknown | `one` | 5 | 2 | 3 | 0 | 5 | several equations in one unknown: their common solutions |
-| beyond the methods | `oth` | 9 | 0 | 2 | 7 | 0 | irrational coefficients, three equations that are not all linear, `x^2 + y^2 = 8, xy = 4`, a homogeneous quadratic, unknowns in denominators |
-| **total** | | **174** | **27** | **86** | **61** | **165** | |
+| beyond the methods | `oth` | 9 | 0 | 2 | 7 | 9 | irrational coefficients, three equations that are not all linear, `x^2 + y^2 = 8, xy = 4`, a homogeneous quadratic, unknowns in denominators |
+| **total** | | **174** | **27** | **86** | **61** | **174** | |
 
 The difficulty mix is 16 % easy, 49 % medium and 35 % hard. The reference
 solutions:
@@ -160,10 +161,11 @@ confirmed them. The CI job `equations` runs it.
 PYTHONHASHSEED=0 incal corpus run tests/corpora/systems_v1.toml --jobs 4 --check-answers --no-unknown-steps --p95-ms 2000
 ```
 
-On 2026-12-21: 165 `full_steps` (all gated) and 9 `answer_only`. No step
-failed or was left unchecked. All 174 answers are shown to have the
-reference solutions. p50 is 12 ms and p95 39 ms. The fingerprint is the
-same under `PYTHONHASHSEED` 0 and 12345.
+On 2026-12-22 (P4.7e): 174 `full_steps`, all gated. No step failed or was
+left unchecked. All 174 answers are shown to have the reference
+solutions. p50 is 29 ms and p95 73 ms with 2 jobs. The fingerprint is the
+same under `PYTHONHASHSEED` 0 and 12345. (On 2026-12-21, before P4.7e:
+165 `full_steps` and 9 `answer_only`.)
 
 `--check-answers` reads the answer as it is printed: the solutions joined
 by "or", each in brackets when it has several equations joined by "and",
@@ -171,17 +173,32 @@ by "or", each in brackets when it has several equations joined by "and",
 Then `same_system_solutions` must show that it has the reference's
 solutions.
 
-## Limits (the 9 answers only, and what is not in v1)
+## Limits (what is not in v1)
 
-- An irrational coefficient (`x+y=\pi, x-y=1`, `\sqrt{2}x+y=1, x-y=0`):
-  the equation solver does not yet solve `(\pi - y) - y = 1` for `y`.
-- Three or more equations that are not all linear
-  (`x+y+z=6, xy=2, z=3`; `x+y=2, x-y=0, x^2+y^2=2`): substitution is
-  written for two equations.
-- `x^2+y^2=8, xy=4`, `x^2+y^2=5, xy=2`: solving `xy = 4` for `y` divides by
-  `x`, which the methods do not do yet.
-- A homogeneous quadratic (`x^2-3xy+2y^2=0`) and unknowns in denominators
-  (`\frac{1}{x}+\frac{1}{y}=5, \frac{1}{x}-\frac{1}{y}=1`).
-- Not in v1: systems with inequalities (refused with
-  `route-system-inequality`), systems with parameters (P4.8), and more
-  than 6 unknowns.
+The 9 systems of category "beyond the methods" were answered by SymPy
+until P4.7e (2026-12-22), which added the methods they need:
+
+- an irrational coefficient (`x+y=\pi, x-y=1`, `\sqrt{2}x+y=1, x-y=0`): a
+  linear equation with real numbers (`(1 + \sqrt{2})x = 1`) is solved,
+  and a root in a denominator is rationalized (`x = \sqrt{2} - 1`);
+- three or more equations that are not all linear
+  (`x+y+z=6, xy=2, z=3`; `x+y=2, x-y=0, x^2+y^2=2`): substitution in
+  turn, an unknown at a time, and a check of any equation that has no
+  unknown left;
+- `x^2+y^2=8, xy=4`: `xy = 4` is solved for `x` by dividing by `y`, which
+  is not 0 because `y = 0` would give `0 = 4`;
+- a homogeneous quadratic (`x^2-3xy+2y^2=0`): it factors as
+  `(x - y)(x - 2y) = 0`, and each factor gives a case;
+- unknowns in denominators
+  (`\frac{1}{x}+\frac{1}{y}=5, \frac{1}{x}-\frac{1}{y}=1`): adding cancels
+  `\frac{1}{y}`, as for a linear system.
+
+Still out of reach: systems where no equation can be solved for an
+unknown and no unknown cancels (`x^2+y^2=2, x^3+y^3=2`), a homogeneous
+quadratic whose factors have roots, next to an equation that is not
+linear (`x^2-2xy-y^2=0, x^2+y^2=4`), and underdetermined nonlinear
+systems with several cases (`x+y+z=1, x^2=1`). These are answered only.
+
+Not in v1: systems with inequalities (refused with
+`route-system-inequality`), systems with parameters (P4.8), and more than
+6 unknowns.

@@ -11,6 +11,9 @@ The methods, tried in order:
 1. :mod:`.isolate`: equations that are linear once both sides are
    multiplied out (including those that reduce to a true or a false
    statement), and pure powers ``a x^n + b = c x^n + d``, ended by a root;
+   :mod:`.real_linear`: linear equations whose numbers are real but not
+   all rational (``2x + \\sqrt{3} = 5``), with a surd denominator
+   rationalized;
 2. :mod:`.polynomial`: other polynomial equations, by factoring and the
    zero product, or the quadratic formula; each factor is solved by these
    same methods;
@@ -50,6 +53,7 @@ from incal.solvers.equation.logarithmic import solve_logarithmic
 from incal.solvers.equation.polynomial import solve_polynomial
 from incal.solvers.equation.radical import solve_radical
 from incal.solvers.equation.rational import solve_rational
+from incal.solvers.equation.real_linear import solve_real_linear
 from incal.solvers.equation.trigonometric import solve_trigonometric
 
 
@@ -57,7 +61,7 @@ def solve_equation(goal: Eq, x: Sym, ctx: Context) -> Derivation | None:
     """Steps from ``goal`` to its real solutions in ``x``, or ``None``."""
     if is_solved(goal, x):
         return Derivation.identity(goal)
-    for method in (solve_linear, solve_power):
+    for method in (solve_linear, solve_power, solve_real_linear):
         found = method(goal, x, ctx)
         if found is not None:
             return found

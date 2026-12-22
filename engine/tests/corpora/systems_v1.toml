@@ -1721,12 +1721,13 @@ oracle_solutions = [['x = 2']]
 confirmed_by = ["giac"]
 
 # ---------------------------------------------------------------------------
-# beyond the methods (oth, 9): Systems the native methods do not solve yet (SymPy's answer is shown, verified): irrational coefficients, three equations that are not all linear, equations to divide by an unknown, homogeneous quadratics, unknowns in denominators.
+# beyond the methods (oth, 9): Systems beyond the first methods (P4.7c), solved with steps since P4.7e: irrational coefficients, three equations that are not all linear, equations to divide by an unknown, homogeneous quadratics, unknowns in denominators.
 # ---------------------------------------------------------------------------
 
 [[problem]]
 id = "oth001"
 latex = 'x+y=\pi, x-y=1'
+expect_status = "full_steps"
 category = "beyond the methods"
 difficulty = "medium"
 oracle = "sympy"
@@ -1736,6 +1737,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "oth002"
 latex = '\sqrt{2}x+y=1, x-y=0'
+expect_status = "full_steps"
 category = "beyond the methods"
 difficulty = "medium"
 oracle = "sympy"
@@ -1745,6 +1747,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "oth003"
 latex = 'x+y+z=6, xy=2, z=3'
+expect_status = "full_steps"
 category = "beyond the methods"
 difficulty = "hard"
 oracle = "sympy"
@@ -1754,6 +1757,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "oth004"
 latex = 'x+y+z=10, x-y=2, x^2=16'
+expect_status = "full_steps"
 category = "beyond the methods"
 difficulty = "hard"
 oracle = "sympy"
@@ -1763,6 +1767,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "oth005"
 latex = 'x+y=2, x-y=0, x^2+y^2=2'
+expect_status = "full_steps"
 category = "beyond the methods"
 difficulty = "hard"
 oracle = "sympy"
@@ -1772,6 +1777,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "oth006"
 latex = 'x^2+y^2=8, xy=4'
+expect_status = "full_steps"
 category = "beyond the methods"
 difficulty = "hard"
 oracle = "sympy"
@@ -1781,6 +1787,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "oth007"
 latex = 'x^2+y^2=5, xy=2'
+expect_status = "full_steps"
 category = "beyond the methods"
 difficulty = "hard"
 oracle = "sympy"
@@ -1790,6 +1797,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "oth008"
 latex = 'x^2+y^2=10, x^2-3xy+2y^2=0'
+expect_status = "full_steps"
 category = "beyond the methods"
 difficulty = "hard"
 oracle = "sympy"
@@ -1799,6 +1807,7 @@ confirmed_by = ["giac"]
 [[problem]]
 id = "oth009"
 latex = '\frac{1}{x}+\frac{1}{y}=5, \frac{1}{x}-\frac{1}{y}=1'
+expect_status = "full_steps"
 category = "beyond the methods"
 difficulty = "hard"
 oracle = "sympy"

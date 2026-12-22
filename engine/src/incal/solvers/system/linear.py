@@ -30,12 +30,10 @@ from incal.core.steps import Derivation, Level, Param
 from incal.ir.build import num
 from incal.ir.nodes import REALS, Add, Eq, Expr, In, Int, Sym
 from incal.ir.normal import rational_value
-from incal.ir.subst import substitute
 from incal.solvers.equation.common import Steps
 from incal.solvers.system.common import (
     Row,
     SystemSteps,
-    inserted,
     is_value,
     items_of,
     linear,
@@ -45,6 +43,7 @@ from incal.solvers.system.common import (
     solve_item,
     solved_for,
     solved_from_row,
+    substituted,
     system,
     used,
 )
@@ -101,7 +100,7 @@ def by_elimination(goal: Expr, unknowns: tuple[Sym, ...], ctx: Context) -> Deriv
     if not isinstance(solved, Eq):
         return None
     top = items_of(s.current)[0]
-    after = substitute(top, {w: inserted(solved.rhs)})
+    after = substituted(top, w, solved.rhs)
     s.go(
         system([after, solved]),
         "sys.back_substitute",
@@ -392,7 +391,7 @@ def _back_substitution(
             continue
         before = list(items)
         for q in above:
-            items[q] = substitute(items[q], {u: inserted(solved_item.rhs)})
+            items[q] = substituted(items[q], u, solved_item.rhs)
         params: dict[str, Param] = {"u": u, "solved": solved_item}
         if len(above) == 1:
             params["equation"] = before[above[0]]
