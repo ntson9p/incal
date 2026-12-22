@@ -11,7 +11,20 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from incal.core.steps import Level, Msg, Param, Step, StepKind
-from incal.ir.nodes import EMPTY_SET, Derivative, Eq, Expr, In, Int, Integral, Or, Sym
+from incal.ir.nodes import (
+    EMPTY_SET,
+    And,
+    Approx,
+    Derivative,
+    Eq,
+    Expr,
+    In,
+    Int,
+    Integral,
+    Le,
+    Or,
+    Sym,
+)
 from incal.solvers.analysis.common import fact
 from incal.solvers.derivative.variants import dependent
 
@@ -77,6 +90,34 @@ def axis_meeting_step(
     return fact("app.axis-meeting", key, equation, solutions, params, children=children)
 
 
+def no_meeting_step(
+    region: Region, equation: Eq, claim: Expr, a: Expr, b: Expr, *, axis: bool
+) -> Step:
+    """``f = g`` has no solution on ``[a, b]``: the difference keeps one sign
+    there (``claim``: ``f - g > 0`` or ``< 0``), by interval arithmetic,
+    when the equation cannot be solved exactly (``axis``: the curve and the
+    axis of revolution)."""
+    t = region.variable
+    params: dict[str, Param] = {
+        "equation": equation,
+        "claim": claim,
+        "lo": Eq(t, a),
+        "hi": Eq(t, b),
+        "first": curve(region, equation.lhs),
+    }
+    if axis:
+        key = "app-no-meet-revolution"
+        assert region.axis is not None
+        params["axis"] = region.axis
+    elif len(region.curves) == 1:
+        key = "app-no-meet-axis"
+        params["second"] = axis_line(region)
+    else:
+        key = "app-no-meet"
+        params["second"] = curve(region, equation.rhs)
+    return fact("app.no-meeting", key, equation, claim, params)
+
+
 def side_step(
     region: Region,
     *,
@@ -115,6 +156,20 @@ def side_step(
     if approx is not None:
         params["approx"] = approx
     return fact("app.side", key, written, value, params, children=children, level=Level.MINOR)
+
+
+def ends_step(region: Region, solutions: Expr, a: Expr, b: Expr, *, through: bool) -> Step:
+    """From where the curves meet to the ends of a region closed by one
+    line: the line and the nearest meeting point (``through``: the curves
+    also meet on the line itself)."""
+    t = region.variable
+    assert region.line is not None
+    c = region.line
+    end = a if b == c else b
+    span = And((Le(a, t), Le(t, b)))
+    params: dict[str, Param] = {"line": Eq(t, c), "end": Eq(t, end), "range": span}
+    key = "app-ends-line-through" if through else "app-ends-line"
+    return fact("app.ends", key, solutions, span, params, level=Level.MINOR)
 
 
 def inside_step(
@@ -204,6 +259,12 @@ def rewrite_step(
     """A rewriting of the integrand of the set-up (``before`` and ``after``
     are the whole set-up)."""
     return fact(rule, key, before, after, params, children=children)
+
+
+def numeric_step(before: Expr, after: Expr, integral: Integral) -> Step:
+    """The set-up worked out numerically: ``integral`` has no closed form."""
+    params: dict[str, Param] = {"integral": integral, "approx": Approx(before, after)}
+    return fact("app.numeric", "app-integral-numeric", before, after, params)
 
 
 def setup_step(

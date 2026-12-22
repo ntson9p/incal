@@ -36,6 +36,7 @@ from dataclasses import dataclass, field, replace
 
 from incal import engine_version
 from incal.algebra.simplify import simplified, simplify, tidy
+from incal.algebra.values import tidy_surds
 from incal.core.rules import Context
 from incal.core.search import best
 from incal.core.steps import Derivation, Level, Msg, Step, StepKind, Verification, VStatus
@@ -378,7 +379,9 @@ def _steps(problem: Problem, ctx: Context) -> Derivation:
     if problem.kind == "integral":
         return _integral_steps(goal, ctx)
     if problem.kind == "definite" and isinstance(goal, Integral):
-        return solve_definite(goal, ctx, lambda node: _integral_steps(node, ctx))
+        return _roots_tidied(
+            solve_definite(goal, ctx, lambda node: _integral_steps(node, ctx)), ctx
+        )
     if problem.kind == "point":
         return solve_point(goal, ctx)
     if problem.kind == "line" and problem.line is not None:
@@ -388,6 +391,19 @@ def _steps(problem: Problem, ctx: Context) -> Derivation:
     if problem.kind == "limit" and isinstance(goal, Limit):
         return solve_limit(goal, ctx) or Derivation.identity(goal)
     return solve_derivative_partial(goal, ctx)
+
+
+def _roots_tidied(found: Derivation, ctx: Context) -> Derivation:
+    """A definite integral's value with its roots tidied for the eye
+    (``5^{\\frac{3}{2}} = 5\\sqrt{5}``, roots cleared from denominators), as
+    for the values of the function-analysis tasks."""
+    value = found.result
+    if not found.steps or value.free_symbols():
+        return found
+    if any(isinstance(n, (Integral, Bounds, Limit)) for _, n in value.walk()):
+        return found
+    tidied = next(iter(tidy_surds.run(value, ctx)), None)
+    return found.then(tidied) if tidied is not None and tidied.steps else found
 
 
 def _integral_steps(goal: Expr, ctx: Context) -> Derivation:

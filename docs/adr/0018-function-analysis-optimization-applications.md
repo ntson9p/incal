@@ -597,10 +597,20 @@ How P4.9e meets these (applications, §6; `incal.verify.applications`):
   (`app.intersections`, the fact filed under `f = g`). The ends are the
   bounds in order, else the first and last meeting point
   (`app-region-open` with fewer than two, `app-region-many` with
-  infinitely many). The curves must be defined on all of `[a, b]`
+  infinitely many). With one line `t = c` (`y=\sqrt{x},\ y=0,\ x=4`; one
+  curve and one line, `y=x^2,\ x=1`, with the axis) they are the line and
+  the meeting point nearest to it, when the curves meet on one side of the
+  line only, apart from the line itself (`app.ends`;
+  `app-region-ambiguous` when they meet on both sides, as `y=x^2,\ y=4,\
+  x=0`). The curves must be defined on all of `[a, b]`
   (`app-not-continuous`; interval arithmetic on their domain conditions,
   halving where a bound does not decide). Meeting points outside the
-  bounds are set aside in a step (`app.inside`). Between consecutive cut
+  bounds are set aside in a step (`app.inside`). With bounds, an equation
+  that no rule solves (`e^x = x` on `[0, 1]`, or a curve and the axis of
+  revolution) is not needed when interval arithmetic shows that the
+  difference of its sides keeps one sign on `[a, b]` (`app.no-meeting`);
+  curves that cross where no rule solves the equation (`\cos x = x`) are
+  still `app-meet-unsolved`. Between consecutive cut
   points, a test point (the simplest rational in the cell) gives the sign
   of `f - g` (`app.upper`, its value worked out; `\approx` when it is not
   rational); a sign the verifier's own sign test cannot decide is
@@ -625,21 +635,35 @@ How P4.9e meets these (applications, §6; `incal.verify.applications`):
   `V = \sum 2\pi \int_p^q \rho\,h\,dt` with `h` the upper minus the lower curve
   (`app.shells`). The method is the teacher's pick of §6, not a choice.
 - **Arc length** (one curve, bounds required by the router): `dy/dx` by the
-  derivative solver, its steps verified (`app.slope`); `f'` must be
-  defined on all of `[a, b]` (`app-not-smooth`: `\sqrt{x}` at 0, whose
-  integral is improper). `L = \int_a^b \sqrt{1 + (dy/dx)^2}\,dt`
-  (`app.length`). Under the root: when the slope is a sum `a + b` with `ab =
+  derivative solver, its steps verified (`app.slope`). The curve must be
+  defined on all of `[a, b]`, its slope on the open interval: the slope may
+  be infinite at an end (`\sqrt{x}` at 0, a semicircle at `\pm 1`), and the
+  integral is then improper (worked out by the definite-integral pipeline,
+  with its limits). Each condition `d \ne 0` (`d > 0`) of the slope's
+  domain holds on `[a, b]`, or else on its middle part and, near each end
+  where `d` is 0 exactly, `d'` has one sign on a short piece (rising from
+  the left end, falling to the right one, for `d > 0`): by the mean value
+  theorem `d` is 0 on that piece only at the end. Roots and powers are
+  taken off first (`2\sqrt{x} \ne 0` when `x \ne 0`). Otherwise
+  `app-not-smooth` (`\sqrt[3]{x}` on `[-1, 1]`, `|x|`).
+  `L = \int_a^b \sqrt{1 + (dy/dx)^2}\,dt` (`app.length`). Under the root: when the slope is a sum `a + b` with `ab =
   -\frac{1}{4}` (as in the textbook curves `\frac{x^2}{2} - \frac{\ln x}{4}` and
   `\frac{x^3}{6} + \frac{1}{2x}`), `1 + (a + b)^2 = (a - b)^2` (`app.square`);
   otherwise the expression is simplified (`app.radicand`; `1 + \tan^2 x =
-  \sec^2 x`); then `\sqrt{u^2} = u` (or `-u`) when interval arithmetic shows
-  `u > 0` (`u < 0`) on all of `[a, b]` (`app.root-square`). An integral
-  without a closed form (`\sin x` on `[0, \pi]`) is `app-integral-unsolved`.
+  \sec^2 x`), over one denominator when it has fractions in `t`
+  (`1 + \frac{x^2}{1 - x^2} = \frac{1}{1 - x^2}`), and the root of a fraction
+  split, `\sqrt{\frac{p}{q}} = \frac{\sqrt{p}}{\sqrt{q}}` (`app.root-fraction`;
+  the semicircle then has the steps of `\int \frac{dx}{\sqrt{1 - x^2}}`);
+  then `\sqrt{u^2} = u` (or `-u`) when interval arithmetic shows
+  `u > 0` (`u < 0`) on all of `[a, b]` (`app.root-square`).
 - **The integrals** are worked out by the definite-integral pipeline
   (`app.integral`, its steps under the step; the oracle's gap closer when
   rules are missing), then the sum tidied. An integral an engine answers
   without steps is a `gap` step naming it (`app-integral-engine`) and makes
-  the solution `partial_steps`.
+  the solution `partial_steps`. An integral that nothing works out (`\sin
+  x` on `[0, \pi]`; without the oracle, any the rules do not do) is worked
+  out numerically with the rest of the expression, in one step
+  (`app.numeric`), and the answer is the decimal, `L \approx 3.8202`.
 - **Certificates.** The meeting and axis facts by their filed solutions.
   The set-up (`app.area`, `app.washers`, `app.shells`, `app.length`) is
   read against the verifier's own reading of the region: its own ends,
@@ -652,23 +676,30 @@ How P4.9e meets these (applications, §6; `incal.verify.applications`):
   set-up's value is compared with mpmath quadrature over the cells. The
   slope is compared with the verifier's own derivative on `[a, b]`; a
   rewriting under the integral (`app.square`, `app.radicand`,
-  `app.root-square`) must keep the integrals and their bounds and give an
-  integrand equal to the old one on the interval (so `\sqrt{(x - 1)^2} = x -
-  1` fails on `[0, 3]`). The answer `A = v` needs a chain of verified steps
-  from the set-up to `v`, and `v` must equal the quadrature (30 digits).
+  `app.root-square`, `app.root-fraction`) must keep the integrals and their
+  bounds and give an integrand equal to the old one on the interval (so
+  `\sqrt{(x - 1)^2} = x - 1` fails on `[0, 3]`). The ends of a region closed
+  by one line are the verifier's own (`app.ends`), from the filed meeting
+  points; a claim that an equation has no solution on `[a, b]`
+  (`app.no-meeting`, `d > 0` or `d < 0`) is checked by the verifier's own
+  interval arithmetic on the difference of the sides, which also lets its
+  own cells do without that equation's solutions. The answer `A = v` needs
+  a chain of verified steps from the set-up to `v`, and `v` must equal the
+  quadrature (30 digits; when an integrand is infinite at an end, to twice
+  mpmath's error estimates, each below `10^{-10}`). A decimal, `app.numeric`
+  and the answer `A \approx d`, is checked by the verifier's own quadrature,
+  with its error estimate (below `10^{-10}`): every value within the error
+  must round to `d`.
   A wrong upper curve, a missing split, a wrong end, a radius measured from
   the wrong axis or a length without the `1` fails.
 - **The solvers underneath:** `definite_outcome` in `incal.pipeline` runs a
   definite integral through the same pipeline as the `integrate` task
   (native rules, the oracle's gap closer, the retry with the oracle).
-- Not yet: the region bounded by a curve, the axis and one line (`y =
-  \sqrt{x},\ y = 0,\ x = 4` is `route-region-bounds`); three or more curves;
-  curves that meet where neither side is solved (`e^x` and `x` on `[0,
-  1]`, which never meet: `app-meet-unsolved`, where interval arithmetic
-  could show that `e^x - x` has no zero); an axis through the region (the
-  solid of a region on both sides); improper arc lengths (`\sqrt{x}` on
-  `[0, 1]`); arc lengths without a closed form (a numerical value);
-  surfaces of revolution.
+- Not yet: three or more curves; curves that cross where no rule solves the
+  equation (`\cos x = x` on `[0, 1]`: the region would be cut at a
+  numerical point); an axis through the region (the solid of a region on
+  both sides); a slope infinite inside the interval (`\sqrt[3]{x}` on
+  `[-1, 1]`); surfaces of revolution.
 
 Statuses: `passed` when every fact is exact; `numeric` when a fact rests on
 interval arithmetic, a numerical limit or quadrature. A numerical
@@ -698,7 +729,13 @@ not given in P4.9.
   region's description (`y = f(x)` about a horizontal line), shells
   otherwise.
 - **Arc length:** `L = \int_a^b \sqrt{1 + f'(x)^2}\,dx`, simplified before
-  integrating. An integral without a closed form is not answered in P4.9.
+  integrating.
+- **No closed form** (amended 2026-12-22, by the request to fix the P4.9e
+  follow-ups): an integral of an area, a volume or an arc length that no
+  rule and no engine works out is worked out numerically, and the answer
+  is a decimal, `L \approx 3.8202` (4 decimal places, or more for 4
+  significant digits, as for the numerical roots of ADR-0017 §7). This
+  replaces "an integral without a closed form is not answered in P4.9".
 
 ### 7. Identity proofs (one side, with fallbacks; confirmed 2026-12-22)
 The proof starts from the more complicated side and rewrites it into the

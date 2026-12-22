@@ -425,6 +425,33 @@ changes only by new optional fields (`AnswerDoc.complete`, `searched`,
 - `incal.pipeline.definite_outcome` runs one definite integral through the
   `integrate` pipeline (rules, the oracle's gap closer and retry), for
   pipelines that need an integral's value with its steps.
+- The P4.9e follow-ups (ADR-0018 §6, amended):
+  - A region closed by one line (`y=\sqrt{x},\ y=0,\ x=4`; `y=x^2,\ x=1`
+    with the axis): the other end is the meeting point nearest to the line,
+    shown in a step (`app.ends`) and checked by the verifier's own ends;
+    `app-region-ambiguous` when the curves meet on both sides of the line.
+    The router reads one line (`Region.line`) instead of refusing it with
+    `route-region-bounds`.
+  - With bounds, an equation no rule solves is not needed when interval
+    arithmetic shows its difference keeps one sign on the interval
+    (`app.no-meeting`: `e^x` and `x` on `[0, 1]`; also a curve and the axis
+    of revolution); the verifier's cells use its own interval arithmetic.
+  - Arc lengths whose slope is infinite at an end (`\sqrt{x}` on `[0, 1]`,
+    a semicircle, `x^{2/3}` on `[0, 8]`) are improper integrals: the slope
+    must be defined on the open interval, shown by interval arithmetic and,
+    at an end where a condition is 0, the mean value theorem. Under the
+    root, fractions are put over one denominator and the root of a fraction
+    is split (`app.root-fraction`): the semicircle's length `\pi` now has
+    full steps.
+  - An integral that nothing works out is worked out numerically
+    (`app.numeric`) and the answer is a decimal, `L \approx 3.8202` for
+    `\sin x` on `[0, \pi]`, checked by the verifier's own quadrature with its
+    error estimate (it was `app-integral-unsolved`).
+  - Values: `|c| = c` and `|c| = -c` for numbers of known sign (`val.abs_positive`,
+    `val.abs_negative`: `\ln|e| = 1`, `|1 - \sqrt{2}| = \sqrt{2} - 1`), and the
+    value of a definite integral has its roots tidied (`\frac{80\sqrt{10}}{27} -
+    \frac{8}{27}`, not `\frac{40^{3/2}}{27} - \frac{8}{27}`). Answers of the
+    `integrate` task with bounds change accordingly (`\int_1^e \frac{dx}{x} = 1`).
 - A product of square roots of rational numbers is written as one root
   (`\frac{\sqrt{2}\sqrt{\frac{1}{2}}}{2} = \frac{1}{2}`, `val.surd_product`).
 - Equations: a number factor that is not rational (`\ln 2`, `\pi`,

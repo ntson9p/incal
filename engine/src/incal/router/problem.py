@@ -42,13 +42,17 @@ class Region:
     one or two (one: the region between the curve and the axis ``0``, or
     the curve of an arc length); ``bounds`` the two ends as written (in any
     order), or ``None`` for the region between the first and last
-    intersections of two curves; ``axis`` the line a volume turns about.
+    intersections of two curves; ``axis`` the line a volume turns about;
+    ``line`` one end written as a line ``x = c`` without the other
+    (``y=\\sqrt{x},\\ y=0,\\ x=4``: the region runs from the curves' meeting
+    point to the line).
     """
 
     variable: Sym
     curves: tuple[Expr, ...]
     bounds: tuple[Expr, Expr] | None
     axis: Eq | None = None
+    line: Expr | None = None
 
 
 @dataclass(frozen=True)

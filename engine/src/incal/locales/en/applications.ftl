@@ -10,6 +10,10 @@ app-meet-axis = The curve \({ $first }\) meets the axis \({ $second }\) where \(
     .title = Where the curve meets the axis
 app-meet-axis-none = The curve \({ $first }\) never meets the axis \({ $second }\): \({ $equation }\) has no real solution.
     .title = Where the curve meets the axis
+app-ends-line = The line \({ $line }\) closes the region on one side. The curves meet only on the other side of it, and the region ends at the meeting point nearest to the line, \({ $end }\). So \({ $range }\).
+    .title = The ends of the region
+app-ends-line-through = The line \({ $line }\) closes the region on one side. Apart from the line itself, the curves meet only on one side of it, and the region ends at the meeting point nearest to the line there, \({ $end }\). So \({ $range }\).
+    .title = The ends of the region
 app-inside = Strictly between \({ $lo }\) and \({ $hi }\) this leaves \({ $solutions }\).
     .title = The points between the bounds
 app-inside-none = None of these lies strictly between \({ $lo }\) and \({ $hi }\), so the curves do not cross there.
@@ -68,6 +72,12 @@ app-area-axis-right = The area between the curve and the axis is the integral of
 
 ## P4.9e: the volume of revolution
 
+app-no-meet = We cannot solve \({ $equation }\) exactly, but we do not need its solutions. Bounding the values of the difference on small pieces of the interval from \({ $lo }\) to \({ $hi }\) shows that \({ $claim }\) on all of it, so the curves \({ $first }\) and \({ $second }\) do not meet there.
+    .title = The curves do not meet
+app-no-meet-axis = We cannot solve \({ $equation }\) exactly, but we do not need its solutions. Bounding the values of the curve on small pieces of the interval from \({ $lo }\) to \({ $hi }\) shows that \({ $claim }\) on all of it, so the curve \({ $first }\) does not meet the axis \({ $second }\) there.
+    .title = The curve does not meet the axis
+app-no-meet-revolution = We cannot solve \({ $equation }\) exactly, but we do not need its solutions. Bounding the values of the difference on small pieces of the interval from \({ $lo }\) to \({ $hi }\) shows that \({ $claim }\) on all of it, so the curve \({ $first }\) does not meet the axis \({ $axis }\) there.
+    .title = The curve does not meet the axis
 app-axis-meet = The curve \({ $first }\) meets the axis \({ $axis }\) where \({ $equation }\): \({ $solutions }\).
     .title = Where the curve meets the axis
 app-axis-meet-none = The curve \({ $first }\) never meets the axis \({ $axis }\): \({ $equation }\) has no real solution.
@@ -131,6 +141,10 @@ app-square = The slope is a sum \(a + b\) with \({ $a }\) and \({ $b }\), and \(
     .title = A perfect square under the root
 app-radicand = We simplify the expression under the root: \({ $identity }\).
     .title = Simplifying under the root
+app-one-fraction = We write it as one fraction.
+    .title = One fraction
+app-root-fraction = The bottom is positive inside the interval, so the root of the fraction is the root of the top over the root of the bottom: \({ $identity }\).
+    .title = The root of a fraction
 app-root-square = The square root of a square is an absolute value, \({ $rule }\). Here \({ $u }\) is positive from \({ $lo }\) to \({ $hi }\), so \(|u| = u\) there: \({ $identity }\).
     .title = The square root of a square
 app-root-square-negative = The square root of a square is an absolute value, \({ $rule }\). Here \({ $u }\) is negative from \({ $lo }\) to \({ $hi }\), so \(|u| = -u\) there: \({ $identity }\).
@@ -140,6 +154,8 @@ app-root-square-negative = The square root of a square is an absolute value, \({
 
 app-integral = We work out \({ $integral } = { $value }\).
     .title = Work out \({ $integral }\)
+app-integral-numeric = We find no closed form for \({ $integral }\), so we work out its value numerically, to many more digits than we show, and round it: \({ $approx }\).
+    .title = The value, numerically
 app-integral-engine = { $engine } works out \({ $integral } = { $value }\); step-by-step rules for this integral are not available yet.
     .title = Work out \({ $integral }\)
 
@@ -148,6 +164,7 @@ app-integral-engine = { $engine } works out \({ $integral } = { $value }\); step
 app-meet-unsolved = The points where the curves meet could not be found.
 app-bounds-order = The bounds could not be put in order.
 app-region-open = The curves do not meet at two points, so they do not enclose a region: give bounds, such as 0 \le x \le 1.
+app-region-ambiguous = The curves meet on both sides of the line, so there is a region on each side: give both bounds, such as 0 \le x \le 1.
 app-region-many = The curves meet at infinitely many points: give bounds, such as 0 \le x \le \pi.
 app-not-continuous = The curves must be defined at every point between the bounds; integrals that are improper are not supported here yet.
 app-sign-undecided = Which curve is on top could not be decided.

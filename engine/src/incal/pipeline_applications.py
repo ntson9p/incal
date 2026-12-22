@@ -4,8 +4,11 @@ to a Solution document.
 
 * **The region.** Where the curves meet (the equation pipeline, with its
   steps); without bounds the region runs from the first to the last
-  intersection. The meeting points inside cut the interval; on each piece
-  the sign of the difference at a test point tells which curve is on top.
+  intersection, or from one line to the nearest intersection. With bounds,
+  an equation no rule solves is not needed when interval arithmetic shows
+  that its difference keeps one sign there. The meeting points inside cut
+  the interval; on each piece the sign of the difference at a test point
+  tells which curve is on top.
 * **Area.** One integral of the upper curve minus the lower one per piece.
 * **Volume, disks and washers** (the axis parallel to the variable of the
   curves): where each curve meets the axis cuts the pieces too; on each
@@ -13,13 +16,15 @@ to a Solution document.
   so the outer and inner radius; ``V = \sum \pi \int (R^2 - r^2)``.
 * **Volume, shells** (the axis across it): the radius is the distance
   from the axis, ``V = \sum 2\pi \int \rho h``.
-* **Arc length.** ``dy/dx`` by the derivative solver, then
-  ``\int \sqrt{1 + (dy/dx)^2}`` with the expression under the root
-  simplified (a perfect square when the slope's two terms multiply to
-  ``-1/4``) and the root of a square taken where its sign is known.
+* **Arc length.** ``dy/dx`` by the derivative solver (it may be infinite
+  at an end: an improper integral), then ``\int \sqrt{1 + (dy/dx)^2}`` with
+  the expression under the root simplified (a perfect square when the
+  slope's two terms multiply to ``-1/4``; one fraction, whose root is split)
+  and the root of a square taken where its sign is known.
 * Each integral is worked out by the definite-integral pipeline
   (:func:`incal.pipeline.definite_outcome`: its rules, the oracle where they
-  stop, its checks), and the values are added up.
+  stop, its checks), and the values are added up; when nothing works one
+  out, the value is worked out numerically and the answer is a decimal.
 
 The steps are checked by :func:`incal.verify.applications.verify_application`
 (the meeting points, the set-up and the rewritings under the integral by
@@ -46,16 +51,21 @@ from incal.core.steps import Derivation, Param, Step, Verification, VStatus
 from incal.ir.build import add, mul, neg, num, sub
 from incal.ir.nodes import (
     Apply,
+    Approx,
     Const,
     ConstKind,
     Dec,
     Derivative,
     Eq,
     Expr,
+    Frac,
     Ge,
+    Gt,
     Int,
     Integral,
     Le,
+    Lt,
+    Neg,
     Pow,
     Root,
     Sym,
@@ -69,11 +79,14 @@ from incal.present.text import to_text
 from incal.solvers.analysis import AnalysisError
 from incal.solvers.analysis.applications import (
     axis_meeting_step,
+    ends_step,
     engine_step,
     inside_step,
     integral_step,
     listed,
     meeting_step,
+    no_meeting_step,
+    numeric_step,
     rewrite_step,
     setup_step,
     side_step,
@@ -81,16 +94,22 @@ from incal.solvers.analysis.applications import (
     slope_symbol,
     test_step,
 )
+from incal.solvers.analysis.chart import one_fraction
 from incal.solvers.derivative import solve_derivative
 from incal.verify import equivalent
 from incal.verify.analysis import Fact
 from incal.verify.applications import (
+    BOTH_SIDES,
     Region,
     answer_check,
     cells_of,
     cut_points,
+    decimal_of,
+    defined_inside,
     defined_on,
     ends_of,
+    integral_value,
+    rounds_to,
     sign_at,
     sign_on,
     verify_application,
@@ -104,6 +123,7 @@ from incal.verify.chart import (
     value_of,
 )
 from incal.verify.check import verify_derivation, worst_status
+from incal.verify.intervals import decimal_text, decimals_for, rounded
 
 if TYPE_CHECKING:
     from incal.present.messages import Bundle
@@ -118,6 +138,9 @@ Y: Final = Sym("y")
 _A: Final = Sym("a")
 _B: Final = Sym("b")
 _U: Final = Sym("u")
+MORE_PLACES: Final = 4
+"""Decimal places added at most when a value is too close to a rounding
+boundary to round to the usual number of places."""
 
 
 @dataclass(frozen=True)
@@ -166,6 +189,7 @@ def solve_application_problem(
         found_region.curves,
         found_region.bounds,
         found_region.axis,
+        found_region.line,
     )
     solver = SOLVERS.get(region.method)
     if solver is None:
@@ -194,19 +218,32 @@ def solve_application_problem(
 
 
 # -- where the curves meet ----------------------------------------------------------------
-def _solve(work: _Work, equation: Eq, *, axis: bool = False) -> Expr:
+def _solve(
+    work: _Work,
+    equation: Eq,
+    *,
+    axis: bool = False,
+    within: tuple[Expr, Expr] | None = None,
+) -> Expr | None:
     """The solutions of ``equation`` (the equation pipeline), filed as a
     fact; its steps are the children of the meeting step (``axis``: where a
-    curve meets the axis of revolution)."""
+    curve meets the axis of revolution). When they cannot be found and the
+    interval is known (``within``), a step that the equation has no
+    solution there, if the difference keeps one sign on it (``None``)."""
     from incal.pipeline_analysis import _equation_outcome  # noqa: PLC0415 - imports this module
 
     t = work.region.variable
     solved = _equation_outcome(equation, t, work.ctx, work.symbolic, work.compare, work.oracle)
+    reason = ""
     if solved is None:
-        raise AnalysisError("app-meet-unsolved", f"{equation} is not solved")
+        reason = f"{equation} is not solved"
+    elif solved[2].status not in (VStatus.PASSED, VStatus.NUMERIC):
+        reason = f"the solutions of {equation} are not verified"
+    if solved is None or reason:
+        if within is not None and _no_meeting(work, equation, within, axis=axis):
+            return None
+        raise AnalysisError("app-meet-unsolved", reason)
     statement, steps, verification, alone = solved
-    if verification.status not in (VStatus.PASSED, VStatus.NUMERIC):
-        raise AnalysisError("app-meet-unsolved", f"the solutions of {equation} are not verified")
     work.facts[equation] = Fact(statement, verification)
     work.partial = work.partial or alone
     if axis:
@@ -216,6 +253,21 @@ def _solve(work: _Work, equation: Eq, *, axis: bool = False) -> Expr:
     return statement
 
 
+def _no_meeting(work: _Work, equation: Eq, within: tuple[Expr, Expr], *, axis: bool) -> bool:
+    """A step that ``equation`` has no solution on the interval, when
+    interval arithmetic shows that the difference of its sides keeps one
+    sign there."""
+    t = work.region.variable
+    a, b = within
+    difference = _difference(equation.lhs, equation.rhs, work.ctx)
+    s = sign_on(sub(equation.lhs, equation.rhs), t, a, b)
+    if s is None:
+        return False
+    claim = Gt(difference, Int(0)) if s > 0 else Lt(difference, Int(0))
+    work.steps.append(no_meeting_step(work.region, equation, claim, a, b, axis=axis))
+    return True
+
+
 def _ends(work: _Work) -> tuple[Expr, Expr]:
     """The ends of the region: the bounds in order, or the first and last
     meeting points."""
@@ -223,12 +275,24 @@ def _ends(work: _Work) -> tuple[Expr, Expr]:
     if isinstance(found, str):
         if work.region.bounds is not None:
             raise AnalysisError("app-bounds-order", found)
+        if found == BOTH_SIDES:
+            raise AnalysisError("app-region-ambiguous", found)
         statement = work.facts[work.region.meeting].statement
         values = statement_values(statement, work.region.variable)
         if values is not None and any(family_index(v) is not None for v in values):
             raise AnalysisError("app-region-many", found)
         raise AnalysisError("app-region-open", found)
     return found
+
+
+def _line_ends(work: _Work, statement: Expr, a: Expr, b: Expr) -> None:
+    """A step from where the curves meet to the ends of a region closed by
+    one line."""
+    region, n = work.region, work.n
+    assert region.line is not None
+    values = statement_values(statement, region.variable) or ()
+    through = any(n.sign(v, region.line) == 0 for v in values)
+    work.steps.append(ends_step(region, statement, a, b, through=through))
 
 
 def _inside(work: _Work, statement: Expr, a: Expr, b: Expr, *, axis: bool = False) -> None:
@@ -302,14 +366,24 @@ def _region(work: _Work) -> tuple[Expr, Expr, list[_Strip]]:
     the ends, and the strips between the cut points with their upper
     curves."""
     region = work.region
-    statement = _solve(work, region.meeting)
-    a, b = _ends(work)
-    _defined(work, region.pair, a, b)
     if region.bounds is not None:
-        _inside(work, statement, a, b)
+        a, b = _ends(work)
+        _defined(work, region.pair, a, b)
+        found = _solve(work, region.meeting, within=(a, b))
+        if found is not None:
+            _inside(work, found, a, b)
+    else:
+        statement = _solve(work, region.meeting)
+        assert statement is not None
+        a, b = _ends(work)
+        _defined(work, region.pair, a, b)
+        if region.line is not None:
+            _line_ends(work, statement, a, b)
     for eq in region.equations():
         if eq != region.meeting:
-            _inside(work, _solve(work, eq, axis=True), a, b, axis=True)
+            found = _solve(work, eq, axis=True, within=(a, b))
+            if found is not None:
+                _inside(work, found, a, b, axis=True)
     return a, b, _tops(work, [a, *_cuts(work, a, b), b])
 
 
@@ -394,7 +468,7 @@ def _evaluate(work: _Work, setup: Expr) -> Expr:
         path, integral = found
         outcome = definite_outcome(integral, work.ctx.locale, work.oracle)
         if outcome.answer is None or outcome.status == "unsolved":
-            raise AnalysisError("app-integral-unsolved", "an integral of the set-up")
+            return _numerically(work, current, integral)
         value = outcome.answer
         after = current.replace_at(path, value)
         if outcome.status == "answer_only" or not outcome.steps:
@@ -417,6 +491,28 @@ def _evaluate(work: _Work, setup: Expr) -> Expr:
     return current
 
 
+def _numerically(work: _Work, current: Expr, integral: Integral) -> Expr:
+    """``current`` worked out numerically (``integral`` has no closed form):
+    4 decimal places, or more for 4 significant digits."""
+    found = integral_value(current)
+    if found is None:
+        raise AnalysisError("app-integral-unsolved", "an integral without a numerical value")
+    v, error = found
+    with mpmath.workdps(40):
+        q = Fraction(mpmath.nstr(v, 35, min_fixed=-mpmath.inf, max_fixed=mpmath.inf))
+    first = decimals_for(q, q)
+    for places in range(first, first + MORE_PLACES + 1):
+        d = rounded(q, places)
+        if rounds_to(v, error, d, places):
+            break
+    else:  # the value is too close to a rounding boundary to round
+        raise AnalysisError("app-integral-unsolved", "a value that cannot be rounded")
+    text = Dec(decimal_text(d, places))
+    value: Expr = Neg(text) if d < 0 else text
+    work.steps.append(numeric_step(current, value, integral))
+    return value
+
+
 # -- the area ----------------------------------------------------------------------------
 def _area(work: _Work) -> _Found:
     region = work.region
@@ -428,7 +524,7 @@ def _area(work: _Work) -> _Found:
     key = "app-area-axis" if one else ("app-area" if len(pieces) == 1 else "app-area-split")
     if t == Y:
         key += "-right"  # curves x = g(y): right and left, not upper and lower
-    ends = (a, b) if region.bounds is None else None
+    ends = (a, b) if region.bounds is None and region.line is None else None
     work.steps.append(setup_step(region, setup, "app.area", key, ends))
     value = _evaluate(work, setup)
     return _decided(work, value)
@@ -440,7 +536,9 @@ def _decided(work: _Work, value: Expr) -> _Found:
     derivation = Derivation(region.name, value, tuple(work.steps), float(len(work.steps)))
     verified = verify_application(derivation, region, work.compare, work.facts)
     step_status = worst_status(verified.steps) if verified.steps else VStatus.UNKNOWN
-    answer = Eq(region.name, value)
+    answer: Expr = (
+        Approx(region.name, value) if decimal_of(value) is not None else Eq(region.name, value)
+    )
     check = answer_check(answer, verified.steps, region, work.compare, work.facts)
     if step_status in (VStatus.FAILED, VStatus.UNKNOWN) or check.status in (
         VStatus.FAILED,
@@ -485,7 +583,7 @@ def _washers(work: _Work) -> _Found:
             extra["inner"] = Eq(Sym("r"), inner)
     else:
         key += "-split"
-    ends = (a, b) if region.bounds is None else None
+    ends = (a, b) if region.bounds is None and region.line is None else None
     work.steps.append(setup_step(region, setup, "app.washers", key, ends, extra=extra))
     return _decided(work, _evaluate(work, setup))
 
@@ -564,7 +662,7 @@ def _shells(work: _Work) -> _Found:
         key += "-split"
     if t == Y:
         key += "-right"  # curves x = g(y): right and left, not upper and lower
-    ends = (a, b) if region.bounds is None else None
+    ends = (a, b) if region.bounds is None and region.line is None else None
     work.steps.append(setup_step(region, setup, "app.shells", key, ends, extra=extra))
     return _decided(work, _evaluate(work, setup))
 
@@ -580,8 +678,8 @@ def _length(work: _Work) -> _Found:
     a, b = _ends(work)
     _defined(work, (f,), a, b)
     slope = _slope(work)
-    if defined_on((slope,), t, a, b) is not True:
-        raise AnalysisError("app-not-smooth", "the slope is not defined on the interval")
+    if defined_inside((slope,), t, a, b) is not True:
+        raise AnalysisError("app-not-smooth", "the slope is not defined inside the interval")
     setup = Integral(Root(add(Int(1), Pow(slope, Int(2))), Int(2)), t, a, b)
     extra: dict[str, Param] = {
         "slope": slope_symbol(region),
@@ -640,17 +738,24 @@ def _under_root(work: _Work, setup: Integral, slope: Expr) -> Integral:
         work.steps.append(rewrite_step("app.square", "app-square", setup, after, params))
     else:
         found = best(simplify, radicand, work.ctx)
-        if found is None or not found.steps:
+        children = list(found.steps) if found is not None else []
+        new = found.result if found is not None and children else radicand
+        joined = one_fraction(new, t)
+        if joined is not None and joined != new:
+            children.append(rewrite_step("app.one-fraction", "app-one-fraction", new, joined, {}))
+            new = joined
+        if not children:
             return setup
-        new = found.result
         after = Integral(Root(new, Int(2)), t, a, b)
         params = {"identity": Eq(radicand, new)}
         work.steps.append(
             rewrite_step(
-                "app.radicand", "app-radicand", setup, after, params, children=tuple(found.steps)
+                "app.radicand", "app-radicand", setup, after, params, children=tuple(children)
             )
         )
     setup = after
+    if isinstance(new, Frac) and not isinstance(new.num, Pow):
+        return _root_of_fraction(work, setup, new)
     if not (isinstance(new, Pow) and new.exp == Int(2)):
         return setup
     u = new.base
@@ -668,6 +773,22 @@ def _under_root(work: _Work, setup: Integral, slope: Expr) -> Integral:
         "identity": Eq(Root(new, Int(2)), value),
     }
     work.steps.append(rewrite_step("app.root-square", key, setup, after, params))
+    return after
+
+
+def _root_of_fraction(work: _Work, setup: Integral, fraction: Frac) -> Integral:
+    """``\\sqrt{\\frac{p}{q}} = \\frac{\\sqrt{p}}{\\sqrt{q}}`` where ``q > 0``
+    (a number ``p`` with its root worked out: ``\\sqrt{1} = 1``)."""
+    t = setup.var
+    assert setup.lower is not None
+    assert setup.upper is not None
+    top: Expr = Root(fraction.num, Int(2))
+    if fraction.num.free_of(t):
+        top = _tidy(top, work.ctx)
+    value = Frac(top, Root(fraction.den, Int(2)))
+    after = Integral(value, t, setup.lower, setup.upper)
+    params: dict[str, Param] = {"identity": Eq(Root(fraction, Int(2)), value)}
+    work.steps.append(rewrite_step("app.root-fraction", "app-root-fraction", setup, after, params))
     return after
 
 

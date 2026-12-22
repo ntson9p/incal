@@ -95,6 +95,10 @@ val-hyperbolic = We use the exact value { $formula }.
 
 val-abs = The absolute value of a number is its distance from zero: { $formula }.
     .title = Evaluate the absolute value
+val-abs-positive = The number inside is positive, so the absolute value leaves it as it is: { $formula }.
+    .title = Evaluate the absolute value
+val-abs-negative = The number inside is negative, so the absolute value changes its sign: { $formula }.
+    .title = Evaluate the absolute value
 
 val-special = This function is an integral from 0 to its argument, so it is 0 at 0: { $formula }.
     .title = Value of a special function at 0

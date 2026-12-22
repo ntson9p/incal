@@ -347,13 +347,32 @@ def test_regions_are_read(  # noqa: PLR0917 - one parameter per column of the ta
     assert (None if region.bounds is None else tuple(to_latex(b) for b in region.bounds)) == bounds
     assert (None if region.axis is None else to_latex(region.axis)) == axis
     assert p.notes == notes
+    assert region.line is None
+
+
+@pytest.mark.parametrize(
+    ("source", "variable", "curves", "line"),
+    [
+        (r"y=\sqrt{x},\ y=0,\ x=4", "x", [r"\sqrt{x}", "0"], "4"),
+        (r"y=x^2,\ x=1", "x", ["x^{2}"], "1"),
+        (r"x=y^2,\ x=0,\ y=2", "y", ["y^{2}", "0"], "2"),
+    ],
+)
+def test_one_line_is_read(source: str, variable: str, curves: list[str], line: str) -> None:
+    p = _route(source, "area")
+    assert p.region is not None
+    assert p.region.variable.name == variable
+    assert [to_latex(c) for c in p.region.curves] == curves
+    assert p.region.bounds is None
+    assert p.region.line is not None and to_latex(p.region.line) == line
 
 
 @pytest.mark.parametrize(
     ("source", "task", "key"),
     [
         (r"y=x^2", "area", "route-region-bounds"),
-        (r"y=x^2,\ x=1", "area", "route-region-bounds"),
+        (r"y=x^2,\ x=1", "arc_length", "route-region-bounds"),
+        (r"y=x^2,\ y=x,\ x=1,\ x=2,\ x=3", "area", "route-region-bounds"),
         (r"y=x^2,\ x=0,\ x=1,\ 0 \le x \le 1", "area", "route-region-bounds"),
         (r"y=x,\ x=y^2,\ x=1", "area", "route-region-mixed"),
         (r"y=x,\ y=x^2,\ y=x^3", "area", "route-region-curves"),

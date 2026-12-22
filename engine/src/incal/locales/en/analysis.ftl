@@ -13,7 +13,7 @@ route-region-letters = Write the curves of a region with the letters x and y, fo
 route-region-form = Write the region with curves such as y=x^2 and bounds such as x=1 or 0 \le x \le 1, separated by commas.
 route-region-mixed = Write all the curves as y = f(x), or all as x = g(y), for example y=x^2,\ y=\sqrt{ "{" }x{ "}" }.
 route-region-curves = A region takes one or two curves (three or more are not supported yet); an arc length takes one curve.
-route-region-bounds = Give two bounds, as x=a and x=b or as a \le x \le b. A region under one curve needs them, for example y=x^2,\ 0 \le x \le 1.
+route-region-bounds = Give two bounds, as x=a and x=b or as a \le x \le b, or one line x=c that closes the region where the curves meet, for example y=x^2,\ 0 \le x \le 1 or y=x^2,\ x=1. An arc length needs two bounds.
 route-axis-task = An axis written \text{ "{" }about { "}" } y=c belongs to a volume of revolution: choose the task volume, and give one axis.
 route-axis-form = Write the axis as \text{ "{" }about { "}" } y = c or \text{ "{" }about { "}" } x = c, with a number c.
 route-prove-form = Write the identity to prove as an equation, for example \sin^2 x + \cos^2 x = 1.

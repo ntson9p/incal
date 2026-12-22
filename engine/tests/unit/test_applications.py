@@ -5,17 +5,25 @@ The expected values come from SymPy, never from the engine. The region is
 read by the router (the input path); then SymPy:
 
 * finds the ends itself: the bounds, else its smallest and largest real
-  solution of ``f = g`` (``solveset`` over the reals);
+  solution of ``f = g`` (``solveset`` over the reals), or with one line
+  ``t = c`` the line and its real solution nearest to ``c`` (all of them
+  on one side of it);
 * cuts ``[a, b]`` at its own real solutions of ``f = g`` (and, about a line
   ``y = c``, of ``f = c`` and ``g = c``) and integrates on each piece, with
   the sign at the piece's midpoint: ``|f - g|`` (area),
   ``\pi |(f - c)^2 - (g - c)^2|`` (disks and washers: the area of a
   cross-section) or ``2\pi |t - c| |f - g|`` (cylindrical shells);
 * arc lengths: SymPy's numerical value of
-  ``\int_a^b \sqrt{1 + f'(t)^2}\,dt`` at 40 digits, with its own ``f'``.
+  ``\int_a^b \sqrt{1 + f'(t)^2}\,dt`` at 40 digits, with its own ``f'``;
+* curves whose meeting equation SymPy cannot solve either
+  (``e^x = x``): SymPy's numerical value of the integral of the absolute
+  value of the integrand over ``[a, b]`` at 40 digits (a crossing the
+  engine missed would make the two differ).
 
 The engine's answer must equal SymPy's: exactly (their difference simplifies
-to 0) and at 25 digits.
+to 0) and at 25 digits; a decimal answer ``L \approx d`` (an integral
+without a closed form) must lie within half a unit of its last place of
+SymPy's value.
 """
 
 from __future__ import annotations
@@ -32,7 +40,7 @@ import sympy
 from incal.core.rules import Context
 from incal.core.steps import Derivation, Level, Msg, Step, StepKind, VStatus
 from incal.ir.build import add, mul, sub
-from incal.ir.nodes import Derivative, Eq, Expr, Int, Integral, Pow, Root, Sym
+from incal.ir.nodes import Approx, Dec, Derivative, Eq, Expr, Int, Integral, Pow, Root, Sym
 from incal.oracle import to_sympy
 from incal.parse import parse_latex
 from incal.pipeline import solve
@@ -43,8 +51,12 @@ from incal.verify import equivalent
 from incal.verify.applications import (
     Region,
     answer_check,
+    defined_inside,
     defined_on,
     integrand_check,
+    no_meeting_check,
+    numeric_check,
+    own_slope,
     sign_on,
     slope_check,
     verify_application,
@@ -70,6 +82,13 @@ AREAS = [
     r"y=x^4,\ y=x^2,\ -1 \le x \le 1",
     r"y=|x|,\ -1 \le x \le 2",
     r"y=\ln x,\ x=1,\ x=e",
+    # one line closes the region; the other end is where the curves meet
+    r"y=\sqrt{x},\ y=0,\ x=4",
+    r"y=x^2,\ x=1",
+    r"y=x^2,\ y=x,\ x=1",
+    r"y=x^3,\ y=x,\ x=2",
+    r"y=x^3,\ y=x,\ x=-2",
+    r"x=y^2,\ x=0,\ y=2",
 ]
 
 VOLUMES = [
@@ -89,7 +108,31 @@ VOLUMES = [
     r"x=y^2,\ x=4,\ \text{about } x=4",
     r"x=y^2,\ x=4,\ \text{about } x=-1",
     r"x=y^2,\ x=4,\ \text{about } y=-3",
+    r"y=\sqrt{x},\ y=0,\ x=4",
+    r"y=\sqrt{x},\ y=0,\ x=4,\ \text{about } x=-1",
+    r"y=x^2,\ x=2,\ \text{about } x=0",
 ]
+
+NUMERIC = [
+    (r"y=\sin x,\ 0 \le x \le \pi", "arc_length", True),
+    (r"y=x^3,\ 0 \le x \le 1", "arc_length", True),
+    (r"y=\frac{1}{x},\ 1 \le x \le 2", "arc_length", True),
+    (r"y=\sqrt[3]{x},\ 0 \le x \le 1", "arc_length", True),  # infinite slope at 0
+    (r"y=\sqrt[4]{1+x^4},\ 0 \le x \le 1", "volume", False),
+    (r"y=\sqrt{1+x^3},\ 0 \le x \le 1", "area", False),
+]
+"""Integrals without a closed form (or, without the oracle, none the rules
+find): a decimal answer, with or without the oracle."""
+
+NO_MEETING = [
+    (r"y=e^x,\ y=x,\ 0 \le x \le 1", "area"),
+    (r"y=e^{x},\ y=\ln x,\ 1 \le x \le 2", "area"),
+    (r"y=e^{x},\ y=x,\ 0 \le x \le 1,\ \text{about } y=-1", "volume"),
+    (r"y=e^{x}+\sin x,\ 0 \le x \le 1", "volume"),
+    (r"y=e^{x},\ y=x,\ 0 \le x \le 1,\ \text{about } x=-1", "volume"),
+]
+"""Regions whose curves do not meet on the interval, by an equation no
+rule solves (the engine shows it by interval arithmetic)."""
 
 LENGTHS = [
     r"y=x^{\frac{3}{2}},\ 0 \le x \le 4",
@@ -101,14 +144,23 @@ LENGTHS = [
     r"y=x^2,\ 0 \le x \le 1",
     r"y=\frac{2}{3}(x-1)^{\frac{3}{2}},\ 1 \le x \le 4",
     r"x=\frac{y^{3}}{3} + \frac{1}{4y},\ 1 \le y \le 3",
+    # the slope is infinite at an end: an improper integral
+    r"y=\sqrt{1-x^2},\ -1 \le x \le 1",
+    r"y=\sqrt{4-x^2},\ 0 \le x \le 2",
 ]
+
+LENGTHS_BY_AN_ENGINE = [
+    r"y=\sqrt{x},\ 0 \le x \le 1",
+    r"y=x^{\frac{2}{3}},\ 0 \le x \le 8",
+]
+"""Improper arc lengths whose integral an engine works out (a gap step)."""
 
 
 # -- SymPy's values ------------------------------------------------------------------
 def _region(source: str, task: str) -> Region:
     found = route(parse_latex(source).expr, task).region
     assert found is not None
-    return Region(task, found.variable, found.curves, found.bounds, found.axis)
+    return Region(task, found.variable, found.curves, found.bounds, found.axis, found.line)
 
 
 def _real_roots(e: sympy.Expr, t: sympy.Symbol, lo: Any = None, hi: Any = None) -> list[Any]:
@@ -120,11 +172,26 @@ def _real_roots(e: sympy.Expr, t: sympy.Symbol, lo: Any = None, hi: Any = None) 
     return sorted(roots, key=float)
 
 
+def _integrand(region: Region, f: sympy.Expr, g: sympy.Expr, t: sympy.Symbol) -> sympy.Expr:
+    if region.task == "area":
+        return f - g
+    c = to_sympy(region.level)
+    if region.method == "washers":
+        return sympy.pi * ((f - c) ** 2 - (g - c) ** 2)
+    return 2 * sympy.pi * (t - c) * (f - g)
+
+
 def _ends(region: Region, f: sympy.Expr, g: sympy.Expr, t: sympy.Symbol) -> tuple[Any, Any]:
     if region.bounds is not None:
         a, b = (to_sympy(e) for e in region.bounds)
         return (a, b) if float(a) <= float(b) else (b, a)
     roots = _real_roots(f - g, t)
+    if region.line is not None:
+        c = to_sympy(region.line)
+        below = [r for r in roots if bool(r < c)]
+        above = [r for r in roots if bool(r > c)]
+        assert not (below and above), "a region on each side of the line"
+        return (below[-1], c) if below else (c, above[0])
     return roots[0], roots[-1]
 
 
@@ -137,16 +204,11 @@ def _sympy_value(source: str, task: str) -> sympy.Expr:
     a, b = _ends(region, f, g, t)
     if task == "arc_length":
         return sympy.Integral(sympy.sqrt(1 + sympy.diff(f, t) ** 2), (t, a, b)).evalf(40)
-    if task == "area":
-        integrand, cuts = f - g, [f - g]
-    elif region.method == "washers":
+    integrand = _integrand(region, f, g, t)
+    cuts = [f - g]
+    if region.method == "washers":
         c = to_sympy(region.level)
-        integrand = sympy.pi * ((f - c) ** 2 - (g - c) ** 2)
-        cuts = [f - g, f - c, g - c]
-    else:
-        c = to_sympy(region.level)
-        integrand = 2 * sympy.pi * (t - c) * (f - g)
-        cuts = [f - g]
+        cuts += [f - c, g - c]
     points = sorted(
         {a, b, *(r for e in cuts if e.has(t) for r in _real_roots(e, t, a, b))},
         key=float,
@@ -199,6 +261,45 @@ def test_arc_length_is_sympys(source: str) -> None:
     _same(_answer(doc), _sympy_value(source, "arc_length"), exact=False)
 
 
+@pytest.mark.parametrize("source", LENGTHS_BY_AN_ENGINE)
+def test_arc_length_by_an_engine_is_sympys(source: str) -> None:
+    doc = solve(source, "arc_length")
+    assert doc["status"] == "partial_steps", doc.get("error_key")
+    assert doc["verification"]["status"] in ("passed", "numeric")
+    assert "core.gap" in [s["rule_id"] for s in doc["steps"]]
+    _same(_answer(doc), _sympy_value(source, "arc_length"), exact=False)
+
+
+@pytest.mark.parametrize(("source", "task", "oracle"), NUMERIC)
+def test_a_value_without_a_closed_form_is_sympys_rounded(
+    source: str, task: str, oracle: bool
+) -> None:
+    doc = solve(source, task, use_oracle=oracle)
+    assert doc["status"] == "full_steps", doc.get("error_key")
+    assert doc["verification"]["status"] == "numeric"
+    assert "app.numeric" in [s["rule_id"] for s in doc["steps"]]
+    name, _, decimal = doc["answer"]["latex"].partition(r" \approx ")
+    assert name == {"area": "A", "volume": "V", "arc_length": "L"}[task]
+    places = len(decimal.partition(".")[2])
+    assert places >= 4
+    expected = sympy.N(_sympy_value(source, task), 40)
+    assert abs(sympy.Rational(decimal) - expected) <= sympy.Rational(1, 2 * 10**places)
+
+
+@pytest.mark.parametrize(("source", "task"), NO_MEETING)
+def test_curves_that_do_not_meet_are_sympys(source: str, task: str) -> None:
+    doc = solve(source, task)
+    assert doc["status"] == "full_steps", doc.get("error_key")
+    assert doc["verification"]["status"] in ("passed", "numeric")
+    assert "app.no-meeting" in [s["rule_id"] for s in doc["steps"]]
+    region = _region(source, task)
+    t = to_sympy(region.variable)
+    f, g = (to_sympy(e) for e in region.pair)
+    a, b = _ends(region, f, g, t)
+    expected = sympy.Integral(sympy.Abs(_integrand(region, f, g, t)), (t, a, b)).evalf(40)
+    _same(_answer(doc), expected, exact=False)
+
+
 @pytest.mark.parametrize(
     ("source", "task"),
     [
@@ -226,8 +327,15 @@ def test_without_the_oracle(source: str, task: str) -> None:
         (r"y=\sqrt{x},\ 0 \le x \le 4,\ \text{about } y=1", "volume", "app-axis-crosses"),
         (r"y=x^2,\ y=x,\ \text{about } x=\frac{1}{2}", "volume", "app-axis-crosses"),
         (r"y=x^3,\ y=x,\ \text{about } x=0", "volume", "app-axis-crosses"),
-        (r"y=\sqrt{x},\ 0 \le x \le 1", "arc_length", "app-not-smooth"),
-        (r"y=\sin x,\ 0 \le x \le \pi", "arc_length", "app-integral-unsolved"),
+        # the slope is infinite inside the interval, or the curve has a corner
+        (r"y=\sqrt[3]{x},\ -1 \le x \le 1", "arc_length", "app-not-smooth"),
+        (r"y=|x|,\ -1 \le x \le 1", "arc_length", "app-not-smooth"),
+        # one line: the curves meet on both sides of it, nowhere, or infinitely often
+        (r"y=x^2,\ y=4,\ x=0", "area", "app-region-ambiguous"),
+        (r"y=x^2+1,\ x=1", "area", "app-region-open"),
+        # the curves cross where no rule solves the equation (x ≈ 0.739)
+        (r"y=\cos x,\ y=x,\ 0 \le x \le 1", "area", "app-meet-unsolved"),
+        (r"y=\sin x,\ y=0,\ x=\frac{\pi}{2}", "area", "app-region-many"),
     ],
 )
 def test_refused(source: str, task: str, key: str) -> None:
@@ -266,6 +374,21 @@ def test_the_set_up_names_the_method(source: str, task: str, rule: str, key: str
     assert all(s["verification"]["status"] in ("passed", "numeric") for s in doc["steps"])
 
 
+@pytest.mark.parametrize(
+    ("source", "key"),
+    [
+        (r"y=\sqrt{x},\ y=0,\ x=4", "app-ends-line"),
+        (r"y=x^2,\ y=x,\ x=1", "app-ends-line-through"),
+    ],
+)
+def test_one_line_closes_the_region(source: str, key: str) -> None:
+    doc = solve(source, "area")
+    keys = _keys(doc)
+    assert keys[1] == key
+    assert "app-area" in keys
+    assert all(s["verification"]["status"] in ("passed", "numeric") for s in doc["steps"])
+
+
 def test_washers_show_the_radii_at_a_test_point() -> None:
     doc = solve(r"y=x^2,\ y=x,\ \text{about } y=-1", "volume")
     assert _keys(doc)[:3] == ["app-meet", "app-axis-meet-none", "app-axis-meet"]
@@ -297,6 +420,15 @@ def test_arc_length_simplifies_under_the_root() -> None:
     rules = [s["rule_id"] for s in doc["steps"]]
     assert rules[:4] == ["app.slope", "app.length", "app.radicand", "app.root-square"]
     assert doc["steps"][3]["after"] == r"\int_{0}^{\frac{\pi}{4}} \sec x\,dx"
+
+
+def test_a_semicircle_has_steps_to_pi() -> None:
+    doc = solve(r"y=\sqrt{1-x^2},\ -1 \le x \le 1", "arc_length")
+    assert doc["status"] == "full_steps"
+    rules = [s["rule_id"] for s in doc["steps"]]
+    assert rules[:4] == ["app.slope", "app.length", "app.radicand", "app.root-fraction"]
+    assert doc["steps"][3]["after"] == r"\int_{-1}^{1} \frac{1}{\sqrt{1 - x^{2}}}\,dx"
+    _same(_answer(doc), sympy.pi, exact=True)
 
 
 def test_perfect_square() -> None:
@@ -406,6 +538,54 @@ def test_a_wrong_set_up_fails(source: str, task: str, rule: str, wrong: str) -> 
     assert _status(_reverified(work, steps), rule) is VStatus.FAILED
 
 
+def test_wrong_ends_of_a_region_closed_by_a_line_fail() -> None:
+    work, found = _work(r"y=x^3,\ y=x,\ x=2", "area")
+    assert found.status == "full_steps"
+    i = next(i for i, s in enumerate(found.steps) if s.rule_id == "app.ends")
+    assert _status(_reverified(work, found.steps), "app.ends") in OK
+    for wrong in (r"-1 \le x \le 2", r"0 \le x \le 2"):
+        steps = (
+            *found.steps[:i],
+            replace(found.steps[i], after=parse_latex(wrong).expr),
+            *found.steps[i + 1 :],
+        )
+        assert _status(_reverified(work, steps), "app.ends") is VStatus.FAILED
+
+
+def test_a_wrong_claim_that_curves_do_not_meet_fails() -> None:
+    work, found = _work(r"y=e^x,\ y=x,\ 0 \le x \le 1", "area")
+    assert found.status == "full_steps"
+    assert _status(_reverified(work, found.steps), "app.no-meeting") in OK
+    step = next(s for s in found.steps if s.rule_id == "app.no-meeting")
+    region = work.region
+    other = replace(step, after=parse_latex(r"e^{x} - x < 0").expr)
+    assert no_meeting_check(other, region, _compare, {}).status is VStatus.FAILED
+    wrong = replace(step, after=parse_latex(r"e^{x} - 2x > 0").expr)
+    assert no_meeting_check(wrong, region, _compare, {}).status is VStatus.FAILED
+    # curves that do cross: interval arithmetic cannot show one sign
+    crossing = _region(r"y=\cos x,\ y=x,\ 0 \le x \le 1", "area")
+    claim = replace(step, before=crossing.meeting, after=parse_latex(r"\cos x - x > 0").expr)
+    assert no_meeting_check(claim, crossing, _compare, {}).status is VStatus.UNKNOWN
+
+
+def test_a_wrong_decimal_fails() -> None:
+    work, found = _work(r"y=\sin x,\ 0 \le x \le \pi", "arc_length")
+    assert found.status == "full_steps"
+    assert found.answer == Approx(work.region.name, Dec("3.8202"))
+    steps = _reverified(work, found.steps).steps
+    assert _status(_reverified(work, found.steps), "app.numeric") in OK
+    step = next(s for s in found.steps if s.rule_id == "app.numeric")
+    for wrong in ("3.8203", "3.821", "3.82018"):
+        assert numeric_check(replace(step, after=Dec(wrong))).status is VStatus.FAILED
+    assert numeric_check(replace(step, after=Int(4))).status is VStatus.UNKNOWN
+    right = answer_check(found.answer, steps, work.region, _compare, work.facts)
+    assert right.status is VStatus.NUMERIC
+    lying = (*steps[:-1], replace(steps[-1], after=Dec("3.8203")))
+    wrong_answer = Approx(work.region.name, Dec("3.8203"))
+    check = answer_check(wrong_answer, lying, work.region, _compare, work.facts)
+    assert check.status is VStatus.FAILED
+
+
 def test_a_wrong_answer_fails() -> None:
     work, found = _work(r"y=x^2,\ y=x", "area")
     derivation = _reverified(work, found.steps)
@@ -458,6 +638,21 @@ def test_slope_check() -> None:
     assert slope_check(right, region, _compare, {}).status in OK
     wrong = replace(right, after=X)
     assert slope_check(wrong, region, _compare, {}).status is VStatus.FAILED
+
+
+def test_defined_inside_allows_an_infinite_slope_at_an_end_only() -> None:
+    def slope(s: str) -> Expr:
+        found = own_slope(_region(s + r",\ 0 \le x \le 1", "arc_length"))
+        assert found is not None
+        return found
+
+    root, circle, cube = slope(r"y=\sqrt{x}"), slope(r"y=\sqrt{1-x^2}"), slope(r"y=\sqrt[3]{x}")
+    assert defined_on((root,), X, Int(0), Int(1)) is not True
+    assert defined_inside((root,), X, Int(0), Int(1)) is True
+    assert defined_inside((circle,), X, Int(-1), Int(1)) is True
+    assert defined_inside((cube,), X, Int(0), Int(1)) is True
+    assert defined_inside((cube,), X, Int(-1), Int(1)) is None  # infinite at 0, inside
+    assert defined_inside((root,), X, Int(-1), Int(1)) is None  # not defined left of 0
 
 
 def test_sign_on_and_defined_on() -> None:

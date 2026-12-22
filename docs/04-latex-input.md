@@ -264,7 +264,7 @@ hint.
 | a property of a function | `f(x)=x^3-3x`, `y=\frac{1}{x-1}`, `x^2e^{-x}`, `g(t)=\sin t`; on an interval: `x^3-3x,\ -2 \le x \le 3` | `domain`, `range`, `intercepts`, `parity`, `period`, `asymptotes`, `critical_points`, `monotonicity`, `extrema`, `concavity`, `inflection_points` |
 | several variables | `f(x,y)=x^2+xy+y^2`, `x^3-3xy+y^3` | `critical_points`, `extrema` |
 | optimization | `x^3-3x,\ -2 \le x \le 3`; `xy,\ x+y=10`; `x^2+y^2+z^2,\ x+y+z=1` | `maximize`, `minimize` |
-| area | `y=x^2,\ y=x`; `y=x^2,\ x=0,\ x=1`; `y=\sin x,\ 0 \le x \le \pi`; `x=y^2,\ x=4` | `area` |
+| area | `y=x^2,\ y=x`; `y=x^2,\ x=0,\ x=1`; `y=\sin x,\ 0 \le x \le \pi`; `x=y^2,\ x=4`; one line: `y=\sqrt{x},\ y=0,\ x=4` | `area` |
 | volume of revolution | `y=x^2,\ y=x,\ \text{about } y=-1`; `y=\sqrt{x},\ 0 \le x \le 4` (about the x-axis) | `volume` |
 | arc length | `y=x^{3/2},\ 0 \le x \le 1` | `arc_length` |
 | identity | `\sin^2 x+\cos^2 x=1` (`prove`); `\tan x \equiv \frac{\sin x}{\cos x}` (`prove` or `auto`) | `prove` |
@@ -334,12 +334,20 @@ hint.
   about one across it) and `arc_length` (`L = \int_a^b \sqrt{1 +
   (dy/dx)^2}\,dx`), with the region's intersections, the upper curve on each
   piece and the radii in steps; the answer is `A = \frac{1}{6}`, `V =
-  \frac{7\pi}{15}`, `L = \frac{17}{12}`. Refused: a region that is not closed
-  (`app-region-open`) or has infinitely many pieces (`app-region-many`),
-  curves not defined on the interval (`app-not-continuous`), an axis
-  through the region (`app-axis-crosses`), an arc whose slope is not
-  defined at every point (`app-not-smooth`), an integral without a closed
-  form (`app-integral-unsolved`). The other tasks in several variables,
+  \frac{7\pi}{15}`, `L = \frac{17}{12}`. One line closes a region on one
+  side (`y=\sqrt{x},\ y=0,\ x=4`; `y=x^2,\ x=1` with the axis): the other
+  end is the nearest meeting point. With bounds, curves that do not meet
+  on the interval need not have a solved meeting equation (`e^x` and `x` on
+  `[0, 1]`, by interval arithmetic). An arc whose slope is infinite at an
+  end (`\sqrt{x}` on `[0, 1]`, a semicircle) is an improper integral. An
+  integral without a closed form gives a decimal answer, `L \approx
+  3.8202`. Refused: a region that is not closed (`app-region-open`), has
+  infinitely many pieces (`app-region-many`) or a piece on each side of
+  its one line (`app-region-ambiguous`), curves not defined on the
+  interval (`app-not-continuous`), curves that cross where the equation is
+  not solved (`app-meet-unsolved`), an axis through the region
+  (`app-axis-crosses`), an arc whose slope is not defined inside the
+  interval (`app-not-smooth`). The other tasks in several variables,
   and the tasks not listed here, are answered `analysis-not-yet`.
 
 ## 5. Errors
