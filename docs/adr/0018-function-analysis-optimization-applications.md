@@ -589,6 +589,87 @@ How P4.9d-3 meets these (constraints, §4 and §5; `incal.verify.lagrange`):
   line along which `f` is shown unbounded (`x^2 + y^2` on `x^2 - y^2 = 1`
   has no maximum: `optimize-unclassified`).
 
+How P4.9e meets these (applications, §6; `incal.verify.applications`):
+
+- **The region.** The curves `y = f(x)` and `y = g(x)` (`g = 0`, the axis,
+  for one curve) or `x = f(y)`, `x = g(y)`; the variable `t` is `x` or `y`.
+  Where the curves meet is solved by the equation pipeline, with its steps
+  (`app.intersections`, the fact filed under `f = g`). The ends are the
+  bounds in order, else the first and last meeting point
+  (`app-region-open` with fewer than two, `app-region-many` with
+  infinitely many). The curves must be defined on all of `[a, b]`
+  (`app-not-continuous`; interval arithmetic on their domain conditions,
+  halving where a bound does not decide). Meeting points outside the
+  bounds are set aside in a step (`app.inside`). Between consecutive cut
+  points, a test point (the simplest rational in the cell) gives the sign
+  of `f - g` (`app.upper`, its value worked out; `\approx` when it is not
+  rational); a sign the verifier's own sign test cannot decide is
+  `app-sign-undecided`.
+- **Area** (`app.area`): `A = \sum \int_p^q (\text{upper} -
+  \text{lower})\,dt`, one integral for each run of cells with the same upper
+  curve; for one curve, the curve where it lies above the axis and minus
+  the curve where it lies below.
+- **Volume, disks and washers** (axis `y = c` for curves `y = f(x)`, or
+  `x = c` for `x = g(y)`): the meeting points of each curve with the axis
+  are solved too (`app.axis-meeting`) and cut the cells. On each cell the
+  side of the axis comes from the sign of `\text{lower} - c` and `\text{upper}
+  - c` at the test point (`app.side`, showing the radii): above, `R =
+  \text{upper} - c` and `r = \text{lower} - c`; below, `R = c -
+  \text{lower}`, `r = c - \text{upper}`; a near edge on the axis gives a
+  disk (`r` left out). A cell with the axis strictly between the curves
+  is `app-axis-crosses`. `V = \sum \pi \int_p^q (R^2 - r^2)\,dt`
+  (`app.washers`; `app-disks` when every cross-section is a disk).
+- **Volume, shells** (axis `x = c` for curves `y = f(x)`, or `y = c` for
+  `x = g(y)`): the axis must not lie strictly between the ends
+  (`app-axis-crosses`); `\rho = t - c` (axis on the left) or `c - t`, and
+  `V = \sum 2\pi \int_p^q \rho\,h\,dt` with `h` the upper minus the lower curve
+  (`app.shells`). The method is the teacher's pick of §6, not a choice.
+- **Arc length** (one curve, bounds required by the router): `dy/dx` by the
+  derivative solver, its steps verified (`app.slope`); `f'` must be
+  defined on all of `[a, b]` (`app-not-smooth`: `\sqrt{x}` at 0, whose
+  integral is improper). `L = \int_a^b \sqrt{1 + (dy/dx)^2}\,dt`
+  (`app.length`). Under the root: when the slope is a sum `a + b` with `ab =
+  -\frac{1}{4}` (as in the textbook curves `\frac{x^2}{2} - \frac{\ln x}{4}` and
+  `\frac{x^3}{6} + \frac{1}{2x}`), `1 + (a + b)^2 = (a - b)^2` (`app.square`);
+  otherwise the expression is simplified (`app.radicand`; `1 + \tan^2 x =
+  \sec^2 x`); then `\sqrt{u^2} = u` (or `-u`) when interval arithmetic shows
+  `u > 0` (`u < 0`) on all of `[a, b]` (`app.root-square`). An integral
+  without a closed form (`\sin x` on `[0, \pi]`) is `app-integral-unsolved`.
+- **The integrals** are worked out by the definite-integral pipeline
+  (`app.integral`, its steps under the step; the oracle's gap closer when
+  rules are missing), then the sum tidied. An integral an engine answers
+  without steps is a `gap` step naming it (`app-integral-engine`) and makes
+  the solution `partial_steps`.
+- **Certificates.** The meeting and axis facts by their filed solutions.
+  The set-up (`app.area`, `app.washers`, `app.shells`, `app.length`) is
+  read against the verifier's own reading of the region: its own ends,
+  cut points and cells from the verified facts, its own sign of `f - g`
+  (and of `f - c`, `g - c`) on each cell, and its own integrand there
+  (`\text{upper} - \text{lower}`; `\pi(R^2 - r^2)` with its own radii; `2\pi
+  \rho h`; `\sqrt{1 + f'^2}` with its own `f'`). The pieces must follow one
+  another from `a` to `b` over whole cells, and each piece's integrand must
+  equal the verifier's on its cells (sampled inside the cell); then the
+  set-up's value is compared with mpmath quadrature over the cells. The
+  slope is compared with the verifier's own derivative on `[a, b]`; a
+  rewriting under the integral (`app.square`, `app.radicand`,
+  `app.root-square`) must keep the integrals and their bounds and give an
+  integrand equal to the old one on the interval (so `\sqrt{(x - 1)^2} = x -
+  1` fails on `[0, 3]`). The answer `A = v` needs a chain of verified steps
+  from the set-up to `v`, and `v` must equal the quadrature (30 digits).
+  A wrong upper curve, a missing split, a wrong end, a radius measured from
+  the wrong axis or a length without the `1` fails.
+- **The solvers underneath:** `definite_outcome` in `incal.pipeline` runs a
+  definite integral through the same pipeline as the `integrate` task
+  (native rules, the oracle's gap closer, the retry with the oracle).
+- Not yet: the region bounded by a curve, the axis and one line (`y =
+  \sqrt{x},\ y = 0,\ x = 4` is `route-region-bounds`); three or more curves;
+  curves that meet where neither side is solved (`e^x` and `x` on `[0,
+  1]`, which never meet: `app-meet-unsolved`, where interval arithmetic
+  could show that `e^x - x` has no zero); an axis through the region (the
+  solid of a region on both sides); improper arc lengths (`\sqrt{x}` on
+  `[0, 1]`); arc lengths without a closed form (a numerical value);
+  surfaces of revolution.
+
 Statuses: `passed` when every fact is exact; `numeric` when a fact rests on
 interval arithmetic, a numerical limit or quadrature. A numerical
 critical point (ADR-0017 §7) gives values `f(c) \approx v` certified by

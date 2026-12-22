@@ -241,9 +241,45 @@ def _solve_problem(
         return _solve_iteration_problem(source, problem, bundle, clock)
     if problem.kind in ANALYSIS_KINDS:
         return solve_analysis_problem(source, problem, bundle, use_oracle)
+    outcome = _calculus_outcome(problem, bundle.locale, clock, use_oracle, complete=complete)
+    clock.lap("verify")
+
+    steps: list[StepDoc] = steps_doc(outcome.steps, bundle) if outcome.steps else []
+    answer: AnswerDoc | None = None
+    if outcome.answer is not None:
+        shown = _labelled(problem, outcome.answer)
+        alt = [] if outcome.alt is None else [math_doc(_labelled(problem, outcome.alt))]
+        answer = AnswerDoc(latex=to_latex(shown), text=to_text(shown), alt_forms=alt)
+    clock.lap("present")
+    return SolutionDoc(
+        schema=SCHEMA_ID,
+        status=outcome.status,
+        engine_version=engine_version(),
+        problem=_problem_doc(source, problem),
+        assumptions=[],
+        answer=answer,
+        conditions=_conditions_doc(outcome),
+        verification=outcome.verification,
+        steps=steps,
+    )
+
+
+def definite_outcome(goal: Integral, locale: str, use_oracle: bool) -> _Outcome:
+    """A definite integral solved as its own problem would be (the rules'
+    steps, the oracle where they stop, the same checks): used by the
+    applications of integrals (ADR-0018 §6)."""
+    problem = Problem("integrate", goal, goal.var, kind="definite")
+    return _calculus_outcome(problem, locale, _Clock(), use_oracle, complete=True)
+
+
+def _calculus_outcome(
+    problem: Problem, locale: str, clock: _Clock, use_oracle: bool, *, complete: bool
+) -> _Outcome:
+    """The steps, the oracle's answer and the decision for a derivative,
+    integral or limit problem."""
     ctx = Context(
         variable=problem.variable,
-        locale=bundle.locale,
+        locale=locale,
         notation=problem.notation,
         fallback=_gap_closer(complete) if use_oracle else None,
     )
@@ -287,26 +323,7 @@ def _solve_problem(
             )
     if problem.kind == "integral":
         outcome = _with_constant(problem, outcome, symbolic)
-    clock.lap("verify")
-
-    steps: list[StepDoc] = steps_doc(outcome.steps, bundle) if outcome.steps else []
-    answer: AnswerDoc | None = None
-    if outcome.answer is not None:
-        shown = _labelled(problem, outcome.answer)
-        alt = [] if outcome.alt is None else [math_doc(_labelled(problem, outcome.alt))]
-        answer = AnswerDoc(latex=to_latex(shown), text=to_text(shown), alt_forms=alt)
-    clock.lap("present")
-    return SolutionDoc(
-        schema=SCHEMA_ID,
-        status=outcome.status,
-        engine_version=engine_version(),
-        problem=_problem_doc(source, problem),
-        assumptions=[],
-        answer=answer,
-        conditions=_conditions_doc(outcome),
-        verification=outcome.verification,
-        steps=steps,
-    )
+    return outcome
 
 
 @dataclass(frozen=True)
@@ -351,6 +368,8 @@ class _Outcome:
     cases: tuple[Expr, ...] = ()
     """Parameters (ADR-0017 §8): the conditions of the main case the answer
     holds in, apart from those for the problem to be defined."""
+    engine: str = ""
+    """The engine of an answer given without steps (``answer_only``)."""
 
 
 def _steps(problem: Problem, ctx: Context) -> Derivation:
@@ -589,6 +608,7 @@ def _decide(
                 None,
                 _vdoc(check.status, f"{found.source} answer; {check.method}"),
                 found.conditions,
+                engine=found.engine,
             )
     return _Outcome("unsolved", (), None, None, _vdoc(VStatus.UNKNOWN, "no verified answer"))
 

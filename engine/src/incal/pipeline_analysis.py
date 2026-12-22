@@ -172,6 +172,10 @@ def solve_analysis_problem(
     """The Solution document of an ADR-0018 problem."""
     from incal.pipeline import _symbolic_check  # noqa: PLC0415 - imports this module
 
+    if problem.kind == "application":
+        from incal.pipeline_applications import solve_application_problem  # noqa: PLC0415
+
+        return solve_application_problem(source, problem, bundle, use_oracle)
     fn = problem.function
     task = problem.task
     if fn is None or task not in SOLVERS or (fn.constraints and task not in OPTIMIZATION_TASKS):

@@ -401,6 +401,30 @@ changes only by new optional fields (`AnswerDoc.complete`, `searched`,
   two or more unknowns (`0 = -2\lambda y`). The rational-equation method
   now reads a product of fractions as one fraction (`\frac{1}{x} \cdot
   \frac{1}{x+1} = \frac{1}{6}`).
+- Applications of integrals (P4.9e, ADR-0018 §6): `area`, `volume` and
+  `arc_length` with steps. The steps solve where the curves meet (and, for
+  washers, where each curve meets the axis), set aside the meeting points
+  outside the bounds, find the upper curve on each piece from a test point
+  (and, for washers, the side of the axis and the radii), set up the
+  integrals (`A = \int_0^1 (x - x^2)\,dx`; `V = \pi\int_0^1 ((x + 1)^2 -
+  (x^2 + 1)^2)\,dx` about `y = -1`; `V = 2\pi\int_0^1 (x + 1)(x - x^2)\,dx`
+  about `x = -1`; `L = \int_1^2 \sqrt{1 + (x - \frac{1}{4x})^2}\,dx`) and work
+  each one out by the definite-integral pipeline. Arc lengths take
+  `dy/dx` by the derivative solver and simplify under the root, with the
+  perfect square `1 + (a + b)^2 = (a - b)^2` when `ab = -\frac{1}{4}`, and
+  `\sqrt{u^2} = u` where `u > 0` on the interval. Curves `x = g(y)` are
+  described with right and left. The verifier reads the region itself
+  (its own ends, cells, upper curves, radii and `f'`), checks each piece
+  of the set-up against it and the value by mpmath quadrature; a rewriting
+  under the integral must keep the integrand's values on the interval.
+  New error keys: `app-meet-unsolved`, `app-bounds-order`,
+  `app-region-open`, `app-region-many`, `app-not-continuous`,
+  `app-sign-undecided`, `app-integral-unsolved`, `app-axis-crosses`,
+  `app-slope-unsolved`, `app-not-smooth` (`volume` and `arc_length`
+  answered `analysis-not-yet` before).
+- `incal.pipeline.definite_outcome` runs one definite integral through the
+  `integrate` pipeline (rules, the oracle's gap closer and retry), for
+  pipelines that need an integral's value with its steps.
 - A product of square roots of rational numbers is written as one root
   (`\frac{\sqrt{2}\sqrt{\frac{1}{2}}}{2} = \frac{1}{2}`, `val.surd_product`).
 - Equations: a number factor that is not rational (`\ln 2`, `\pi`,

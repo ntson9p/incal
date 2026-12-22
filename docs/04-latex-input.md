@@ -302,7 +302,7 @@ hint.
   `route-region-bounds`, `route-axis-task`, `route-axis-form`,
   `route-prove-form`, `route-prove-variables`, `route-claim-input` (a
   claim under another task).
-- Solved so far (P4.9b, P4.9c-1 to P4.9c-4, P4.9d-1 to P4.9d-3): `domain`,
+- Solved so far (P4.9b, P4.9c-1 to P4.9c-4, P4.9d-1 to P4.9d-3, P4.9e): `domain`,
   `intercepts`, `parity`, `period`; `critical_points`, `monotonicity`,
   `extrema`, `concavity`, `inflection_points`, `asymptotes`, `range`,
   `maximize` and `minimize` in one variable. A function with
@@ -329,9 +329,18 @@ hint.
   Under equality constraints (`xy,\ x+y=10`; one or two, fewer than the
   variables), `maximize` and `minimize` by Lagrange multipliers; local
   ones (two variables, one constraint, by the bordered Hessian) come with
-  the note `optimize-local-only-constraint`. The other tasks in several
-  variables, and the tasks not listed here, are answered
-  `analysis-not-yet`.
+  the note `optimize-local-only-constraint`. `area`, `volume` (disks or
+  washers about a line parallel to the variable of the curves, shells
+  about one across it) and `arc_length` (`L = \int_a^b \sqrt{1 +
+  (dy/dx)^2}\,dx`), with the region's intersections, the upper curve on each
+  piece and the radii in steps; the answer is `A = \frac{1}{6}`, `V =
+  \frac{7\pi}{15}`, `L = \frac{17}{12}`. Refused: a region that is not closed
+  (`app-region-open`) or has infinitely many pieces (`app-region-many`),
+  curves not defined on the interval (`app-not-continuous`), an axis
+  through the region (`app-axis-crosses`), an arc whose slope is not
+  defined at every point (`app-not-smooth`), an integral without a closed
+  form (`app-integral-unsolved`). The other tasks in several variables,
+  and the tasks not listed here, are answered `analysis-not-yet`.
 
 ## 5. Errors
 
