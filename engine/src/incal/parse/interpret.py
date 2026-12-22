@@ -32,6 +32,7 @@ from incal.ir.nodes import (
     Apply,
     Approx,
     At,
+    Claim,
     Const,
     ConstKind,
     Dec,
@@ -78,6 +79,7 @@ from incal.parse.raw import (
     RRoot,
     RSum,
     RSystem,
+    RText,
     RTuple,
     children,
     strip,
@@ -513,12 +515,17 @@ class _Interpreter:
         r = strip(raw)
         if isinstance(r, RRel):  # one relation, at the top or as a list item
             return self._relation(r)
+        if isinstance(r, RText):
+            return Claim(r.phrase, (self._item(r.body),), Meta(span=r.span))
         if isinstance(r, RTuple):
             return self._point(r)
         return self.ir(r)
 
     def _relation(self, r: RRel) -> Expr:
-        """``a rel b``; a chain ``a < x \\le b`` is ``a < x and x \\le b``."""
+        """``a rel b``; a chain ``a < x \\le b`` is ``a < x and x \\le b``;
+        ``a \\equiv b`` is the claim ``identity`` (ADR-0018 §2)."""
+        if r.rel == "===":
+            return Claim("identity", (self.ir(r.lhs), self.ir(r.rhs)), Meta(span=r.span))
         node = _RELATION_NODES[r.rel]
         if isinstance(r.lhs, RRel):
             first = r.lhs

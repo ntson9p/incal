@@ -225,6 +225,16 @@ class RRel:
 
 
 @dataclass(frozen=True, slots=True)
+class RText:
+    """``\\text{about } y = -1``: a phrase (a key of ``vocab.PHRASES``) and
+    the relation after it (ADR-0018 §2)."""
+
+    phrase: str
+    body: Raw
+    span: Span
+
+
+@dataclass(frozen=True, slots=True)
 class RSystem:
     """A system written as an environment (``\\begin{cases} … \\end{cases}``):
     its lines, one relation each (:mod:`incal.parse.system`)."""
@@ -253,6 +263,7 @@ type Raw = (
     | RLimit
     | RAbs
     | RRel
+    | RText
     | RSystem
 )
 
@@ -301,4 +312,6 @@ def children(raw: Raw) -> tuple[Raw, ...]:
         return (raw.inner,)
     if isinstance(raw, RRel):
         return (raw.lhs, raw.rhs)
+    if isinstance(raw, RText):
+        return (raw.body,)
     return ()

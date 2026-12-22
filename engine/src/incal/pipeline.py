@@ -75,6 +75,8 @@ from incal.ir.nodes import (
 )
 from incal.ir.normal import canonical_key
 from incal.ir.subst import substitute
+from incal.pipeline_analysis import KINDS as ANALYSIS_KINDS
+from incal.pipeline_analysis import solve_analysis_problem
 from incal.present.document import (
     collect_conditions,
     math_doc,
@@ -233,6 +235,8 @@ def _solve_problem(
         return _solve_system_problem(source, problem, bundle, clock, use_oracle)
     if problem.kind == "iteration":
         return _solve_iteration_problem(source, problem, bundle, clock)
+    if problem.kind in ANALYSIS_KINDS:
+        return solve_analysis_problem(source, problem, bundle, use_oracle)
     ctx = Context(
         variable=problem.variable,
         locale=bundle.locale,

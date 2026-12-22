@@ -1,0 +1,315 @@
+# ADR-0018: Function analysis, optimization, applications and identity proofs
+
+**Status:** Accepted (2026-12-22). The product owner chose the four
+product defaults in §1, §5, §6 and §7 on 2026-12-22 (each the recommended
+option). The technical contract is in force on the `phase-4` branch.
+
+## Context
+P4.9 is the last package of Phase 4 (docs/10): function analysis (domain,
+range, parity, period, intercepts, asymptotes, extrema, concavity),
+optimization in one and several variables with Lagrange multipliers,
+applications of integrals (area, volume of revolution, arc length) and
+proofs of trigonometric identities.
+
+These problems differ from Phases 1–4.8 in two ways.
+
+- **The answer is a claim about a function.** It is not a value or a
+  solution set: "f is odd", "increasing on (−∞, −1)", "local maximum
+  f(−1) = 2", "the range is [−2, ∞)", "V = 8π/3". Most answers have
+  several parts (increasing *and* decreasing intervals, a maximum *and* a
+  minimum).
+- **The claims rest on theorems.** "f′ > 0 on (a, b), so f increases there"
+  and "f′ changes from + to − at c, so f has a local maximum there" are
+  inferences, not equalities. The verifier checks steps as `before ≡ after`
+  (values) or as "same real solutions" (statements, ADR-0017). Neither
+  covers an inference. A tangent line today rests on an end-to-end SymPy
+  comparison for the way its verified pieces combine. P4.9 needs that
+  combination checked by incal itself.
+
+The v1 contract is frozen (docs/09 §1.3): tasks, rule ids and message keys
+are open sets, and the solution schema may only gain optional fields.
+
+## Decision
+
+### 1. Tasks (a task per property; confirmed 2026-12-22)
+One task per property, so each answer is one statement and the v1 schema
+needs no new field:
+
+| Area | Tasks |
+|---|---|
+| Function analysis | `domain`, `range`, `intercepts`, `parity`, `period`, `asymptotes`, `critical_points`, `monotonicity`, `extrema`, `concavity`, `inflection_points` |
+| Optimization | `maximize`, `minimize` (also `critical_points` and `extrema` in several variables) |
+| Applications | `area`, `volume`, `arc_length` |
+| Identities | `prove` (also `auto` for an input written with `\equiv`) |
+
+An overview of all properties in one answer (Wolfram|Alpha's page) is not
+in P4.9; it can be built on these tasks later.
+
+### 2. Inputs (docs/04 §4.6)
+- **The function.** `f(x)=E` (any letter applied to one letter: `g(t)=…`),
+  `y=E` or `E`. The function is called by its given name, else `f` (`g` if
+  `E` contains `f`). The variable is the argument, else `x`, else `t`, else
+  the only letter. For the tasks that take several variables
+  (`critical_points`, `extrema`, `maximize`, `minimize`), `f(x,y)=E` or `E`
+  with its letters as the variables, in the order `x, y, z, w` then
+  alphabetical. Other letters (parameters, ADR-0017 §8) are not in P4.9:
+  `route-analysis-parameters`.
+- **An interval** after a comma restricts the variable: `a \le x \le b`,
+  `a < x < b`, mixed, or one-sided (`x \ge 0`). The
+  analysis tasks other than `parity` and `period`, and `maximize`,
+  `minimize`, take one. A periodic function whose answer would be
+  infinitely many intervals (`monotonicity`, `concavity`, `range` with
+  pieces, `extrema` of `\sin x`) needs one: `route-analysis-periodic`
+  ("give an interval such as `0 \le x \le 2\pi`"). Critical points,
+  intercepts and asymptotes of periodic functions are given as families
+  (`x = \frac{\pi}{2} + \pi k`, `k ∈ ℤ`).
+- **Constraints** (`maximize`, `minimize`): equations after the function,
+  `xy,\ x+y=10`; several for several multipliers. Inequality constraints
+  in several variables (KKT, linear programming) are not in P4.9.
+- **Regions** (`area`, `volume`): curves `y=f(x)` (with lines `y=c`) and
+  bounds `x=a`, `x=b` or `a \le x \le b`; or curves `x=g(y)` with `y`
+  bounds (horizontal strips). Two curves without bounds enclose the region
+  between their first and last intersections. One curve with bounds means
+  the region between it and the axis (`y=0`, or `x=0` for `x=g(y)`), noted
+  as an assumption. A region with three or more curves is not in P4.9.
+- **The axis** (`volume`, §6): `\text{about } y=-1` (any line `y=c` or
+  `x=c`); without it, the x-axis.
+- **Arc length**: `y=f(x),\ a \le x \le b` (or `x=g(y)`, `c \le y \le d`).
+- **Identities**: `L = R` with task `prove`, or `L \equiv R` (also under
+  `auto`); one variable.
+
+### 3. Answers: claims in the IR
+A new IR node `Claim(kind, items)` is a statement with a fixed meaning and
+a fixed English phrase (the printer writes the phrase in `\text{…}`, as
+it writes `\text{ or }` today). An answer with several parts is a `Tuple`
+with the hint `parts`, printed with `;\ `; the items of a claim are
+separated by `,\ `. The kinds:
+
+| Kind | Printed (examples) |
+|---|---|
+| `even`, `odd`, `neither` | `f \text{ is odd}`; `f \text{ is neither even nor odd}` |
+| `period` | `\text{period: } \pi` |
+| `x_intercepts`, `y_intercept` | `\text{x-intercepts: } (-1, 0),\ (1, 0)`; `\text{y-intercept: } (0, -1)` |
+| `vertical_asymptotes`, `horizontal_asymptotes`, `slant_asymptotes` | `\text{vertical asymptote: } x = 1`; `\text{slant asymptote: } y = x + 1` |
+| `increasing`, `decreasing`, `constant` | `\text{increasing on } (-\infty, -1),\ (1, \infty)` |
+| `concave_up`, `concave_down` | `\text{concave up on } (0, \infty)` |
+| `local_max`, `local_min`, `saddle` | `\text{local maximum: } f(-1) = 2`; `\text{saddle point: } (0, 0)` |
+| `inflection_points` | `\text{inflection point: } (0, 0)` |
+| `maximum`, `minimum` | `\text{maximum: } f(-1) = 2,\ f(2) = 2` |
+| `identity`, `not_identity` | `\frac{1-\cos 2x}{\sin 2x} \equiv \tan x`; `\sin 2x \not\equiv 2\sin x` |
+| `counterexample` | `\text{counterexample: } x = \frac{\pi}{2},\ 0 \neq 2` |
+| `about` (input only) | `\text{about } y = -1` |
+
+A claim with nothing listed prints the kind's "no" phrase
+(`\text{no vertical asymptotes}`, `\text{no maximum}`). Labels are
+singular or plural by count. Intervals are listed with commas,
+never as a union, because f increasing on two intervals is not increasing
+on their union (`\frac{1}{x}`). Other answers are the usual statements:
+`domain` is `x \in S` (the inequality form as an alternate form),
+`range` is `f(x) \in S`, `critical_points` is `x = -1 \text{ or } x = 1`
+(the system form in several variables), `area`, `volume` and `arc_length`
+are `A = …`, `V = …`, `L = …`. Corpora check an answer by splitting it on
+`;\ ` and the phrases of this table (as they split on `\text{ or }` today)
+and parsing the math between them. The parser reads only the two phrases
+that are inputs, `\text{about }` and `\equiv`; any other `\text{…}` is
+`parse-unsupported-text`.
+
+### 4. Verification: facts and claims
+A derivation for these tasks is a chain of **facts** about the problem's
+function, ending in **claims**.
+
+- **Definitions.** The verifier is given the problem's definitions
+  (`f(x) := E`, and `A`, `V`, `L` for applications). Before a step is
+  checked, `f(a)` becomes `E` at `a`, and `f'(a)`, `f''(a)`,
+  `\frac{\partial f}{\partial x}` become the verifier's own derivatives
+  (`incal.verify.intervals.derivative`, which does not use the solvers).
+  Then ordinary steps are checked as before: values by equality, statements
+  (`f'(x) > 0` ⇔ `x \in S`) by the same-solution certificates in the
+  variable, limits by the limit checks.
+- **Facts.** The verifier keeps the facts that verified steps establish:
+  the set where `f'` (or `f''`) is positive, negative or zero, a value
+  `f(c) = v`, a one-sided limit or a limit at `±∞`. It can also compute
+  facts itself: the domain (`domain_conditions`, extended to `\arcsin`,
+  `\arccos` and `u^v`), derivatives, and for rational functions the exact
+  sign cells of `f'` and `f''` (Sturm's theorem, `incal.verify.signs`).
+- **Claims.** A step whose result is a claim, and the answer, are checked
+  by the **claim certificate** of its kind, from the function and the
+  facts only, never from the step's own reasoning. A claim whose facts are
+  missing is `unknown`, and an `unknown` answer is not given.
+
+The certificates, by kind:
+
+- **Domain:** `x \in S` has the same real solutions as the domain
+  conditions (and the interval).
+- **Intercepts:** the x-intercepts are the solutions of `f(x) = 0` (the
+  equation certificates); the y-intercept is `(0, f(0))` when 0 is in the
+  domain, decided exactly.
+- **Parity:** even or odd when `f(-x) ≡ ±f(x)` where both are defined and
+  the domain is symmetric (`x` and `-x` give the same domain conditions);
+  neither with a witness `a`: `f(-a) ≠ ±f(a)` (exact or with a 50-digit
+  margin), or `a` in the domain and `-a` not.
+- **Period:** `T` is a period when `f(x + T) ≡ f(x)` and the domain is
+  invariant. It is the smallest when no `T/p` (`p` prime) is a period,
+  each shown by a witness point, for every prime up to a bound: for `f`
+  continuous on ℝ, a smaller period `T_0` satisfies `T_0 \ge 2Δ/M` (`M`
+  an interval-arithmetic bound of `|f'|` on `[0, T]`, `Δ` a difference of
+  two values), so `T/T_0 \le TM/(2Δ)`; when the domain leaves out
+  families of points, every period is a multiple of their spacing `d`,
+  so `T/T_0` divides `T/d`.
+- **Critical points:** the answer has the same solutions as "`x` in the
+  domain, and `f'(x) = 0` or `f'` undefined".
+- **Monotonicity, concavity:** from the sign sets of `f'` (`f''`) on the
+  domain: the claimed intervals are the maximal open intervals where `f`
+  is strictly increasing (decreasing), the sign sets joined across a
+  single point where `f` is continuous (`x^3` increases on ℝ).
+- **Local extrema, inflection points:** each claimed point is inside the
+  domain, `f` is continuous there, and the sign of `f'` (`f''`) changes
+  there as the claim says (first-derivative test); no other point of the
+  domain has such a change; the values are checked as values.
+- **Asymptotes:** vertical lines only at finite boundary points of the
+  domain (`f` is continuous on its domain), with a one-sided limit `±∞`;
+  at `±∞`, `y = L` for a finite limit, else `y = mx + b` with
+  `m = \lim f/x` and `b = \lim (f - mx)` finite; nothing else.
+- **Range, maximum, minimum (one variable):** the domain (with the
+  interval) is cut at the critical points into open pieces where `f` is
+  continuous and strictly monotonic; the image of a piece is the open
+  interval between the limits at its ends. The range is the union of these
+  images with the values at the critical points and at the ends that
+  belong to the domain. A maximum is a largest value of the range that is
+  attained, at exactly the points listed.
+- **Several variables:** critical points by the same-solutions certificate
+  of systems (ADR-0017 §6) on `∇f = 0`; the second-derivative test from the
+  verifier's own Hessian at each point (definite by Sylvester's criterion,
+  a saddle when nonsingular and indefinite, no claim when singular).
+  Lagrange candidates by the system certificate on `∇f = λ∇g`, `g = c`
+  (and the points of `g = c` where `∇g = 0`).
+- **Global claims in several variables** only when proven: a quadratic
+  with a definite Hessian; no maximum (minimum) when `f` is unbounded
+  along a line, by a limit; a constraint set that is closed and bounded
+  (a quadratic `g` with a definite top-degree part), by the extreme value
+  theorem; a linear constraint, by the one-variable image of `f` along
+  the line. Otherwise `maximize` (`minimize`) gives the local maxima
+  (minima) that the second-derivative test proves (the bordered Hessian
+  under constraints), with a note that they are local
+  (`optimize-local-only`); when the test proves none, the problem is
+  refused (`optimize-unclassified`).
+- **Area, volume, arc length:** the set-up `A = \int …` is checked against
+  the region itself: the verifier integrates `1` (area), `2πρ` with `ρ` the
+  distance to the axis (volume, the region on one side of the axis), or
+  `\sqrt{1 + f'^2}` (arc length) numerically with mpmath, with the
+  intersections it finds itself. The integral is then evaluated by the
+  definite-integral solver, whose steps are verified as before.
+- **Identities:** each step is an identity on the common domain. Trig
+  steps get an exact certificate: with `t = \tan\frac{w}{2}` for a common
+  angle `w` (`x = mw`), `\sin(kw)` and `\cos(kw)` are rational in `t`, so
+  both sides are rational functions of `t`, compared by exact rational
+  arithmetic. A claim `L \equiv R` holds when the chain leads from one
+  side to the other (or both to one form, or `L - R` to 0) through such
+  steps. `L \not\equiv R` needs a witness `x_0` in both domains where the
+  sides differ.
+
+How P4.9b meets these (domain, intercepts, parity, period):
+
+- **Facts by step** (`incal.verify.analysis.FACTS`, by rule id): a part's
+  own conditions (`fn.domain-part`: a denominator `≠ 0`, a radicand
+  `\ge 0`, `\cos u \ne 0` for `\tan u`, `-1 \le u \le 1` for
+  `\arcsin u`, `u > 0` for `u^v`); all of them together
+  (`fn.domain-conditions`); a root `\ne 0` read as its radicand `\ne 0`
+  where the root is defined (`fn.domain-nonzero`); `c \ne 0` with `c`
+  trigonometric read as `x \ne a + bk` for the solutions of `c = 0`, by
+  the verified steps that solve it (`fn.domain-leave-out`); the equation
+  `f(x) = 0` (`fn.x-intercept-equation`); the interval kept
+  (`fn.in-interval`); a symmetric domain (`fn.symmetric-domain`); and the
+  period of one part (`fn.period-part`, checked as a claim on that part).
+- **A domain answer** with families of points left out is certified by
+  its chain: the steps lead from the `fn.domain-conditions` fact to the
+  answer, each verified (the same-solutions certificate does not decide
+  `\cos(2x) \ne 0` ⇔ `x \ne \frac{\pi}{4} + \frac{\pi k}{2}` directly).
+  Test points then check that `f` is defined exactly where the answer
+  says.
+- **The x-intercepts** use the equation pipeline's outcome as a fact when
+  the same-solutions certificate is `unknown` (`\frac{x^2-4}{x-1} = 0`,
+  `e^x - 2 = 0`): the solutions of `f(x) = 0` verified there, by their
+  steps and its own checks, are the listed abscissas.
+- **Witness values** are computed and compared at 50 digits, with the
+  margin `10^{-30}` relative to their size; `neither` is `failed` when the
+  verifier proves `f` even or odd. `f(0)` is computed by exact special
+  values (`\sin 0 = 0`).
+- **Powers** `u^{p/q}` (`q` odd) are principal powers, defined for
+  `u \ge 0`; the solution says so (assumption `assume-principal-power`).
+
+Statuses: `passed` when every fact is exact; `numeric` when a fact rests on
+interval arithmetic, a numerical limit or quadrature. A numerical
+critical point (ADR-0017 §7) gives values `f(c) \approx v` certified by
+interval arithmetic on the root's interval; a range with such an end is
+not given in P4.9.
+
+### 5. Optimization (one and several variables; confirmed 2026-12-22)
+- **One variable:** on an interval or on the domain, by the closed-interval
+  method: the critical points, the ends (values, or limits at open and
+  infinite ends), then the largest and smallest. When the values approach a
+  bound that is not attained, the answer says `\text{no maximum}`.
+- **Several variables:** the gradient set to 0 (solved by the system
+  solver, ADR-0017 §6), the Hessian test at each critical point.
+- **Constraints:** Lagrange multipliers, `∇f = λ∇g` with `g = c` (one
+  multiplier per constraint), solved by the system solver; the candidates'
+  values compared under the global certificates of §4.
+- **Global or local:** the answer is a global maximum (minimum) only when
+  §4 proves it; otherwise it gives the local ones and says so.
+
+### 6. Applications (axis written `\text{about } …`; confirmed 2026-12-22)
+- **Area:** the intersections (the equation solver), which curve is on top
+  on each piece (a sign chart of the difference), one integral per piece.
+- **Volume:** about any line `y = c` or `x = c`, the region on one side of
+  it (`app-axis-crosses` otherwise). The method is the teacher's pick:
+  disks or washers when the axis is parallel to the variable of the
+  region's description (`y = f(x)` about a horizontal line), shells
+  otherwise.
+- **Arc length:** `L = \int_a^b \sqrt{1 + f'(x)^2}\,dx`, simplified before
+  integrating. An integral without a closed form is not answered in P4.9.
+
+### 7. Identity proofs (one side, with fallbacks; confirmed 2026-12-22)
+The proof starts from the more complicated side and rewrites it into the
+other with named identities (Pythagorean, reciprocal and quotient, double
+and half angle, sum and difference, factoring, common denominators), found
+by a search toward the other side. If no chain is found within the budget,
+both sides are rewritten to a common form; as a last resort, `L - R` is
+written in sines and cosines over a common denominator and reduced to 0
+with `\sin^2 + \cos^2 = 1`, a method that always succeeds for these
+identities. The solution says which method it used. A false identity is
+answered `L \not\equiv R` with a counterexample.
+
+### 8. Defaults (technical, following Stewart's *Calculus*)
+- Monotonicity and concavity are stated on open intervals; local extrema
+  only at interior points of the domain (a domain end can be a maximum or
+  minimum in `maximize`/`minimize`); critical points include the points of
+  the domain where `f'` is undefined; an inflection point is a point of
+  the domain where `f` is continuous and the concavity changes.
+- Local extrema use the first-derivative test (a sign chart, which also
+  gives monotonicity and works when `f''(c) = 0`).
+- SymPy (`calculus.util`: `continuous_domain`, `function_range`,
+  `periodicity`, `stationary_points`, `maximum`, `minimum`; `integrate`)
+  gives the corpus references and test expectations. At run time an answer
+  without steps is given only where the claim certificate verifies it from
+  facts the verifier computes itself.
+
+## Consequences
+- One new IR node (`Claim`) and a `parts` hint, with the phrase table in
+  `incal.ir.claims` (shared by the printers and the corpus checks); the
+  lexer reads `\text{…}` as one token, and the parser `\text{about }` and
+  `\equiv`. No schema change.
+- The verifier grows a fact store and claim certificates
+  (`incal.verify.analysis`), and a trigonometric certificate
+  (`incal.verify.trig`), both without SymPy. A claim is never accepted on
+  the solver's word: the solution states every fact it uses, and the
+  verifier checks each fact and each inference.
+- Rule families `fn.*`, `opt.*`, `app.*`, `id.*`; messages in
+  `analysis.ftl`, `optimization.ftl`, `applications.ftl`, `identities.ftl`.
+- Limits of P4.9 (the "not yet" list): parameters; regions with three or
+  more curves; inequality constraints in several variables; arc lengths and
+  areas without a closed form; an all-properties overview; parametric and
+  polar curves; a range with a numerical end.
+- Work packages: P4.9a contracts; P4.9b domain, intercepts, parity, period;
+  P4.9c the derivative-based properties, asymptotes and range; P4.9d
+  optimization; P4.9e applications; P4.9f identity proofs; P4.9g corpora,
+  gates and docs.

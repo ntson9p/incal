@@ -20,6 +20,8 @@ from enum import Enum
 from math import gcd
 from typing import TYPE_CHECKING
 
+from incal.ir.claims import PHRASES
+
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
@@ -660,6 +662,34 @@ class Table(Expr):
         n = len(self.header)
         rows = tuple(children[i : i + n] for i in range(n, len(children), n))
         return Table(children[:n], rows, self.meta)
+
+
+@dataclass(frozen=True, slots=True)
+class Claim(Expr):
+    """A statement about the problem's function with a fixed meaning and
+    fixed words (ADR-0018 §3): ``kind`` is a key of
+    :data:`incal.ir.claims.PHRASES`, ``items`` what it lists (intervals,
+    points, lines, values ``f(-1) = 2``; the function's name for parity;
+    the two sides of an identity). Has no numeric value."""
+
+    kind: str
+    items: tuple[Expr, ...]
+    meta: Meta | None = field(default=_NO_META, compare=False, hash=False, repr=False)
+
+    def __post_init__(self) -> None:
+        phrase = PHRASES.get(self.kind)
+        if phrase is None:
+            raise ValueError(f"unknown claim kind {self.kind!r}")
+        if phrase.layout == "subject" and len(self.items) != 1:
+            raise ValueError(f"a {self.kind!r} claim names one function")
+        if phrase.layout == "relation" and len(self.items) != 2:
+            raise ValueError(f"a {self.kind!r} claim has two sides")
+
+    def children(self) -> tuple[Expr, ...]:
+        return self.items
+
+    def rebuild(self, children: tuple[Expr, ...]) -> Expr:
+        return Claim(self.kind, children, self.meta)
 
 
 # ---------------------------------------------------------------------------

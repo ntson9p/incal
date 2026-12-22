@@ -42,7 +42,6 @@ Phase 4 adds equations (ADR-0017):
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from fractions import Fraction
 from typing import Final
 
@@ -51,6 +50,7 @@ from incal.ir.nodes import (
     And,
     Apply,
     At,
+    Claim,
     Derivative,
     Eq,
     Expr,
@@ -67,6 +67,13 @@ from incal.ir.nodes import (
 )
 from incal.ir.normal import rational_value
 from incal.ir.subst import substitute
+from incal.router import analysis
+from incal.router.problem import (
+    Iteration,
+    Problem,
+    RouteError,
+    is_inequality,
+)
 from incal.solvers.derivative.variants import Implicit, Line, dependent
 from incal.verify import equivalent
 
@@ -89,6 +96,7 @@ TASKS = (
     "bisection",
     "secant",
     "fixed_point",
+    *analysis.TASKS,
 )
 """Task names the API accepts."""
 
@@ -99,61 +107,20 @@ MAX_ITERATIONS: Final = 60
 """The most iterations a method takes (``n = 4`` asks for 4)."""
 
 
-@dataclass(frozen=True)
-class Iteration:
-    """The inputs of a named numerical method (ADR-0017 §9): the starting
-    values ``x_0`` (and ``x_1``), a bracket ``a \\le x \\le b`` for
-    bisection, and the number of iterations ``n`` (``None``: until the
-    values agree to 6 decimal places)."""
-
-    starts: tuple[Fraction, ...] = ()
-    bracket: tuple[Fraction, Fraction] | None = None
-    count: int | None = None
-
-
-class RouteError(ValueError):
-    """The problem or the task is not supported; ``key`` is a message id."""
-
-    def __init__(self, key: str, message: str) -> None:
-        super().__init__(message)
-        self.key = key
-
-
-@dataclass(frozen=True)
-class Problem:
-    """A routed problem: what to compute, as an IR goal."""
-
-    task: str
-    goal: Expr
-    variable: Sym | None
-    notation: tuple[str, ...] = ()
-    """Print hints for derivatives the rules create (``("partial",)``)."""
-    kind: str = "derivative"
-    """Which solver: ``derivative``, ``point``, ``line``, ``implicit``,
-    ``integral`` (indefinite), ``definite``, ``limit``, ``equation``,
-    ``inequality`` or ``system``."""
-    shown: Expr | None = None
-    """The problem as the reader wrote it, when that differs from ``goal``."""
-    answer_lhs: Expr | None = None
-    """What the answer is the value of (``\\frac{dy}{dx}`` for ``y = f(x)``)."""
-    line: Line | None = None
-    implicit: Implicit | None = None
-    notes: tuple[str, ...] = ()
-    """Message keys of the readings the router chose (assumptions)."""
-    unknowns: tuple[Sym, ...] = ()
-    """The unknowns of a system, in the order its answer lists them."""
-    parameters: tuple[Sym, ...] = ()
-    """The letters of an equation, inequality or system that are not
-    unknowns (ADR-0017 §8): numbers that are not known, answered under
-    conditions on them."""
-    iteration: Iteration | None = None
-    """The inputs of a named numerical method (kind ``iteration``)."""
-
-
 def route(expr: Expr, task: str = "auto") -> Problem:
     """The problem to solve for ``expr`` and the requested ``task``."""
     if task not in TASKS:
         raise RouteError("route-unknown-task", f"unknown task {task!r}")
+    if task in analysis.TASKS:
+        return analysis.analysis_problem(expr, task)
+    if task == "auto" and isinstance(expr, Claim) and expr.kind == "identity":
+        return analysis.identity_problem(expr, "prove")
+    if analysis.has_claims(expr):
+        raise RouteError(
+            "route-claim-input",
+            "\\text{about} belongs to a volume and \\equiv to an identity to prove: "
+            "choose the task volume or prove",
+        )
     if any(isinstance(n, Derivative) and n.order > MAX_DERIVATIVE_ORDER for _, n in expr.walk()):
         raise RouteError(
             "route-order-too-high",
@@ -366,13 +333,6 @@ def _has_task_nodes(e: Expr) -> bool:
     return any(isinstance(n, (Derivative, At, Integral, Limit)) for _, n in e.walk()) or any(
         isinstance(n, Apply) and "dependent" in n.hints() for _, n in e.walk()
     )
-
-
-def is_inequality(e: Expr) -> bool:
-    """``a < b`` (also ``≤``, ``>``, ``≥``, ``≠``) or a chain ``a < b \\le c``."""
-    if isinstance(e, And):
-        return len(e.items) == 2 and all(isinstance(i, (Lt, Le, Gt, Ge)) for i in e.items)
-    return isinstance(e, (Lt, Le, Gt, Ge, Ne))
 
 
 UNKNOWN_ORDER: Final = ("x", "y", "z", "w", "t")

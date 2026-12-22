@@ -227,6 +227,39 @@ changes only by new optional fields (`AnswerDoc.complete`, `searched`,
   `x \approx d` within half a unit of its last digit of one root, every
   root once for `solve`, the `n`-th value equal.
 
+- Contracts for function analysis, optimization, applications of
+  integrals and identity proofs (P4.9a,
+  [ADR-0018](docs/adr/0018-function-analysis-optimization-applications.md)):
+  the tasks `domain`, `range`, `intercepts`, `parity`, `period`,
+  `asymptotes`, `critical_points`, `monotonicity`, `extrema`, `concavity`,
+  `inflection_points`, `maximize`, `minimize`, `area`, `volume`,
+  `arc_length` and `prove` are accepted and routed (inputs in docs/04
+  §4.6); until each gets its solver it is answered `unsolved` with
+  `analysis-not-yet`. Claims in answers have fixed words
+  (`\text{local maximum: } f(-1) = 2`, parts joined by `;\ `). The
+  parser reads `\text{about } y=-1` (the axis of a volume) and `\equiv`
+  (an identity, `prove` under `auto`); any other `\text{…}` is
+  `parse-unsupported-text`, and a claim under another task is
+  `route-claim-input`. Derivatives of the problem's function print with
+  primes (`f'(x)`, `f''(-1)`).
+- Domain, intercepts, parity and period with steps (P4.9b). `domain`
+  lists what each part needs (a denominator not 0, a radicand not
+  negative, a positive logarithm argument, `\cos u \ne 0` for `\tan u`,
+  `-1 \le u \le 1` for `\arcsin u`, …), solves the inequalities together
+  and leaves out families of points (`x \ne \frac{\pi}{2} + \pi k`);
+  `intercepts` solves `f(x) = 0` with the equation solver and computes
+  `f(0)`; `parity` checks the domain's symmetry, computes `f(-x)` and
+  compares, or gives a witness point; `period` finds the period of each
+  trigonometric part, their least common multiple, and a smaller period
+  when one repeats the function (`\sin x\cos x`: `\pi`). Every answer is
+  checked by its claim certificate (`incal.verify.analysis`); a smallest
+  period by witness points for each prime that could divide it. Powers
+  `u^{p/q}` (`q` odd) are read as principal powers, noted as
+  `assume-principal-power`. Refused: parts whose domain is not modelled
+  (`domain-unsupported`), conditions that cannot be solved
+  (`domain-unsolved`), periods of non-trigonometric functions
+  (`period-unknown`) and constants (`period-constant`).
+
 ### Changed
 
 - The `route-unsupported` message names equations among the problems
