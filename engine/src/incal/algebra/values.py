@@ -545,6 +545,33 @@ def _surd_sum(parts: list[Surd]) -> Expr:
     return terms[0] if len(terms) == 1 else Add(tuple(terms))
 
 
+def _surd_product_value(e: Expr) -> Expr | None:
+    """A product or quotient of rational numbers and square roots of
+    positive rational numbers, as one ``c\\sqrt{m}`` with ``m`` square-free
+    (``\\frac{\\sqrt{2}\\sqrt{\\frac{1}{2}}}{2} = \\frac{1}{2}``,
+    ``\\sqrt{\\frac{1}{2}} = \\frac{\\sqrt{2}}{2}``): ``\\sqrt{p/q} = \\sqrt{pq}/q``."""
+    if not isinstance(e, (Mul, Frac, Neg, Root)) or e.free_symbols():
+        return None
+    if any(isinstance(n, (Apply, Const)) for _, n in e.walk()):
+        return None
+    if not any(isinstance(n, Root) for _, n in e.walk()):
+        return None
+    terms = read_sum(e)
+    if len(terms) != 1:
+        return None
+    c, n = terms[0].coef, 1
+    for base, exp in terms[0].factors:
+        k = rational_value(base)
+        if k is None or k <= 0 or exp not in (Fraction(1, 2), Fraction(-1, 2)):
+            return None
+        if exp == Fraction(-1, 2):
+            k = 1 / k
+        c /= k.denominator
+        c, n = times_sqrt(c, n, k.numerator * k.denominator)
+    out = surd_expr((c, n))
+    return None if out == e else out
+
+
 def _like_surds_value(e: Expr) -> Expr | None:
     """A sum of numbers ``c\\sqrt{m}`` with two like roots, collected
     (``3\\sqrt{3} - 9\\sqrt{3} = -6\\sqrt{3}``)."""
@@ -719,6 +746,7 @@ SURD_POWER = _value_rule("val.surd_power", "val-surd-power", _surd_power_value)
 NEGATED_SUM = _value_rule("val.negated_sum", "val-negated-sum", _negated_sum_value)
 LIKE_SURDS = _value_rule("val.like_surds", "val-like-surds", _like_surds_value)
 RATIONALIZE = _value_rule("val.rationalize", "val-rationalize", _rationalized_value)
+SURD_PRODUCT = _value_rule("val.surd_product", "val-surd-product", _surd_product_value)
 """With :data:`SURD`, tidies of values for the eye (:data:`tidy_surds`)."""
 
 VALUE_RULES: tuple[RewriteRule, ...] = (
@@ -751,12 +779,14 @@ tidy_surds: Strategy = label(
         repeat(somewhere(first_rule(RATIONALIZE)), limit=10),
         repeat(somewhere(first_rule(SURD_POWER, NEGATED_SUM)), limit=10),
         repeat(somewhere(first_rule(SURD)), limit=10),
+        repeat(somewhere(first_rule(SURD_PRODUCT)), limit=10),
         repeat(somewhere(first_rule(LIKE_SURDS)), limit=10),
     ),
 )
 """Once a value is worked out: square roots cleared from denominators,
 powers of sums with square roots multiplied out, minus signs taken into
-sums, whole powers taken out of roots, then like roots collected."""
+sums, whole powers taken out of roots, products of square roots
+multiplied, then like roots collected."""
 
 
 __all__ = [
@@ -765,6 +795,7 @@ __all__ = [
     "RATIONALIZE",
     "SURD",
     "SURD_POWER",
+    "SURD_PRODUCT",
     "VALUE_RULES",
     "evaluate",
     "log_ratio",

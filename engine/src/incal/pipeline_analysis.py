@@ -14,7 +14,7 @@ answered ``unsolved`` with ``analysis-not-yet``.
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from functools import cmp_to_key
 from itertools import pairwise
 from typing import TYPE_CHECKING, Final
@@ -88,6 +88,8 @@ from incal.solvers.analysis.chart import (
 from incal.solvers.analysis.chart import candidates_step as inflection_candidates_step
 from incal.solvers.analysis.common import fact
 from incal.solvers.analysis.image import constant_step, images_step, range_step, values_step
+from incal.solvers.analysis.optimize import candidates_step as values_at_candidates
+from incal.solvers.analysis.optimize import extreme_step
 from incal.solvers.derivative import solve_derivative
 from incal.solvers.equation import solve_equation
 from incal.solvers.inequality import inequality_form, is_set_answer
@@ -130,7 +132,7 @@ from incal.verify.chart import (
     value_of,
 )
 from incal.verify.check import verify_derivation, worst_status
-from incal.verify.image import Order, Segment, merged, range_check
+from incal.verify.image import Order, Segment, merged, period_fact_key, range_check
 from incal.verify.image import Value as RangeValue
 from incal.verify.limits import NO_LIMIT, is_no_limit
 from incal.verify.relations import holds_at
@@ -157,6 +159,9 @@ class _Found:
     verification: Verification
     notes: tuple[str, ...] = ()
     """Assumptions the solution states (message keys)."""
+    facts: Facts = field(default_factory=dict)
+    """The facts the verified steps established (for a check of the
+    answer on more than the steps saw, :func:`_on_one_period`)."""
 
 
 def solve_analysis_problem(
@@ -167,7 +172,7 @@ def solve_analysis_problem(
 
     fn = problem.function
     task = problem.task
-    if fn is None or task not in SOLVERS:
+    if fn is None or task not in SOLVERS or fn.constraints:  # constraints: P4.9d-3
         return _unsolved(source, problem, bundle, "analysis-not-yet")
     d = Definition(fn.name, fn.variables, fn.body, fn.interval)
     ctx = Context(variable=d.x, locale=bundle.locale)
@@ -202,7 +207,11 @@ def _decided(
         return _Found("unsolved", (), None, found)
     status = min(step_status, found.status, key=_ORDER.index)
     return _Found(
-        "full_steps", verified.steps, answer, Verification(status, f"steps; {found.method}")
+        "full_steps",
+        verified.steps,
+        answer,
+        Verification(status, f"steps; {found.method}"),
+        facts=facts,
     )
 
 
@@ -981,6 +990,35 @@ def _range(
     except AnalysisError as err:
         if err.key != "analysis-periodic" or d.interval is not None:
             raise
+    return _on_one_period(
+        d,
+        ctx,
+        symbolic,
+        compare,
+        oracle,
+        solve_on=lambda one: _range_on(one, ctx, symbolic, compare, oracle),
+        rule=("fn.range-period", "fn-range-period"),
+        check=lambda a, facts: range_check(a, d, compare, facts),
+    )
+
+
+def _on_one_period(
+    d: Definition,
+    ctx: Context,
+    symbolic: SymbolicCheck | None,
+    compare: Compare,
+    oracle: bool,
+    *,
+    solve_on: Callable[[Definition], _Found],
+    rule: tuple[str, str],
+    check: Callable[[Expr, Facts], Verification],
+    lift: Callable[[_Found, Expr], tuple[Expr, tuple[Step, ...]]] | None = None,
+) -> _Found:
+    """A task for a periodic function on ℝ, solved on one period
+    ``[0, P]`` (``solve_on``): the period, ``f(x + P) = f(x)`` checked as an
+    identity, the steps on ``[0, P]``, then (``lift``) the answer for ℝ and
+    the steps that give it. The answer is checked for ℝ (``check``) with the
+    facts of the steps and the fact that ``P`` is a period."""
     try:
         period = _period(d, ctx, symbolic, compare, oracle)
     except AnalysisError:
@@ -993,7 +1031,7 @@ def _range(
     x = d.x
     p = claims.items[0]
     one = Definition(d.name, d.variables, d.body, And((Le(Int(0), x), Le(x, p))))
-    found = _range_on(one, ctx, symbolic, compare, oracle)
+    found = solve_on(one)
     if found.answer is None or found.status == "unsolved":
         return found
     shifted = Apply(d.name, (add(x, p),))
@@ -1003,19 +1041,31 @@ def _range(
         "x": x,
         "interval": Interval(Int(0), p, left_open=False, right_open=False),
     }
-    shift = fact("fn.range-period", "fn-range-period", shifted, d.call, params)
+    shift = fact(*rule, shifted, d.call, params)
     checked = verify_analysis(Derivation(shifted, d.call, (shift,), 1.0), d, symbolic)
     v = checked.steps[0].verification
     assert v is not None
     if v.status not in (VStatus.PASSED, VStatus.NUMERIC):
         raise AnalysisError("analysis-periodic", "f(x + P) = f(x) is not verified")
-    status = min(
-        (period.verification.status, v.status, found.verification.status), key=_ORDER.index
-    )
+    is_period = Verification(min(period.verification.status, v.status, key=_ORDER.index), "")
+    facts = {**found.facts, period_fact_key(d, p): Fact(p, is_period)}
+    answer, more = (found.answer, ()) if lift is None else lift(found, p)
+    if more:
+        last = more[-1]
+        lifted = verify_analysis(Derivation(last.before, answer, more, 1.0), d, symbolic, facts)
+        more = lifted.steps
+        if worst_status(more) not in (VStatus.PASSED, VStatus.NUMERIC):
+            return _Found("unsolved", (), None, Verification(worst_status(more), "lifted"))
+    whole = check(answer, facts)
+    if whole.status not in (VStatus.PASSED, VStatus.NUMERIC):
+        return _Found("unsolved", (), None, whole)
+    status = min((is_period.status, found.verification.status, whole.status), key=_ORDER.index)
     return replace(
         found,
-        steps=(*period.steps, checked.steps[0], *found.steps),
-        verification=Verification(status, f"period {to_text(p)}; {found.verification.method}"),
+        steps=(*period.steps, checked.steps[0], *found.steps, *more),
+        answer=answer,
+        verification=Verification(status, f"period {to_text(p)}; {whole.method}"),
+        facts=facts,
     )
 
 
@@ -1168,6 +1218,183 @@ def _as_set(union: list[Segment]) -> Expr:
     return items[0] if len(items) == 1 else Union(tuple(items))
 
 
+# -- maximum and minimum (P4.9d) --------------------------------------------------------
+_FAMILY_INDEX: Final = Sym("k", Domain.INTEGER)
+
+
+def _optimize(
+    kind: str,
+) -> Callable[[Definition, Context, SymbolicCheck | None, Compare, bool], _Found]:
+    """The solver of ``maximize`` (``kind`` ``maximum``) or ``minimize``."""
+
+    def solve(
+        d: Definition,
+        ctx: Context,
+        symbolic: SymbolicCheck | None,
+        compare: Compare,
+        oracle: bool,
+    ) -> _Found:
+        if len(d.variables) != 1:
+            raise AnalysisError("analysis-not-yet", "several variables: P4.9d-2")
+        if d.body.free_of(d.x):
+            raise AnalysisError("analysis-constant", "a constant function")
+        try:
+            return _extreme_on(d, ctx, symbolic, compare, oracle, kind)
+        except AnalysisError as err:
+            if err.key != "analysis-periodic" or d.interval is not None:
+                raise
+        return _on_one_period(
+            d,
+            ctx,
+            symbolic,
+            compare,
+            oracle,
+            solve_on=lambda one: _extreme_on(one, ctx, symbolic, compare, oracle, kind),
+            rule=("opt.period", f"opt-{kind}-period"),
+            check=lambda a, facts: answer_check(a, d, compare, facts),
+            lift=lambda found, p: _families_of(d, found, p, ctx, compare),
+        )
+
+    return solve
+
+
+def _extreme_on(  # noqa: PLR0917 - the checks and the kind
+    d: Definition,
+    ctx: Context,
+    symbolic: SymbolicCheck | None,
+    compare: Compare,
+    oracle: bool,
+    kind: str,
+) -> _Found:
+    """The closed-interval method: the critical points, the values there
+    and at the ends that belong to the domain, the limits at the other
+    ends, and the largest (smallest) of them, or none."""
+    study = _study(d, ctx, symbolic, compare, oracle, chart=False)
+    x = d.x
+    facts = dict(study.facts)
+    steps = list(study.steps)
+    n = Numbers(compare)
+    critical = statement_values(study.critical, x)
+    if critical is None or any(family_index(c) is not None for c in critical):
+        raise AnalysisError("analysis-periodic", "infinitely many critical points")
+    where = domain_statement(d)
+    assert where is not None and where in facts
+    pieces = domain_pieces(facts[where].statement, x, n)
+    assert pieces is not None
+    # the values at the candidates, in the order of x
+    points: list[Expr] = []
+    for piece in pieces:
+        if piece.lo is not None and piece.lo_in:
+            points.append(piece.lo)
+        points.extend(c for c in critical if n.inside(c, piece.lo, piece.hi))
+        if piece.hi is not None and piece.hi_in:
+            points.append(piece.hi)
+    values: list[Expr] = []
+    children: list[Step] = []
+    for c in points:
+        worked, value = value_steps(d, c, ctx)
+        children.extend(worked)
+        values.append(value)
+    if points:
+        steps.append(values_at_candidates(d, points, values, tuple(children)))
+    # the limits at the ends that do not belong to the domain
+    limits = _Limits(d, ctx, symbolic, oracle, facts, error="optimize-limit-unsolved")
+    approached: list[tuple[Eq, Expr]] = []  # (the limit statement, its value)
+    for piece in pieces:
+        for end, inside, side in ((piece.lo, piece.lo_in, "+"), (piece.hi, piece.hi_in, "-")):
+            if end is not None and inside:
+                continue
+            if end is None:
+                target = end_point(-1 if side == "+" else 1)
+                value, step = limits.find(d.body, target, None, "fn-range-limit")
+                written = Limit(d.call, x, target, None)
+            else:
+                key = "fn-limit-right" if side == "+" else "fn-limit-left"
+                value, step = limits.find(d.body, end, side, key)
+                written = Limit(d.call, x, end, side)
+            steps.append(step)
+            if is_no_limit(value):
+                raise AnalysisError("optimize-limit-unsolved", "f has no limit at an end")
+            approached.append((Eq(written, value), value))
+    # the largest (smallest)
+    sign = 1 if kind == "maximum" else -1
+    order = Order(n)
+    numbers = [_extreme_value(v) for v in values] + [_extreme_value(v) for _, v in approached]
+    if not numbers:
+        raise AnalysisError("optimize-limit-unsolved", "no value and no limit")
+    best = numbers[0]
+    for v in numbers[1:]:
+        if sign * order.cmp(v, best) > 0:
+            best = v
+    at = [i for i, v in enumerate(values) if order.cmp(_extreme_value(v), best) == 0]
+    stated = [Eq(Apply(d.name, (c,)), v) for c, v in zip(points, values, strict=True)]
+    before: list[Expr] = [*stated, *(statement for statement, _ in approached)]
+    word = "maximum" if sign > 0 else "minimum"
+    params: dict[str, Param] = {}
+    if at:
+        claim = Claim(kind, tuple(stated[i] for i in at))
+        params["value"] = values[at[0]]
+        key = f"opt-{word}-limits" if approached else f"opt-{word}"
+    else:
+        claim = Claim(kind, ())
+        reached = next(st for st, v in approached if order.cmp(_extreme_value(v), best) == 0)
+        params["statement"] = reached
+        if mpmath.isinf(best.num):
+            key = f"opt-{word}-unbounded"
+        else:
+            params["bound"] = reached.rhs
+            key = f"opt-{word}-approached"
+    steps.append(extreme_step(d, before, claim, key, params))
+    derivation = Derivation(d.equation, claim, tuple(steps), float(len(steps)))
+    found = _decided(
+        d,
+        derivation,
+        lambda a, _steps: answer_check(a, d, compare, facts),
+        symbolic,
+        facts,
+    )
+    if found.status == "full_steps" and limits.partial:
+        found = replace(found, status="partial_steps")
+    return _finished(found, replace(study, notes=()))
+
+
+def _extreme_value(e: Expr) -> RangeValue:
+    infinite = _infinite(e)
+    if infinite:
+        return RangeValue(infinite * mpmath.inf)
+    v = value_of(e)
+    if v is None:
+        raise AnalysisError("optimize-limit-unsolved", "a value that is not a number")
+    return RangeValue(v, e)
+
+
+def _families_of(
+    d: Definition, found: _Found, period: Expr, ctx: Context, compare: Compare
+) -> tuple[Expr, tuple[Step, ...]]:
+    """The maximum (minimum) on ``[0, P]`` as families ``c + Pk`` on ℝ
+    (the point ``P`` is the family of ``0``), and the step that says so."""
+    claim = found.answer
+    assert isinstance(claim, Claim)
+    n = Numbers(compare)
+    items: list[Expr] = []
+    for item in claim.items:
+        assert isinstance(item, Eq) and isinstance(item.lhs, Apply)
+        c = item.lhs.args[0]
+        if n.sign(c, period) == 0:
+            continue  # f(P) = f(0): the family of 0
+        family = _tidy(add(c, mul(period, _FAMILY_INDEX)), ctx)
+        items.append(Eq(Apply(d.name, (family,)), item.rhs))
+    lifted = Claim(claim.kind, tuple(items))
+    params: dict[str, Param] = {
+        "f": Sym(d.name),
+        "period": period,
+        "answer": lifted,
+        "k": _FAMILY_INDEX,
+    }
+    step = fact("opt.periodic", "opt-periodic", claim, lifted, params)
+    return lifted, (step,)
+
+
 def _cells_tuple(study: _Study) -> Expr:
     return study.steps[-1].after
 
@@ -1216,6 +1443,8 @@ SOLVERS: Final[
     "inflection_points": _inflection_points,
     "asymptotes": _asymptotes,
     "range": _range,
+    "maximize": _optimize("maximum"),
+    "minimize": _optimize("minimum"),
 }
 """The tasks of ADR-0018 that have a solver."""
 

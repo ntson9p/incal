@@ -683,6 +683,7 @@ def _fact_range(
 FACTS: Final[dict[str, Callable[[Step, Definition, Compare, Facts], Verification]]] = {
     "fn.domain-of": _fact_domain_answer,
     "fn.range-values": _fact_range_values,
+    "opt.candidates": _fact_range_values,
     "fn.range-images": _fact_range_images,
     "fn.range-constant": _fact_range,
     "fn.range": _fact_range,
@@ -721,8 +722,14 @@ def claim_check(c: Claim, d: Definition, compare: Compare, facts: Facts = NO_FAC
     know yet), with the ``facts`` that verified steps established."""
     from incal.verify.asymptotes import ASYMPTOTE_CLAIMS  # noqa: PLC0415 - it imports this module
     from incal.verify.chart import CHART_CLAIMS  # noqa: PLC0415 - it imports this module
+    from incal.verify.optimize import OPTIMIZE_CLAIMS  # noqa: PLC0415 - it imports this module
 
-    check = CLAIMS.get(c.kind) or CHART_CLAIMS.get(c.kind) or ASYMPTOTE_CLAIMS.get(c.kind)
+    check = (
+        CLAIMS.get(c.kind)
+        or CHART_CLAIMS.get(c.kind)
+        or ASYMPTOTE_CLAIMS.get(c.kind)
+        or OPTIMIZE_CLAIMS.get(c.kind)
+    )
     if check is None:
         return Verification(VStatus.UNKNOWN, f"no certificate for {c.kind} claims")
     return check(c, d, compare, facts)

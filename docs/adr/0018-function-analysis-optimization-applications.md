@@ -396,6 +396,49 @@ How P4.9c-4 meets these (range):
   critical points; a limit the range needs and cannot find:
   `range-limit-unsolved`.
 
+How P4.9d-1 meets these (maximum and minimum in one variable, §5):
+
+- **The closed-interval method.** After the domain, `f'` and the
+  critical points (the study of P4.9c-1, without the sign chart): the
+  values of `f` at the critical points and at the ends of the domain that
+  belong to it (`opt.candidates`, each `f(c)` worked out and tidied), the
+  limits at the ends that do not (`\pm\infty`, or a point the domain leaves
+  out: `fn.limit`), and the largest (smallest) of them (`opt.maximum`,
+  `opt.minimum`). When a limit is larger than every value, or infinite,
+  there is no maximum (`\text{no maximum}`, with the limit that shows it).
+  The answer lists every point where `f` takes the maximum
+  (`x^3 - 3x` on `[-2, 2]`: `f(-1) = 2,\ f(2) = 2`).
+- **The certificate** (`incal.verify.optimize`) uses the verifier's own
+  images (`incal.verify.image`): on each cell of its sign chart of `f'`,
+  `f` is continuous and strictly monotonic, so its values there are an
+  open interval and it takes no largest value inside a cell. The largest
+  of the values at the points that cut the chart or end the domain and
+  of the limits at the open ends (each its own: 50 digits, or a verified
+  fact) is the maximum if a value reaches it; the claim must list exactly
+  the points with that value, or say there is none when only a limit
+  reaches it. A wrong value, a point left out or added, or a maximum
+  claimed where there is none fails.
+- **Periodic functions.** Where the study finds infinitely many critical
+  points on ℝ, as for the range: the period (`fn.period`),
+  `f(x + P) = f(x)` checked (`opt.period`), the method on `[0, P]`, then
+  the points as families `c + Pk` (`opt.periodic`; `P` is the family of
+  `0`): `\sin x`: `\text{maximum: } f(\frac{\pi}{2} + 2\pi k) = 1`. The
+  certificate checks the families on ℝ with a verified period fact
+  (the period certificate checks `f(x + P) = f(x)` and that the shift
+  keeps the domain): `f` takes on ℝ exactly its values on `[0, P]`, so
+  each family must have the step `P` and stand for a point of `[0, P)`
+  where `f` takes the maximum, each such point once. The range's
+  periodic answer is now checked on ℝ the same way.
+- Values for the eye: a product of square roots of rational numbers is
+  written as one `c\sqrt{m}` (`\frac{\sqrt{2}\sqrt{\frac{1}{2}}}{2} =
+  \frac{1}{2}`, `val.surd_product`), a verified step.
+- Not yet: several variables (P4.9d-2) and constraints (P4.9d-3), which
+  answer `analysis-not-yet`; a constant function (`analysis-constant`);
+  a function with infinitely many critical points that does not repeat
+  (`x + \sin x`: give an interval, `analysis-periodic`); critical points
+  without steps (`e^x\sin x` on `[0, \pi]`: `analysis-unverified`); a limit
+  the method needs and cannot find (`optimize-limit-unsolved`).
+
 Statuses: `passed` when every fact is exact; `numeric` when a fact rests on
 interval arithmetic, a numerical limit or quadrature. A numerical
 critical point (ADR-0017 §7) gives values `f(c) \approx v` certified by

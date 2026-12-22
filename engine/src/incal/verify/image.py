@@ -32,6 +32,7 @@ from typing import Final
 import mpmath
 
 from incal.core.steps import Verification, VStatus
+from incal.ir.build import add
 from incal.ir.nodes import (
     REALS,
     And,
@@ -42,7 +43,9 @@ from incal.ir.nodes import (
     Expr,
     FiniteSet,
     In,
+    Int,
     Interval,
+    Le,
     Sym,
     Tuple,
     Union,
@@ -350,6 +353,39 @@ def _nonempty(p: Piece, n: Numbers) -> bool:
     return order is not None and (order < 0 or (order == 0 and p.lo_in and p.hi_in))
 
 
+# -- a period -----------------------------------------------------------------------------------
+def period_fact_key(d: Definition, period: Expr) -> Eq:
+    """The key of the fact that ``period`` is a period of ``f``:
+    ``f(x + P) = f(x)``."""
+    return Eq(Apply(d.name, (add(d.x, period),)), d.call)
+
+
+def one_period(d: Definition, facts: Facts) -> tuple[Definition, Expr] | None:
+    """``f`` on ``[0, P]`` and ``P``, for a function of one variable on ℝ
+    with a verified period fact; ``None`` otherwise."""
+    if d.interval is not None or len(d.variables) != 1:
+        return None
+    x = d.x
+    for key, found in facts.items():
+        if not (
+            isinstance(key, Eq)
+            and key.rhs == d.call
+            and isinstance(key.lhs, Apply)
+            and key.lhs.fn == d.name
+            and len(key.lhs.args) == 1
+            and key.lhs.args[0] == add(x, found.statement)
+            and found.verification.status in (VStatus.PASSED, VStatus.NUMERIC)
+        ):
+            continue
+        period = found.statement
+        v = value_of(period)
+        if v is None or v <= 0:
+            continue
+        interval = And((Le(Int(0), x), Le(x, period)))
+        return Definition(d.name, d.variables, d.body, interval), period
+    return None
+
+
 def range_check(answer: Expr, d: Definition, compare: Compare, facts: Facts) -> Verification:
     """``f(x) \\in S``: ``S`` is the union of the images of the cells and
     the values taken at points of the domain."""
@@ -358,6 +394,10 @@ def range_check(answer: Expr, d: Definition, compare: Compare, facts: Facts) -> 
     claimed = set_segments(answer.set)
     if claimed is None:
         return _failed("a range is a union of intervals")
+    periodic = one_period(d, facts)
+    if periodic is not None:
+        # f takes on ℝ exactly the values it takes on one period
+        d = periodic[0]
     if d.body.free_of(d.x):
         constant = constant_range(d, compare, facts)
         if isinstance(constant, Verification):
@@ -477,6 +517,8 @@ __all__ = [
     "images",
     "images_check",
     "merged",
+    "one_period",
+    "period_fact_key",
     "range_check",
     "range_segments",
     "set_segments",

@@ -79,6 +79,8 @@ val-like-surds = We collect the like roots: { $formula }.
     .title = Collect like roots
 val-rationalize = We clear the square root from the denominator, multiplying the numerator and the denominator by its conjugate: { $formula }.
     .title = Rationalize the denominator
+val-surd-product = We multiply the square roots and take the square factors out of the root: { $formula }.
+    .title = Simplify the roots
 tidy-surds = We write the value in its simplest form: powers multiplied out, minus signs inside the brackets, roots simplified.
     .title = Tidy the value
 

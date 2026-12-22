@@ -339,6 +339,22 @@ changes only by new optional fields (`AnswerDoc.complete`, `searched`,
   critical points that does not repeat (`x + \sin x`:
   `analysis-periodic`), a limit that cannot be found
   (`range-limit-unsolved`).
+- Maximum and minimum in one variable with steps (P4.9d-1), the tasks
+  `maximize` and `minimize`, by the closed-interval method: the domain,
+  `f'` and the critical points, the values at the critical points and at
+  the ends in the domain, the limits at the other ends, and the largest
+  (smallest), at every point where `f` takes it
+  (`x^3 - 3x,\ -2 \le x \le 2`: `\text{maximum: } f(-1) = 2,\ f(2) = 2`);
+  `\text{no maximum}` when only a limit reaches it
+  (`\frac{x}{\sqrt{x^2+1}}`). A periodic function is studied on one
+  period, and its points are families (`\sin x`:
+  `f(\frac{\pi}{2} + 2\pi k) = 1`). The verifier compares its own values
+  and limits on its own sign chart; a wrong value, a point left out or
+  added, or a maximum claimed where there is none fails. Several
+  variables and constraints answer `analysis-not-yet` until P4.9d-2 and
+  P4.9d-3.
+- A product of square roots of rational numbers is written as one root
+  (`\frac{\sqrt{2}\sqrt{\frac{1}{2}}}{2} = \frac{1}{2}`, `val.surd_product`).
 - Equations: a number factor that is not rational (`\ln 2`, `\pi`,
   `\sqrt{2}`) is divided out like a rational one (`2^x\ln 2 = 0`), so
   the critical points, monotonicity and range of `2^x` have steps.
