@@ -48,6 +48,7 @@ from incal.ir.nodes import (
     Add,
     And,
     Apply,
+    Approx,
     At,
     Bounds,
     Derivative,
@@ -78,7 +79,7 @@ from incal.present.document import (
     verification_doc,
 )
 from incal.present.latex import to_latex
-from incal.present.messages import Bundle, MessageError, load_bundle
+from incal.present.messages import Bundle, MathValue, MessageError, load_bundle
 from incal.present.schema import (
     SCHEMA_ID,
     AnswerDoc,
@@ -112,6 +113,7 @@ from incal.verify import (
 )
 from incal.verify.check import SymbolicCheck, algebraic_view, derivation_conditions
 from incal.verify.limits import NO_LIMIT, is_no_limit
+from incal.verify.numeric import numeric_certificate
 from incal.verify.relations import (
     difference,
     domain_conditions,
@@ -328,6 +330,9 @@ class _Outcome:
     verification: VerificationDoc
     conditions: tuple[Expr, ...] = ()
     """Conditions the answer holds under that no step states (an oracle's)."""
+    searched: Expr | None = None
+    """Numerical roots (ADR-0017 §7): the window the answer holds in, when
+    it may miss solutions beyond it."""
 
 
 def _steps(problem: Problem, ctx: Context) -> Derivation:
@@ -818,7 +823,11 @@ def _solve_equation_problem(
         return equivalent(a, b, symbolic, where)
 
     derivation = None if found is None else verify_derivation(found, symbolic, unknown=x)
-    outcome = _decide_equation(goal, x, derivation, compare, use_oracle)
+
+    def numeric(digits: int) -> Derivation | None:
+        return solve_equation(goal, x, ctx, numeric=True, digits=digits)
+
+    outcome = _decide_equation(goal, x, derivation, compare, use_oracle, numeric)
     clock.lap("verify")
     steps = steps_doc(outcome.steps, bundle) if outcome.steps else []
     answer: AnswerDoc | None = None
@@ -826,11 +835,22 @@ def _solve_equation_problem(
     if outcome.answer is not None:
         values = finite_values(outcome.answer, x)
         alt = [math_doc(In(x, FiniteSet(values)))] if values is not None and len(values) > 1 else []
+        if outcome.alt is not None:
+            alt.append(math_doc(outcome.alt))
         answer = AnswerDoc(
             latex=to_latex(outcome.answer), text=to_text(outcome.answer), alt_forms=alt
         )
         integers = [s for s in outcome.answer.free_symbols() if s.domain is Domain.INTEGER]
         conditions = [math_doc(In(k, INTEGERS)) for k in integers]
+        if outcome.searched is not None:
+            window = math_doc(outcome.searched)
+            conditions.append(window)
+            key = "answer-incomplete"
+            answer["complete"] = False
+            answer["searched"] = window
+            shown = MathValue(to_latex(outcome.searched), to_text(outcome.searched))
+            answer["note"] = bundle.format(key, {"window": shown})
+            answer["note_key"] = key
     clock.lap("present")
     return SolutionDoc(
         schema=SCHEMA_ID,
@@ -845,16 +865,37 @@ def _solve_equation_problem(
     )
 
 
-def _decide_equation(
+def _decide_equation(  # noqa: PLR0917 - the problem, its steps and the checks
     goal: Eq,
     x: Sym,
     d: Derivation | None,
     compare: Compare,
     use_oracle: bool,
+    numeric: Callable[[int], Derivation | None] | None = None,
 ) -> _Outcome:
     """``full_steps`` when the steps are verified and reach solutions that
     the answer check accepts; else the oracle's solutions alone
-    (``answer_only``); else ``unsolved``."""
+    (``answer_only``); else, with ``numeric`` (the steps of numerical roots
+    to a number of significant digits, ADR-0017 §7), those steps when they
+    and their answer are certified; else ``unsolved``."""
+    found = _steps_outcome(goal, x, d, compare, use_oracle)
+    if found is not None:
+        return found
+    oracle = _oracle_outcome(goal, x, compare) if use_oracle else None
+    if oracle is not None:
+        return oracle
+    if numeric is not None:
+        found = _numeric_outcome(goal, x, numeric, compare, use_oracle)
+        if found is not None:
+            return found
+    return _Outcome("unsolved", (), None, None, _vdoc(VStatus.UNKNOWN, "no verified answer"))
+
+
+def _steps_outcome(
+    goal: Eq, x: Sym, d: Derivation | None, compare: Compare, use_oracle: bool
+) -> _Outcome | None:
+    """``full_steps`` for verified steps to exact solutions that the answer
+    check accepts."""
     if d is not None and _solved(d.result, x):
         step_status = worst_status(d.steps) if d.steps else VStatus.PASSED
         if step_status != VStatus.FAILED:
@@ -867,19 +908,78 @@ def _decide_equation(
                     None,
                     _vdoc(_weakest(step_status, check.status), f"steps; {check.method}"),
                 )
-    if use_oracle:
-        oracle_answer = _oracle_solutions(goal, x)
-        if oracle_answer is not None:
-            check = _answer_check(goal, oracle_answer, x, compare, use_oracle=False)
-            if check.status != VStatus.FAILED:
-                return _Outcome(
-                    "answer_only",
-                    (),
-                    oracle_answer,
-                    None,
-                    _vdoc(check.status, f"{ORACLE_NAME} answer; {check.method}"),
-                )
-    return _Outcome("unsolved", (), None, None, _vdoc(VStatus.UNKNOWN, "no verified answer"))
+    return None
+
+
+SHARP_DIGITS = 15
+"""Significant digits of the alternate form of numerical roots."""
+
+
+def _numeric_outcome(
+    goal: Eq,
+    x: Sym,
+    numeric: Callable[[int], Derivation | None],
+    compare: Compare,
+    use_oracle: bool,
+) -> _Outcome | None:
+    """Verified steps to numerical roots whose answer the certificate of
+    ADR-0017 §7 accepts, checked on its own (Sturm's count, or interval
+    arithmetic), never by SymPy; the same roots to :data:`SHARP_DIGITS`
+    significant digits, certified the same way, are the alternate form."""
+    found = numeric(4)
+    if found is None:
+        return None
+    d = verify_derivation(found, None if not use_oracle else _symbolic_check(), unknown=x)
+    approximate = _approximate(d.result, x)
+    step_status = worst_status(d.steps)
+    if step_status == VStatus.FAILED or not (approximate or _solved(d.result, x)):
+        return None
+    window = derivation_conditions(d.steps)
+    check = numeric_certificate(goal, d.result, x, compare, window)
+    if check is None or check.status not in {VStatus.PASSED, VStatus.NUMERIC}:
+        # exact values (every root a small fraction): the usual answer check
+        return None if approximate else _steps_outcome(goal, x, d, compare, use_oracle)
+    sharp = numeric(SHARP_DIGITS)
+    alt = None
+    if sharp is not None and _approximate(sharp.result, x):
+        again = same_solutions(goal, sharp.result, x, compare, window)
+        alt = sharp.result if again.status in {VStatus.PASSED, VStatus.NUMERIC} else None
+    searched = window[0] if len(window) == 1 else (And(window) if window else None)
+    return _Outcome(
+        "full_steps",
+        d.steps,
+        d.result,
+        alt,
+        _vdoc(_weakest(step_status, check.status), f"steps; {check.method}"),
+        searched=searched,
+    )
+
+
+def _approximate(e: Expr, x: Sym) -> bool:
+    """Numerical roots: ``x \\approx d`` and ``x = c`` items, one ``≈`` at
+    least."""
+    items = e.items if isinstance(e, Or) else (e,)
+    values = [i for i in items if isinstance(i, Approx) and i.lhs == x]
+    exact = [i for i in items if isinstance(i, Eq) and i.lhs == x and i.rhs.free_of(x)]
+    return bool(values) and len(values) + len(exact) == len(items)
+
+
+def _oracle_outcome(goal: Eq, x: Sym, compare: Compare) -> _Outcome | None:
+    """SymPy's solutions, ``answer_only``, when the answer check accepts
+    them."""
+    oracle_answer = _oracle_solutions(goal, x)
+    if oracle_answer is None:
+        return None
+    check = _answer_check(goal, oracle_answer, x, compare, use_oracle=False)
+    if check.status == VStatus.FAILED:
+        return None
+    return _Outcome(
+        "answer_only",
+        (),
+        oracle_answer,
+        None,
+        _vdoc(check.status, f"{ORACLE_NAME} answer; {check.method}"),
+    )
 
 
 def _solved(e: Expr, x: Sym) -> bool:
@@ -944,6 +1044,8 @@ def _oracle_solutions(goal: Eq, x: Sym) -> Expr | None:
     value; each one dropped is proven not to be a solution."""
     from incal import oracle  # noqa: PLC0415 - SymPy loads lazily
 
+    if _unreadable(goal, x):
+        return None
     try:
         found = oracle.solve_real(goal, x)
     except (oracle.OracleError, TypeError, ValueError, NotImplementedError):
@@ -958,6 +1060,22 @@ def _oracle_solutions(goal: Eq, x: Sym) -> Expr | None:
         return In(x, EMPTY_SET)
     items = tuple(Eq(x, v) for v in kept)
     return items[0] if len(items) == 1 else Or(items)
+
+
+UNREADABLE_DEGREE = 4
+"""ADR-0017 §7: SymPy is not asked to solve a polynomial equation with an
+irreducible factor of this degree or more (radical forms nobody reads, and
+``solveset`` can take its whole time limit)."""
+
+
+def _unreadable(goal: Eq, x: Sym) -> bool:
+    from incal import oracle  # noqa: PLC0415 - SymPy loads lazily
+
+    try:
+        degrees = oracle.irreducible_degrees(sub(goal.lhs, goal.rhs), x)
+    except (oracle.OracleError, TypeError, ValueError, NotImplementedError):
+        return False
+    return any(n >= UNREADABLE_DEGREE for n in degrees)
 
 
 def _outside_domain(goal: Eq, x: Sym, v: Expr) -> bool:

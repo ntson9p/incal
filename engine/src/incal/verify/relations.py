@@ -154,6 +154,7 @@ from incal.ir.normal import canonical_key, rational_value
 from incal.ir.subst import substitute
 from incal.verify.evaluate import exact_value, mp_value
 from incal.verify.monotone import reduce_statement
+from incal.verify.numeric import has_approx, numeric_certificate, numeric_shape
 from incal.verify.polynomial import degree_bound, interpolate, read_polynomial
 from incal.verify.signs import FLIPPED, decide, number_sign
 from incal.verify.signs import RELATIONS as SIGN_RELATIONS
@@ -212,8 +213,18 @@ def same_solutions(
     conditions: tuple[Expr, ...] = (),
 ) -> Verification:
     """Do the statements ``a`` and ``b`` have the same real solutions in
-    ``x``, where the ``conditions`` on other symbols hold?"""
-    return _Checker(x, compare, conditions).same(a, b, ())
+    ``x``, where the ``conditions`` on other symbols hold? Last, when no
+    exact certificate decides, interval arithmetic (ADR-0017 §7) for an
+    equation said to have no solution (``e^x = x`` and ``x \\in
+    \\varnothing``) or bracketed in intervals."""
+    found = _Checker(x, compare, conditions).same(a, b, ())
+    if found.status is not VStatus.UNKNOWN:
+        return found
+    na, nb = normal(a, x), normal(b, x)
+    if not (numeric_shape(na, x) or numeric_shape(nb, x)):
+        return found
+    last = numeric_certificate(na, nb, x, compare, conditions)
+    return last if last is not None and last.status is not VStatus.UNKNOWN else found
 
 
 def _weakest(*statuses: VStatus) -> VStatus:
@@ -585,6 +596,10 @@ class _Checker:
         na, nb = normal(a, x), normal(b, x)
         if na == nb:
             return Verification(VStatus.PASSED, "the same statement")
+        where = (*self.conditions, *context)
+        if has_approx(na) or has_approx(nb):
+            numeric = numeric_certificate(na, nb, x, self.compare, where)
+            return numeric or Verification(VStatus.UNKNOWN, "no certificate for these values")
         fa, fb = finite_values(na, x), finite_values(nb, x)
         if fa is not None and fb is not None:
             return self._same_numbers(fa, fb, context)

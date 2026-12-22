@@ -660,6 +660,25 @@ class Eq(Expr):
 
 
 @dataclass(frozen=True, slots=True)
+class Approx(Expr):
+    r"""An approximate value ``lhs \approx rhs`` of a root (ADR-0017 §7):
+    ``x \approx 1.1673`` says that one solution lies within half a unit
+    of the last digit of the decimal ``rhs``. It is an item of an answer,
+    never a problem."""
+
+    lhs: Expr
+    rhs: Expr
+    meta: Meta | None = field(default=_NO_META, compare=False, hash=False, repr=False)
+
+    def children(self) -> tuple[Expr, ...]:
+        return (self.lhs, self.rhs)
+
+    def rebuild(self, children: tuple[Expr, ...]) -> Expr:
+        lhs, rhs = children
+        return Approx(lhs, rhs, self.meta)
+
+
+@dataclass(frozen=True, slots=True)
 class Ne(Expr):
     """A condition ``lhs ≠ rhs`` (used for side conditions such as ``x ≠ 0``)."""
 

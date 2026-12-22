@@ -10,6 +10,7 @@ from incal.ir.nodes import (
     Add,
     And,
     Apply,
+    Approx,
     At,
     Bounds,
     Const,
@@ -150,8 +151,10 @@ def _node(e: Expr) -> str:
         return f"limit({_p(e.expr, 0)}, {e.var.name}, {_p(e.point, 0)}{side})"
     if isinstance(e, Eq):
         return f"{_p(e.lhs, PREC_ADD)} = {_p(e.rhs, PREC_ADD)}"
-    if isinstance(e, (Ne, Lt, Le, Gt, Ge)):
-        op = {"Ne": "!=", "Lt": "<", "Le": "<=", "Gt": ">", "Ge": ">="}[type(e).__name__]
+    if isinstance(e, (Approx, Ne, Lt, Le, Gt, Ge)):
+        op = {"Approx": "~=", "Ne": "!=", "Lt": "<", "Le": "<=", "Gt": ">", "Ge": ">="}[
+            type(e).__name__
+        ]
         return f"{_p(e.lhs, PREC_ADD)} {op} {_p(e.rhs, PREC_ADD)}"
     if isinstance(e, And) and is_chain(e):
         first, second = e.items

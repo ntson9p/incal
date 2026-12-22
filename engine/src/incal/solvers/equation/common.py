@@ -10,7 +10,7 @@ from fractions import Fraction
 from incal.algebra import poly
 from incal.core.steps import Derivation, Level, Param, Step
 from incal.ir.build import add
-from incal.ir.nodes import Add, Eq, Expr, Frac, Mul, Neg, Pow, Sym
+from incal.ir.nodes import Add, Approx, Eq, Expr, Frac, Mul, Neg, Pow, Sym
 from incal.ir.normal import rational_value
 from incal.solvers.integral.common import as_poly, poly_expr, rewrite_step
 
@@ -18,6 +18,12 @@ from incal.solvers.integral.common import as_poly, poly_expr, rewrite_step
 def is_solved(e: Expr, x: Sym) -> bool:
     """``x = a`` with ``a`` free of ``x``."""
     return isinstance(e, Eq) and e.lhs == x and e.rhs.free_of(x)
+
+
+def is_value(e: Expr, x: Sym) -> bool:
+    """``x = a`` with ``a`` free of ``x``, or a numerical root ``x \\approx d``
+    (ADR-0017 §7)."""
+    return is_solved(e, x) or (isinstance(e, Approx) and e.lhs == x and e.rhs.free_of(x))
 
 
 def is_polynomial(e: Expr, x: Sym) -> bool:

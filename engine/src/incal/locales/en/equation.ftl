@@ -359,6 +359,61 @@ eq-trig-shift-one = Adding a whole number of periods to the first angle gives th
 eq-trig-order = We list the families in order of their first angle.
     .title = Order the families
 
+## Numerical roots (ADR-0017 §7)
+
+eq-numeric-no-root = We count the real roots of { $f } with Sturm's theorem: there are none, so the equation has no real solution.
+    .title = No real solution
+
+eq-numeric-no-root-other = With interval arithmetic we show that { $f } is never 0: on every piece of the real line its values stay on one side of 0, and so they do beyond the ends.
+    .title = No real solution
+
+eq-bracket-roots-polynomial = This polynomial has no rational root and does not factor into pieces we can solve exactly, so we find its roots numerically. We write \(f(x)\) for { $f }. Sturm's theorem counts { $count } real roots, and the signs { $signs } put each one in its own interval.
+    .title = Locate the roots
+
+eq-bracket-roots-polynomial-one = This polynomial has no rational root and does not factor into pieces we can solve exactly, so we find its root numerically. We write \(f(x)\) for { $f }. Sturm's theorem counts one real root, and the signs { $signs } put it in this interval.
+    .title = Locate the root
+
+eq-bracket-roots-polynomial-multiple = This polynomial has no rational root and does not factor into pieces we can solve exactly, so we find its roots numerically. Sturm's theorem, applied to { $f } without its repeated factors, counts { $count } real roots, each in its own interval.
+    .title = Locate the roots
+
+eq-bracket-roots-polynomial-multiple-one = This polynomial has no rational root and does not factor into pieces we can solve exactly, so we find its root numerically. Sturm's theorem, applied to { $f } without its repeated factors, counts one real root, in this interval.
+    .title = Locate the root
+
+eq-bracket-roots = No exact method solves this equation, so we find its solutions numerically. We write \(f(x)\) for { $f }. With interval arithmetic we show that \(f\) changes sign ({ $signs }) and is monotonic on each interval, so each holds exactly one solution, and that \(f\) is not 0 anywhere else.
+    .title = Locate the solutions
+
+eq-bracket-roots-one = No exact method solves this equation, so we find its solution numerically. We write \(f(x)\) for { $f }. With interval arithmetic we show that \(f\) changes sign ({ $signs }) and is monotonic on this interval, so it holds exactly one solution, and that \(f\) is not 0 anywhere else.
+    .title = Locate the solution
+
+eq-bracket-roots-window = No exact method solves this equation, so we find its solutions numerically. We write \(f(x)\) for { $f }. With interval arithmetic we show that \(f\) changes sign ({ $signs }) and is monotonic on each interval, so each holds exactly one solution, and that \(f\) is not 0 anywhere else for { $window }. Beyond that we cannot rule solutions out, so we solve only there.
+    .title = Locate the solutions
+
+eq-bracket-roots-window-one = No exact method solves this equation, so we find its solution numerically. We write \(f(x)\) for { $f }. With interval arithmetic we show that \(f\) changes sign ({ $signs }) and is monotonic on this interval, so it holds exactly one solution, and that \(f\) is not 0 anywhere else for { $window }. Beyond that we cannot rule solutions out, so we solve only there.
+    .title = Locate the solution
+
+eq-refine-roots = We halve each interval again and again, keeping the half where \(f\) changes sign, until both ends round to the same value. Each solution is within half a unit of the last digit shown.
+    .title = Approximate the roots
+
+eq-refine-roots-one = We halve the interval again and again, keeping the half where \(f\) changes sign, until both ends round to the same value. The solution is within half a unit of the last digit shown.
+    .title = Approximate the root
+
+eq-refine-roots-multiple = We halve each interval again and again, keeping the half that holds the root by Sturm's count, until both ends round to the same value. Each root is within half a unit of the last digit shown.
+    .title = Approximate the roots
+
+eq-refine-roots-multiple-one = We halve the interval again and again, keeping the half that holds the root by Sturm's count, until both ends round to the same value. The root is within half a unit of the last digit shown.
+    .title = Approximate the root
+
+eq-refine-roots-exact = We halve each interval again and again, keeping the half where \(f\) changes sign, until both ends round to the same value. Each solution is within half a unit of the last digit shown, except { $exact }: substituted, each makes \(f\) exactly 0, so they are exact solutions.
+    .title = Approximate the roots
+
+eq-refine-roots-exact-one = We halve each interval again and again, keeping the half where \(f\) changes sign, until both ends round to the same value. Each solution is within half a unit of the last digit shown, except { $exact }: substituted, it makes \(f\) exactly 0, so it is an exact solution.
+    .title = Approximate the roots
+
+eq-refine-roots-one-exact = We halve the interval again and again, keeping the half where \(f\) changes sign, until it is small. It holds { $exact }: substituted, it makes \(f\) exactly 0, so it is an exact solution.
+    .title = Find the root
+
+answer-incomplete = We searched for solutions only for { $window }; there may be others outside it.
+
 ## Routing errors
 
 route-solve-form = Write an equation or an inequality to solve, for example 2x+3=7 or 2x+3<7.

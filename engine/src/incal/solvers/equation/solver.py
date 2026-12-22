@@ -38,9 +38,15 @@ The methods, tried in order:
 
 Methods 3 to 8 solve what they leave by these same methods; 3 to 7 then
 check the candidates against the conditions they kept (:mod:`.conditions`).
+
+9. :mod:`.numeric`, only when asked (``numeric=True``, after the answer
+   engines found no exact answer): numerical roots, by Sturm's theorem for
+   a polynomial and by interval arithmetic otherwise (ADR-0017 §7).
 """
 
 from __future__ import annotations
+
+from functools import partial
 
 from incal.core.rules import Context
 from incal.core.steps import Derivation
@@ -50,6 +56,7 @@ from incal.solvers.equation.common import is_solved
 from incal.solvers.equation.exponential import solve_exponential
 from incal.solvers.equation.isolate import solve_linear, solve_power
 from incal.solvers.equation.logarithmic import solve_logarithmic
+from incal.solvers.equation.numeric import solve_numeric
 from incal.solvers.equation.polynomial import solve_polynomial
 from incal.solvers.equation.radical import solve_radical
 from incal.solvers.equation.rational import solve_rational
@@ -57,14 +64,20 @@ from incal.solvers.equation.real_linear import solve_real_linear
 from incal.solvers.equation.trigonometric import solve_trigonometric
 
 
-def solve_equation(goal: Eq, x: Sym, ctx: Context) -> Derivation | None:
-    """Steps from ``goal`` to its real solutions in ``x``, or ``None``."""
+def solve_equation(
+    goal: Eq, x: Sym, ctx: Context, *, numeric: bool = False, digits: int = 4
+) -> Derivation | None:
+    """Steps from ``goal`` to its real solutions in ``x``, or ``None``. With
+    ``numeric``, numerical roots (:mod:`.numeric`) to ``digits`` significant
+    digits are the last method, in every equation the other methods leave
+    (a factor, a case)."""
     if is_solved(goal, x):
         return Derivation.identity(goal)
     for method in (solve_linear, solve_power, solve_real_linear):
         found = method(goal, x, ctx)
         if found is not None:
             return found
+    solve = partial(solve_equation, numeric=True, digits=digits) if numeric else solve_equation
     for other in (
         solve_polynomial,
         solve_rational,
@@ -74,7 +87,7 @@ def solve_equation(goal: Eq, x: Sym, ctx: Context) -> Derivation | None:
         solve_logarithmic,
         solve_trigonometric,
     ):
-        found = other(goal, x, ctx, solve_equation)
+        found = other(goal, x, ctx, solve)
         if found is not None:
             return found
-    return None
+    return solve_numeric(goal, x, ctx, digits) if numeric else None

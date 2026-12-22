@@ -30,6 +30,7 @@ from incal.ir.nodes import (
     Add,
     And,
     Apply,
+    Approx,
     At,
     Const,
     ConstKind,
@@ -89,8 +90,11 @@ type _Factor = tuple[Expr, Span]
 type _Item = tuple[str, Expr, Span]
 """A factor with the operator written before it (``"juxt"``, ``"slash"``, …)."""
 
-_RELATION_NODES: dict[str, type[Eq] | type[Lt] | type[Le] | type[Gt] | type[Ge] | type[Ne]] = {
+_RELATION_NODES: dict[
+    str, type[Eq] | type[Approx] | type[Lt] | type[Le] | type[Gt] | type[Ge] | type[Ne]
+] = {
     "=": Eq,
+    "~=": Approx,
     "<": Lt,
     "<=": Le,
     ">": Gt,

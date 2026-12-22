@@ -265,9 +265,21 @@ def test_an_oracle_set_that_fails_the_check_is_not_shown() -> None:
     assert shown == "x = 3"
 
 
-def test_no_oracle_leaves_other_equations_unsolved() -> None:
+def test_no_oracle_gives_numerical_roots() -> None:
+    """Without SymPy's exact answer, the quartic's roots come numerically
+    (ADR-0017 §7): one value within half a unit of its last digit of each of
+    SymPy's real roots (``±\\sqrt{2}``, ``1 \\pm \\sqrt{2}``)."""
     doc = solve(QUARTIC, use_oracle=False)
-    assert doc["status"] == "unsolved" and doc["answer"] is None
+    assert doc["status"] == "full_steps"
+    assert doc["verification"]["status"] == "numeric"
+    assert doc["answer"] is not None
+    pieces = doc["answer"]["latex"].split(r" \text{ or } ")
+    assert all(p.startswith(r"x \approx ") for p in pieces)
+    values = sorted(float(p.removeprefix(r"x \approx ")) for p in pieces)
+    x = sympy.Symbol("x")
+    roots = sorted(float(r) for r in sympy.real_roots(x**4 - 2 * x**3 - 3 * x**2 + 4 * x + 2))
+    assert len(values) == len(roots) == 4
+    assert all(abs(v - r) <= 0.5e-4 + 1e-12 for v, r in zip(values, roots, strict=True))
     linear = solve(r"2x+3=7", use_oracle=False)
     assert linear["status"] == "full_steps"
 

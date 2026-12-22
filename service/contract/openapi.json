@@ -304,6 +304,21 @@
             },
             "type": "array",
             "title": "Alt Forms"
+          },
+          "complete": {
+            "type": "boolean",
+            "title": "Complete"
+          },
+          "searched": {
+            "$ref": "#/components/schemas/MathDoc"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note"
+          },
+          "note_key": {
+            "type": "string",
+            "title": "Note Key"
           }
         },
         "type": "object",

@@ -136,7 +136,7 @@ _DESCENDING = (">", ">=")
 def _check_chain(first: RRel, rel: str, op: Span) -> None:
     """A second relation after ``first`` must continue an inequality chain
     in the same direction (``a < x \\le b`` or ``a > x \\ge b``)."""
-    if first.rel == "=" or rel == "=":
+    if first.rel in ("=", "~=") or rel in ("=", "~="):
         raise ParseError(
             "Only one `=` is supported for now; write each equation separately.",
             op,

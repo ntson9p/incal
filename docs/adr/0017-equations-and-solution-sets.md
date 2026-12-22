@@ -301,6 +301,86 @@ Items 1 to 3 were confirmed with P4.0, items 4 and 5 with P4.7.
   --check-answers` needs `same_system_solutions` to show the answer and the
   reference the same.
 
+### 7. Numerical roots (P4.8a; default 3 of §5)
+- **When.** Last: native steps with exact values first, then SymPy's exact
+  answer, then numerical roots. SymPy is not asked when the equation is a
+  polynomial with rational coefficients and a factor of degree 4 or more
+  that is irreducible over ℚ (SymPy's `factor_list`): its radical forms are
+  unreadable, and `solveset` can take its whole time limit on them
+  (`x^4 - 4x + 1`). The numerical method is then the last method of the
+  equation solver, so a polynomial factor left after exact factoring is
+  solved numerically inside the other steps: `(x - 1)(x^3 - 3x + 1) = 0`
+  gives `x = 1` exactly and three values `≈`.
+- **IR and form.** `Approx(x, d)`, written `x \approx 1.1673` (text
+  `x ~= 1.1673`), with `d` a decimal (`Dec`, negated for a negative value).
+  The parser reads `\approx` so that answers parse back. A problem with
+  `\approx` is refused by the router (`route-solve-form`). A value has
+  4 decimal places, or more so that it has 4 significant digits
+  (`0.0001234`), and keeps its trailing zeros. The same answer to 15
+  significant digits is an alternate form. A root that is a rational number
+  with denominator at most 12, and solves the equation exactly, is written
+  exactly (`2^x = x^2`: `x = 2`, `x = 4` and `x \approx -0.7667`).
+- **Meaning.** `x \approx d`, with `d` written to `k` decimal places, is one
+  solution `r` with `|r - d| \le \tfrac{1}{2}10^{-k}`. A statement whose
+  items are such values and exact values `x = c` has the solutions of `E`
+  when every interval `[d - h, d + h]` holds exactly one solution of `E`,
+  every `c` solves `E`, the intervals and the `c` are apart, and `E` has no
+  other solution where the step's conditions hold. A step to such a
+  statement is at best `numeric`, because a rounded value is never exact.
+- **Polynomials** with rational coefficients (degree at most
+  `poly.MAX_DEGREE`), on their squarefree part: Sturm's theorem counts the
+  real roots; they are isolated between integers, then tenths, hundredths
+  and so on, and each interval is halved, exactly in rationals, until both
+  ends round to the same value. Steps: `eq.bracket_roots` (`P = 0` to
+  `P = 0 \text{ and } x \in (1, 2)`, with the sign of `P` at the ends, a
+  `passed` step by the sign certificate of §3) and `eq.refine_roots` (to
+  `x \approx 1.1673`, by bisection). The certificate of the answer is exact:
+  Sturm's count in each `(d - h, d + h]` is 1, `P(d \pm h) \neq 0`, and the
+  count on ℝ equals the number of values.
+- **Other equations** `f(x) = 0`, `f = L - R` built from the functions the
+  verifier evaluates (`incal.verify.intervals`): interval arithmetic
+  (mpmath `iv`, rounded outward, 120 bits) on `f` and on its derivatives,
+  taken by a small differentiator in the verifier that does not use the
+  solvers. On an interval, `0 \notin F(I)` means no root. `0 \notin F'(I)`
+  (or `F'(I) \ge 0` or `\le 0` when `f` has no absolute value, so `f` is
+  analytic and not constant), with `f` of opposite signs at the ends, means
+  exactly one root. The search covers the window `[-20, 20]`, cut to the
+  bounds that the domain conditions give (`x > 0` for `\ln x`), by halving
+  intervals down to a width of `10^{-12}`. Points where the equation is
+  undefined and `|f|` is above `10^{6}` on both sides are poles, judged by
+  value, which keeps the result `numeric`.
+- **Outside the window.** On `[20, ∞)`, the root-free conclusion holds when
+  `F` excludes 0, or when for some derivative `f^{(j)}`, `j \le 3`,
+  `F^{(j)}` keeps the sign `s` on the tail and `f^{(j-1)}, …, f` have the
+  sign `s` at 20. Then each one moves away from 0 (`2^x - x^2`: `f'' > 0`,
+  `f'(20) > 0`, `f(20) > 0`). On `(-∞, -20]` the same holds with the
+  sign `(-1)^{j-i} s` for `f^{(i)}`. When a tail cannot be decided, the
+  answer holds only in the window, on that side (`x \le 20` when the left
+  tail is free of roots). The steps and the answer then carry the
+  condition `-20 \le x \le 20` (shown in `conditions`), and the answer
+  document says `complete: false` with the window in `searched` and a note
+  (`answer-incomplete`). A periodic equation such as `\tan x = x` is
+  always in this case. An interval of width `10^{-12}` inside the window
+  that is not a pole (a multiple root, an end of the domain) cannot be
+  decided: there is no numerical answer then. No root in the window and
+  a tail not decided is no answer either. The steps are `eq.move_all`
+  (to `f(x) = 0`), `eq.bracket_roots` and `eq.refine_roots`; when no root
+  is anywhere, `eq.no_real_roots` (`x \in \varnothing`), as for a
+  polynomial whose Sturm count is 0.
+- **Check of the answer**, independent of the steps: the certificate of the
+  meaning above. For a polynomial it is Sturm's. Otherwise each `≈` interval
+  must hold one root (sign change and monotonic), each exact value must
+  solve the equation (substitution, §4) with one root in an interval around
+  it, and the rest of the window must be root-free. This is covered by
+  halving intervals in the verifier's own search, plus the tails. A
+  missing root fails with its interval; a value with no root within
+  `h` fails too. SymPy is not asked. The same certificate decides a
+  claim of no solution for an equation that is not a polynomial
+  (`e^x = x`). A failure is only claimed when every condition of the
+  step on `x` is a bound the search reads; under another condition
+  (`x \ne 3`) the root found may be one it excludes, and the verdict is
+  `unknown`.
+
 ## Consequences
 - The IR, printers, normal forms and the oracle adapter (`solveset` results:
   finite sets, ℤ-periodic image sets, intervals, unions) grow by the nodes

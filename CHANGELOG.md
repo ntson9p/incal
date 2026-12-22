@@ -12,8 +12,9 @@ version is a new `/vN/` and `incal.solution/N`).
 
 Equations ([ADR-0017](docs/adr/0017-equations-and-solution-sets.md)).
 These are additions to `incal.solution/1`: the task, rule ids, message
-keys and error keys are open sets in the v1 contract, so the schema does
-not change.
+keys and error keys are open sets in the v1 contract, and the schema
+changes only by new optional fields (`AnswerDoc.complete`, `searched`,
+`note`, `note_key`, P4.8a).
 
 ### Added
 
@@ -150,6 +151,30 @@ not change.
   `oracle_solutions`, from SymPy, confirmed by Giac and for the linear ones
   by incal's certificate), run by the CI job `equations`;
   `--check-answers` compares system answers with these solutions.
+- Numerical roots (P4.8a, ADR-0017 §7), the last method for an equation
+  that the exact methods and SymPy do not solve: `x \approx 1.1673` (text
+  `x ~= 1.1673`), with 4 decimal places or 4 significant digits, exact
+  values among them where a root is a small fraction (`2^x = x^2`: `x = 2`,
+  `x = 4`, `x \approx -0.7667`), and the same answer to 15 significant
+  digits as an alternate form. Polynomials are isolated by Sturm's theorem
+  and halved exactly (`eq.bracket_roots`, `eq.refine_roots`;
+  `eq.no_real_roots` when there is no real root); other equations are
+  searched by interval arithmetic in `-20 \le x \le 20` (`eq.move_all`
+  first). A numerical root inside other steps comes out of a factor
+  (`(x-1)(x^3-3x+1) = 0`). The answer check is a certificate of its own:
+  Sturm's count, or interval arithmetic that brackets each value and
+  rules out every other root, with the tails beyond the window. SymPy is
+  no longer asked to solve a polynomial with an irreducible factor of
+  degree 4 or more (`x^4 - 4x + 1 = 0` took its whole time limit). A
+  "no solution" answer to an equation that is not a polynomial is now
+  checked by interval arithmetic too.
+- `AnswerDoc` gets four optional fields: `complete` (`false` when the
+  answer may miss solutions), `searched` (where they were searched, as
+  `-20 \le x \le 20`), and `note` / `note_key` (`answer-incomplete`). The
+  window is also among the solution's `conditions`. `\tan x = x` is such
+  an answer.
+- `\approx` parses (an answer item, so that answers parse back); a problem
+  with `\approx` is refused as `route-solve-form`.
 
 ### Changed
 

@@ -20,6 +20,7 @@ from incal.ir.nodes import (
     Add,
     And,
     Apply,
+    Approx,
     At,
     Bounds,
     Const,
@@ -90,7 +91,7 @@ _CONSTANTS = {
     ConstKind.NEG_INF: "-\\infty",
     ConstKind.UNDEFINED: "\\text{undefined}",
 }
-_RELATIONS = {"Ne": "\\neq", "Lt": "<", "Le": "\\le", "Gt": ">", "Ge": "\\ge"}
+_RELATIONS = {"Approx": "\\approx", "Ne": "\\neq", "Lt": "<", "Le": "\\le", "Gt": ">", "Ge": "\\ge"}
 CONNECTIVES = {"And": "\\text{ and }", "Or": "\\text{ or }"}
 """The words between the items of ``And`` and ``Or``: English, like the
 first release; they move to the message files with a second locale
@@ -134,7 +135,7 @@ def precedence(expr: Expr) -> int:
         return PREC_ATOM
     if isinstance(expr, (And, Or)):
         return 0
-    if isinstance(expr, (Eq, Ne, Lt, Le, Gt, Ge, In)):
+    if isinstance(expr, (Eq, Approx, Ne, Lt, Le, Gt, Ge, In)):
         return PREC_REL
     if isinstance(expr, Union):
         return PREC_ADD
@@ -265,7 +266,7 @@ class _Printer:
             return f"\\lim_{{{var}\\to {point}{side}}} {body}"
         if isinstance(e, Eq):
             return f"{self.p(e.lhs, (*path, 0), PREC_ADD)} = {self.p(e.rhs, (*path, 1), PREC_ADD)}"
-        if isinstance(e, (Ne, Lt, Le, Gt, Ge)):
+        if isinstance(e, (Approx, Ne, Lt, Le, Gt, Ge)):
             lhs, rhs = self.p(e.lhs, (*path, 0), PREC_ADD), self.p(e.rhs, (*path, 1), PREC_ADD)
             return f"{lhs} {_RELATIONS[type(e).__name__]} {rhs}"
         if isinstance(e, And) and is_chain(e):
