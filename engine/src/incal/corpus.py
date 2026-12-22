@@ -41,7 +41,19 @@ equations, an unknown that is not given being free::
     oracle_solutions = []                            # no solution
 
 and the verifier must show that the answer has the same solutions
-(:func:`incal.verify.systems.same_system_solutions`).
+(:func:`incal.verify.systems.same_system_solutions`). Numerical corpora
+(numerical roots, named methods) store the real roots, to 40 digits, and
+for a method with ``n`` iterations its last value::
+
+    oracle_roots = ['0.73908513321516064165531208767387340401']
+    oracle_window = true      # the roots in [-20, 20] (not a polynomial)
+    oracle_iterate = '2.09455148'
+
+and each value ``x \\approx d`` of the answer must lie within half a unit
+of its last digit of one reference root (an exact ``x = c`` within
+``10^{-30}``): for ``solve`` every root once, for a method one of them;
+the ``n``-th value must be ``oracle_iterate`` (a comparison of numbers,
+not the verifier: the references are independent of it).
 
 Golden files are approved Solution documents, one JSON file per problem
 (``<golden dir>/<id>.json``), compared without volatile keys.
@@ -56,12 +68,16 @@ import tomllib
 from collections.abc import Iterable, Sequence
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
+from fractions import Fraction
 from pathlib import Path
 from typing import Final, cast
 
+import mpmath
+
 from incal.core.steps import Verification, VStatus
 from incal.ir.build import mul, unknowns_of
-from incal.ir.nodes import EMPTY_SET, REALS, Add, And, Domain, Eq, Expr, In, Or, Sym
+from incal.ir.nodes import EMPTY_SET, REALS, Add, And, Approx, Domain, Eq, Expr, In, Or, Sym
+from incal.ir.normal import rational_value
 from incal.ir.subst import substitute
 from incal.parse import ParseError, parse_latex
 from incal.pipeline import solve
@@ -70,7 +86,9 @@ from incal.present.schema import AnswerDoc, SolutionDoc, StepDoc
 from incal.report import CorpusEntry
 from incal.router import RouteError, route
 from incal.verify import equivalent
+from incal.verify.evaluate import mp_value
 from incal.verify.limits import NO_LIMIT
+from incal.verify.numeric import decimal_value, half_unit
 from incal.verify.relations import same_solutions
 from incal.verify.systems import same_system_solutions
 
@@ -106,6 +124,12 @@ class CorpusProblem:
     solutions: tuple[tuple[str, ...], ...] | None = None
     """The reference solutions of a system (``oracle_solutions``): each one
     its equations ``u = value`` in LaTeX; an unknown not given is free."""
+    roots: tuple[str, ...] | None = None
+    """The real roots of a numerical problem as decimals (``oracle_roots``)."""
+    window: bool = False
+    """The roots are those in ``[-20, 20]`` (``oracle_window``)."""
+    iterate: str | None = None
+    """A method's last value after ``n`` iterations (``oracle_iterate``)."""
 
 
 @dataclass(frozen=True)
@@ -141,6 +165,9 @@ def load_corpus(path: Path) -> Corpus:
             isinstance(solutions, list) and all(isinstance(s, list) for s in solutions)
         ):
             raise CorpusError(f"{path}: problem {pid}: oracle_solutions must be a list of lists")
+        roots = raw.get("oracle_roots")
+        if roots is not None and not isinstance(roots, list):
+            raise CorpusError(f"{path}: problem {pid}: oracle_roots must be a list")
         families = raw.get("oracle_families", [])
         if not isinstance(families, list) or not all(
             isinstance(f, list) and len(f) == 2 for f in families
@@ -161,6 +188,9 @@ def load_corpus(path: Path) -> Corpus:
                 solutions=None
                 if solutions is None
                 else tuple(tuple(str(e) for e in s) for s in solutions),
+                roots=None if roots is None else tuple(str(r) for r in roots),
+                window=raw.get("oracle_window") is True,
+                iterate=str(raw["oracle_iterate"]) if "oracle_iterate" in raw else None,
             )
         )
     return Corpus(title, tuple(problems))
@@ -276,7 +306,8 @@ def answer_issues(
     problems: Sequence[CorpusProblem], entries: Sequence[CorpusEntry]
 ) -> tuple[int, list[str]]:
     """Answers of limit, equation, inequality and system problems that the
-    verifier cannot show equal to the problem's reference; returns how many
+    verifier cannot show equal to the problem's reference, and numerical
+    answers that do not match their reference roots; returns how many
     problems were compared and the issues. Problems of other families, or
     without a reference, are skipped."""
     checked = 0
@@ -291,6 +322,8 @@ def answer_issues(
             issue = _inequality_answer_issue(p, answer)
         elif p.family == "system" and p.solutions is not None:
             issue = _system_answer_issue(p, answer)
+        elif p.family == "numeric" and (p.roots is not None or p.iterate is not None):
+            issue = _numeric_answer_issue(p, answer)
         else:
             continue
         checked += 1
@@ -462,6 +495,74 @@ def _system_answer_issue(p: CorpusProblem, answer: AnswerDoc | None) -> str | No
         f"the answer {answer['latex']} is not shown to have the solutions of the reference "
         f"{reference} ({check.status.value}: {check.method})"
     )
+
+
+EXACT_TOLERANCE: Final = Fraction(1, 10**30)
+"""How close an exact value ``x = c`` must be to a reference root."""
+
+
+def _numeric_answer_issue(p: CorpusProblem, answer: AnswerDoc | None) -> str | None:
+    """Are the answer's values the reference roots (or the method's last
+    value), to the places shown?"""
+    if answer is None:
+        return "no answer"
+    latex = answer["latex"]
+    if p.iterate is not None:
+        found = _decimal_values(latex)
+        if isinstance(found, str):
+            return found
+        if len(found) != 1 or found[0][0] != Fraction(p.iterate):
+            return f"the answer {latex} is not the value {p.iterate}"
+        return None
+    refs = [Fraction(r) for r in p.roots or ()]
+    found = _decimal_values(latex)
+    if isinstance(found, str):
+        return found
+    unmatched = list(refs)
+    for value, h in found:
+        near = [r for r in refs if abs(r - value) <= h]
+        if len(near) != 1:
+            return f"{len(near)} reference roots within {h} of {value} in {latex}"
+        if near[0] not in unmatched:
+            return f"two values of {latex} are the same root"
+        unmatched.remove(near[0])
+    if p.task in ("solve", "auto") and unmatched:
+        missed = ", ".join(str(float(r)) for r in unmatched)
+        return f"the answer {latex} misses the root(s) {missed}"
+    if p.task not in ("solve", "auto") and len(found) != 1:
+        return f"a method answers one root, not {latex}"
+    return None
+
+
+def _decimal_values(latex: str) -> list[tuple[Fraction, Fraction]] | str:
+    """The values of an answer and how close each stands for a root:
+    ``x \\approx d`` within half a unit of the last digit, ``x = c`` within
+    :data:`EXACT_TOLERANCE`."""
+    if latex == to_latex(In(Sym("x"), EMPTY_SET)):
+        return []
+    out: list[tuple[Fraction, Fraction]] = []
+    for piece in latex.split(OR_LATEX):
+        try:
+            e = parse_latex(piece).expr
+        except ParseError as err:
+            return f"cannot read the answer {latex}: {err}"
+        if not isinstance(e, (Eq, Approx)) or e.rhs.free_symbols():
+            return f"the answer {latex} is not a list of values"
+        if isinstance(e, Approx):
+            found = decimal_value(e.rhs)
+            if found is None:
+                return f"cannot read the decimal in {latex}"
+            out.append((found[0], half_unit(found[1])))
+            continue
+        q = rational_value(e.rhs)
+        if q is None:
+            with mpmath.workdps(50):
+                v = mp_value(e.rhs, {})
+                if v is None or mpmath.im(v) != 0:
+                    return f"the value {to_latex(e.rhs)} is not a real number"
+                q = Fraction(mpmath.nstr(mpmath.re(v), 45))
+        out.append((q, EXACT_TOLERANCE))
+    return out
 
 
 def reference_solutions(solutions: Sequence[Sequence[str]], unknowns: tuple[Sym, ...]) -> Expr:

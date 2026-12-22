@@ -1,0 +1,680 @@
+# Phase 4 numerical corpus v1: equations with numerical roots (P4.8a) and
+# the named numerical methods (P4.8c), written in-house by an AI agent;
+# provenance, the categories and the oracles are in numeric_v1.md.
+#
+# Inputs follow docs/04-latex-input.md §4.4 and §4.5: an equation in one
+# unknown solved with task "solve", or an equation with its starting values
+# after commas (x_0=2; x_0, x_1 for the secant method; an interval for
+# bisection) and n=… for a number of iterations, with the method's task.
+#
+# Keys besides id/latex/task (the loader ignores unknown keys):
+#   category              informational;
+#   oracle_roots          the real roots of the equation to 40 significant
+#                         digits: SymPy's real_roots for a polynomial, else a
+#                         sign scan of [-20, 20] by mpmath refined and
+#                         confirmed by SymPy's nsolve;
+#   oracle_window         true: the roots listed are those in [-20, 20];
+#   oracle_iterate        a method with n iterations: its last value,
+#                         computed by SymPy from the method's formula with
+#                         the rounding of ADR-0017 §9.
+#                         The three are written by tools/numeric_corpus_check.py.
+#   expect_status         "full_steps": the gate `incal corpus run` checks.
+#
+# `incal corpus run --check-answers` checks every answer against the
+# references: each value x \approx d within half a unit of its last digit of
+# one root (every root once for "solve"); the n-th value equal. LaTeX is
+# written in TOML literal strings ('...'), so a backslash is a single
+# backslash.
+
+title = "Phase 4 numerical roots and methods v1"
+family = "numeric"
+
+# ---------------------------------------------------------------------------
+# polynomial roots (poly, 8): Polynomial equations of degree 3 to 6 whose real roots are not rational and that the exact methods and the answer engines leave to numerical roots: Sturm's count, then halving.
+# ---------------------------------------------------------------------------
+
+[[problem]]
+id = "poly001"
+latex = 'x^5-x-1=0'
+task = "solve"
+expect_status = "full_steps"
+category = "polynomial roots"
+oracle_roots = ['1.167303978261418684256045899854842180721']
+
+[[problem]]
+id = "poly002"
+latex = 'x^4-3x+1=0'
+task = "solve"
+expect_status = "full_steps"
+category = "polynomial roots"
+oracle_roots = ['0.3376667656428015332087943615184197921568', '1.307486100961981474340135860315557622103']
+
+[[problem]]
+id = "poly003"
+latex = 'x^3-3x+1=0'
+task = "solve"
+expect_status = "full_steps"
+category = "polynomial roots"
+oracle_roots = ['-1.879385241571816768108218554649462939872', '0.3472963553338606977034332535386295920008', '1.532088886237956070404785301110833347872']
+
+[[problem]]
+id = "poly004"
+latex = 'x^5-5x+1=0'
+task = "solve"
+expect_status = "full_steps"
+category = "polynomial roots"
+oracle_roots = ['-1.541651684104524759425782401443335318410', '0.2000641026299753912907337007595880351244', '1.440500397341560089318632062965329509369']
+
+[[problem]]
+id = "poly005"
+latex = 'x^4+x-3=0'
+task = "solve"
+expect_status = "full_steps"
+category = "polynomial roots"
+oracle_roots = ['-1.452626878833844021101579255818866101415', '1.164035140289769603511009562452501900787']
+
+[[problem]]
+id = "poly006"
+latex = 'x^6-x-1=0'
+task = "solve"
+expect_status = "full_steps"
+category = "polynomial roots"
+oracle_roots = ['-0.7780895986786010978806823096592944458721', '1.134724138401519492605446054506472840280']
+
+[[problem]]
+id = "poly007"
+latex = 'x^5+2x^2-1=0'
+task = "solve"
+expect_status = "full_steps"
+category = "polynomial roots"
+oracle_roots = ['-1.000000000000000000000000000000000000000', '-0.8483748957319532171056204677299810695225', '0.6609925318901199786139741268103967514368']
+
+[[problem]]
+id = "poly008"
+latex = 'x^4-4x^2+x+1=0'
+task = "solve"
+expect_status = "full_steps"
+category = "polynomial roots"
+
+# ---------------------------------------------------------------------------
+# other roots (root, 20): Equations with exponentials, logarithms, trigonometric functions and powers that have no closed-form solution: interval arithmetic in [-20, 20] and beyond.
+# ---------------------------------------------------------------------------
+oracle_roots = ['-2.061498850684642218327963354842394492784', '-0.3963385310144531102846712655613369538865', '0.6938224565045130581032800808073510694958', '1.764014925194582270509354539596380377175']
+
+[[problem]]
+id = "root001"
+latex = '\cos x=x'
+task = "solve"
+expect_status = "full_steps"
+category = "other roots"
+oracle_roots = ['0.7390851332151606416553120876738734040134']
+oracle_window = true
+
+[[problem]]
+id = "root002"
+latex = 'e^x=3x'
+task = "solve"
+expect_status = "full_steps"
+category = "other roots"
+oracle_roots = ['0.6190612867359451121523269940209222333015', '1.512134551657842473896739678072038704604']
+oracle_window = true
+
+[[problem]]
+id = "root003"
+latex = 'e^{-x}=x'
+task = "solve"
+expect_status = "full_steps"
+category = "other roots"
+oracle_roots = ['0.5671432904097838729999686622103555497538']
+oracle_window = true
+
+[[problem]]
+id = "root004"
+latex = 'x\ln x=1'
+task = "solve"
+expect_status = "full_steps"
+category = "other roots"
+oracle_roots = ['1.763222834351896710225201776951707080436']
+oracle_window = true
+
+[[problem]]
+id = "root005"
+latex = '\ln x=x-2'
+task = "solve"
+expect_status = "full_steps"
+category = "other roots"
+oracle_roots = ['0.1585943395630393621533953419875138939496', '3.146193220620582585237061028521368252889']
+oracle_window = true
+
+[[problem]]
+id = "root006"
+latex = 'x^2=\cos x'
+task = "solve"
+expect_status = "full_steps"
+category = "other roots"
+oracle_roots = ['-0.8241323123025224229609567857719911081427', '0.8241323123025224229609567857719911081427']
+oracle_window = true
+
+[[problem]]
+id = "root007"
+latex = '\sin x=\frac{x}{2}'
+task = "solve"
+expect_status = "full_steps"
+category = "other roots"
+oracle_roots = ['-1.895494267033980947144035738093601691751', '0.0', '1.895494267033980947144035738093601691751']
+oracle_window = true
+
+[[problem]]
+id = "root008"
+latex = '\tan x=x'
+task = "solve"
+expect_status = "full_steps"
+category = "other roots"
+oracle_roots = ['-17.22075527193076873957371892506096229893', '-14.06619391283147347997896560060156499694', '-10.90412165942889982714870279018868387209', '-7.725251836937707164195068933062986626378', '-4.493409457909064175307880927280322082216', '0.0', '4.493409457909064175307880927280322082216', '7.725251836937707164195068933062986626378', '10.90412165942889982714870279018868387209', '14.06619391283147347997896560060156499694', '17.22075527193076873957371892506096229893']
+oracle_window = true
+
+[[problem]]
+id = "root009"
+latex = 'e^x=x^2'
+task = "solve"
+expect_status = "full_steps"
+category = "other roots"
+oracle_roots = ['-0.7034674224983916520498186018599021303429']
+oracle_window = true
+
+[[problem]]
+id = "root010"
+latex = '2^x=x^2'
+task = "solve"
+expect_status = "full_steps"
+category = "other roots"
+oracle_roots = ['-0.7666646959621230931112044225103148480067', '2.000000000000000000000000000000000000000', '4.000000000000000000000000000000000000000']
+oracle_window = true
+
+[[problem]]
+id = "root011"
+latex = 'e^x+x=2'
+task = "solve"
+expect_status = "full_steps"
+category = "other roots"
+oracle_roots = ['0.4428544010023885831413279999993368197163']
+oracle_window = true
+
+[[problem]]
+id = "root012"
+latex = 'x^3=\cos x'
+task = "solve"
+expect_status = "full_steps"
+category = "other roots"
+oracle_roots = ['0.8654740331016144466206859011862287477929']
+oracle_window = true
+
+[[problem]]
+id = "root013"
+latex = '\sqrt{x}=\cos x'
+task = "solve"
+expect_status = "full_steps"
+category = "other roots"
+oracle_roots = ['0.6417143708728826583985653003165223718527']
+oracle_window = true
+
+[[problem]]
+id = "root014"
+latex = 'x e^x=2'
+task = "solve"
+expect_status = "full_steps"
+category = "other roots"
+oracle_roots = ['0.8526055020137254913464724146953174668985']
+oracle_window = true
+
+[[problem]]
+id = "root015"
+latex = '\ln x=\frac{1}{x}'
+task = "solve"
+expect_status = "full_steps"
+category = "other roots"
+oracle_roots = ['1.763222834351896710225201776951707080436']
+oracle_window = true
+
+[[problem]]
+id = "root016"
+latex = 'e^{-x}=\sin x'
+task = "solve"
+expect_status = "full_steps"
+category = "other roots"
+oracle_roots = ['0.5885327439818610774324520457029036885313', '3.096363932410646115625840849904024856533', '6.285049273382586533848300969784156404405', '9.424697254738521219115865183918111783373', '12.56637410168936767682201604251579820109', '15.70796311724721594229036828468796301887', '18.84955592805117152444424965806380643966']
+oracle_window = true
+
+[[problem]]
+id = "root017"
+latex = 'x+\ln x=0'
+task = "solve"
+expect_status = "full_steps"
+category = "other roots"
+oracle_roots = ['0.5671432904097838729999686622103555497538']
+oracle_window = true
+
+[[problem]]
+id = "root018"
+latex = '\arctan x=\frac{x}{2}'
+task = "solve"
+expect_status = "full_steps"
+category = "other roots"
+oracle_roots = ['-2.331122370414422613667835955917121338269', '0.0', '2.331122370414422613667835955917121338269']
+oracle_window = true
+
+[[problem]]
+id = "root019"
+latex = 'x^x=2'
+task = "solve"
+expect_status = "full_steps"
+category = "other roots"
+oracle_roots = ['1.559610469462369349970388768765002993285']
+oracle_window = true
+
+[[problem]]
+id = "root020"
+latex = 'e^x=4-x^2'
+task = "solve"
+expect_status = "full_steps"
+category = "other roots"
+
+# ---------------------------------------------------------------------------
+# Newton's method (nwt, 17): Newton's method from a start x_0, or from a sign change; with n=… a number of iterations.
+# ---------------------------------------------------------------------------
+oracle_roots = ['-1.964635597488864507622659692110977588375', '1.058006401090636308621387446123161351433']
+oracle_window = true
+
+[[problem]]
+id = "nwt001"
+latex = 'x^3-2x-5=0,\ x_0=2'
+task = "newton"
+expect_status = "full_steps"
+category = "Newton's method"
+oracle_roots = ['2.094551481542326591482386540579302963857']
+
+[[problem]]
+id = "nwt002"
+latex = 'x=\cos x,\ x_0=1'
+task = "newton"
+expect_status = "full_steps"
+category = "Newton's method"
+oracle_roots = ['0.7390851332151606416553120876738734040134']
+oracle_window = true
+
+[[problem]]
+id = "nwt003"
+latex = 'e^x=3x,\ x_0=0'
+task = "newton"
+expect_status = "full_steps"
+category = "Newton's method"
+oracle_roots = ['0.6190612867359451121523269940209222333015', '1.512134551657842473896739678072038704604']
+oracle_window = true
+
+[[problem]]
+id = "nwt004"
+latex = 'x^2-2=0,\ x_0=1'
+task = "newton"
+expect_status = "full_steps"
+category = "Newton's method"
+oracle_roots = ['-1.414213562373095048801688724209698078570', '1.414213562373095048801688724209698078570']
+
+[[problem]]
+id = "nwt005"
+latex = '\ln x=1,\ x_0=2'
+task = "newton"
+expect_status = "full_steps"
+category = "Newton's method"
+oracle_roots = ['2.718281828459045235360287471352662497757']
+oracle_window = true
+
+[[problem]]
+id = "nwt006"
+latex = 'x\sin x=1,\ x_0=1'
+task = "newton"
+expect_status = "full_steps"
+category = "Newton's method"
+oracle_roots = ['-18.90248373034244521760822967518209890278', '-15.64399737477314310180879264382812549863', '-12.64553257878910795240798538668067580398', '-9.317242941414809618601288513569511562450', '-6.439117238417246461724514840310879478657', '-2.772604708265991233953569721499279279322', '-1.114157140871930087300525178169203903954', '1.114157140871930087300525178169203903954', '2.772604708265991233953569721499279279322', '6.439117238417246461724514840310879478657', '9.317242941414809618601288513569511562450', '12.64553257878910795240798538668067580398', '15.64399737477314310180879264382812549863', '18.90248373034244521760822967518209890278']
+oracle_window = true
+
+[[problem]]
+id = "nwt007"
+latex = 'x^5+x-1=0'
+task = "newton"
+expect_status = "full_steps"
+category = "Newton's method"
+oracle_roots = ['0.7548776662466927600495088963585286918946']
+
+[[problem]]
+id = "nwt008"
+latex = 'x^3-2x-5=0'
+task = "newton"
+expect_status = "full_steps"
+category = "Newton's method"
+oracle_roots = ['2.094551481542326591482386540579302963857']
+
+[[problem]]
+id = "nwt009"
+latex = 'x^3+x+1=0,\ x_0=-1'
+task = "newton"
+expect_status = "full_steps"
+category = "Newton's method"
+oracle_roots = ['-0.6823278038280193273694837397110482568912']
+
+[[problem]]
+id = "nwt010"
+latex = '\sqrt{x}=\cos x,\ x_0=1'
+task = "newton"
+expect_status = "full_steps"
+category = "Newton's method"
+oracle_roots = ['0.6417143708728826583985653003165223718527']
+oracle_window = true
+
+[[problem]]
+id = "nwt011"
+latex = 'x^3-2x-5=0,\ x_0=2,\ n=3'
+task = "newton"
+expect_status = "full_steps"
+category = "Newton's method"
+oracle_roots = ['2.094551481542326591482386540579302963857']
+oracle_iterate = '2.09455148'
+
+[[problem]]
+id = "nwt012"
+latex = 'x^2-3=0,\ x_0=2,\ n=4'
+task = "newton"
+expect_status = "full_steps"
+category = "Newton's method"
+oracle_roots = ['-1.732050807568877293527446341505872366943', '1.732050807568877293527446341505872366943']
+oracle_iterate = '1.73205081'
+
+[[problem]]
+id = "nwt013"
+latex = 'e^{-x}=x,\ x_0=0.5'
+task = "newton"
+expect_status = "full_steps"
+category = "Newton's method"
+oracle_roots = ['0.5671432904097838729999686622103555497538']
+oracle_window = true
+
+[[problem]]
+id = "nwt014"
+latex = 'x^4-2=0,\ x_0=1'
+task = "newton"
+expect_status = "full_steps"
+category = "Newton's method"
+oracle_roots = ['-1.189207115002721066717499970560475915293', '1.189207115002721066717499970560475915293']
+
+[[problem]]
+id = "nwt015"
+latex = '\tan x=x,\ x_0=4.5'
+task = "newton"
+expect_status = "full_steps"
+category = "Newton's method"
+oracle_roots = ['-17.22075527193076873957371892506096229893', '-14.06619391283147347997896560060156499694', '-10.90412165942889982714870279018868387209', '-7.725251836937707164195068933062986626378', '-4.493409457909064175307880927280322082216', '0.0', '4.493409457909064175307880927280322082216', '7.725251836937707164195068933062986626378', '10.90412165942889982714870279018868387209', '14.06619391283147347997896560060156499694', '17.22075527193076873957371892506096229893']
+oracle_window = true
+
+[[problem]]
+id = "nwt016"
+latex = 'x^3=10,\ x_0=2'
+task = "newton"
+expect_status = "full_steps"
+category = "Newton's method"
+oracle_roots = ['2.154434690031883721759293566519350495259']
+
+[[problem]]
+id = "nwt017"
+latex = 'x=\cos x,\ x_0=0,\ n=2'
+task = "newton"
+expect_status = "full_steps"
+category = "Newton's method"
+
+# ---------------------------------------------------------------------------
+# secant method (sec, 8): The secant method from x_0 and x_1, or from a sign change.
+# ---------------------------------------------------------------------------
+oracle_roots = ['0.7390851332151606416553120876738734040134']
+oracle_window = true
+oracle_iterate = '0.75036387'
+
+[[problem]]
+id = "sec001"
+latex = 'x^3-2x-5=0,\ x_0=2,\ x_1=3'
+task = "secant"
+expect_status = "full_steps"
+category = "secant method"
+oracle_roots = ['2.094551481542326591482386540579302963857']
+
+[[problem]]
+id = "sec002"
+latex = 'x=\cos x,\ x_0=0,\ x_1=1'
+task = "secant"
+expect_status = "full_steps"
+category = "secant method"
+oracle_roots = ['0.7390851332151606416553120876738734040134']
+oracle_window = true
+
+[[problem]]
+id = "sec003"
+latex = 'e^{-x}=x'
+task = "secant"
+expect_status = "full_steps"
+category = "secant method"
+oracle_roots = ['0.5671432904097838729999686622103555497538']
+oracle_window = true
+
+[[problem]]
+id = "sec004"
+latex = 'x^2-2=0,\ x_0=1,\ x_1=2'
+task = "secant"
+expect_status = "full_steps"
+category = "secant method"
+oracle_roots = ['-1.414213562373095048801688724209698078570', '1.414213562373095048801688724209698078570']
+
+[[problem]]
+id = "sec005"
+latex = 'x^3-x-1=0'
+task = "secant"
+expect_status = "full_steps"
+category = "secant method"
+oracle_roots = ['1.324717957244746025960908854478097340734']
+
+[[problem]]
+id = "sec006"
+latex = 'x^3-x-1=0,\ x_0=1,\ x_1=2,\ n=3'
+task = "secant"
+expect_status = "full_steps"
+category = "secant method"
+oracle_roots = ['1.324717957244746025960908854478097340734']
+oracle_iterate = '1.33720645'
+
+[[problem]]
+id = "sec007"
+latex = '\ln x+x=2,\ x_0=1,\ x_1=2'
+task = "secant"
+expect_status = "full_steps"
+category = "secant method"
+oracle_roots = ['1.557145598997611416858672000000663180284']
+oracle_window = true
+
+[[problem]]
+id = "sec008"
+latex = 'x^4=5,\ x_0=1,\ x_1=2'
+task = "secant"
+expect_status = "full_steps"
+category = "secant method"
+
+# ---------------------------------------------------------------------------
+# fixed-point iteration (fix, 9): Fixed-point iteration x_{n+1} = g(x_n) for equations written x = g(x).
+# ---------------------------------------------------------------------------
+oracle_roots = ['-1.495348781221220541911898994140913395363', '1.495348781221220541911898994140913395363']
+
+[[problem]]
+id = "fix001"
+latex = 'x=\cos x,\ x_0=1'
+task = "fixed_point"
+expect_status = "full_steps"
+category = "fixed-point iteration"
+oracle_roots = ['0.7390851332151606416553120876738734040134']
+oracle_window = true
+
+[[problem]]
+id = "fix002"
+latex = 'x=e^{-x},\ x_0=0.5'
+task = "fixed_point"
+expect_status = "full_steps"
+category = "fixed-point iteration"
+oracle_roots = ['0.5671432904097838729999686622103555497538']
+oracle_window = true
+
+[[problem]]
+id = "fix003"
+latex = 'x=\sqrt{x+2},\ x_0=1'
+task = "fixed_point"
+expect_status = "full_steps"
+category = "fixed-point iteration"
+oracle_roots = ['2.000000000000000000000000000000000000000']
+oracle_window = true
+
+[[problem]]
+id = "fix004"
+latex = 'x=\frac{1}{2}\left(x+\frac{2}{x}\right),\ x_0=1'
+task = "fixed_point"
+expect_status = "full_steps"
+category = "fixed-point iteration"
+oracle_roots = ['-1.414213562373095048801688724209698078570', '1.414213562373095048801688724209698078570']
+oracle_window = true
+
+[[problem]]
+id = "fix005"
+latex = 'x=1+\frac{1}{x},\ x_0=1'
+task = "fixed_point"
+expect_status = "full_steps"
+category = "fixed-point iteration"
+oracle_roots = ['-0.6180339887498948482045868343656381177203', '1.618033988749894848204586834365638117720']
+oracle_window = true
+
+[[problem]]
+id = "fix006"
+latex = 'x=\cos x'
+task = "fixed_point"
+expect_status = "full_steps"
+category = "fixed-point iteration"
+oracle_roots = ['0.7390851332151606416553120876738734040134']
+oracle_window = true
+
+[[problem]]
+id = "fix007"
+latex = 'x=\cos x,\ x_0=1,\ n=5'
+task = "fixed_point"
+expect_status = "full_steps"
+category = "fixed-point iteration"
+oracle_roots = ['0.7390851332151606416553120876738734040134']
+oracle_window = true
+oracle_iterate = '0.70136877'
+
+[[problem]]
+id = "fix008"
+latex = 'x=\sqrt[3]{x+1},\ x_0=1'
+task = "fixed_point"
+expect_status = "full_steps"
+category = "fixed-point iteration"
+oracle_roots = ['1.324717957244746025960908854478097340734']
+oracle_window = true
+
+[[problem]]
+id = "fix009"
+latex = 'x=\frac{x^2+2}{3},\ x_0=0'
+task = "fixed_point"
+expect_status = "full_steps"
+category = "fixed-point iteration"
+
+# ---------------------------------------------------------------------------
+# bisection (bis, 10): Bisection from an interval a \le x \le b, or from a sign change.
+# ---------------------------------------------------------------------------
+oracle_roots = ['1.000000000000000000000000000000000000000', '2.000000000000000000000000000000000000000']
+
+[[problem]]
+id = "bis001"
+latex = 'x^3-2x-5=0,\ 2 \le x \le 3'
+task = "bisection"
+expect_status = "full_steps"
+category = "bisection"
+oracle_roots = ['2.094551481542326591482386540579302963857']
+
+[[problem]]
+id = "bis002"
+latex = 'x=\cos x,\ 0 \le x \le 1'
+task = "bisection"
+expect_status = "full_steps"
+category = "bisection"
+oracle_roots = ['0.7390851332151606416553120876738734040134']
+oracle_window = true
+
+[[problem]]
+id = "bis003"
+latex = 'x^2=2,\ 1 \le x \le 2'
+task = "bisection"
+expect_status = "full_steps"
+category = "bisection"
+oracle_roots = ['-1.414213562373095048801688724209698078570', '1.414213562373095048801688724209698078570']
+
+[[problem]]
+id = "bis004"
+latex = 'e^x=3x,\ 0 \le x \le 1'
+task = "bisection"
+expect_status = "full_steps"
+category = "bisection"
+oracle_roots = ['0.6190612867359451121523269940209222333015', '1.512134551657842473896739678072038704604']
+oracle_window = true
+
+[[problem]]
+id = "bis005"
+latex = 'x^3+x-1=0'
+task = "bisection"
+expect_status = "full_steps"
+category = "bisection"
+oracle_roots = ['0.6823278038280193273694837397110482568912']
+
+[[problem]]
+id = "bis006"
+latex = 'x^3-2x-5=0,\ 2 \le x \le 3,\ n=4'
+task = "bisection"
+expect_status = "full_steps"
+category = "bisection"
+oracle_roots = ['2.094551481542326591482386540579302963857']
+oracle_iterate = '2.0625'
+
+[[problem]]
+id = "bis007"
+latex = 'x^2-4=0,\ 1 \le x \le 3'
+task = "bisection"
+expect_status = "full_steps"
+category = "bisection"
+oracle_roots = ['-2.000000000000000000000000000000000000000', '2.000000000000000000000000000000000000000']
+
+[[problem]]
+id = "bis008"
+latex = '\ln x=1,\ 2 \le x \le 3'
+task = "bisection"
+expect_status = "full_steps"
+category = "bisection"
+oracle_roots = ['2.718281828459045235360287471352662497757']
+oracle_window = true
+
+[[problem]]
+id = "bis009"
+latex = 'x^3=x+1,\ 1 < x < 2'
+task = "bisection"
+expect_status = "full_steps"
+category = "bisection"
+oracle_roots = ['1.324717957244746025960908854478097340734']
+
+[[problem]]
+id = "bis010"
+latex = '\sin x=\frac{x}{2},\ 1 \le x \le 3,\ n=6'
+task = "bisection"
+expect_status = "full_steps"
+category = "bisection"
+oracle_roots = ['-1.895494267033980947144035738093601691751', '0.0', '1.895494267033980947144035738093601691751']
+oracle_window = true
+oracle_iterate = '1.90625'

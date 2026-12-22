@@ -216,6 +216,16 @@ changes only by new optional fields (`AnswerDoc.complete`, `searched`,
 - A letter with a number index is one letter: `x_0`, `x_{12}` (so systems
   in `x_1, x_2, …` work too). A longer index without braces (`x_12`) is
   refused with `parse-script-needs-braces`.
+- The numerical corpus v1 (P4.8d; 72 problems: 28 equations with
+  numerical roots and 44 named-method problems), run by the CI job
+  `equations` with the same gates. Each problem stores its real roots to
+  40 digits (`oracle_roots`; SymPy's `real_roots` for a polynomial, else an
+  mpmath sign scan of `[-20, 20]` confirmed by SymPy's `nsolve`) and, with
+  `n`, the method's last value (`oracle_iterate`, recomputed by SymPy);
+  `tools/numeric_corpus_check.py --check` recomputes them.
+  `--check-answers` for the family `numeric` compares the numbers: each
+  `x \approx d` within half a unit of its last digit of one root, every
+  root once for `solve`, the `n`-th value equal.
 
 ### Changed
 
