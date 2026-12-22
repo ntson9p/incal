@@ -77,6 +77,8 @@ val-negated-sum = We take the minus sign into the brackets: { $formula }.
     .title = Remove the brackets
 val-like-surds = We collect the like roots: { $formula }.
     .title = Collect like roots
+val-rationalize = We clear the square root from the denominator, multiplying the numerator and the denominator by its conjugate: { $formula }.
+    .title = Rationalize the denominator
 tidy-surds = We write the value in its simplest form: powers multiplied out, minus signs inside the brackets, roots simplified.
     .title = Tidy the value
 

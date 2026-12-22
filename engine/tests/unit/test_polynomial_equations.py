@@ -218,6 +218,9 @@ POLYNOMIALS = [
         ],
     ),
     (r"(x-1)(2x-2)=0", ["eq.zero_product", "eq.solve_each", "eq.same_solutions"]),
+    # a number factor that is not rational, such as \pi or \sqrt{2}
+    (r"\pi(x-1)(x+2)=0", ["eq.divide", "eq.zero_product", "eq.solve_each"]),
+    (r"\sqrt{2}x(x-3)=0", ["eq.divide", "eq.zero_product", "eq.solve_each"]),
 ]
 
 

@@ -34,6 +34,7 @@ from incal.ir.normal import rational_value
 from incal.solvers.equation.common import Steps
 from incal.solvers.equation.conditions import Solver, finish, solve_statement, under
 from incal.verify.relations import domain_conditions
+from incal.verify.signs import number_sign
 
 
 def solve_factored(goal: Eq, x: Sym, ctx: Context, solve: Solver) -> Derivation | None:
@@ -73,6 +74,17 @@ def _unsigned(e: Expr) -> Expr:
     return e.arg if isinstance(e, Neg) else e
 
 
+def _nonzero_number(e: Expr, x: Sym) -> bool:
+    """A number that is not 0: rational, or a constant such as ``\\ln 2``
+    or ``\\pi`` whose sign is decided."""
+    if not e.free_of(x):
+        return False
+    if rational_value(e) is not None:
+        return True
+    found = number_sign(e)
+    return found is not None and found[0] != 0
+
+
 def _without_number(s: Steps, side: Expr, x: Sym) -> Expr:
     """``side`` without a sign or a number factor in front, each removed by
     a step (both sides divided or multiplied by the number)."""
@@ -84,8 +96,8 @@ def _without_number(s: Steps, side: Expr, x: Sym) -> Expr:
         side = side.num
         s.go(Eq(side, Int(0)), "eq.multiply", "eq-multiply", {"c": c})
     if isinstance(side, Mul):
-        numbers = [f for f in side.factors if rational_value(f) is not None]
-        rest = [f for f in side.factors if rational_value(f) is None]
+        numbers = [f for f in side.factors if _nonzero_number(f, x)]
+        rest = [f for f in side.factors if not _nonzero_number(f, x)]
         if numbers and rest:
             c = mul(*numbers)
             side = mul(*rest)

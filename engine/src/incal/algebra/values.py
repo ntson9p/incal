@@ -37,6 +37,7 @@ from incal.ir.nodes import (
     Expr,
     Frac,
     Int,
+    Mul,
     Neg,
     Pow,
     Root,
@@ -560,6 +561,96 @@ def _like_surds_value(e: Expr) -> Expr | None:
     return _surd_sum(parts)
 
 
+Quadratic = tuple[Fraction, Fraction, int]
+"""``p + q\\sqrt{m}`` (``m = 0`` when ``q = 0``)."""
+
+
+def _quadratic(e: Expr) -> Quadratic | None:
+    """``e`` as ``p + q\\sqrt{m}`` with rational ``p``, ``q`` and one ``m``,
+    exactly (a quotient divided out), or ``None``."""
+    one = surd_of(e)
+    if one is not None:
+        c, n = one
+        return (c, Fraction(0), 0) if n == 1 else (Fraction(0), c, n)
+    if isinstance(e, Neg):
+        inner = _quadratic(e.arg)
+        return None if inner is None else (-inner[0], -inner[1], inner[2])
+    if isinstance(e, Add):
+        total: Quadratic = (Fraction(0), Fraction(0), 0)
+        for t in e.terms:
+            part = _quadratic(t)
+            if part is None:
+                return None
+            found = _plus(total, part)
+            if found is None:
+                return None
+            total = found
+        return total
+    if isinstance(e, Mul):
+        product: Quadratic = (Fraction(1), Fraction(0), 0)
+        for f in e.factors:
+            part = _quadratic(f)
+            if part is None:
+                return None
+            found = _times(product, part)
+            if found is None:
+                return None
+            product = found
+        return product
+    if isinstance(e, Frac):
+        top, bottom = _quadratic(e.num), _quadratic(e.den)
+        if top is None or bottom is None:
+            return None
+        c, d, m = bottom
+        norm = c * c - d * d * m
+        if norm == 0:
+            return None
+        return _times(top, (c / norm, -d / norm, m))
+    return None
+
+
+def _same_root(a: Quadratic, b: Quadratic) -> int | None:
+    if a[1] and b[1] and a[2] != b[2]:
+        return None
+    return a[2] if a[1] else b[2]
+
+
+def _plus(a: Quadratic, b: Quadratic) -> Quadratic | None:
+    m = _same_root(a, b)
+    if m is None:
+        return None
+    q = a[1] + b[1]
+    return (a[0] + b[0], q, m if q else 0)
+
+
+def _times(a: Quadratic, b: Quadratic) -> Quadratic | None:
+    m = _same_root(a, b)
+    if m is None:
+        return None
+    p = a[0] * b[0] + a[1] * b[1] * m
+    q = a[0] * b[1] + a[1] * b[0]
+    return (p, q, m if q else 0)
+
+
+def _rationalized_value(e: Expr) -> Expr | None:
+    """A quotient of numbers with a square root in the denominator, as
+    ``p + q\\sqrt{m}`` (``-\\frac{2(2 - \\sqrt{2})}{\\sqrt{2}} = 2 - 2\\sqrt{2}``)."""
+    inner = e.arg if isinstance(e, Neg) else e
+    if not isinstance(inner, Frac) or e.free_symbols() or _quadratic(inner.den) is None:
+        return None
+    if _quadratic(inner.den) == (rational_value(inner.den), Fraction(0), 0):
+        return None  # a rational denominator: nothing to clear
+    found = _quadratic(e)
+    if found is None:
+        return None
+    p, q, m = found
+    if not q:
+        return num(p)
+    if p < 0 < q:  # the positive term first: \\sqrt{3} - 1
+        return Add((surd_expr((q, m)), num(p)))
+    return _surd_sum([(p, 1), (q, m)])
+
+
 def _negated_sum_value(e: Expr) -> Expr | None:
     """``-(a - b)`` for numbers, the minus taken inside, positive terms
     first (``-(2 - \\sqrt{2}) = \\sqrt{2} - 2``)."""
@@ -627,6 +718,7 @@ SURD = _value_rule("val.surd", "val-surd", _surd_value)
 SURD_POWER = _value_rule("val.surd_power", "val-surd-power", _surd_power_value)
 NEGATED_SUM = _value_rule("val.negated_sum", "val-negated-sum", _negated_sum_value)
 LIKE_SURDS = _value_rule("val.like_surds", "val-like-surds", _like_surds_value)
+RATIONALIZE = _value_rule("val.rationalize", "val-rationalize", _rationalized_value)
 """With :data:`SURD`, tidies of values for the eye (:data:`tidy_surds`)."""
 
 VALUE_RULES: tuple[RewriteRule, ...] = (
@@ -656,19 +748,21 @@ and tidy again, while exact values apply."""
 tidy_surds: Strategy = label(
     "tidy-surds",
     seq(
+        repeat(somewhere(first_rule(RATIONALIZE)), limit=10),
         repeat(somewhere(first_rule(SURD_POWER, NEGATED_SUM)), limit=10),
         repeat(somewhere(first_rule(SURD)), limit=10),
         repeat(somewhere(first_rule(LIKE_SURDS)), limit=10),
     ),
 )
-"""Once a value is worked out: powers of sums with square roots multiplied
-out, minus signs taken into sums, whole powers taken out of roots, then
-like roots collected."""
+"""Once a value is worked out: square roots cleared from denominators,
+powers of sums with square roots multiplied out, minus signs taken into
+sums, whole powers taken out of roots, then like roots collected."""
 
 
 __all__ = [
     "LIKE_SURDS",
     "NEGATED_SUM",
+    "RATIONALIZE",
     "SURD",
     "SURD_POWER",
     "VALUE_RULES",

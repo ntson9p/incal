@@ -651,8 +651,41 @@ def _fact_no_limit(
     return no_limit_check(step.before, d, compare, facts)
 
 
+def _fact_range_values(
+    step: Step, d: Definition, compare: Compare, facts: Facts = NO_FACTS
+) -> Verification:
+    """``f(c) = v`` at points of the domain
+    (:func:`incal.verify.image.values_check`)."""
+    from incal.verify.image import values_check  # noqa: PLC0415 - it imports this module
+
+    return values_check(step.after, d, compare)
+
+
+def _fact_range_images(
+    step: Step, d: Definition, compare: Compare, facts: Facts = NO_FACTS
+) -> Verification:
+    """The image of each cell of the sign chart
+    (:func:`incal.verify.image.images_check`)."""
+    from incal.verify.image import images_check  # noqa: PLC0415 - it imports this module
+
+    return images_check(step.after, d, compare, facts)
+
+
+def _fact_range(
+    step: Step, d: Definition, compare: Compare, facts: Facts = NO_FACTS
+) -> Verification:
+    """``f(x) \\in S``, the range (:func:`incal.verify.image.range_check`)."""
+    from incal.verify.image import range_check  # noqa: PLC0415 - it imports this module
+
+    return range_check(step.after, d, compare, facts)
+
+
 FACTS: Final[dict[str, Callable[[Step, Definition, Compare, Facts], Verification]]] = {
     "fn.domain-of": _fact_domain_answer,
+    "fn.range-values": _fact_range_values,
+    "fn.range-images": _fact_range_images,
+    "fn.range-constant": _fact_range,
+    "fn.range": _fact_range,
     "fn.vertical-candidates": _fact_vertical_candidates,
     "fn.periodic-no-limit": _fact_no_limit,
     "fn.substitute-derivative": _fact_substitute_derivative,

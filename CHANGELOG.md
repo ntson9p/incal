@@ -324,6 +324,27 @@ changes only by new optional fields (`AnswerDoc.complete`, `searched`,
   (`asymptotes-periodic`: give an interval), a domain whose ends cannot
   be found (`asymptotes-unsolved`), a limit that cannot be found
   (`asymptotes-limit-unsolved`).
+- The range with steps (P4.9c-4): after the domain, `f'` and its sign
+  chart, the values of `f` at the points of the domain that cut the chart
+  or end it, the limits at the other ends of the intervals of the chart,
+  the image of each interval (the open interval between its limits, as
+  `f` is continuous and strictly monotonic there), and their union
+  (`\frac{x^2}{x^2-4}`: `f(x) \in (-\infty, 0] \cup (1, \infty)`). A
+  periodic function's range is found on one period, after
+  `f(x + P) = f(x)` is checked (`\sin x + \cos x`:
+  `[-\sqrt{2}, \sqrt{2}]`); a constant function takes its one value. The
+  verifier builds the union from its own sign chart, values and
+  numerical limits; a wrong end, an end closed that is open, or a piece
+  or value left out fails. Refused: a function with infinitely many
+  critical points that does not repeat (`x + \sin x`:
+  `analysis-periodic`), a limit that cannot be found
+  (`range-limit-unsolved`).
+- Equations: a number factor that is not rational (`\ln 2`, `\pi`,
+  `\sqrt{2}`) is divided out like a rational one (`2^x\ln 2 = 0`), so
+  the critical points, monotonicity and range of `2^x` have steps.
+- Values are tidied with a square root cleared from a denominator
+  (`-\frac{2(2 - \sqrt{2})}{\sqrt{2}} = 2 - 2\sqrt{2}`), in the
+  extrema of `\frac{x^2+1}{x-1}` too.
 
 ### Changed
 

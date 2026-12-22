@@ -252,6 +252,21 @@ fn-slant-asymptotes = A finite slope \(m \ne 0\) with a finite intercept \(b\) g
 fn-slant-asymptotes-none = No end gives both a finite slope \(m \ne 0\) and a finite intercept \(b\), so the graph has no slant asymptote.
     .title = Slant asymptotes
 
+## P4.9c: range
+
+fn-range-period = Since \({ $formula }\) for every \({ $x }\) in the domain, \({ $f }\) takes on its whole domain exactly the values it takes on one period, \({ $interval }\). We find the range there.
+    .title = Use the period
+fn-range-constant = \({ $f }\) takes the one value \({ $value }\) at every point of its domain, and the domain is not empty: \({ $answer }\).
+    .title = A constant function
+fn-range-values = \({ $f }\) is defined at these points of its domain, so it takes these values: \({ $values }\).
+    .title = The values at these points
+fn-range-limit = The domain is unbounded at this end, so we find the limit there: \({ $statement }\).
+    .title = Find \({ $limit }\)
+fn-range-images = On each interval of the sign chart, \({ $f }\) is continuous and strictly increasing or decreasing, so it takes exactly the values between its limits at the two ends: \({ $images }\).
+    .title = The values on each interval
+fn-range = The range is the union of these intervals and the values at the points: \({ $answer }\).
+    .title = The range
+
 assume-critical-interior = Critical points and local extrema are points inside the domain: an end of the domain is not one, even where the derivative is not defined there.
 analysis-derivative-unsolved = The derivative of the function could not be found and checked.
 critical-unsolved = The equation f′(x) = 0 could not be solved.
@@ -267,3 +282,4 @@ analysis-linear = The second derivative is 0 on a whole interval: the graph is a
 asymptotes-periodic = The domain leaves out infinitely many points, and the function does not repeat in a way that shows its limits there. Give an interval, for example \tan x + x,\ -2 \le x \le 2.
 asymptotes-unsolved = The ends of the domain could not be found.
 asymptotes-limit-unsolved = A limit the asymptotes need could not be found.
+range-limit-unsolved = A limit the range needs could not be found.

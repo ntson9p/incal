@@ -15,17 +15,22 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, replace
+from functools import cmp_to_key
 from itertools import pairwise
 from typing import TYPE_CHECKING, Final
+
+import mpmath
 
 from incal import engine_version
 from incal.algebra.values import evaluate
 from incal.core.rules import Context
-from incal.core.steps import Derivation, Level, Step, Verification, VStatus
+from incal.core.steps import Derivation, Level, Param, Step, Verification, VStatus
 from incal.ir.build import add, mul
 from incal.ir.nodes import (
     EMPTY_SET,
     INTEGERS,
+    REALS,
+    And,
     Apply,
     Claim,
     Const,
@@ -38,12 +43,15 @@ from incal.ir.nodes import (
     Frac,
     In,
     Int,
+    Interval,
+    Le,
     Limit,
     Meta,
     Neg,
     Or,
     Sym,
     Tuple,
+    Union,
 )
 from incal.ir.subst import substitute
 from incal.present.document import math_doc, steps_doc
@@ -74,10 +82,12 @@ from incal.solvers.analysis.chart import (
     monotonicity,
     one_fraction,
     undefined_step,
+    value_steps,
     zeros_step,
 )
 from incal.solvers.analysis.chart import candidates_step as inflection_candidates_step
 from incal.solvers.analysis.common import fact
+from incal.solvers.analysis.image import constant_step, images_step, range_step, values_step
 from incal.solvers.derivative import solve_derivative
 from incal.solvers.equation import solve_equation
 from incal.solvers.inequality import inequality_form, is_set_answer
@@ -120,6 +130,8 @@ from incal.verify.chart import (
     value_of,
 )
 from incal.verify.check import verify_derivation, worst_status
+from incal.verify.image import Order, Segment, merged, range_check
+from incal.verify.image import Value as RangeValue
 from incal.verify.limits import NO_LIMIT, is_no_limit
 from incal.verify.relations import holds_at
 
@@ -754,6 +766,8 @@ class _Limits:
     oracle: bool
     facts: dict[Expr, Fact]
     partial: bool = False
+    error: str = "asymptotes-limit-unsolved"
+    """The refusal when a limit is not found."""
 
     def find(
         self,
@@ -774,7 +788,7 @@ class _Limits:
         solved = goal if cancel is None else Limit(cancel[0], self.d.x, point, side)
         outcome = _decide_limit(solved, self.ctx, self.symbolic, self.oracle)
         if outcome.answer is None or outcome.status not in ("full_steps", "partial_steps"):
-            raise AnalysisError("asymptotes-limit-unsolved", "a limit is not found")
+            raise AnalysisError(self.error, "a limit is not found")
         self.partial = self.partial or outcome.status == "partial_steps"
         v = outcome.verification
         status, method = VStatus(v["status"]), v["method"]
@@ -952,6 +966,208 @@ def _infinite(e: Expr) -> int:
     return 0
 
 
+# -- range (P4.9c-4) --------------------------------------------------------------------------
+def _range(
+    d: Definition, ctx: Context, symbolic: SymbolicCheck | None, compare: Compare, oracle: bool
+) -> _Found:
+    """The range (:func:`_range_on`); for a periodic function with
+    infinitely many critical points on ℝ, the range on one period
+    ``[0, P]``, which is the range on the whole domain because
+    ``f(x + P) = f(x)``."""
+    if d.body.free_of(d.x):
+        return _constant_range(d, ctx, symbolic, compare)
+    try:
+        return _range_on(d, ctx, symbolic, compare, oracle)
+    except AnalysisError as err:
+        if err.key != "analysis-periodic" or d.interval is not None:
+            raise
+    try:
+        period = _period(d, ctx, symbolic, compare, oracle)
+    except AnalysisError:
+        raise AnalysisError("analysis-periodic", "f is not periodic") from None
+    claims = period.answer
+    if period.status != "full_steps" or not (
+        isinstance(claims, Claim) and claims.kind == "period" and len(claims.items) == 1
+    ):
+        raise AnalysisError("analysis-periodic", "no period to restrict the function to")
+    x = d.x
+    p = claims.items[0]
+    one = Definition(d.name, d.variables, d.body, And((Le(Int(0), x), Le(x, p))))
+    found = _range_on(one, ctx, symbolic, compare, oracle)
+    if found.answer is None or found.status == "unsolved":
+        return found
+    shifted = Apply(d.name, (add(x, p),))
+    params: dict[str, Param] = {
+        "formula": Eq(shifted, d.call),
+        "f": Sym(d.name),
+        "x": x,
+        "interval": Interval(Int(0), p, left_open=False, right_open=False),
+    }
+    shift = fact("fn.range-period", "fn-range-period", shifted, d.call, params)
+    checked = verify_analysis(Derivation(shifted, d.call, (shift,), 1.0), d, symbolic)
+    v = checked.steps[0].verification
+    assert v is not None
+    if v.status not in (VStatus.PASSED, VStatus.NUMERIC):
+        raise AnalysisError("analysis-periodic", "f(x + P) = f(x) is not verified")
+    status = min(
+        (period.verification.status, v.status, found.verification.status), key=_ORDER.index
+    )
+    return replace(
+        found,
+        steps=(*period.steps, checked.steps[0], *found.steps),
+        verification=Verification(status, f"period {to_text(p)}; {found.verification.method}"),
+    )
+
+
+def _constant_range(
+    d: Definition, ctx: Context, symbolic: SymbolicCheck | None, compare: Compare
+) -> _Found:
+    """``f(x) = c`` takes the one value ``c`` on its domain."""
+    steps: list[Step] = []
+    facts: dict[Expr, Fact] = {}
+    _domain_fact(d, ctx, symbolic, compare, steps=steps, facts=facts)
+    answer = In(Apply(d.name, (d.x,)), FiniteSet((d.body,)))
+    steps.append(constant_step(d, answer))
+    derivation = Derivation(d.equation, answer, tuple(steps), float(len(steps)))
+    return _decided(
+        d,
+        derivation,
+        lambda a, _steps: range_check(a, d, compare, facts),
+        symbolic,
+        facts,
+    )
+
+
+def _range_on(
+    d: Definition, ctx: Context, symbolic: SymbolicCheck | None, compare: Compare, oracle: bool
+) -> _Found:
+    """The range: on each cell of the sign chart of ``f'``, ``f`` is
+    continuous and strictly monotonic, so it takes the open interval between
+    its limits at the cell's ends; with the values at the points of the
+    domain that cut the chart or end it, their union."""
+    study = _study(d, ctx, symbolic, compare, oracle, chart=True)
+    assert study.cells is not None
+    x = d.x
+    facts = dict(study.facts)
+    steps = list(study.steps)
+    chart = _cells_tuple(study)
+    n = Numbers(compare)
+    where = domain_statement(d)
+    assert where is not None and where in facts
+    pieces = domain_pieces(facts[where].statement, x, n)
+    assert pieces is not None and len(pieces) == len(study.cells)
+    # the values at the points of the domain that cut the chart or end it
+    attained: list[Expr] = []
+    for piece, cells in zip(pieces, study.cells, strict=True):
+        if piece.lo is not None and piece.lo_in:
+            attained.append(piece.lo)
+        attained.extend(c.hi for c in cells[:-1] if c.hi is not None)
+        if piece.hi is not None and piece.hi_in:
+            attained.append(piece.hi)
+    values: list[Expr] = []
+    children: list[Step] = []
+    for c in attained:
+        worked, value = value_steps(d, c, ctx)
+        children.extend(worked)
+        values.append(value)
+    if attained:
+        steps.append(values_step(d, attained, values, tuple(children)))
+    # the limits at the open ends of the cells, and the image of each cell
+    limits = _Limits(d, ctx, symbolic, oracle, facts, error="range-limit-unsolved")
+    stated: list[Expr] = []
+    images: list[tuple[Expr, Expr]] = []
+    for cells in study.cells:
+        for cell in cells:
+            ends: list[Expr] = []
+            for end, side, sign in ((cell.lo, "+", -1), (cell.hi, "-", 1)):
+                if end is not None and end in attained:
+                    ends.append(values[attained.index(end)])
+                    continue
+                if end is None:
+                    value, step = limits.find(d.body, end_point(sign), None, "fn-range-limit")
+                else:
+                    key = "fn-limit-right" if side == "+" else "fn-limit-left"
+                    value, step = limits.find(d.body, end, side, key)
+                steps.append(step)
+                if is_no_limit(value):
+                    raise AnalysisError("range-limit-unsolved", "f has no limit at an end")
+                ends.append(value)
+            lo, hi = ends if cell.sign > 0 else ends[::-1]
+            images.append((lo, hi))
+            stated.append(
+                Eq(
+                    Apply(d.name, (_open(cell.lo, cell.hi),)),
+                    _open(lo, hi),
+                )
+            )
+    steps.append(images_step(d, chart, stated))
+    # the union
+    order = Order(n)
+    segments = [Segment(_value(lo), _value(hi), False, False) for lo, hi in images]
+    segments.extend(Segment(_value(v), _value(v), True, True) for v in values)
+    union = merged(segments, order)
+    answer = In(Apply(d.name, (x,)), _as_set(union))
+    raw: list[Expr] = [_open(lo, hi) for lo, hi in images]
+    if values:
+
+        def by_value(a: Expr, b: Expr) -> int:
+            return order.cmp(_value(a), _value(b))
+
+        ordered = sorted(_once(values, n), key=cmp_to_key(by_value))
+        raw.append(FiniteSet(tuple(ordered)))
+    before = In(Apply(d.name, (x,)), raw[0] if len(raw) == 1 else Union(tuple(raw)))
+    steps.append(range_step(d, before, answer))
+    derivation = Derivation(d.equation, answer, tuple(steps), float(len(steps)))
+    found = _decided(
+        d,
+        derivation,
+        lambda a, _steps: range_check(a, d, compare, facts),
+        symbolic,
+        facts,
+    )
+    if found.status == "full_steps" and limits.partial:
+        found = replace(found, status="partial_steps")
+    return _finished(found, replace(study, notes=()))
+
+
+def _open(lo: Expr | None, hi: Expr | None) -> Interval:
+    """``(lo, hi)``, an end ``None`` or ``±∞`` written ``±∞``."""
+    return Interval(_end_of(lo, -1), _end_of(hi, 1), left_open=True, right_open=True)
+
+
+def _end_of(e: Expr | None, side: int) -> Expr:
+    if e is None:
+        return Const(ConstKind.INF) if side > 0 else Const(ConstKind.NEG_INF)
+    infinite = _infinite(e)
+    if infinite:
+        return Const(ConstKind.INF) if infinite > 0 else Const(ConstKind.NEG_INF)
+    return e
+
+
+def _value(e: Expr) -> RangeValue:
+    infinite = _infinite(e)
+    if infinite:
+        return RangeValue(infinite * mpmath.inf)
+    v = value_of(e)
+    if v is None:
+        raise AnalysisError("range-limit-unsolved", "a value that is not a number")
+    return RangeValue(v, e)
+
+
+def _as_set(union: list[Segment]) -> Expr:
+    items: list[Expr] = []
+    for seg in union:
+        lo = seg.lo.expr if seg.lo.expr is not None else _end_of(None, -1 if seg.lo.num < 0 else 1)
+        hi = seg.hi.expr if seg.hi.expr is not None else _end_of(None, -1 if seg.hi.num < 0 else 1)
+        if seg.lo_in and seg.hi_in and seg.lo == seg.hi:
+            items.append(FiniteSet((lo,)))
+        elif _infinite(lo) < 0 and _infinite(hi) > 0:
+            items.append(REALS)
+        else:
+            items.append(Interval(lo, hi, left_open=not seg.lo_in, right_open=not seg.hi_in))
+    return items[0] if len(items) == 1 else Union(tuple(items))
+
+
 def _cells_tuple(study: _Study) -> Expr:
     return study.steps[-1].after
 
@@ -999,6 +1215,7 @@ SOLVERS: Final[
     "concavity": _concavity,
     "inflection_points": _inflection_points,
     "asymptotes": _asymptotes,
+    "range": _range,
 }
 """The tasks of ADR-0018 that have a solver."""
 

@@ -58,11 +58,12 @@ in P4.9; it can be built on these tasks later.
   `a < x < b`, mixed, or one-sided (`x \ge 0`). The
   analysis tasks other than `parity` and `period`, and `maximize`,
   `minimize`, take one. A periodic function whose answer would be
-  infinitely many intervals (`monotonicity`, `concavity`, `range` with
-  pieces, `extrema` of `\sin x`) needs one: `route-analysis-periodic`
+  infinitely many intervals (`monotonicity`, `concavity`, `extrema` of
+  `\sin x`) needs one: `route-analysis-periodic`
   ("give an interval such as `0 \le x \le 2\pi`"). Critical points,
   intercepts and asymptotes of periodic functions are given as families
-  (`x = \frac{\pi}{2} + \pi k`, `k ∈ ℤ`).
+  (`x = \frac{\pi}{2} + \pi k`, `k ∈ ℤ`); the range of a periodic
+  function is its range on one period (P4.9c-4).
 - **Constraints** (`maximize`, `minimize`): equations after the function,
   `xy,\ x+y=10`; several for several multipliers. Inequality constraints
   in several variables (KKT, linear programming) are not in P4.9.
@@ -357,6 +358,43 @@ How P4.9c-3 meets these (asymptotes):
 - The verifier's domain test requires every part of `f` to be real at a
   point (`\frac{x}{\sqrt{x^2-4}}` is not defined at 0, although
   `\frac{0}{2i} = 0`).
+
+How P4.9c-4 meets these (range):
+
+- **Values and images.** After the study of P4.9c-1 (the domain, `f'`,
+  its zeros and the points where it is not defined, the sign chart): the
+  values at the points of the domain that cut the chart or end it
+  (`fn.range-values`, each `f(c)` worked out and tidied); the limits at
+  the ends of the cells that are not in the domain, finite or `\pm\infty`
+  (`fn.limit`, by the limit solver); the image of each cell, the open
+  interval between its limits at the two ends, the smaller first
+  (`fn.range-images`). The range is the union of the images and the
+  values, merged into sorted intervals (`fn.range`).
+- **The certificate** (`incal.verify.image`) builds the same union from
+  its own sign chart and cut points (`incal.verify.chart`), its own
+  values (every part of `f` real at `c`) and its own limits (50 digits,
+  or a verified fact); the claimed set, merged, must have the same ends,
+  each closed or open alike. Ends are compared exactly for rational
+  numbers and quadratic surds, else to 50 digits (`numeric`).
+  `fn.range-values` also checks that each point is in the interval `f`
+  is given on; `fn.range-images` checks each cell and its image against
+  the verifier's.
+- **Periodic functions** (§2). Where the study finds infinitely many
+  critical points on ℝ, the period is found (`fn.period`), `f(x + P) =
+  f(x)` is checked as an identity (`fn.range-period`), and the range is
+  found on `[0, P]`: it is the range on the whole domain. A function that
+  does not repeat (`x + \sin x`) needs an interval
+  (`analysis-periodic`).
+- **A constant function** (`f(x) = 5`) takes its one value on its
+  domain, which must not be empty (`fn.range-constant`).
+- Values for the eye: a square root is cleared from a denominator
+  (`-\frac{2(2 - \sqrt{2})}{\sqrt{2}} = 2 - 2\sqrt{2}`, `val.rationalize`),
+  a verified step; the values of `extrema` gain it too.
+- Not yet: critical points the equation solver does not find with steps
+  (`\sqrt{x-1} + \sqrt{3-x}`, `\sec x`: `analysis-unverified`; some sums
+  of absolute values, `|x-1| + |x+1|`: `critical-unsolved`), numerical
+  critical points; a limit the range needs and cannot find:
+  `range-limit-unsolved`.
 
 Statuses: `passed` when every fact is exact; `numeric` when a fact rests on
 interval arithmetic, a numerical limit or quadrature. A numerical
