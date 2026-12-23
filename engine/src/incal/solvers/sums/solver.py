@@ -8,9 +8,11 @@ some operator, the whole problem has no steps here.
 
 The order for a sum: an empty sum; a few terms with numbers as bounds,
 written out; a term without the index; a geometric sum; a polynomial times
-a geometric term; a polynomial (split, then the formulas for ``\sum k^p``);
-a sum of such terms; a telescoping sum (:mod:`.telescope`), after its other
-terms are split off; a long sum of numbers, added up.
+a geometric term; a row of Pascal's triangle (:mod:`.binomials`); a
+polynomial (split, then the formulas for ``\sum k^p``); a sum of such terms;
+a telescoping sum (:mod:`.telescope`), after its other terms are split off;
+logarithms, as the logarithm of a product (:mod:`.products`); each term
+apart; a long sum of numbers, added up.
 """
 
 from __future__ import annotations
@@ -22,7 +24,12 @@ from itertools import islice
 from typing import Final
 
 from incal.algebra.closed_form import closed_form
-from incal.algebra.factorials import CANCEL_FACTORIALS, polynomial_binomial, work_out_factorials
+from incal.algebra.factorials import (
+    CANCEL_FACTORIALS,
+    has_combinatorial,
+    polynomial_binomial,
+    work_out_factorials,
+)
 from incal.algebra.simplify import tidy
 from incal.algebra.terms import expand, normalize, read_sum, write_sum
 from incal.algebra.values import exact_values
@@ -45,12 +52,14 @@ from incal.ir.nodes import (
     Neg,
     Path,
     Pow,
+    Product,
     Sum,
     Sym,
 )
 from incal.ir.normal import rational_value
 from incal.ir.subst import substitute
 from incal.solvers.integral.common import constant_coefficients, split_constant
+from incal.solvers.sums.binomials import binomial_sum, from_factorials, with_reciprocal
 from incal.solvers.sums.common import (
     Chain,
     conditions,
@@ -65,6 +74,7 @@ from incal.solvers.sums.differences import mixed, shift_and_subtract
 from incal.solvers.sums.forms import COMBINED, gathered, whole_number
 from incal.solvers.sums.geometric import geometric_sum, ratio_of
 from incal.solvers.sums.powers import MAX_POWER, power_sum
+from incal.solvers.sums.products import product_value
 from incal.solvers.sums.telescope import Rewriting, collapse, normal, rewritings, telescopes
 from incal.verify.evaluate import exact_value
 
@@ -151,9 +161,11 @@ def _without_bound(d: Derivation, root: Expr, path: Path) -> Derivation:
 def _operator(op: BigOperator, ctx: Context, depth: int) -> Derivation | None:
     if op.is_infinite or depth <= 0:
         return None
-    if not isinstance(op, Sum):
-        return None
-    d = _sum(op, ctx, depth)
+    if isinstance(op, Product):
+        d = product_value(op, ctx, lambda s: _sum(s, ctx, depth - 1))
+    else:
+        assert isinstance(op, Sum)
+        d = _sum(op, ctx, depth)
     return None if d is None else with_conditions(d, conditions(op))
 
 
@@ -243,7 +255,16 @@ def _harder(op: Sum, ctx: Context, depth: int, *, last: bool) -> Derivation | No
     """A sum that takes several methods; the first that reaches a value."""
     if depth <= 0:
         return None
-    for method in (_products, _by_terms, _known_apart, _telescoping):
+    methods = (
+        _products,
+        _binomials,
+        _by_terms,
+        _known_apart,
+        _telescoping,
+        _logarithms,
+        _each_apart,
+    )
+    for method in methods:
         d = method(op, ctx, depth, last=last)
         if d is not None:
             return d
@@ -260,6 +281,74 @@ def _products(op: Sum, ctx: Context, depth: int, *, last: bool) -> Derivation | 
         return chain.derivation()
     _close(chain, last=last)
     return chain.derivation()
+
+
+def _binomials(op: Sum, ctx: Context, depth: int, *, last: bool) -> Derivation | None:
+    """A sum over a row of Pascal's triangle."""
+    if not has_combinatorial(op.expr):
+        return None
+    rewritten = (
+        (from_factorials(op), "sum.as_binomial", "sum-as-binomial"),
+        (with_reciprocal(op), "sum.binomial_reciprocal", "sum-binomial-reciprocal"),
+    )
+    for found, rule_id, message in rewritten:
+        if found is not None:
+            chain = Chain(op)
+            chain.go(found[0], rule_id, message, found[1])
+            if not _rest(chain, ctx, depth):
+                return None
+            _close(chain, last=last)
+            return chain.derivation()
+    known = binomial_sum(op)
+    if known is None:
+        return None
+    _close(known, last=last)
+    return known.derivation()
+
+
+def _logarithms(op: Sum, ctx: Context, depth: int, *, last: bool) -> Derivation | None:
+    r"""``\sum \ln k = \ln \prod k = \ln(n!)``."""
+    c, log = split_constant(op.expr, op.var) or (Int(1), op.expr)
+    if not (isinstance(log, Apply) and log.fn in ("ln", "log")):
+        return None
+    if any(not base.free_of(op.var) for base in log.args[:-1]):
+        return None
+    product = Product(log.args[-1], op.var, op.lower, op.upper)
+    joined = Apply(log.fn, (*log.args[:-1], product))
+    chain = Chain(op)
+    chain.go(joined if c == Int(1) else mul(c, joined), "sum.log_of_product", "sum-log-of-product")
+    d = product_value(product, ctx, lambda s: _sum(s, ctx, depth - 1), numbers=False)
+    if d is None:
+        return None
+    path = next(p for p, n in chain.current.walk() if n == product)
+    chain.inside(path, d)
+    return chain.derivation()
+
+
+def _each_apart(op: Sum, ctx: Context, depth: int, *, last: bool) -> Derivation | None:
+    """One sum for each term, when each of them has a value."""
+    terms = _terms(op.expr)
+    if len(terms) == 1:
+        terms = _terms(tidy(expand(op.expr)))
+    if len(terms) == 1:
+        return None
+    chain = Chain(op)
+    chain.go(
+        Sum(add(*terms), op.var, op.lower, op.upper),
+        "sum.expand_term",
+        "sum-expand-term",
+        {"term": op.expr, "expanded": add(*terms)},
+    )
+    parts = [_with_sign(t, lambda u: Sum(u, op.var, op.lower, op.upper)) for t in terms]
+    chain.go(add(*parts), "sum.split", "sum-split")
+    if not _rest(chain, ctx, depth):
+        return None
+    _close(chain, last=last)
+    return chain.derivation()
+
+
+def _with_sign(t: Expr, wrap: Callable[[Expr], Expr]) -> Expr:
+    return Neg(wrap(t.arg)) if isinstance(t, Neg) else wrap(t)
 
 
 def _telescoping(op: Sum, ctx: Context, depth: int, *, last: bool) -> Derivation | None:

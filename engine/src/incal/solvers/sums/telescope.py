@@ -52,7 +52,7 @@ from incal.ir.subst import substitute
 from incal.solvers.integral.common import as_poly, linear_parts, poly_expr
 from incal.solvers.integral.rational import cover_up, decompose, factor
 from incal.solvers.sums.common import Chain
-from incal.solvers.sums.forms import combined, positive_first, whole_number
+from incal.solvers.sums.forms import combined, gentle, positive_first, whole_number
 
 MAX_SHIFT: Final = 8
 """``g(k)`` and ``g(k+8)`` cancel after 8 terms at each end; not more."""
@@ -64,11 +64,20 @@ def normal(e: Expr) -> Expr:
     kids = e.children()
     new = tuple(normal(c) for c in kids)
     if isinstance(e, Apply):
-        new = tuple(combined(expand(c)) for c in new)
+        new = tuple(_flat_exponents(combined(expand(c))) for c in new)
     elif isinstance(e, Pow):
         new = (new[0], combined(expand(new[1])))
     out = e if new == kids else e.rebuild(new)
     return expand(out) if isinstance(out, Add) else out
+
+
+def _flat_exponents(e: Expr) -> Expr:
+    """``2^{-k-1}`` for ``2^{-(k+1)}``, which ``\\frac{1}{2^{k+1}}`` gives."""
+    kids = e.children()
+    new = tuple(_flat_exponents(c) for c in kids)
+    if isinstance(e, Pow):
+        new = (new[0], combined(expand(new[1])))
+    return e if new == kids else e.rebuild(new)
 
 
 def moved(g: Expr, k: Sym, s: int) -> Expr:
@@ -80,8 +89,8 @@ def moved(g: Expr, k: Sym, s: int) -> Expr:
 
 # -- the core -------------------------------------------------------------------------------
 @dataclass
-class _Family:
-    """``\\sum_s c_s g(k+s)``."""
+class Family:
+    """``\\sum_s c_s g(k+s)``, or ``\\prod_s g(k+s)^{c_s}``."""
 
     g: Expr
     shifts: dict[int, Fraction] = field(default_factory=dict)
@@ -91,13 +100,19 @@ class _Family:
         return sum(self.shifts.values()) == 0
 
 
-def families(t: Expr, k: Sym) -> list[_Family]:
+def families(t: Expr, k: Sym) -> list[Family]:
     """The terms of ``t`` grouped by the function they are shifts of."""
-    out: list[_Family] = []
+    terms = read_sum(t, Options())
+    return group([(write_sum([Term(Fraction(1), u.factors)]), u.coef) for u in terms], k)
+
+
+def group(parts: list[tuple[Expr, Fraction]], k: Sym) -> list[Family]:
+    """Functions with their coefficients (or exponents), those that are
+    shifts of each other together."""
+    out: list[Family] = []
     keys: list[dict[str, int]] = []
-    for term in read_sum(t, Options()):
-        g = tidy(normal(write_sum([Term(Fraction(1), term.factors)])))
-        c = term.coef
+    for part, c in parts:
+        g = tidy(normal(part))
         key = canonical_key(g)
         for family, known in zip(out, keys, strict=True):
             if key in known:
@@ -105,7 +120,7 @@ def families(t: Expr, k: Sym) -> list[_Family]:
                 family.shifts[s] = family.shifts.get(s, Fraction(0)) + c
                 break
         else:
-            out.append(_Family(g, {0: c}))
+            out.append(Family(g, {0: c}))
             keys.append(
                 {canonical_key(moved(g, k, s)): s for s in range(-MAX_SHIFT, MAX_SHIFT + 1)}
             )
@@ -162,7 +177,7 @@ def _shown(t: Expr, k: Sym, at: Expr) -> Expr:
     parts = []
     for p in t.terms if isinstance(t, Add) else (t,):
         value = normal(substitute(p, {k: at}))
-        parts.append(value if has_combinatorial(value) else tidy(value))
+        parts.append(value if has_combinatorial(value) else gentle(value))
     parts = positive_first(parts)
     return Add(tuple(parts), Meta(hints=("paren",))) if len(parts) > 1 else parts[0]
 

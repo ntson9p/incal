@@ -1,77 +1,19 @@
 r"""Finite sums with steps (P5.1): :mod:`incal.solvers.sums` and its
 pipeline. No expected value is written here from memory: every answer is
 read back from its LaTeX and compared with SymPy, which adds up the terms
-of the original sum one by one (:func:`_added`)."""
+of the original sum one by one (:func:`sums_by_adding.added`)."""
 
 from __future__ import annotations
 
-import itertools
-
 import pytest
 import sympy
+from sums_by_adding import added, check, expression
 
 from incal.core.steps import VStatus
 from incal.ir.nodes import Expr
-from incal.oracle.sympy_adapter import to_sympy
 from incal.parse import parse_latex
 from incal.pipeline import solve
-from incal.present.schema import SolutionDoc
 from incal.verify import equivalent
-
-VALUES = {
-    "x": sympy.Rational(3, 5),
-    "a": sympy.Rational(7, 3),
-    "b": sympy.Rational(-2, 7),
-    "r": sympy.Rational(-5, 4),
-    "c": sympy.Integer(3),
-}
-"""The letters that are not a bound."""
-WHOLE = ("n", "m")
-
-
-def _added(e: sympy.Expr, env: dict[str, sympy.Expr]) -> sympy.Expr:
-    """``e`` at ``env``, every sum and product term by term."""
-    if isinstance(e, sympy.Sum | sympy.Product):
-        *inner, (index, lower, upper) = e.limits  # the last one is the outermost
-        term = e.func(e.function, *inner) if inner else e.function
-        low, high = _added(lower, env), _added(upper, env)
-        terms = [
-            _added(term, {**env, index.name: sympy.Integer(i)})
-            for i in range(int(low), int(high) + 1)
-        ]
-        return sympy.Add(*terms) if isinstance(e, sympy.Sum) else sympy.Mul(*terms)
-    if isinstance(e, sympy.Symbol):
-        return sympy.sympify(env.get(e.name, e))
-    if not e.args:
-        return e
-    return e.func(*(_added(a, env) for a in e.args))
-
-
-def _expression(latex: str) -> sympy.Expr:
-    return to_sympy(parse_latex(latex).expr)
-
-
-def _same(u: sympy.Expr, v: sympy.Expr) -> bool:
-    if u.is_Rational and v.is_Rational:
-        return bool(u == v)
-    return bool(abs(sympy.N(u - v, 40)) < sympy.Float("1e-25") * (1 + abs(sympy.N(u, 40))))
-
-
-def _check(source: str, doc: SolutionDoc, first: int = 1) -> None:
-    """The answer of ``doc`` has the value of ``source``, also in its other
-    forms, for bounds from ``first`` on."""
-    answer = doc["answer"]
-    assert answer is not None
-    problem = _expression(source)
-    letters = [w for w in WHOLE if any(s.name == w for s in problem.free_symbols)]
-    for latex in (answer["latex"], *(f["latex"] for f in answer["alt_forms"])):
-        value = _expression(latex)
-        for point in itertools.product(range(first, first + 5), repeat=len(letters)):
-            env = {**VALUES, **dict(zip(letters, map(sympy.Integer, point), strict=True))}
-            if "m" in env and "n" in env and env["n"] < env["m"]:
-                continue
-            assert _same(_added(problem, env), _added(value, env)), (latex, env)
-
 
 PROVEN = [
     # sums of powers and linearity
@@ -169,7 +111,7 @@ def test_proven_for_every_bound(source: str, first: int) -> None:
     assert doc["status"] == "full_steps", doc.get("error")
     assert doc["steps"]
     assert doc["verification"]["status"] == "passed", doc["verification"]
-    _check(source, doc, first)
+    check(source, doc, first)
 
 
 NUMERIC = [
@@ -197,7 +139,7 @@ def test_checked_with_50_digits(source: str, first: int) -> None:
     doc = solve(source)
     assert doc["status"] == "full_steps", doc.get("error")
     assert doc["verification"]["status"] == "numeric"
-    _check(source, doc, first)
+    check(source, doc, first)
 
 
 def _conditions(source: str) -> list[str]:
@@ -248,14 +190,14 @@ def test_added_up_as_a_decimal(source: str) -> None:
     assert doc["status"] == "full_steps"
     assert doc["verification"]["status"] == "numeric"
     assert doc["answer"] is not None
-    exact = sympy.N(_added(_expression(source), {}), 40)
+    exact = sympy.N(added(expression(source), {}), 40)
     for latex, digits in (
         (doc["answer"]["latex"], 4),
         (doc["answer"]["alt_forms"][0]["latex"], 14),
     ):
         written, decimal = latex.split(r"\approx")
         assert written.strip() == doc["problem"]["latex"]
-        error = abs(sympy.N(_expression(decimal), 40) - exact)
+        error = abs(sympy.N(expression(decimal), 40) - exact)
         assert error <= abs(exact) * sympy.Float(10) ** -digits
 
 
@@ -275,8 +217,8 @@ def test_too_many_terms_to_add(source: str, formula: str) -> None:
     assert long["answer"] is not None
     assert general["answer"] is not None
     upper = int(source.split("^{")[1].split("}", maxsplit=1)[0])
-    assert _expression(long["answer"]["latex"]) == _added(
-        _expression(general["answer"]["latex"]), {"n": sympy.Integer(upper)}
+    assert expression(long["answer"]["latex"]) == added(
+        expression(general["answer"]["latex"]), {"n": sympy.Integer(upper)}
     )
 
 
@@ -344,10 +286,10 @@ def test_a_term_without_a_value(source: str, index: str) -> None:
     if r"\frac{k^2}{k}" in source or r"\frac{j}{j}" in source or r"\binom" in source:
         return  # SymPy cancels first, and has \binom{-7}{-8} = 0
     # SymPy agrees: at an upper bound that takes in the term, the sum has no real value
-    if "n" in {s.name for s in _expression(source).free_symbols}:
-        value = _added(_expression(source), {"n": sympy.Integer(100)})
+    if "n" in {s.name for s in expression(source).free_symbols}:
+        value = added(expression(source), {"n": sympy.Integer(100)})
     else:
-        value = _added(_expression(source), {})
+        value = added(expression(source), {})
     assert not value.is_real
 
 
@@ -419,4 +361,4 @@ def test_the_form_of_the_answer(source: str, answer: str, condition: str | None)
     assert doc["answer"]["latex"] == answer
     if condition:
         assert condition in [c["latex"] for c in doc["conditions"]]
-    _check(source, doc)
+    check(source, doc)

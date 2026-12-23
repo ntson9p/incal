@@ -137,6 +137,9 @@ SymPy, and never taken from the step's own reasoning.
     values agree: `\sum_{k=0}^{n} \binom{n}{k} = 2^n` (the terms depend on
     `n`) is compared at 30 successive `n`; terms that are not rational
     (`\ln \frac{k+1}{k}`) go through the same induction with 50 digits.
+  - When a condition limits the letter of the induction from above
+    (`\prod_{k=0}^{m-1} (n-k)`, `m \le n`), the other letters are taken
+    large enough for all 30 steps to be inside the condition.
 - **Finite sums with numbers as bounds:** computed exactly. A sum with
   2000 terms or more is not added up: its value follows from the same
   equality with a letter `N` for the upper bound, which is proven.
@@ -226,6 +229,25 @@ time, values that the checks of §6 then have to confirm. SymPy's
   as a difference, or the difference that Gosper's algorithm finds. When
   none applies the answer is `sum-no-formula`; it does not claim that there
   is no formula.
+- The methods for finite products, in this order: at most 6 factors with
+  numbers as bounds are written out; a factor 0 makes the product 0;
+  doubling (`\prod (1 + x^{2^k})`, `\prod \cos(2^k x)`: multiply by the
+  factor that starts the chain); otherwise the factor is split into
+  constants, powers (whose exponents are added up as a sum) and linear
+  factors, which telescope or give factorials. When none applies the answer
+  is `product-no-formula`. A sum of logarithms may go through the logarithm
+  of a product.
+- The methods for sums over a row of Pascal's triangle: the index is moved
+  so that the row starts at 0; a polynomial in front is written with
+  `k(k-1)\cdots`, each of which lowers the row by `k\binom{n}{k} =
+  n\binom{n-1}{k-1}`; then the binomial theorem, minus at most 3 missing
+  terms at each end; two rows by Vandermonde's identity.
+- In a product the letters `i` to `n` of a factor are whole numbers, as in
+  a bound: `\prod_{k=1}^{m} \frac{n+1-k}{k} = \binom{n}{m}`.
+- Numbers of more than 40 digits are not worked out when they come from a
+  power or a factorial with letters next to them, and a product of numbers
+  not above 100 digits (the most that the parser reads): the answer is then
+  `2^{500} \cdot 500!`, with 15 digits as the other form.
 - An input with factorials or binomial coefficients and no sum is worked
   out or simplified (`\frac{(n+1)!}{n!} = n+1`); one that is as simple as
   it can be is answered `factorial-simple`.

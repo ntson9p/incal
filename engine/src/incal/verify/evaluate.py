@@ -166,8 +166,11 @@ def exact_value(expr: Expr, env: Mapping[Sym, Fraction]) -> Fraction | None:
         with _counted(len(indices)) as allowed:
             if not allowed:
                 return None
+            known = _terms_of(expr, env, 0)
             for i in indices:
-                v = exact_value(expr.expr, {**env, expr.var: Fraction(i)})
+                if i not in known:
+                    known[i] = exact_value(expr.expr, {**env, expr.var: Fraction(i)})
+                v = known[i]
                 if v is None:
                     return None
                 acc = acc + v if isinstance(expr, Sum) else acc * v
@@ -221,6 +224,36 @@ def _counted(terms: int) -> Iterator[bool]:
         yield True
     finally:
         _terms_left.reset(token)
+
+
+_Terms = dict[tuple[Any, ...], dict[int, Any]]
+_known_terms: ContextVar[_Terms | None] = ContextVar("known terms", default=None)
+
+
+@contextmanager
+def remembered_terms() -> Iterator[None]:
+    """Inside the block, a term that was worked out for one sum or product
+    is not worked out again for the next: ``\\prod_{k=m}^{300}`` has the same
+    factors for every ``m``. The values are the same as without it."""
+    if _known_terms.get() is not None:
+        yield
+        return
+    token = _known_terms.set({})
+    try:
+        yield
+    finally:
+        _known_terms.reset(token)
+
+
+def _terms_of(e: BigOperator, env: Mapping[Sym, Any], kind: int) -> dict[int, Any]:
+    """The known terms of ``e`` by index, for these values of its other
+    letters. ``kind`` is 0 for exact values, else the binary precision. Sums
+    inside the term are always worked out: their terms are counted."""
+    known = _known_terms.get()
+    if known is None or any(isinstance(n, BigOperator) for _, n in e.expr.walk()):
+        return {}
+    others = tuple((s, env.get(s)) for s in e.expr.free_symbols() if s != e.var)
+    return known.setdefault((kind, e.expr, e.var, others), {})
 
 
 def _indices(lower: Fraction | None, upper: Fraction | None) -> range | None:
@@ -526,8 +559,11 @@ def _finite(e: BigOperator, env: Mapping[Sym, Mpc], fns: Functions) -> Mpc | Non
     with _counted(len(indices)) as allowed:
         if not allowed:
             return None
+        known = {} if fns else _terms_of(e, env, mpmath.mp.prec)
         for i in indices:
-            v = _mp(e.expr, {**env, e.var: mpmath.mpf(i)}, fns)
+            if i not in known:
+                known[i] = _mp(e.expr, {**env, e.var: mpmath.mpf(i)}, fns)
+            v = known[i]
             if v is None:
                 return None
             acc = acc + v if isinstance(e, Sum) else acc * v

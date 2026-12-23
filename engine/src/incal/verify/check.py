@@ -100,7 +100,14 @@ from incal.ir.nodes import (
 )
 from incal.ir.normal import canonical_key, rational_value
 from incal.ir.subst import substitute
-from incal.verify.evaluate import KNOWN_FUNCTIONS, Functions, Mpc, exact_value, mp_value
+from incal.verify.evaluate import (
+    KNOWN_FUNCTIONS,
+    Functions,
+    Mpc,
+    exact_value,
+    mp_value,
+    remembered_terms,
+)
 from incal.verify.iteration import value_step
 from incal.verify.limits import is_no_limit, structural_check, witnessed_no_limit
 from incal.verify.relations import is_statement, same_solutions
@@ -202,6 +209,13 @@ def equivalent(
         return _equations(a, b, symbolic, conditions)
     if isinstance(a, Eq) or isinstance(b, Eq):
         return Verification(VStatus.FAILED, "an equation cannot equal an expression")
+    with remembered_terms():
+        return _equal_values(a, b, symbolic, conditions)
+
+
+def _equal_values(
+    a: Expr, b: Expr, symbolic: SymbolicCheck | None, conditions: tuple[Expr, ...]
+) -> Verification:
     found = _expressions(a, b, symbolic, conditions)
     if found.status is VStatus.UNKNOWN:
         # Values cannot decide (a limit without a numerical value, a

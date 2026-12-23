@@ -24,6 +24,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
+from typing import Final
 
 from incal.ir.nodes import (
     ARITIES,
@@ -383,11 +384,17 @@ def _survey(root: Raw) -> _Survey:
             s.whole.append(raw.var.name)
             for bound in (raw.lower, raw.upper):
                 s.whole.extend(_letters(bound))
+            if raw.op == "prod":  # \\prod (n - k) is \\frac{n!}{(n-m)!}
+                s.whole.extend(name for name in _letters(raw.body) if name in COUNTING)
         elif isinstance(raw, (RFactorial, RBinom)):
             s.whole.extend(_letters(raw))
         inside = in_partial or (isinstance(raw, RDeriv) and raw.partial)
         stack.extend((kid, inside) for kid in reversed(children(raw)))
     return s
+
+
+COUNTING: Final = frozenset("ijklmn")
+"""Letters that stand for whole numbers in a product."""
 
 
 def _letters(raw: Raw | None) -> list[str]:

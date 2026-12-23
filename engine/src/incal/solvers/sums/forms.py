@@ -108,6 +108,53 @@ def gentle(e: Expr) -> Expr:
     return e if is_long(out) else out
 
 
+def unworked(e: Expr) -> Expr:
+    """One fraction for each term of ``e``, with the numbers that would get
+    very long left as they are: ``\\frac{\\frac{304!}{4!}}{n!}`` is
+    ``\\frac{304!}{24 n!}``."""
+    if isinstance(e, Add):
+        return add(*(unworked(t) for t in e.terms))
+    above: list[Expr] = []
+    below: list[Expr] = []
+    coef = _split_up(e, above, below, 1)
+    if max(abs(coef.numerator), coef.denominator) >= 10**LONG:
+        return e
+    top = [num(Fraction(abs(coef.numerator)))] if abs(coef.numerator) != 1 else []
+    low = [num(Fraction(coef.denominator))] if coef.denominator != 1 else []
+    out = mul(*top, *above) if top or above else Int(1)
+    if low or below:
+        out = Frac(out, mul(*low, *below))
+    return Neg(out) if coef < 0 else out
+
+
+def _split_up(e: Expr, above: list[Expr], below: list[Expr], power: int) -> Fraction:
+    """The factors of ``e^{power}`` (1 or -1) sorted into the two lists, and
+    the product of its short numbers."""
+    if isinstance(e, Mul):
+        out = Fraction(1)
+        for f in e.factors:
+            out *= _split_up(f, above, below, power)
+        return out
+    if isinstance(e, Frac):
+        return _split_up(e.num, above, below, power) * _split_up(e.den, above, below, -power)
+    if isinstance(e, Neg):
+        return -_split_up(e.arg, above, below, power)
+    if isinstance(e, Pow) and isinstance(e.base, (Mul, Frac)):
+        n = whole_number(e.exp)
+        if n is not None and 0 < n < LONG:
+            inner: tuple[list[Expr], list[Expr]] = ([], [])
+            c = _split_up(e.base, *inner, power)
+            for mine, theirs in zip(inner, (above, below), strict=True):
+                theirs += [Pow(b, e.exp) for b in mine]
+            return c**n
+    short = gentle(e)
+    v = None if is_long(short) else rational_value(short)
+    if v and max(abs(v.numerator), v.denominator) < 10**LONG:
+        return v**power
+    (above if power == 1 else below).append(short)
+    return Fraction(1)
+
+
 def positive_first(terms: Sequence[Expr]) -> list[Expr]:
     """``1 - \\frac{1}{2}`` rather than ``-\\frac{1}{2} + 1``."""
     first = next((i for i, t in enumerate(terms) if not isinstance(t, Neg)), 0)

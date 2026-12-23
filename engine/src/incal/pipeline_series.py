@@ -26,7 +26,21 @@ from incal import engine_version
 from incal.algebra.closed_form import expanded_form, read_form
 from incal.core.rules import Context
 from incal.core.steps import Derivation, Level, Msg, Step, StepKind, Verification, VStatus
-from incal.ir.nodes import Add, Approx, BigOperator, Dec, Expr, Ge, Int, Mul, Neg, Pow, Sym
+from incal.ir.nodes import (
+    Add,
+    Approx,
+    BigOperator,
+    Dec,
+    Expr,
+    Frac,
+    Ge,
+    Int,
+    Mul,
+    Neg,
+    Pow,
+    Product,
+    Sym,
+)
 from incal.ir.normal import canonical_key, rational_value
 from incal.pipeline_analysis import unsolved
 from incal.present.document import math_doc, steps_doc
@@ -75,7 +89,8 @@ def _finite(source: str, problem: Problem, bundle: Bundle) -> SolutionDoc:
         missing = undefined_term(op)
         if missing is not None:
             place = {"index": _math(op.var), "value": _math(missing)}
-            return unsolved(source, problem, bundle, "sum-undefined-term", place)
+            key = "product-undefined-factor" if isinstance(op, Product) else "sum-undefined-term"
+            return unsolved(source, problem, bundle, key, place)
     found = solve_sums(goal, Context(variable=problem.variable, locale=bundle.locale))
     if found is not None:
         d = verify_derivation(found)
@@ -89,8 +104,13 @@ def _finite(source: str, problem: Problem, bundle: Bundle) -> SolutionDoc:
         return _document(source, problem, bundle, d, value, sharp)
     if not any(isinstance(n, BigOperator) for _, n in goal.walk()):
         return unsolved(source, problem, bundle, "factorial-simple")
-    key = "sum-no-formula" if _free(goal) else "sum-too-long"
-    return unsolved(source, problem, bundle, key)
+    kind = "product" if _only_products(goal) else "sum"
+    key = "no-formula" if _free(goal) else "too-long"
+    return unsolved(source, problem, bundle, f"{kind}-{key}")
+
+
+def _only_products(e: Expr) -> bool:
+    return all(isinstance(op, Product) for op in outer_sums(e))
 
 
 def _math(e: Expr) -> MathValue:
@@ -116,7 +136,11 @@ def _checked(goal: Expr, d: Derivation) -> Verification | None:
 
 
 def _alternate(e: Expr) -> Expr | None:
-    """``\\frac{n(n+1)}{2}`` multiplied out."""
+    """``\\frac{n(n+1)}{2}`` multiplied out, and ``\\ln(100!)`` or
+    ``2^{1001} - 2`` as a decimal."""
+    if not e.free_symbols():
+        plain = all(isinstance(n, (Int, Neg, Frac)) for _, n in e.walk())  # -\\frac{3}{4}
+        return None if plain and not is_long(e) else _as_decimal(e)
     f = read_form(e)
     other = None if f is None or not e.free_symbols() else expanded_form(f)
     if other is None or canonical_key(other) == canonical_key(e):
@@ -124,6 +148,16 @@ def _alternate(e: Expr) -> Expr | None:
     if is_long(other) or (isinstance(other, Add) and len(other.terms) > MAX_ALTERNATE):
         return None
     return other
+
+
+def _as_decimal(e: Expr) -> Expr | None:
+    """``e`` with its value to :data:`SHARP_DIGITS` significant digits."""
+    with mpmath.workdps(DPS):
+        w = mp_value(e, {})
+        if w is None or not mpmath.isfinite(w) or mpmath.im(w) != 0:
+            return None
+        v = _as_fraction(mpmath.re(w))
+    return None if v is None else Approx(e, _decimal(v, SHARP_DIGITS))
 
 
 # -- a decimal value -------------------------------------------------------------------------
@@ -140,12 +174,13 @@ def _added_up(goal: Expr) -> tuple[Derivation, Expr] | None:
     if v is None:
         return None
     after = Approx(goal, _decimal(v))
+    kind = "prod" if _only_products(goal) else "sum"
     step = Step(
-        rule_id="sum.decimal",
+        rule_id=f"{kind}.decimal",
         kind=StepKind.INFO,
         level=Level.MAJOR,
-        title=Msg.of("sum-decimal.title"),
-        explanation=Msg.of("sum-decimal"),
+        title=Msg.of(f"{kind}-decimal.title"),
+        explanation=Msg.of(f"{kind}-decimal"),
         before=goal,
         after=after,
         verification=Verification(VStatus.NUMERIC, f"{DPS}-digit evaluation"),

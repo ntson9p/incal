@@ -13,7 +13,7 @@ from typing import Final
 from incal.algebra.closed_form import closed_form, expanded_form, read_form
 from incal.algebra.factorials import difference
 from incal.algebra.simplify import SIMPLIFY_TERMS, tidy
-from incal.algebra.terms import Options, Term, normalize, read_sum
+from incal.algebra.terms import Options, Term, normalize, read_sum, write_sum
 from incal.algebra.values import exact_values
 from incal.core.rules import Context
 from incal.core.steps import Derivation, Level, Param, Step
@@ -40,7 +40,17 @@ from incal.ir.nodes import (
 from incal.ir.normal import canonical_key, rational_value
 from incal.ir.subst import substitute
 from incal.solvers.integral.common import rewrite_step
-from incal.solvers.sums.forms import COMBINED, LONG, combined, gathered, is_long, size, with_powers
+from incal.solvers.sums.forms import (
+    COMBINED,
+    LONG,
+    combined,
+    gathered,
+    gentle,
+    is_long,
+    size,
+    unworked,
+    with_powers,
+)
 from incal.verify.sum_terms import defined_from
 
 
@@ -85,8 +95,22 @@ def at_least(high: Expr, low: Expr) -> Expr | None:
     if rational_value(gap) is not None:
         return None
     letters = gap.free_symbols()
-    solved = _solved(gap, letters[0]) if len(letters) == 1 else None
+    solved = _solved(gap, letters[0]) if len(letters) == 1 else _apart(gap)
     return solved or Ge(high, low)
+
+
+def _apart(gap: Expr) -> Expr | None:
+    """``n - m - 1 \\ge 0`` as ``n \\ge m + 1``: the letters with a minus
+    sign and the number on the right."""
+    left, right = [], []
+    for t in read_sum(gap, COMBINED):
+        if t.factors and t.coef > 0:
+            left.append(t)
+        else:
+            right.append(Term(-t.coef, t.factors))
+    if not left or not any(t.factors for t in right):
+        return None
+    return Ge(write_sum(left), write_sum(right))
 
 
 def _solved(gap: Expr, n: Sym) -> Expr | None:
@@ -205,7 +229,7 @@ def finish(chain: Chain) -> None:
     known_binomials(chain)
     e = chain.current
     joined = join_logarithms(e)
-    if joined is not None:
+    if joined is not None and not is_long(joined):
         chain.go(tidy(e), "sum.collect", "sum-collect", level=Level.MINOR)
         chain.go(joined, "sum.join_logs", "sum-join-logs", level=Level.MINOR)
         return
@@ -214,11 +238,21 @@ def finish(chain: Chain) -> None:
         v = rational_value(value)
         if v is None or max(abs(v.numerator), v.denominator) >= 10**LONG:
             value = with_powers(e) or value
+            if v is None and is_long(value):
+                value = gentle(e)  # \\ln(100!)
         chain.go(value, "sum.number", "sum-number")
         return
     final = _with_number(e) or closed_form(e)
     if is_long(final):
-        final = with_powers(e) or final
+        shorter = [w for w in (with_powers(e), unworked(e)) if w is not None]
+        final = min((*shorter, final) if is_long(e) else shorter, key=size)
+        if not is_long(e) and size(final) < size(e):
+            chain.go(final, "sum.collect", "sum-collect", level=Level.MINOR)
+            return
+    over_one = over_one_denominator(final)
+    if over_one is not None:
+        chain.go(over_one, "sum.one_fraction", "sum-one-fraction", level=Level.MINOR)
+        return
     together = gathered(e)
     if together is not None and (size(together) < size(final) or _divided_base(final)):
         chain.go(together, "sum.one_fraction", "sum-one-fraction", level=Level.MINOR)
@@ -243,6 +277,37 @@ def finish(chain: Chain) -> None:
         chain.go(final, "sum.factor", "sum-factor", level=Level.MINOR)
         return
     chain.go(final, "sum.collect", "sum-collect", level=Level.MINOR)
+
+
+def over_one_denominator(e: Expr) -> Expr | None:
+    """``\\frac{2^{n+1}}{n+1} - \\frac{1}{n+1}`` as ``\\frac{2^{n+1} - 1}{n+1}``:
+    for terms that all have the same denominator with a letter."""
+    terms = read_sum(e, COMBINED)
+    if len(terms) == 1:  # \\frac{\\frac{a}{x} - \\frac{1}{x}}{n+1}
+        for i, (b, x) in enumerate(terms[0].factors):
+            inner = over_one_denominator(b) if isinstance(b, Add) and x == 1 else None
+            if inner is not None:
+                rest = terms[0].factors[:i] + terms[0].factors[i + 1 :]
+                return write_sum([Term(terms[0].coef, rest).times(read_sum(inner)[0])])
+    if len(terms) < 2:
+        return None
+    lowest: list[dict[Expr, Fraction]] = [
+        {b: x for b, x in t.factors if isinstance(x, Fraction) and x < 0 and b.free_symbols()}
+        for t in terms
+    ]
+    shared = {
+        b: max(low[b] for low in lowest)
+        for b in lowest[0]
+        if all(b in low for low in lowest) and not _has_letter_power(b)
+    }
+    if not shared:
+        return None
+    below = Term(Fraction(1), tuple((b, -x) for b, x in shared.items()))
+    return Frac(write_sum([t.times(below) for t in terms], COMBINED), write_sum([below]))
+
+
+def _has_letter_power(e: Expr) -> bool:
+    return any(isinstance(n, Pow) and n.exp.free_symbols() for _, n in e.walk())
 
 
 SHORT: Final = 10

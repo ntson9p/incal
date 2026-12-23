@@ -353,7 +353,7 @@ _NUMERIC: Final = _Mode(exact=False)
 
 def _prove(claim: _Claim, conditions: tuple[Expr, ...]) -> Verification | None:
     with mpmath.workdps(DIGITS):
-        places = list(_places(claim, conditions))
+        places = [_with_room(claim, p, conditions) for p in _places(claim, conditions)]
         if not places:
             return None
         for target in claim.sums:
@@ -386,6 +386,36 @@ def _places(claim: _Claim, conditions: tuple[Expr, ...]) -> Iterator[dict[Sym, F
     )
     draws = ({s: _draw(rng, s) for s in letters} for _ in range(40 * PLACES))
     yield from islice((d for d in draws if conditions_hold(about, d)), PLACES)
+
+
+def _with_room(
+    claim: _Claim, place: dict[Sym, Fraction], conditions: tuple[Expr, ...]
+) -> dict[Sym, Fraction]:
+    r"""``place`` with larger whole numbers when the conditions limit the
+    induction variable from above: ``\prod_{k=0}^{m-1} (n-k) =
+    \frac{n!}{(n-m)!}`` holds for ``m \le n``, so ``n`` has to be large
+    enough for all the steps."""
+    first = _start(claim, place)
+    if first is None or _allowed(claim, place, conditions, first + STEPS + 1):
+        return place
+    wide = {
+        s: v + 2 * STEPS if s.domain is Domain.INTEGER and v.denominator == 1 else v
+        for s, v in place.items()
+    }
+    return wide if _allowed(claim, wide, conditions, first + STEPS + 1) else place
+
+
+def _allowed(
+    claim: _Claim, place: Mapping[Sym, Fraction], conditions: tuple[Expr, ...], n: int
+) -> bool:
+    """The conditions with the induction variable in them hold at ``n``."""
+    from incal.verify.check import conditions_hold  # noqa: PLC0415 - cycle
+
+    known = {claim.n, *place}
+    about = tuple(
+        c for c in conditions if not c.free_of(claim.n) and set(c.free_symbols()) <= known
+    )
+    return conditions_hold(about, {**place, claim.n: Fraction(n)})
 
 
 def _start(claim: _Claim, place: Mapping[Sym, Fraction]) -> int | None:
@@ -468,16 +498,8 @@ def _base(claim: _Claim, place: Mapping[Sym, Fraction], conditions: tuple[Expr, 
 def _first_allowed(
     claim: _Claim, place: Mapping[Sym, Fraction], conditions: tuple[Expr, ...], first: int
 ) -> int:
-    from incal.verify.check import conditions_hold  # noqa: PLC0415 - cycle
-
-    known = {claim.n, *place}
-    about = tuple(
-        c for c in conditions if not c.free_of(claim.n) and set(c.free_symbols()) <= known
-    )
-    for s in range(first, first + MAX_START):
-        if conditions_hold(about, {**place, claim.n: Fraction(s)}):
-            return s
-    return first
+    allowed = (s for s in range(first, first + MAX_START) if _allowed(claim, place, conditions, s))
+    return next(allowed, first)
 
 
 def _step(claim: _Claim, target: _Moving, env: dict[Sym, Fraction], n: int, tally: _Tally) -> bool:

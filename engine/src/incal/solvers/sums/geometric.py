@@ -13,7 +13,7 @@ from fractions import Fraction
 import mpmath
 
 from incal.algebra.simplify import tidy
-from incal.algebra.terms import Options, read_sum
+from incal.algebra.terms import Options, expand, read_sum
 from incal.core.steps import Param
 from incal.ir.build import add, mul, power
 from incal.ir.nodes import Domain, Expr, Frac, Int, Mul, Neg, Pow, Sum, Sym
@@ -47,7 +47,7 @@ def ratio_of(t: Expr, k: Sym) -> Expr | None:
             return None
         if exp.free_of(k):
             continue
-        linear = linear_parts(exp, k)
+        linear = linear_parts(expand(exp), k)  # -(k+1)
         if linear is None:
             return None
         parts.append(power(base, linear[0]))

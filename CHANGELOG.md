@@ -36,6 +36,18 @@ keys are open sets, and the schema does not change.
   occur. A sum of numbers without a formula is answered as a decimal. New
   error keys: `sum-no-formula`, `sum-too-long`, and `sum-undefined-term` for
   a sum with a term that has no value (`\sum_{k=0}^{n} \frac{1}{k}`).
+- Finite products with full steps (P5.1): constants, powers, factorials,
+  products of odd or even numbers, telescoping products
+  (`\prod_{k=2}^{n} (1 - \frac{1}{k^2}) = \frac{n+1}{2n}`), and products
+  that double an angle or an exponent (`\prod_{k=0}^{n} \cos(2^k x)`). New
+  error keys: `product-no-formula`, `product-too-long`,
+  `product-undefined-factor`.
+- Sums with `\binom{n}{k}` (P5.1): the binomial theorem, also with terms
+  missing at an end, a polynomial or `\frac{1}{k+1}` in front, and
+  Vandermonde's identity. They are compared at 30 values of `n`, not proven
+  (`verification.status` is `numeric`).
+- A value with very many digits keeps its factorials and powers
+  (`2^{500} \cdot 500!`), with the decimal as its other form.
 - `5!`, `\binom{10}{3}` and `\frac{(n+1)!}{n!}` are problems of their own;
   `factorial-simple` when there is nothing to simplify.
 - Factorials and binomials of numbers are worked out like other numbers
