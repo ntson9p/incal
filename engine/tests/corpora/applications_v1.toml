@@ -1,0 +1,360 @@
+# Phase 4 applications of integrals corpus v1 (P4.9g): area, volume of
+# revolution and arc length (ADR-0018 §6), written in-house by an AI agent;
+# provenance, the categories and the oracles are in applications_v1.md.
+#
+# Inputs follow docs/04-latex-input.md §4.6: curves y=f(x) (or x=g(y)) with
+# bounds, an interval or a line; the axis of a volume as \text{about } y=c
+# (the x-axis when none is written).
+#
+# Keys besides id/latex/task (the loader ignores unknown keys):
+#   category              informational;
+#   oracle_answer         A = …, V = … or L = …, computed by SymPy: the
+#                         crossing points (solveset) and integrate of |f - g|,
+#                         of the washers or the shells, of sqrt(1 + f'^2);
+#                         absent when SymPy finds no closed form;
+#   oracle_value          the value to 40 digits by mpmath's quad (for a
+#                         volume, of the double integral 2π∬ρ dA), agreeing
+#                         with the exact value to 10^-30; both written by
+#                         tools/analysis_corpus_check.py;
+#   expect_status         "full_steps": the gate `incal corpus run` checks.
+#
+# `incal corpus run --check-answers` checks every answer against its
+# reference (incal.corpus_claims): an exact value equal to oracle_answer, a
+# decimal L \approx d within half a unit of its last digit of oracle_value.
+# LaTeX is written in TOML literal strings ('...'), so a backslash is a
+# single backslash.
+
+title = "Phase 4 applications of integrals v1"
+family = "application"
+
+[[problem]]
+id = "area001"
+latex = 'y=x^2,\ y=x'
+task = "area"
+expect_status = "full_steps"
+category = "area"
+oracle_answer = 'A = \frac{1}{6}'
+oracle_value = '0.1666666666666666666666666666666666666667'
+
+[[problem]]
+id = "area002"
+latex = 'y=x^2,\ y=2x'
+task = "area"
+expect_status = "full_steps"
+category = "area"
+oracle_answer = 'A = \frac{4}{3}'
+oracle_value = '1.333333333333333333333333333333333333333'
+
+[[problem]]
+id = "area003"
+latex = 'y=\sqrt{x},\ y=x^2'
+task = "area"
+expect_status = "full_steps"
+category = "area"
+oracle_answer = 'A = \frac{1}{3}'
+oracle_value = '0.3333333333333333333333333333333333333333'
+
+[[problem]]
+id = "area004"
+latex = 'y=x^2,\ 0 \le x \le 2'
+task = "area"
+expect_status = "full_steps"
+category = "area"
+oracle_answer = 'A = \frac{8}{3}'
+oracle_value = '2.666666666666666666666666666666666666667'
+
+[[problem]]
+id = "area005"
+latex = 'y=\sin x,\ 0 \le x \le \pi'
+task = "area"
+expect_status = "full_steps"
+category = "area"
+oracle_answer = 'A = 2'
+oracle_value = '2.0'
+
+[[problem]]
+id = "area006"
+latex = 'y=4-x^2,\ y=0'
+task = "area"
+expect_status = "full_steps"
+category = "area"
+oracle_answer = 'A = \frac{32}{3}'
+oracle_value = '10.66666666666666666666666666666666666667'
+
+[[problem]]
+id = "area007"
+latex = 'y=x^3,\ y=x'
+task = "area"
+expect_status = "full_steps"
+category = "area"
+oracle_answer = 'A = \frac{1}{2}'
+oracle_value = '0.5'
+
+[[problem]]
+id = "area008"
+latex = 'y=e^x,\ y=x,\ 0 \le x \le 1'
+task = "area"
+expect_status = "full_steps"
+category = "area"
+oracle_answer = 'A = -\frac{3}{2} + e'
+oracle_value = '1.218281828459045235360287471352662497757'
+
+[[problem]]
+id = "area009"
+latex = 'y=\cos x,\ y=\sin x,\ 0 \le x \le \frac{\pi}{4}'
+task = "area"
+expect_status = "full_steps"
+category = "area"
+oracle_answer = 'A = -1 + \sqrt{2}'
+oracle_value = '0.4142135623730950488016887242096980785697'
+
+[[problem]]
+id = "area010"
+latex = 'x=y^2,\ x=y+2'
+task = "area"
+expect_status = "full_steps"
+category = "area"
+oracle_answer = 'A = \frac{9}{2}'
+oracle_value = '4.5'
+
+[[problem]]
+id = "area011"
+latex = 'y=\frac{1}{x},\ 1 \le x \le e'
+task = "area"
+expect_status = "full_steps"
+category = "area"
+oracle_answer = 'A = 1'
+oracle_value = '1.0'
+
+[[problem]]
+id = "area012"
+latex = 'y=\sqrt{x},\ y=0,\ x=4'
+task = "area"
+expect_status = "full_steps"
+category = "area"
+oracle_answer = 'A = \frac{16}{3}'
+oracle_value = '5.333333333333333333333333333333333333333'
+
+[[problem]]
+id = "area013"
+latex = 'y=x^2-2x,\ y=x'
+task = "area"
+expect_status = "full_steps"
+category = "area"
+oracle_answer = 'A = \frac{9}{2}'
+oracle_value = '4.5'
+
+[[problem]]
+id = "area014"
+latex = 'y=6-x^2,\ y=x'
+task = "area"
+expect_status = "full_steps"
+category = "area"
+oracle_answer = 'A = \frac{125}{6}'
+oracle_value = '20.83333333333333333333333333333333333333'
+
+[[problem]]
+id = "vol001"
+latex = 'y=x^2,\ y=x'
+task = "volume"
+expect_status = "full_steps"
+category = "volume"
+oracle_answer = 'V = \frac{2\pi}{15}'
+oracle_value = '0.4188790204786390984616857844372670512263'
+
+[[problem]]
+id = "vol002"
+latex = 'y=\sqrt{x},\ 0 \le x \le 4'
+task = "volume"
+expect_status = "full_steps"
+category = "volume"
+oracle_answer = 'V = 8\pi'
+oracle_value = '25.13274122871834590770114706623602307358'
+
+[[problem]]
+id = "vol003"
+latex = 'y=x^2,\ y=x,\ \text{about } y=-1'
+task = "volume"
+expect_status = "full_steps"
+category = "volume"
+oracle_answer = 'V = \frac{7\pi}{15}'
+oracle_value = '1.466076571675236844615900245530434679292'
+
+[[problem]]
+id = "vol004"
+latex = 'y=x^2,\ y=x,\ \text{about } x=2'
+task = "volume"
+expect_status = "full_steps"
+category = "volume"
+oracle_answer = 'V = \frac{\pi}{2}'
+oracle_value = '1.570796326794896619231321691639751442099'
+
+[[problem]]
+id = "vol005"
+latex = 'y=x^2,\ 0 \le x \le 1,\ \text{about } x=0'
+task = "volume"
+expect_status = "full_steps"
+category = "volume"
+oracle_answer = 'V = \frac{\pi}{2}'
+oracle_value = '1.570796326794896619231321691639751442099'
+
+[[problem]]
+id = "vol006"
+latex = 'y=\sin x,\ 0 \le x \le \pi'
+task = "volume"
+expect_status = "full_steps"
+category = "volume"
+oracle_answer = 'V = \frac{\pi^{2}}{2}'
+oracle_value = '4.934802200544679309417245499938075567657'
+
+[[problem]]
+id = "vol007"
+latex = 'y=e^{-x},\ 0 \le x \le 1'
+task = "volume"
+expect_status = "full_steps"
+category = "volume"
+oracle_answer = 'V = \frac{-\pi + \pi e^{2}}{2e^{2}}'
+oracle_value = '1.358212161001078455011760511035250421574'
+
+[[problem]]
+id = "vol008"
+latex = 'y=4-x^2,\ y=0'
+task = "volume"
+expect_status = "full_steps"
+category = "volume"
+oracle_answer = 'V = \frac{512\pi}{15}'
+oracle_value = '107.2330292425316092061915608159403651139'
+
+[[problem]]
+id = "vol009"
+latex = 'y=\sqrt{x},\ y=x,\ \text{about } y=1'
+task = "volume"
+expect_status = "full_steps"
+category = "volume"
+oracle_answer = 'V = \frac{\pi}{6}'
+oracle_value = '0.5235987755982988730771072305465838140329'
+
+[[problem]]
+id = "vol010"
+latex = 'x=y^2,\ x=4,\ \text{about } x=4'
+task = "volume"
+expect_status = "full_steps"
+category = "volume"
+oracle_answer = 'V = \frac{512\pi}{15}'
+oracle_value = '107.2330292425316092061915608159403651139'
+
+[[problem]]
+id = "vol011"
+latex = 'y=x^3,\ 0 \le x \le 1,\ \text{about } x=0'
+task = "volume"
+expect_status = "full_steps"
+category = "volume"
+oracle_answer = 'V = \frac{2\pi}{5}'
+oracle_value = '1.256637061435917295385057353311801153679'
+
+[[problem]]
+id = "vol012"
+latex = 'y=\frac{1}{x},\ 1 \le x \le 2'
+task = "volume"
+expect_status = "full_steps"
+category = "volume"
+oracle_answer = 'V = \frac{\pi}{2}'
+oracle_value = '1.570796326794896619231321691639751442099'
+
+[[problem]]
+id = "arc001"
+latex = 'y=x^{3/2},\ 0 \le x \le 1'
+task = "arc_length"
+expect_status = "full_steps"
+category = "arc length"
+oracle_answer = 'L = -\frac{8}{27} + \frac{13\sqrt{13}}{27}'
+oracle_value = '1.439709873371550400390736165819127677825'
+
+[[problem]]
+id = "arc002"
+latex = 'y=\frac{x^2}{2},\ 0 \le x \le 1'
+task = "arc_length"
+expect_status = "full_steps"
+category = "arc length"
+oracle_answer = 'L = \frac{\ln\left(1 + \sqrt{2}\right) + \sqrt{2}}{2}'
+oracle_value = '1.147793574696319037017149024594745193799'
+
+[[problem]]
+id = "arc003"
+latex = 'y=\ln(\cos x),\ 0 \le x \le \frac{\pi}{4}'
+task = "arc_length"
+expect_status = "full_steps"
+category = "arc length"
+oracle_answer = 'L = \frac{\ln\left(\frac{\sqrt{2}}{2} + 1\right) - \ln\left(1 - \frac{\sqrt{2}}{2}\right)}{2}'
+oracle_value = '0.8813735870195430252326093249797923090282'
+
+[[problem]]
+id = "arc004"
+latex = 'y=\frac{x^3}{6}+\frac{1}{2x},\ 1 \le x \le 2'
+task = "arc_length"
+expect_status = "full_steps"
+category = "arc length"
+oracle_answer = 'L = \frac{17}{12}'
+oracle_value = '1.416666666666666666666666666666666666667'
+
+[[problem]]
+id = "arc005"
+latex = 'y=\sin x,\ 0 \le x \le \pi'
+task = "arc_length"
+expect_status = "full_steps"
+category = "arc length"
+oracle_value = '3.82019778902771201790476208217144329191'
+
+[[problem]]
+id = "arc006"
+latex = 'y=x^2,\ 0 \le x \le 1'
+task = "arc_length"
+expect_status = "full_steps"
+category = "arc length"
+oracle_answer = 'L = \frac{\operatorname{arsinh} 2 + 2\sqrt{5}}{4}'
+oracle_value = '1.478942857544597433827906019433914435072'
+
+[[problem]]
+id = "arc007"
+latex = 'y=\frac{2}{3}x^{3/2},\ 0 \le x \le 3'
+task = "arc_length"
+expect_status = "full_steps"
+category = "arc length"
+oracle_answer = 'L = \frac{14}{3}'
+oracle_value = '4.666666666666666666666666666666666666667'
+
+[[problem]]
+id = "arc008"
+latex = 'y=e^x,\ 0 \le x \le 1'
+task = "arc_length"
+expect_status = "full_steps"
+category = "arc length"
+oracle_answer = 'L = \frac{-2\sqrt{2} - \ln\left(1 + \sqrt{1 + e^{2}}\right) + \ln\left(-1 + \sqrt{1 + e^{2}}\right) - \ln\left(-1 + \sqrt{2}\right) + \ln\left(1 + \sqrt{2}\right) + 2\sqrt{1 + e^{2}}}{2}'
+oracle_value = '2.003497111627352478569902752420239130821'
+
+[[problem]]
+id = "arc009"
+latex = 'y=\frac{x^4}{8}+\frac{1}{4x^2},\ 1 \le x \le 2'
+task = "arc_length"
+expect_status = "full_steps"
+category = "arc length"
+oracle_answer = 'L = \frac{33}{16}'
+oracle_value = '2.0625'
+
+[[problem]]
+id = "arc010"
+latex = 'y=2x+1,\ 0 \le x \le 3'
+task = "arc_length"
+expect_status = "full_steps"
+category = "arc length"
+oracle_answer = 'L = 3\sqrt{5}'
+oracle_value = '6.708203932499369089227521006193828706322'
+
+[[problem]]
+id = "arc011"
+latex = 'x=\frac{y^2}{2},\ 0 \le y \le 1'
+task = "arc_length"
+expect_status = "full_steps"
+category = "arc length"
+oracle_answer = 'L = \frac{\ln\left(1 + \sqrt{2}\right) + \sqrt{2}}{2}'
+oracle_value = '1.147793574696319037017149024594745193799'

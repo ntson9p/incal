@@ -482,6 +482,23 @@ changes only by new optional fields (`AnswerDoc.complete`, `searched`,
 - Values are tidied with a square root cleared from a denominator
   (`-\frac{2(2 - \sqrt{2})}{\sqrt{2}} = 2 - 2\sqrt{2}`), in the
   extrema of `\frac{x^2+1}{x-1}` too.
+- Four corpora for P4.9 (P4.9g), run by the new CI job `analysis` with
+  `--check-answers --no-unknown-steps`, under two hash seeds: function
+  analysis (142 problems on the eleven tasks), optimization (36),
+  applications of integrals (37, with values to 40 digits) and
+  trigonometric identities (38, 8 of them false). Their references come
+  from SymPy alone and are confirmed by numbers at 50 digits;
+  `tools/analysis_corpus_check.py --check` recomputes them. All 253 have
+  full steps.
+- `--check-answers` for the families `analysis`, `optimization`,
+  `application` and `identity` (`incal.corpus_claims`): the answer and the
+  reference are read into claims by the phrases of `incal.ir.claims`, and
+  compared by mathematics: intervals by their ends and brackets, points
+  and values coordinate by coordinate, families of points by their
+  solutions, a domain or a range as a set, a value by the verifier or
+  within `10^{-30}` of `oracle_value`, an identity by its relation and its
+  sides, a counterexample recomputed. The corpus loader reads
+  `oracle_value`.
 
 ### Changed
 

@@ -1,0 +1,316 @@
+# Phase 4 optimization corpus v1 (P4.9g): maximize and minimize (ADR-0018
+# §5) in one variable on an interval or on the domain, in several variables,
+# and with equality constraints, written in-house by an AI agent;
+# provenance, the categories and the oracles are in optimization_v1.md.
+#
+# Inputs follow docs/04-latex-input.md §4.6: the function (f(x,y)=E or E),
+# then an interval (one variable) or constraints after commas.
+#
+# Keys besides id/latex/task (the loader ignores unknown keys):
+#   category              informational;
+#   oracle_answer         the reference in the answer language of ADR-0018
+#                         §3, computed by SymPy: the closed-interval method
+#                         (values at the critical points and closed ends,
+#                         limits at the other ends); a quadratic function of
+#                         several variables by its Hessian; a linear
+#                         constraint by substitution into one variable; a
+#                         constraint on a bounded quadric by Lagrange
+#                         multipliers; written by
+#                         tools/analysis_corpus_check.py;
+#   expect_status         "full_steps": the gate `incal corpus run` checks.
+#
+# `incal corpus run --check-answers` checks every answer against its
+# reference (incal.corpus_claims): the same claim, the same points (families
+# by their solutions) and the same values. LaTeX is written in TOML literal
+# strings ('...'), so a backslash is a single backslash.
+
+title = "Phase 4 optimization v1"
+family = "optimization"
+
+[[problem]]
+id = "max001"
+latex = 'x^3-3x^2+1,\ -1 \le x \le 4'
+task = "maximize"
+expect_status = "full_steps"
+category = "maximum, on an interval"
+oracle_answer = '\text{maximum: } f(4) = 17'
+
+[[problem]]
+id = "min001"
+latex = 'x^3-3x^2+1,\ -1 \le x \le 4'
+task = "minimize"
+expect_status = "full_steps"
+category = "minimum, on an interval"
+oracle_answer = '\text{minimum: } f(-1) = -3,\ f(2) = -3'
+
+[[problem]]
+id = "max002"
+latex = '2x^3-3x^2-12x+1,\ -2 \le x \le 3'
+task = "maximize"
+expect_status = "full_steps"
+category = "maximum, on an interval"
+oracle_answer = '\text{maximum: } f(-1) = 8'
+
+[[problem]]
+id = "min002"
+latex = '2x^3-3x^2-12x+1,\ -2 \le x \le 3'
+task = "minimize"
+expect_status = "full_steps"
+category = "minimum, on an interval"
+oracle_answer = '\text{minimum: } f(2) = -19'
+
+[[problem]]
+id = "max003"
+latex = 'xe^{-x},\ 0 \le x \le 2'
+task = "maximize"
+expect_status = "full_steps"
+category = "maximum, on an interval"
+oracle_answer = '\text{maximum: } f(1) = e^{-1}'
+
+[[problem]]
+id = "min003"
+latex = 'xe^{-x},\ 0 \le x \le 2'
+task = "minimize"
+expect_status = "full_steps"
+category = "minimum, on an interval"
+oracle_answer = '\text{minimum: } f(0) = 0'
+
+[[problem]]
+id = "max004"
+latex = '\sin x+\cos x,\ 0 \le x \le 2\pi'
+task = "maximize"
+expect_status = "full_steps"
+category = "maximum, on an interval"
+oracle_answer = '\text{maximum: } f\left(\frac{\pi}{4}\right) = \sqrt{2}'
+
+[[problem]]
+id = "min004"
+latex = '\sin x+\cos x,\ 0 \le x \le 2\pi'
+task = "minimize"
+expect_status = "full_steps"
+category = "minimum, on an interval"
+oracle_answer = '\text{minimum: } f\left(\frac{5\pi}{4}\right) = -\sqrt{2}'
+
+[[problem]]
+id = "min005"
+latex = 'x^2'
+task = "minimize"
+expect_status = "full_steps"
+category = "minimum, on the domain"
+oracle_answer = '\text{minimum: } f(0) = 0'
+
+[[problem]]
+id = "max005"
+latex = 'x^2'
+task = "maximize"
+expect_status = "full_steps"
+category = "maximum, on the domain"
+oracle_answer = '\text{no maximum}'
+
+[[problem]]
+id = "max006"
+latex = '\frac{x}{x^2+1}'
+task = "maximize"
+expect_status = "full_steps"
+category = "maximum, on the domain"
+oracle_answer = '\text{maximum: } f(1) = \frac{1}{2}'
+
+[[problem]]
+id = "min006"
+latex = 'x+\frac{1}{x},\ x > 0'
+task = "minimize"
+expect_status = "full_steps"
+category = "minimum, on an interval"
+oracle_answer = '\text{minimum: } f(1) = 2'
+
+[[problem]]
+id = "max007"
+latex = '\sin x'
+task = "maximize"
+expect_status = "full_steps"
+category = "maximum, on the domain"
+oracle_answer = '\text{maximum: } f\left(2\pi k + \frac{\pi}{2}\right) = 1'
+
+[[problem]]
+id = "min007"
+latex = '\cos x'
+task = "minimize"
+expect_status = "full_steps"
+category = "minimum, on the domain"
+oracle_answer = '\text{minimum: } f\left(2\pi k + \pi\right) = -1'
+
+[[problem]]
+id = "min008"
+latex = 'x\ln x'
+task = "minimize"
+expect_status = "full_steps"
+category = "minimum, on the domain"
+oracle_answer = '\text{minimum: } f\left(e^{-1}\right) = -\frac{1}{e}'
+
+[[problem]]
+id = "max008"
+latex = 'e^{-x^2}'
+task = "maximize"
+expect_status = "full_steps"
+category = "maximum, on the domain"
+oracle_answer = '\text{maximum: } f(0) = 1'
+
+[[problem]]
+id = "max009"
+latex = 'x^4-2x^2,\ -2 \le x \le 2'
+task = "maximize"
+expect_status = "full_steps"
+category = "maximum, on an interval"
+oracle_answer = '\text{maximum: } f(-2) = 8,\ f(2) = 8'
+
+[[problem]]
+id = "min009"
+latex = 'x^4-2x^2,\ -2 \le x \le 2'
+task = "minimize"
+expect_status = "full_steps"
+category = "minimum, on an interval"
+oracle_answer = '\text{minimum: } f(-1) = -1,\ f(1) = -1'
+
+[[problem]]
+id = "max010"
+latex = '\sqrt{x}-x,\ 0 \le x \le 4'
+task = "maximize"
+expect_status = "full_steps"
+category = "maximum, on an interval"
+oracle_answer = '\text{maximum: } f(\frac{1}{4}) = \frac{1}{4}'
+
+[[problem]]
+id = "min010"
+latex = '\frac{1}{x},\ 1 \le x \le 3'
+task = "minimize"
+expect_status = "full_steps"
+category = "minimum, on an interval"
+oracle_answer = '\text{minimum: } f(3) = \frac{1}{3}'
+
+[[problem]]
+id = "max011"
+latex = 'x^2-4x,\ 0 < x < 3'
+task = "maximize"
+expect_status = "full_steps"
+category = "maximum, on an interval"
+oracle_answer = '\text{no maximum}'
+
+[[problem]]
+id = "min011"
+latex = 'f(x,y)=x^2+y^2-2x+4y'
+task = "minimize"
+expect_status = "full_steps"
+category = "minimum, several variables"
+oracle_answer = '\text{minimum: } f(1, -2) = -5'
+
+[[problem]]
+id = "max012"
+latex = 'f(x,y)=x^2+y^2-2x+4y'
+task = "maximize"
+expect_status = "full_steps"
+category = "maximum, several variables"
+oracle_answer = '\text{no maximum}'
+
+[[problem]]
+id = "max013"
+latex = 'f(x,y)=4-x^2-y^2+2x'
+task = "maximize"
+expect_status = "full_steps"
+category = "maximum, several variables"
+oracle_answer = '\text{maximum: } f(1, 0) = 5'
+
+[[problem]]
+id = "min012"
+latex = 'f(x,y)=x^2+xy+y^2-3x'
+task = "minimize"
+expect_status = "full_steps"
+category = "minimum, several variables"
+oracle_answer = '\text{minimum: } f(2, -1) = -3'
+
+[[problem]]
+id = "max014"
+latex = 'xy,\ x+y=10'
+task = "maximize"
+expect_status = "full_steps"
+category = "maximum, with a constraint"
+oracle_answer = '\text{maximum: } f(5, 5) = 25'
+
+[[problem]]
+id = "min013"
+latex = 'x^2+y^2,\ x+y=1'
+task = "minimize"
+expect_status = "full_steps"
+category = "minimum, with a constraint"
+oracle_answer = '\text{minimum: } f(\frac{1}{2}, \frac{1}{2}) = \frac{1}{2}'
+
+[[problem]]
+id = "max015"
+latex = 'x+y,\ x^2+y^2=2'
+task = "maximize"
+expect_status = "full_steps"
+category = "maximum, with a constraint"
+oracle_answer = '\text{maximum: } f(1, 1) = 2'
+
+[[problem]]
+id = "min014"
+latex = 'x+y,\ x^2+y^2=2'
+task = "minimize"
+expect_status = "full_steps"
+category = "minimum, with a constraint"
+oracle_answer = '\text{minimum: } f(-1, -1) = -2'
+
+[[problem]]
+id = "max016"
+latex = 'xy,\ x^2+y^2=8'
+task = "maximize"
+expect_status = "full_steps"
+category = "maximum, with a constraint"
+oracle_answer = '\text{maximum: } f(-2, -2) = 4,\ f(2, 2) = 4'
+
+[[problem]]
+id = "min015"
+latex = 'xy,\ x^2+y^2=8'
+task = "minimize"
+expect_status = "full_steps"
+category = "minimum, with a constraint"
+oracle_answer = '\text{minimum: } f(-2, 2) = -4,\ f(2, -2) = -4'
+
+[[problem]]
+id = "max017"
+latex = 'x^2y,\ x^2+y^2=3'
+task = "maximize"
+expect_status = "full_steps"
+category = "maximum, with a constraint"
+oracle_answer = '\text{maximum: } f(-\sqrt{2}, 1) = 2,\ f(\sqrt{2}, 1) = 2'
+
+[[problem]]
+id = "max018"
+latex = '3x+4y,\ x^2+y^2=25'
+task = "maximize"
+expect_status = "full_steps"
+category = "maximum, with a constraint"
+oracle_answer = '\text{maximum: } f(3, 4) = 25'
+
+[[problem]]
+id = "min016"
+latex = '3x+4y,\ x^2+y^2=25'
+task = "minimize"
+expect_status = "full_steps"
+category = "minimum, with a constraint"
+oracle_answer = '\text{minimum: } f(-3, -4) = -25'
+
+[[problem]]
+id = "min017"
+latex = 'x^2+y^2,\ 2x+3y=13'
+task = "minimize"
+expect_status = "full_steps"
+category = "minimum, with a constraint"
+oracle_answer = '\text{minimum: } f(2, 3) = 13'
+
+[[problem]]
+id = "max019"
+latex = 'x^2+2y^2,\ x^2+y^2=1'
+task = "maximize"
+expect_status = "full_steps"
+category = "maximum, with a constraint"
+oracle_answer = '\text{maximum: } f(0, -1) = 2,\ f(0, 1) = 2'

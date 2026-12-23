@@ -781,6 +781,62 @@ How P4.9f meets these (identity proofs, §7; `incal.verify.trig`,
   (proved with steps checked numerically: their values are not rational);
   identities in two variables (`route-prove-variables`).
 
+How P4.9g meets these (corpora, gates and the claim checker,
+`incal.corpus_claims`):
+
+- Four corpora, written in-house, whose references come from SymPy alone
+  (`tools/analysis_corpus_check.py`, §8): the analysis corpus (142
+  problems on the eleven tasks of §1, critical points and local extrema
+  also in two variables), the optimization corpus (36: one variable on an
+  interval or its domain, several variables, constraints), the
+  applications corpus (37: areas, volumes, arc lengths; each also with its
+  value to 40 digits by mpmath's quadrature) and the identities corpus (38:
+  30 identities and 8 false ones). Each corpus has a description in
+  `engine/tests/corpora/` (provenance, contents, how the references were
+  obtained, limits). Every problem has a `full_steps` gate. 117 of the 253
+  inputs also appear in the unit tests, written while the methods were
+  built: the corpora are regression gates whose references incal did not
+  choose, not problems incal has never seen.
+- The tool computes every reference by the conventions of this ADR, not by
+  incal's: SymPy's `continuous_domain`, `function_range`, `periodicity`,
+  `solveset`, `limit`, `integrate` and `hessian`, the sign of `f'` and
+  `f''` read at points inside each cell at 50 digits. It confirms each one
+  with numbers and stores no reference it cannot confirm. Making the
+  corpora found three places where SymPy's answer is not ADR-0018's:
+  `periodicity` answers `2\pi` for `\sin^2 x` (the tool divides by primes
+  while the result is still a period), `continuous_domain` answers ℝ for
+  `x^{2/3}` (the tool checks that `f` is real inside the domain and stores
+  no reference) and a closed-form arc length needs a positive variable to
+  take the root of a square.
+- `--check-answers` for the families `analysis`, `optimization`,
+  `application` and `identity` reads the answer and the reference with one
+  reader, by the phrases of `incal.ir.claims.PHRASES`, and compares them
+  claim by claim and by mathematics (`incal.corpus_claims`): intervals by
+  their ends (shown equal by the verifier) and brackets, points and values
+  coordinate by coordinate, families of points by their solutions with
+  `k ∈ ℤ`, a domain or a range as a set, critical points as solutions, an
+  exact application value by the verifier or within `10^{-30}` of
+  `oracle_value`, a decimal within half a unit of its last digit, an
+  identity by its relation and its sides, and a counterexample recomputed
+  at 50 digits. A reference changed on purpose (an end moved or closed,
+  parts swapped, a point, a value or a family's step changed, a
+  counterexample that is not one) fails the check; 74 such changes, every
+  third reference of the four corpora, were all caught.
+- The CI job `analysis` runs the four corpora with `--check-answers
+  --no-unknown-steps`, p95 under 2 s (4 s for the applications, which
+  integrate), under two hash seeds, and the reference tool's `--check`.
+  No answer of these corpora uses an answer engine (the fingerprints are
+  the same with `INCAL_ORACLE_ENGINES=none`), so the job installs none and
+  runs with the portfolio turned off: an answer that came to depend on one
+  would fail the gate.
+- Results (2026-12-23): 253 of 253 problems with full steps, 0 failed or
+  unchecked steps, every answer equal to its reference; p95 459 ms
+  (analysis), 780 ms (optimization), 1486 ms (applications), 659 ms
+  (identities) with 3 jobs. Not in the corpora, and why: `|\sin x|`'s
+  period (`analysis-unverified`: no smaller period shown), the arc length
+  of `\ln x` on `[1, 2]` (partial steps), rational powers of `x` (no
+  SymPy reference).
+
 Statuses: `passed` when every fact is exact; `numeric` when a fact rests on
 interval arithmetic, a numerical limit or quadrature. A numerical
 critical point (ADR-0017 §7) gives values `f(c) \approx v` certified by

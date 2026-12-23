@@ -1,0 +1,328 @@
+# Phase 4 trigonometric identities corpus v1 (P4.9g): identities to prove
+# and false ones to refute (ADR-0018 §7), written in-house by an AI agent;
+# provenance, the categories and the oracles are in identities_v1.md.
+#
+# Inputs follow docs/04-latex-input.md §4.6: L = R with task "prove", or
+# L \equiv R under "auto".
+#
+# Keys besides id/latex/task (the loader ignores unknown keys):
+#   category              informational;
+#   oracle_answer         L \equiv R when SymPy simplifies L - R to 0 (also
+#                         after expand_trig and rewriting in sines and
+#                         cosines) and it is 0 at 12 seeded points, L \not\equiv R
+#                         when it is not 0 at one of them; written by
+#                         tools/analysis_corpus_check.py;
+#   expect_status         "full_steps": the gate `incal corpus run` checks.
+#
+# `incal corpus run --check-answers` checks every answer against its
+# reference (incal.corpus_claims): the same relation between the problem's
+# two sides; a counterexample is recomputed at 50 digits (both sides defined
+# at the point, equal to the values shown, and different). LaTeX is written
+# in TOML literal strings ('...'), so a backslash is a single backslash.
+
+title = "Phase 4 trigonometric identities v1"
+family = "identity"
+
+[[problem]]
+id = "id001"
+latex = '\tan x\cos x=\sin x'
+task = "prove"
+expect_status = "full_steps"
+category = "identity"
+oracle_answer = '\tan x\cos x \equiv \sin x'
+
+[[problem]]
+id = "id002"
+latex = '\sec x-\cos x=\sin x\tan x'
+task = "prove"
+expect_status = "full_steps"
+category = "identity"
+oracle_answer = '\sec x - \cos x \equiv \sin x\tan x'
+
+[[problem]]
+id = "id003"
+latex = '\frac{1}{1-\sin x}+\frac{1}{1+\sin x}=2\sec^2 x'
+task = "prove"
+expect_status = "full_steps"
+category = "identity"
+oracle_answer = '\frac{1}{1 - \sin x} + \frac{1}{1 + \sin x} \equiv 2\sec^{2} x'
+
+[[problem]]
+id = "id004"
+latex = '(\sin x+\cos x)^2=1+\sin 2x'
+task = "prove"
+expect_status = "full_steps"
+category = "identity"
+oracle_answer = '(\sin x + \cos x)^{2} \equiv 1 + \sin(2x)'
+
+[[problem]]
+id = "id005"
+latex = '\cos^4 x-\sin^4 x=\cos 2x'
+task = "prove"
+expect_status = "full_steps"
+category = "identity"
+oracle_answer = '\cos^{4} x - \sin^{4} x \equiv \cos(2x)'
+
+[[problem]]
+id = "id006"
+latex = '\frac{\sin 2x}{1+\cos 2x}=\tan x'
+task = "prove"
+expect_status = "full_steps"
+category = "identity"
+oracle_answer = '\frac{\sin(2x)}{1 + \cos(2x)} \equiv \tan x'
+
+[[problem]]
+id = "id007"
+latex = '\tan x+\cot x=\sec x\csc x'
+task = "prove"
+expect_status = "full_steps"
+category = "identity"
+oracle_answer = '\tan x + \cot x \equiv \sec x\csc x'
+
+[[problem]]
+id = "id008"
+latex = '\frac{1-\cos 2x}{\sin 2x}=\tan x'
+task = "prove"
+expect_status = "full_steps"
+category = "identity"
+oracle_answer = '\frac{1 - \cos(2x)}{\sin(2x)} \equiv \tan x'
+
+[[problem]]
+id = "id009"
+latex = '\sin 3x=3\sin x-4\sin^3 x'
+task = "prove"
+expect_status = "full_steps"
+category = "identity"
+oracle_answer = '\sin(3x) \equiv 3\sin x - 4\sin^{3} x'
+
+[[problem]]
+id = "id010"
+latex = '\cos 3x=4\cos^3 x-3\cos x'
+task = "prove"
+expect_status = "full_steps"
+category = "identity"
+oracle_answer = '\cos(3x) \equiv 4\cos^{3} x - 3\cos x'
+
+[[problem]]
+id = "id011"
+latex = '\frac{\cos x}{1-\sin x}=\frac{1+\sin x}{\cos x}'
+task = "prove"
+expect_status = "full_steps"
+category = "identity"
+oracle_answer = '\frac{\cos x}{1 - \sin x} \equiv \frac{1 + \sin x}{\cos x}'
+
+[[problem]]
+id = "id012"
+latex = '\sec^2 x+\csc^2 x=\sec^2 x\csc^2 x'
+task = "prove"
+expect_status = "full_steps"
+category = "identity"
+oracle_answer = '\sec^{2} x + \csc^{2} x \equiv \sec^{2} x\csc^{2} x'
+
+[[problem]]
+id = "id013"
+latex = '\sin(x+\frac{\pi}{2})=\cos x'
+task = "prove"
+expect_status = "full_steps"
+category = "identity"
+oracle_answer = '\sin\left(x + \frac{\pi}{2}\right) \equiv \cos x'
+
+[[problem]]
+id = "id014"
+latex = '\cos(\pi-x)=-\cos x'
+task = "prove"
+expect_status = "full_steps"
+category = "identity"
+oracle_answer = '\cos(\pi - x) \equiv -\cos x'
+
+[[problem]]
+id = "id015"
+latex = '\tan(x+\frac{\pi}{4})=\frac{1+\tan x}{1-\tan x}'
+task = "prove"
+expect_status = "full_steps"
+category = "identity"
+oracle_answer = '\tan\left(x + \frac{\pi}{4}\right) \equiv \frac{1 + \tan x}{1 - \tan x}'
+
+[[problem]]
+id = "id016"
+latex = '\frac{\sin x}{1+\cos x}=\frac{1-\cos x}{\sin x}'
+task = "prove"
+expect_status = "full_steps"
+category = "identity"
+oracle_answer = '\frac{\sin x}{1 + \cos x} \equiv \frac{1 - \cos x}{\sin x}'
+
+[[problem]]
+id = "id017"
+latex = '1-\frac{\sin^2 x}{1+\cos x}=\cos x'
+task = "prove"
+expect_status = "full_steps"
+category = "identity"
+oracle_answer = '1 - \frac{\sin^{2} x}{1 + \cos x} \equiv \cos x'
+
+[[problem]]
+id = "id018"
+latex = '\cot^2 x-\cos^2 x=\cot^2 x\cos^2 x'
+task = "prove"
+expect_status = "full_steps"
+category = "identity"
+oracle_answer = '\cot^{2} x - \cos^{2} x \equiv \cot^{2} x\cos^{2} x'
+
+[[problem]]
+id = "id019"
+latex = '\frac{\tan^2 x}{1+\tan^2 x}=\sin^2 x'
+task = "prove"
+expect_status = "full_steps"
+category = "identity"
+oracle_answer = '\frac{\tan^{2} x}{1 + \tan^{2} x} \equiv \sin^{2} x'
+
+[[problem]]
+id = "id020"
+latex = '\sin^2 x\cos^2 x=\frac{1-\cos 4x}{8}'
+task = "prove"
+expect_status = "full_steps"
+category = "identity"
+oracle_answer = '\sin^{2} x\cos^{2} x \equiv \frac{1 - \cos(4x)}{8}'
+
+[[problem]]
+id = "id021"
+latex = '\cos^2 x=\frac{1+\cos 2x}{2}'
+task = "prove"
+expect_status = "full_steps"
+category = "identity"
+oracle_answer = '\cos^{2} x \equiv \frac{1 + \cos(2x)}{2}'
+
+[[problem]]
+id = "id022"
+latex = '2\sin x\cos x=\sin 2x'
+task = "prove"
+expect_status = "full_steps"
+category = "identity"
+oracle_answer = '2\sin x\cos x \equiv \sin(2x)'
+
+[[problem]]
+id = "id023"
+latex = '\sin x\sec x=\tan x'
+task = "prove"
+expect_status = "full_steps"
+category = "identity"
+oracle_answer = '\sin x\sec x \equiv \tan x'
+
+[[problem]]
+id = "id024"
+latex = '\csc x-\sin x=\cos x\cot x'
+task = "prove"
+expect_status = "full_steps"
+category = "identity"
+oracle_answer = '\csc x - \sin x \equiv \cos x\cot x'
+
+[[problem]]
+id = "id025"
+latex = '\frac{1+\tan^2 x}{\tan^2 x}=\csc^2 x'
+task = "prove"
+expect_status = "full_steps"
+category = "identity"
+oracle_answer = '\frac{1 + \tan^{2} x}{\tan^{2} x} \equiv \csc^{2} x'
+
+[[problem]]
+id = "id026"
+latex = '\sin(x-\frac{\pi}{6})+\cos(x+\frac{\pi}{3})=0'
+task = "prove"
+expect_status = "full_steps"
+category = "identity"
+oracle_answer = '\sin\left(x - \frac{\pi}{6}\right) + \cos\left(x + \frac{\pi}{3}\right) \equiv 0'
+
+[[problem]]
+id = "id027"
+latex = '\frac{\cos 2x}{\cos x+\sin x}=\cos x-\sin x'
+task = "prove"
+expect_status = "full_steps"
+category = "identity"
+oracle_answer = '\frac{\cos(2x)}{\cos x + \sin x} \equiv \cos x - \sin x'
+
+[[problem]]
+id = "id028"
+latex = '\sin^4 x+\cos^4 x=1-\frac{1}{2}\sin^2 2x'
+task = "prove"
+expect_status = "full_steps"
+category = "identity"
+oracle_answer = '\sin^{4} x + \cos^{4} x \equiv 1 - \frac{1}{2}\sin^{2}(2x)'
+
+[[problem]]
+id = "auto001"
+latex = '\sin^2 x+\cos^2 x\equiv 1'
+task = "auto"
+expect_status = "full_steps"
+category = "identity"
+oracle_answer = '\sin^{2} x + \cos^{2} x \equiv 1'
+
+[[problem]]
+id = "auto002"
+latex = '1+\tan^2 x\equiv\sec^2 x'
+task = "auto"
+expect_status = "full_steps"
+category = "identity"
+oracle_answer = '1 + \tan^{2} x \equiv \sec^{2} x'
+
+[[problem]]
+id = "id029"
+latex = '\sin 2x=2\sin x'
+task = "prove"
+expect_status = "full_steps"
+category = "false identity"
+oracle_answer = '\sin(2x) \not\equiv 2\sin x'
+
+[[problem]]
+id = "id030"
+latex = '\cos 2x=2\cos x-1'
+task = "prove"
+expect_status = "full_steps"
+category = "false identity"
+oracle_answer = '\cos(2x) \not\equiv 2\cos x - 1'
+
+[[problem]]
+id = "id031"
+latex = '\tan 2x=2\tan x'
+task = "prove"
+expect_status = "full_steps"
+category = "false identity"
+oracle_answer = '\tan(2x) \not\equiv 2\tan x'
+
+[[problem]]
+id = "id032"
+latex = '\sin(x+\frac{\pi}{4})=\sin x+\frac{\sqrt{2}}{2}'
+task = "prove"
+expect_status = "full_steps"
+category = "false identity"
+oracle_answer = '\sin\left(x + \frac{\pi}{4}\right) \not\equiv \sin x + \frac{\sqrt{2}}{2}'
+
+[[problem]]
+id = "id033"
+latex = '\sin^2 x=\cos^2 x'
+task = "prove"
+expect_status = "full_steps"
+category = "false identity"
+oracle_answer = '\sin^{2} x \not\equiv \cos^{2} x'
+
+[[problem]]
+id = "id034"
+latex = '\sec x=\frac{1}{\sin x}'
+task = "prove"
+expect_status = "full_steps"
+category = "false identity"
+oracle_answer = '\sec x \not\equiv \frac{1}{\sin x}'
+
+[[problem]]
+id = "id035"
+latex = '(\sin x+\cos x)^2=1'
+task = "prove"
+expect_status = "full_steps"
+category = "false identity"
+oracle_answer = '(\sin x + \cos x)^{2} \not\equiv 1'
+
+[[problem]]
+id = "id036"
+latex = '\cos(2x)=1-\sin^2 x'
+task = "prove"
+expect_status = "full_steps"
+category = "false identity"
+oracle_answer = '\cos(2x) \not\equiv 1 - \sin^{2} x'
