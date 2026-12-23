@@ -102,10 +102,13 @@ def oracle_versions(wait_s: float = VERSION_WAIT_S) -> list[tuple[str, str]]:
                 said[name] = answer
 
     threads = [threading.Thread(target=ask, args=(e.name, e.version), daemon=True) for e in engines]
+    started = []
     for t in threads:
-        t.start()
+        with contextlib.suppress(RuntimeError):  # no room for one more thread
+            t.start()
+            started.append(t)
     deadline = time.monotonic() + wait_s
-    for t in threads:
+    for t in started:
         t.join(max(0.0, deadline - time.monotonic()))
     found = []
     for e in engines:
@@ -117,15 +120,41 @@ def oracle_versions(wait_s: float = VERSION_WAIT_S) -> list[tuple[str, str]]:
     return sorted(found)
 
 
+M_ARENA_MAX = -8
+"""glibc's ``mallopt`` parameter (``malloc.h``): how many heaps at most."""
+
+MAX_ARENAS = 2
+
+
+def limit_arenas(count: int = MAX_ARENAS) -> bool:
+    """Let this process's threads share ``count`` heaps; False where the C
+    library has no such setting (only glibc has).
+
+    glibc gives each new thread a heap of its own and reserves 64 MB of
+    address space for it, used or not. ``RLIMIT_AS`` counts reserved space:
+    the threads of a starting worker, which only wait for the answer
+    engines, took over 400 MB of the cap, up to the point where the next
+    thread had no room for its stack and the worker could not start. One
+    thread runs Python at a time, so they hardly ever wait for a heap."""
+    try:
+        import ctypes  # noqa: PLC0415 - only a capped worker needs it
+
+        return bool(ctypes.CDLL(None).mallopt(M_ARENA_MAX, count))
+    except (ImportError, OSError, AttributeError, TypeError):  # pragma: no cover - not glibc
+        return False
+
+
 def limit_memory(limit_bytes: int | None) -> bool:
-    """Cap this process's address space (``RLIMIT_AS``); False where the
-    platform cannot (no ``resource`` module, or the call is refused)."""
+    """Cap this process's address space (``RLIMIT_AS``), after
+    :func:`limit_arenas`, so that the cap counts memory in use; False where
+    the platform cannot (no ``resource`` module, or the call is refused)."""
     if not limit_bytes:
         return False
     try:
         import resource  # noqa: PLC0415 - POSIX only
     except ImportError:  # pragma: no cover - Windows
         return False
+    limit_arenas()
     try:
         _soft, hard = resource.getrlimit(resource.RLIMIT_AS)
         soft = limit_bytes if hard == resource.RLIM_INFINITY else min(limit_bytes, hard)

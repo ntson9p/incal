@@ -55,7 +55,7 @@ A malformed value stops the service at start-up with a message naming it.
 | `INCAL_QUEUE_LIMIT` | `8` | jobs that may wait for a worker; beyond `workers + queue_limit` the API answers 503 |
 | `INCAL_SYNC_BUDGET_S` | `3` | how long `POST /v1/solve` waits before answering `202 {job_id}` |
 | `INCAL_TIME_LIMIT_S` | `10` | hard wall-clock limit per solve; the worker is killed and replaced, the result is `status: "timeout"` |
-| `INCAL_MEMORY_LIMIT_MB` | `1024` | address-space cap per worker (`RLIMIT_AS`); `0` disables; skipped where unsupported |
+| `INCAL_MEMORY_LIMIT_MB` | `1024` | address-space cap per worker (`RLIMIT_AS`); `0` disables; skipped where unsupported. A warm worker takes about 220 MB of it |
 | `INCAL_WORKER_MAX_JOBS` | `500` | recycle a worker after this many jobs (bounds cache growth inside SymPy); `0` = never |
 | `INCAL_WORKER_START_METHOD` | `forkserver` (POSIX), else `spawn` | how workers are started; `fork` is not allowed |
 | `INCAL_WORKER_STARTUP_TIMEOUT_S` | `60` | how long a new worker may take to import the engine and warm up |

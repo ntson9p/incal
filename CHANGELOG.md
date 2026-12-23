@@ -522,6 +522,13 @@ changes only by new optional fields (`AnswerDoc.complete`, `searched`,
 
 ### Fixed
 
+- Service: a worker could fail to start under a low memory cap
+  (`INCAL_MEMORY_LIMIT_MB`), and had less usable memory than the cap says:
+  glibc reserved 64 MB of address space for each of its threads, and the
+  cap counts reserved space. The threads now share two heaps, so a warm
+  worker takes about 220 MB instead of 460 to 650 MB. An engine whose
+  version thread cannot start is left out of `/v1/version`, as documented,
+  instead of stopping the worker.
 - The verifier counted `\frac{x}{\sqrt{x^2-4}}` as defined at `0`
   (`\frac{0}{\sqrt{-4}}` came out as `0`): a function is defined at a
   point only where every part of it is real. The domains of
