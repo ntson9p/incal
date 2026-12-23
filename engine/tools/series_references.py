@@ -10,9 +10,9 @@ most of them (``by = "sympy"``). They fail on some, and are wrong on a few:
 for ``\sum (1 - \cos\frac{1}{n})`` SymPy 1.14 says that it diverges, though
 the terms are about ``\frac{1}{2n^2}``. So it is with ``\cosh\frac{1}{n} -
 1``, ``e^{1/n^2} - 1``, ``n^{1/n^2} - 1``, ``1 - \tanh n``,
-``\frac{\sqrt[n]{n}}{n^2}`` and ``\frac{1}{n}\sin\frac{n\pi}{2}``. A series with one of these fields is
-decided by the field instead, and only the last step uses
-``is_convergent``, on a p-series or a geometric series:
+``\frac{\sqrt[n]{n}}{n^2}`` and ``\frac{1}{n}\sin\frac{n\pi}{2}``. A series
+with one of these fields is decided by the field instead, and only the last
+step uses ``is_convergent``, on a p-series or a geometric series:
 
 * ``size`` and ``like``: ``size`` is ``|a_n|`` from some ``n`` on. SymPy's
   ``limit`` of ``\frac{size}{like}`` is finite and positive (or ``\infty``

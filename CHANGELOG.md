@@ -80,6 +80,8 @@ keys are open sets, and the schema does not change.
 
 ### Changed
 
+- The limit of a constant has a rule and an explanation of its own
+  (`lim.constant`).
 - `\lim_{n\to\infty} \sin(n\pi)` is 0; `n` was read as a real variable, for
   which there is no limit.
 - `x!`, `\sum` and `\prod` are no longer `parse-unsupported`.
@@ -95,6 +97,7 @@ keys are open sets, and the schema does not change.
   other places too.
 - `0^{\sqrt{2}}` is worked out to 0 (it was left as it stood).
 - `\arcsin` near the ends of its domain made the interval check fail.
+- `\lim_{x\to\infty} \infty` ended with an internal error.
 - `\sum_{k=-n}^{n} \frac{1}{k^2}` and other sums whose lower bound falls
   past a term without a value are answered `sum-undefined-term`.
 - `\int_0^{x} x\,dx` at `x = 2`: a bound that is just the letter of the

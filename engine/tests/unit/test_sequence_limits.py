@@ -100,6 +100,7 @@ def test_whole_numbers_make_a_difference() -> None:
         (r"\frac{n^2+1}{3n^2-n}", "lim.rational_infinity"),
         (r"\left(1+\frac{3}{n}\right)^{n}", None),
         (r"\sqrt[n]{n}", None),
+        (r"\pi", "lim.constant"),
         (r"\left(\sqrt{n^2+n}-n\right)", None),
         # quotients of sums of powers
         (r"\frac{2^n+3^n}{3^n-n}", "lim.divide_dominant"),
@@ -145,6 +146,17 @@ def test_values_are_those_of_the_far_terms(body: str) -> None:
     assert value is not None
     for n in (10**6, 10**6 + 1, 10**6 + 2):
         assert abs(term(body, n) - value) < 1e-5
+
+
+@pytest.mark.parametrize("source", [r"\lim_{x\to 2} 5", r"\lim_{x\to\infty} \sin 3"])
+def test_a_constant_is_its_own_limit(source: str) -> None:
+    latex, used = answered(source)
+    assert used == ["lim.constant"]
+    assert to_sympy(parse_latex(latex).expr) == real_limit(source)
+
+
+def test_infinity_as_a_body_is_no_error() -> None:
+    assert solve(r"\lim_{x\to\infty} \infty")["status"] in ("answer_only", "unsolved")
 
 
 # -- no limit -----------------------------------------------------------------------------------

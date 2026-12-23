@@ -301,8 +301,10 @@ def _from_facts(goal: Limit, ctx: Context, at: Approach) -> Derivation | None:
     """The steps the facts about the body give as ``at`` describes the
     approach (the limits shown are those of ``goal``)."""
     fact = analyze(goal.expr, at)
-    if fact is None or fact.value is None:
-        return None
+    if fact is None or fact.value is None or not (fact.finite or fact.rule):
+        return None  # \\lim \\infty is no limit of a function
+    if fact.finite and not depends(goal.expr, goal.var):
+        return _constant(goal, ctx, fact.conditions)
     if fact.continuous and not at.infinite:
         return _substitute(goal, ctx, fact.conditions)
     if fact.skeleton and fact.finite and fact.combo is not None:
@@ -329,6 +331,8 @@ def _two_sided(goal: Limit, ctx: Context) -> Derivation | None:
     facts = [analyze(goal.expr, Approach(goal.var, goal.point, d)) for d in (1, -1)]
     if all(f is not None and f.continuous for f in facts):
         conditions = tuple(dict.fromkeys(c for f in facts if f is not None for c in f.conditions))
+        if not depends(goal.expr, goal.var):
+            return _constant(goal, ctx, conditions)
         return _substitute(goal, ctx, conditions)
     if any(f is None or f.value is None for f in facts):
         return None
@@ -351,6 +355,20 @@ def _substitute(goal: Limit, ctx: Context, conditions: tuple[Expr, ...] = ()) ->
         conditions=conditions,
     )
     return _then_evaluate(Derivation(goal, value, (step,), step.cost), ctx)
+
+
+def _constant(goal: Limit, ctx: Context, conditions: tuple[Expr, ...]) -> Derivation:
+    """A body without the variable, where it has a value."""
+    step = _step(
+        goal,
+        goal.expr,
+        rule_id="lim.constant",
+        message="lim-constant",
+        params={"f": goal.expr, "t": goal.var},
+        parts=(),
+        conditions=conditions,
+    )
+    return _then_evaluate(Derivation(goal, goal.expr, (step,), step.cost), ctx)
 
 
 def _then_evaluate(d: Derivation, ctx: Context) -> Derivation:

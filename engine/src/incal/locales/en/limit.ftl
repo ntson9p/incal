@@ -12,6 +12,9 @@ lim-combine = Each part has a limit, and together they do not form an indetermin
 lim-combine-condition = Each part has a limit, and together they do not form an indeterminate expression, so we take the limit of each part on its own (limit laws). We divide by a limit that holds a parameter, so this needs { $condition }.
     .title = Take the limits of the parts
 
+lim-constant = { $f } does not change with { $t }, so it is its own limit.
+    .title = Limit of a constant
+
 lim-variable = The variable { $t } itself tends to { $value }.
     .title = Limit of the variable
 
