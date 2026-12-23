@@ -11,14 +11,24 @@ the kinds in :data:`KINDS` to a Solution document.
 2. A sum of numbers without a formula (``\\sum_{k=1}^{1000} \\frac{1}{k}``)
    is added up by the verifier, and the answer is a decimal.
 
-**Infinite series of numbers** (P5.2): :func:`solve_convergence` finds steps
-to "converges absolutely", "converges conditionally" or "diverges". Every
-step is verified
-(:mod:`incal.verify.series_tests`), and the answer also by the growth of the
-terms, without the test that the steps use (:mod:`incal.verify.convergence`).
+**Infinite sums and products of numbers**:
 
-The other kinds are answered ``unsolved`` with ``series-not-yet`` until
-their work packages (P5.3 to P5.6) add the solvers.
+1. Under ``auto``, :func:`incal.solvers.series.values.solve_values` finds
+   steps to the value (P5.3). The answer is shown when the verifier confirms
+   it against the problem itself, with proven enclosures, or when every step
+   is proven.
+2. Without a known value, and for the task ``convergence``, the answer is
+   whether the sum or product converges (P5.2): :func:`solve_convergence`
+   finds steps to "converges absolutely", "converges conditionally" or
+   "diverges". Every step is verified (:mod:`incal.verify.series_tests`),
+   and the answer also by the growth of the terms, without the test that the
+   steps use (:mod:`incal.verify.convergence`). The value is given as a
+   decimal then, from a proven enclosure
+   (:mod:`incal.verify.enclosures`).
+
+The other kinds, and series with a letter besides the index, are answered
+``unsolved`` with ``series-not-yet`` until their work packages (P5.4 to
+P5.6) add the solvers.
 """
 
 from __future__ import annotations
@@ -65,12 +75,16 @@ from incal.present.text import to_text
 from incal.router.problem import Problem
 from incal.solvers.integral.definite import solve_definite
 from incal.solvers.series.convergence import solve_convergence
+from incal.solvers.series.products import solve_product
+from incal.solvers.series.values import free_letters, solve_values
 from incal.solvers.sums import solve_sums
 from incal.solvers.sums.forms import COMBINED, is_long
 from incal.verify.check import derivation_conditions, equivalent, verify_derivation, worst_status
 from incal.verify.evaluate import longer_sums, mp_value
 from incal.verify.intervals import decimal_text, decimals_for, rounded
+from incal.verify.real_values import undefined_part
 from incal.verify.series_tests import check_claim, verify_series
+from incal.verify.series_values import value_of
 from incal.verify.sum_terms import undefined_term, zero_power_term
 from incal.verify.sums import outer_sums
 
@@ -86,44 +100,182 @@ MAX_ALTERNATE: Final = 12
 MAX_BITS: Final = 200_000
 SHARP_DIGITS: Final = 15
 """Significant digits of the alternate form of a decimal answer."""
+NOTHING: Final = Fraction(1, 10**18)
+"""An enclosure around 0 that is narrower is shown as 0."""
 
 
 def solve_series_problem(source: str, problem: Problem, bundle: Bundle) -> SolutionDoc:
     """The solution of a sum, a product, a convergence question or an
     expansion."""
     goal = problem.goal
-    if isinstance(goal, Sum) and goal.is_infinite and problem.kind in ("sum", "convergence"):
-        return _infinite_series(source, problem, bundle, goal)
-    if problem.kind != "sum" or _infinite(goal):
+    if problem.kind in ("sum", "convergence") and _infinite(goal):
+        return _infinite_problem(source, problem, bundle)
+    if problem.kind != "sum":
         return unsolved(source, problem, bundle, "series-not-yet")
     return _finite(source, problem, bundle)
 
 
-def _infinite_series(source: str, problem: Problem, bundle: Bundle, goal: Sum) -> SolutionDoc:
-    """Whether an infinite series of numbers converges. (Its value comes with
-    P5.3, series with a letter in them with P5.4.)"""
-    if _free(goal) or _infinite(goal.expr) or rational_value(goal.lower) is None:
+# -- infinite sums and products -------------------------------------------------------------------
+def _infinite_problem(source: str, problem: Problem, bundle: Bundle) -> SolutionDoc:
+    goal = problem.goal
+    if free_letters(goal) or any(
+        rational_value(op.lower) is None for op in _operators(goal) if not free_letters(op.lower)
+    ):
         return unsolved(source, problem, bundle, "series-not-yet")
-    missing = undefined_term(goal)
-    if missing is not None:
-        place = {"index": _math(goal.var), "value": _math(missing)}
-        return unsolved(source, problem, bundle, "series-undefined-term", place)
+    for op in _operators(goal):
+        missing = undefined_term(op)
+        if missing is not None:
+            place = {"index": _math(op.var), "value": _math(missing)}
+            kind = "product-undefined-factor" if isinstance(op, Product) else "undefined-term"
+            return unsolved(source, problem, bundle, f"series-{kind}", place)
     ctx = Context(variable=problem.variable, locale=bundle.locale)
-    found = solve_convergence(goal, ctx, _integral_solver(ctx))
+    doc = None if problem.kind == "convergence" else _value(source, problem, bundle, ctx)
+    if doc is None and isinstance(goal, BigOperator) and not _infinite(goal.expr):
+        doc = _verdict(source, problem, bundle, goal, ctx)
+    if doc is None:
+        doc = _enclosed(source, problem, bundle)
+    if doc is None:
+        return _no_value(source, problem, bundle)
+    if doc["status"] != "unsolved":
+        doc["assumptions"] = _zero_power_notes(problem, bundle)
+    return doc
+
+
+def _operators(goal: Expr) -> list[BigOperator]:
+    """The infinite sums and products of numbers in ``goal``."""
+    found = [n for _, n in goal.walk() if isinstance(n, BigOperator) and n.is_infinite]
+    return [op for op in found if not free_letters(op)]
+
+
+def _value(source: str, problem: Problem, bundle: Bundle, ctx: Context) -> SolutionDoc | None:
+    """The value with steps."""
+    goal = problem.goal
+    found = solve_values(goal, ctx, _integral_solver(ctx))
+    if found is None:
+        return None
+    d = verify_series(found)
+    for state in (*(s.after for s in d.steps), d.result):
+        nowhere = undefined_part(state)
+        if nowhere is not None:
+            part = {"part": _math(nowhere.part)}
+            return unsolved(source, problem, bundle, "undefined-answer", part)
+    status = _confirmed(goal, d)
+    if status is None:
+        return None
+    return _document(source, problem, bundle, d, status, _alternate(d.result))
+
+
+def _confirmed(goal: Expr, d: Derivation) -> Verification | None:
+    """The check of a value: every step, and the answer against the problem
+    itself. A sum that depends on the index of a sum around it has no
+    enclosure: then the answer is compared with the first state that has
+    one."""
+    steps = worst_status(d.steps)
+    if steps not in _SHOWN or d.start != goal:
+        return None
+    if steps is VStatus.PASSED:
+        return Verification(steps, "every step is proven")
+    for step in d.steps:
+        direct = equivalent(step.before, d.result)
+        if direct.status in _SHOWN:
+            return Verification(VStatus.NUMERIC, f"every step; {direct.method}")
+        if direct.status is VStatus.FAILED:
+            return None
+    return None
+
+
+def _verdict(
+    source: str, problem: Problem, bundle: Bundle, goal: BigOperator, ctx: Context
+) -> SolutionDoc | None:
+    """Whether an infinite sum or product of numbers converges, and its value
+    as a decimal."""
+    integrate = _integral_solver(ctx)
+    if isinstance(goal, Product):
+        found = solve_product(goal, ctx, integrate)
+    else:
+        assert isinstance(goal, Sum)
+        found = solve_convergence(goal, ctx, integrate)
     if found is None or not isinstance(found.result, Claim):
-        return unsolved(source, problem, bundle, "series-convergence-unknown")
+        return None
     d = verify_series(found)
     steps = worst_status(d.steps)
+    assert isinstance(goal, (Sum, Product))
     own = check_claim(goal, found.result)
     if steps not in _SHOWN or own.status not in _SHOWN:
-        return unsolved(source, problem, bundle, "series-convergence-unknown")
+        return None
     status = Verification(steps, f"every step; {own.method}")
-    doc = _document(source, problem, bundle, d, status, None)
-    zero_power = zero_power_term(goal)
-    if zero_power is not None:
-        place = {"index": _math(goal.var), "value": _math(zero_power)}
-        doc["assumptions"] = [_zero_power_note(problem, bundle, place)]
-    return doc
+    decimal = None
+    if problem.kind != "convergence" and found.result.kind != "diverges":
+        decimal = _enclosed_decimal(goal, SHARP_DIGITS)
+    return _document(source, problem, bundle, d, status, decimal)
+
+
+def _enclosed(source: str, problem: Problem, bundle: Bundle) -> SolutionDoc | None:
+    """The value as a decimal, when nothing else is known."""
+    goal = problem.goal
+    after = None if problem.kind == "convergence" else _enclosed_decimal(goal)
+    if after is None:
+        return None
+    checked = Verification(VStatus.NUMERIC, "a proven enclosure")
+    step = Step(
+        rule_id="series.decimal",
+        kind=StepKind.INFO,
+        level=Level.MAJOR,
+        title=Msg.of("series-decimal.title"),
+        explanation=Msg.of("series-decimal"),
+        before=goal,
+        after=after,
+        verification=checked,
+    )
+    d = Derivation(goal, after, (step,), 1.0)
+    return _document(source, problem, bundle, d, checked, _enclosed_decimal(goal, SHARP_DIGITS))
+
+
+def _enclosed_decimal(goal: Expr, significant: int = 4) -> Expr | None:
+    """``goal`` with its value rounded to as many of the ``significant``
+    digits as both ends of its enclosure agree on."""
+    ends = value_of(goal)
+    if ends is None:
+        return None
+    low, high = (_as_fraction(v) for v in ends)
+    if low is None or high is None:
+        return None
+    if low <= 0 <= high and high - low < NOTHING:
+        return Approx(goal, Int(0))
+    for digits in range(significant, 3, -1):
+        shown = _decimal(low, digits)
+        if shown == _decimal(high, digits):
+            return Approx(goal, shown)
+    return None
+
+
+def _no_value(source: str, problem: Problem, bundle: Bundle) -> SolutionDoc:
+    goal = problem.goal
+    whole = isinstance(goal, BigOperator)
+    if not whole:
+        for op in _operators(goal):
+            if _diverges(op):
+                return unsolved(
+                    source, problem, bundle, "series-part-diverges", {"part": _math(op)}
+                )
+    if problem.kind == "convergence" or (whole and not _infinite(goal.children()[0])):
+        kind = "product" if isinstance(goal, Product) else "series"
+        return unsolved(source, problem, bundle, f"{kind}-convergence-unknown")
+    return unsolved(source, problem, bundle, "series-value-unknown")
+
+
+def _diverges(op: BigOperator) -> bool:
+    assert isinstance(op, (Sum, Product))
+    return check_claim(op, Claim("diverges", ())).status in _SHOWN
+
+
+def _zero_power_notes(problem: Problem, bundle: Bundle) -> list[AssumptionDoc]:
+    for op in _operators(problem.goal):
+        zero_power = zero_power_term(op)
+        if zero_power is not None:
+            place = {"index": _math(op.var), "value": _math(zero_power)}
+            return [_zero_power_note(problem, bundle, place)]
+    return []
 
 
 def _zero_power_note(problem: Problem, bundle: Bundle, place: dict[str, Any]) -> AssumptionDoc:

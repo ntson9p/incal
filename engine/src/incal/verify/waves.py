@@ -29,8 +29,8 @@ from typing import Final
 
 import mpmath
 
-from incal.ir.build import mul
-from incal.ir.nodes import Add, Apply, Const, ConstKind, Expr, Frac, Int, Mul, Neg, Pow, Root, Sym
+from incal.ir.build import mul, num
+from incal.ir.nodes import Add, Apply, Const, ConstKind, Expr, Frac, Mul, Neg, Pow, Root, Sym
 from incal.ir.normal import rational_value
 from incal.verify.constants import (
     DIGITS,
@@ -57,6 +57,7 @@ from incal.verify.growth import (
     line_of,
     summable,
 )
+from incal.verify.polynomial import read_polynomial
 
 MAX_POWER: Final = 8
 MAX_WAVES: Final = 24
@@ -196,12 +197,25 @@ def waves(x: Expander, e: Expr) -> Waves:
 
 
 def turning(e: Expr, n: Sym) -> Expr:
-    """``(-1)^{u}`` as ``\\cos(\\pi u)``, for a whole ``u``."""
-    if isinstance(e, Pow) and e.base in (Int(-1), Neg(Int(1))) and not e.free_of(n):
-        return Apply("cos", (mul(Const(ConstKind.PI), e.exp),))
+    """``(-q)^{u}`` as ``q^u\\cos(\\pi u)``, for a ``u`` that is whole for
+    every ``n``."""
+    if isinstance(e, Pow) and (q := rational_value(e.base)) is not None and q < 0:
+        if not _is_whole(e.exp, n):
+            return e
+        wave = Apply("cos", (mul(Const(ConstKind.PI), e.exp),))
+        return wave if q == -1 else mul(Pow(num(-q), e.exp), wave)
     kids = e.children()
     new = tuple(turning(c, n) for c in kids)
     return e if new == kids else e.rebuild(new)
+
+
+def _is_whole(u: Expr, n: Sym) -> bool:
+    """``u`` is a polynomial with whole values, such as ``\\frac{n(n+1)}{2}``."""
+    p = read_polynomial(u, n)
+    if p is None or len(p) < 2:
+        return False
+    values = (sum((c * k**i for i, c in enumerate(p)), Fraction(0)) for k in range(len(p)))
+    return all(v.denominator == 1 for v in values)
 
 
 def _reduced(t: Num) -> Num:

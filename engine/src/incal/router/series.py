@@ -2,7 +2,7 @@
 
 * ``auto``: an expression made of sums and products, finite or infinite
   (``\\sum_{k=1}^{n} k^2``, ``2\\sum_{k=1}^{n} k + n``): kind ``sum``.
-* ``convergence``: one infinite sum: kind ``convergence``.
+* ``convergence``: one infinite sum or product: kind ``convergence``.
 * ``taylor``: a function, then ``x=a`` (the centre, 0 without it) and
   ``n=4`` (the degree): kind ``taylor``.
 * ``series``: the same, with ``x=\\infty`` too: kind ``expansion``.
@@ -37,7 +37,6 @@ from incal.ir.nodes import (
     Lt,
     Ne,
     Or,
-    Sum,
     Sym,
     Table,
     Tuple,
@@ -131,7 +130,7 @@ def _check_bounds(n: BigOperator) -> None:
 
 
 def _convergence_problem(expr: Expr) -> Problem:
-    if not (isinstance(expr, Sum) and expr.is_infinite) or has_sums(expr.expr):
+    if not (isinstance(expr, BigOperator) and expr.is_infinite) or has_sums(expr.expr):
         raise RouteError(
             "route-convergence-form",
             "write one infinite sum, such as \\sum_{n=1}^{\\infty} \\frac{1}{n^2}",

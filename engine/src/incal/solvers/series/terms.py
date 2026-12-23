@@ -16,7 +16,7 @@ from typing import Final
 
 from incal.algebra.factorials import cancel_factorials, has_combinatorial
 from incal.algebra.simplify import CANCEL
-from incal.algebra.terms import Term, normalize, read_sum
+from incal.algebra.terms import Term, expand, normalize, read_sum, write_sum
 from incal.ir.build import add, mul, neg, num
 from incal.ir.nodes import (
     Add,
@@ -135,14 +135,28 @@ def geometric(a: Expr, n: Sym) -> Geometric | None:
         if exp.free_of(n) and base.free_of(n):
             front.append(_power(base, exp))
             continue
-        line = linear(exp, n)
+        line = _line(exp, n)
         if not base.free_of(n) or line is None:
             return None
         ratio.append(_power(base, num(line[0])))
-        front.append(_power(base, num(line[1])))
+        front.append(_power(base, line[1]))
     r = tidy_term(mul(*ratio))
     moving = [node for _, node in a.walk() if isinstance(node, Pow) and not node.exp.free_of(n)]
     return Geometric(tidy_term(mul(*front)), r, len(moving) == 1)
+
+
+def _line(exp: Expr, n: Sym) -> tuple[Fraction, Expr] | None:
+    """``(\\alpha, \\beta)`` with ``exp = \\alpha n + \\beta``; ``\\beta`` may
+    have letters in it."""
+    slope, rest = Fraction(0), []
+    for t in read_sum(expand(exp), COMBINED):
+        if t.factors == ((n, Fraction(1)),):
+            slope += t.coef
+        elif write_sum([t]).free_of(n):
+            rest.append(t)
+        else:
+            return None
+    return slope, write_sum(rest) if rest else Int(0)
 
 
 def _power(base: Expr, exp: Expr) -> Expr:

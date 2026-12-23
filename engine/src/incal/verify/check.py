@@ -112,6 +112,7 @@ from incal.verify.evaluate import (
 from incal.verify.iteration import value_step
 from incal.verify.limits import is_no_limit, structural_check, witnessed_no_limit
 from incal.verify.relations import is_statement, same_solutions
+from incal.verify.series_values import check_values
 from incal.verify.sums import compared, has_open_sum, proven, with_open_bounds
 from incal.verify.systems import same_system_solutions
 
@@ -213,6 +214,9 @@ def equivalent(
     exact = sequence_check(a, b)
     if exact is not None:
         return exact
+    series = check_values(a, b, lambda x, y: equivalent(x, y, symbolic, conditions))
+    if series is not None:
+        return series
     with remembered_terms():
         return _equal_values(a, b, symbolic, conditions)
 

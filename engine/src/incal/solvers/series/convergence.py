@@ -114,6 +114,15 @@ def solve_convergence(goal: Sum, ctx: Context, integrate: Integrate) -> Derivati
     return Derivation(goal, steps[-1].after, tuple(steps), sum(s.cost for s in steps))
 
 
+def steps_to_limit(
+    e: Expr, n: Sym, ctx: Context, integrate: Integrate
+) -> tuple[Expr, list[Step]] | None:
+    """``\\lim_{n\\to\\infty} e`` with its steps, for the factors of a product."""
+    solver = _Solver(ctx, integrate)
+    solver.plain = True
+    return _Problem(solver, Sum(e, n, Int(1), INF), 0, Verdict.DIVERGENT).limit_steps(e)
+
+
 @dataclass(frozen=True, slots=True)
 class _Scale:
     """The leading term ``c\\, r^n n^{-p} (\\ln n)^{-q}``; ``pure`` when it
@@ -1360,6 +1369,30 @@ def _limit_comparison(p: _Problem, b: Expr) -> Steps | None:
     return [step, *steps, *inner, p.conclude("conv.limit_comparison", message, p.own, named)]
 
 
+_LIKE_ITS_ARGUMENT: Final = frozenset(
+    {"sin", "tan", "arcsin", "arctan", "sinh", "tanh", "arsinh", "artanh"}
+)
+"""Functions with ``f(u) / u \\to 1`` for ``u \\to 0``."""
+
+
+def _small_argument(p: _Problem) -> Steps | None:
+    """``\\sin\\frac{n}{2^n}`` is compared with ``\\frac{n}{2^n}``, and so is
+    ``\\ln(1 + \\frac{n}{2^n})``: simpler than a quotient of two sines."""
+    if not isinstance(p.a, Apply) or p.own is not Verdict.ABSOLUTE:
+        return None
+    u = p.a.args[0]
+    if p.a.fn == "ln":
+        u = tidy_term(add(u, Int(-1)))
+    elif p.a.fn not in _LIKE_ITS_ARGUMENT:
+        return None
+    if sequence_limit(u, p.n) != (0, ZERO):
+        return None
+    scale = _scale(u, p.n)
+    if scale.c.sign() < 0 or (scale.pure and scale.r == ONE):
+        return None  # a power of n: compared with it below
+    return _limit_comparison(p, u)
+
+
 # -- logarithms and the rest -----------------------------------------------------------
 def _with_logarithms(p: _Problem) -> Steps | None:
     s = p.scale
@@ -1514,6 +1547,7 @@ _ORDER: Final[tuple[Callable[[_Problem], Steps | None], ...]] = (
     _nth_power,
     _term_growth,
     _conjugate,
+    _small_argument,
     _comparison,
     _mixed_exponentials,
     _ratio,
@@ -1525,4 +1559,4 @@ _ORDER: Final[tuple[Callable[[_Problem], Steps | None], ...]] = (
     _integral,
 )
 
-__all__ = ["solve_convergence"]
+__all__ = ["solve_convergence", "steps_to_limit"]

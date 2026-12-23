@@ -444,7 +444,13 @@ def _simple(op: Product, add_up: AddUp) -> Derivation | None:
         params = {"count": n, "factor": t, "written": written_count(op)}
         chain.go(_nth_power(t, n), "prod.constant", "prod-constant", params)
         return chain.derivation()
+    if isinstance(t, Root) and not t.index.free_of(k):  # \\sqrt[2^k]{3}
+        if not t.radicand.free_of(k):
+            return None
+        t = Pow(t.radicand, Frac(Int(1), t.index))
     if isinstance(t, Pow) and not t.exp.free_of(k):
+        if not t.base.free_of(k):
+            return None
         inner = Sum(t.exp, k, op.lower, op.upper)
         chain.go(Pow(t.base, inner), "prod.power", "prod-power", {"base": t.base})
         d = add_up(inner)
@@ -654,6 +660,8 @@ def _finish(chain: Chain, ctx: Context) -> None:
         chain.follow(d)
     e = chain.current
     value = _sign_inside(collected(e))
+    if isinstance(e, Pow) and isinstance(e.exp, Add) and size(value) >= size(e):
+        return  # 2^{1 - \\frac{1}{2^n}}
     if is_long(value):  # \\frac{300!}{(m-1)!}
         value = min(e, unworked(e), key=size)
     if canonical_key(value) != canonical_key(e) or not is_tidy(e):

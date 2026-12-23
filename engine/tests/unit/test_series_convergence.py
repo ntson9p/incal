@@ -133,11 +133,11 @@ def test_the_verdict_is_that_of_the_oracle_and_every_step_is_verified(row: dict[
     ],
 )
 def test_the_method_is_the_one_of_a_textbook(body: str, expected: list[str]) -> None:
-    assert rules(rf"\sum_{{n=1}}^{{\infty}} {body}") == expected
+    assert rules(rf"\sum_{{n=1}}^{{\infty}} {body}", "convergence") == expected
 
 
 def test_dirichlets_test() -> None:
-    used = rules(r"\sum_{n=1}^{\infty} \frac{\sin n}{n}")
+    used = rules(r"\sum_{n=1}^{\infty} \frac{\sin n}{n}", "convergence")
     assert used[:4] == ["conv.sums", "conv.falls", "lim.quotient_zero", "conv.dirichlet"]
     assert used[-1] == "conv.conditional"
 
@@ -173,7 +173,7 @@ def test_both_tasks_answer(task: str) -> None:
 
 
 def test_another_index_and_another_start() -> None:
-    doc = solve(r"\sum_{k=3}^{\infty} \frac{1}{(k-2)^2}")
+    doc = solve(r"\sum_{k=3}^{\infty} \frac{1}{(k-2)^2}", task="convergence")
     assert doc["answer"] is not None
     assert doc["answer"]["latex"] == r"\text{converges absolutely}"
 

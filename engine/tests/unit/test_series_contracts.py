@@ -511,7 +511,7 @@ def test_expansions_are_read(  # noqa: PLR0917 - one parameter per column of the
         (r"\frac{1}{n^2}", "convergence", "route-convergence-form"),
         (r"\sum_{n=1}^{5} n", "convergence", "route-convergence-form"),
         (r"2\sum_{n=1}^{\infty} n", "convergence", "route-convergence-form"),
-        (r"\prod_{n=1}^{\infty} n", "convergence", "route-convergence-form"),
+        (r"\prod_{n=1}^{5} n", "convergence", "route-convergence-form"),
         (r"\sum_{n=1}^{\infty} \sum_{k=1}^{n} k", "convergence", "route-convergence-form"),
         (r"\sum_{n=1}^{\infty} \int_0^1 x^n\,dx", "convergence", "route-sum-calculus"),
         (r"\sum_{n=0}^{3} x^n", "taylor", "route-taylor-form"),

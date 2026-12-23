@@ -1,0 +1,1721 @@
+# Infinite sums and products of numbers and their values (work package
+# P5.3): exercises of the kind of a calculus textbook. The values come from
+# SymPy and mpmath (tools/series_value_references.py). `closed = false`: no
+# closed form is expected, only whether it converges and a decimal.
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{1}{2^n}'
+value = '2.0'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{3}{4^n}'
+value = '1.0'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} 5\left(-\frac{2}{3}\right)^{n-1}'
+value = '3.0'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{(-3)^{n-1}}{4^n}'
+value = '-0.19047619047619047619'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{e^n}{3^{n-1}}'
+value = '28.94682100473460394'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{1}{(\sqrt{2})^n}'
+value = '3.4142135623730950488'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \left(\frac{2}{5}\right)^{n+1}'
+value = '0.10666666666666666667'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1+2^n}{3^n}'
+value = '2.5'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \left(\frac{1}{2^n}-\frac{1}{3^n}\right)'
+value = '0.5'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{2^n+4^n}{e^n 5^n}'
+value = '0.58958144359806050773'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} e^{-2n}'
+value = '1.1565176427496656518'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} (\cos 1)^n'
+value = '1.1753426496700214108'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{(-1)^n}{4^n}'
+value = '0.8'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\cos(n\pi)}{5^n}'
+value = '-0.16666666666666666667'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=3}^{\infty} \frac{7}{10^n}'
+value = '0.0077777777777777777778'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{5^n+(-2)^n}{7^n}'
+value = '4.2777777777777777778'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} (\sqrt{2}-1)^n'
+value = '0.7071067811865475244'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{1}{\pi^n}'
+value = '1.46694220692425986'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \left(\frac{3}{4^n}+\frac{2}{5^{n-1}}\right)'
+value = '3.5'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{n}{2^n}'
+value = '2.0'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{n^2}{2^n}'
+value = '6.0'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{n^3}{3^n}'
+value = '4.125'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} n\left(\frac{2}{3}\right)^{n-1}'
+value = '9.0'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{n+1}{3^n}'
+value = '2.25'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^n n}{4^n}'
+value = '-0.16'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{n(n-1)}{2^n}'
+value = '4.0'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{(-1)^n (n^2-n+1)}{2^n}'
+value = '0.81481481481481481481'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{2n-1}{2^n}'
+value = '3.0'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} n e^{-n}'
+value = '0.92067359420779231895'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n(n+1)}'
+value = '1.0'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{2}{n^2-1}'
+value = '1.5'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{3}{n(n+3)}'
+value = '1.8333333333333333333'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \left(\frac{3}{n(n+1)}+\frac{1}{2^n}\right)'
+value = '4.0'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{4n^2-1}'
+value = '0.5'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n(n+1)(n+2)}'
+value = '0.25'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n^2+3n+2}'
+value = '0.5'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \left(\cos\frac{1}{n^2}-\cos\frac{1}{(n+1)^2}\right)'
+value = '-0.4596976941318602826'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \left(e^{1/n}-e^{1/(n+1)}\right)'
+value = '1.7182818284590452354'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{1}{n^3-n}'
+value = '0.25'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \ln\left(1-\frac{1}{n^2}\right)'
+value = '-0.69314718055994530942'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{2n+1}{n^2(n+1)^2}'
+value = '1.0'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{n}{(n+1)!}'
+value = '1.0'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \left(\frac{1}{\sqrt{n}}-\frac{1}{\sqrt{n+1}}\right)'
+value = '1.0'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \left(\arctan(n+1)-\arctan n\right)'
+value = '0.78539816339744830962'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \arctan\frac{1}{n^2+n+1}'
+value = '0.78539816339744830962'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{(3n-2)(3n+1)}'
+value = '0.33333333333333333333'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\sqrt{n+1}-\sqrt{n}}{\sqrt{n^2+n}}'
+value = '1.0'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{1}{(n+1)(n+2)(n+3)(n+4)}'
+value = '0.055555555555555555556'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{n}{n^4+n^2+1}'
+value = '0.5'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{6^n}{(3^{n+1}-2^{n+1})(3^n-2^n)}'
+value = '2.0'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{(n+1)\sqrt{n}+n\sqrt{n+1}}'
+value = '1.0'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^{n+1}(2n+1)}{n(n+1)}'
+value = '1.0'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{n^2+n-1}{(n+2)!}'
+value = '0.5'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \arctan\frac{2}{n^2}'
+value = '2.3561944901923449288'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n^2}'
+value = '1.6449340668482264365'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n^4}'
+value = '1.0823232337111381915'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{5}{n^6}'
+value = '5.0867153099222456986'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n^3}'
+closed = false
+value = '1.2020569031595942854'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n^{3/2}}'
+closed = false
+value = '2.6123753486854883433'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{(2n-1)^2}'
+value = '1.2337005501361698274'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{1}{(2n+1)^4}'
+value = '1.0146780316041920545'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^{n+1}}{n^2}'
+value = '0.82246703342411321824'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^{n}}{n^4}'
+value = '-0.94703282949724591758'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{1}{n^2}'
+value = '0.64493406684822643647'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{(n+1)^2}'
+value = '0.64493406684822643647'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=3}^{\infty} \frac{1}{(n-1)^2}'
+value = '0.64493406684822643647'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n^2(n+1)}'
+value = '0.64493406684822643647'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n^2(n+1)^2}'
+value = '0.28986813369645287294'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{n+1}{n^3}'
+closed = false
+value = '2.8469909700078207219'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(n+1)^2}{n^4}'
+closed = false
+value = '5.1313711068785531988'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{(2n)^2}'
+value = '0.41123351671205660912'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \left(\frac{1}{n^2}+\frac{1}{2^n}\right)'
+value = '2.6449340668482264365'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{(-1)^n}{(2n+1)^3}'
+value = '0.96894614625936938048'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{(-1)^n}{(2n+1)^2}'
+closed = false
+value = '0.91596559417721901505'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\cos(n\pi)}{n^2}'
+value = '-0.82246703342411321824'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{1}{(n^2-1)^2}'
+value = '0.13496703342411321824'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{1}{n!}'
+value = '2.7182818284590452354'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n!}'
+value = '1.7182818284590452354'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{2^n}{n!}'
+value = '7.3890560989306502272'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{(-1)^n}{n!}'
+value = '0.3678794411714423216'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{3^n}{5^n n!}'
+value = '1.8221188003905089749'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{n}{n!}'
+value = '2.7182818284590452354'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{n^2}{n!}'
+value = '5.4365636569180904707'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{n^3}{n!}'
+value = '13.591409142295226177'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{n+1}{n!}'
+value = '5.4365636569180904707'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{1}{(n+2)!}'
+value = '0.71828182845904523536'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^{n+1} 2^n}{(n+1)!}'
+value = '0.56766764161830634595'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{1}{(2n)!}'
+value = '1.5430806348152437785'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{1}{(2n+1)!}'
+value = '1.1752011936438014569'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{(-1)^n}{(2n)!}'
+value = '0.5403023058681397174'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{(-1)^n}{(2n+1)!}'
+value = '0.84147098480789650665'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{(-1)^n \pi^{2n}}{6^{2n}(2n)!}'
+value = '0.86602540378443864676'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{(-1)^n \pi^{2n+1}}{4^{2n+1}(2n+1)!}'
+value = '0.7071067811865475244'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{(-1)^n (\ln 2)^n}{n!}'
+value = '0.5'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{3^n+(-1)^n}{n!}'
+value = '20.453416364359110063'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{1}{n!(n+2)}'
+value = '1.0'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{2n}{(2n+1)!}'
+value = '0.3678794411714423216'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{n-1}{n!}'
+value = '1.0'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{1}{(3n)!}'
+value = '1.1680583133759185255'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^{n-1}}{(2n-1)!}'
+value = '0.84147098480789650665'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^{n+1}}{n}'
+value = '0.69314718055994530942'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^{n}}{n}'
+value = '-0.69314718055994530942'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n 2^n}'
+value = '0.69314718055994530942'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^{n-1}}{n 5^n}'
+value = '0.18232155679395462621'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{3^n}{n 5^n}'
+value = '0.91629073187415506518'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{(-1)^n}{2n+1}'
+value = '0.78539816339744830962'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{(-1)^n}{(2n+1)3^n}'
+value = '0.9068996821171089253'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{1}{(2n+1)3^{2n+1}}'
+value = '0.34657359027997265471'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{(-1)^n}{3n+1}'
+value = '0.83564884826472105334'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{(-1)^n}{4n+1}'
+value = '0.86697298733991103757'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n(2n-1)}'
+value = '1.3862943611198906188'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n(2n+1)}'
+value = '0.61370563888010938117'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{2n(2n-1)}'
+value = '0.69314718055994530942'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{1}{(3n+1)(3n+2)}'
+value = '0.60459978807807261686'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{1}{(4n+1)(4n+3)}'
+value = '0.39269908169872415481'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^{n+1}}{n(n+1)}'
+value = '0.38629436111989061883'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^n}{n(2n+1)}'
+value = '-0.26394350735484192865'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n(n+1)2^n}'
+value = '0.30685281944005469058'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{n+2}{n(n+1)2^n}'
+value = '1.0'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n(4n^2-1)}'
+value = '0.38629436111989061883'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{1}{(n+1)3^n}'
+value = '1.2163953243244931459'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{(-1)^n}{n^2-1}'
+value = '0.25'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{1}{(n^2-1)2^n}'
+value = '0.10513961458004101794'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{(-1)^n}{n+2}'
+value = '0.30685281944005469058'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{1}{(2n+1)4^n}'
+value = '1.0986122886681096914'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n^2+1}'
+value = '1.0766740474685811741'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{1}{n^2+4}'
+value = '0.91040364132111511419'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^n}{n^2+1}'
+value = '-0.36398547250893341852'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{4n^2+1}'
+value = '0.3563442874798238778'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n^2(n^2+1)}'
+value = '0.56826001937964526234'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n^4+4}'
+value = '0.26916851186714529353'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{1}{(n^2+1)^2}'
+value = '1.3068369754229086939'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n^2-2}'
+value = '-0.056810407700620082553'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\sin n}{n}'
+polylog = [["1", 1, 1, 0, "sin"]]
+value = '1.0707963267948966192'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\cos n}{n^2}'
+polylog = [["1", 2, 1, 0, "cos"]]
+value = '0.32413774005332981724'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\cos n}{n}'
+polylog = [["1", 1, 1, 0, "cos"]]
+value = '0.042019505825368961726'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\sin n}{2^n}'
+value = '0.59283762069794257656'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{\cos(n\pi/3)}{2^n}'
+value = '1.0'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{\cos n}{n!}'
+value = '1.1438356437916403259'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\sin^2 n}{n^2}'
+polylog = [["1/2", 2, 0, 0, "cos"], ["-1/2", 2, 2, 0, "cos"]]
+value = '1.0707963267948966192'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\sin(n\pi/2)}{n}'
+value = '0.78539816339744830962'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^n\sin n}{n}'
+polylog = [["1", 1, 1, 1, "sin"]]
+value = '-0.5'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\sin n}{n^3}'
+polylog = [["1", 3, 1, 0, "sin"]]
+value = '0.94286923678411146019'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \binom{2n}{n}\frac{1}{8^n}'
+value = '1.4142135623730950488'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{\binom{2n}{n}}{4^n(2n+1)}'
+value = '1.5707963267948966192'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{\binom{2n}{n}}'
+value = '0.73639985871871507791'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n^2\binom{2n}{n}}'
+value = '0.54831135561607547882'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{(n!)^2}{(2n)!}'
+value = '1.7363998587187150779'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \binom{n+2}{2}\frac{1}{3^n}'
+value = '3.375'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{1}{\binom{n}{2}}'
+value = '2.0'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{(n!)^2 2^{n}}{(2n+1)!}'
+value = '1.5707963267948966192'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n\binom{2n}{n}}'
+value = '0.60459978807807261686'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(2n)!}{4^n (n!)^2 n}'
+value = '1.3862943611198906188'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n^n}'
+closed = false
+value = '1.2912859970626635404'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{1}{n\ln^2 n}'
+closed = false
+value = '2.1097428012368919745'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \sin\frac{1}{n^2}'
+closed = false
+value = '1.4835228173095522864'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{2^n+1}'
+closed = false
+value = '0.76449978034844420919'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\ln n}{n^2}'
+closed = false
+value = '0.9375482543158437537'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{\sqrt{n^3+1}}'
+closed = false
+value = '2.2941157015560263961'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\arctan n}{n^2+1}'
+closed = false
+value = '1.1355805787509999427'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{(n!)^2}'
+closed = false
+value = '1.2795853023360672674'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^n}{\sqrt{n}}'
+closed = false
+value = '-0.60489864342163037025'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{n!}{n^n}'
+closed = false
+value = '1.8798538621752585335'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n^2\ln(n+1)}'
+closed = false
+value = '1.8820397458823507546'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n}\sin\frac{1}{n}'
+closed = false
+value = '1.4728282319561852963'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{1}{n^2 \ln n}'
+closed = false
+value = '0.6055217888826004477'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} e^{-n^2}'
+closed = false
+value = '0.38631860241332607652'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{(-1)^n}{\ln n}'
+closed = false
+value = '0.92429989722293885596'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n^{1.1}}'
+closed = false
+value = '10.584448464950809826'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^n \ln n}{n}'
+closed = false
+value = '0.15986890374243097176'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} e^{-\sqrt{n}}'
+closed = false
+value = '1.6704068179663397212'
+by = 'mpmath'
+
+[[series]]
+latex = '2\sum_{n=1}^{\infty} \frac{1}{n^2} + 1'
+value = '4.2898681336964528729'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{1}{2^n} - \sum_{n=0}^{\infty} \frac{1}{3^n}'
+value = '0.5'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\left(\sum_{n=1}^{\infty} \frac{1}{n^2}\right)^2'
+value = '2.7058080842778454788'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\frac{1}{\sum_{n=0}^{\infty} \frac{1}{n!}}'
+value = '0.3678794411714423216'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{2^n}\sum_{k=1}^{n} k'
+value = '4.0'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{\sum_{k=1}^{n} k}'
+value = '2.0'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{m=1}^{\infty} \sum_{n=1}^{\infty} \frac{1}{2^{m+n}}'
+value = '1.0'
+by = 'sympy'
+
+[[series]]
+latex = '\sqrt{6\sum_{n=1}^{\infty}\frac{1}{n^2}}'
+value = '3.1415926535897932385'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{n^2}{n^4+4}'
+value = '0.78833702373429058707'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{1}{n^4+4}'
+value = '0.51916851186714529353'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n^4+n^2+1}'
+value = '0.39907364028134509045'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{n^2+1}{n^4+n^2+1}'
+value = '1.2981472805626901809'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{(n^2+2)^2}'
+value = '0.1534399152717278417'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{(n^2-2)^2}'
+value = '1.2795357783347455628'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{(4n^2-1)^2}'
+value = '0.11685027506808491368'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{(n^2+2n+2)^2}'
+value = '0.056836975422908693918'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \binom{2n}{n}\frac{1}{(n+1)8^n}'
+value = '1.1715728752538099024'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{(-1)^n}{4^n}\binom{2n}{n}'
+value = '0.7071067811865475244'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{(-1)^n}{8^n(2n+1)}\binom{2n}{n}'
+value = '0.93122985945271217726'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{1}{8^n(2n-1)}\binom{2n}{n}'
+value = '-0.7071067811865475244'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{8^n n}\binom{2n}{n}'
+value = '0.31669436764074987779'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^n}{\binom{2n}{n}}'
+value = '-0.37216357638560161556'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{(-1)^n}{(2n+1)\binom{2n}{n}}'
+value = '0.86081788192800807778'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^{n+1}}{n^2\binom{2n}{n}}'
+value = '0.46312964115438878499'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^{n+1}}{n\binom{2n}{n}}'
+value = '0.43040894096400403889'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{3^n}{n^2\binom{2n}{n}}'
+value = '2.1932454224643019153'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{2^n}{\binom{2n}{n}}'
+value = '2.5707963267948966192'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{1}{n^2+n+1}'
+value = '1.7981472805626901809'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{1}{(2n+1)^2+4}'
+value = '0.39123512945396982066'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{4n^2-9}'
+value = '0.055555555555555555556'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{9n^2-1}'
+value = '0.19770010596096369157'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n^2-3}'
+value = '0.97665018998609361711'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{1}{n^2+4n+5}'
+value = '0.27667404746858117413'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^{n+1}}{n^2+4}'
+value = '0.12206661758682452713'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^{n+1}}{9n^2-1}'
+value = '0.10459978807807261686'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{16n^2-1}'
+value = '0.10730091830127584519'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{1}{(3n+1)(3n+2)(3n+3)}'
+value = '0.1787967688915270398'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n(4n-1)}'
+value = '0.50864521488493930902'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{(-1)^n}{(2n+1)(2n+2)}'
+value = '0.43882457311747565491'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \left(\frac{1}{4n+1}-\frac{1}{4n+3}\right)'
+value = '0.78539816339744830962'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \left(\frac{1}{3n+1}-\frac{1}{3n+2}\right)'
+value = '0.60459978807807261686'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \left(\frac{1}{2n-1}-\frac{1}{2n}\right)'
+value = '0.69314718055994530942'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{1}{(2n+1)(2n+2)}'
+value = '0.69314718055994530942'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{1}{(6n+1)(6n+5)}'
+value = '0.22672492052927723132'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n(n+1)(2n+1)}'
+value = '0.22741127776021876233'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{1}{(3n+1)2^n}'
+closed = false
+value = '1.1814367760594428732'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{(-1)^n}{(3n+2)}'
+value = '0.37355072789142418039'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n(n+2)3^n}'
+value = '0.12813956756734247209'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{n^2+1}{n!2^n}'
+value = '1.885262223725224257'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{(-1)^n n}{(2n+1)!}'
+value = '-0.15058433946987839463'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{n^2}{(2n)!}'
+value = '0.67957045711476130884'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{n^2 2^n}{(n+1)!}'
+value = '10.583584148395975341'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{4^n}{(2n)!}'
+value = '3.7621956910836314596'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{(-1)^n 3^{2n}}{(2n+1)!}'
+value = '0.047040002686622407367'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^{n-1} 2^{2n-1}}{(2n-1)!}'
+value = '0.9092974268256816954'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1+n}{n 3^n}'
+value = '0.90546510810816438198'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^{n+1}}{n(n+2)}'
+value = '0.25'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{(-1)^n}{n(n-1)}'
+value = '0.38629436111989061883'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\cos(2n)}{n^2}'
+polylog = [["1", 2, 2, 0, "cos"]]
+value = '-0.49665858674156680199'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\cos(10n)}{n^2}'
+polylog = [["1", 2, 10, 0, "cos"]]
+value = '-0.7397469348199549028'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^n\cos n}{n^2}'
+polylog = [["1", 2, 1, 1, "cos"]]
+value = '-0.57246703342411321824'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\cos(n\pi/3)}{n}'
+value = '-1.0953426144651805714e-38'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\cos n}{n^4}'
+polylog = [["1", 4, 1, 0, "cos"]]
+value = '0.50082225475284107649'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\sin(n\pi/3)}{n}'
+value = '1.0471975511965977462'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\sin n}{n 2^n}'
+value = '0.52293783617933221296'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\cos n}{n 2^n}'
+value = '0.17145809126546583537'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{\sin n}{n!}'
+value = '1.2798830013730224939'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{2^n\cos(n\pi/3)}{n!}'
+value = '-0.43643792124786526723'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\sin n\cos n}{n}'
+polylog = [["1/2", 1, 2, 0, "sin"]]
+value = '0.28539816339744830962'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{\cos(n\pi/2)}{2^n}'
+value = '0.8'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{\cos^2 n}{2^n}'
+value = '1.3625350994805281838'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^{n}}{(2n-1)^3}'
+value = '-0.96894614625936938048'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^{n}}{(2n+1)^5}'
+value = '-0.0038421719229119359937'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{(2n+1)^2}'
+value = '0.23370055013616982735'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n^8}'
+value = '1.0040773561979443394'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n^{10}}'
+value = '1.0009945751278180853'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=3}^{\infty} \frac{(-1)^n}{n^2}'
+value = '-0.072467033424113218236'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n^2 2^n}'
+value = '0.5822405264650125059'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{n^2+3n+1}{n^4}'
+closed = false
+value = '6.3334280100381474842'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\ln(1+1/n)}{n^2}'
+closed = false
+value = '0.86320680168943923779'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{2^{n+1}-3}{5^n}'
+value = '-0.41666666666666666667'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{n(n+1)}{4^n}'
+value = '1.1851851851851851852'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \left(\frac{1}{2}\right)^{2n-1}'
+value = '0.66666666666666666667'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{k=0}^{\infty} \frac{1}{(k+1)(k+3)}'
+value = '0.75'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{k=1}^{\infty} \ln\frac{k(k+2)}{(k+1)^2}'
+value = '-0.69314718055994530942'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty}\frac{1}{n(n+1)}+\sum_{n=1}^{\infty}\frac{1}{n^2}'
+value = '2.6449340668482264365'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{1}{(4n)!}'
+value = '1.0416914703416917479'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\cos(n)}{2^n}'
+value = '0.028393995218935879009'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^n n}{n^2+1}'
+closed = false
+value = '-0.2696105027080089818'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{1}{(2n+1)(2n+3)(2n+5)}'
+value = '0.083333333333333333333'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{4^{n+1}}{7^{n-1}}'
+value = '37.333333333333333333'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{2^n}\tan\frac{1}{2^n}'
+value = '0.35790738406566929699'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{2^n}{3^{2^n}+1}'
+value = '0.5'
+by = 'mpmath'
+
+[[series]]
+latex = '\prod_{n=2}^{\infty} \left(1-\frac{1}{n^2}\right)'
+value = '0.5'
+by = 'mpmath'
+
+[[series]]
+latex = '\prod_{n=2}^{\infty} \left(1-\frac{1}{n}\right)'
+value = '5.2669324658954313767e-64'
+by = 'mpmath'
+
+[[series]]
+latex = '\prod_{n=1}^{\infty} \left(1-\frac{1}{4n^2}\right)'
+value = '0.63661977236758134308'
+by = 'mpmath'
+
+[[series]]
+latex = '\prod_{n=1}^{\infty} \frac{4n^2}{4n^2-1}'
+value = '1.5707963267948966192'
+by = 'mpmath'
+
+[[series]]
+latex = '\prod_{n=1}^{\infty} \left(1+\frac{1}{n^2}\right)'
+value = '3.6760779103749777207'
+by = 'mpmath'
+
+[[series]]
+latex = '\prod_{n=2}^{\infty} \frac{n^3-1}{n^3+1}'
+value = '0.66666666666666666667'
+by = 'mpmath'
+
+[[series]]
+latex = '\prod_{n=1}^{\infty} \left(1+\frac{1}{n(n+2)}\right)'
+value = '2.0'
+by = 'mpmath'
+
+[[series]]
+latex = '\prod_{n=1}^{\infty} \left(1-\frac{1}{(n+1)^2}\right)'
+value = '0.5'
+by = 'mpmath'
+
+[[series]]
+latex = '\prod_{n=0}^{\infty} \left(1+\frac{1}{2^{2^n}}\right)'
+value = '2.0'
+by = 'mpmath'
+
+[[series]]
+latex = '\prod_{n=1}^{\infty} \cos\frac{1}{2^n}'
+value = '0.84147098480789650665'
+by = 'mpmath'
+
+[[series]]
+latex = '\prod_{n=1}^{\infty} \cos\frac{\pi}{2^{n+1}}'
+value = '0.63661977236758134308'
+by = 'mpmath'
+
+[[series]]
+latex = '\prod_{n=1}^{\infty} 2^{1/2^n}'
+value = '2.0'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\prod_{n=1}^{\infty} e^{1/n^2}'
+value = '5.1806683178971157484'
+by = 'mpmath'
+
+[[series]]
+latex = '\prod_{n=1}^{\infty} \left(1-\frac{1}{9n^2}\right)'
+value = '0.82699334313268807427'
+by = 'mpmath'
+
+[[series]]
+latex = '\prod_{n=1}^{\infty} \left(1-\frac{4}{(2n+1)^2}\right)'
+value = '0.33333333333333333333'
+by = 'mpmath'
+
+[[series]]
+latex = '\prod_{n=2}^{\infty} \left(1-\frac{2}{n(n+1)}\right)'
+value = '0.33333333333333333333'
+by = 'mpmath'
+
+[[series]]
+latex = '\prod_{n=1}^{\infty} \left(1+\frac{1}{2^n}\right)'
+closed = false
+value = '2.3842310290313717241'
+by = 'mpmath'
+
+[[series]]
+latex = '\prod_{n=1}^{\infty} \frac{(2n)^2}{(2n-1)(2n+1)}'
+value = '1.5707963267948966192'
+by = 'mpmath'
+
+[[series]]
+latex = '\prod_{n=1}^{\infty} \left(1-\frac{1}{(2n)^2}\right)'
+value = '0.63661977236758134308'
+by = 'mpmath'
+
+[[series]]
+latex = '\prod_{n=1}^{\infty} \left(1-\frac{1}{(2n+1)^2}\right)'
+value = '0.78539816339744830962'
+by = 'mpmath'
+
+[[series]]
+latex = '\prod_{n=0}^{\infty} \left(1-\frac{4}{9(2n+1)^2}\right)'
+value = '0.5'
+by = 'mpmath'
+
+[[series]]
+latex = '\prod_{n=1}^{\infty} \frac{1}{2}'
+value = '0.0'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\prod_{n=1}^{\infty} \frac{n^2}{n^2+1}'
+value = '0.27202905498213316295'
+by = 'mpmath'
+
+[[series]]
+latex = '\prod_{n=3}^{\infty} \frac{n^2-4}{n^2}'
+value = '0.16666666666666666667'
+by = 'mpmath'
+
+[[series]]
+latex = '\prod_{n=1}^{\infty} \left(1+\frac{(-1)^{n+1}}{n}\right)'
+closed = false
+value = '1.0'
+by = 'mpmath'
+
+[[series]]
+latex = '\prod_{n=1}^{\infty} \left(1-\frac{1}{n^2}\right)'
+value = '0.0'
+by = 'mpmath'
+
+[[series]]
+latex = '\prod_{n=1}^{\infty} \frac{(3n)^2}{(3n-1)(3n+1)}'
+value = '1.2091995761561452337'
+by = 'mpmath'
+
+[[series]]
+latex = '\prod_{n=1}^{\infty} \left(1+\frac{1}{n^4}\right)'
+value = '2.1673606258822619519'
+by = 'mpmath'
+
+[[series]]
+latex = '\prod_{n=2}^{\infty} \left(1-\frac{1}{n^4}\right)'
+value = '0.91901947759374443017'
+by = 'mpmath'
+
+[[series]]
+latex = '\prod_{n=2}^{\infty} \frac{n^2+1}{n^2-1}'
+value = '3.6760779103749777207'
+by = 'mpmath'
+
+[[series]]
+latex = '\prod_{n=1}^{\infty} \frac{1}{e}\left(1+\frac{1}{n}\right)^n'
+value = '0.0'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\prod_{n=1}^{\infty} \sqrt[2^n]{3}'
+value = '3.0'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\prod_{n=1}^{\infty} \frac{(2n)(2n+2)}{(2n+1)^2}'
+value = '0.78539816339744830962'
+by = 'mpmath'
+
+[[series]]
+latex = '\prod_{n=0}^{\infty} \frac{(3n+1)(3n+5)}{(3n+2)(3n+4)}'
+value = '0.5'
+by = 'mpmath'
+
+[[series]]
+latex = '\prod_{n=0}^{\infty} \frac{(4n+1)(4n+3)}{(4n+2)^2}'
+value = '0.7071067811865475244'
+by = 'mpmath'
+
+[[series]]
+latex = '\prod_{n=1}^{\infty} \left(1-\frac{2}{n^2}\right)'
+value = '-0.21695429437747636936'
+by = 'mpmath'
+
+[[series]]
+latex = '\prod_{n=1}^{\infty} \left(1+\frac{2}{n^2}\right)'
+value = '9.5667536626468872669'
+by = 'mpmath'
+
+[[series]]
+latex = '\prod_{n=0}^{\infty} \left(1+\frac{1}{(2n+1)^2}\right)'
+value = '2.509178478658056782'
+by = 'mpmath'
+
+[[series]]
+latex = '\prod_{n=0}^{\infty} \frac{n^2+2}{n^2+1}'
+value = '5.2048699161933878262'
+by = 'mpmath'
+
+[[series]]
+latex = '\prod_{n=1}^{\infty} \frac{n^2+2n+2}{n^2+2n+1}'
+value = '1.8380389551874888603'
+by = 'mpmath'
+
+[[series]]
+latex = '\prod_{n=1}^{\infty} \left(1-\frac{1}{n^2+n}\right)'
+value = '0.29667513474359103457'
+by = 'mpmath'
+
+[[series]]
+latex = '\prod_{n=1}^{\infty} \left(1+\frac{1}{n^2+n}\right)'
+value = '2.4281897920988703287'
+by = 'mpmath'
+
+[[series]]
+latex = '\prod_{n=1}^{\infty} \frac{n(n+3)}{(n+1)(n+2)}'
+value = '0.33333333333333333333'
+by = 'mpmath'
+
+[[series]]
+latex = '\prod_{n=1}^{\infty} \left(1-\frac{4}{9n^2}\right)'
+value = '0.41349667156634403713'
+by = 'mpmath'
+
+[[series]]
+latex = '\prod_{n=1}^{\infty} e^{(-1)^{n+1}/n}'
+value = '2.0'
+by = 'mpmath'
+
+[[series]]
+latex = '\prod_{n=1}^{\infty} \left(1-\frac{1}{16n^2}\right)'
+value = '0.90031631615710606956'
+by = 'mpmath'
+
+[[series]]
+latex = '\prod_{n=2}^{\infty} \left(1+\frac{1}{n^2}\right)'
+value = '1.8380389551874888603'
+by = 'mpmath'
+
+[[series]]
+latex = '\prod_{n=1}^{\infty} \frac{9n^2}{9n^2-4}'
+value = '2.4183991523122904675'
+by = 'mpmath'
+
+[[series]]
+latex = '\prod_{n=2}^{\infty} \left(1+\frac{2}{n^2+n-2}\right)'
+value = '3.0'
+by = 'mpmath'
+
+[[series]]
+latex = '\prod_{n=1}^{\infty} \left(1-\frac{1}{(2n+1)^2}\right)^{-1}'
+value = '1.2732395447351626862'
+by = 'mpmath'
+
+[[series]]
+latex = '\prod_{n=1}^{\infty} \cos\frac{1}{3^n}'
+closed = false
+value = '0.93840537057683998504'
+by = 'mpmath'
+
+[[series]]
+latex = '\prod_{n=1}^{\infty} \left(1-\frac{1}{2^n}\right)'
+closed = false
+value = '0.28878809508660242128'
+by = 'mpmath'
+
+[[series]]
+latex = '\prod_{n=1}^{\infty} \frac{1}{\sqrt[n^2]{2}}'
+value = '0.3197610085042348743'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\prod_{n=1}^{\infty} \left(1+\frac{16}{n^4}\right)'
+value = '45.784922403808230589'
+by = 'mpmath'
+
+[[series]]
+latex = '2\prod_{n=1}^{\infty} \frac{4n^2}{4n^2-1}'
+value = '3.1415926535897932385'
+by = 'mpmath'
+
+[[series]]
+latex = '\prod_{n=0}^{\infty} \frac{(2n+1)(2n+4)}{(2n+2)(2n+3)}'
+value = '0.5'
+by = 'mpmath'
+
+[[series]]
+latex = '\prod_{n=1}^{\infty} \sin\frac{\pi}{2n}'
+value = '1.0237065322143967888e-115'
+by = 'mpmath'
+
+[[series]]
+latex = '\prod_{n=0}^{\infty} \left(1+\frac{1}{3^{2^n}}\right)'
+value = '1.5'
+by = 'mpmath'
+
+[[series]]
+latex = '\prod_{n=1}^{\infty} \left(1-\frac{1}{n^2+1}\right)'
+value = '0.27202905498213316295'
+by = 'mpmath'
+
+[[series]]
+latex = '\prod_{n=1}^{\infty} \frac{n^4+4}{n^4}'
+value = '6.7567744015734313659'
+by = 'mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \sum_{k=1}^{\infty} \frac{1}{n^2k^2}'
+value = '2.7058080842778454788'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \sum_{k=1}^{\infty} \frac{1}{2^n3^k}'
+value = '0.5'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \sum_{k=0}^{\infty} \frac{1}{n!2^k}'
+value = '5.4365636569180904707'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \sum_{k=1}^{n} \frac{1}{2^{n}}'
+value = '2.0'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \sum_{k=n}^{\infty} \frac{1}{2^{k}}'
+value = '2.0'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\sum_{k=1}^n k^2}{3^n}'
+value = '2.25'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \sum_{k=1}^{\infty} \frac{1}{k!2^n}'
+value = '1.7182818284590452354'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \prod_{k=1}^{n} \frac{k}{k+2}'
+value = '1.0'
+by = 'sympy'
+
+[[series]]
+latex = '\left(\sum_{n=0}^{\infty} \frac{1}{n!}\right)\left(\sum_{n=0}^{\infty} \frac{(-1)^n}{n!}\right)'
+value = '1.0'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{5} \frac{1}{n} + \sum_{n=1}^{\infty} \frac{1}{2^n}'
+value = '3.2833333333333333333'
+by = 'sympy, mpmath'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \prod_{k=1}^{n} \frac{1}{2}'
+value = '1.0'
+by = 'sympy'

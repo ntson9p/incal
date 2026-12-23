@@ -820,6 +820,8 @@ def _exp_key(x: Exponent) -> str:
 
 def _rational_power(v: Fraction, k: Fraction) -> Fraction | None:
     """``v^k`` if it is rational and of moderate size, else ``None``."""
+    if v == 1:
+        return v
     if abs(k.numerator) > _MAX_NUMERIC_EXPONENT:
         return None
     size = max(v.numerator.bit_length(), v.denominator.bit_length())
@@ -855,6 +857,8 @@ def _int_root(m: int, n: int) -> int | None:
     integer arithmetic: no floating-point overflow for huge ``m``)."""
     if m < 2:
         return m
+    if m.bit_length() <= n:  # m < 2^n; and 2^n can be a very long number
+        return None
     lo, hi = 1, 1 << (m.bit_length() // n + 1)
     while lo < hi:
         mid = (lo + hi + 1) // 2

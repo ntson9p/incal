@@ -325,7 +325,10 @@ def exponential(c: Num) -> Num:
 
 
 def sine_cosine(c: Num) -> tuple[Num, Num]:
-    """``\\sin c`` and ``\\cos c``."""
+    """``\\sin c`` and ``\\cos c``. Equal values get the same name where the
+    symmetries of the circle show it: ``\\cos\\frac{47\\pi}{24}`` and
+    ``\\sin\\frac{11\\pi}{24}`` are both the sine of an angle between 0 and
+    ``\\frac{\\pi}{2}``."""
     if c == ZERO:
         return ZERO, ONE
     if len(c.parts) == 1 and c.parts[0][0] == ((PI_ATOM, Fraction(1)),):
@@ -334,10 +337,22 @@ def sine_cosine(c: Num) -> tuple[Num, Num]:
         exact = _sin_cos(k)
         if exact is not None:
             return tuple(_surd(*v) for v in exact)  # type: ignore[return-value]
-        c = PI.scaled(k)
+        up = right = Fraction(1)
+        if k > 1:
+            k, up = 2 - k, -up
+        if k > Fraction(1, 2):
+            k, right = 1 - k, -right
+        return _sine(PI.scaled(k)).scaled(up), _sine(PI.scaled(Fraction(1, 2) - k)).scaled(right)
+    if c.sign() < 0:
+        sine, cosine = sine_cosine(-c)
+        return -sine, cosine
     with mpmath.workdps(DIGITS):
-        v = c.value()
-        return opaque(f"sin({c.name()})", mpmath.sin(v)), opaque(f"cos({c.name()})", mpmath.cos(v))
+        return _sine(c), opaque(f"cos({c.name()})", mpmath.cos(c.value()))
+
+
+def _sine(c: Num) -> Num:
+    with mpmath.workdps(DIGITS):
+        return opaque(f"sin({c.name()})", mpmath.sin(c.value()))
 
 
 def _surd(q: Fraction, n: int) -> Num:

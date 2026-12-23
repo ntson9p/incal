@@ -22,7 +22,7 @@ keys are open sets, and the schema does not change.
   a hint: `\sum_{k=1}^{n} k^2 + k` (`parse-sum-scope`), `2^n!`
   (`parse-factorial-scope`).
 - The tasks `convergence`, `taylor` and `series`. What has no solver yet
-  (`taylor`, `series`, power series, infinite products) answers `unsolved`
+  (`taylor`, `series`, power series) answers `unsolved`
   with `series-not-yet` until its package comes.
 - Limits, derivatives, integrals and equations take factorials and
   binomials of numbers, and limits also of the variable
@@ -63,6 +63,21 @@ keys are open sets, and the schema does not change.
   test. New error keys: `series-undefined-term` (with the index) and
   `series-convergence-unknown`. A term `0^0` counts as 1, with a note
   (`series-zero-power`).
+- Values of infinite sums and products of numbers with full steps (P5.3),
+  for `auto`: geometric series, a polynomial times `q^n`, telescoping
+  series, and known series such as `\sum \frac{1}{n^2} = \frac{\pi^2}{6}`,
+  `\sum \frac{(-1)^{n+1}}{n} = \ln 2`, `\sum \frac{1}{n^2+1}` and
+  `\sum \frac{1}{\binom{2n}{n}}`; `\prod_{n \ge 2} (1 - \frac{1}{n^2}) =
+  \frac{1}{2}`, Wallis's product and Euler's products. **`auto` answers the
+  value now where it is known**; the task `convergence` keeps the verdict.
+  The verifier confirms each value exactly or with proven intervals.
+- An infinite sum or product without a known value is answered with its
+  verdict and, in `alt_forms`, its value to 15 digits, proven by such an
+  interval (`\sum \frac{1}{n^3} \approx 1.20205690315959`). An expression
+  with such a sum in it gets a decimal (`series.decimal`). The task
+  `convergence` also takes an infinite product. New error keys:
+  `series-part-diverges`, `series-value-unknown`,
+  `series-product-undefined-factor`, `product-convergence-unknown`.
 - `lim.continuous`: the limit goes inside a continuous function when what
   is inside needs steps of its own, as in `\lim_{x \to \infty}
   \cos\frac{\pi x}{3x+1} = \frac{1}{2}` and `\lim_{x \to 0}
@@ -124,6 +139,11 @@ keys are open sets, and the schema does not change.
   past a term without a value are answered `sum-undefined-term`.
 - `\int_0^{x} x\,dx` at `x = 2`: a bound that is just the letter of the
   integral's own variable was not replaced.
+- The verifier reads `(-\frac{1}{4})^n` as an alternating sign times a power,
+  and takes a negative base for a sign only when the exponent is a whole
+  number for every `n` (not in `(-1)^{n/3}`).
+- A root with a very large index, such as `2^{1/2^{60}}`, could run without
+  an end.
 - A service worker could not start under its memory limit on machines with
   many processors; CI's `service` job had failed since 2026-12-22.
 - The exact evaluator no longer runs for seconds or minutes on numbers with

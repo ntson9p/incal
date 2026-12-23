@@ -113,7 +113,9 @@ their work starts. The work packages are in docs/10.
 |---|---|
 | finite sum, product | `\frac{n(n+1)(2n+1)}{6}`, with the condition on `n` |
 | infinite sum with a known value | `\frac{\pi^2}{6}` (the steps show that it converges) |
-| infinite sum without one; `convergence` | `\text{converges absolutely}`; `\text{converges conditionally}`; `\text{diverges}` |
+| infinite sum without one; `convergence` | `\text{converges absolutely}`; `\text{converges conditionally}`; `\text{diverges}`; under `auto` with the value as a decimal in `alt_forms` |
+| infinite product | its value (`\frac{1}{2}`); without one, or for `convergence`: `\text{converges}`, `\text{diverges}` |
+| an expression with infinite sums in it (`1 + \sum \frac{1}{n^3}`) | its value, else a decimal (`\ldots \approx 2.2021`) |
 | power series, `convergence` | `\text{converges for } -1 \le x < 1;\ \text{radius of convergence: } 1` (also `\text{converges for all } x`, `\text{converges only for } x = 0`) |
 | `taylor` | `e^{x} = \sum_{n=0}^{\infty} \frac{x^{n}}{n!} = 1 + x + \frac{x^{2}}{2} + \frac{x^{3}}{6} + \cdots;\ \text{for all } x` |
 | `taylor` with a degree | `T_{3}(x) = 1 + x + \frac{x^{2}}{2} + \frac{x^{3}}{6}` |
@@ -220,13 +222,44 @@ SymPy, and never taken from the step's own reasoning.
   the same expansions the verifier decides the convergence of the series
   on its own, without the test that the solution uses. A verdict that
   disagrees, or that it cannot confirm, is rejected.
-- **Values of infinite sums.** Exact when the partial sums are proven by
-  induction and their limit is checked, or for a geometric series.
-  Otherwise the value must lie in an enclosure: partial sums, plus a
-  bound for the rest that comes from the test that proved convergence
-  (a geometric bound after the ratio test, the next term for an
-  alternating series, the integral for a decreasing one). The status is
-  then `numeric`. A numerical value without such a bound is not a check.
+- **Values of infinite sums and products** (P5.3,
+  `incal.verify.series_values`). A step between two expressions with
+  infinite sums is accepted
+  - as proven, when the two series have the same terms, after first terms
+    and constants are taken out and the index is moved, and both converge
+    (a pair of series with the same terms may also stay undecided); when
+    the partial sums are equal for every `N` (by induction); when every
+    series is a polynomial times `r^n`, `|r| < 1`, whose value is computed
+    exactly; or when a product has a factor 0 or its logarithms are
+    negative from some `n` on and their series diverges (its value is 0);
+  - as `numeric`, when both sides lie in **proven enclosures** that agree
+    to 12 digits at least (usually 25 to 30). Two sides that differ in one
+    part only are compared there, so that an integral may stand next to a
+    series that is not worked out yet.
+
+  A sum may not be split into divergent ones: `\sum (\frac{1}{n} -
+  \frac{1}{n+1})` is not `\sum \frac{1}{n} - \sum \frac{1}{n+1}`. The answer
+  is also compared with the problem itself, or with the first state of the
+  solution that has an enclosure when a sum depends on the index of a sum
+  around it.
+- **Enclosures** (`incal.verify.enclosures`, `incal.verify.bounded`). The
+  first terms are added with interval arithmetic. For the rest the
+  expansion of the term for large `n` gets a bound with a number in it:
+  `|a_n - \sum_i c_i m_i(n)| \le K r(n)` for *every* `n \ge N`. The
+  monomials `m_i` are summed by the Euler–Maclaurin formula with its error
+  term (powers of `n` and `\ln n`), exactly or by a geometric bound (`r^n`,
+  `\frac{1}{n!}`), and by repeated summation by parts (`\cos(\theta n)`,
+  alternating signs). A product is `e` to the sum of the logarithms of its
+  factors. The rest starts at `N = 60, 160, 420, 1200, 3500` until the
+  interval is narrow. A series that is not proven to converge has no
+  enclosure, and neither an extrapolation nor an acceleration is used: a
+  numerical value without such a bound is not a check.
+- **Convergence of a product** (`conv.factors`, `conv.product`,
+  `conv.partial_products`): the limit of the factors, which has to be 1; the
+  series of the logarithms of the factors, from the first index on where they
+  stay positive; or the limit of the partial products. "Converges" means: to a number that is not 0. When the partial
+  products tend to 0 the answer is the value 0, and the step says that such
+  a product is also called divergent to 0.
 - **Taylor polynomials:** the coefficients against the verifier's own
   derivatives at the centre.
 - **Taylor series:** the general term gives the first 12 coefficients
@@ -267,6 +300,22 @@ same values with a proof (a recurrence and its certificate), and would also
 prove the binomial sums that are now only compared at 30 values of `n`; so
 that is the better next step for this class (P5.7), and an adapter is not
 built.
+
+**Infinite sums and products get no values from the engines either**
+(measured in P5.3). Of 276 textbook sums SymPy finds a value for 150.
+All that it finds and our solver does not are values of special functions,
+such as `\zeta(3)`, `\zeta(\frac{3}{2})`, Catalan's constant and
+`I_0(2) - 1`: names for the series themselves. These series are answered with the
+convergence verdict and a proven decimal. Naming `\zeta(3)` and Catalan's
+constant needs functions in the IR, and is left for later. The references
+in `tests/data/series_values.toml` come from SymPy's `doit` and from the
+partial sums, worked out to 90 digits and extrapolated by two fits that
+have to agree; a few come from polylogarithms, from the formula of Euler
+and Maclaurin or from two methods for alternating series
+(`tools/series_value_references.py`). Where both have a value, they agree.
+mpmath's `nsum` alone is not enough: with a method that does not suit the
+terms it returns the sum of the first few hundred of them (`\sum
+\frac{1}{n^2} \approx 1.6427`) without a warning.
 
 ### 8. Defaults (technical, following Stewart's *Calculus*)
 - The order in which the tests are tried: the form first (geometric,
@@ -323,6 +372,29 @@ built.
   falls by one each time. The factor must not be 0, which is a condition of
   the answer: `\sin\frac{x}{2} \ne 0`, or `n \ge 2` for the angles
   `\frac{2\pi k}{n}`.
+- The methods for the value of an infinite sum, in this order: inner sums
+  first; signs such as `\cos(n\pi)`; geometric; a polynomial times `q^n`
+  (the series minus `q` times the series); a sum of convergent series
+  taken one by one; the partial sums and their limit; the term multiplied
+  out; a known series; waves; and `\frac{1}{an+b} = \int_0^1 t^{an+b-1}dt`.
+  Known series are `e^x`, `\sin`, `\cos`, `\sinh`, `\cosh`, `(3n)!` and
+  `(4n+b)!`; `\ln(1+x)`, `\arctan`, `\operatorname{artanh}`; `\zeta` at even
+  numbers with its odd and alternating parts, `\sum
+  \frac{(-1)^n}{(2n+1)^{2k+1}}`, `\operatorname{Li}_2(\frac{1}{2})`;
+  `\frac{1}{n^2 \pm a^2}` with `\coth`, `\cot` and their relatives;
+  `\binom{2n}{n}` above and below the fraction bar; and the Fourier series
+  of polynomials. Each step shows the formula, the `x` that is used, and
+  why the series converges.
+- The methods for the value of an infinite product, in this order: a factor
+  0; factors with moving exponents (`\prod e^{1/2^n}`, whose exponents are
+  added up); the partial products and their limit; Euler's products for
+  `\sin(\pi x)`, `\sinh`, `\cos`, `\cosh` and `1 + \frac{s}{n^4}`, also for a
+  quotient of polynomials that splits into them; and factors that tend to
+  a number between -1 and 1, or logarithms that add up to `-\infty` (the
+  value is 0).
+- Values are written without roots below a fraction bar, with one logarithm
+  or one angle where two can be joined, and with `e` for `\cosh 1 \pm \sinh
+  1`.
 - An absolute value is split where its content changes sign, and a sum from
   `-n` to `n` at 0, where odd terms cancel in pairs.
 - A sum with at most 3 terms between bounds with letters
@@ -352,6 +424,11 @@ built.
   whose convergence is an open problem.
 - Rule families `sum.*` (values), `conv.*` (tests), `taylor.*` and
   `rec.*`; messages in `sums.ftl` and `series.ftl`.
+- Without a value (P5.3): `\sum \frac{1}{(3n+1)2^n}` (its value has
+  `\sqrt[3]{2}` in it), `\sum \frac{(-1)^n n}{n^2+1}`, `\sum_{n \ge 2} \sum_{k
+  \ge 2} \frac{1}{k^n}` (it needs the order of the sums changed) and
+  `\prod (1 - \frac{1}{2^n})` have the verdict with a decimal, or
+  `series-value-unknown`.
 - Not in these packages: double sums whose inner sum has no closed form,
   sums over other sets (`\sum_{d \mid n}`), upper and lower limits, series
   of matrices, uniform convergence, and lists with dots.

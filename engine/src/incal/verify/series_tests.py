@@ -37,13 +37,14 @@ from incal.ir.nodes import (
     Le,
     Lt,
     Pow,
+    Product,
     Sum,
     Sym,
 )
 from incal.ir.normal import rational_value
 from incal.ir.subst import substitute
 from incal.verify.check import equivalent, verify_step
-from incal.verify.constants import ZERO, UndecidedError, UnsupportedError, of
+from incal.verify.constants import ONE, ZERO, UndecidedError, UnsupportedError, of
 from incal.verify.convergence import (
     Value,
     Verdict,
@@ -54,6 +55,7 @@ from incal.verify.convergence import (
 )
 from incal.verify.growth import answered, classes, limit, period
 from incal.verify.polynomial import read_polynomial
+from incal.verify.series_values import logarithms, product_verdict
 from incal.verify.sum_terms import undefined_term
 from incal.verify.tendency import at_most, falls_from, sign_at, sign_from
 from incal.verify.waves import bounds
@@ -376,6 +378,8 @@ THEOREMS: Final[dict[str, Theorem]] = {
 def check_conclusion(step: Step) -> Verification:
     """A step from a series to a claim about it."""
     series, claim = step.before, step.after
+    if isinstance(series, Product) and isinstance(claim, Claim) and claim.kind in CLAIMS:
+        return _check_product(step, series, claim)
     if not (isinstance(series, Sum) and isinstance(claim, Claim)) or claim.kind not in CLAIMS:
         return Verification(VStatus.UNKNOWN, "not a claim about a series")
     a, n = series.expr, series.var
@@ -398,7 +402,53 @@ def check_conclusion(step: Step) -> Verification:
     return Verification(VStatus.PASSED, "the hypotheses of the test; the growth of the terms")
 
 
-def check_claim(series: Sum, claim: Claim) -> Verification:
+def _check_product(step: Step, op: Product, claim: Claim) -> Verification:
+    """``\\prod a_n`` converges when ``\\sum \\ln a_n`` does, and diverges
+    when that series does, when the factors do not tend to 1 or when the
+    partial products have no finite limit. (Leaving out the first factors
+    changes none of this.)"""
+    named = dict(step.bindings)
+    try:
+        if step.rule_id == "conv.product":
+            own, series = logarithms(op), named["series"]
+            assert isinstance(series, Sum)
+            starts = rational_value(series.lower), rational_value(op.lower)
+            later = None not in starts and starts[0] >= starts[1]  # type: ignore[operator]
+            _need(later and series.is_infinite, "the series of logarithms")
+            _need(undefined_term(series) is None, "every factor that is left is positive")
+            term = substitute(series.expr, {series.var: op.var})
+            sizes = equivalent(own.expr, term, None, (Gt(op.expr, Int(0)),))
+            _need(sizes.status in _OK, "the terms are the logarithms of the factors")
+        elif step.rule_id == "conv.factors":
+            own_limit, shown = sequence_limit(op.expr, op.var), constant_value(named["L"])
+            _need(claim.kind == "diverges", "the factors do not tend to 1")
+            _need(own_limit is not None and shown is not None, "the factors have a limit")
+            assert own_limit is not None
+            assert shown is not None
+            same = own_limit[0] == shown[0] and (own_limit[1] - shown[1]).sign() == 0
+            _need(same, "the limit of the factors")
+            _need(shown[0] != 0 or (shown[1] - ONE).sign() != 0, "the factors do not tend to 1")
+        elif step.rule_id == "conv.partial_products":
+            partial, last = named["P_N"], named["N"]
+            assert isinstance(last, Sym)
+            _need(claim.kind == "diverges", "the partial products have no finite limit")
+            whole = equivalent(replace(op, upper=last), partial)
+            _need(whole.status in _OK, "the partial products")
+            limit = sequence_limit(partial, last)
+            _need(limit is None or limit[0] != 0, "the partial products have no finite limit")
+        else:
+            return Verification(VStatus.UNKNOWN, f"no theorem for {step.rule_id}")
+    except _WrongError as wrong:
+        return Verification(VStatus.FAILED, f"hypothesis: {wrong}")
+    except (UndecidedError, UnsupportedError, KeyError) as unknown:
+        return Verification(VStatus.UNKNOWN, f"hypothesis: {unknown}")
+    second = check_claim(op, claim)
+    if second.status is not VStatus.PASSED:
+        return second
+    return Verification(VStatus.PASSED, "the hypotheses of the test; the growth of the factors")
+
+
+def check_claim(series: Sum | Product, claim: Claim) -> Verification:
     """A claim against the verifier's own verdict. A series with a term that
     has no value neither converges nor diverges."""
     missing = undefined_term(series)
@@ -406,11 +456,15 @@ def check_claim(series: Sum, claim: Claim) -> Verification:
         place = f"{series.var.name} = {rational_value(missing)}"
         return Verification(VStatus.FAILED, f"the term for {place} has no value")
     try:
-        own = verdict(series.expr, series.var)
+        if isinstance(series, Product):
+            own = product_verdict(series)
+        else:
+            own = verdict(series.expr, series.var)
     except (UndecidedError, UnsupportedError) as unknown:
         return Verification(VStatus.UNKNOWN, str(unknown))
     if own not in CLAIMS[claim.kind]:
-        return Verification(VStatus.FAILED, f"the series {own.value.replace('_', ' ')}")
+        what = "product" if isinstance(series, Product) else "series"
+        return Verification(VStatus.FAILED, f"the {what} {own.value.replace('_', ' ')}")
     return Verification(VStatus.PASSED, "the growth of the terms")
 
 
@@ -515,8 +569,10 @@ _OWN_CHECKS: Final[dict[str, Callable[[Step], Verification]]] = {
     "conv.falls": check_statement,
     "conv.sums": check_sums,
     "conv.size": check_size,
+    "product.tends_to_zero": lambda step: equivalent(step.before, step.after),
 }
-"""The steps that are neither a conclusion nor an equality."""
+"""The steps that are neither a conclusion nor an equality, and one whose
+children are about convergence."""
 
 
 def verify_series(d: Derivation) -> Derivation:

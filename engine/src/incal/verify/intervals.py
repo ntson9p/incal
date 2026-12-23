@@ -39,7 +39,7 @@ from __future__ import annotations
 import math
 from collections.abc import Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from fractions import Fraction
 from itertools import pairwise
 from typing import Any, Final, Literal
@@ -47,10 +47,12 @@ from typing import Any, Final, Literal
 import mpmath
 from mpmath import iv
 
-from incal.ir.build import num
+from incal.ir.build import mul, num
 from incal.ir.nodes import (
+    COMBINATORIAL,
     Add,
     Apply,
+    BigOperator,
     Const,
     ConstKind,
     Dec,
@@ -59,21 +61,27 @@ from incal.ir.nodes import (
     Ge,
     Gt,
     Int,
+    Limit,
     Mul,
     Ne,
     Neg,
     Pow,
     Rat,
     Root,
+    Sum,
     Sym,
 )
 from incal.ir.normal import rational_value
+from incal.ir.subst import substitute
+from incal.verify.evaluate import exact_value
 
 Iv = Any
 """An mpmath interval (``iv.mpf``); mpmath has no type annotations."""
 
 PREC: Final = 120
 """Bits of the interval endpoints (about 36 digits)."""
+MOST_TERMS: Final = 2000
+"""Terms of a sum inside an expression that are added up."""
 MIN_WIDTH: Final = Fraction(1, 10**12)
 """Intervals are not halved below this width."""
 POLE_SIZE: Final = 10**6
@@ -184,12 +192,77 @@ def _iv(e: Expr, x: Sym, at: Iv) -> Iv:
         return _root(e, x, at)
     if isinstance(e, Apply):
         return _apply(e, x, at)
+    if isinstance(e, BigOperator):
+        return _operator(e, x, at)
+    if isinstance(e, Limit):
+        return _limit(e)
     raise UnsupportedError(type(e).__name__)
+
+
+def _limit(e: Limit) -> Iv:
+    """A limit at infinity, by the growth of its parts."""
+    from incal.verify.bounded import enclosed  # noqa: PLC0415 - imports this module
+    from incal.verify.constants import UndecidedError  # noqa: PLC0415
+    from incal.verify.constants import UnsupportedError as NoFormError  # noqa: PLC0415
+    from incal.verify.convergence import constant_value  # noqa: PLC0415
+
+    try:
+        value = constant_value(e)
+    except (UndecidedError, NoFormError) as reason:
+        raise UnsupportedError(str(reason)) from reason
+    if value is None or value[0]:
+        raise UnsupportedError("a limit without a finite value")
+    return enclosed(value[1])
+
+
+def _operator(e: BigOperator, x: Sym, at: Iv) -> Iv:
+    """A sum or product between two numbers, term by term, and an infinite
+    one of numbers by its enclosure (:mod:`incal.verify.enclosures`)."""
+    if e.is_infinite:
+        from incal.verify.enclosures import enclosure  # noqa: PLC0415 - imports this module
+
+        front, inner = _constant_series(e)
+        if front is not None:
+            return _iv(front, x, at) * _operator(inner, x, at)
+        ends = enclosure(e)
+        if ends is None:
+            raise UnsupportedError("an infinite sum without an enclosure")
+        return iv.mpf(list(ends))
+    lower, upper = exact_value(e.lower, {}), exact_value(e.upper, {})
+    whole = lower is not None and upper is not None and lower.denominator == upper.denominator == 1
+    if not whole or upper < lower - 1 or upper - lower > MOST_TERMS:  # type: ignore[operator]
+        raise UnsupportedError("the bounds of a sum")
+    assert lower is not None
+    assert upper is not None
+    acc = iv.mpf(0 if isinstance(e, Sum) else 1)
+    for k in range(int(lower), int(upper) + 1):
+        term = _iv(substitute(e.expr, {e.var: num(Fraction(k))}), x, at)
+        acc = acc + term if isinstance(e, Sum) else acc * term
+    return acc
+
+
+def _constant_series(e: BigOperator) -> tuple[Expr | None, BigOperator]:
+    """``\\sum_n \\frac{1}{n^2}\\sum_k \\frac{1}{k^2}`` as the value of the inner
+    series, which does not depend on ``n``, and the rest. The whole
+    converges when both do."""
+    term = e.expr
+    if not isinstance(e, Sum) or not isinstance(term, (Mul, Frac)):
+        return None, e
+    over = term.num if isinstance(term, Frac) else term
+    factors = over.factors if isinstance(over, Mul) else (over,)
+    out = [f for f in factors if isinstance(f, BigOperator) and f.is_infinite and f.free_of(e.var)]
+    if not out:
+        return None, e
+    rest = mul(*(f for f in factors if f not in out))
+    inner = Frac(rest, term.den) if isinstance(term, Frac) else rest
+    return mul(*out), replace(e, expr=inner)
 
 
 def _power(e: Pow, x: Sym, at: Iv) -> Iv:
     base = _iv(e.base, x, at)
     n = rational_value(e.exp)
+    if n is None and not e.exp.free_symbols():
+        n = exact_value(e.exp, {})
     if n is not None and n.denominator == 1:
         k = int(n)
         if k < 0 and base.a == 0 and base.b == 0:
@@ -204,11 +277,13 @@ def _power(e: Pow, x: Sym, at: Iv) -> Iv:
 
 
 def _root(e: Root, x: Sym, at: Iv) -> Iv:
-    index = rational_value(e.index)
-    if index is None or index.denominator != 1 or index < 2:
+    index = exact_value(e.index, {})  # \\sqrt[n^2]{2} at a whole number n
+    if index is None or index.denominator != 1 or index < 1:
         raise UnsupportedError("a root of this index")
     k = int(index)
     r = _iv(e.radicand, x, at)
+    if k == 1:
+        return r
     if k == 2:
         if not bool(r.a >= 0):
             raise ArithmeticError("the square root of a number that may be negative")
@@ -242,6 +317,11 @@ def _apply(e: Apply, x: Sym, at: Iv) -> Iv:
     if e.fn == "log":
         base, arg = (_iv(a, x, at) for a in e.args)
         return iv.log(arg) / iv.log(base)
+    if e.fn in COMBINATORIAL:
+        value = exact_value(e, {})
+        if value is None:
+            raise UnsupportedError(f"the function {e.fn}")
+        return point(value)
     if len(e.args) != 1:
         raise UnsupportedError(f"the function {e.fn}")
     u = _iv(e.args[0], x, at)
@@ -262,8 +342,21 @@ def _apply(e: Apply, x: Sym, at: Iv) -> Iv:
         return (iv.exp(u) + iv.exp(-u)) / 2
     if e.fn == "tanh":
         return 1 - 2 / (iv.exp(2 * u) + 1)
+    if e.fn == "coth":
+        return 1 + 2 / (iv.exp(2 * u) - 1)
+    if e.fn == "sech":
+        return 2 / (iv.exp(u) + iv.exp(-u))
+    if e.fn == "csch":
+        return 2 / (iv.exp(u) - iv.exp(-u))
     if e.fn == "arctan":
         return iv.atan2(u, iv.mpf(1))
+    if e.fn == "arsinh":  # increasing: from the two ends
+        low, high = _arsinh(iv.mpf(u.a)), _arsinh(iv.mpf(u.b))
+        return iv.mpf([low.a, high.b])
+    if e.fn == "artanh":
+        if not (bool(u.a > -1) and bool(u.b < 1)):
+            raise ArithmeticError("artanh of a number that may be outside (-1, 1)")
+        return iv.log((1 + u) / (1 - u)) / 2
     if e.fn in ("arcsin", "arccos"):
         if not (bool(u.a >= -1) and bool(u.b <= 1)):
             raise ArithmeticError("arcsin of a number that may be outside [-1, 1]")
@@ -272,6 +365,13 @@ def _apply(e: Apply, x: Sym, at: Iv) -> Iv:
     if e.fn == "abs":
         return iv.fabs(u)
     raise UnsupportedError(f"the function {e.fn}")
+
+
+def _arsinh(u: Iv) -> Iv:
+    """At one point, for a negative one as ``-\\operatorname{arsinh}(-u)``."""
+    if bool(u.a >= 0):
+        return iv.log(u + iv.sqrt(u**2 + 1))
+    return -iv.log(-u + iv.sqrt(u**2 + 1))
 
 
 def _one_minus_square(u: Iv) -> Iv:

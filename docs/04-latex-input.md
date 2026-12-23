@@ -396,10 +396,14 @@ hint.
   the other reading. "Does not exist" is answered with two sequences of
   whole numbers whose limits differ (`(-1)^n`), or with values that come
   close to every number between two others (`\sin n`).
-- **What an infinite sum answers:** whether it converges, absolutely or
-  conditionally, or diverges (P5.2). Its value, where it has a known one,
-  comes with P5.3. Letters besides the index (`\sum \frac{x^n}{n}`, P5.4)
-  and infinite products (P5.3) are not solved yet.
+- **What an infinite sum answers:** its value where one is known
+  (`\sum \frac{1}{n^2} = \frac{\pi^2}{6}`, P5.3); otherwise whether it
+  converges, absolutely or conditionally, or diverges (P5.2), with the value
+  as a decimal in `alt_forms`. The task `convergence` always answers whether
+  it converges. An infinite product answers its value, else
+  `\text{converges}` or `\text{diverges}`. In a larger expression
+  (`1 + \sum \frac{1}{n^3}`) a sum without a known value gives a decimal.
+  Letters besides the index (`\sum \frac{x^n}{n}`, P5.4) are not solved yet.
 - **Not read:** `n!!`, a list with dots (`1+\frac{1}{2}+\cdots`),
   `\choose` (write `\binom{n}{k}`), sequences such as `a_n` (they come with
   the recurrences, P5.7), and a sum together with an equation, a derivative,
@@ -419,7 +423,10 @@ hint.
   (with the index where there is no value, as in
   `\sum_{k=0}^{n} \frac{1}{k}`). For an infinite series:
   `series-undefined-term`, and `series-convergence-unknown` when no test
-  decides it.
+  decides it; for an infinite product `series-product-undefined-factor` and
+  `product-convergence-unknown`; for an expression with several of them
+  `series-part-diverges` (with the part, as in `1 + \sum \frac{1}{n}`) and
+  `series-value-unknown`.
 
 ## 5. Errors
 

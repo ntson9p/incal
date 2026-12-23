@@ -37,7 +37,7 @@ from dataclasses import dataclass
 from fractions import Fraction
 from functools import cmp_to_key, lru_cache
 from math import lcm
-from typing import Final
+from typing import Any, Final
 
 import mpmath
 
@@ -194,6 +194,9 @@ class Series:
 
     terms: tuple[tuple[Num, Mono], ...]
     rest: Mono | None = None
+    size: Any = None
+    """The constant factor of that bound, when it is known
+    (:mod:`incal.verify.bounded`)."""
 
     @property
     def is_zero(self) -> bool:
@@ -217,7 +220,12 @@ def constant(c: Num) -> Series:
     return Series(((c, UNIT),)) if c != ZERO else NOTHING
 
 
-class _Work:
+def ordered(parts: dict[Mono, Num]) -> list[tuple[Mono, Num]]:
+    """The parts that are not 0, from the largest on."""
+    return sorted(((m, c) for m, c in parts.items() if c != ZERO), key=_decreasing)
+
+
+class Work:
     """How many terms are kept, and how much work is left."""
 
     def __init__(self, terms: int) -> None:
@@ -231,7 +239,7 @@ class _Work:
 
     # -- arithmetic ------------------------------------------------------------------------
     def made(self, parts: dict[Mono, Num], rest: Mono | None) -> Series:
-        kept = sorted(((m, c) for m, c in parts.items() if c != ZERO), key=_decreasing)
+        kept = ordered(parts)
         if rest is not None:
             kept = [(m, c) for m, c in kept if compare(m, rest) > 0]
         if len(kept) > self.terms:
@@ -272,14 +280,15 @@ class _Work:
         return Series(tuple((c * d, m) for d, m in a.terms), a.rest)
 
     def negative(self, a: Series) -> Series:
-        return Series(tuple((-d, m) for d, m in a.terms), a.rest)
+        return Series(tuple((-d, m) for d, m in a.terms), a.rest, a.size)
 
     def minus(self, a: Series, b: Series) -> Series:
         return self.add(a, self.negative(b))
 
     # -- a power series of a small expansion -------------------------------------------------
-    def composed(self, eps: Series, coefficient: Callable[[int], Num]) -> Series:
-        """``\\sum_j c_j \\epsilon^j`` for an ``\\epsilon`` that tends to 0."""
+    def composed(self, eps: Series, coefficient: Callable[[int], Num], growth: Any = 1) -> Series:
+        """``\\sum_j c_j \\epsilon^j`` for an ``\\epsilon`` that tends to 0, with
+        ``|c_{j+1}| \\le g |c_j|`` or ``|c_j| \\le 1`` for the growth ``g``."""
         out = constant(coefficient(0))
         if eps.is_zero:
             return out
@@ -295,7 +304,18 @@ class _Work:
             out = self.add(out, self.scaled(current, coefficient(j)))
             if not current.terms:
                 break
-        return self.add(out, Series((), times(size, top)))
+        return self.add(out, self.left_out(eps, times(size, top), j + 1, growth))
+
+    def left_out(self, eps: Series, m: Mono, j: int, growth: Any) -> Series:
+        """The bound for the terms from ``\\epsilon^j`` on; ``m`` is the
+        ``j``-th power of the largest monomial."""
+        del eps, j, growth
+        return Series((), m)
+
+    def after(self, last: Series, c: Num) -> Series:
+        """A bound for a number of the size ``c`` times ``last``."""
+        del c
+        return Series((), last.terms[0][1] if last.terms else last.rest)
 
     def small_part(self, s: Series) -> tuple[Num, Mono, Series]:
         """``c``, ``m`` and ``\\epsilon`` with ``s = c m (1 + \\epsilon)``."""
@@ -307,6 +327,9 @@ class _Work:
             None if s.rest is None else times(s.rest, back),
         )
         return c, m, eps
+
+    def keeps_its_sign(self, s: Series) -> None:
+        """From some ``n`` on every expansion does."""
 
     def inverse(self, s: Series) -> Series:
         if s.is_zero:
@@ -339,7 +362,8 @@ class _Work:
                 out = (out * (r - of(i))).scaled(Fraction(1, i + 1))
             return out
 
-        return self.times(Series(((front, to_power(m, r)),)), self.composed(eps, binomial))
+        series = self.composed(eps, binomial, r)
+        return self.times(Series(((front, to_power(m, r)),)), series)
 
     def logarithm(self, s: Series) -> Series:
         c, m, eps = self.small_part(s) if not s.is_zero else (ZERO, UNIT, NOTHING)
@@ -366,7 +390,7 @@ class _Work:
                 small.append((c, m))
         if s.rest is not None and direction(s.rest) >= 0:
             raise MoreTermsError
-        return tuple(large), middle, Series(tuple(small), s.rest)
+        return tuple(large), middle, Series(tuple(small), s.rest, s.size)
 
     def exponential(self, s: Series) -> Series:
         large, middle, eps = self.split(s)
@@ -433,8 +457,8 @@ class _Work:
             b = _bernoulli(2 * k)
             parts.append(self.scaled(current, of(b / (2 * k * (2 * k - 1)))))
             current = self.times(current, square)
-        top = current.terms[0][1] if current.terms else current.rest
-        parts.append(Series((), top))
+        k = self.terms + 1
+        parts.append(self.after(current, of(_bernoulli(2 * k) / (2 * k * (2 * k - 1)))))
         return self.exponential(self.add(*parts))
 
 
@@ -505,9 +529,9 @@ def _same_parity(p: list[Fraction]) -> int | None:
 class Expander:
     """The expansion of expressions in the whole number ``n``."""
 
-    def __init__(self, n: Sym, terms: int) -> None:
+    def __init__(self, n: Sym, terms: int, work: Work | None = None) -> None:
         self.n = n
-        self.work = _Work(terms)
+        self.work = Work(terms) if work is None else work
         self.known: dict[Expr, Series] = {}
 
     def of(self, e: Expr) -> Series:
@@ -600,6 +624,7 @@ class Expander:
         if fn == "exp":
             return w.exponential(u)
         if fn == "abs":
+            w.keeps_its_sign(u)
             return w.negative(u) if u.sign() < 0 else u
         if fn == "factorial":
             return w.factorial(u)

@@ -19,6 +19,7 @@ TESTS = ENGINE / "tests"
 
 SECONDS = {
     "test_series_convergence": 124,
+    "test_series_value_list": 100,
     "test_integrals": 90,
     "test_applications": 78,
     "test_improper": 45,
