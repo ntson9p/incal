@@ -41,12 +41,14 @@ Every step states ``\lim … = value`` and is verified numerically
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
+from dataclasses import replace
 
 from incal.algebra.values import evaluate
 from incal.core.rules import Context
 from incal.core.search import best
 from incal.core.steps import Derivation, Level, Msg, Param, Step, StepKind, VStatus
+from incal.ir.build import add, neg
 from incal.ir.nodes import Apply, Const, ConstKind, Expr, Int, Limit, Mul, Pow, Root
 from incal.ir.subst import substitute
 from incal.solvers.integral.common import bracketed, depends, rewrite_step, subproblem
@@ -65,6 +67,8 @@ from incal.solvers.limit.sequences import factor_limits, first_methods, highest_
 from incal.solvers.limit.series import series_limit
 from incal.solvers.limit.sides import oscillation
 from incal.verify import equivalent
+from incal.verify.constants import UndecidedError, UnsupportedError
+from incal.verify.convergence import constant_value
 from incal.verify.limits import NO_LIMIT, infinity_sign, is_no_limit, sides_differ
 
 E = Const(ConstKind.E)
@@ -93,6 +97,7 @@ SERIES_AFTER = 2
 """Applications of L'Hôpital's rule from which Taylor series may take over."""
 
 
+Solve = Callable[[Limit], Derivation | None]
 _Memo = dict[tuple[Limit, int], Derivation | None]
 """Solutions already searched, by limit and rewrites left (one search)."""
 
@@ -132,7 +137,7 @@ def _solve(goal: Limit, ctx: Context, depth: int, memo: _Memo) -> Derivation | N
     if found is None:
         found = oscillation(goal)
     if found is None and depth > 0:
-        found = last_methods(goal, solve)
+        found = last_methods(goal, solve) or _continuous(goal, ctx, solve)
     # Both sides are solved wherever the body changes form across the point,
     # and for the problem itself when nothing else finds it and the
     # one-sided limits differ numerically (the numbers only choose what to
@@ -287,6 +292,65 @@ def _exp_log(goal: Limit, ctx: Context, depth: int, memo: _Memo) -> Derivation |
         cost=REWRITE_COST,
     )
     return Derivation(goal, end, (*d.steps, last), d.cost + last.cost)
+
+
+EVERYWHERE = frozenset({"sin", "cos", "arctan", "sinh", "cosh", "tanh", "arsinh"})
+"""Functions that are continuous at every real number."""
+
+
+def _continuous(goal: Limit, ctx: Context, solve: Solve) -> Derivation | None:
+    """``\\lim \\cos g = \\cos(\\lim g)``: the last thing tried, for a ``g``
+    whose limit takes some steps of its own (``\\frac{\\pi x}{3x+1}``)."""
+    f, t = goal.expr, goal.var
+    parts = f.children()
+    moving = [i for i, part in enumerate(parts) if depends(part, t)]
+    if not isinstance(f, (Apply, Root, Pow)) or len(moving) != 1:
+        return None
+    (place,) = moving
+    inner = replace(goal, expr=parts[place])
+    sub = solve(inner)
+    if sub is None or is_no_limit(sub.result) or infinity_sign(sub.result):
+        return None
+    if not _is_continuous_at(f, place, sub.result):
+        return None
+
+    def around(part: Expr) -> Expr:
+        return f.rebuild((*parts[:place], part, *parts[place + 1 :]))
+
+    params = {"f": f, "g": parts[place], "t": t, "L": sub.result}
+    outside = around(inner)
+    first = rewrite_step(
+        "lim.continuous", "lim-continuous", goal, outside, params, cost=REWRITE_COST
+    )
+    lifted = tuple(step.lifted(outside, (place,)) for step in sub.steps)
+    d = Derivation(goal, around(sub.result), (first, *lifted), first.cost + sub.cost)
+    return _then_evaluate(d, ctx)
+
+
+def _is_continuous_at(f: Expr, place: int, limit: Expr) -> bool:
+    """``f`` is continuous in its part ``place`` where that part is ``limit``."""
+
+    def sign(e: Expr) -> int:
+        try:
+            value = constant_value(e)
+        except (UndecidedError, UnsupportedError):
+            return 0
+        return 0 if value is None or value[0] else value[1].sign()
+
+    if isinstance(f, Apply) and len(f.args) == 1:
+        if f.fn in EVERYWHERE:
+            return True
+        if f.fn == "ln":
+            return sign(limit) > 0
+        if f.fn in {"arcsin", "arccos", "artanh"}:
+            return sign(add(Int(1), neg(limit))) > 0 and sign(add(Int(1), limit)) > 0
+        below = {"tan": "cos", "sec": "cos", "cot": "sin", "csc": "sin"}.get(f.fn)
+        return below is not None and sign(Apply(below, (limit,))) != 0
+    if isinstance(f, Root):
+        return place == 0 and sign(limit) > 0
+    if isinstance(f, Pow):
+        return sign(limit if place == 0 else f.base) > 0
+    return False
 
 
 def _direct(goal: Limit, ctx: Context) -> Derivation | None:

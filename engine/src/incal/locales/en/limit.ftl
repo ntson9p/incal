@@ -166,6 +166,8 @@ lim-split-fraction = We split the fraction into one fraction per term of the num
 lim-exp-log = Both the base and the exponent depend on { $t }. Since \({ $f } > 0\) near { $p }, we write the power with base e: \({ $power } = { $exponential }\).
     .title = Write the power as an exponential
 
+lim-continuous = { $g } tends to { $L }, and { $f } depends continuously on it there. So we may take the limit inside the function.
+    .title = Take the limit inside
 lim-exp-continuous = The exponential function is continuous, so we can take the limit in the exponent.
     .title = Take the limit in the exponent
 

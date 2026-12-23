@@ -63,6 +63,10 @@ keys are open sets, and the schema does not change.
   test. New error keys: `series-undefined-term` (with the index) and
   `series-convergence-unknown`. A term `0^0` counts as 1, with a note
   (`series-zero-power`).
+- `lim.continuous`: the limit goes inside a continuous function when what
+  is inside needs steps of its own, as in `\lim_{x \to \infty}
+  \cos\frac{\pi x}{3x+1} = \frac{1}{2}` and `\lim_{x \to 0}
+  \ln\frac{\sin 3x}{x} = \ln 3`. These limits had an answer without steps.
 - Limits of sequences (P5.2): `n`, `m` and `k` running to infinity are whole
   numbers, with the assumption `sequence` (other reading: `real`) when that
   can make a difference. `\lim_{n\to\infty} (-1)^n` and

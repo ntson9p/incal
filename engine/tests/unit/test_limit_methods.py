@@ -119,3 +119,30 @@ def test_the_methods_keep_the_approach() -> None:
     d = methods.factor_and_cancel(goal)
     assert d is not None and isinstance(d.result, Limit)
     assert (d.result.var, d.result.point, d.result.side) == (sym("x"), goal.point, "-")
+
+
+@pytest.mark.parametrize(
+    ("latex", "answer"),
+    [
+        # sympy.limit, 2026-12-23
+        (r"\lim_{x\to\infty}\cos\frac{\pi x}{3x+1}", r"\frac{1}{2}"),
+        (r"\lim_{x\to 0}\ln\left(\frac{\sin 3x}{x}\right)", r"\ln 3"),
+        (r"\lim_{x\to\infty}\arcsin\left(\frac{\sqrt{x^2+1}}{2x}\right)", r"\frac{\pi}{6}"),
+        (r"\lim_{x\to 0}\tan\left(\frac{\pi\sin x}{4x}\right)", "1"),
+        (r"\lim_{x\to 0}\sqrt{\frac{\pi\sin x}{x}}", r"\sqrt{\pi}"),
+        (r"\lim_{x\to 1}\cos\left(\frac{\pi(x^2-1)}{3(x-1)}\right)", r"-\frac{1}{2}"),
+    ],
+)
+def test_the_limit_goes_inside_a_continuous_function(latex: str, answer: str) -> None:
+    doc = solve(latex)
+    assert doc["status"] == "full_steps"
+    assert doc["answer"] is not None
+    assert doc["answer"]["latex"] == answer
+    assert _rules(doc["steps"])[0] == "lim.continuous"
+    assert set(_statuses(doc["steps"])) <= {"passed", "numeric"}
+
+
+def test_no_limit_goes_inside_where_the_function_jumps_or_has_a_pole() -> None:
+    # the tangent has a pole at pi/2; SymPy: zoo
+    doc = solve(r"\lim_{x\to 0}\tan\left(\frac{\pi\sin x}{2x}\right)", use_oracle=False)
+    assert "lim.continuous" not in _rules(doc["steps"])
