@@ -62,6 +62,8 @@ flowchart LR
 | `\sin^2 x`, `\sin^{n} x` | `(\sin x)^2` | no |
 | `\sin^{-1} x` | `\arcsin x` | yes / `\frac{1}{\sin x}` |
 | `f^2(x)`, `f^{-1}(x)` | `(f(x))^2`; `f^{-1}` = inverse function | yes |
+| `\lim_{n\to\infty}` with `n`, `m` or `k` | the limit of a sequence: whole numbers | yes, when it can make a difference (`\sin(n\pi)`, `(-1)^n`) / "a real variable" |
+| `0^0` in a term of an infinite series | 1, the convention of power series | yes (`series-zero-power`) / no other reading: it never changes convergence |
 | `\log x` | base 10 (school convention; Symbolab does the same) — configurable per locale/setting | yes / natural log |
 | `\ln x`, `\log_b x`, `\lg x` | natural, base *b*, base 10 | no |
 | `\int … dx`, `\int \frac{dx}{x}`, `\int f\,\mathrm{d}x` | the **last** differential matching an open integral closes it; `d` followed by a letter at the end of an integrand is a differential | only if `d` is also used as a variable |
@@ -184,7 +186,7 @@ hint.
 | limit at a point | `\lim_{x\to 2}(x^2+1)`, `\lim_{x\rightarrow 0}\frac{\sin x}{x}`, `\lim\limits_{x\to 0}\sin x/x` | `auto` / `limit` | `Limit(f, x, a)` |
 | one-sided limit | `\lim_{x\to 0^+}\ln x`, `\lim_{x\to 0^{-}}\frac{1}{x}` | `auto` / `limit` | `Limit(f, x, a, "+")`, `Limit(f, x, a, "-")` |
 | limit at infinity | `\lim_{x\to\infty}\frac{1}{x}`, `\lim_{x\to +\infty} e^{-x}`, `\lim_{x\to -\infty} e^{x}` | `auto` / `limit` | point `∞` or `-∞` (approached from inside) |
-| limit of a sequence | `\lim_{n\to\infty}\frac{n}{n+1}` | `auto` / `limit` | `Limit(f, n, ∞)`; until the sequence solver (integer `n`), `n` is read as a real variable |
+| limit of a sequence | `\lim_{n\to\infty}\frac{n}{n+1}`, `\lim_{n\to\infty} (-1)^n` | `auto` / `limit` | `Limit(f, n, ∞)`; `n`, `m` and `k` are whole numbers there (assumption `sequence`, §4.7) |
 | limit with parameters | `\lim_{x\to a} x^2`, `\lim_{x\to 0}\frac{\sin kx}{x}` | `auto` | other letters are real constants |
 
 - The limit operator applies to the product of factors that follows it,
@@ -387,9 +389,17 @@ hint.
   tasks for real variables refuse them (`\frac{d}{dn} n!`,
   `route-whole-number`); a limit takes them for `n \to \infty` only
   (`\lim_{n\to\infty} \frac{n!}{n^n}`; elsewhere `route-sequence-limit`).
-  "Does not exist" is not answered for such a limit yet: the methods and
-  the engines look at real `n`, where `\cos(\pi n!)` has no limit, while
-  over the whole numbers it is 1.
+- **Limits of sequences:** `n`, `m` and `k` running to infinity are whole
+  numbers, so `\lim_{n\to\infty} \sin(n\pi) = 0`, while
+  `\lim_{x\to\infty} \sin(x\pi)` does not exist. The assumption `sequence`
+  is listed when the two can differ, and `--override sequence=real` takes
+  the other reading. "Does not exist" is answered with two sequences of
+  whole numbers whose limits differ (`(-1)^n`), or with values that come
+  close to every number between two others (`\sin n`).
+- **What an infinite sum answers:** whether it converges, absolutely or
+  conditionally, or diverges (P5.2). Its value, where it has a known one,
+  comes with P5.3. Letters besides the index (`\sum \frac{x^n}{n}`, P5.4)
+  and infinite products (P5.3) are not solved yet.
 - **Not read:** `n!!`, a list with dots (`1+\frac{1}{2}+\cdots`),
   `\choose` (write `\binom{n}{k}`), sequences such as `a_n` (they come with
   the recurrences, P5.7), and a sum together with an equation, a derivative,
@@ -407,7 +417,9 @@ hint.
   does not claim that there is no formula), `sum-too-long` and
   `product-too-long`, `sum-undefined-term` and `product-undefined-factor`
   (with the index where there is no value, as in
-  `\sum_{k=0}^{n} \frac{1}{k}`).
+  `\sum_{k=0}^{n} \frac{1}{k}`). For an infinite series:
+  `series-undefined-term`, and `series-convergence-unknown` when no test
+  decides it.
 
 ## 5. Errors
 

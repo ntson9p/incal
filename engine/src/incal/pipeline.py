@@ -381,11 +381,9 @@ def _steps(problem: Problem, ctx: Context) -> Derivation:
     """The rules' derivation for the problem (possibly incomplete)."""
     goal = problem.goal
     if problem.kind == "integral":
-        return _integral_steps(goal, ctx)
+        return integral_steps(goal, ctx)
     if problem.kind == "definite" and isinstance(goal, Integral):
-        return _roots_tidied(
-            solve_definite(goal, ctx, lambda node: _integral_steps(node, ctx)), ctx
-        )
+        return _roots_tidied(solve_definite(goal, ctx, lambda node: integral_steps(node, ctx)), ctx)
     if problem.kind == "point":
         return solve_point(goal, ctx)
     if problem.kind == "line" and problem.line is not None:
@@ -410,7 +408,7 @@ def _roots_tidied(found: Derivation, ctx: Context) -> Derivation:
     return found.then(tidied) if tidied is not None and tidied.steps else found
 
 
-def _integral_steps(goal: Expr, ctx: Context) -> Derivation:
+def integral_steps(goal: Expr, ctx: Context) -> Derivation:
     """The rules' steps; integrals they cannot do are closed one by one with
     the oracle (named gap steps); then the result is simplified."""
     d = integrate_partial(goal, ctx)

@@ -21,13 +21,14 @@ keys are open sets, and the schema does not change.
   `\binom{n}{k}`. An input that could be read in two ways is refused with
   a hint: `\sum_{k=1}^{n} k^2 + k` (`parse-sum-scope`), `2^n!`
   (`parse-factorial-scope`).
-- The tasks `convergence`, `taylor` and `series`. They, infinite sums and
-  products answer `unsolved` with `series-not-yet` until their packages come.
+- The tasks `convergence`, `taylor` and `series`. What has no solver yet
+  (`taylor`, `series`, power series, infinite products) answers `unsolved`
+  with `series-not-yet` until its package comes.
 - Limits, derivatives, integrals and equations take factorials and
   binomials of numbers, and limits also of the variable
   (`\lim_{n\to\infty} \frac{n!}{n^n} = 0`, `answer_only`). The variable is
   then a whole number, so only `n \to \infty` is accepted
-  (`route-sequence-limit`), and "does not exist" is not answered yet.
+  (`route-sequence-limit`).
 - Finite sums with full steps (P5.1): sums of powers, geometric sums, a
   polynomial times `q^k`, and telescoping sums (partial fractions,
   logarithms, roots, factorials, binomial coefficients, `\sin(kx)`), with
@@ -52,6 +53,24 @@ keys are open sets, and the schema does not change.
   `2^k`, absolute values, sums from `-n` to `n`, half a row or every other
   term of a row of `\binom{n}{k}`, and `\prod_{k=1}^{n-1}
   \sin\frac{k\pi}{n}`.
+- Convergence of series of numbers with full steps (P5.2), for `auto` and
+  `convergence`: `\text{converges absolutely}`, `\text{converges
+  conditionally}` or `\text{diverges}`. Tests: geometric and `p`-series,
+  sums of these, telescoping, term test, comparison, limit comparison,
+  ratio, root, integral, alternating series, and Dirichlet's test
+  (`\sum \frac{\sin n}{n}`). Every hypothesis is a step of its own and is
+  checked, and the verifier decides each series a second time without the
+  test. New error keys: `series-undefined-term` (with the index) and
+  `series-convergence-unknown`. A term `0^0` counts as 1, with a note
+  (`series-zero-power`).
+- Limits of sequences (P5.2): `n`, `m` and `k` running to infinity are whole
+  numbers, with the assumption `sequence` (other reading: `real`) when that
+  can make a difference. `\lim_{n\to\infty} (-1)^n` and
+  `\lim_{n\to\infty} \sin n` are answered "does not exist".
+- More limits with full steps (P5.2): irrational exponents
+  (`\lim_{x\to\infty} \frac{x^{\pi}}{e^x}`), `\log_b x`, several
+  exponentials in a product, and `\ln(\ln x)` in the integrals and sign
+  charts that need its zero.
 - A value with very many digits keeps its factorials and powers
   (`2^{500} \cdot 500!`), with the decimal as its other form.
 - `5!`, `\binom{10}{3}` and `\frac{(n+1)!}{n!}` are problems of their own;
@@ -61,6 +80,8 @@ keys are open sets, and the schema does not change.
 
 ### Changed
 
+- `\lim_{n\to\infty} \sin(n\pi)` is 0; `n` was read as a real variable, for
+  which there is no limit.
 - `x!`, `\sum` and `\prod` are no longer `parse-unsupported`.
 - `n!` and `5!` under `auto` are no longer `route-whole-number` or
   `route-unsupported`.
@@ -69,6 +90,11 @@ keys are open sets, and the schema does not change.
 
 ### Fixed
 
+- `\lim_{x\to\infty} \sin(\pi x)` and similar limits: the numerical check
+  looked only at powers of 10, where these waves are 0. It now looks at
+  other places too.
+- `0^{\sqrt{2}}` is worked out to 0 (it was left as it stood).
+- `\arcsin` near the ends of its domain made the interval check fail.
 - `\sum_{k=-n}^{n} \frac{1}{k^2}` and other sums whose lower bound falls
   past a term without a value are answered `sum-undefined-term`.
 - `\int_0^{x} x\,dx` at `x = 2`: a bound that is just the letter of the

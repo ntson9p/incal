@@ -22,6 +22,7 @@ from incal.pipeline import solve
 from incal.present.schema import SolutionDoc, StepDoc
 from incal.solvers.integral.zeros import number, sign_at, zeros_on
 from incal.verify import equivalent
+from incal.verify.evaluate import mp_value
 
 x = Sym("x")
 OK = (VStatus.PASSED, VStatus.NUMERIC)
@@ -207,6 +208,22 @@ def test_zeros_refused_when_not_exact() -> None:
     assert zeros_on([p(r"x^3-2")], x, Int(0), Int(2)) is None
     assert zeros_on([p(r"\sin(x^2)")], x, Int(0), Int(2)) is None
     assert zeros_on([p(r"x-\frac{1}{2}")], x, Int(0), Int(1), closed=True) is not None
+
+
+@pytest.mark.parametrize(
+    ("latex", "low", "high"),
+    [(r"\ln(\ln x)", 2, 4), (r"\ln(\ln(2x+1))", 0, 3), (r"\ln(\ln(\ln x))", 4, 20)],
+)
+def test_the_zero_of_nested_logarithms(latex: str, low: int, high: int) -> None:
+    f = parse_latex(latex).expr
+    (x,) = f.free_symbols()
+    found = zeros_on([f], x, Int(low), Int(high))
+    assert found is not None
+    values = [mp_value(z, {}) for z in found]
+    assert len(values) == 1
+    ends = (low + 1.1, high - 0.5)
+    root = mpmath.findroot(lambda t: mp_value(f, {x: t}), ends, solver="anderson")
+    assert abs(values[0] - root) < 1e-9
 
 
 def test_zeros_on_a_closed_interval_include_the_bounds() -> None:

@@ -157,9 +157,9 @@ def _iv(e: Expr, x: Sym, at: Iv) -> Iv:
         return at
     if isinstance(e, Const):
         if e.kind is ConstKind.PI:
-            return iv.pi
+            return iv.pi + 0  # an interval at this precision
         if e.kind is ConstKind.E:
-            return iv.e
+            return iv.e + 0
         raise UnsupportedError(f"the constant {e.kind}")
     if isinstance(e, Neg):
         return -_iv(e.arg, x, at)
@@ -277,7 +277,7 @@ def _apply(e: Apply, x: Sym, at: Iv) -> Iv:
 def _one_minus_square(u: Iv) -> Iv:
     """``1 - u^2`` for ``u`` in ``[-1, 1]``, never below 0."""
     v = 1 - u**2
-    return iv.mpf([max(mpmath.mpf(0), mpmath.mpf(v.a)), v.b])
+    return v if bool(v.a >= 0) else iv.mpf([0, v.b])
 
 
 # -- derivatives ----------------------------------------------------------------------

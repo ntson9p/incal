@@ -15,7 +15,7 @@ lim-combine-condition = Each part has a limit, and together they do not form an 
 lim-variable = The variable { $t } itself tends to { $value }.
     .title = Limit of the variable
 
-lim-rational-infinity = For large \(|{ $t }|\) only the leading terms matter: { $f } behaves like { $lead }, which tends to { $value }.
+lim-rational-infinity = For large { $t } only the leading terms matter: { $f } behaves like { $lead }, which tends to { $value }.
     .title = Compare the leading terms
 
 lim-rational-cancel = We cancel the common factor { $factor } of the numerator and the denominator; what is left tends to { $value }.
@@ -47,11 +47,23 @@ lim-squeeze = { $u } has no limit but stays between \(-{ $bound }\) and { $bound
 
 lim-growth-exp = { $u } tends to 0 while { $v } grows without bound. An exponential grows faster than any power of { $t } (and any logarithm), so the exponential decides: { $f } tends to { $value }.
     .title = Exponentials beat powers
+lim-growth-exp-large = These parts all grow without bound: { $v }. An exponential grows faster than any power of { $t } (and any logarithm), so the exponential decides: { $f } tends to { $value }.
+    .title = Exponentials beat powers
+lim-growth-exp-small = These parts all tend to 0: { $u }. An exponential changes faster than any power of { $t } (and any logarithm), so the exponential decides: { $f } tends to { $value }.
+    .title = Exponentials beat powers
 
 lim-growth-log = { $u } tends to 0 while { $v } grows without bound. A power of { $t } beats any power of a logarithm, so the power decides: { $f } tends to { $value }.
     .title = Powers beat logarithms
+lim-growth-log-large = These parts all grow without bound: { $v }. A power of { $t } beats any power of a logarithm, so the power decides: { $f } tends to { $value }.
+    .title = Powers beat logarithms
+lim-growth-log-small = These parts all tend to 0: { $u }. A power of { $t } beats any power of a logarithm, so the power decides: { $f } tends to { $value }.
+    .title = Powers beat logarithms
 
 lim-growth-power = { $u } tends to 0 while { $v } grows without bound. We compare the powers of { $t }: the larger one decides, so { $f } tends to { $value }.
+    .title = Compare the powers
+lim-growth-power-large = These parts all grow without bound: { $v }. We compare the powers of { $t }: the larger one decides, so { $f } tends to { $value }.
+    .title = Compare the powers
+lim-growth-power-small = These parts all tend to 0: { $u }. We compare the powers of { $t }: the larger one decides, so { $f } tends to { $value }.
     .title = Compare the powers
 
 lim-power-infinity = The base { $u } tends to { $inner }, so the power { $f } tends to { $value }.
@@ -216,3 +228,56 @@ lim-series-infinity = For large \(|{ $t }|\) we write each part in powers of the
     .title = Use series in powers of { $small }
 lim-series-sum-infinity = For large \(|{ $t }|\) we write each part in powers of the small number { $small }: { $known }. Then { $expansion }, which tends to { $value }.
     .title = Use series in powers of { $small }
+
+## Limits of sequences (incal.solvers.limit.sequences)
+
+lim-growth-order = We compare how fast the parts grow: logarithms, powers of { $t }, exponentials, \({ $t }!\) and \({ $t }^{ "{" }{ $t }{ "}" }\), each faster than the ones before it. The fastest one decides, so { $f } tends to { $value }.
+    .title = Compare the growth: powers, exponentials, factorials
+
+lim-growth-stirling = The factorials and powers grow almost equally fast, so we use Stirling's formula: for large \({ $t }\), \({ $t }!\) behaves like \(\sqrt{ "{" }2\pi { $t }{ "}" }\left(\frac{ "{" }{ $t }{ "}{" }e{ "}" }\right)^{ "{" }{ $t }{ "}" }\). With it, { $f } tends to { $value }.
+    .title = Use Stirling's formula
+
+lim-factorial-infinity = { $u } grows without bound, and a factorial grows with it, so { $f } tends to { $value }.
+    .title = Limit of a factorial
+
+lim-tower-infinity = The base { $u } and the exponent { $v } both grow without bound, so { $f } tends to { $value }.
+    .title = Base and exponent grow
+
+lim-tower-zero = The base { $u } grows without bound and the exponent { $v } tends to minus infinity, so { $f } tends to 0.
+    .title = A large base with a negative exponent
+
+lim-write-signs = At whole numbers \({ $t }\) this sine or cosine is only 0, 1 or -1, so we can write the terms without it.
+    .title = Use that { $t } is a whole number
+
+lim-alternating-zero = The sign changes from term to term, but the size { $b } tends to 0. The terms lie between minus the size and the size, so they tend to 0 too (squeeze theorem).
+    .title = The sizes tend to 0
+
+lim-alternating-none = The sign changes from term to term while the size { $b } tends to { $c }. So every second term tends to { $c } and the others tend to { $minus }: there is no single limit.
+    .title = The signs alternate
+
+lim-subsequences = Two parts of the sequence have different limits: for \({ $t } = { $first }\) the terms tend to { $a }, and for \({ $t } = { $second }\) they tend to { $b }. So the sequence has no limit.
+    .title = Two subsequences with different limits
+
+lim-dense-values = At whole numbers \({ $t }\) the values of { $g } come close to every number between -1 and 1, again and again. So the terms do not settle at one value: there is no limit.
+    .title = The values never settle
+
+lim-take-powers = In each sum we take out the highest power of { $t }. These powers cancel, and in what is left only the leading numbers do not tend to 0.
+    .title = Take out the highest powers
+
+lim-take-exponentials = In each sum we take out the power that grows fastest. These powers cancel, and in what is left every other term tends to 0.
+    .title = Take out the powers that grow fastest
+
+lim-small-power = Without its sign, the number below the exponent is { $r }, which is less than 1. So the powers { $f } get smaller and smaller in size and tend to 0.
+    .title = Powers of a number between -1 and 1
+
+lim-sum-of-limits = Each term has a finite limit, so the limit of the sum is the sum of the limits: { $value }.
+    .title = Take the limits of the terms
+
+lim-one-factor = { $u } tends to { $a }, and nothing else depends on \({ $t }\). So the whole tends to { $value }.
+    .title = Take the limit of the part with \({ $t }\)
+
+lim-factor-limits = We take the limits of two factors on their own: { $u } tends to { $a }, and { $v } tends to { $b }. Together they do not form an indeterminate expression, so the whole tends to { $value }.
+    .title = Take the limits of the factors
+
+lim-root-ratio = This is the \({ $t }\)-th root of { $a }. For positive terms, the \({ $t }\)-th root has the same limit as the quotient of neighbouring terms, when that quotient has a limit. The quotient is { $q }, which tends to { $value }.
+    .title = Use the quotient of neighbouring terms

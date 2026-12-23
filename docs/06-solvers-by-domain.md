@@ -327,8 +327,16 @@ Details:
   rewrites that end in series never displace one, and a solution that
   reaches series only after rewrites is replaced by the series of the
   limit itself.
-- **Sequences** (`n → ∞`, integer `n`): same strategy plus `\sqrt[n]{n} → 1`,
-  ratio arguments, and the growth hierarchy `\ln n ≪ n^p ≪ a^n ≪ n! ≪ n^n`.
+- **Sequences** (P5.2, `incal.solvers.limit.sequences`; `n → ∞` over the
+  whole numbers): the strategy above, because a limit over the real numbers
+  is also one over the whole numbers. It is extended by the growth order
+  `\ln n ≪ n^p ≪ a^n ≪ n! ≪ n^n`, small powers with signs
+  (`(-\frac{2}{3})^n → 0`), the largest exponential taken out of each sum
+  (`\frac{(2^n+3^n)5^n}{(4^n+5^n)3^n}`), and irrational exponents
+  (`n^{\sqrt{2}}`). A sequence with signs is split into its classes
+  (`n = 2m` and `n = 2m + 1`): equal limits are the limit, different ones
+  show that there is none. `\sin n` and `\sin(\ln n)` have none because
+  their values come close to every number between -1 and 1.
 - **Verification:** oracle value(s) must agree; numeric evaluation along
   `a ± 10^{-k}` (or `10^{k}`) with high precision and extrapolation as a
   sanity check.
@@ -359,7 +367,8 @@ packages.
 | **Systems** | two linear equations: substitution when an unknown has the coefficient ±1, else elimination with the smallest whole-number multipliers; more, or a different number of equations and unknowns: rows (`R_2 → R_2 − 2R_1`) and back substitution, free unknowns stated `y ∈ ℝ`; two nonlinear equations: substitution with one case per value, or eliminating proportional squares; one unknown: the common solutions (P4.7, `incal.solvers.system`) | equations | SymPy `linsolve`, else `solve` over real symbols |
 | **Function analysis** | domain (denominators, radicands, log args), range, intercepts, parity, asymptotes (limits), extrema & monotonicity (derivative + sign chart), concavity & inflection (2nd derivative) | derivatives, limits, equations | SymPy `calculus.util` |
 | **Finite sums and products** | first terms, written out when there are at most 6; power sums; geometric; polynomial times `q^k`; telescoping (partial fractions, logarithms, conjugates, sines and tangents, Gosper's algorithm); a row of `\binom{n}{k}` (binomial theorem, Vandermonde, half rows); absolute values split where the sign changes; products by factorials, telescoping and doubling (P5.1, `incal.solvers.sums`; the order is in [ADR-0019](adr/0019-sums-and-series.md) §8) | algebra | induction (`incal.verify.sums`); the terms added up by SymPy |
-| **Series** | Taylor/Maclaurin from derivative table → general term; convergence: divergence test → geometric / p-series → comparison / limit comparison → ratio (factorials, exponentials) → root (n-th powers) → integral test → alternating series test; values of infinite sums from the partial sums (contract: [ADR-0019](adr/0019-sums-and-series.md)) | limits, derivatives, integrals | SymPy `series`, `summation`, `is_convergent`; partial sums with a bound for the rest |
+| **Convergence of series** | the form (geometric, p-series, sums of these, telescoping) → term test → absolute values, alternating series test, Dirichlet's test → root (n-th powers) → comparison / limit comparison → ratio (factorials, exponentials) → comparison for logarithms → integral test (P5.2, `incal.solvers.series`; the order is in [ADR-0019](adr/0019-sums-and-series.md) §8) | limits, derivatives, integrals | each hypothesis by the verifier's expansions and inequalities, and its own verdict (`incal.verify.convergence`); references by SymPy |
+| **Series** | Taylor/Maclaurin from derivative table → general term; values of infinite sums from the partial sums (contract: [ADR-0019](adr/0019-sums-and-series.md)) | limits, derivatives, integrals | SymPy `series`, `summation`; partial sums with a bound for the rest |
 | **ODEs** | `classify_ode` picks the method; one template per hint: separable, linear (integrating factor), exact, Bernoulli, homogeneous, 2nd-order constant coefficients (characteristic equation: distinct/repeated/complex roots), undetermined coefficients, variation of parameters (Wronskian), Cauchy–Euler; IVPs apply conditions | integrals, equations, linear algebra | SymPy `dsolve`, residual check `checkodesol` |
 | **Laplace transforms** | linearity + table + shifting theorems; inverse via partial fractions + table; solving ODEs by Laplace | partial fractions | SymPy `laplace_transform` |
 | **Linear algebra** | row operations recorded as named steps (`R_2 ← R_2 − 3R_1`); determinant by cofactor (≤ 3×3) or row reduction; inverse by `[A\|I]`; rank/RREF; eigenvalues via `\det(A−λI)` → characteristic polynomial → roots → null spaces | equations | SymPy `Matrix` |

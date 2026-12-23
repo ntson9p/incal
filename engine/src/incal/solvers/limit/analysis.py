@@ -33,7 +33,8 @@ The rules, cheapest first:
   behaves like ``e^{aT} T^b (\ln T)^c`` (:class:`Order`, ``T = |t|`` at
   ``±∞`` and ``T = \frac{1}{|t - p|}`` at ``p``), and the orders add up:
   exponentials dominate powers, which dominate logarithms
-  (``t^2 e^{-t} → 0``, ``\frac{\ln t}{t} → 0``, ``s \ln s → 0``);
+  (``t^2 e^{-t} → 0``, ``\frac{\ln t}{t} → 0``, ``s \ln s → 0``); for a
+  sequence, ``n!`` and ``n^n`` dominate exponentials (``\frac{2^n}{n!} → 0``);
 * **squeeze**: a bounded part (``2\sin t + \cos t``, ``|…| ≤ 3``) times a part
   that tends to 0 tends to 0;
 * **the standard limits** of :mod:`.standard` (P3.4): a quotient
@@ -74,6 +75,7 @@ from incal.ir.nodes import (
     Apply,
     Const,
     ConstKind,
+    Domain,
     Expr,
     Frac,
     Int,
@@ -97,6 +99,10 @@ E = Const(ConstKind.E)
 
 DIGITS = 40
 TINY = mpmath.mpf(10) ** (10 - DIGITS)
+GRID = 10**30
+"""Irrational exponents are compared as fractions with this denominator."""
+CLOSE = Fraction(1, 10**20)
+"""A sum of exponents smaller than this is 0 (or too close to 0 to tell)."""
 
 
 # -- where the variable goes ----------------------------------------------------------------------
@@ -226,26 +232,30 @@ def prime_powers(n: int) -> list[tuple[int, int]]:
 
 @dataclass(frozen=True, order=True)
 class Order:
-    """``|g| ≈ C e^{aT} T^b (\\ln T)^c`` as ``T → ∞`` (compared
-    lexicographically: exponentials, then powers, then logarithms; the
-    exponential rate ``a`` may hold logarithms, ``3^T = e^{T \\ln 3}``)."""
+    """``|g| ≈ C e^{wT \\ln T} e^{aT} T^b (\\ln T)^c`` as ``T → ∞`` (compared
+    lexicographically: factorials and ``T^T``, then exponentials, then
+    powers, then logarithms; the exponential rate ``a`` may hold logarithms,
+    ``3^T = e^{T \\ln 3}``)."""
 
+    w: Fraction = Fraction(0)
     a: Rate = Rate()
     b: Fraction = Fraction(0)
     c: Fraction = Fraction(0)
 
     def plus(self, other: Order) -> Order:
         """The order of a product."""
-        return Order(self.a + other.a, self.b + other.b, self.c + other.c)
+        return Order(self.w + other.w, self.a + other.a, self.b + other.b, self.c + other.c)
 
     def times(self, k: Fraction) -> Order:
         """The order of a power."""
-        return Order(self.a * k, self.b * k, self.c * k)
+        return Order(self.w * k, self.a * k, self.b * k, self.c * k)
 
     def sign(self) -> int:
         """``-1``: tends to 0; ``1``: to ``∞``; ``0``: neither decides."""
-        for part in (self.a, self.b, self.c):
+        for part in (self.w, self.a, self.b, self.c):
             if part:
+                if isinstance(part, Fraction) and abs(part) < CLOSE:
+                    return 0  # rounded irrational exponents that cancel
                 return 1 if part > 0 else -1
         return 0
 
@@ -391,7 +401,12 @@ class _Analyzer:
                 return self._constant_base(g)
             k = rational(g.exp)
             if k is None and not depends(g.exp, t):
-                return self._parametric_power(g)
+                real = _real_number(g.exp)
+                if real is None:
+                    return self._parametric_power(g)
+                return self._power(g, g.base, real, odd_root=False, real=True)
+            if k is None and self.sequence:
+                return self._tower(g)
             if k is None or depends(g.base, t) is False:
                 return None
             return self._power(g, g.base, k, odd_root=False)
@@ -403,7 +418,11 @@ class _Analyzer:
         if isinstance(g, Apply) and len(g.args) == 1:
             if g.fn == "exp":
                 return self._exponential(g, g.args[0])
+            if g.fn == "factorial":
+                return self._factorial(g) if self.sequence else None
             return self._function(g)
+        if isinstance(g, Apply) and g.fn == "log" and not depends(g.args[0], t):
+            return self._other_logarithm(g)
         return None
 
     # -- leaves ------------------------------------------------------------------------------------
@@ -460,7 +479,8 @@ class _Analyzer:
             if dq == 0
             else Frac(_monomial(p[-1], dp, t), _monomial(q[-1], dq, t))
         )
-        params: dict[str, Param] = {"f": g, "lead": lead_expr, "t": t}
+        size = t if d > 0 else Apply("abs", (t,))
+        params: dict[str, Param] = {"f": g, "lead": lead_expr, "t": size}
         if excess > 0:
             sign = (1 if lead > 0 else -1) * d**excess
             value: Expr = INF if sign > 0 else NEG_INF
@@ -485,8 +505,8 @@ class _Analyzer:
             value,
             side=side,
             order=order,
-            rule="lim.rational_infinity",
-            message="lim-rational-infinity",
+            rule="lim.rational_infinity" if dp or not dq else "lim.quotient_zero",
+            message="lim-rational-infinity" if dp or not dq else "lim-quotient-zero",
             params=_params(params),
             shown=not linear,
         )
@@ -888,24 +908,33 @@ class _Analyzer:
             value: Expr = INF if total_sign > 0 else NEG_INF
         else:
             value = Int(0)
-        if total.a and any(o.a for o in known):
+        if any(o.w for o in known):
+            rule = "order" if _by_kind([fact.expr for fact, _k in moving], total) else "stirling"
+        elif total.a and any(o.a for o in known):
             rule = "exp"
         elif total.b and any(o.c for o in known):
             rule = "log"
         else:
             rule = "power"
-        zero = [fact.expr for (fact, _k), kind in zip(moving, kinds, strict=True) if kind == "zero"]
-        big = [fact.expr for (fact, _k), kind in zip(moving, kinds, strict=True) if kind == "inf"]
+        # A part below the fraction bar that makes the product small is large.
+        small: list[Expr] = []
+        large: list[Expr] = []
+        for (fact, k), kind in zip(moving, kinds, strict=True):
+            if kind in {"zero", "inf"}:
+                (small if (kind == "zero") == (k > 0) else large).append(fact.expr)
+        params: dict[str, Param] = {"f": g, "value": value, "t": self.at.var}
+        params |= {name: _listed(e) for name, e in (("u", small), ("v", large)) if e}
+        message = f"lim-growth-{rule}"
+        if rule in {"exp", "log", "power"} and not (small and large):
+            message += "-large" if large else "-small"
         return Fact(
             g,
             value,
             side=total_sign if decided < 0 else 0,
             order=total,
             rule=f"lim.growth_{rule}",
-            message=f"lim-growth-{rule}",
-            params=_params(
-                {"f": g, "value": value, "t": self.at.var, "u": _listed(zero), "v": _listed(big)}
-            ),
+            message=message,
+            params=_params(params),
             parts=tuple(p for fact, _k in moving for p in _shown(fact)),
         )
 
@@ -971,11 +1000,15 @@ class _Analyzer:
         return None
 
     # -- powers and exponentials ---------------------------------------------------------------
-    def _power(self, g: Expr, base: Expr, k: Fraction, *, odd_root: bool) -> Fact | None:
+    def _power(
+        self, g: Expr, base: Expr, k: Fraction, *, odd_root: bool, real: bool = False
+    ) -> Fact | None:
+        """``u^k``. With ``real`` the exponent is an irrational number near
+        ``k``: ``u`` may not be negative, as for an even root."""
         inner = self.fact(base)
         if inner is None or inner.value is None:
             return None
-        even = k.denominator % 2 == 0 and not odd_root
+        even = real or (k.denominator % 2 == 0 and not odd_root)
         if inner.infinite:
             if inner.infinite < 0 and even:
                 return None
@@ -1038,7 +1071,7 @@ class _Analyzer:
             return Fact(
                 g,
                 Int(0),
-                combo=rebuilt,
+                combo=Int(0) if real else rebuilt,  # not left as 0 to an irrational power
                 side=side,
                 order=None if inner.order is None else inner.order.times(k),
                 continuous=inner.continuous,
@@ -1118,10 +1151,11 @@ class _Analyzer:
 
     def _constant_base(self, g: Pow) -> Fact | None:
         """``a^u`` with a constant ``a > 0``, ``a ≠ 1``: continuous, and
-        like ``e^{u \\ln a}`` as ``u → ±∞``."""
+        like ``e^{u \\ln a}`` as ``u → ±∞``. ``(-\\frac{1}{2})^n`` tends to 0
+        for whole numbers ``n``."""
         a, u = g.base, g.exp
         if _sign(a) != 1:
-            return None
+            return self._small_negative_base(g)
         big = _compare_one(a) is None  # a > 1 (a ≠ 1 is checked below)
         if _compare_one(a) == 1:
             return None
@@ -1160,6 +1194,79 @@ class _Analyzer:
             parts=_shown(inner),
         )
 
+    def _small_negative_base(self, g: Pow) -> Fact | None:
+        r = rational(g.base)
+        line = as_poly(g.exp, self.at.var)
+        if not self.sequence or r is None or not -1 < r < 0 or line is None:
+            return None
+        if poly.degree(line) != 1 or line[1] <= 0 or any(c.denominator != 1 for c in line):
+            return None
+        params = _params({"u": g.exp, "f": g, "r": num(-r), "value": Int(0)})
+        return Fact(
+            g,
+            Int(0),
+            order=Order(a=rate) if (rate := Rate.log(-r)) is not None else None,
+            rule="lim.small_power",
+            message="lim-small-power",
+            params=params,
+        )
+
+    # -- sequences -----------------------------------------------------------------------------
+    @property
+    def sequence(self) -> bool:
+        """The variable is a whole number that grows without bound."""
+        return self.at.var.domain is Domain.INTEGER and infinity_sign(self.at.point) > 0
+
+    def _factorial(self, g: Apply) -> Fact | None:
+        """``(kn + c)! \\to \\infty``. By Stirling's formula it grows like
+        ``e^{kn\\ln n + (k\\ln k - k)n} n^{c + \\frac{1}{2}}``."""
+        u = g.args[0]
+        inner = self.fact(u)
+        if inner is None or inner.infinite <= 0:
+            return None
+        line = as_poly(u, self.at.var)
+        order: Order | None = None
+        if line is not None and poly.degree(line) == 1:
+            c, k = line
+            logs = Rate.log(k)
+            if logs is not None:
+                order = Order(k, logs * k + Rate.of(-k), c + Fraction(1, 2))
+        return Fact(
+            g,
+            INF,
+            order=order,
+            rule="lim.factorial_infinity",
+            message="lim-factorial-infinity",
+            params=_params({"u": u, "f": g, "value": INF, "inner": INF}),
+            parts=_shown(inner),
+        )
+
+    def _tower(self, g: Pow) -> Fact | None:
+        """``n^n``, ``(2n+1)^{-n}``: a base that tends to ``\\infty`` with an
+        exponent that tends to ``\\pm\\infty``."""
+        first, second = self.fact(g.base), self.fact(g.exp)
+        if first is None or second is None or first.infinite <= 0 or not second.infinite:
+            return None
+        grows = second.infinite > 0
+        order: Order | None = None
+        base, exp = as_poly(g.base, self.at.var), as_poly(g.exp, self.at.var)
+        logs = Rate.log(base[-1]) if base else None
+        if base and exp and logs is not None and poly.degree(exp) == 1:
+            c, k = exp
+            d = poly.degree(base)
+            order = Order(k * d, logs * k, c * d)
+        value: Expr = INF if grows else Int(0)
+        return Fact(
+            g,
+            value,
+            side=0 if grows else 1,
+            order=order,
+            rule="lim.tower_infinity",
+            message="lim-tower-infinity" if grows else "lim-tower-zero",
+            params=_params({"u": g.base, "v": g.exp, "f": g, "value": value}),
+            parts=(*_shown(first), *_shown(second)),
+        )
+
     # -- functions -----------------------------------------------------------------------------
     def _function(self, g: Apply) -> Fact | None:
         (u,) = g.args
@@ -1173,6 +1280,24 @@ class _Analyzer:
         if inner.infinite:
             return self._function_at_infinity(g, inner)
         return self._continuous_function(g, inner)
+
+    def _other_logarithm(self, g: Apply) -> Fact | None:
+        """``\\log_b u = \\frac{\\ln u}{\\ln b}``: like ``\\ln u``, with the
+        other sign for ``b < 1``."""
+        b, u = g.args
+        sign = _sign(Apply("ln", (b,))) if _sign(b) == 1 else None
+        found = self.fact(Apply("ln", (u,)))
+        if not sign or found is None or found.value is None:
+            return None
+        params = dict(found.params)
+        if found.infinite:
+            value: Expr = INF if found.infinite * sign > 0 else NEG_INF
+            params |= {"f": g, "value": value}
+            return replace(found, expr=g, value=value, params=_params(params))
+        combo = Apply("log", (b, found.combo.args[0])) if isinstance(found.combo, Apply) else None
+        if combo is None:
+            return None
+        return replace(found, expr=g, value=_exact(combo), combo=combo, side=sign * found.side)
 
     def _function_at_infinity(self, g: Apply, inner: Fact) -> Fact | None:
         sign = inner.infinite
@@ -1457,6 +1582,16 @@ def _unknown(e: Expr | None) -> bool:
     return e is not None and _parametric(e) and _sign(e) is None
 
 
+def _real_number(e: Expr) -> Fraction | None:
+    """An irrational exponent (``\\sqrt{2}``, ``\\ln 2``) as a fraction next
+    to it, to compare powers."""
+    if _parametric(e) or not _sign(e):
+        return None
+    with mpmath.workdps(DIGITS):
+        x = mp_value(e, {})
+        return None if x is None else Fraction(int(mpmath.nint(mpmath.re(x) * GRID)), GRID)
+
+
 def _sign(e: Expr) -> int | None:
     """The sign of a number (``None`` when it is not a real number or too
     close to 0 to tell)."""
@@ -1588,10 +1723,26 @@ def _largest(orders: list[Order | None]) -> Order | None:
     return top if known.count(top) == 1 else None
 
 
+def _by_kind(factors: list[Expr], total: Order) -> bool:
+    """Whether the kinds of the factors decide: ``n^n`` beats ``n!``, and both
+    beat exponentials. ``\\frac{(2n)!}{(n!)^2}`` needs Stirling's formula."""
+    if total.w:
+        return True
+    plain: list[Expr] = []
+    for e in factors:
+        if isinstance(e, Apply) and e.fn == "factorial":
+            plain.append(e.args[0])
+        elif isinstance(e, Pow) and e.base == e.exp:
+            plain.append(e.base)
+    return len(plain) == 2 and all(isinstance(e, Sym) for e in plain)
+
+
 def _log_order(order: Order | None) -> Order | None:
     """The order of ``\\ln u`` when ``u`` tends to 0 or ``∞`` with ``order``."""
     if order is None:
         return None
+    if order.w:
+        return Order(b=Fraction(1), c=Fraction(1))
     if order.a:
         return Order(b=Fraction(1))
     if order.b:

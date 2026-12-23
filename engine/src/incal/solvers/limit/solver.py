@@ -25,6 +25,9 @@ application, often followed by a standard limit, is the method of a first
 calculus course; a chain of them is long to read), and where that solution
 ends in series after some rewrites anyway.
 
+Limits of sequences (``(-1)^n``, ``\\sin n``) and limits by the size of the
+parts come last (:mod:`.sequences`, P5.2d).
+
 When nothing finds the limit, it may not exist (P3.6): an oscillating body
 (:mod:`.sides`), or, for the problem itself, a two-sided limit at a finite
 point whose one-sided limits are found and differ (``lim.sides_differ``);
@@ -58,6 +61,7 @@ from incal.solvers.limit.analysis import (
 from incal.solvers.limit.exponentials import EXPONENTIALS
 from incal.solvers.limit.forms import FORMS
 from incal.solvers.limit.methods import METHODS, REWRITE_COST
+from incal.solvers.limit.sequences import factor_limits, first_methods, highest_powers, last_methods
 from incal.solvers.limit.series import series_limit
 from incal.solvers.limit.sides import oscillation
 from incal.verify import equivalent
@@ -98,12 +102,25 @@ def _solve(goal: Limit, ctx: Context, depth: int, memo: _Memo) -> Derivation | N
     if key in memo:
         return memo[key]
     memo[key] = None  # a rewrite that comes back here finds nothing
+
+    def solve(g: Limit) -> Derivation | None:
+        return _solve(g, ctx, depth - 1, memo)
+
+    if depth > 0:
+        first = first_methods(goal, solve)
+        if first is not None:
+            memo[key] = first
+            return first
     direct = _direct(goal, ctx)
     if depth == 0 or (direct is not None and direct.steps[0].rule_id not in COMPRESSED):
         found = direct
     else:
         rewritten = _rewritten(goal, ctx, depth, memo)
         found = rewritten if rewritten is not None else direct
+        if found is not None and direct is None and _applications(found.steps, LHOPITAL):
+            by_factors = factor_limits(goal, solve)
+            if by_factors is not None and by_factors.cost < found.cost:
+                found = by_factors
     if direct is None and (
         found is None
         or _applications(found.steps, LHOPITAL) >= SERIES_AFTER
@@ -114,6 +131,8 @@ def _solve(goal: Limit, ctx: Context, depth: int, memo: _Memo) -> Derivation | N
             found = series
     if found is None:
         found = oscillation(goal)
+    if found is None and depth > 0:
+        found = last_methods(goal, solve)
     # Both sides are solved wherever the body changes form across the point,
     # and for the problem itself when nothing else finds it and the
     # one-sided limits differ numerically (the numbers only choose what to
@@ -184,7 +203,7 @@ def _by_sides(goal: Limit, ctx: Context, depth: int, memo: _Memo) -> Derivation 
     return Derivation(goal, value, (step,), right.cost + left.cost + REWRITE_COST)
 
 
-REWRITES = (*METHODS, *FORMS, *EXPONENTIALS)
+REWRITES = (*METHODS, *FORMS, *EXPONENTIALS, highest_powers)
 """Every rewrite of a limit's body, in the order they are tried (ties keep
 the first)."""
 

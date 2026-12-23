@@ -383,10 +383,10 @@ def test_limit_steps_are_compared_with_an_engine_when_sympy_fails(
 
 @pytest.mark.usefixtures("no_limit_rules")
 def test_a_limit_value_confirmed_by_engines_names_them() -> None:
-    # (ln ln x)/ln x → 0 too slowly for the numeric check; SymPy, Giac,
+    # ln(-ln x)/ln x → 0 too slowly for the numeric check; SymPy, Giac,
     # Maxima and FriCAS all answer 0
     installed = installed_engines()
-    doc = solve(r"\lim_{x\to\infty}\frac{\ln\ln x}{\ln x}", complete=True)
+    doc = solve(r"\lim_{x\to 0^{+}}\frac{\ln(-\ln x)}{\ln x}", complete=True)
     assert doc["status"] == "answer_only"
     assert doc["answer"] is not None and doc["answer"]["latex"] == "0"
     assert doc["verification"]["status"] == "unknown"

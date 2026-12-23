@@ -9,6 +9,10 @@ base over the primes: ``\frac{2^x}{3^x} = \left(\frac{2}{3}\right)^x``,
 ``\frac{2^{2x+1}}{4^x} = 2``, ``\frac{5}{2^{2x+1}} = \frac{5}{2 \cdot 4^x}``;
 any other factor stays as it is (``\frac{x}{e^x}``: the growth hierarchy
 finishes it).
+
+With sums on both sides and other factors, the fastest exponential is taken
+out of each sum instead, when these exponentials cancel
+(:func:`take_dominant`).
 """
 
 from __future__ import annotations
@@ -98,11 +102,63 @@ def divide_dominant(goal: Limit) -> Derivation | None:
     if not isinstance(f.den, Add):
         # the denominator is the exponential itself: each term of the
         # numerator is divided by it
+        if body == goal:
+            return None
         return _derivation(goal, _step("lim.divide_terms_exp", goal, body, params))
     shown = _same_limit(goal, Frac(Frac(f.num, dominant), Frac(f.den, dominant)))
     first = _step("lim.divide_dominant", goal, shown, params)
     second = _step("lim.divide_terms_exp", shown, body, params)
     return _derivation(goal, first, second)
+
+
+def take_dominant(goal: Limit) -> Derivation | None:
+    """``\\frac{(2^x + 3^x)\\,5^x}{(4^x + 5^x)\\,3^x}``: the exponential that
+    grows fastest out of each sum, when these exponentials cancel."""
+    f, t = goal.expr, goal.var
+    at = approach_of(goal)
+    if at is None or not infinity_sign(goal.point) or divide_dominant(goal) is not None:
+        return None
+    top, bottom = (f.num, f.den) if isinstance(f, Frac) else (f, Int(1))
+    up, down = _product(top), _product(bottom)
+    front = _Term(up.coef / down.coef, (), ())
+    sums: list[tuple[Expr, int]] = []
+    for base, k in (*up.factors, *((b, -k) for b, k in down.factors)):
+        dominant = _dominant(list(base.terms), goal) if isinstance(base, Add) else None
+        taken = _read(base if dominant is None else dominant, t)
+        if taken is None:
+            return None
+        if dominant is not None:
+            left = _divided(base, taken, t)
+            if left is None:
+                return None
+            sums.append((left, k))
+        front = _with(front, taken, k)
+    if not sums or any(slope for _, slope, _ in front.powers):
+        return None
+    number = _over(front, _Term(Fraction(1), (), ()), t)
+    ups = [*([] if number == Int(1) else [number]), *_powers(sums, 1)]
+    downs = _powers(sums, -1)
+    body = Frac(_mul(ups), _mul(downs)) if downs else _mul(ups)
+    new = _same_limit(goal, body)
+    if new == goal:
+        return None
+    return _derivation(goal, _step("lim.take_exponentials", goal, new, {"t": t}))
+
+
+def _with(a: _Term, b: _Term, k: int) -> _Term:
+    """``a b^k``."""
+    powers = {key: (s, c) for key, s, c in a.powers}
+    for key, s, c in b.powers:
+        s0, c0 = powers.get(key, (Fraction(0), Fraction(0)))
+        powers[key] = (s0 + k * s, c0 + k * c)
+    ordered = tuple((key, s, c) for key, (s, c) in sorted(powers.items()) if s or c)
+    rest = (*a.rest, *((e, k * m) for e, m in b.rest))
+    return _Term(a.coef * b.coef**k, ordered, rest)
+
+
+def _powers(factors: list[tuple[Expr, int]], side: int) -> list[Expr]:
+    found = [(b, k * side) for b, k in factors if k * side > 0]
+    return [b if k == 1 else Pow(b, Int(k)) for b, k in found]
 
 
 def _terms(e: Expr) -> list[Expr]:
@@ -256,7 +312,7 @@ def _times(k: Fraction, t: Sym) -> Expr:
     return t if k == 1 else Mul((num(k), t))
 
 
-EXPONENTIALS = (divide_dominant,)
+EXPONENTIALS = (divide_dominant, take_dominant)
 """The rewrites of this module, in the order they are tried."""
 
-__all__ = ["EXPONENTIALS", "divide_dominant"]
+__all__ = ["EXPONENTIALS", "divide_dominant", "take_dominant"]

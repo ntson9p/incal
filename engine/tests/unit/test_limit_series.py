@@ -80,7 +80,6 @@ SERIES_CASES = [
     # at infinity, in powers of 1/x
     r"\lim_{x\to\infty}x^{2}\left(1-x\sin\frac{1}{x}\right)",
     r"\lim_{x\to\infty}\left(\sqrt[3]{x^3+x^2}-x\right)",
-    r"\lim_{x\to\infty}\frac{\sqrt[3]{x^3+2x}}{x+1}",
     # the limit in the exponent of an indeterminate power
     r"\lim_{x\to 0}\left(\frac{\sin x}{x}\right)^{1/x^2}",
 ]
@@ -103,7 +102,8 @@ def test_series_limits_give_verified_steps(latex: str) -> None:
 VALUE_CASES = [
     *SERIES_CASES[:-1],
     # one L'Hôpital step (and a simplification or a standard limit) do it
-    # in the pipeline
+    # in the pipeline, or taking out the highest powers
+    r"\lim_{x\to\infty}\frac{\sqrt[3]{x^3+2x}}{x+1}",
     r"\lim_{x\to 1}\frac{\ln x-x+1}{(x-1)^2}",
     r"\lim_{x\to 0}\frac{\tanh x-x}{x^3}",
     r"\lim_{x\to 0}\frac{\sin x}{x^3}",

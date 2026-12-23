@@ -3,7 +3,8 @@
 **Status:** Accepted (2026-12-23). The product owner chose the order of
 Phase 5 (§1), what an infinite sum answers (§5) and what `taylor` answers
 (§5) on 2026-12-23 (each the recommended option). The technical contract
-is in force on the `phase-5` branch.
+is in force on the `phase-5` branch; §3, §6 and §8 were completed with
+convergence and the limits of sequences (P5.2) the same day.
 
 ## Context
 Phase 5 (docs/10) is series, sums, recurrences, ODEs and transforms. It
@@ -71,6 +72,15 @@ their work starts. The work packages are in docs/10.
 - **Whole numbers:** the index, and every letter in a bound, are whole
   numbers everywhere in the problem. `i` and `e` are letters when they
   are an index.
+- **Limits of sequences** (P5.2): `n`, `m` and `k` are read as whole
+  numbers in `\lim_{n\to\infty}`, because running to infinity they mean a
+  sequence. The solution lists this as the assumption `sequence` when it
+  can make a difference (`\sin(n\pi)`, `(-1)^n`); its other reading is
+  `real`. Other letters, and other points, stay real.
+- **`0^0` in a series** (P5.2): in an infinite series a term `0^0` counts
+  as 1, the convention of power series, and the solution says so
+  (`series-zero-power`). It never changes the verdict. A finite sum with
+  such a term has no value, because its value would depend on it.
 - **Factorials and binomials:** `n!` binds before a power: `n!^2` is
   `(n!)^2`, `2n!` is `2(n!)`. `2^n!` is refused (`parse-factorial-scope`):
   write `2^{n!}` or `(2^n)!`. `\binom{n}{k}`, `\dbinom`, `\tbinom`. The
@@ -172,6 +182,8 @@ SymPy, and never taken from the step's own reasoning.
   | limit comparison | `\lim a_n/b_n` finite and not 0, `b_n > 0`; `\sum b_n` decided |
   | integral | `f(n) = a_n`, `f` positive and decreasing on `[N, \infty)`; the integral decided |
   | alternating | `a_n = (-1)^n b_n`, `b_n` decreasing for `n \ge N`, `\lim b_n = 0` |
+  | Dirichlet | `a_n = b_n w_n`, `b_n` decreasing to 0, and the partial sums of `w_n` bounded: `\sin(\theta n)` by `\frac{1}{\lvert\sin\frac{\theta}{2}\rvert}`, a pattern of signs that repeats by its largest sum |
+  | sum of two series | one diverges and the other converges, or both converge |
   | telescoping | the partial sums (by induction) and their limit |
 
   "Converges conditionally" needs both a proof that `\sum a_n` converges and one
@@ -184,11 +196,30 @@ SymPy, and never taken from the step's own reasoning.
   sequences of whole numbers with different limits (P5.2). The numerical
   check compares the values along `10^{2^k} + j` for `j = 0, 1, 2, 3`,
   because `(-1)^n` is 1 at every even number.
-- **A second opinion on the verdict.** When the ratio `a_{n+1}/a_n` is a
-  rational function of `n`, the verifier decides convergence on its own:
-  by the limit of the ratio, and when that is 1 by Gauss's test on the
-  exact coefficient of `\frac{1}{n}`. A verdict that disagrees is
-  rejected.
+- **How a term grows** (`incal.verify.growth`). Limits of sequences and
+  the hypotheses "from some `n` on" rest on exact expansions of the term
+  for large `n`: sums of `c \cdot e^{q(n)} n^p (\ln n)^s (\ln\ln n)^t \cdots`
+  with a bound for what is left out, and constants kept in closed form
+  (roots, `e`, `\pi`, logarithms). A factorial is expanded by Stirling's
+  series. Two terms are compared by their leading parts; where these cancel
+  more terms are worked out, and a constant that is nearly 0 without being
+  shown to be 0 gives no answer instead of a guess.
+  - Signs that repeat (`(-1)^n`, `\cos\frac{n\pi}{3}`) split the whole
+    numbers into classes `n = Pm + j`, each with its own expansion.
+  - `\sin n` and its relatives are sums of waves with such expansions as
+    factors, or lie between two bounds (`incal.verify.waves`).
+  - `\sin(\ln n)` and `e^{\sin n}` have no limit because their angles come
+    close to every angle again and again.
+- **A statement for every `n \ge N`** (`0 \le a_n \le b_n`, `b_{n+1} \le
+  b_n`) is proven for real `n` on `[N + m, \infty)`, by the signs and
+  directions of its parts and of their derivatives, and checked with
+  interval arithmetic at the `m` numbers before (`incal.verify.tendency`).
+  Where no proof is found, 120 values and the growth of both sides have to
+  agree with it, and the status is `numeric`.
+- **A second opinion on the verdict** (`incal.verify.convergence`). From
+  the same expansions the verifier decides the convergence of the series
+  on its own, without the test that the solution uses. A verdict that
+  disagrees, or that it cannot confirm, is rejected.
 - **Values of infinite sums.** Exact when the partial sums are proven by
   induction and their limit is checked, or for a geometric series.
   Otherwise the value must lie in an enclosure: partial sums, plus a
@@ -216,6 +247,15 @@ time, values that the checks of §6 then have to confirm. SymPy's
 `is_convergent` decided all 12 series of the probe, but took 15 s on one
 (`\sum \frac{(2n)!}{(n!)^2 4^n}`), so it runs only under a time limit.
 
+**Convergence is decided without an engine** (measured in P5.2). On 371
+textbook series SymPy's `is_convergent` gives no answer to some and a wrong
+one to others: it says that `\sum (1 - \cos\frac{1}{n})`, `\sum (e^{1/n^2} -
+1)`, `\sum (1 - \tanh n)` and `\sum \frac{\sqrt[n]{n}}{n^2}` diverge. So the
+references in `tests/data/series_convergence.toml` use it only where it is
+right; the others rest on SymPy's limits, on a bound, or on a theorem of a
+textbook (`tools/series_references.py` explains each kind). At run time no
+engine is asked: the verdict would add nothing to that of the verifier.
+
 **Finite sums get no values from the engines at run time** (measured in
 P5.1). Of 106 textbook sums and products, four that have a closed form are
 left without steps. SymPy answers none of the four in a readable form
@@ -230,10 +270,22 @@ built.
 
 ### 8. Defaults (technical, following Stewart's *Calculus*)
 - The order in which the tests are tried: the form first (geometric,
-  `p`-series, telescoping), then the term test when the limit is clearly
-  not 0, comparison for algebraic terms, the alternating test with
-  `(-1)^n`, ratio with factorials or powers, root with `(\cdot)^n`, and
-  the integral test last.
+  `p`-series, a sum of such series, telescoping), then the term test when
+  the limit is not 0. A term that changes its sign: the series of the
+  absolute values, then the alternating test, or Dirichlet's test for
+  `\frac{\sin n}{n}`; `\lvert\sin n\rvert \le 1` where that is enough.
+  Then the root test for `(\cdot)^n`, comparison and limit comparison for
+  algebraic terms, the ratio test with factorials or powers, comparison
+  for logarithms, and the integral test last. A test is used only when
+  each of its hypotheses is confirmed; otherwise the next one is tried.
+- What makes the term easier to read comes before the tests: `\cos(n\pi)`
+  as `(-1)^n`, bars that only remove signs, `\log_{10} n` with natural
+  logarithms, `\sinh` and `\cosh` as powers of `e`, `3^{\ln n} = n^{\ln 3}`,
+  a conjugate for a difference of roots, and factorials for a binomial
+  coefficient.
+- A comparison says from which `n` on it holds. When that is far out
+  (more than 100 terms after the start), the step says that it does not
+  matter for convergence.
 - A sum of at most 6 terms with numbers as bounds is written out; a longer
   one uses the formula. Without a formula the terms are added up (at most
   50,000) and the answer is a decimal, with 15 digits as the other form.
@@ -290,7 +342,14 @@ built.
 - Two new IR nodes, two functions and the claim kinds of §5; the parser
   reads `\sum`, `\prod`, `!` and `\binom`. No schema change.
 - The verifier gains `incal.verify.sums` (induction, exact values,
-  convergence, enclosures), without SymPy.
+  enclosures) and, for convergence, `constants`, `growth`, `waves`,
+  `tendency`, `convergence` and `series_tests`, without SymPy.
+- Not decided (P5.2), and answered `series-convergence-unknown`:
+  `\sum \frac{(-1)^n}{n + \sin n}` and its relatives (a wave below the
+  fraction bar whose series converges only by its signs), `\sum \sin(n^2)`,
+  `\sum \sin(\pi\sqrt{n^2+1})`, signs with a period such as
+  `(-1)^{n(n+1)(n+2)/6}`, and series such as `\sum \frac{1}{n^3 \sin^2 n}`,
+  whose convergence is an open problem.
 - Rule families `sum.*` (values), `conv.*` (tests), `taylor.*` and
   `rec.*`; messages in `sums.ftl` and `series.ftl`.
 - Not in these packages: double sums whose inner sum has no closed form,

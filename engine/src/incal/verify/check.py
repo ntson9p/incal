@@ -100,6 +100,7 @@ from incal.ir.nodes import (
 )
 from incal.ir.normal import canonical_key, rational_value
 from incal.ir.subst import substitute
+from incal.verify.convergence import sequence_check
 from incal.verify.evaluate import (
     KNOWN_FUNCTIONS,
     Functions,
@@ -209,6 +210,9 @@ def equivalent(
         return _equations(a, b, symbolic, conditions)
     if isinstance(a, Eq) or isinstance(b, Eq):
         return Verification(VStatus.FAILED, "an equation cannot equal an expression")
+    exact = sequence_check(a, b)
+    if exact is not None:
+        return exact
     with remembered_terms():
         return _equal_values(a, b, symbolic, conditions)
 

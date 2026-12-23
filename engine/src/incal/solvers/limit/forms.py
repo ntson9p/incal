@@ -80,8 +80,12 @@ def _with_sign(sign: int, e: Expr) -> Expr:
 # -- a product as one quotient ---------------------------------------------------------------------
 def as_quotient(goal: Limit) -> Derivation | None:
     """A product ``0 · ∞`` written as a quotient ``\\frac{0}{0}`` or
-    ``\\frac{∞}{∞}``."""
+    ``\\frac{∞}{∞}``. A constant divisor stays below."""
     f, t = goal.expr, goal.var
+    divisor: Expr = Int(1)
+    if isinstance(f, Frac) and not depends(f.den, t):
+        divisor = f.den
+        f = f.num
     if not isinstance(f, Mul):
         return None
     up: list[Expr] = []
@@ -95,6 +99,8 @@ def as_quotient(goal: Limit) -> Derivation | None:
         if top is not None:
             up.append(top)
         down.append(bottom)
+    if down and divisor != Int(1):
+        down.insert(0, divisor)
     params: dict[str, Param] = {"t": t}
     if down:
         message = "lim-as-quotient"
@@ -106,7 +112,7 @@ def as_quotient(goal: Limit) -> Derivation | None:
         a = up[moved]
         message = "lim-as-quotient-reciprocal"
         params["factor"] = a
-        body = Frac(_product(up[:moved] + up[moved + 1 :]), Frac(Int(1), a))
+        body = Frac(_product(up[:moved] + up[moved + 1 :]), Frac(divisor, a))
     quotient = _indeterminate_quotient(body, goal)
     if quotient is None:
         return None

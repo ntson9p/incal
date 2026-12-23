@@ -212,3 +212,13 @@ def test_function_parity(latex: str) -> None:
         isinstance(m, Apply) and m.args and isinstance(m.args[0], Neg) for _, m in n.walk()
     )
     assert oracle.symbolic_equal(e, n)
+
+
+@pytest.mark.parametrize("exponent", [r"\sqrt{2}", r"\pi", r"\ln 2", r"\frac{3}{2}"])
+def test_zero_to_a_positive_power_is_zero(exponent: str) -> None:
+    assert normalize(parse_latex(rf"0^{{{exponent}}}").expr, Options()) == num(0)
+
+
+@pytest.mark.parametrize("exponent", [r"-\sqrt{2}", r"\ln\frac{1}{2}", "a"])
+def test_zero_to_another_power_stays(exponent: str) -> None:
+    assert normalize(parse_latex(rf"0^{{{exponent}}}").expr, Options()) != num(0)

@@ -9,8 +9,8 @@ Zeros are located **exactly**, and all of them, or not at all (``None``):
   degree three or more is not solved);
 * ``\\sin(kx + c)`` and ``\\cos(kx + c)`` with ``k`` rational: ``kx + c = nπ``
   and ``(n + \\frac{1}{2})π``;
-* ``\\ln u`` for a polynomial ``u`` (where ``u = 1``); ``e^u`` and ``c^u`` (``c > 0``) have
-  none;
+* ``\\ln u`` for a polynomial ``u`` (where ``u = 1``), and ``\\ln(\\ln x)``;
+  ``e^u`` and ``c^u`` (``c > 0``) have none;
 * products, negatives, positive whole powers and odd roots: the zeros of
   their parts.
 
@@ -31,7 +31,7 @@ from incal.algebra import poly
 from incal.algebra.terms import normalize
 from incal.algebra.values import pi_multiple, square_part
 from incal.ir.build import PI, add, mul, num, sub
-from incal.ir.nodes import Apply, Expr, Frac, Int, Mul, Neg, Pow, Root, Sym
+from incal.ir.nodes import Apply, Const, ConstKind, Expr, Frac, Int, Mul, Neg, Pow, Root, Sym
 from incal.solvers.integral.common import FULL, as_poly, depends, linear_parts, rational, tidy
 from incal.solvers.integral.rational import factor
 from incal.verify.evaluate import mp_value
@@ -40,6 +40,7 @@ DIGITS = 40
 """Working precision for ordering numbers and reading signs."""
 TINY = mpmath.mpf(10) ** (10 - DIGITS)
 """Numbers closer than this (relative) are not told apart numerically."""
+E = Const(ConstKind.E)
 MAX_ZEROS = 12
 """More zeros than this on the interval: give up."""
 MAX_SQUAREFREE = 10**10
@@ -125,10 +126,25 @@ def zeros(g: Expr, x: Sym, lo: mpmath.mpf, hi: mpmath.mpf) -> list[Expr] | None:
             return _trig_zeros(g.fn, u, x, lo, hi)
         if g.fn == "ln":  # \ln u = 0 where u = 1
             q = as_poly(u, x)
-            if q is None or poly.degree(q) < 1:
+            if q is None:
+                return _nested_log_zero(u, x)
+            if poly.degree(q) < 1:
                 return None
             return poly_zeros(poly.trim([q[0] - 1, *q[1:]]))
     return None
+
+
+def _nested_log_zero(u: Expr, x: Sym) -> list[Expr] | None:
+    """Where ``u = \\ln(\\dots\\ln(mx + b))`` is 1: ``\\ln(\\ln x) = 0`` at
+    ``x = e``."""
+    value: Expr = Int(1)
+    while isinstance(u, Apply) and u.fn == "ln":
+        value = E if value == Int(1) else Pow(E, value)
+        u = u.args[0]
+    line = as_poly(u, x)
+    if line is None or poly.degree(line) != 1:
+        return None
+    return [normalize(Frac(sub(value, num(line[0])), num(line[1])), FULL)]
 
 
 def poly_zeros(p: poly.Poly) -> list[Expr] | None:

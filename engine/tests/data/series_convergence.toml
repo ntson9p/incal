@@ -1,0 +1,2025 @@
+# Series of numbers and whether they converge (work package P5.2): exercises
+# of the kind of a calculus textbook. The verdicts come from SymPy
+# (tools/series_references.py, which explains the other fields).
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \left(\frac{1}{2}\right)^n'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} 5\left(-\frac{2}{3}\right)^{n-1}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} 2^{2n}3^{1-n}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{(-3)^{n-1}}{4^n}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{10^n}{(-9)^{n-1}}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{\pi^n}{3^{n+1}}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{e^n}{3^{n-1}}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{(\sqrt{2})^n}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} e^{-n}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{6 \cdot 2^{2n-1}}{3^n}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} (\sin 1)^n'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} (\ln 2)^n'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} 1'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} (-1)^n'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n^2}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{3}{\sqrt{n}}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n\sqrt{n}}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} n^{-0.9999}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{\sqrt[5]{n}}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=3}^{\infty} \frac{1}{n^{\sqrt{2}}}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{2}{n^{0.85}}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} n^{-\pi}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} -\frac{5}{n}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1+2^n}{3^n}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{2^n+4^n}{e^n}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \left(\frac{3}{5^n}+\frac{2}{n}\right)'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \left(\frac{1}{e^n}+\frac{1}{n(n+1)}\right)'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \left(n^{-1.4}+3n^{-1.2}\right)'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\sqrt{n}+4}{n^2}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{5-2\sqrt{n}}{n^3}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \left(\frac{1}{\sqrt{n}}-\frac{1}{n^2}\right)'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n(n+1)}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \ln\frac{n}{n+1}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \ln\left(1-\frac{1}{n^2}\right)'
+verdict = 'converges absolutely'
+by = 'limit'
+size = '-\ln\left(1-\frac{1}{n^2}\right)'
+like = '\frac{1}{n^2}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \ln\left(1+\frac{1}{n}\right)'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \left(\frac{1}{\sqrt{n}}-\frac{1}{\sqrt{n+1}}\right)'
+verdict = 'converges absolutely'
+by = 'limit'
+size = '\frac{1}{\sqrt{n}}-\frac{1}{\sqrt{n+1}}'
+like = '\frac{1}{n^{3/2}}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \left(\cos\frac{1}{n^2}-\cos\frac{1}{(n+1)^2}\right)'
+verdict = 'converges absolutely'
+by = 'bound'
+bound = '\frac{1}{n^2}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \left(e^{\frac{1}{n}}-e^{\frac{1}{n+1}}\right)'
+verdict = 'converges absolutely'
+by = 'limit'
+size = 'e^{\frac{1}{n}}-e^{\frac{1}{n+1}}'
+like = '\frac{1}{n^2}'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{2}{n^2-1}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \left(\sqrt{n+1}-\sqrt{n}\right)'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{n^2}{5n^2+4}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{n-1}{3n-1}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \arctan n'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \sqrt[n]{2}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \cos\frac{1}{n}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \ln\frac{n^2+1}{2n^2+1}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{1+\left(\frac{2}{3}\right)^n}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \left(1+\frac{1}{n}\right)^n'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} n\sin\frac{1}{n}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^n n}{n+1}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} (-1)^{n+1}\frac{n}{4n-1}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} (-1)^n\cos\frac{\pi}{n}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \sin n'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{n!}{2^n}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{e^n}{n^2}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \left(1-\frac{2}{n}\right)^n'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{n}{\sqrt{n^2+4}}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{5}{2n^2+4n+3}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\ln n}{n}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{2^n-1}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{2n^2+3n}{\sqrt{5+n^5}}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n^3+8}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{1}{\sqrt{n}-1}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{n+1}{n\sqrt{n}}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{9^n}{3+10^n}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{6^n}{5^n-1}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\sqrt[3]{n}}{\sqrt{n^3+4n+3}}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(2n-1)(n^2-1)}{(n+1)(n^2+4)^2}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1+\cos n}{e^n}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{\sqrt[3]{3n^4+1}}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{4^{n+1}}{3^n-2}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n^n}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{\sqrt{n^2+1}}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{2}{\sqrt{n}+2}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{n+1}{n^3+n}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{n^2+n+1}{n^4+n^2}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\sqrt{1+n}}{2+n}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{5+2n}{(1+n^2)^2}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{n+3^n}{n+2^n}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{e^n+1}{ne^n+1}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \left(1+\frac{1}{n}\right)^2e^{-n}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{e^{\frac{1}{n}}}{n}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n!}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{n!}{n^n}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \sin\frac{1}{n}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n^{1+\frac{1}{n}}}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\arctan n}{n^{1.2}}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\sin^2 n}{n^2}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\cos^2 n}{n^2+1}'
+verdict = 'converges absolutely'
+by = 'bound'
+bound = '\frac{1}{n^2}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{\ln(n+1)}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \left(1-\cos\frac{1}{n}\right)'
+verdict = 'converges absolutely'
+by = 'limit'
+size = '1-\cos\frac{1}{n}'
+like = '\frac{1}{n^2}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \tan\frac{1}{n}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \sin^2\frac{1}{n}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\ln n}{n^2}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{1}{n\ln n}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{1}{n(\ln n)^2}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{1}{n\sqrt{\ln n}}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n^2+1}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} ne^{-n^2}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{n^2}{e^{n^3}}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{e^{\frac{1}{n}}}{n^2}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{\ln n^2}{n}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n^2+4}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{n}{n^4+1}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=3}^{\infty} \frac{1}{n\ln n\ln(\ln n)}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\ln n}{n^3}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\ln n}{\sqrt{n}}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{1}{n\ln n-1}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{1}{\sqrt{n}\ln n}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^{n-1}}{n}'
+verdict = 'converges conditionally'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} (-1)^{n+1}\frac{n^2}{n^3+1}'
+verdict = 'converges conditionally'
+by = 'limit'
+size = '\frac{n^2}{n^3+1}'
+like = '\frac{1}{n}'
+slope = '\frac{1}{n^2}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^n}{\sqrt{n+1}}'
+verdict = 'converges conditionally'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} (-1)^{n+1}\frac{n^2}{n^3+4}'
+verdict = 'converges conditionally'
+by = 'limit'
+size = '\frac{n^2}{n^3+4}'
+like = '\frac{1}{n}'
+slope = '\frac{1}{n^2}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} (-1)^{n+1}ne^{-n}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} (-1)^{n-1}e^{\frac{2}{n}}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} (-1)^{n-1}\arctan n'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{\sin\left(\left(n+\frac{1}{2}\right)\pi\right)}{1+\sqrt{n}}'
+verdict = 'converges conditionally'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{n\cos(n\pi)}{2^n}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} (-1)^n\sin\frac{\pi}{n}'
+verdict = 'converges conditionally'
+by = 'limit'
+size = '\sin\frac{\pi}{n}'
+like = '\frac{1}{n}'
+slope = '\frac{1}{n^2}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} (-1)^n\frac{n^n}{n!}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} (-1)^n\left(\sqrt{n+1}-\sqrt{n}\right)'
+verdict = 'converges conditionally'
+by = 'limit'
+size = '\sqrt{n+1}-\sqrt{n}'
+like = '\frac{1}{\sqrt{n}}'
+slope = '\frac{1}{n^{3/2}}'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{(-1)^n}{\ln n}'
+verdict = 'converges conditionally'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{(-1)^n\ln n}{n}'
+verdict = 'converges conditionally'
+by = 'limit'
+size = '\frac{\ln n}{n}'
+like = '\frac{1}{n}'
+slope = '\frac{\ln n}{n^2}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^{n+1}}{n^2}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^n}{5n+1}'
+verdict = 'converges conditionally'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{(-1)^n}{n\ln n}'
+verdict = 'converges conditionally'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\sin n}{n^2}'
+verdict = 'converges absolutely'
+by = 'bound'
+bound = '\frac{1}{n^2}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\sin(4n)}{4^n}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\cos\frac{n\pi}{3}}{n!}'
+verdict = 'converges absolutely'
+by = 'bound'
+bound = '\frac{1}{n!}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^n\arctan n}{n^2}'
+verdict = 'converges absolutely'
+by = 'limit'
+size = '\frac{\arctan n}{n^2}'
+like = '\frac{1}{n^2}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^ne^{\frac{1}{n}}}{n^3}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\sin n}{n}'
+verdict = 'converges conditionally'
+by = 'textbook'
+known = 'converges conditionally'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{n}{5^n}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(-2)^n}{n^2}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} (-1)^{n-1}\frac{3^n}{2^nn^3}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{(-1)^n}{(2n+1)!}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{n\pi^n}{(-3)^{n-1}}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{n^{10}}{(-10)^{n+1}}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{10^n}{(n+1)4^{2n+1}}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{n!}{100^n}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{n^{100}100^n}{n!}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(2n)!}{(n!)^2}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} (-1)^n\frac{2^nn!}{(2n)!}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \left(\frac{n^2+1}{2n^2+1}\right)^n'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(-2)^n}{n^n}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \left(\frac{-2n}{n+1}\right)^{5n}'
+verdict = 'diverges'
+by = 'root'
+root = '\left(\frac{2n}{n+1}\right)^5'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \left(1+\frac{1}{n}\right)^{n^2}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} (\arctan n)^n'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \left(\frac{2n+3}{3n+2}\right)^n'
+verdict = 'converges absolutely'
+by = 'root'
+root = '\frac{2n+3}{3n+2}'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{n}{(\ln n)^n}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(n!)^2}{(3n)!}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{n^2}{2^n}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(-3)^n}{(2n+1)!}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(n!)^2}{(2n)!}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(2n)!}{4^n(n!)^2}'
+verdict = 'diverges'
+by = 'limit'
+size = '\frac{(2n)!}{4^n(n!)^2}'
+like = '\frac{1}{\sqrt{n}}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{5^{n-1}}{(n+1)^{2}4^{n+2}}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(n!)^n}{n^{4n}}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{n^2-1}{n^3+1}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{n-1}{n^3+1}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} (-1)^n\frac{n^2-1}{n^3+1}'
+verdict = 'converges conditionally'
+by = 'limit'
+size = '\frac{n^2-1}{n^3+1}'
+like = '\frac{1}{n}'
+slope = '\frac{1}{n^2}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{n^{2n}}{(1+n)^{3n}}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n+3^n}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \left(\frac{1}{n^3}+\frac{1}{3^n}\right)'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n\sqrt{n^2+1}}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\sqrt{n^4+1}}{n^3+n}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\sin(2n)}{1+2^n}'
+verdict = 'converges absolutely'
+by = 'bound'
+bound = '\frac{1}{2^n}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^{n-1}}{\sqrt{n}-1.5}'
+verdict = 'converges conditionally'
+by = 'limit'
+size = '\frac{1}{\sqrt{n}-1.5}'
+like = '\frac{1}{\sqrt{n}}'
+slope = '\frac{1}{n^{3/2}}'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{\sqrt[3]{n}-1}{n(\sqrt{n}+1)}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{5^n}{3^n+4^n}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{n\ln n}{(n+1)^3}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^n}{\cosh n}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{1}{(\ln n)^{\ln n}}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \left(\frac{n}{n+1}\right)^{n^2}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \left(\sqrt[n]{2}-1\right)'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \left(\sqrt[n]{2}-1\right)^n'
+verdict = 'converges absolutely'
+by = 'root'
+root = '\sqrt[n]{2}-1'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{2+\sin n}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{1}{(\ln n)^2}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{2^{\ln n}}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{\sqrt{n(n+1)}}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{\sqrt{n(n+1)(n+2)}}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \left(\frac{1}{n}-\ln\left(1+\frac{1}{n}\right)\right)'
+verdict = 'converges absolutely'
+by = 'limit'
+size = '\frac{1}{n}-\ln\left(1+\frac{1}{n}\right)'
+like = '\frac{1}{n^2}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \sin(n\pi)'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{2+\sin n}{n}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\sin^2 n}{n}'
+verdict = 'diverges'
+by = 'textbook'
+known = 'diverges'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{(-1)^n}{\sqrt{n}+(-1)^n}'
+verdict = 'diverges'
+by = 'pairs'
+like = '\frac{1}{n}'
+pairs = '\frac{1}{\sqrt{2n+1}-1}-\frac{1}{\sqrt{2n}+1}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} e^{-\sqrt{n}}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\cos(2n)}{\sqrt{n}}'
+verdict = 'converges conditionally'
+by = 'textbook'
+known = 'converges conditionally'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{1}{n+(-1)^n}'
+verdict = 'diverges'
+by = 'between'
+size = '\frac{1}{n+(-1)^n}'
+between = ['\frac{1}{n+1}', '\frac{1}{n-1}']
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{(-1)^n}{n+(-1)^n}'
+verdict = 'converges conditionally'
+by = 'pairs'
+like = '\frac{1}{n^2}'
+pairs = '\frac{1}{2n}-\frac{1}{2n+1}'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{\sin n}{\ln n}'
+verdict = 'converges conditionally'
+by = 'textbook'
+known = 'converges conditionally'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{\sinh n}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{5}{2+3^n}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1+\sin n}{10^n}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{1}{n\sqrt{n^2-1}}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(2n-1)!}{(3n)!}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{n^2+1}{5n^2}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \left(\frac{-2n}{n+1}\right)^{5n}'
+verdict = 'diverges'
+by = 'root'
+root = '\left(\frac{2n}{n+1}\right)^5'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \left(1-\frac{1}{n}\right)^{n^2}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \left(\frac{-2n}{n+1}\right)^{n}'
+verdict = 'diverges'
+by = 'root'
+root = '\frac{2n}{n+1}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\cos(n\pi/3)}{n!}'
+verdict = 'converges absolutely'
+by = 'bound'
+bound = '\frac{1}{n!}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{100^n n!}{(2n)!}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^{n-1}}{\sqrt{n}+1}'
+verdict = 'converges conditionally'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^n 3n}{4n-1}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} (-1)^{n-1} e^{2/n}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} n e^{-n}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} n^2 e^{-n^3}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{1}{(\ln n)^{n}}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\arctan n}{n^2+1}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{e^{1/n}}{n^2}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\sin\frac{1}{n}}{\sqrt{n}}'
+verdict = 'converges absolutely'
+by = 'limit'
+size = '\frac{\sin\frac{1}{n}}{\sqrt{n}}'
+like = '\frac{1}{n\sqrt{n}}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n^{1+1/n}}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} (\sqrt[n]{2}-1)^n'
+verdict = 'converges absolutely'
+by = 'root'
+root = '\sqrt[n]{2}-1'
+
+[[series]]
+latex = '\sum_{k=1}^{\infty} \frac{2^k k!}{(k+2)!}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{k=1}^{\infty} \frac{k\ln k}{(k+1)^3}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{k=1}^{\infty} \frac{\sqrt[3]{k}-1}{k(\sqrt{k}+1)}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{j=1}^{\infty} (-1)^j\frac{\sqrt{j}}{j+5}'
+verdict = 'converges conditionally'
+by = 'limit'
+size = '\frac{\sqrt{n}}{n+5}'
+like = '\frac{1}{\sqrt{n}}'
+slope = '\frac{1}{n\sqrt{n}}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1\cdot n}{\sqrt{n^3+2}}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{2^{n-1}3^{n+1}}{n^n}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{n^{2n}}{(1+2n^2)^n}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{(-1)^n(2n)!}{4^n(n!)^2}'
+verdict = 'converges conditionally'
+by = 'limit'
+size = '\frac{(2n)!}{4^n(n!)^2}'
+like = '\frac{1}{\sqrt{n}}'
+slope = '\frac{1}{n\sqrt{n}}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n+n\cos^2 n}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{n^2-1}{n^2+1}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{1+(2/3)^n}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} (\cos 1)^n'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{n^n}{3^{1+3n}}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{|\sin n|}{n^2}'
+verdict = 'converges absolutely'
+by = 'bound'
+bound = '\frac{1}{n^2}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{|\sin n|}{n}'
+verdict = 'diverges'
+by = 'textbook'
+known = 'diverges'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^n}{n-\ln n}'
+verdict = 'converges conditionally'
+by = 'limit'
+size = '\frac{1}{n-\ln n}'
+like = '\frac{1}{n}'
+slope = '\frac{1}{n^2}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\sin\frac{n\pi}{2}}{n}'
+verdict = 'converges conditionally'
+by = 'textbook'
+known = 'converges conditionally'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n^{\ln n}}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\ln n}{\sqrt{n}e^n}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\sinh n}{e^{2n}}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \left(\cosh\frac1n-1\right)'
+verdict = 'converges absolutely'
+by = 'limit'
+size = '\cosh\frac1n-1'
+like = '\frac{1}{n^2}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} n\tan\frac{\pi}{2^{n+1}}'
+verdict = 'converges absolutely'
+by = 'limit'
+size = 'n\tan\frac{\pi}{2^{n+1}}'
+like = '\frac{n}{2^n}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} 2^n\sin\frac{\pi}{3^n}'
+verdict = 'converges absolutely'
+by = 'limit'
+size = '2^n\sin\frac{\pi}{3^n}'
+like = '\left(\frac{2}{3}\right)^n'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{n^{\sqrt{2}}}{2^n}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\log_{10} n}{n}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{(2n-1)(2n+1)}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} (2+(-1)^n)'
+verdict = 'diverges'
+by = 'between'
+between = ['1', '3']
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \cos n'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \sin^2 n'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \sin\frac{n\pi}{3}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} n\sin n'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{n\cos n}{n+1}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \left(\sqrt[n]{n}-1\right)^n'
+verdict = 'converges absolutely'
+by = 'root'
+root = '\sqrt[n]{n}-1'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \left(\sqrt[n]{n}-1\right)^2'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \left(n^{1/n^2}-1\right)'
+verdict = 'converges absolutely'
+by = 'limit'
+size = 'n^{1/n^2}-1'
+like = '\frac{\ln n}{n^2}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \left(e^{1/n^2}-1\right)'
+verdict = 'converges absolutely'
+by = 'limit'
+size = 'e^{1/n^2}-1'
+like = '\frac{1}{n^2}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \left(e^{1/n}-1-\frac{1}{n}\right)'
+verdict = 'converges absolutely'
+by = 'limit'
+size = 'e^{1/n}-1-\frac{1}{n}'
+like = '\frac{1}{n^2}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n}\ln\left(1+\frac{1}{n}\right)'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \left(1-\cos\frac{\pi}{n}\right)'
+verdict = 'converges absolutely'
+by = 'limit'
+size = '1-\cos\frac{\pi}{n}'
+like = '\frac{1}{n^2}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \left(\frac{\pi}{2}-\arctan n\right)'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \arctan\frac{1}{n^2}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \arcsin\frac{1}{n\sqrt{n}}'
+verdict = 'converges absolutely'
+by = 'limit'
+size = '\arcsin\frac{1}{n\sqrt{n}}'
+like = '\frac{1}{n\sqrt{n}}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \sinh\frac{1}{n^2}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{\cosh n}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} (1-\tanh n)'
+verdict = 'converges absolutely'
+by = 'limit'
+size = '1-\tanh n'
+like = 'e^{-2n}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \left(\sqrt{n^2+1}-n\right)'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \left(\sqrt{n^4+1}-n^2\right)'
+verdict = 'converges absolutely'
+by = 'limit'
+size = '\sqrt{n^4+1}-n^2'
+like = '\frac{1}{n^2}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \left(\sqrt[3]{n^3+1}-n\right)'
+verdict = 'converges absolutely'
+by = 'limit'
+size = '\sqrt[3]{n^3+1}-n'
+like = '\frac{1}{n^2}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\sqrt{n+2}-\sqrt{n-1}}{n}'
+verdict = 'converges absolutely'
+by = 'limit'
+size = '\frac{\sqrt{n+2}-\sqrt{n-1}}{n}'
+like = '\frac{1}{n\sqrt{n}}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\sqrt{n+1}-\sqrt{n}}{\sqrt{n^4+1}}'
+verdict = 'converges absolutely'
+by = 'limit'
+size = '\frac{\sqrt{n+1}-\sqrt{n}}{\sqrt{n^4+1}}'
+like = '\frac{1}{n^2\sqrt{n}}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{\binom{n+2}{2}}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{1}{\binom{n}{2}}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\binom{3n}{n}}{8^n}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1\cdot 3^n}{n\,2^n}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} (-1)^n\left(1-\cos\frac{1}{n}\right)'
+verdict = 'converges absolutely'
+by = 'limit'
+size = '1-\cos\frac{1}{n}'
+like = '\frac{1}{n^2}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} (-1)^n\tan\frac{1}{n}'
+verdict = 'converges conditionally'
+by = 'limit'
+size = '\tan\frac{1}{n}'
+like = '\frac{1}{n}'
+slope = '\frac{1}{n^2}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^n n^2}{2^n}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^n}{\sqrt[3]{n^2+1}}'
+verdict = 'converges conditionally'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} (-1)^n\frac{\sqrt{n}}{n-1}'
+verdict = 'converges conditionally'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^{n(n+1)/2}}{n^2}'
+verdict = 'converges absolutely'
+by = 'bound'
+bound = '\frac{1}{n^2}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^{n(n+1)/2}}{n}'
+verdict = 'converges conditionally'
+by = 'textbook'
+known = 'converges conditionally'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{1}{(\ln n)^n}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{2^n+(-1)^n}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{3^n+(-2)^n}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{1}{n^2+(-1)^n}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{3+(-1)^n}{2^n}'
+verdict = 'converges absolutely'
+by = 'between'
+between = ['\frac{2}{2^n}', '\frac{4}{2^n}']
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{2+(-1)^n}{n}'
+verdict = 'diverges'
+by = 'between'
+between = ['\frac{1}{n}', '\frac{3}{n}']
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{2+(-1)^n}{n^2}'
+verdict = 'converges absolutely'
+by = 'between'
+between = ['\frac{1}{n^2}', '\frac{3}{n^2}']
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{2^n+3^n}{4^n+5^n}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{3^n+n}{4^n-n^2}'
+verdict = 'converges absolutely'
+by = 'limit'
+size = '\frac{3^n+n}{4^n-n^2}'
+like = '\left(\frac{3}{4}\right)^n'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{2^n}{n!-1}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\sqrt[n]{n}}{n^2}'
+verdict = 'converges absolutely'
+by = 'limit'
+size = '\frac{\sqrt[n]{n}}{n^2}'
+like = '\frac{1}{n^2}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} n\sin\frac{1}{n^3}'
+verdict = 'converges absolutely'
+by = 'limit'
+size = 'n\sin\frac{1}{n^3}'
+like = '\frac{1}{n^2}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \tan^2\frac{1}{n}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n}\sin\frac{1}{n}'
+verdict = 'converges absolutely'
+by = 'limit'
+size = '\frac{1}{n}\sin\frac{1}{n}'
+like = '\frac{1}{n^2}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \left(\sqrt[n]{n}-1\right)'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^n}{n^{1/n}}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{n^{n+1/n}}{(n+1/n)^n}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1\cdot(-1)^n}{2n-1}'
+verdict = 'converges conditionally'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(2n)!}{(n!)^2 5^n}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\binom{2n}{n}}{4^n}'
+verdict = 'diverges'
+by = 'limit'
+size = '\frac{(2n)!}{4^n(n!)^2}'
+like = '\frac{1}{\sqrt{n}}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{e^n n!}{n^n}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\ln n}{\sqrt{n}\,2^n}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{\ln(n+1)}{n^2+1}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\ln(n+1)}{n^2}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\ln n}{n^2+1}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\ln(n+1)}{(n+1)^2}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\ln(n^2+1)}{n^2}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\ln(2n)}{n^{3/2}}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{\ln(n+2)}{n+1}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\ln^2(n+1)}{n^2}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{1}{n\ln(n+1)}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n\ln(n+1)}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{(n+1)\ln(n+1)}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{1}{(n+1)\ln n}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{1}{n\ln^2(n+1)}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{1}{(n+1)\ln^2 n}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{\ln n}{n^2-1}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\ln n}{\sqrt{n^3+1}}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\sqrt{n+1}\ln n}{n^2}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^n\ln(n+1)}{n+1}'
+verdict = 'converges conditionally'
+by = 'limit'
+size = '\frac{\ln(n+1)}{n+1}'
+like = '\frac{1}{n}'
+slope = '\frac{\ln n}{n^2}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^n\ln(n+1)}{\sqrt{n}}'
+verdict = 'converges conditionally'
+by = 'limit'
+size = '\frac{\ln(n+1)}{\sqrt{n}}'
+like = '\frac{1}{n}'
+slope = '\frac{\ln n}{n\sqrt{n}}'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{1}{\ln(n!)}'
+verdict = 'diverges'
+by = 'between'
+between = ['\frac{1}{n\ln n}', '\frac{1}{\ln n}']
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{1}{n^{1.1}\ln n}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{(-1)^n}{\ln(n+1)}'
+verdict = 'converges conditionally'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{\cos(n\pi)}{\ln n}'
+verdict = 'converges conditionally'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=3}^{\infty} \frac{1}{n(\ln n)(\ln\ln n)^2}'
+verdict = 'converges absolutely'
+by = 'textbook'
+known = 'converges absolutely'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{n+\ln n}{n^3}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\ln n}{2^n}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\ln n}{n!}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\ln(1+e^n)}{n^3}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\ln n}{n^2+n+1}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(n+1)\ln n}{n^3+2}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\arctan n\,\ln n}{n^2}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{\ln n}{n^2\ln(n+1)}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{\ln(n+1)-\ln n}{\ln^2 n}'
+verdict = 'converges absolutely'
+by = 'limit'
+size = '\frac{\ln(n+1)-\ln n}{\ln^2 n}'
+like = '\frac{1}{n\ln^2 n}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{|\cos(3n)|}{\sqrt n}'
+verdict = 'diverges'
+by = 'textbook'
+known = 'diverges'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\log_{2} n}{n^2}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{(-1)^n}{\log_{10} n}'
+verdict = 'converges conditionally'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{-|\sin n|}{n}'
+verdict = 'diverges'
+by = 'textbook'
+known = 'diverges'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{(-1)^n}{2^{\ln n}}'
+verdict = 'converges conditionally'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{(-1)^n n}{2^{\ln n}}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{(-1)^n\ln n}{2^{\ln n}}'
+verdict = 'converges conditionally'
+by = 'limit'
+size = '\frac{\ln n}{n^{\ln 2}}'
+like = '\frac{1}{n}'
+slope = '\frac{\ln n}{n^{\ln 2+1}}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n^{\sqrt2}}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{3^n-2^n}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^n}{3^n-2^n}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\sin n}{3^n-2^n}'
+verdict = 'converges absolutely'
+by = 'bound'
+bound = '\frac{1}{2^n}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{5^n+n}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^n}{5^n+n}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\sqrt{n+1}-\sqrt{n}}{n}'
+verdict = 'converges absolutely'
+by = 'limit'
+size = '\frac{\sqrt{n+1}-\sqrt{n}}{n}'
+like = '\frac{1}{n\sqrt{n}}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{n^2}{3^{\ln n}}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} (-1)^n\frac{\sin n}{n^2}'
+verdict = 'converges absolutely'
+by = 'bound'
+bound = '\frac{1}{n^2}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\sin n}{(-1)^n n^2}'
+verdict = 'converges absolutely'
+by = 'bound'
+bound = '\frac{1}{n^2}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\sin n+\cos n}{n^2}'
+verdict = 'converges absolutely'
+by = 'bound'
+bound = '\frac{2}{n^2}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\sin n\cos n}{n^3}'
+verdict = 'converges absolutely'
+by = 'bound'
+bound = '\frac{1}{n^3}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\sin n+(-1)^n}{n^2}'
+verdict = 'converges absolutely'
+by = 'bound'
+bound = '\frac{2}{n^2}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\cos(n!)}{n^2+1}'
+verdict = 'converges absolutely'
+by = 'bound'
+bound = '\frac{1}{n^2}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{|\sin n|}{2^n}'
+verdict = 'converges absolutely'
+by = 'bound'
+bound = '\frac{1}{2^n}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\sin n}{n^{\sqrt{2}}}'
+verdict = 'converges absolutely'
+by = 'bound'
+bound = '\frac{1}{n^{\frac{7}{5}}}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\arccos\frac{1}{n}}{n^2}'
+verdict = 'converges absolutely'
+by = 'bound'
+bound = '\frac{2}{n^2}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\ln n}{n^{\sqrt{2}}}'
+verdict = 'converges absolutely'
+by = 'bound'
+bound = '\frac{5}{n^{\frac{6}{5}}}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\ln^3 n}{n^{\pi}+1}'
+verdict = 'converges absolutely'
+by = 'bound'
+bound = '\frac{2}{n^2}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n^{\sqrt{2}}\ln(n+1)}'
+verdict = 'converges absolutely'
+by = 'bound'
+bound = '\frac{2}{n^{\frac{7}{5}}}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{e^{\sin n}}{n^2}'
+verdict = 'converges absolutely'
+by = 'between'
+between = ['\frac{1}{3n^2}', '\frac{3}{n^2}']
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{e^{\sin n}}{n}'
+verdict = 'diverges'
+by = 'between'
+between = ['\frac{1}{3n}', '\frac{3}{n}']
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} e^{\sin n}'
+verdict = 'diverges'
+by = 'between'
+between = ['\frac{1}{3}', '3']
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{2+\sin n}'
+verdict = 'diverges'
+by = 'between'
+between = ['\frac{1}{3}', '1']
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \sin(\ln n)'
+verdict = 'diverges'
+by = 'terms'
+at = 'e^{2\pi n+\frac{\pi}{2}}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \cos\sqrt{n}'
+verdict = 'diverges'
+by = 'terms'
+at = '4\pi^2 n^2'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{n\cos(\ln n)}{n+1}'
+verdict = 'diverges'
+by = 'terms'
+at = 'e^{2\pi n}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \sin(\sin n)'
+verdict = 'diverges'
+by = 'terms'
+at = '2\pi n+\frac{\pi}{2}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \left|\frac{(-1)^n}{n}\right|'
+verdict = 'diverges'
+by = 'limit'
+size = '\frac{1}{n}'
+like = '\frac{1}{n}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \left|\frac{(-2)^n}{n!}\right|'
+verdict = 'converges absolutely'
+by = 'bound'
+bound = '\frac{3^n}{n!}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\ln n}{n^{\ln 2}}'
+verdict = 'diverges'
+by = 'limit'
+size = '\frac{\ln n}{n^{\ln 2}}'
+like = '\frac{1}{n}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^n\ln n}{n^{\sqrt{2}-1}}'
+verdict = 'converges conditionally'
+by = 'limit'
+size = '\frac{\ln n}{n^{\sqrt{2}-1}}'
+like = '\frac{1}{n}'
+slope = '\frac{\ln n}{n^{\sqrt{2}}}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\sqrt{n+1}-\sqrt{n}}{n}'
+verdict = 'converges absolutely'
+by = 'limit'
+size = '\frac{\sqrt{n+1}-\sqrt{n}}{n}'
+like = '\frac{1}{n\sqrt{n}}'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \tan\frac{n}{n+1}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \cos\frac{n}{n+1}'
+verdict = 'diverges'
+by = 'sympy'

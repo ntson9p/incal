@@ -443,9 +443,10 @@ def limit(latex: str) -> Task:
     return limit_task(lim.expr, lim.var, lim.point, lim.side)
 
 
-SLOW_ZERO = r"\lim_{x\to\infty}\frac{\ln\ln x}{\ln x}"
+SLOW_ZERO = r"\lim_{x\to 0^{+}}\frac{\ln(-\ln x)}{\ln x}"
 """A limit whose value the numeric evaluation cannot decide (it converges
-too slowly); SymPy, Giac, Maxima and FriCAS all answer 0."""
+too slowly); SymPy, Giac, Maxima and FriCAS all answer 0. (For ``x \\to
+\\infty`` the verifier proves such a value by the growth of the parts.)"""
 
 SIDES = (
     r"\lim_{x\to 0}\left(\frac{x+|x|}{2x}\cdot\frac{\ln\ln\frac{1}{|x|}}{\ln\frac{1}{|x|}}"

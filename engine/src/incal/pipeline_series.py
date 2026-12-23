@@ -11,12 +11,20 @@ the kinds in :data:`KINDS` to a Solution document.
 2. A sum of numbers without a formula (``\\sum_{k=1}^{1000} \\frac{1}{k}``)
    is added up by the verifier, and the answer is a decimal.
 
+**Infinite series of numbers** (P5.2): :func:`solve_convergence` finds steps
+to "converges absolutely", "converges conditionally" or "diverges". Every
+step is verified
+(:mod:`incal.verify.series_tests`), and the answer also by the growth of the
+terms, without the test that the steps use (:mod:`incal.verify.convergence`).
+
 The other kinds are answered ``unsolved`` with ``series-not-yet`` until
-their work packages (P5.2 to P5.6) add the solvers.
+their work packages (P5.3 to P5.6) add the solvers.
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from dataclasses import replace
 from fractions import Fraction
 from typing import Any, Final
 
@@ -32,15 +40,19 @@ from incal.ir.nodes import (
     Add,
     Approx,
     BigOperator,
+    Claim,
     Dec,
     Expr,
     Frac,
     Ge,
     Int,
+    Integral,
+    Limit,
     Mul,
     Neg,
     Pow,
     Product,
+    Sum,
     Sym,
 )
 from incal.ir.normal import canonical_key, rational_value
@@ -48,15 +60,18 @@ from incal.pipeline_analysis import unsolved
 from incal.present.document import math_doc, steps_doc
 from incal.present.latex import to_latex
 from incal.present.messages import Bundle, MathValue
-from incal.present.schema import SCHEMA_ID, AnswerDoc, SolutionDoc
+from incal.present.schema import SCHEMA_ID, AnswerDoc, AssumptionDoc, SolutionDoc
 from incal.present.text import to_text
 from incal.router.problem import Problem
+from incal.solvers.integral.definite import solve_definite
+from incal.solvers.series.convergence import solve_convergence
 from incal.solvers.sums import solve_sums
 from incal.solvers.sums.forms import COMBINED, is_long
 from incal.verify.check import derivation_conditions, equivalent, verify_derivation, worst_status
 from incal.verify.evaluate import longer_sums, mp_value
 from incal.verify.intervals import decimal_text, decimals_for, rounded
-from incal.verify.sum_terms import undefined_term
+from incal.verify.series_tests import check_claim, verify_series
+from incal.verify.sum_terms import undefined_term, zero_power_term
 from incal.verify.sums import outer_sums
 
 KINDS: Final = ("sum", "convergence", "taylor", "expansion")
@@ -76,9 +91,59 @@ SHARP_DIGITS: Final = 15
 def solve_series_problem(source: str, problem: Problem, bundle: Bundle) -> SolutionDoc:
     """The solution of a sum, a product, a convergence question or an
     expansion."""
-    if problem.kind != "sum" or _infinite(problem.goal):
+    goal = problem.goal
+    if isinstance(goal, Sum) and goal.is_infinite and problem.kind in ("sum", "convergence"):
+        return _infinite_series(source, problem, bundle, goal)
+    if problem.kind != "sum" or _infinite(goal):
         return unsolved(source, problem, bundle, "series-not-yet")
     return _finite(source, problem, bundle)
+
+
+def _infinite_series(source: str, problem: Problem, bundle: Bundle, goal: Sum) -> SolutionDoc:
+    """Whether an infinite series of numbers converges. (Its value comes with
+    P5.3, series with a letter in them with P5.4.)"""
+    if _free(goal) or _infinite(goal.expr) or rational_value(goal.lower) is None:
+        return unsolved(source, problem, bundle, "series-not-yet")
+    missing = undefined_term(goal)
+    if missing is not None:
+        place = {"index": _math(goal.var), "value": _math(missing)}
+        return unsolved(source, problem, bundle, "series-undefined-term", place)
+    ctx = Context(variable=problem.variable, locale=bundle.locale)
+    found = solve_convergence(goal, ctx, _integral_solver(ctx))
+    if found is None or not isinstance(found.result, Claim):
+        return unsolved(source, problem, bundle, "series-convergence-unknown")
+    d = verify_series(found)
+    steps = worst_status(d.steps)
+    own = check_claim(goal, found.result)
+    if steps not in _SHOWN or own.status not in _SHOWN:
+        return unsolved(source, problem, bundle, "series-convergence-unknown")
+    status = Verification(steps, f"every step; {own.method}")
+    doc = _document(source, problem, bundle, d, status, None)
+    zero_power = zero_power_term(goal)
+    if zero_power is not None:
+        place = {"index": _math(goal.var), "value": _math(zero_power)}
+        doc["assumptions"] = [_zero_power_note(problem, bundle, place)]
+    return doc
+
+
+def _zero_power_note(problem: Problem, bundle: Bundle, place: dict[str, Any]) -> AssumptionDoc:
+    key = "series-zero-power"
+    return AssumptionDoc(
+        id=key, message_key=key, message=bundle.format(key, place), chosen=problem.task
+    )
+
+
+def _integral_solver(ctx: Context) -> Callable[[Integral], Derivation | None]:
+    """The rules for improper integrals, for the integral test."""
+    from incal.pipeline import integral_steps  # noqa: PLC0415 - imports this module
+
+    def solve(goal: Integral) -> Derivation | None:
+        inner = replace(ctx, variable=goal.var)
+        d = solve_definite(goal, inner, lambda node: integral_steps(node, inner))
+        done = d.steps and not any(isinstance(n, (Integral, Limit)) for _, n in d.result.walk())
+        return d if done else None
+
+    return solve
 
 
 def _infinite(e: Expr) -> bool:

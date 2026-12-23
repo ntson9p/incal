@@ -564,10 +564,10 @@ def test_limit_conventions(
 
 
 def test_engines_agree_where_the_numeric_check_cannot_decide() -> None:
-    # (ln ln x)/ln x → 0 too slowly for the numeric evaluation of the limit
+    # ln(-ln x)/ln x → 0 too slowly for the numeric evaluation of the limit
     pf = portfolio("giac", "maxima", "fricas")
     try:
-        task = limit_of(r"\lim_{x\to\infty}\frac{\ln\ln x}{\ln x}")
+        task = limit_of(r"\lim_{x\to 0^{+}}\frac{\ln(-\ln x)}{\ln x}")
         assert task.point is not None
         reference = oracle.limit(task.expr, task.var, task.point, task.side)
         lim = Limit(task.expr, task.var, task.point, task.side)

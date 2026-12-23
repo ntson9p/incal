@@ -1,4 +1,4 @@
-r"""Which terms of a finite sum or product have no real value.
+r"""Which terms of a sum, a product or a series have no real value.
 
 ``\sum_{k=0}^{n} \frac{k^2}{k}`` has none: its first term is ``\frac{0}{0}``.
 Rules that work on the term (``\frac{k^2}{k} = k``) do not see that, because
@@ -11,10 +11,15 @@ A term counts as undefined only when a part of it has no real value for a
 known reason, at every value of the other letters that was tried. A number
 that is merely too large to work out does not count, and neither does a root
 or a logarithm with a letter ``x`` in it: ``\sqrt{x - 20}`` has values too.
+
+An infinite series has no last term, so the whole numbers next to the zeros
+of a polynomial under a root or in a logarithm are looked at too:
+``\sum_{n=1}^{\infty} \ln(100 - n)`` has no term with ``n = 100``.
 """
 
 from __future__ import annotations
 
+import math
 import random
 from collections.abc import Iterator, Mapping
 from fractions import Fraction
@@ -63,20 +68,38 @@ Env = Mapping[Sym, Fraction]
 
 
 def undefined_term(op: BigOperator) -> Expr | None:
-    """The index of the first term found that has no real value."""
-    if op.is_infinite:
-        return None
+    """The index of the first term found that has no real value. In an
+    infinite series ``0^0`` counts as 1, the usual convention there."""
     lower, upper = _whole(op.lower), _whole(op.upper)
     if lower is not None:
         for i in _indices(op, lower, upper):
             if _undefined(op, num(Fraction(i))):
                 return num(Fraction(i))
+    if op.is_infinite:
+        return None
     for end in (op.lower, op.upper):
         if end.free_symbols() and _undefined(op, end):
             return end
     if lower is None and _goes_through_zero(op) and _undefined(op, Int(0)):
         return Int(0)  # \sum_{k=-n}^{n} \frac{1}{k}
     return None
+
+
+def zero_power_term(op: BigOperator) -> Expr | None:
+    """The index of a term with ``0^0`` in it: ``\\sum_{n=0}^{\\infty}
+    (\\arctan n)^n`` has one for ``n = 0``."""
+    lower = _whole(op.lower)
+    powers = [e for _, e in op.expr.walk() if isinstance(e, Pow) and not e.exp.free_of(op.var)]
+    if lower is None or not powers:
+        return None
+    for i in _indices(op, lower, _whole(op.upper)):
+        if any(_is_zero_power(e, {op.var: Fraction(i)}) for e in powers):
+            return num(Fraction(i))
+    return None
+
+
+def _is_zero_power(e: Expr, env: Env) -> bool:
+    return isinstance(e, Pow) and _is_zero(e.base, env) and _is_zero(e.exp, env)
 
 
 def _goes_through_zero(op: BigOperator) -> bool:
@@ -122,11 +145,26 @@ def _poles(op: BigOperator) -> set[int]:
         below = n.den if isinstance(n, Frac) else None
         if isinstance(n, Pow) and (e := rational_value(n.exp)) is not None and e < 0:
             below = n.base
-        p = None if below is None or below.free_of(op.var) else read_polynomial(below, op.var)
-        for r in (poly.rational_roots(p) or ()) if p else ():
-            if r.denominator == 1:
-                out.add(int(r))
+        out.update(int(r) for r in _zeros(below, op.var) if r.denominator == 1)
+        if op.is_infinite:
+            turning = _turning(n)
+            for r in _zeros(turning, op.var):
+                out.update(range(math.floor(r) - 1, math.ceil(r) + 2))
     return out
+
+
+def _zeros(e: Expr | None, n: Sym) -> list[Fraction]:
+    p = None if e is None or e.free_of(n) else read_polynomial(e, n)
+    return list(poly.rational_roots(p) or ()) if p else []
+
+
+def _turning(e: Expr) -> Expr | None:
+    """What has to be positive, or not negative, for ``e`` to be real."""
+    if isinstance(e, Root):
+        return e.radicand
+    if isinstance(e, Pow) and (q := rational_value(e.exp)) is not None and q.denominator > 1:
+        return e.base
+    return e.args[0] if isinstance(e, Apply) and e.fn in ("ln", "log", "factorial") else None
 
 
 # -- one term -------------------------------------------------------------------------------
@@ -143,7 +181,10 @@ def _undefined(op: BigOperator, at: Expr) -> bool:
             if i is None:
                 return False
             here = {**env, op.var: i}
-            if not any(_no_value(p, here) for p in parts):
+            if not any(
+                _no_value(p, here) and not (op.is_infinite and _is_zero_power(p, here))
+                for p in parts
+            ):
                 return False
             found = True
     return found
@@ -188,6 +229,9 @@ def _shifts(number: int, attempt: int, lows: bool, ups: bool) -> Iterator[tuple[
 
 
 def _between(op: BigOperator, at: Expr, env: Env) -> bool:
+    if op.is_infinite:
+        first, k = exact_value(op.lower, env), exact_value(at, env)
+        return first is not None and k is not None and first <= k
     lower, i, upper = (exact_value(e, env) for e in (op.lower, at, op.upper))
     return lower is not None and i is not None and upper is not None and lower <= i <= upper
 
@@ -288,4 +332,4 @@ def _no_value_inside(e: BigOperator, env: Env) -> bool:
     return any(_no_value(p, {**env, e.var: Fraction(i)}) for i in indices for p in parts)
 
 
-__all__ = ["defined_from", "undefined_term"]
+__all__ = ["defined_from", "undefined_term", "zero_power_term"]

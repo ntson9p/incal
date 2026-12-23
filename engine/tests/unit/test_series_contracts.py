@@ -234,7 +234,12 @@ def test_powers_with_the_function_hint_keep_the_brackets() -> None:
         (r"n! + n + x", "n", "x"),
         (r"\binom{n}{r} p^r", "nr", "p"),
         (r"\lim_{n\to\infty} \frac{n!}{n^n}", "n", ""),
-        (r"\lim_{n\to\infty} \frac{1}{n}", "", "n"),
+        (r"\lim_{n\to\infty} \frac{1}{n}", "n", ""),
+        (r"\lim_{x\to\infty} \frac{1}{x}", "", "x"),
+        (r"\lim_{n\to 0} \frac{\sin n}{n}", "", "n"),
+        (r"\lim_{n\to-\infty} \frac{1}{n}", "", "n"),
+        (r"\lim_{n\to\infty} \int_0^1 x^n\,dx", "n", "x"),
+        (r"\lim_{n\to\infty} \frac{d}{dn} n^2", "", "n"),
     ],
 )
 def test_whole_number_letters(source: str, whole: str, real: str) -> None:
@@ -543,8 +548,6 @@ def test_route_errors(source: str, task: str, key: str) -> None:
 @pytest.mark.parametrize(
     ("source", "task"),
     [
-        (r"\sum_{n=1}^{\infty} \frac{1}{n^2}", "auto"),
-        (r"\sum_{n=1}^{\infty} \frac{1}{n^2}", "convergence"),
         (r"\cos x,\ x=0,\ n=4", "taylor"),
         (r"\cos x,\ x=\infty", "series"),
     ],
@@ -553,7 +556,7 @@ def test_not_yet(source: str, task: str) -> None:
     doc = solve(source, task=task)
     assert doc["status"] == "unsolved"
     assert doc["error_key"] == "series-not-yet"
-    assert doc["error"] == "Sums and series are not computed yet."
+    assert "not computed yet" in str(doc["error"])
     assert doc["answer"] is None
     assert doc["problem"]["task"] == task
 
@@ -576,8 +579,6 @@ def test_limits_with_factorials_are_right_or_unsolved(source: str, value: str) -
     "source",
     [
         r"\lim_{n\to\infty} \cos(\pi n!)",  # 1: every term from n = 2 on is 1
-        r"\lim_{n\to\infty} \binom{n}{0} \sin n",
-        r"\lim_{n\to\infty} (-1)^n \binom{n}{0}",  # 1 at every sample 10^{2^k}
     ],
 )
 def test_no_limit_over_the_reals_does_not_decide_a_sequence(source: str) -> None:

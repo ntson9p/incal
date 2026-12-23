@@ -554,6 +554,9 @@ def _collect_pow(e: Pow, k: Fraction, acc: _Acc, o: Options) -> None:
     base = e.base
     if rational_value(base) == 1:
         return  # 1^x = 1 for every real x
+    if k > 0 and _is_zero_number(base, o) and _is_positive_number(e.exp):
+        acc.coef = Fraction(0)  # 0^{\\sqrt{2}} = 0
+        return
     if isinstance(base, Const) and base.kind is ConstKind.E:
         log = _log_power(e.exp)
         if log is not None:
@@ -576,6 +579,17 @@ def _collect_pow(e: Pow, k: Fraction, acc: _Acc, o: Options) -> None:
         acc.mul_power(nb, _scale_exponent(exp, k, o))
         return
     acc.mul_power(_opaque(e, o), k)
+
+
+def _is_zero_number(e: Expr, o: Options) -> bool:
+    return not e.free_symbols() and rational_value(_normalize(e, o)) == 0
+
+
+def _is_positive_number(e: Expr) -> bool:
+    if isinstance(e, Apply) and e.fn == "ln":
+        v = rational_value(e.args[0])
+        return v is not None and v > 1
+    return not e.free_symbols() and is_positive(e)
 
 
 def _log_power(u: Expr) -> tuple[Expr, Expr] | None:

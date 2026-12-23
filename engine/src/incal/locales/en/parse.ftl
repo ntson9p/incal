@@ -25,4 +25,6 @@ assume-comma-list = We read { $list } as a list of two numbers, not as the decim
     .decimal = We read { $list } as the decimal number { $decimal }, as you chose.
 assume-abs-bars = We match the bars as separate absolute values, not nested ones.
     .nested = We match the bars as nested absolute values, as you chose.
+assume-sequence = We read { $var } as a whole number, because { $var } running to infinity usually means the limit of a sequence.
+    .real = We read { $var } as a real number, as you chose.
 assume-differential = We read d{ $var } at the end of the integral as the differential, although d is also used as a variable.

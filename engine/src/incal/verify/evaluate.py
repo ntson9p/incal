@@ -836,16 +836,58 @@ def _limit(e: Limit, env: Mapping[Sym, Mpc], fns: Functions) -> Mpc | None:
     if e.var.domain is Domain.INTEGER:
         return _sequence(e, env, fns) if infinite == 1 else None
     if infinite:
-        return _one_sided(e, env, fns, infinite)
+        return _off_grid(e, env, fns, infinite)
     if e.side is not None:
-        return _one_sided(e, env, fns, 1 if e.side == "+" else -1)
-    above, below = _one_sided(e, env, fns, 1), _one_sided(e, env, fns, -1)
+        return _off_grid(e, env, fns, 1 if e.side == "+" else -1)
+    above, below = _off_grid(e, env, fns, 1), _off_grid(e, env, fns, -1)
     if above is None or below is None:
         return None
     if mpmath.isinf(above) or mpmath.isinf(below):
         return above if above == below else None
     scale = max(mpmath.mpf(1), abs(above))
     return above if abs(above - below) <= _limit_tolerance(mpmath.mp.dps) * scale else None
+
+
+_WAVES = frozenset({"sin", "cos", "tan", "cot", "sec", "csc"})
+OFF_GRID = (mpmath.mpf(2), mpmath.mpf(3), mpmath.mpf(5))
+"""Factors ``\\sqrt{2}``, ``\\sqrt{3}``, ``\\sqrt{5}`` (their squares) for more
+samples of a limit with sines or cosines: ``10^{2^k}`` is a whole number,
+so ``\\sin(\\pi t)`` is 0 at every one of the usual samples."""
+OFF_GRID_LOSS = 100
+"""How much farther from the limit than the usual samples those may be."""
+
+
+def _off_grid(e: Limit, env: Mapping[Sym, Mpc], fns: Functions, direction: int) -> Mpc | None:
+    """:func:`_one_sided`, and for a body with sines or cosines of the
+    variable the same value at samples that are not whole numbers (nor one
+    divided by a whole number)."""
+    found = _one_sided(e, env, fns, direction)
+    if found is None or not any(
+        isinstance(n, Apply) and n.fn in _WAVES and not n.free_of(e.var) for _, n in e.expr.walk()
+    ):
+        return found
+    dps, far = mpmath.mp.dps, bool(_infinity(e.point))
+    for k in range(LIMIT_STAGES - 2, LIMIT_STAGES + 1):
+        usual = _stage(e, env, fns, direction=direction, digits=2**k, dps=dps)
+        if usual is None:
+            continue
+        for square in OFF_GRID:
+            with mpmath.workdps(dps + 2 ** (k + 1) + LIMIT_GUARD_DIGITS):
+                factor = mpmath.sqrt(square if far else 1 / square)
+            other = _stage(e, env, fns, direction=direction, digits=2**k, dps=dps, factor=factor)
+            if other is None or not _agrees_with(found, usual, other, _limit_tolerance(dps)):
+                return None
+    return found
+
+
+def _agrees_with(limit: Mpc, usual: Mpc, other: Mpc, tolerance: Mpc) -> bool:
+    """``other`` is about as near to the ``limit`` as ``usual``, or, when
+    the limit is infinite, about as large (it lies nearer to the point)."""
+    if mpmath.isinf(limit):
+        size = mpmath.re(other) * mpmath.sign(limit)
+        return bool(mpmath.im(other) == 0 and 3 * size > abs(usual))
+    allowed = OFF_GRID_LOSS * abs(usual - limit) + tolerance * max(1, abs(limit))
+    return bool(abs(other - limit) <= allowed)
 
 
 SEQUENCE_OFFSETS = (0, 1, 2, 3)
@@ -918,9 +960,16 @@ def _one_sided(e: Limit, env: Mapping[Sym, Mpc], fns: Functions, direction: int)
 
 
 def _stage(
-    e: Limit, env: Mapping[Sym, Mpc], fns: Functions, *, direction: int, digits: int, dps: int
+    e: Limit,
+    env: Mapping[Sym, Mpc],
+    fns: Functions,
+    *,
+    direction: int,
+    digits: int,
+    dps: int,
+    factor: Mpc = 1,
 ) -> Mpc | None:
-    """The body of the limit at the stage ``10^{digits}``, to the accuracy
+    """The body of the limit at the stage ``10^{digits}`` (times ``factor``), to the accuracy
     of :func:`_limit_tolerance`: the values with ``c`` and ``2c`` extra
     digits per digit (:data:`CANCELLATION_DIGITS` and up) must agree.
 
@@ -932,12 +981,12 @@ def _stage(
     tolerance = _limit_tolerance(dps)
     allowance = CANCELLATION_DIGITS
     previous = _stage_at(
-        e, env, fns, direction=direction, digits=digits, dps=dps + allowance * digits
+        e, env, fns, direction=direction * factor, digits=digits, dps=dps + allowance * digits
     )
     while allowance < MAX_CANCELLATION_DIGITS:
         allowance *= 2
         current = _stage_at(
-            e, env, fns, direction=direction, digits=digits, dps=dps + allowance * digits
+            e, env, fns, direction=direction * factor, digits=digits, dps=dps + allowance * digits
         )
         if previous is not None and current is not None:
             zero = previous == 0 or current == 0
@@ -950,7 +999,7 @@ def _stage(
 
 
 def _stage_at(
-    e: Limit, env: Mapping[Sym, Mpc], fns: Functions, *, direction: int, digits: int, dps: int
+    e: Limit, env: Mapping[Sym, Mpc], fns: Functions, *, direction: Mpc, digits: int, dps: int
 ) -> Mpc | None:
     """The body at ``t = p + direction · 10^{-digits}`` (or ``direction ·
     10^{digits}`` at ``±∞``) with ``dps`` plus :data:`LIMIT_GUARD_DIGITS`

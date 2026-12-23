@@ -1143,10 +1143,15 @@ def test_limit_requests() -> None:
     assert 'incalr0 = 0, "right")' in limit_line(f, right)
     # towards ±∞ there is no side; a root with a symbolic index is the
     # principal power
-    root = limit_of(r"\lim_{n\to\infty}\sqrt[n]{n}")
+    root = limit_of(r"\lim_{x\to\infty}\sqrt[x]{x}")
     assert "limit((incalr0^(1/incalr0)),incalr0,+infinity);" in limit_line(g, root)
     assert "limit((incalr0^(1/incalr0)),incalr0,inf))$" in limit_line(m, root)
     assert "incalr0 = %plusInfinity)" in limit_line(f, root)
+    # n → ∞ is the limit of a sequence: n is declared a whole number
+    whole = limit_of(r"\lim_{n\to\infty}\sqrt[n]{n}")
+    assert "limit((incali0^(1/incali0)),incali0,+infinity);" in limit_line(g, whole)
+    assert "limit((incali0^(1/incali0)),incali0,inf))$" in limit_line(m, whole)
+    assert "declare(incali0,integer)$" in script(m, whole)
     below = limit_of(r"\lim_{x\to -\infty}e^{x}")
     assert "limit(exp(incalr0),incalr0,-infinity);" in limit_line(g, below)
     assert "limit(exp(incalr0),incalr0,minf))$" in limit_line(m, below)

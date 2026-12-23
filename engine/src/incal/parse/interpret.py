@@ -203,6 +203,8 @@ ABS_BARS = AssumptionRule("abs-bars", "assume-abs-bars", "separate", ("nested",)
 DIFFERENTIAL = AssumptionRule("differential", "assume-differential", "differential", ())
 """``d`` followed by a variable at the end of an integral is the differential,
 although ``d`` is also used as a variable."""
+SEQUENCE = AssumptionRule("sequence", "assume-sequence", "whole", ("real",))
+"""``n`` in ``\\lim_{n \\to \\infty}`` takes whole values: a limit of a sequence."""
 
 RULES_V1: tuple[AssumptionRule, ...] = (
     FN_CALL,
@@ -213,6 +215,7 @@ RULES_V1: tuple[AssumptionRule, ...] = (
     COMMA_LIST,
     ABS_BARS,
     DIFFERENTIAL,
+    SEQUENCE,
 )
 """Phase 1 rules; their messages (and the ``.reading`` attributes of every
 rule) are still to be added to ``locales/en/parse.ftl``."""
@@ -290,7 +293,7 @@ def interpret(
     _check_index_scope(raw)
     it = _Interpreter(raw, source, dict(overrides or {}))
     expr = it.top(raw)
-    it.finish()
+    it.finish(expr)
     return expr, ordered([*extra, *it.assumptions])
 
 
@@ -313,6 +316,8 @@ class _Survey:
     differentials: list[tuple[str, Span]] = field(default_factory=list)
     partial: list[str] = field(default_factory=list)  # names in partial derivatives
     whole: list[str] = field(default_factory=list)  # whole numbers (ADR-0019 §3)
+    sequences: dict[str, Span] = field(default_factory=dict)  # n in \\lim_{n \\to \\infty}
+    calculus: list[str] = field(default_factory=list)  # variables of \\int, d/dx
 
 
 def _letter_name(raw: Raw) -> str | None:
@@ -357,6 +362,7 @@ def _survey(root: Raw) -> _Survey:
                 s.partial.append(raw.name)
         elif isinstance(raw, RDeriv):
             bind(raw.var)
+            s.calculus.append(raw.var.name)
             dependent = _letter_name(strip(raw.operand))
             if raw.in_numerator and not raw.partial and dependent not in (None, raw.var.name):
                 assert dependent is not None
@@ -379,6 +385,10 @@ def _survey(root: Raw) -> _Survey:
             bind(raw.var)
             if isinstance(raw, RIntegral):
                 s.differentials.append((raw.var.name, raw.differential))
+            if not isinstance(raw, RLimit):
+                s.calculus.append(raw.var.name)
+            elif raw.var.name in SEQUENCE_LETTERS and _is_infinity(raw.point):
+                s.sequences.setdefault(raw.var.name, raw.span)
         elif isinstance(raw, RBig):
             bind(raw.var)
             s.whole.append(raw.var.name)
@@ -393,8 +403,15 @@ def _survey(root: Raw) -> _Survey:
     return s
 
 
+def _is_infinity(raw: Raw) -> bool:
+    raw = strip(raw)
+    return isinstance(raw, RAtom) and raw.name == "infty"
+
+
 COUNTING: Final = frozenset("ijklmn")
 """Letters that stand for whole numbers in a product."""
+SEQUENCE_LETTERS: Final = COUNTING | {"N"}
+"""Letters that stand for whole numbers in ``\\lim_{n \\to \\infty}``."""
 
 
 def _letters(raw: Raw | None) -> list[str]:
@@ -456,6 +473,27 @@ def _escaped_index(root: Raw) -> tuple[RBig, RLetter | RAtom] | None:
     return next(((big, free[big.var.name]) for big in operators if big.var.name in free), None)
 
 
+def _repeats(expr: Expr, name: str) -> bool:
+    """A sine, a cosine or a power with a sign may run through values that
+    whole ``n`` do not take (``\\sin(n\\pi)``), or be defined only for whole
+    ``n`` (``(-1)^n``)."""
+    for _, e in expr.walk():
+        if isinstance(e, Apply) and e.fn in WAVES and _has(e.args[0], name):
+            return True
+        if isinstance(e, Pow) and _has(e.exp, name):
+            parts = [e.base] if not isinstance(e.base, Frac) else [e.base.num, e.base.den]
+            if any(isinstance(n, Neg) for part in parts for _, n in part.walk()):
+                return True
+    return False
+
+
+WAVES: Final = frozenset({"sin", "cos", "tan", "cot", "sec", "csc"})
+
+
+def _has(e: Expr, name: str) -> bool:
+    return any(s.name == name for s in e.free_symbols())
+
+
 def _tex(name: str) -> str:
     return name if len(name) == 1 else f"\\{name}"
 
@@ -467,6 +505,7 @@ class _Interpreter:
         self.overrides = overrides
         self.assumptions: list[Assumption] = []
         self.survey = _survey(raw)
+        self.sequences = self._sequences()
         self.d_variable = False  # d read as a variable somewhere
         self.deps = self._dependents()
 
@@ -624,8 +663,27 @@ class _Interpreter:
             items.append(self._point(s) if isinstance(s, RTuple) else self.ir(s))
         return Tuple(tuple(items), Meta(span=raw.span))
 
-    def finish(self) -> None:
+    def _sequences(self) -> dict[str, Span]:
+        """The letters read as whole numbers because they run to infinity in
+        a limit. The variable of an integral or a derivative is real."""
+        if self.override(SEQUENCE, "real"):
+            return {}
+        s = self.survey
+        return {n: span for n, span in s.sequences.items() if n not in s.calculus}
+
+    def finish(self, expr: Expr) -> None:
         """Checks and assumptions that need the whole input."""
+        for name, span in self.survey.sequences.items():
+            if name in self.survey.calculus or name in self.survey.whole:
+                continue
+            if self.sequences and not _repeats(expr, name):
+                continue  # the limit is the same for real values
+            self.assume(
+                SEQUENCE,
+                (("var", name),),
+                span,
+                chosen="whole" if self.sequences else "real",
+            )
         if self.d_variable and self.survey.differentials:
             var, where = self.survey.differentials[0]
             self.assume(DIFFERENTIAL, (("var", var),), where)
@@ -741,8 +799,8 @@ class _Interpreter:
         """The variable ``name``: a whole number when it is the index of a
         sum or product, or stands in its bounds, in a factorial or in a
         binomial coefficient (ADR-0019 §3); else a real number."""
-        domain = Domain.INTEGER if name in self.survey.whole else Domain.REAL
-        return Sym(name, domain, Meta(span=span))
+        whole = name in self.survey.whole or name in self.sequences
+        return Sym(name, Domain.INTEGER if whole else Domain.REAL, Meta(span=span))
 
     def _dependent(self, name: str, span: Span) -> Apply:
         """``y`` standing for ``y(x)`` (``f`` for ``f(x)`` when ``f'`` occurs)."""
