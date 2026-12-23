@@ -119,12 +119,24 @@ never without a proof of convergence.
 Every certificate is computed by the verifier from the terms, without
 SymPy, and never taken from the step's own reasoning.
 
-- **Finite sums, by induction.** `\sum_{k=a}^{n} t(k) = S(n)` holds for
-  every whole `n \ge a` when `S(a) = t(a)` and
-  `S(n) - S(n-1) = t(n)`. Both are ordinary equality checks at whole
-  numbers, and products use `P(n)/P(n-1) = t(n)`. When the terms depend on
-  `n` (`\sum_{k=0}^{n} \binom{n}{k}`), this does not apply: the two sides
-  are compared exactly for many `n`, and the status is `numeric`.
+- **Finite sums, by induction** (`incal.verify.sums`). `\sum_{k=a}^{n} t(k)
+  = S(n)` holds for every whole `n \ge a` when it holds for the empty sum
+  (or the first term), and `S(n+1) - S(n) = t(n+1)`. Products use
+  `P(n+1) = P(n) \cdot t(n+1)`. The step is an equality of ordinary
+  expressions, compared exactly at 30 successive `n` and several values of
+  the other letters.
+  - An equality with several sums (`\sum (a_k + b_k) = \sum a_k + \sum
+    b_k`, every rewrite step of a solution) treats each sum as a letter
+    that changes by its next terms, is solved for one of them, and is
+    checked for arbitrary values of the others. The factor of that sum must
+    be shown to be 0 for no `n`.
+  - Bounds `\alpha n + \beta` add `\alpha` terms per step; for another
+    upper bound (`n^2`) the more general equality with a letter for it is
+    proven.
+  - Without a proof the status is never better than `numeric`, however many
+    values agree: `\sum_{k=0}^{n} \binom{n}{k} = 2^n` (the terms depend on
+    `n`) is compared at 30 successive `n`; terms that are not rational
+    (`\ln \frac{k+1}{k}`) go through the same induction with 50 digits.
 - **Finite sums with numbers as bounds:** computed exactly.
 - **Convergence, by a test.** A claim about convergence is accepted from
   one of these theorems, with each hypothesis a checked fact:

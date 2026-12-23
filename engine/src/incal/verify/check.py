@@ -104,6 +104,7 @@ from incal.verify.evaluate import KNOWN_FUNCTIONS, Functions, Mpc, exact_value, 
 from incal.verify.iteration import value_step
 from incal.verify.limits import is_no_limit, structural_check, witnessed_no_limit
 from incal.verify.relations import is_statement, same_solutions
+from incal.verify.sums import compared, has_open_sum, proven
 from incal.verify.systems import same_system_solutions
 
 SAMPLES = 6
@@ -204,6 +205,10 @@ def equivalent(
         structural = structural_check(a, b, compare)
         if structural is not None and structural.status is not VStatus.UNKNOWN:
             return structural
+    if found.status is not VStatus.FAILED and (has_open_sum(a) or has_open_sum(b)):
+        # Some values of n agree; only an induction covers them all.
+        proof = proven(a, b, lambda x, y: equivalent(x, y, symbolic, conditions), conditions)
+        return proof if proof is not None else compared(a, b, conditions)
     return found
 
 

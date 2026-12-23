@@ -36,7 +36,7 @@ from dataclasses import dataclass, field, replace
 
 from incal import engine_version
 from incal.algebra.simplify import simplified, simplify, tidy
-from incal.algebra.values import tidy_surds
+from incal.algebra.values import evaluate, tidy_surds
 from incal.core.rules import Context
 from incal.core.search import best
 from incal.core.steps import Derivation, Level, Msg, Step, StepKind, Verification, VStatus
@@ -908,6 +908,8 @@ def _solve_equation_problem(
     assert isinstance(goal, Eq) and x is not None
     ctx = Context(variable=x, locale=bundle.locale)
     found = solve_equation(goal, x, ctx)
+    if found is not None and not found.steps:
+        found = _worked_out(goal, ctx)
     clock.lap("steps")
     symbolic = _symbolic_check() if use_oracle else None
 
@@ -964,6 +966,15 @@ def _solve_equation_problem(
         verification=outcome.verification,
         steps=steps,
     )
+
+
+def _worked_out(goal: Eq, ctx: Context) -> Derivation:
+    """An equation that is solved as it is written, with its value worked
+    out where that makes it shorter: ``x = 2 + 3`` gives ``x = 5``."""
+    d = next(evaluate.run(goal, ctx), None)
+    if d is None or len(list(d.result.walk())) >= len(list(goal.walk())):
+        return Derivation.identity(goal)
+    return d
 
 
 def _decide_parametric(goal: Expr, x: Sym, d: Derivation | None, compare: Compare) -> _Outcome:

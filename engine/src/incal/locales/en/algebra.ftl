@@ -59,6 +59,9 @@ alg-combine-like-terms = We add terms with the same variable part, { $formula },
 alg-cancel = We cancel the factors the numerator and the denominator have in common: { $formula } (where the cancelled factor is not zero).
     .title = Cancel common factors
 
+alg-cancel-factorials = A factorial contains every smaller factorial as a factor, for example { $formula }, so the common part cancels.
+    .title = Cancel the factorials
+
 ## Exact values
 
 val-trig = We use the exact value { $formula }.
@@ -99,6 +102,11 @@ val-abs-positive = The number inside is positive, so the absolute value leaves i
     .title = Evaluate the absolute value
 val-abs-negative = The number inside is negative, so the absolute value changes its sign: { $formula }.
     .title = Evaluate the absolute value
+
+val-factorial = A factorial is the product of all whole numbers from 1 up to it: { $formula }.
+    .title = Work out { $of }
+val-binomial = A binomial coefficient counts how many ways there are to choose: { $formula }.
+    .title = Work out { $of }
 
 val-special = This function is an integral from 0 to its argument, so it is 0 at 0: { $formula }.
     .title = Value of a special function at 0

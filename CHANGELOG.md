@@ -28,10 +28,14 @@ keys are open sets, and the schema does not change.
   (`\lim_{n\to\infty} \frac{n!}{n^n} = 0`, `answer_only`). The variable is
   then a whole number, so only `n \to \infty` is accepted
   (`route-sequence-limit`), and "does not exist" is not answered yet.
+- Factorials and binomials of numbers are worked out like other numbers
+  (`3!x^2` is `6x^2`), and quotients of factorials cancel.
 
 ### Changed
 
 - `x!`, `\sum` and `\prod` are no longer `parse-unsupported`.
+- An equation that is already solved has its value worked out: `x = 2+3`
+  is answered `x = 5` (it was repeated unchanged).
 
 ### Fixed
 

@@ -37,6 +37,7 @@ from incal.algebra import poly
 from incal.core.work import charge
 from incal.ir.build import num
 from incal.ir.nodes import (
+    COMBINATORIAL,
     Add,
     Apply,
     At,
@@ -749,11 +750,16 @@ def _literal_value(e: Expr) -> Fraction | None:
     """The value of a purely numeric rational sub-tree."""
     if isinstance(e, (Int, Rat, Dec)):
         return rational_value(e)
-    if isinstance(e, (Neg, Frac, Mul, Add, Pow)) and not e.free_symbols():
-        if any(isinstance(n, (Const, Apply, Root)) for _, n in e.walk()):
+    if isinstance(e, (Neg, Frac, Mul, Add, Pow, Apply)) and not e.free_symbols():
+        if any(_not_rational(n) for _, n in e.walk()):
             return None
         return rational_value(e)
     return None
+
+
+def _not_rational(n: Expr) -> bool:
+    """``π``, a root or a function (other than ``5!`` and ``\\binom{5}{2}``)."""
+    return isinstance(n, (Const, Root)) or (isinstance(n, Apply) and n.fn not in COMBINATORIAL)
 
 
 # ---------------------------------------------------------------------------

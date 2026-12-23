@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 from fractions import Fraction
+from math import factorial
 
 from incal.ir.build import num
 from incal.ir.nodes import (
+    COMBINATORIAL,
     Add,
+    Apply,
     Dec,
     Expr,
     Frac,
@@ -22,6 +25,9 @@ from incal.ir.nodes import (
 )
 
 _MAX_EXPONENT = 10_000  # guard against 2^(10^9) during exact folding
+MAX_FOLDED_FACTORIAL = 500
+"""The largest ``n`` for which ``n!`` (and the most factors for which
+``\\binom{a}{n}``) is worked out to a number: ``500!`` has 1135 digits."""
 
 
 def rational_value(expr: Expr) -> Fraction | None:
@@ -65,7 +71,29 @@ def rational_value(expr: Expr) -> Fraction | None:
         if b == 0 and e <= 0:  # 0^0 and 0^(-n) are undefined
             return None
         return b ** int(e)
+    if isinstance(expr, Apply) and expr.fn in COMBINATORIAL:
+        return _combinatorial(expr)
     return None
+
+
+def _combinatorial(e: Apply) -> Fraction | None:
+    """``n!``, and ``\\binom{a}{n} = \\frac{a(a-1)…(a-n+1)}{n!}``, for a whole
+    ``n`` from 0 to :data:`MAX_FOLDED_FACTORIAL`."""
+    n = rational_value(e.args[-1])
+    if n is None or n.denominator != 1 or not 0 <= n <= MAX_FOLDED_FACTORIAL:
+        return None
+    if e.fn == "factorial":
+        return Fraction(factorial(int(n)))
+    a = rational_value(e.args[0])
+    if a is None or max(a.numerator.bit_length(), a.denominator.bit_length()) > _MAX_UPPER_BITS:
+        return None
+    out = Fraction(1)
+    for i in range(int(n)):
+        out *= (a - i) / (i + 1)
+    return out
+
+
+_MAX_UPPER_BITS = 64
 
 
 def is_numeric(expr: Expr) -> bool:
