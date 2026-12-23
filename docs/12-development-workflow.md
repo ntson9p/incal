@@ -55,7 +55,7 @@ the release is tagged, and fixes made on `main` meanwhile are merged into it.
 | Gate | Catches |
 |---|---|
 | `ruff`, `mypy --strict` | style drift, type errors |
-| Unit + property tests (Hypothesis) | wrong rules, missing guards |
+| Unit + property tests (Hypothesis), in four parallel parts (`engine/tools/shard_tests.py`) with one coverage gate | wrong rules, missing guards |
 | **Verification of every golden and corpus solution** (0 failures allowed) | wrong steps or answers |
 | **Coverage non-regression** per family (full / partial / answer-only) | a change that breaks other problems |
 | **Determinism**: run the corpus twice with different `PYTHONHASHSEED`, compare bytes | hidden set/dict-order or randomness bugs |

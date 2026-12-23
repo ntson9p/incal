@@ -46,9 +46,6 @@ jobs:
       - name: Policy (no LLM/network imports, SymPy only in incal.oracle, no eval/sympify)
         run: python tools/check_policy.py
 
-      - name: Tests and coverage
-        run: pytest --cov=incal --cov-report=term-missing
-
       - name: Corpus verification (0 failures, golden files unchanged)
         run: >
           incal corpus run tests/corpora/derivatives_phase0.toml
@@ -77,6 +74,79 @@ jobs:
             engine/corpus-report.html
             engine/corpus-v1-report.html
           if-no-files-found: ignore
+
+  # The test suite in four parts side by side (one process took close to the
+  # job's time limit): tools/shard_tests.py puts every test file in exactly
+  # one part. The coverage gate is on the four parts together, in `coverage`.
+  tests:
+    name: tests (${{ matrix.shard }}/4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    defaults:
+      run:
+        working-directory: engine
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install the reference oracles for tests (xcas provides giac)
+        run: |
+          # a third-party list of the runner image can fail (403); install
+          # from the Ubuntu lists, which fails if they are missing
+          sudo apt-get update || echo "::warning::apt-get update could not read every list"
+          sudo apt-get install -y --no-install-recommends maxima maxima-share xcas
+
+      - name: Install
+        run: python -m pip install -e '.[dev]'
+
+      - name: Tests
+        env:
+          COVERAGE_FILE: coverage-data-${{ matrix.shard }}
+        run: |
+          files=$(python tools/shard_tests.py ${{ matrix.shard }}/4)
+          pytest --cov=incal --cov-report= --cov-fail-under=0 $files
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage-data-${{ matrix.shard }}
+          path: engine/coverage-data-${{ matrix.shard }}
+          if-no-files-found: error
+
+  coverage:
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: engine
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install
+        run: python -m pip install -e '.[dev]'
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: coverage-data-*
+          path: engine
+          merge-multiple: true
+
+      - name: Coverage of the four parts together (fail_under in pyproject.toml)
+        run: |
+          test "$(ls coverage-data-* | wc -l)" -eq 4
+          coverage combine coverage-data-*
+          coverage report
 
   # Integral corpus v1 (docs/10 Phase 2): every problem meets its status gate,
   # no verification fails, p95 under 4 s, and the native solutions are the
