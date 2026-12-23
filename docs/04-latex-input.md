@@ -302,7 +302,7 @@ hint.
   `route-region-bounds`, `route-axis-task`, `route-axis-form`,
   `route-prove-form`, `route-prove-variables`, `route-claim-input` (a
   claim under another task).
-- Solved so far (P4.9b, P4.9c-1 to P4.9c-4, P4.9d-1 to P4.9d-3, P4.9e): `domain`,
+- Solved so far (P4.9b, P4.9c-1 to P4.9c-4, P4.9d-1 to P4.9d-3, P4.9e, P4.9f): `domain`,
   `intercepts`, `parity`, `period`; `critical_points`, `monotonicity`,
   `extrema`, `concavity`, `inflection_points`, `asymptotes`, `range`,
   `maximize` and `minimize` in one variable. A function with
@@ -347,8 +347,15 @@ hint.
   interval (`app-not-continuous`), curves that cross where the equation is
   not solved (`app-meet-unsolved`), an axis through the region
   (`app-axis-crosses`), an arc whose slope is not defined inside the
-  interval (`app-not-smooth`). The other tasks in several variables,
-  and the tasks not listed here, are answered `analysis-not-yet`.
+  interval (`app-not-smooth`). `prove` for trigonometric identities in
+  one variable (`\tan x + \cot x = \sec x\csc x`), with any of
+  `\sin`, `\cos`, `\tan`, `\cot`, `\sec`, `\csc` of whole multiples of
+  one angle, shifted by multiples of `\frac{\pi}{12}`: the answer is
+  `L \equiv R` with a proof, or `L \not\equiv R` with a counterexample
+  (also for other equations that are not identities, `\sin x = x`). An
+  identity that is not trigonometric (`\cosh^2 x - \sinh^2 x = 1`) is
+  `id-not-proved`. The other tasks in several variables are answered
+  `analysis-not-yet`.
 
 ## 5. Errors
 

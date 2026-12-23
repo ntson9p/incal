@@ -452,6 +452,28 @@ changes only by new optional fields (`AnswerDoc.complete`, `searched`,
     value of a definite integral has its roots tidied (`\frac{80\sqrt{10}}{27} -
     \frac{8}{27}`, not `\frac{40^{3/2}}{27} - \frac{8}{27}`). Answers of the
     `integrate` task with bounds change accordingly (`\int_1^e \frac{dx}{x} = 1`).
+- Trigonometric identity proofs (P4.9f, ADR-0018 §7): the task `prove`
+  (also `auto` for `L \equiv R`) answers `\sin^2 x + \cos^2 x \equiv 1`
+  with steps, or `\sin 2x \not\equiv 2\sin x;\ \text{counterexample: }
+  x = \frac{\pi}{2},\ 0 \neq 2` (it was `analysis-not-yet`). The proof
+  rewrites the side that needs more moves into the other with named
+  identities (`id.*` rules: exact values, reduction formulas, the
+  Pythagorean identities, sines and cosines, double and sum angles,
+  clearing inner fractions, one fraction, multiplying out, factoring,
+  cancelling, conjugates, one function); when the other side needs more
+  than two moves, both sides are rewritten to one form; as a last resort,
+  `L - R` in sines and cosines over one denominator is brought to 0 with
+  `\sin^2 = 1 - \cos^2` (`id.difference`). The conclusion `id.proved`
+  says which method was used. A counterexample shows each side's value
+  at the point (`id.value`), an angle such as `\frac{\pi}{6}` where the
+  values are exact, else `x = 1, 2, -1, 3` with exact values such as
+  `\sin 1`. The verifier certifies trigonometric steps and answers
+  exactly (`incal.verify.trig`: rational functions of `\tan\frac{w}{2}`
+  and values in `\mathbb{Q}(\sqrt{2}, \sqrt{3})`), and other steps as
+  before; a claim must name the problem's sides, and a false identity or a
+  counterexample to a true one fails. New error key `id-not-proved` (an
+  identity that is not trigonometric, such as `\cosh^2 x - \sinh^2 x =
+  1`; never a counterexample that is not one).
 - A product of square roots of rational numbers is written as one root
   (`\frac{\sqrt{2}\sqrt{\frac{1}{2}}}{2} = \frac{1}{2}`, `val.surd_product`).
 - Equations: a number factor that is not rational (`\ln 2`, `\pi`,

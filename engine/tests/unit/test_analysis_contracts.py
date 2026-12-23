@@ -435,19 +435,18 @@ def test_every_new_routing_key_has_a_message() -> None:
 
 
 # -- the pipeline -------------------------------------------------------------------
-@pytest.mark.parametrize(
-    ("source", "task"),
-    [
-        (r"\sin^2 x+\cos^2 x=1", "prove"),
-    ],
-)
-def test_a_task_without_its_solver_is_unsolved(source: str, task: str) -> None:
-    doc = solve(source, task)
-    assert doc["status"] == "unsolved"
-    assert doc["error_key"] == "analysis-not-yet"
-    assert doc["answer"] is None and doc["steps"] == []
-    assert doc["problem"]["task"] == task
-    assert doc["problem"]["latex"]
+def test_every_task_has_its_solver() -> None:
+    """Each ADR-0018 task is solved by its pipeline: the analysis solvers,
+    the applications of integrals and the identity proofs (P4.9f)."""
+    from incal import pipeline_analysis, pipeline_applications  # noqa: PLC0415
+    from incal.router import analysis as tasks  # noqa: PLC0415
+
+    routed = {t for name in dir(tasks) if name.endswith("_TASKS") for t in getattr(tasks, name)}
+    applications = {"area", "volume", "arc_length"}
+    assert routed - set(pipeline_analysis.SOLVERS) - applications == {"prove"}
+    assert {"area", "length", "shells", "washers"} <= set(pipeline_applications.SOLVERS)
+    doc = solve(r"\sin^2 x+\cos^2 x=1", "prove")
+    assert doc["status"] == "full_steps" and doc["problem"]["task"] == "prove"
 
 
 def test_assumptions_of_a_region_are_listed() -> None:

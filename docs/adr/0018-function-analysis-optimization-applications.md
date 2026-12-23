@@ -701,6 +701,86 @@ How P4.9e meets these (applications, §6; `incal.verify.applications`):
   both sides); a slope infinite inside the interval (`\sqrt[3]{x}` on
   `[-1, 1]`); surfaces of revolution.
 
+How P4.9f meets these (identity proofs, §7; `incal.verify.trig`,
+`incal.verify.identities`, `incal.solvers.identity`):
+
+- **The certificate.** With `w` the largest angle of which every angle is a
+  whole multiple (`x = mw`), shifted by a multiple of `\frac{\pi}{2}` in a
+  sine or cosine (of `\frac{\pi}{4}` in a tangent: the values of the shift
+  are rational), `\sin kw` and `\cos kw` are rational functions of
+  `t = \tan\frac{w}{2}`, from `(1 + it)^{2k} / (1 + t^2)^k`. Each side is
+  read into one reduced rational function (degree at most 400). Each side
+  agrees with its function wherever it is defined, the domain is open, and
+  the isolated points where `t` is undefined follow by continuity: equal
+  functions prove `L \equiv R` on the common domain, and different ones
+  differ at all but finitely many `t`, so the equation is not an identity.
+- **The steps.** A rewrite `a = b` gets the same certificate where both are
+  in the class, the usual check elsewhere (exact rational points, 50-digit
+  points, the oracle); a step between numbers compares exact values in
+  `\mathbb{Q}(\sqrt{2}, \sqrt{3})`. A group (one side rewritten, `L - R`
+  brought to 0) holds by its verified children, which must lead from its
+  left side to its right side.
+- **The answer.** `L \equiv R` must name the problem's two sides. It holds
+  by the certificate of `L` and `R` themselves; outside the class, by the
+  proof: one chain from one side to the other, two chains that end at the
+  same form, or `L - R` brought to 0, every step verified.
+  `L \not\equiv R;\ \text{counterexample: } x = x_0,\ a \neq b` needs
+  both sides defined at `x_0` with the values `a` and `b`, and `a \neq b`:
+  exact at the multiples of `\frac{\pi}{12}`, else by interval arithmetic
+  (`numeric`). An identity claimed for sides the certificate tells apart
+  fails, and so does a counterexample to an identity; a wrong step, a
+  chain that stops short of the other side, a wrong value or a side
+  undefined at the point fails too.
+- **The search.** Each side is rewritten by stages in a fixed order: exact
+  values (`id.values`); the reduction formulas for shifts by quarter turns
+  and sign changes (`id.reduction`); the sum formulas with exact values of
+  the shift (`id.shift`); the Pythagorean identities `\sin^2 + \cos^2 = 1`,
+  `1 + \tan^2 = \sec^2`, `1 + \cot^2 = \csc^2` in each of their forms
+  (`id.pythagorean`); sines and cosines (`id.sin-cos`); multiple angles
+  down to the smallest one (`id.double-angle`, in the form of
+  `\cos 2u` that suits the side; `id.sum-angle` for odd multiples); a
+  fraction cleared of the fractions inside it (`id.clear`); one fraction
+  (`id.one-fraction`); then rounds of multiplying out (the numerator, or
+  both parts: `id.expand`), factoring (a common factor or a difference of
+  squares, only where a factor then cancels or a Pythagorean sum appears:
+  `id.factor`) and cancelling (`id.cancel`). The last branches multiply by
+  a conjugate (`id.conjugate`) or keep one function (`id.substitute`,
+  `\sin^2 = 1 - \cos^2`). The two sides meet at a form both reach (the
+  same once tidied, or once a fraction over a number is split:
+  `\frac{\sqrt{2}\sin x + \sqrt{2}\cos x}{2}` and
+  `\frac{\sqrt{2}\sin x}{2} + \frac{\sqrt{2}\cos x}{2}`, joined by a step). The meeting with the fewest steps wins; a regrouping
+  step counts as two, and two chains cost two more than one. The chain
+  starts from the side that needs more moves and reads the other side's
+  moves backwards (each rule has a message for both directions). When the
+  other side needs more than two moves, both sides are shown rewritten to
+  the common form. A double-angle formula proved by citing itself is
+  redone through the sum formulas.
+- **The last resort** (`id.difference`): `L - R` in sines and cosines of
+  the smallest angle, as one fraction; its numerator multiplied out exactly
+  as a polynomial in `s = \sin w` and `c = \cos w`, and every `s^2`
+  replaced by `1 - c^2`. What is left, `p(c) + s\,q(c)`, is 0 for every `w`
+  only when `p = q = 0`: for an identity in the class the numerator
+  expands to 0, and for anything else it fails. It reads rational
+  coefficients, powers up to 12 and at most 200 terms; past these limits,
+  or when the stages before it leave another form, it gives up
+  (`id-not-proved`), never with a wrong answer.
+- **Counterexamples** (`id.counterexample`): the angles `0`,
+  `\frac{\pi}{2}`, `\frac{\pi}{4}`, `\frac{\pi}{6}`, `\frac{\pi}{3}`,
+  `\pi`, `\frac{3\pi}{4}`, … in order (the first where both values are
+  rational wins, else the first where they are exact), then
+  `x = 1, 2, -1, 3`, with the values left exact (`\sin 1`) and told apart
+  by interval arithmetic. The steps show each side's value at the point.
+- The conclusion (`id.proved`) says that the identity holds wherever both
+  sides are defined, and which method was used: one chain, both sides to
+  one form, or the difference of the sides.
+- Not yet: hyperbolic, exponential and logarithmic identities
+  (`\cosh^2 x - \sinh^2 x = 1`, `\ln x^2 = 2\ln x`: `id-not-proved`, and
+  never a counterexample that is not one); sum-to-product formulas as named
+  steps (such identities are proved by the difference of the sides);
+  shifts by `\frac{\pi}{6}` or `\frac{\pi}{3}` inside sines and cosines
+  (proved with steps checked numerically: their values are not rational);
+  identities in two variables (`route-prove-variables`).
+
 Statuses: `passed` when every fact is exact; `numeric` when a fact rests on
 interval arithmetic, a numerical limit or quadrature. A numerical
 critical point (ADR-0017 §7) gives values `f(c) \approx v` certified by
@@ -745,7 +825,8 @@ by a search toward the other side. If no chain is found within the budget,
 both sides are rewritten to a common form; as a last resort, `L - R` is
 written in sines and cosines over a common denominator and reduced to 0
 with `\sin^2 + \cos^2 = 1`, a method that always succeeds for these
-identities. The solution says which method it used. A false identity is
+identities (within limits on powers and terms; amended 2026-12-23, see
+"How P4.9f meets these" in §4). The solution says which method it used. A false identity is
 answered `L \not\equiv R` with a counterexample.
 
 ### 8. Defaults (technical, following Stewart's *Calculus*)
@@ -775,9 +856,11 @@ answered `L \not\equiv R` with a counterexample.
 - Rule families `fn.*`, `opt.*`, `app.*`, `id.*`; messages in
   `analysis.ftl`, `optimization.ftl`, `applications.ftl`, `identities.ftl`.
 - Limits of P4.9 (the "not yet" list): parameters; regions with three or
-  more curves; inequality constraints in several variables; arc lengths and
-  areas without a closed form; an all-properties overview; parametric and
-  polar curves; a range with a numerical end.
+  more curves; inequality constraints in several variables; an
+  all-properties overview; parametric and polar curves; a range with a
+  numerical end; identities that are not trigonometric, or in two
+  variables. (An area, volume or arc length without a closed form is
+  answered numerically since the §6 amendment.)
 - Work packages: P4.9a contracts; P4.9b domain, intercepts, parity, period;
   P4.9c the derivative-based properties, asymptotes and range; P4.9d
   optimization; P4.9e applications; P4.9f identity proofs; P4.9g corpora,
