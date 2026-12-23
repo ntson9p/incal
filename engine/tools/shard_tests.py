@@ -18,6 +18,7 @@ ENGINE = Path(__file__).resolve().parent.parent
 TESTS = ENGINE / "tests"
 
 SECONDS = {
+    "test_series_convergence": 124,
     "test_integrals": 90,
     "test_applications": 78,
     "test_improper": 45,
@@ -28,16 +29,24 @@ SECONDS = {
     "test_numeric_roots": 22,
     "test_analysis_chart": 21,
     "test_analysis_concavity": 20,
+    "test_more_sums": 20,
     "test_analysis_range": 18,
     "test_limit_series": 15,
     "test_inequalities": 14,
+    "test_verify_series": 14,
     "test_condition_equations": 13,
+    "test_engines_live": 13,
     "test_identities": 12,
     "test_several": 11,
     "test_exp_log_equations": 11,
     "test_integrals_special": 10,
     "test_trig_equations": 9,
     "test_parse_roundtrip": 9,
+    "test_portfolio": 9,
+    "test_products": 8,
+    "test_sequence_limits": 8,
+    "test_sums": 7,
+    "test_series_contracts": 5,
 }
 """Measured seconds of the slow files (2026-12-23, without coverage). Only
 the balance depends on them, never which files run."""
