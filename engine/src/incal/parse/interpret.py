@@ -37,6 +37,7 @@ from incal.ir.nodes import (
     ConstKind,
     Dec,
     Derivative,
+    Domain,
     Eq,
     Expr,
     Frac,
@@ -52,7 +53,9 @@ from incal.ir.nodes import (
     Ne,
     Neg,
     Pow,
+    Product,
     Root,
+    Sum,
     Sym,
     Tuple,
 )
@@ -63,8 +66,11 @@ from incal.parse.raw import (
     RAt,
     RAtom,
     Raw,
+    RBig,
+    RBinom,
     RCall,
     RDeriv,
+    RFactorial,
     RFrac,
     RGroup,
     RIntegral,
@@ -280,6 +286,7 @@ def interpret(
     """The IR of ``raw`` and the assumptions made (``extra``: assumptions the
     parser made, such as ``abs-bars``). ``overrides`` must be checked with
     :func:`check_overrides`."""
+    _check_index_scope(raw)
     it = _Interpreter(raw, source, dict(overrides or {}))
     expr = it.top(raw)
     it.finish()
@@ -304,6 +311,7 @@ class _Survey:
     primed: dict[str, Span] = field(default_factory=dict)
     differentials: list[tuple[str, Span]] = field(default_factory=list)
     partial: list[str] = field(default_factory=list)  # names in partial derivatives
+    whole: list[str] = field(default_factory=list)  # whole numbers (ADR-0019 §3)
 
 
 def _letter_name(raw: Raw) -> str | None:
@@ -370,9 +378,75 @@ def _survey(root: Raw) -> _Survey:
             bind(raw.var)
             if isinstance(raw, RIntegral):
                 s.differentials.append((raw.var.name, raw.differential))
+        elif isinstance(raw, RBig):
+            bind(raw.var)
+            s.whole.append(raw.var.name)
+            for bound in (raw.lower, raw.upper):
+                s.whole.extend(_letters(bound))
+        elif isinstance(raw, (RFactorial, RBinom)):
+            s.whole.extend(_letters(raw))
         inside = in_partial or (isinstance(raw, RDeriv) and raw.partial)
         stack.extend((kid, inside) for kid in reversed(children(raw)))
     return s
+
+
+def _letters(raw: Raw | None) -> list[str]:
+    """The names of the variables in ``raw``, in written order."""
+    out: list[str] = []
+    stack = [raw] if raw is not None else []
+    while stack:
+        node = stack.pop()
+        if isinstance(node, RLetter) or (isinstance(node, RAtom) and node.name in vocab.GREEK):
+            out.append(node.name)
+        stack.extend(reversed(children(node)))
+    return out
+
+
+def _check_index_scope(root: Raw) -> None:
+    """The index of a sum has no meaning outside the sum: in
+    ``\\sum_{k=1}^{n} k^2 + k`` the last ``k`` was meant to be summed or is
+    another letter, so the input is refused (ADR-0019 §3)."""
+    top = strip(root)
+    items = top.items if isinstance(top, RTuple) and top.bracket is None else (top,)
+    for item in items:
+        found = _escaped_index(item)
+        if found is not None:
+            big, letter = found
+            name, index = f"\\{big.op}", _tex(letter.name)
+            if big.head[0] <= letter.span[0] < big.head[1]:
+                raise ParseError(
+                    f"`{index}` is the index of `{name}`, so it cannot stand in its bounds: "
+                    "use another letter there.",
+                    letter.span,
+                    "parse-sum-scope",
+                )
+            raise ParseError(
+                f"`{index}` is the index of `{name}`, but it also stands outside: `{name}` "
+                "covers only the product after it, up to a `+`, a `-` or a sign such as `=`. "
+                f"Put everything that `{name}` covers in brackets, as in "
+                f"`{name}_{{k=1}}^{{n}} (k^2+k)`, or use another letter outside.",
+                letter.span,
+                "parse-sum-scope",
+            )
+
+
+def _escaped_index(root: Raw) -> tuple[RBig, RLetter | RAtom] | None:
+    """The first letter outside a sum that is the sum's index, with the sum."""
+    operators: list[RBig] = []
+    free: dict[str, RLetter | RAtom] = {}
+    stack: list[tuple[Raw, frozenset[str]]] = [(root, frozenset())]
+    while stack:
+        raw, inside = stack.pop()
+        if isinstance(raw, RBig):
+            operators.append(raw)
+            bounds = [b for b in (raw.lower, raw.upper) if b is not None]
+            stack.append((raw.body, inside | {raw.var.name}))
+            stack.extend((b, inside) for b in reversed(bounds))
+            continue
+        if isinstance(raw, (RLetter, RAtom)) and raw.name not in inside:
+            free.setdefault(raw.name, raw)
+        stack.extend((kid, inside) for kid in reversed(children(raw)))
+    return next(((big, free[big.var.name]) for big in operators if big.var.name in free), None)
 
 
 def _tex(name: str) -> str:
@@ -596,6 +670,14 @@ class _Interpreter:
         if isinstance(raw, RLimit):
             point = self.ir(raw.point)
             return Limit(self.ir(raw.body), self._var(raw.var), point, raw.side, meta)
+        if isinstance(raw, RBig):
+            upper = self.ir(raw.upper) if raw.upper is not None else Const(ConstKind.INF)
+            kind = Sum if raw.op == "sum" else Product
+            return kind(self.ir(raw.body), self._var(raw.var), self.ir(raw.lower), upper, meta)
+        if isinstance(raw, RFactorial):
+            return Apply("factorial", (self.ir(raw.arg),), meta)
+        if isinstance(raw, RBinom):
+            return Apply("binomial", (self.ir(raw.top), self.ir(raw.bottom)), meta)
         if isinstance(raw, RAbs):
             return Apply("abs", (self.ir(raw.inner),), meta)
         if isinstance(raw, RRel):
@@ -631,7 +713,7 @@ class _Interpreter:
                     return Const(kind, Meta(span=raw.span))
         if name == "d":
             self.d_variable = True
-        return Sym(name, meta=Meta(span=raw.span))
+        return self._sym(name, raw.span)
 
     def _atom(self, raw: RAtom) -> Expr:
         if raw.name == "partial":
@@ -646,16 +728,23 @@ class _Interpreter:
         const = ATOM_CONSTANTS.get(raw.name)
         if const is not None:
             return Const(const, Meta(span=raw.span))
-        return Sym(raw.name, meta=Meta(span=raw.span))
+        return self._sym(raw.name, raw.span)
+
+    def _sym(self, name: str, span: Span | None) -> Sym:
+        """The variable ``name``: a whole number when it is the index of a
+        sum or product, or stands in its bounds, in a factorial or in a
+        binomial coefficient (ADR-0019 §3); else a real number."""
+        domain = Domain.INTEGER if name in self.survey.whole else Domain.REAL
+        return Sym(name, domain, Meta(span=span))
 
     def _dependent(self, name: str, span: Span) -> Apply:
         """``y`` standing for ``y(x)`` (``f`` for ``f(x)`` when ``f'`` occurs)."""
         hints = () if name in vocab.FUNCTION_LETTERS else ("dependent",)
-        return Apply(name, (Sym(self.deps[name]),), Meta(hints=hints, span=span))
+        return Apply(name, (self._sym(self.deps[name], None),), Meta(hints=hints, span=span))
 
     def _var(self, var: RLetter | RAtom) -> Sym:
         """A bound variable (``e`` and ``i`` included)."""
-        return Sym(var.name, meta=Meta(span=var.span))
+        return self._sym(var.name, var.span)
 
     # -- products --------------------------------------------------------
     def _items(self, factors: tuple[Raw, ...], ops: tuple[str, ...]) -> list[_Item]:
@@ -669,6 +758,7 @@ class _Interpreter:
             f = factors[i]
             if i + 1 < n and ops[i] == "juxt":
                 g = factors[i + 1]
+                self._factorial_call(f, g)
                 joined = self._call_of(f, g)
                 if joined is None:
                     joined = self._mixed(f, g)
@@ -684,6 +774,24 @@ class _Interpreter:
                 out.append((op, self.ir(f), f.span))
             i += 1
         return out
+
+    def _factorial_call(self, f: Raw, g: Raw) -> None:
+        """``f(n)!`` is neither ``f(n!)`` nor ``f`` times ``n!`` for sure."""
+        while isinstance(g, (RPow, RPrime)):
+            g = g.base
+        if not (isinstance(g, RFactorial) and isinstance(g.arg, (RGroup, RTuple))):
+            return
+        if g.arg.bracket != "(":
+            return
+        name = _letter_name(f.base if isinstance(f, (RPrime, RPow)) else f)
+        if name is not None and (name in vocab.FUNCTION_LETTERS or name in self.deps):
+            where = (f.span[0], g.span[1])
+            raise ParseError(
+                f"It is not clear what `!` belongs to in `{self.source[where[0] : where[1]]}`: "
+                "put the function or its argument in brackets.",
+                where,
+                "parse-factorial-scope",
+            )
 
     def _divide(self, items: list[_Item], span: Span) -> Expr:
         """Group ``/`` and ``\\div`` left to right; the denominator is the one
@@ -873,7 +981,7 @@ class _Interpreter:
         hints = () if name in vocab.FUNCTION_LETTERS else ("dependent",)
         arg = strip(args[0])
         letter = _letter_name(arg)
-        var = Sym(letter if letter is not None else self.deps[name])
+        var = self._sym(letter if letter is not None else self.deps[name], None)
         function = Apply(name, (var,), Meta(hints=hints, span=where))
         derivative = Derivative(function, var, order, Meta(span=where))
         if letter is not None:
@@ -1015,7 +1123,7 @@ class _Interpreter:
     def _prime(self, raw: RPrime) -> Expr:
         name = _letter_name(raw.base)
         if name is not None and name in self.deps:
-            var = Sym(self.deps[name])
+            var = self._sym(self.deps[name], None)
             return Derivative(
                 self._dependent(name, raw.base.span), var, raw.order, Meta(span=raw.span)
             )

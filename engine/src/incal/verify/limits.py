@@ -359,7 +359,10 @@ than the one before, to read the sequence as tending to ``±∞``."""
 def witnessed_no_limit(lim: Limit, witnesses: tuple[tuple[str, Expr], ...]) -> Verification:
     """``\\lim f`` does not exist: two of the sequences ``t_k`` named in
     ``witnesses`` tend to the point (from the side of the approach), and
-    ``f(t_k)`` settles along them to different values."""
+    ``f(t_k)`` settles along them to different values. The witnesses are
+    real numbers, so they say nothing about a sequence."""
+    if lim.var.domain is Domain.INTEGER:
+        return Verification(VStatus.UNKNOWN, "real witnesses do not decide a sequence")
     values: list[Mpc] = []
     with mpmath.workdps(DIGITS):
         for _, w in witnesses:

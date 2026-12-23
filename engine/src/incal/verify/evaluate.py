@@ -14,6 +14,13 @@ error estimate is far below the comparison tolerance; otherwise (a pole
 inside the interval, slow convergence, an oscillating tail) it has no
 value and the check cannot use that point.
 
+A finite :class:`~incal.ir.nodes.Sum` or ``Product`` is computed term by
+term (at most :data:`MAX_TERMS`); ``n!`` and ``\\binom{n}{k}`` have values
+for whole numbers. An **infinite** sum or product has **no value here**: an
+accelerated numerical value exists for divergent series too, and can be
+wrong with several methods agreeing (ADR-0019, Context), so such a value is
+never a check.
+
 Unknown functions (a dependent ``y(x)``, a user's ``f``) have no value unless
 :func:`mp_value` is given concrete ``functions`` for them: the verifier
 checks steps such as ``\frac{d}{dx}y^2 = 2y\frac{dy}{dx}`` with seeded
@@ -40,22 +47,28 @@ and the check cannot use it.
 from __future__ import annotations
 
 import functools
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
+from contextvars import ContextVar
 from fractions import Fraction
 from itertools import pairwise
+from math import factorial
 from typing import Any
 
 import mpmath
 
 from incal.ir.nodes import (
+    COMBINATORIAL,
     Add,
     Apply,
     At,
+    BigOperator,
     Bounds,
     Const,
     ConstKind,
     Dec,
     Derivative,
+    Domain,
     Expr,
     Frac,
     Int,
@@ -66,10 +79,25 @@ from incal.ir.nodes import (
     Pow,
     Rat,
     Root,
+    Sum,
     Sym,
 )
+from incal.ir.subst import substitute
 
 MAX_EXACT_EXPONENT = 64
+
+MAX_EXACT_BITS = 2**20
+"""The largest numerator or denominator (in bits) of an exact value that a
+power, sum or product may build: ``((9^{64})^{64})^{64}`` and
+``\\prod_{k=1}^{300} (k!)^{64}`` grow without bound otherwise."""
+
+MAX_TERMS = 2000
+"""The most terms of a finite sum or product that are computed."""
+MAX_ALL_TERMS = 20_000
+"""The most terms of nested sums and products, all levels together."""
+MAX_FACTORIAL = 2000
+"""The largest ``n`` for which ``n!`` (and the most factors for which
+``\\binom{n}{k}``) is computed exactly."""
 
 Mpc = Any  # mpmath numbers are untyped
 Functions = Mapping[str, Callable[[Mpc], Mpc]]
@@ -113,7 +141,11 @@ def exact_value(expr: Expr, env: Mapping[Sym, Fraction]) -> Fraction | None:
         return n / d
     if isinstance(expr, Pow):
         b, e = exact_value(expr.base, env), exact_value(expr.exp, env)
-        if b is None or e is None or e.denominator != 1 or abs(e) > MAX_EXACT_EXPONENT:
+        if b is None or e is None or e.denominator != 1:
+            return None
+        if abs(e) > MAX_EXACT_EXPONENT and abs(b) != 1:  # (-1)^n is exact for every n
+            return None
+        if abs(b) != 1 and _bits(b) * abs(e) > MAX_EXACT_BITS:
             return None
         if b == 0 and e <= 0:  # 0^0 and 0^(-n) are undefined
             return None
@@ -121,6 +153,26 @@ def exact_value(expr: Expr, env: Mapping[Sym, Fraction]) -> Fraction | None:
     if isinstance(expr, Apply) and expr.fn == "abs" and len(expr.args) == 1:
         v = exact_value(expr.args[0], env)
         return None if v is None else abs(v)
+    if isinstance(expr, Apply) and expr.fn in COMBINATORIAL:
+        args = [exact_value(a, env) for a in expr.args]
+        return _combinatorial(expr.fn, args)
+    if isinstance(expr, BigOperator):
+        ends = exact_value(expr.lower, env), exact_value(expr.upper, env)
+        indices = _indices(*ends)
+        if indices is None:
+            return None
+        acc = Fraction(0 if isinstance(expr, Sum) else 1)
+        with _counted(len(indices)) as allowed:
+            if not allowed:
+                return None
+            for i in indices:
+                v = exact_value(expr.expr, {**env, expr.var: Fraction(i)})
+                if v is None:
+                    return None
+                acc = acc + v if isinstance(expr, Sum) else acc * v
+                if _bits(acc) > MAX_EXACT_BITS:
+                    return None
+        return acc
     if isinstance(expr, At):
         point = exact_value(expr.point, env)
         return None if point is None else exact_value(expr.expr, {**env, expr.var: point})
@@ -132,6 +184,61 @@ def exact_value(expr: Expr, env: Mapping[Sym, Fraction]) -> Fraction | None:
         bottom = exact_value(expr.expr, {**env, expr.var: lo})
         return None if top is None or bottom is None else top - bottom
     return None
+
+
+def _bits(v: Fraction) -> int:
+    return max(v.numerator.bit_length(), v.denominator.bit_length())
+
+
+_terms_left: ContextVar[list[int] | None] = ContextVar("terms left", default=None)
+
+
+@contextmanager
+def _counted(terms: int) -> Iterator[bool]:
+    """Counts the terms of a sum or product and of the ones inside it:
+    false when they are more than :data:`MAX_ALL_TERMS` together."""
+    left = _terms_left.get()
+    if left is not None:
+        left[0] -= terms
+        yield left[0] >= 0
+        return
+    token = _terms_left.set([MAX_ALL_TERMS - terms])
+    try:
+        yield True
+    finally:
+        _terms_left.reset(token)
+
+
+def _indices(lower: Fraction | None, upper: Fraction | None) -> range | None:
+    """The whole numbers from ``lower`` to ``upper``, none when ``upper`` is
+    ``lower - 1`` (the empty sum); ``None`` when the bounds are not whole,
+    lie the wrong way round or are more than :data:`MAX_TERMS` apart."""
+    if lower is None or upper is None or lower.denominator != 1 or upper.denominator != 1:
+        return None
+    first, last = int(lower), int(upper)
+    if last < first - 1 or last - first >= MAX_TERMS:
+        return None
+    return range(first, last + 1)
+
+
+def _combinatorial(fn: str, args: list[Fraction | None]) -> Fraction | None:
+    """``n!`` for a whole ``n \\ge 0``; ``\\binom{a}{k} = a(a-1)…(a-k+1)/k!``
+    for a whole ``k \\ge 0`` and any ``a`` (0 for a whole ``a`` from 0 to
+    ``k - 1``)."""
+    if any(a is None for a in args):
+        return None
+    *tops, k = (a for a in args if a is not None)
+    if k.denominator != 1 or not 0 <= k <= MAX_FACTORIAL:
+        return None
+    if fn == "factorial":
+        return Fraction(factorial(int(k)))
+    (a,) = tops
+    if _bits(a) * k > MAX_EXACT_BITS:
+        return None
+    value = Fraction(1)
+    for i in range(int(k)):
+        value *= (a - i) / Fraction(i + 1)
+    return value
 
 
 _FUNCTIONS: dict[str, Callable[[Mpc], Mpc]] = {
@@ -244,7 +351,7 @@ _SPECIAL: dict[str, Callable[..., Mpc]] = {
 conventions, which are the IR's (:data:`incal.ir.nodes.KNOWN_FUNCTIONS`):
 parameter ``m = k^2`` for the elliptic integrals, principal branches."""
 
-KNOWN_FUNCTIONS = frozenset({*_FUNCTIONS, *_SPECIAL, "log", "polylog"})
+KNOWN_FUNCTIONS = frozenset({*_FUNCTIONS, *_SPECIAL, *COMBINATORIAL, "log", "polylog"})
 """Functions with a value; any other name is an unknown function."""
 
 
@@ -296,7 +403,12 @@ def mp_value(
 ) -> Mpc | None:
     """Value at ``env`` with the current mpmath precision, as an mpmath
     number (possibly complex), or ``None`` where undefined/unsupported.
-    ``functions`` gives values to unknown functions by name."""
+    ``functions`` gives values to unknown functions by name.
+
+    Limits and integrals need a precision well above
+    :data:`QUAD_GUARD_DIGITS`: they are accurate to
+    ``10^-(dps - QUAD_GUARD_DIGITS)``, which says nothing at mpmath's
+    default of 15 digits."""
     try:
         v = _mp(expr, env, functions)
     except (ZeroDivisionError, ValueError, OverflowError):
@@ -370,7 +482,41 @@ def _mp(e: Expr, env: Mapping[Sym, Mpc], fns: Functions = _NO_FUNCTIONS) -> Mpc 
         return _definite(e, env, fns)
     if isinstance(e, Limit):
         return _limit(e, env, fns)
+    if isinstance(e, BigOperator):
+        return _finite(e, env, fns)
     return None
+
+
+def _whole(v: Mpc | None) -> Fraction | None:
+    """A numerical value that is exactly a whole number."""
+    if v is None or mpmath.im(v) != 0 or not mpmath.isfinite(v):
+        return None
+    r = mpmath.re(v)
+    return Fraction(int(r)) if abs(r) <= MAX_WHOLE and r == int(r) else None
+
+
+MAX_WHOLE = 10**9
+"""The largest index at which terms are evaluated."""
+
+
+def _finite(e: BigOperator, env: Mapping[Sym, Mpc], fns: Functions) -> Mpc | None:
+    """A finite sum or product, term by term; an infinite one has no value."""
+    if e.is_infinite:
+        return None
+    lower, upper = _mp(e.lower, env, fns), _mp(e.upper, env, fns)
+    indices = _indices(_whole(lower), _whole(upper))
+    if indices is None:
+        return None
+    acc = mpmath.mpf(0 if isinstance(e, Sum) else 1)
+    with _counted(len(indices)) as allowed:
+        if not allowed:
+            return None
+        for i in indices:
+            v = _mp(e.expr, {**env, e.var: mpmath.mpf(i)}, fns)
+            if v is None:
+                return None
+            acc = acc + v if isinstance(e, Sum) else acc * v
+    return acc
 
 
 QUAD_GUARD_DIGITS = 20
@@ -543,6 +689,8 @@ def _apply(e: Apply, env: Mapping[Sym, Mpc], fns: Functions) -> Mpc | None:
         return None
     if e.fn not in SCALE_FREE and any(_huge(a) for a in args):
         return None
+    if e.fn in COMBINATORIAL:
+        return _mp_combinatorial(e.fn, args)
     if e.fn == "log":
         base, x = args
         if base in (0, 1) or x == 0:
@@ -565,6 +713,21 @@ def _apply(e: Apply, env: Mapping[Sym, Mpc], fns: Functions) -> Mpc | None:
     if e.fn in ("ln", "Ci", "Chi", "li", "Ei") and args[0] == 0:
         return None  # logarithmic singularities at 0 (li at 1 is caught by mpmath)
     value = fn(args[0])
+    return value if mpmath.isfinite(value) else None
+
+
+def _mp_combinatorial(fn: str, args: list[Mpc]) -> Mpc | None:
+    """``n!`` and ``\\binom{a}{k}`` where the lower argument (``n``, ``k``)
+    is a whole number ``\\ge 0`` (up to :data:`MAX_ARGUMENT_BITS` bits):
+    ``n!`` of a large ``n`` is a float with a large exponent, which the
+    limits ``n → ∞`` need."""
+    k = args[-1]
+    if mpmath.im(k) != 0 or not mpmath.isfinite(k) or k < 0 or not mpmath.isint(k):
+        return None
+    try:
+        value = mpmath.factorial(k) if fn == "factorial" else mpmath.binomial(args[0], k)
+    except (ValueError, OverflowError, ZeroDivisionError):
+        return None
     return value if mpmath.isfinite(value) else None
 
 
@@ -616,7 +779,11 @@ def _limit(e: Limit, env: Mapping[Sym, Mpc], fns: Functions) -> Mpc | None:
     for a limit that is infinite, ``None`` when it cannot be told."""
     if any(isinstance(n, (Integral, Derivative, Limit)) for _, n in e.expr.walk()):
         return None  # quadrature at every stage would cost seconds
+    if e.expr.free_of(e.var):
+        return _mp(e.expr, env, fns)
     infinite = _infinity(e.point)
+    if e.var.domain is Domain.INTEGER:
+        return _sequence(e, env, fns) if infinite == 1 else None
     if infinite:
         return _one_sided(e, env, fns, infinite)
     if e.side is not None:
@@ -628,6 +795,31 @@ def _limit(e: Limit, env: Mapping[Sym, Mpc], fns: Functions) -> Mpc | None:
         return above if above == below else None
     scale = max(mpmath.mpf(1), abs(above))
     return above if abs(above - below) <= _limit_tolerance(mpmath.mp.dps) * scale else None
+
+
+SEQUENCE_OFFSETS = (0, 1, 2, 3)
+"""Added to the samples ``10^{2^k}`` of a limit over the whole numbers,
+which are all even and the same modulo 3: ``(-1)^n`` has the value 1 at
+every one of them."""
+
+
+def _sequence(e: Limit, env: Mapping[Sym, Mpc], fns: Functions) -> Mpc | None:
+    """The limit of a sequence, when it is the same along ``10^{2^k} + j``
+    for every ``j`` of :data:`SEQUENCE_OFFSETS`."""
+    found: Mpc | None = None
+    for j in SEQUENCE_OFFSETS:
+        body = substitute(e.expr, {e.var: Add((e.var, Int(j)))}) if j else e.expr
+        value = _one_sided(Limit(body, e.var, e.point), env, fns, 1)
+        if value is None:
+            return None
+        if found is None:
+            found = value
+        elif mpmath.isinf(found) or mpmath.isinf(value):
+            if found != value:
+                return None
+        elif abs(found - value) > _limit_tolerance(mpmath.mp.dps) * max(1, abs(found)):
+            return None
+    return found
 
 
 def _infinity(e: Expr) -> int:

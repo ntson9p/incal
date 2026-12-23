@@ -34,6 +34,7 @@ from incal.ir.build import (
 )
 from incal.ir.nodes import (
     ARITIES,
+    COMBINATORIAL,
     KNOWN_FUNCTIONS,
     Add,
     Dec,
@@ -325,7 +326,8 @@ def test_function_commands(name: str) -> None:
     assert p(f"\\{name}(x)") == apply(name, x)
 
 
-ONE_ARGUMENT = {f for f in KNOWN_FUNCTIONS if 1 in ARITIES.get(f, (1,))}
+NAMED = KNOWN_FUNCTIONS - COMBINATORIAL  # n! and binomials are written with signs
+ONE_ARGUMENT = {f for f in NAMED if 1 in ARITIES.get(f, (1,))}
 
 
 @pytest.mark.parametrize(
@@ -336,7 +338,7 @@ def test_operatorname_for_other_known_functions(name: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "name", sorted(f for f in KNOWN_FUNCTIONS - ONE_ARGUMENT - {"log", "polylog"} if f.isalpha())
+    "name", sorted(f for f in NAMED - ONE_ARGUMENT - {"log", "polylog"} if f.isalpha())
 )
 def test_functions_of_several_arguments_need_them(name: str) -> None:
     with pytest.raises(ParseError) as err:
@@ -704,8 +706,8 @@ ERRORS = [
     ("x\\sinx", "parse-unknown-command", (1, 6)),
     ("\\int x", "parse-integral-missing-differential", (0, 6)),
     ("1<x>2", "parse-chained-relation", (3, 4)),
-    ("x!", "parse-unsupported", (1, 2)),
-    ("\\sum x", "parse-unsupported", (0, 4)),
+    ("x!!", "parse-unsupported", (0, 3)),
+    ("\\sum x", "parse-sum-subscript", (0, 4)),
     ("x^2'", "parse-prime-after-power", (0, 4)),
     ("x @ y", "parse-unexpected-character", (2, 3)),
     ("2.", "parse-unexpected-character", (1, 2)),

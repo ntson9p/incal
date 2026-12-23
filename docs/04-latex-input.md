@@ -195,8 +195,9 @@ hint.
   exist" is an answer with both one-sided limits shown (Phase 3 work
   package P3.6).
 - Not yet: an expression made of several limits (`2\lim_{x\to 0} …`),
-  limits in several variables (`(x,y)\to(0,0)`, Phase 6), `\lfloor x\rfloor`
-  and factorials (`n!`, Phase 7).
+  limits in several variables (`(x,y)\to(0,0)`, Phase 6) and
+  `\lfloor x\rfloor`. A factorial of the variable makes it a whole number
+  (`\lim_{n\to\infty} \frac{n!}{n^n}`, §4.7).
 
 ### 4.4 Equations: input conventions (Phase 4)
 
@@ -356,6 +357,51 @@ hint.
   identity that is not trigonometric (`\cosh^2 x - \sinh^2 x = 1`) is
   `id-not-proved`. The other tasks in several variables are answered
   `analysis-not-yet`.
+
+### 4.7 Sums, products and series: input conventions (Phase 5, [ADR-0019](adr/0019-sums-and-series.md))
+
+| Problem | LaTeX (examples) | `task` |
+|---|---|---|
+| finite sum or product | `\sum_{k=1}^{n} k^2`, `\sum_{k=1}^{100} k`, `\prod_{k=1}^{n} \frac{k+1}{k}` | `auto` |
+| infinite sum or product | `\sum_{n=1}^{\infty} \frac{1}{n^2}`, `\sum_{n \ge 1} \frac{1}{n^2}` | `auto` |
+| does it converge? | `\sum_{n=1}^{\infty} \frac{(-1)^n}{\sqrt{n}}`; a power series: `\sum_{n=1}^{\infty} \frac{x^n}{n}` | `convergence` |
+| Taylor series, Taylor polynomial | `e^x`; `\ln x,\ x=1`; `\cos x,\ x=0,\ n=4` | `taylor` |
+| expansion at a point | `\frac{1}{x(1-x)},\ x=0`; `\sqrt{x^2+x},\ x=\infty` | `series` |
+
+- **The index** is one letter, and both bounds are needed; `n \ge 1` alone
+  goes to `\infty`. The index and every letter in a bound are whole
+  numbers. `i` and `e` are letters when they are an index.
+- **What the sum covers:** the product after it, with `\cdot`, `\times`
+  and `/` in it (`\sum_{n=1}^{\infty} n \cdot 2^{-n}`), up to a `+`, `-`,
+  relation or comma. When the index occurs after that
+  (`\sum_{k=1}^{n} k^2 + k`), the input is refused and asks for brackets
+  (`parse-sum-scope`).
+- **Factorials** bind before powers: `n!^2` is `(n!)^2`, `2n!` is
+  `2(n!)`. `2^n!` and `\sin(n)!` are refused (`parse-factorial-scope`). `\binom{n}{k}`
+  (also `\dbinom`, `\tbinom`) is the binomial coefficient.
+- **`taylor` and `series`**: the function, then `x=a` (the centre, 0
+  without it; `\infty` only for `series`), then `n=4` (the degree, 0 to
+  20).
+- **Whole-number letters** (the letters of a bound, a factorial or a
+  binomial coefficient) are whole numbers everywhere in the problem. The
+  tasks for real variables refuse them (`\frac{d}{dn} n!`,
+  `route-whole-number`); a limit takes them for `n \to \infty` only
+  (`\lim_{n\to\infty} \frac{n!}{n^n}`; elsewhere `route-sequence-limit`).
+  "Does not exist" is not answered for such a limit yet: the methods and
+  the engines look at real `n`, where `\cos(\pi n!)` has no limit, while
+  over the whole numbers it is 1.
+- **Not read:** `n!!`, a list with dots (`1+\frac{1}{2}+\cdots`),
+  `\choose` (write `\binom{n}{k}`), sequences such as `a_n` (they come with
+  the recurrences, P5.7), and a sum together with an equation, a derivative,
+  an integral or a limit.
+- Errors of the parser: `parse-sum-subscript`, `parse-sum-bounds`,
+  `parse-sum-missing-operand`, `parse-sum-scope`, `parse-factorial-scope`.
+  Errors of the router: `route-sum-task`, `route-sum-form`,
+  `route-sum-calculus`, `route-sum-bounds`, `route-sum-order` (the upper
+  bound is below the lower one), `route-convergence-form`,
+  `route-taylor-form`, `route-taylor-variables`, `route-taylor-centre`,
+  `route-taylor-degree`, `route-whole-number`, `route-sequence-limit`. A kind without a solver yet
+  answers `unsolved` with `series-not-yet`.
 
 ## 5. Errors
 

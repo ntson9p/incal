@@ -20,12 +20,14 @@ from collections.abc import Mapping
 
 from incal.ir.claims import PARTS_LATEX, PHRASES
 from incal.ir.nodes import (
+    COMBINATORIAL,
     SPECIAL_FUNCTIONS,
     Add,
     And,
     Apply,
     Approx,
     At,
+    BigOperator,
     Bounds,
     Claim,
     Const,
@@ -104,7 +106,8 @@ CONNECTIVES = {"And": "\\text{ and }", "Or": "\\text{ or }"}
 first release; they move to the message files with a second locale
 (ADR-0017 §1)."""
 _SETS = {SetKind.REALS: "\\mathbb{R}", SetKind.INTEGERS: "\\mathbb{Z}"}
-_TALL = ("\\frac", "\\int", "\\sum", "\\prod", "\\lim", "\\sqrt")
+_TALL = ("\\frac", "\\int", "\\sum", "\\prod", "\\lim", "\\sqrt", "\\binom")
+_BIG = {"Sum": "\\sum", "Product": "\\prod"}
 _COLORS = ("#1565c0", "#c62828", "#2e7d32", "#6a1b9a", "#ef6c00", "#00838f")
 
 
@@ -236,14 +239,15 @@ def precedence(expr: Expr) -> int:
         return PREC_ADD
     if isinstance(expr, Neg):
         return PREC_NEG
-    if isinstance(expr, (Mul, Integral, Limit)):
+    if isinstance(expr, (Mul, Integral, Limit, BigOperator)):
         return PREC_MUL
     if isinstance(expr, (Derivative, At)):  # (\left. … \right|_{x=1})^{2}
         return PREC_APPLY
     if isinstance(expr, Bounds):  # \left[ … \right]_{0}^{1} is bracketed already
         return PREC_ATOM
     if isinstance(expr, Apply):
-        return PREC_ATOM if expr.fn == "abs" or not expr.is_known else PREC_APPLY
+        own = expr.fn in ("abs", "binomial") or not expr.is_known
+        return PREC_ATOM if own else PREC_APPLY
     if isinstance(expr, Pow):
         return PREC_POW
     if isinstance(expr, Int) and expr.value < 0:
@@ -382,6 +386,14 @@ class _Printer:
             side = f"^{{{e.side}}}" if e.side else ""
             body = self.p(e.expr, (*path, 0), PREC_MUL + 1)
             return f"\\lim_{{{var}\\to {point}{side}}} {body}"
+        if isinstance(e, BigOperator):
+            # \sum runs over the product after it, up to a + or a - (ADR-0019 §3)
+            body = self.p(e.expr, (*path, 0), PREC_MUL)
+            if body.startswith("-"):
+                body = paren(body)
+            var = self.p(e.var, (*path, 1), PREC_ATOM)
+            lo, hi = self.p(e.lower, (*path, 2), 0), self.p(e.upper, (*path, 3), 0)
+            return f"{_BIG[type(e).__name__]}_{{{var}={lo}}}^{{{hi}}} {body}"
         if isinstance(e, Eq):
             return f"{self.p(e.lhs, (*path, 0), PREC_ADD)} = {self.p(e.rhs, (*path, 1), PREC_ADD)}"
         if isinstance(e, (Approx, Ne, Lt, Le, Gt, Ge)):
@@ -457,9 +469,9 @@ class _Printer:
             # (\sin x y is \sin(xy)) up to the next function name: close it
             # with brackets unless a function follows (\sin x\cos x).
             closed = i < n - 1 and not _leads_with_function(e.factors[i + 1])
-            if isinstance(f, Integral):
-                # 3\int f\,dx: the integral runs to its dx, so only the last
-                # factor goes without brackets
+            if isinstance(f, (Integral, BigOperator)):
+                # 3\int f\,dx: the integral runs to its dx (a sum over every
+                # factor after it), so only the last factor goes without brackets
                 prec = 0 if i == n - 1 else PREC_ATOM + 1
                 s, s_plain = self.p(f, fp, prec), plain.p(f, fp, prec)
             else:
@@ -467,7 +479,9 @@ class _Printer:
             if i > 0 and s_plain.startswith("-"):
                 s, s_plain = paren(s), paren(s_plain)
             if prev is not None and (
-                _needs_cdot(prev, prev_plain, s_plain) or _fractions_side_by_side(prev, f)
+                _needs_cdot(prev, prev_plain, s_plain)
+                or _fractions_side_by_side(prev, f)
+                or _bare_factorial(f, s_plain)
             ):
                 out += " \\cdot "
             elif _ends_in_control_word(prev_plain) and s_plain[:1].isalpha():
@@ -518,6 +532,11 @@ class _Printer:
         if phrase.layout == "relation":
             lhs, rhs = (self.p(t, (*path, i), PREC_ADD) for i, t in enumerate(e.items))
             return f"{lhs} {phrase.one} {rhs}"
+        if phrase.layout == "words":
+            return f"\\text{{{phrase.one}}}"
+        if phrase.layout == "expansion":
+            sides = [self.p(t, (*path, i), PREC_ADD) for i, t in enumerate(e.items)]
+            return " = ".join(sides) + phrase.one
         items = [self.p(t, (*path, i), PREC_REL) for i, t in enumerate(e.items)]
         if phrase.layout == "subject":
             return f"{items[0]} \\text{{{phrase.one}}}"
@@ -531,6 +550,10 @@ class _Printer:
         args = [self.p(a, (*path, i), 0) for i, a in enumerate(e.args)]
         if e.fn == "abs":
             return f"\\left|{args[0]}\\right|"
+        if e.fn == "factorial":
+            return f"{self.p(e.args[0], (*path, 0), PREC_ATOM)}!"
+        if e.fn == "binomial":
+            return f"\\binom{{{args[0]}}}{{{args[1]}}}"
         if e.fn == "exp":
             return f"e^{{{args[0]}}}"
         if e.fn == "log":
@@ -585,9 +608,9 @@ def _leads_with_function(e: Expr) -> bool:
     return isinstance(e, Pow) and _is_fn_power(e)
 
 
-_NOT_FUNCTION_TOKENS = frozenset({"abs", "exp", "digamma", "polygamma"})
+_NOT_FUNCTION_TOKENS = frozenset({"abs", "exp", "digamma", "polygamma", *COMBINATORIAL})
 """Known functions whose printed form does not start with a function name:
-``|x|``, ``e^{x}``, and ``\\psi(x)``, which the parser reads as a call of
+``|x|``, ``e^{x}``, ``n!``, ``\\binom{n}{k}``, and ``\\psi(x)``, which the parser reads as a call of
 the letter ψ (``\\sin x\\psi(x)`` is ``\\sin(x\\psi(x))``)."""
 
 
@@ -671,6 +694,7 @@ def _is_fn_power(e: Pow) -> bool:
         isinstance(base, Apply)
         and base.is_known
         and base.fn not in ("abs", "digamma")  # |x|^{2}; \\psi^{2}(x) is ψ²·x
+        and base.fn not in COMBINATORIAL  # (n!)^{2}
         and len(base.args) == 1
         and "fn_power" in e.hints()
         and not _is_minus_one(e.exp)
@@ -702,6 +726,12 @@ def _fractions_side_by_side(prev: Expr, nxt: Expr) -> bool:
 
 def _is_number(e: Expr) -> bool:
     return not any(isinstance(n, Sym) for _, n in e.walk())
+
+
+def _bare_factorial(e: Expr, plain: str) -> bool:
+    """``n!`` after another factor: ``2n!`` could be read ``(2n)!``, so it
+    is written ``2 \\cdot n!``; ``n(n - 1)!`` is clear."""
+    return isinstance(e, Apply) and e.fn == "factorial" and not plain.startswith(("(", "\\left("))
 
 
 def _needs_cdot(prev: Expr, prev_plain: str, nxt_plain: str) -> bool:

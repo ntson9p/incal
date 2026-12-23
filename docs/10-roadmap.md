@@ -535,8 +535,33 @@ infinite sums and products (telescoping, known series, Gosper/Zeilberger
 through the portfolio); recurrences and generating functions; first- and
 second-order ODEs via `classify_ode` + templates, initial-value problems,
 numeric ODE methods (Euler, Runge–Kutta); Laplace, Fourier, Mellin and Z
-transforms and inverses; Fourier series. **Rubi rules compiled into `incal`
-rules** if the Phase 2 spike chose that route.
+transforms and inverses; Fourier series. (Compiled Rubi rules are not part
+of it: the Phase 2 spike did not choose that route,
+[ADR-0016](adr/0016-no-runtime-rubi-provider.md).)
+
+The phase is developed on the branch `phase-5`, cut from `main` after the
+merge of Phase 4. The order is the product owner's choice of 2026-12-23:
+sums and series ([ADR-0019](adr/0019-sums-and-series.md)), then ODEs, then
+transforms. ODEs and transforms start with their own contracts and product
+questions. The work packages, in order:
+
+| Package | Content | Status |
+|---|---|---|
+| P5.0 | Contracts for sums and series: ADR-0019; `Sum`, `Product`, factorials and binomials in the IR, the parser, the printers and the SymPy adapter; the tasks `convergence`, `taylor` and `series` and their inputs | done (2026-12-23) |
+| P5.1 | Values of factorials and binomials (`3! = 6`); finite sums and products: linearity, the power-sum formulas, geometric sums, telescoping with partial fractions, `k \cdot k!`; the induction certificate; values from the engines (Gosper, Zeilberger) where no method applies | |
+| P5.2 | Convergence of series of numbers: the tests of ADR-0019 §6 with their certificates, absolute and conditional; limits of sequences that do not exist (`(-1)^n`) | |
+| P5.3 | Values of infinite sums and products: geometric, telescoping, known series; enclosures for the values of the engines | |
+| P5.4 | Power series: radius and interval of convergence, their sums | |
+| P5.5 | `taylor`: polynomials, and series with their general term and where they hold | |
+| P5.6 | `series`: Laurent, Puiseux and asymptotic expansions | |
+| P5.7 | Recurrences: linear with constant coefficients (characteristic equation), first order, generating functions | |
+| P5.8 | Corpora for sums and series, their CI gate, docs | |
+| P5.9 | ODE contracts (its own ADR and product questions) | |
+| P5.10 | First-order ODEs: separable, linear, exact, Bernoulli, homogeneous; initial values | |
+| P5.11 | Second-order linear ODEs: constant coefficients, undetermined coefficients, variation of parameters, Cauchy–Euler; initial values | |
+| P5.12 | Numerical ODE methods (Euler, Runge–Kutta) with tables; power-series solutions; ODE corpora and gate | |
+| P5.13 | Transform contracts (its own ADR and product questions); Laplace transforms and inverses, ODEs by Laplace | |
+| P5.14 | Fourier series; Fourier, Mellin and Z transforms; corpora and gate; the phase's exit review | |
 
 ## Phase 6 — Linear algebra, multivariable and vector calculus, complex analysis (≈ 10 weeks)
 

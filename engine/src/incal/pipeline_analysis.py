@@ -185,11 +185,11 @@ def solve_analysis_problem(
     fn = problem.function
     task = problem.task
     if fn is None or task not in SOLVERS or (fn.constraints and task not in OPTIMIZATION_TASKS):
-        return _unsolved(source, problem, bundle, "analysis-not-yet")
+        return unsolved(source, problem, bundle, "analysis-not-yet")
     try:
         constraints = _constraints(fn.name, fn.variables, fn.constraints)
     except AnalysisError as err:
-        return _unsolved(source, problem, bundle, err.key)
+        return unsolved(source, problem, bundle, err.key)
     d = Definition(fn.name, fn.variables, fn.body, fn.interval, constraints)
     ctx = Context(variable=d.x, locale=bundle.locale)
     symbolic = _symbolic_check() if use_oracle else None
@@ -200,9 +200,9 @@ def solve_analysis_problem(
     try:
         found = SOLVERS[task](d, ctx, symbolic, compare, use_oracle)
     except AnalysisError as err:
-        return _unsolved(source, problem, bundle, err.key)
+        return unsolved(source, problem, bundle, err.key)
     if found.answer is None or found.status == "unsolved":
-        return _unsolved(source, problem, bundle, "analysis-unverified")
+        return unsolved(source, problem, bundle, "analysis-unverified")
     return _document(source, problem, bundle, d, found)
 
 
@@ -1527,7 +1527,7 @@ def _document(
     )
 
 
-def _unsolved(source: str, problem: Problem, bundle: Bundle, key: str) -> SolutionDoc:
+def unsolved(source: str, problem: Problem, bundle: Bundle, key: str) -> SolutionDoc:
     from incal.pipeline import _localized, _problem_doc, _vdoc  # noqa: PLC0415 - imports this module
 
     return SolutionDoc(

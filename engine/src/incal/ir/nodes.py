@@ -134,7 +134,7 @@ class Expr:
     def free_symbols(self) -> tuple[Sym, ...]:
         """Symbols occurring in the tree, sorted by name (deterministic).
 
-        Bound variables (of derivatives, integrals, limits) are included when
+        Bound variables (of derivatives, integrals, limits, sums) are included when
         they occur; callers that need scoping handle it themselves.
         """
         found = {node for _, node in self.walk() if isinstance(node, Sym)}
@@ -369,6 +369,8 @@ KNOWN_FUNCTIONS: frozenset[str] = (
             "ln",
             "log",
             "abs",
+            "factorial",
+            "binomial",
         }
     )
     | frozenset(
@@ -431,6 +433,10 @@ and ``C(x)``, the polylogarithm ``\\operatorname{Li}_s(z)``, and:
 * ``digamma(x)``: ``ψ(x) = Γ'(x)/Γ(x)``, and ``polygamma(n, x)``: its
   ``n``-th derivative ``ψ^{(n)}(x)``.
 
+``factorial(n)`` is ``n!`` and ``binomial(n, k)`` is ``\\binom{n}{k}``
+(ADR-0019 §4), with values for whole ``n \\ge 0`` and whole ``k \\ge 0``
+only (:data:`COMBINATORIAL`).
+
 Their values are mpmath's (:mod:`incal.verify.evaluate`)."""
 
 ARITIES: dict[str, tuple[int, ...]] = {
@@ -443,15 +449,21 @@ ARITIES: dict[str, tuple[int, ...]] = {
     "expint": (2,),
     "digamma": (1,),
     "polygamma": (2,),
+    "factorial": (1,),
+    "binomial": (2,),
 }
 """Numbers of arguments of the built-in functions with more than one, or
 with a choice (``EllipticE(m)`` and ``EllipticE(φ, m)``); ``log`` and
 ``polylog`` have their own checks."""
 
+COMBINATORIAL: frozenset[str] = frozenset({"factorial", "binomial"})
+"""Functions of whole numbers with their own notation, ``n!`` and
+``\\binom{n}{k}``: never read or written by their names."""
+
 SPECIAL_FUNCTIONS: frozenset[str] = frozenset(
     {"erf", "erfc", "erfi", "Si", "Ci", "Shi", "Chi", "Ei", "li", "Gamma"}
     | {"FresnelS", "FresnelC", "polylog"}
-    | set(ARITIES)
+    | (set(ARITIES) - COMBINATORIAL)
 )
 """The special functions among :data:`KNOWN_FUNCTIONS`: always printed with
 brackets, ``\\operatorname{erf}(x)``."""
@@ -624,6 +636,53 @@ class Bounds(Expr):
 
 
 @dataclass(frozen=True, slots=True)
+class BigOperator(Expr):
+    """``expr`` for each whole ``var`` from ``lower`` to ``upper``, joined by
+    one operation (:class:`Sum`, :class:`Product`; ADR-0019 §4).
+
+    ``var`` is the index: it is bound in ``expr`` (not in the bounds) and has
+    the domain ``INTEGER``. ``upper`` can be ``∞``. ``upper = lower - 1`` is
+    the empty sum 0 (the empty product 1); a smaller ``upper`` has no value.
+    """
+
+    expr: Expr
+    var: Sym
+    lower: Expr
+    upper: Expr
+    meta: Meta | None = field(default=_NO_META, compare=False, hash=False, repr=False)
+
+    def __post_init__(self) -> None:
+        if isinstance(self.var, Sym) and self.var.domain is not Domain.INTEGER:
+            raise ValueError("the index of a sum or product is a whole number (Domain.INTEGER)")
+
+    def children(self) -> tuple[Expr, ...]:
+        return (self.expr, self.var, self.lower, self.upper)
+
+    def rebuild(self, children: tuple[Expr, ...]) -> Expr:
+        expr, var, lower, upper = children
+        if not isinstance(var, Sym):
+            raise TypeError("the index of a sum or product must be a Sym")
+        return type(self)(expr, var, lower, upper, self.meta)
+
+    @property
+    def is_infinite(self) -> bool:
+        """The upper bound is ``∞``."""
+        return isinstance(self.upper, Const) and self.upper.kind is ConstKind.INF
+
+
+@dataclass(frozen=True, slots=True)
+class Sum(BigOperator):
+    """``\\sum_{var=lower}^{upper} expr``. (The parser's ``RSum`` is a
+    written addition, an :class:`Add` here.)"""
+
+
+@dataclass(frozen=True, slots=True)
+class Product(BigOperator):
+    """``\\prod_{var=lower}^{upper} expr``. (The parser's ``RProduct`` is a
+    written multiplication, a :class:`Mul` here.)"""
+
+
+@dataclass(frozen=True, slots=True)
 class Tuple(Expr):
     """An ordered list: a point ``(1, 2)`` or a problem with parameters
     (``x^2, x=1``). Has no numeric value."""
@@ -684,6 +743,12 @@ class Claim(Expr):
             raise ValueError(f"a {self.kind!r} claim names one function")
         if phrase.layout == "relation" and len(self.items) != 2:
             raise ValueError(f"a {self.kind!r} claim has two sides")
+        if phrase.layout == "label" and not phrase.none and not self.items:
+            raise ValueError(f"a {self.kind!r} claim lists something")
+        if phrase.layout == "words" and self.items:
+            raise ValueError(f"a {self.kind!r} claim lists nothing")
+        if phrase.layout == "expansion" and len(self.items) < 2:
+            raise ValueError(f"a {self.kind!r} claim has a function and its first terms")
 
     def children(self) -> tuple[Expr, ...]:
         return self.items

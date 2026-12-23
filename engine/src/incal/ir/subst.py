@@ -3,15 +3,16 @@
 Used to evaluate at a point (``x → 2``) and to view dependent variables as
 symbols (``y(x) → y``). Replacement is outermost first, so a key that is a
 larger tree wins over a smaller key inside it. A node that binds a replaced
-symbol (``\\frac{d}{dx}``, ``|_{x=a}``, ``\\int … dx``, ``\\lim_{x→a}``) keeps
-the symbol inside: only its free occurrences change.
+symbol (``\\frac{d}{dx}``, ``|_{x=a}``, ``\\int … dx``, ``\\lim_{x→a}``,
+``\\sum_{n=1}^{…}``) keeps the symbol inside: only its free occurrences
+change.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping
 
-from incal.ir.nodes import At, Bounds, Derivative, Expr, Integral, Limit, Sym
+from incal.ir.nodes import At, BigOperator, Bounds, Derivative, Expr, Integral, Limit, Sym
 
 
 def substitute(expr: Expr, mapping: Mapping[Expr, Expr]) -> Expr:
@@ -36,7 +37,7 @@ def _sub(e: Expr, mapping: Mapping[Expr, Expr]) -> Expr:
 
 
 def _bound_variable(e: Expr) -> Sym | None:
-    if isinstance(e, (Derivative, At, Bounds, Integral, Limit)):
+    if isinstance(e, (Derivative, At, Bounds, Integral, Limit, BigOperator)):
         var = e.var
         return var if isinstance(var, Sym) else None
     return None
@@ -44,13 +45,15 @@ def _bound_variable(e: Expr) -> Sym | None:
 
 def _sub_free_parts(e: Expr, bound: Sym, mapping: Mapping[Expr, Expr]) -> Expr:
     """Inside a binder only the parts outside its scope change: the point of
-    ``At`` and of ``Limit``, the bounds of a definite integral."""
+    ``At`` and of ``Limit``, the bounds of a definite integral, sum or
+    product. A binder's children start with the expression and the
+    variable."""
     inner = {k: v for k, v in mapping.items() if k != bound and not k.contains(bound)}
     if isinstance(e, At):
         return At(_sub(e.expr, inner), e.var, _sub(e.point, mapping), e.meta)
     kids = e.children()
     new_kids = tuple(
-        k if k == bound else (_sub(k, inner) if i == 0 else _sub(k, mapping))
+        k if i == 1 else (_sub(k, inner) if i == 0 else _sub(k, mapping))
         for i, k in enumerate(kids)
     )
     return e if new_kids == kids else e.rebuild(new_kids)

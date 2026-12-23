@@ -8,7 +8,44 @@ here, with the engine's notable changes. The format follows
 [Semantic Versioning](https://semver.org/) for the contract (a new major
 version is a new `/vN/` and `incal.solution/N`).
 
-## [Unreleased] — Phase 4, on the branch `phase-4`
+## [Unreleased] — Phase 5, on the branch `phase-5`
+
+Sums and series ([ADR-0019](docs/adr/0019-sums-and-series.md)). These are
+additions to `incal.solution/1`: tasks, rule ids, message keys and error
+keys are open sets, and the schema does not change.
+
+### Added
+
+- Contracts for sums, products and series (P5.0). The parser reads
+  `\sum_{k=1}^{n} k^2`, `\sum_{n \ge 1} \frac{1}{n^2}`, `\prod`, `n!` and
+  `\binom{n}{k}`. An input that could be read in two ways is refused with
+  a hint: `\sum_{k=1}^{n} k^2 + k` (`parse-sum-scope`), `2^n!`
+  (`parse-factorial-scope`).
+- The tasks `convergence`, `taylor` and `series`. They and the values of
+  sums answer `unsolved` with `series-not-yet` until their packages come.
+- Limits, derivatives, integrals and equations take factorials and
+  binomials of numbers, and limits also of the variable
+  (`\lim_{n\to\infty} \frac{n!}{n^n} = 0`, `answer_only`). The variable is
+  then a whole number, so only `n \to \infty` is accepted
+  (`route-sequence-limit`), and "does not exist" is not answered yet.
+
+### Changed
+
+- `x!`, `\sum` and `\prod` are no longer `parse-unsupported`.
+
+### Fixed
+
+- `\int_0^{x} x\,dx` at `x = 2`: a bound that is just the letter of the
+  integral's own variable was not replaced.
+- A service worker could not start under its memory limit on machines with
+  many processors; CI's `service` job had failed since 2026-12-22.
+- The exact evaluator no longer runs for seconds or minutes on numbers with
+  millions of digits, such as `((9^{64})^{64})^{64}`; it leaves them to the
+  numerical check.
+- CI ran out of its 30 minutes for the engine's tests; they now run in four
+  parallel parts.
+
+## Phase 4 — on the branch `phase-4`, merged into `main`
 
 Equations ([ADR-0017](docs/adr/0017-equations-and-solution-sets.md)).
 These are additions to `incal.solution/1`: the task, rule ids, message

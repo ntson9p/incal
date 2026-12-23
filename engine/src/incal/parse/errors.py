@@ -38,7 +38,7 @@ key                                     example input
 ``parse-unknown-command``               ``\\foo``, ``\\sinx``
 ``parse-unknown-function``              ``\\operatorname{foo}``
 ``parse-unsupported-name``              ``\\mathrm{abc}``
-``parse-unsupported``                   later phases: ``x!``, ``\\sum``,
+``parse-unsupported``                   later phases: ``n!!``, ``\\cdots``,
                                         ``\\begin{cases}``, ``f^{-1}(x)``, ``[1,2]``,
                                         ``\\lim_{(x,y)\\to(0,0)}``, ``x\\Big|_0^1``
 ``parse-unexpected-character``          ``@``, a lone ``.``
@@ -65,6 +65,11 @@ key                                     example input
 ``parse-limit-missing-subscript``       ``\\lim x``
 ``parse-limit-subscript``               ``\\lim_{x} x``, ``\\lim_x x``
 ``parse-limit-missing-operand``         ``\\lim_{x\\to 0}``
+``parse-sum-subscript``                 ``\\sum k``, ``\\sum_{k} k``
+``parse-sum-bounds``                    ``\\sum_{k=1} k`` (no upper bound), or two of them
+``parse-sum-missing-operand``           ``\\sum_{k=1}^{n}``
+``parse-sum-scope``                     ``\\sum_{k=1}^{n} k^2 + k``
+``parse-factorial-scope``               ``2^n!``, ``\\sin(n)!``
 ``parse-misplaced-arrow``               ``x\\to 1``
 ======================================= ======================================================
 """

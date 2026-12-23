@@ -9,7 +9,7 @@ of everything it replaces (``\\left(`` → ``(`` with the span of
   ``\\limits`` and font commands (``\\mathbf``) are dropped; the token after
   ``\\,`` ``\\;`` ``\\:`` ``\\ `` or ``\\quad`` is marked ``space`` (it ends an
   unbracketed function argument);
-* ``\\dfrac``/``\\tfrac`` → ``\\frac``;
+* ``\\dfrac``/``\\tfrac`` → ``\\frac``; ``\\dbinom``/``\\tbinom`` → ``\\binom``;
 * ``\\left``/``\\right``/``\\bigl``… + delimiter → the plain delimiter;
   bars become ``\\lvert``/``\\rvert`` so the parser knows their side;
   ``\\left.`` / ``\\right.`` become the markers ``ldot`` / ``rdot`` (an
@@ -144,6 +144,9 @@ def _command(tokens: Sequence[Token], i: int, out: list[Token]) -> int:
         return i + 1
     if name in vocab.FRAC_ALIASES:
         out.append(Token(Kind.CMD, "frac", t.start, t.end))
+        return i + 1
+    if name in vocab.BINOMIALS:
+        out.append(Token(Kind.CMD, "binom", t.start, t.end))
         return i + 1
     if name in vocab.DELIMITER_SIDE:
         return _delimiter(tokens, i, out)

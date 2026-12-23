@@ -97,7 +97,7 @@ def has_claims(expr: Expr) -> bool:
 # -- the function ------------------------------------------------------------------
 def _function_problem(expr: Expr, task: str) -> Problem:
     items = expr.items if isinstance(expr, Tuple) and "bare" in expr.hints() else (expr,)
-    name, args, body = _definition(items[0])
+    name, args, body = function_definition(items[0])
     interval, constraints = _restrictions(items[1:], task)
     variables = _variables(task, args, body, constraints)
     if interval is not None and (len(variables) != 1 or interval.free_symbols() != variables):
@@ -126,7 +126,7 @@ def _odd_root_power(body: Expr) -> bool:
     return False
 
 
-def _definition(item: Expr) -> tuple[str, tuple[Sym, ...] | None, Expr]:
+def function_definition(item: Expr) -> tuple[str, tuple[Sym, ...] | None, Expr]:
     """``(name, arguments, body)`` of ``f(x)=E``, ``y=E`` or ``E``
     (arguments ``None`` when the input does not name them)."""
     if isinstance(item, Eq) and isinstance(item.lhs, Apply) and not item.lhs.is_known:

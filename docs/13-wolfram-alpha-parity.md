@@ -171,8 +171,8 @@ correct numeric one. Every one was caught (§9).
 | Antiderivative | d/dx F − f = 0 at random exact rational and high-precision points over the **whole** real domain (both signs), with a real-valued variable; an answer real only for some parameter values is checked, and shown, under conditions derived from it ([ADR-0015](adr/0015-answers-under-parameter-conditions.md)) | symbolic zero test; continuity of F on the intervals where it is used |
 | Definite / improper integral | rigorous numeric integration (`acb.integral`) or two independent mpmath methods | singularity scan of the interval; divergence detection |
 | Limit | numeric sequence towards the point at increasing precision, with extrapolation | two engines agree |
-| Infinite sum or product | `nsum`/`nprod` with acceleration | two engines agree; a convergence test |
-| Finite sum, recurrence | exact check for several *n* | initial terms |
+| Infinite sum or product | a proven convergence test first; then partial sums with a bound for the rest (`nsum` alone gave numbers for divergent series, [ADR-0019](adr/0019-sums-and-series.md)) | two engines agree |
+| Finite sum, recurrence | induction: `S(n) - S(n-1)` is the n-th term, and the first value; exact check for many *n* when the terms depend on *n* | initial terms |
 | Equation, system, inequality | exact substitution | completeness: root isolation for polynomials; sign-change scan otherwise; "may be incomplete" flag |
 | ODE | substitution (`checkodesol`), initial conditions | numeric solution comparison |
 | Transform | numeric forward/inverse at sample points | table identities |

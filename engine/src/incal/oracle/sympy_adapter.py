@@ -25,6 +25,7 @@ from incal.ir.nodes import (
     And,
     Apply,
     At,
+    BigOperator,
     Bounds,
     Const,
     ConstKind,
@@ -49,8 +50,10 @@ from incal.ir.nodes import (
     Neg,
     Or,
     Pow,
+    Product,
     Rat,
     Root,
+    Sum,
     Sym,
     Union,
 )
@@ -96,6 +99,8 @@ _FUNCS: dict[str, Any] = {
     "Gamma": sympy.gamma,
     "FresnelS": sympy.fresnels,
     "FresnelC": sympy.fresnelc,
+    "factorial": sympy.factorial,
+    "binomial": sympy.binomial,
     # the same arguments in the same order (parameter m = k^2 for the
     # elliptic integrals, as in IR; checked against mpmath in the tests)
     "EllipticF": sympy.elliptic_f,
@@ -196,6 +201,9 @@ def to_sympy(e: Expr) -> SympyExpr:
         if e.lower is None or e.upper is None:
             return sympy.Integral(f, x)
         return sympy.Integral(f, (x, to_sympy(e.lower), to_sympy(e.upper)))
+    if isinstance(e, BigOperator):
+        make = sympy.Sum if isinstance(e, Sum) else sympy.Product
+        return make(to_sympy(e.expr), (_symbol(e.var), to_sympy(e.lower), to_sympy(e.upper)))
     if isinstance(e, Eq):
         return sympy.Eq(to_sympy(e.lhs), to_sympy(e.rhs), evaluate=False)
     if isinstance(e, (Ne, Lt, Le, Gt, Ge)):
@@ -281,6 +289,17 @@ def from_sympy(s: SympyExpr) -> Expr:
         if len(limit) == 3:
             return Integral(from_sympy(s.function), var, from_sympy(limit[1]), from_sympy(limit[2]))
         return Integral(from_sympy(s.function), var)
+    if isinstance(s, (sympy.Sum, sympy.Product)) and len(s.limits) == 1:
+        ((index, lo, hi),) = s.limits
+        # the index is a whole number whatever SymPy assumed about it
+        whole = sympy.Symbol(index.name, integer=True)
+        kind = Sum if isinstance(s, sympy.Sum) else Product
+        return kind(
+            from_sympy(s.function.subs(index, whole)),
+            Sym(index.name, Domain.INTEGER),
+            from_sympy(lo),
+            from_sympy(hi),
+        )
     raise OracleError(f"cannot convert {type(s).__name__} from SymPy")
 
 

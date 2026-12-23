@@ -40,6 +40,7 @@ from incal.ir.nodes import (
     Add,
     Apply,
     At,
+    BigOperator,
     Bounds,
     Const,
     ConstKind,
@@ -233,7 +234,7 @@ def _nonzero(e: Expr) -> bool:
 # ---------------------------------------------------------------------------
 # Normalization
 # ---------------------------------------------------------------------------
-_UNTOUCHED = (Derivative, Integral, Limit, At, Bounds)
+_UNTOUCHED = (Derivative, Integral, Limit, At, Bounds, BigOperator)
 _SIDE_BY_SIDE = (Eq, Ne, Lt, Le, Gt, Ge, Tuple)
 
 

@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Final, Literal
 
-type Layout = Literal["label", "subject", "relation"]
+type Layout = Literal["label", "subject", "relation", "words", "expansion"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -24,8 +24,10 @@ class Phrase:
     (``vertical asymptotes: x = -1, x = 1``); ``one`` and ``many`` are the
     label for one item and for several. ``subject``: the one item, then
     ``one`` (``f is odd``). ``relation``: the two items with ``one`` between
-    them (``L \\equiv R``, LaTeX only). ``none``: the words for a claim that
-    lists nothing (``no vertical asymptotes``).
+    them (``L \\equiv R``, LaTeX only). ``words``: ``one`` alone, for a claim
+    without items (``diverges``). ``expansion``: the items joined by ``=``,
+    with dots after the last (``f = 1 + x + \\cdots``). ``none``: the words
+    for a claim that lists nothing (``no vertical asymptotes``).
     """
 
     layout: Layout
@@ -77,6 +79,20 @@ PHRASES: Final[dict[str, Phrase]] = {
     "identity": Phrase("relation", "\\equiv"),
     "not_identity": Phrase("relation", "\\not\\equiv"),
     "counterexample": _listed("counterexample: ", "", ""),
+    # convergence of a series of numbers (ADR-0019 §5)
+    "converges": Phrase("words", "converges"),
+    "converges_absolutely": Phrase("words", "converges absolutely"),
+    "converges_conditionally": Phrase("words", "converges conditionally"),
+    "diverges": Phrase("words", "diverges"),
+    # where a power series converges: "for" a statement, "for all" x, "only for" x = 0
+    "converges_for": _listed("converges for ", "", ""),
+    "converges_everywhere": _listed("converges for all ", "", ""),
+    "converges_only": _listed("converges only for ", "", ""),
+    "radius": _listed("radius of convergence: ", "", ""),
+    # expansions: the function, its series (if known) and its first terms
+    "expansion": Phrase("expansion", " + \\cdots"),
+    "valid_for": _listed("for ", "", ""),
+    "valid_everywhere": _listed("for all ", "", ""),
     # an input: the axis of a volume of revolution
     "about": _listed("about ", "", ""),
 }

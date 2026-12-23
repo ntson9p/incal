@@ -73,6 +73,7 @@ from incal.ir.nodes import (
     Add,
     Apply,
     At,
+    BigOperator,
     Bounds,
     Const,
     ConstKind,
@@ -163,6 +164,9 @@ def _sampled_symbols(e: Expr) -> set[Sym]:
         return inner | _sampled_symbols(e.lower) | _sampled_symbols(e.upper)
     if isinstance(e, Limit):
         return (_sampled_symbols(e.expr) - {e.var}) | _sampled_symbols(e.point)
+    if isinstance(e, BigOperator):
+        inner = _sampled_symbols(e.expr) - {e.var}
+        return inner | _sampled_symbols(e.lower) | _sampled_symbols(e.upper)
     if isinstance(e, Sym):
         return {e}
     out: set[Sym] = set()

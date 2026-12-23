@@ -24,3 +24,4 @@ Short records of the decisions that shape `incal`. Each has a status:
 | [0016](0016-no-runtime-rubi-provider.md) | No Rubi provider at runtime for now; groundwork (special functions, real forms, sign cases) first | Accepted |
 | [0017](0017-equations-and-solution-sets.md) | Equations: statements and sets in the IR, the `solve` task, steps as equivalences checked by certificates, real solutions by default | Accepted |
 | [0018](0018-function-analysis-optimization-applications.md) | Function analysis, optimization, applications and identity proofs: a task per property, claims in the IR, facts and claim certificates | Accepted |
+| [0019](0019-sums-and-series.md) | Sums, products and series: value or verdict, convergence proven before any value, `taylor`, `series` and `convergence` tasks | Accepted |

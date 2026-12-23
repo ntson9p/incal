@@ -204,6 +204,40 @@ class RLimit:
 
 
 @dataclass(frozen=True, slots=True)
+class RBig:
+    """``\\sum_{var=lower}^{upper} body`` (``op`` is ``"sum"``) or
+    ``\\prod`` (``"prod"``); ``upper`` is ``None`` for
+    ``\\sum_{n \\ge 1}``, which runs to ``∞``. ``head`` is the span of the
+    operator with its bounds. (:class:`RSum` and :class:`RProduct` are
+    written additions and multiplications.)"""
+
+    op: str
+    var: RLetter | RAtom
+    lower: Raw
+    upper: Raw | None
+    body: Raw
+    head: Span
+    span: Span
+
+
+@dataclass(frozen=True, slots=True)
+class RFactorial:
+    """``arg!``."""
+
+    arg: Raw
+    span: Span
+
+
+@dataclass(frozen=True, slots=True)
+class RBinom:
+    """``\\binom{top}{bottom}``."""
+
+    top: Raw
+    bottom: Raw
+    span: Span
+
+
+@dataclass(frozen=True, slots=True)
 class RAbs:
     """``|inner|`` or ``\\left| inner \\right|``."""
 
@@ -261,6 +295,9 @@ type Raw = (
     | RAt
     | RIntegral
     | RLimit
+    | RBig
+    | RFactorial
+    | RBinom
     | RAbs
     | RRel
     | RText
@@ -308,6 +345,13 @@ def children(raw: Raw) -> tuple[Raw, ...]:
         return (*bounds, raw.body, raw.var)
     if isinstance(raw, RLimit):
         return (raw.var, raw.point, raw.body)
+    if isinstance(raw, RBig):
+        upper = () if raw.upper is None else (raw.upper,)
+        return (raw.var, raw.lower, *upper, raw.body)
+    if isinstance(raw, RFactorial):
+        return (raw.arg,)
+    if isinstance(raw, RBinom):
+        return (raw.top, raw.bottom)
     if isinstance(raw, RAbs):
         return (raw.inner,)
     if isinstance(raw, RRel):

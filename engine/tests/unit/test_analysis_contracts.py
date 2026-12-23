@@ -67,8 +67,29 @@ def test_claim_kinds_are_checked() -> None:
 def test_every_kind_has_its_words() -> None:
     for kind, phrase in PHRASES.items():
         assert phrase.one, kind
-        if phrase.layout == "label" and kind not in ("counterexample", "about"):
+        if phrase.layout == "label" and kind not in ALWAYS_LIST:
             assert phrase.none, kind
+
+
+ALWAYS_LIST = {
+    "counterexample",
+    "about",
+    # where a series converges or an expansion holds (ADR-0019 §5)
+    "converges_for",
+    "converges_everywhere",
+    "converges_only",
+    "radius",
+    "valid_for",
+    "valid_everywhere",
+}
+"""Labels without words for an empty list: such a claim lists something."""
+
+
+@pytest.mark.parametrize("kind", sorted(ALWAYS_LIST))
+def test_a_claim_without_words_for_nothing_lists_something(kind: str) -> None:
+    assert not PHRASES[kind].none
+    with pytest.raises(ValueError, match="lists something"):
+        Claim(kind, ())
 
 
 # -- printing ----------------------------------------------------------------------

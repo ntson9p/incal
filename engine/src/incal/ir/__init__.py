@@ -4,6 +4,7 @@ See docs/03-math-core-ir.md.
 """
 
 from incal.ir.nodes import (
+    COMBINATORIAL,
     EMPTY_SET,
     INTEGERS,
     KNOWN_FUNCTIONS,
@@ -13,6 +14,7 @@ from incal.ir.nodes import (
     Apply,
     Approx,
     At,
+    BigOperator,
     Bounds,
     Claim,
     Const,
@@ -41,9 +43,11 @@ from incal.ir.nodes import (
     Or,
     Path,
     Pow,
+    Product,
     Rat,
     Root,
     SetKind,
+    Sum,
     Sym,
     Table,
     Tuple,
@@ -53,6 +57,7 @@ from incal.ir.nodes import (
 )
 
 __all__ = [
+    "COMBINATORIAL",
     "EMPTY_SET",
     "INTEGERS",
     "KNOWN_FUNCTIONS",
@@ -62,6 +67,7 @@ __all__ = [
     "Apply",
     "Approx",
     "At",
+    "BigOperator",
     "Bounds",
     "Claim",
     "Const",
@@ -90,9 +96,11 @@ __all__ = [
     "Or",
     "Path",
     "Pow",
+    "Product",
     "Rat",
     "Root",
     "SetKind",
+    "Sum",
     "Sym",
     "Table",
     "Tuple",

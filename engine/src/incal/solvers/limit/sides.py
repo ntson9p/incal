@@ -22,7 +22,21 @@ from fractions import Fraction
 from incal.algebra.terms import normalize
 from incal.core.steps import Derivation, Level, Msg, Param, Step, StepKind
 from incal.ir.build import num
-from incal.ir.nodes import Add, Apply, Const, ConstKind, Eq, Expr, Frac, Int, Limit, Mul, Neg, Sym
+from incal.ir.nodes import (
+    Add,
+    Apply,
+    Const,
+    ConstKind,
+    Domain,
+    Eq,
+    Expr,
+    Frac,
+    Int,
+    Limit,
+    Mul,
+    Neg,
+    Sym,
+)
 from incal.solvers.integral.common import FULL, as_poly, depends, rational
 from incal.solvers.limit.analysis import INF, NEG_INF, Approach, analyze, approach_of
 from incal.verify.limits import NO_LIMIT, WITNESS_INDEX, infinity_sign
@@ -57,8 +71,12 @@ def _targets(fn: str, sigma: int) -> tuple[_Target, _Target, _Target]:
 
 def oscillation(goal: Limit) -> Derivation | None:
     """The limit does not exist: ``h \\sin u`` or ``h \\cos u`` with
-    ``u → ±∞`` and ``h`` tending to a nonzero number or to ``±∞``."""
+    ``u → ±∞`` and ``h`` tending to a nonzero number or to ``±∞``. Not for
+    a sequence: the witnesses are real numbers, and ``\\cos(\\pi n!)``
+    has the limit 1 over the whole numbers."""
     f, t = goal.expr, goal.var
+    if t.domain is Domain.INTEGER:
+        return None
     at = approach_of(goal)
     if at is None:  # two-sided at a finite point: sequences from the right
         at = Approach(t, goal.point, 1)

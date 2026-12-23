@@ -67,6 +67,17 @@ class Iteration:
     count: int | None = None
 
 
+@dataclass(frozen=True)
+class Expansion:
+    """What ``taylor`` and ``series`` expand (ADR-0019 §2): the function,
+    the centre (``∞`` or ``-∞`` for ``series`` only) and the degree asked
+    for (``None``: the whole series, or the first terms)."""
+
+    function: Function
+    centre: Expr
+    degree: int | None = None
+
+
 class RouteError(ValueError):
     """The problem or the task is not supported; ``key`` is a message id."""
 
@@ -88,7 +99,8 @@ class Problem:
     """Which solver: ``derivative``, ``point``, ``line``, ``implicit``,
     ``integral`` (indefinite), ``definite``, ``limit``, ``equation``,
     ``inequality``, ``system``, ``iteration``, ``analysis``,
-    ``optimization``, ``application`` or ``identity``."""
+    ``optimization``, ``application``, ``identity``, ``sum``,
+    ``convergence``, ``taylor`` or ``expansion``."""
     shown: Expr | None = None
     """The problem as the reader wrote it, when that differs from ``goal``."""
     answer_lhs: Expr | None = None
@@ -109,6 +121,8 @@ class Problem:
     """The function of an analysis or optimization problem (ADR-0018)."""
     region: Region | None = None
     """The region or curve of an application of integrals (ADR-0018)."""
+    expansion: Expansion | None = None
+    """What ``taylor`` or ``series`` expands (ADR-0019)."""
 
 
 def is_inequality(e: Expr) -> bool:

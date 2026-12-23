@@ -5,6 +5,9 @@
 * the same for Phase 1 IR (evaluation bars, integrals, limits, partial
   derivatives, comma lists and points, and implicit problems with a dependent
   ``y``), comparing the hints the parser sets as well;
+* the same for sums, products, factorials and binomials (Phase 5): the tree
+  comes back, or, when an index stands outside its sum, the input is refused
+  with ``parse-sum-scope``;
 * random LaTeX-ish strings never raise anything but :class:`ParseError`, and
   error spans lie inside the input.
 """
@@ -22,8 +25,10 @@ from incal.ir.nodes import (
     Add,
     Apply,
     At,
+    BigOperator,
     Dec,
     Derivative,
+    Domain,
     Eq,
     Expr,
     Frac,
@@ -34,7 +39,10 @@ from incal.ir.nodes import (
     Mul,
     Neg,
     Pow,
+    Product,
     Root,
+    Sum,
+    Sym,
     Tuple,
 )
 from incal.parse import ParseError, parse_latex
@@ -264,6 +272,78 @@ def test_phase_1_highlighted_print_then_parse_is_identity(data: st.DataObject, c
 
 
 # ---------------------------------------------------------------------------
+# Random IR of the Phase 5 subset: sums, products, n!, binomials (ADR-0019)
+# ---------------------------------------------------------------------------
+# On top of the Phase 0 exclusions: a base or factor may be any of them. The
+# letters are generated without a domain; ``whole`` then makes whole numbers
+# of the ones that the parser reads as such.
+K, M, N = (Sym(name, Domain.INTEGER) for name in "kmn")
+LEAVES_V5: st.SearchStrategy[Expr] = st.one_of(LEAVES, st.sampled_from([K, M, N]))
+
+
+def _sums(children: st.SearchStrategy[Expr]) -> st.SearchStrategy[Expr]:
+    index = st.sampled_from([K, M])
+    upper = st.one_of(children, st.just(INF))
+    return st.one_of(
+        _extend(children),
+        st.builds(Sum, children, index, children, upper),
+        st.builds(Product, children, index, children, upper),
+        children.map(lambda a: Apply("factorial", (a,))),
+        st.builds(lambda a, b: Apply("binomial", (a, b)), children, children),
+    )
+
+
+EXPRS_V5: st.SearchStrategy[Expr] = st.recursive(LEAVES_V5, _sums, max_leaves=10)
+
+
+def _whole_names(e: Expr) -> set[str]:
+    names: set[str] = set()
+    for _, node in e.walk():
+        parts: tuple[Expr, ...] = ()
+        if isinstance(node, BigOperator):
+            parts = (node.var, node.lower, node.upper)
+        elif isinstance(node, Apply) and node.fn in ("factorial", "binomial"):
+            parts = node.args
+        for part in parts:
+            names |= {s.name for _, s in part.walk() if isinstance(s, Sym)}
+    return names
+
+
+def _with_domains(e: Expr, whole: set[str]) -> Expr:
+    if isinstance(e, Sym):
+        return Sym(e.name, Domain.INTEGER if e.name in whole else Domain.REAL)
+    kids = e.children()
+    return e.rebuild(tuple(_with_domains(c, whole) for c in kids)) if kids else e
+
+
+def _outside(e: Expr, inside: frozenset[str] = frozenset()) -> set[str]:
+    """The letters that stand outside every sum with that index."""
+    if isinstance(e, Sym):
+        return set() if e.name in inside else {e.name}
+    if isinstance(e, BigOperator):
+        bounds = _outside(e.lower, inside) | _outside(e.upper, inside)
+        return bounds | _outside(e.expr, inside | {e.var.name})
+    return set().union(*(_outside(c, inside) for c in e.children()))
+
+
+@LARGE_REPR
+@settings(
+    max_examples=900, derandomize=True, deadline=None, suppress_health_check=[HealthCheck.too_slow]
+)
+@given(EXPRS_V5)
+def test_phase_5_print_then_parse_is_identity(drawn: Expr) -> None:
+    e = _with_domains(drawn, _whole_names(drawn))
+    latex = to_latex(e)
+    indices = {n.var.name for _, n in e.walk() if isinstance(n, BigOperator)}
+    if indices & _outside(e):
+        with pytest.raises(ParseError) as err:
+            parse_latex(latex)
+        assert err.value.key == "parse-sum-scope", latex
+    else:
+        assert parse_latex(latex).expr == e, latex
+
+
+# ---------------------------------------------------------------------------
 # Fuzzing: only ParseError, quickly, with spans inside the input
 # ---------------------------------------------------------------------------
 FRAGMENTS = [
@@ -282,6 +362,9 @@ FRAGMENTS = [
     "\\rightarrow", "^+", "^{-}", "\\partial", "\\frac{\\partial}{\\partial x}", "∂",
     "\\partial_x", "\\right|_{x=1}", "\\Big|", "|_{x=2}", "\\right.", "\\div", ",\\ ",
     "(1, 2)", "1,5", "\\sum", "\\begin{cases}", "\\end{cases}", "\\begin{vmatrix}", "<",
+    # Phase 5
+    "\\sum_{k=1}^{n}", "\\sum_{n=0}^\\infty", "\\prod", "\\prod_{k=1}^3", "k", "n!", "\\binom",
+    "\\binom{n}{k}", "\\dbinom", "_{k=1}", "_{n\\ge 1}", "\\choose", "\\cdots",
     "\\le", "\\operatorname{arcsinh}", "\\sinh^{-1}", "f^{-1}", "2\\frac{1}{2}", "1/2x",
 ]  # fmt: skip
 

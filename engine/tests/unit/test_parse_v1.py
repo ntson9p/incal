@@ -871,10 +871,7 @@ def test_limit_errors(source: str, key: str, span: tuple[int, int]) -> None:
 @pytest.mark.parametrize(
     ("source", "span", "phase"),
     [
-        ("\\sum_{n=1}^{10} n", (0, 4), "Phase 5"),
-        ("\\prod_{k=1}^n k", (0, 5), "Phase 5"),
         ("\\begin{vmatrix} a & b \\\\ c & d \\end{vmatrix}", (0, 15), "Phase 6"),
-        ("x!", (1, 2), "Phase 7"),
     ],
 )
 def test_later_phases_are_named(source: str, span: tuple[int, int], phase: str) -> None:

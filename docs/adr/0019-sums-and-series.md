@@ -1,0 +1,204 @@
+# ADR-0019: Sums, products and series
+
+**Status:** Accepted (2026-12-23). The product owner chose the order of
+Phase 5 (§1), what an infinite sum answers (§5) and what `taylor` answers
+(§5) on 2026-12-23 (each the recommended option). The technical contract
+is in force on the `phase-5` branch.
+
+## Context
+Phase 5 (docs/10) is series, sums, recurrences, ODEs and transforms. It
+starts with sums and series because their convergence tests use the
+finished limit and integral solvers.
+
+Sums and series differ from the problems so far in three ways.
+
+- **The letter of a sum is a whole number.** `(-1)^n`, `\cos \pi n` and
+  `n!` have simple values only for whole `n`, and `\sum_{k=1}^{n}` has none
+  for `n = \frac{1}{2}`.
+- **An infinite sum may have no value.** "Converges" and "diverges" are
+  statements about the terms, each resting on a theorem (a convergence
+  test), like the claims of ADR-0018.
+- **A numerical value proves nothing by itself.** For limits and integrals
+  the verifier compares with a numerical value. mpmath's `nsum` (30
+  digits, three acceleration methods and Euler–Maclaurin) was measured on
+  16 series on 2026-12-23:
+
+  | Series | `nsum` | True value |
+  |---|---|---|
+  | `\sum (-1)^n` | 0.5 (three methods) | diverges |
+  | `\sum 2^n` | −1 (two methods) | diverges |
+  | `\sum \frac{1}{n}` | 10.92 or 6.46 | diverges |
+  | `\sum \sin \frac{1}{n}` | 10.73 or 6.27 | diverges |
+  | `\sum_{n \ge 2} \frac{1}{n \ln^2 n}` | 1.93997 (**three methods agree**) | 2.10974 |
+  | `\sum \frac{\sin n}{n^2}` | 1.0139591 or 1.0139648 | 1.0139591 |
+  | `\sum \frac{1}{n^{3/2}}` | right with two methods of four | 2.6123753 |
+
+  It gave a number for all five divergent series, and a wrong number on
+  which three methods agree. So convergence is proven before any value is
+  looked at, and a value is compared only with an enclosure (§6).
+
+The v1 contract is frozen (docs/09 §1.3): tasks, rule ids and message keys
+are open sets, and the solution schema may only gain optional fields.
+
+## Decision
+
+### 1. Order of Phase 5 (confirmed 2026-12-23)
+Sums and series (this ADR), then differential equations, then transforms.
+ODEs and transforms get their own ADRs, with their product questions, when
+their work starts. The work packages are in docs/10.
+
+### 2. Tasks
+
+| Task | Input | Answer |
+|---|---|---|
+| `auto` | a sum or a product, finite or infinite | its value; for an infinite one without a known value, whether it converges |
+| `convergence` | an infinite sum (the sum itself, not only its terms) | whether it converges, absolutely or conditionally; for a power series, where |
+| `taylor` | a function, optionally a centre and a degree | the series, or the polynomial of that degree |
+| `series` | a function and a point (also `\infty`) | the first terms of its expansion there: Taylor, Laurent (at a pole), Puiseux (at a branch point) or asymptotic (at `\infty`) |
+| `auto`, `solve` | a recurrence with initial values | the closed form of the sequence |
+
+### 3. Inputs (docs/04 §4.7)
+- **Sums and products:** `\sum_{k=1}^{n} k^2`, `\sum_{n=1}^{\infty} \frac{1}{n^2}`,
+  `\prod_{k=1}^{n} \frac{k+1}{k}`, and `\sum_{n \ge 1} \frac{1}{n^2}`
+  (the upper bound is `\infty`). One index, one letter, with both bounds.
+- **What the sum covers:** the product after it, including `\cdot`,
+  `\times` and `/`: `\sum_{n=1}^{\infty} n \cdot 2^{-n}` is the sum of
+  `n \cdot 2^{-n}`. A `+` or `-` ends it: `\sum_{k=1}^{n} k + 1` is the
+  sum, plus 1. When the index occurs after the end
+  (`\sum_{k=1}^{n} k^2 + k`), the input is refused with a message that
+  asks for brackets (`parse-sum-scope`): reading it either way could
+  answer a problem that was not asked.
+- **Whole numbers:** the index, and every letter in a bound, are whole
+  numbers everywhere in the problem. `i` and `e` are letters when they
+  are an index.
+- **Factorials and binomials:** `n!` binds before a power: `n!^2` is
+  `(n!)^2`, `2n!` is `2(n!)`. `2^n!` is refused (`parse-factorial-scope`):
+  write `2^{n!}` or `(2^n)!`. `\binom{n}{k}`, `\dbinom`, `\tbinom`. The
+  double factorial `n!!` is not read.
+- **A list with dots** (`1 + \frac{1}{2} + \frac{1}{4} + \cdots`) is not
+  read: several general terms fit any first terms.
+- **Taylor:** `f`, `f,\ x=a` (the centre; 0 without it), `f,\ x=a,\ n=4`
+  (the degree, 0 to 20). `series` takes the same, with `x=\infty` too.
+- **Sequences** (with the recurrences, P5.7): a letter with an index
+  expression, `a_n`, `a_{n+1}`, is the sequence `a` at that index. In a
+  recurrence, `a_0` is its value at 0; elsewhere `x_0` stays a letter
+  (ADR-0017 §9).
+
+### 4. The IR
+- `Sum(expr, var, lower, upper)` and `Product(expr, var, lower, upper)`:
+  always with both bounds, `var` bound in `expr`, with the domain
+  `INTEGER`. (The parser's raw `RSum` and `RProduct` are something else:
+  written additions and multiplications.) `upper < lower` is the empty
+  sum 0 (the empty product 1) only for `upper = lower - 1`; otherwise it
+  has no value.
+- `n!` is `Apply("factorial", (n,))` and `\binom{n}{k}` is
+  `Apply("binomial", (n, k))`, with values for whole `n \ge 0` and whole
+  `k \ge 0` only (the upper `n` of a binomial can be any number:
+  `\binom{1/2}{2} = -\frac{1}{8}`, for the binomial series).
+- New claim kinds (ADR-0018 §3) for the answers below.
+
+### 5. Answers (infinite sums and `taylor` confirmed 2026-12-23)
+
+| Problem | Printed (examples) |
+|---|---|
+| finite sum, product | `\frac{n(n+1)(2n+1)}{6}`, with the condition on `n` |
+| infinite sum with a known value | `\frac{\pi^2}{6}` (the steps show that it converges) |
+| infinite sum without one; `convergence` | `\text{converges absolutely}`; `\text{converges conditionally}`; `\text{diverges}` |
+| power series, `convergence` | `\text{converges for } -1 \le x < 1;\ \text{radius of convergence: } 1` (also `\text{converges for all } x`, `\text{converges only for } x = 0`) |
+| `taylor` | `e^{x} = \sum_{n=0}^{\infty} \frac{x^{n}}{n!} = 1 + x + \frac{x^{2}}{2} + \frac{x^{3}}{6} + \cdots;\ \text{for all } x` |
+| `taylor` with a degree | `T_{3}(x) = 1 + x + \frac{x^{2}}{2} + \frac{x^{3}}{6}` |
+| `series` | `\frac{1}{x(1-x)} = \frac{1}{x} + 1 + x + x^{2} + \cdots` |
+| recurrence | `a_{n} = 2^{n+1} - 1` |
+
+A function without a simple general term (`\tan x`) gets the polynomial of
+degree 5 when no degree is given, with a note that says so. "Converges" is
+never answered with a value that is not shown to be the sum, and a value
+never without a proof of convergence.
+
+### 6. Verification
+Every certificate is computed by the verifier from the terms, without
+SymPy, and never taken from the step's own reasoning.
+
+- **Finite sums, by induction.** `\sum_{k=a}^{n} t(k) = S(n)` holds for
+  every whole `n \ge a` when `S(a) = t(a)` and
+  `S(n) - S(n-1) = t(n)`. Both are ordinary equality checks at whole
+  numbers, and products use `P(n)/P(n-1) = t(n)`. When the terms depend on
+  `n` (`\sum_{k=0}^{n} \binom{n}{k}`), this does not apply: the two sides
+  are compared exactly for many `n`, and the status is `numeric`.
+- **Finite sums with numbers as bounds:** computed exactly.
+- **Convergence, by a test.** A claim about convergence is accepted from
+  one of these theorems, with each hypothesis a checked fact:
+
+  | Test | Hypotheses the verifier checks |
+  |---|---|
+  | term test | `\lim a_n` is not 0, or does not exist |
+  | geometric, `p`-series | the form of `a_n`; `\lvert r \rvert < 1`, `p > 1` compared exactly |
+  | ratio, root | the limit `L`, and `L < 1` or `L > 1`, for `\lvert a_n \rvert` |
+  | comparison | `0 \le a_n \le b_n` for every `n \ge N`; `\sum b_n` decided |
+  | limit comparison | `\lim a_n/b_n` finite and not 0, `b_n > 0`; `\sum b_n` decided |
+  | integral | `f(n) = a_n`, `f` positive and decreasing on `[N, \infty)`; the integral decided |
+  | alternating | `a_n = (-1)^n b_n`, `b_n` decreasing for `n \ge N`, `\lim b_n = 0` |
+  | telescoping | the partial sums (by induction) and their limit |
+
+  "Converges conditionally" needs both a proof that `\sum a_n` converges and one
+  that `\sum \lvert a_n \rvert` diverges.
+- **Limits of sequences are not limits of functions.** When `f(x)` has a
+  limit for real `x \to \infty`, `f(n)` has the same one, but not the
+  other way round: `\cos(\pi n!)` has the limit 1 over the whole numbers
+  and none over the reals. So "does not exist" from the real methods, from
+  real witnesses or from an engine never decides a sequence; it needs two
+  sequences of whole numbers with different limits (P5.2). The numerical
+  check compares the values along `10^{2^k} + j` for `j = 0, 1, 2, 3`,
+  because `(-1)^n` is 1 at every even number.
+- **A second opinion on the verdict.** When the ratio `a_{n+1}/a_n` is a
+  rational function of `n`, the verifier decides convergence on its own:
+  by the limit of the ratio, and when that is 1 by Gauss's test on the
+  exact coefficient of `\frac{1}{n}`. A verdict that disagrees is
+  rejected.
+- **Values of infinite sums.** Exact when the partial sums are proven by
+  induction and their limit is checked, or for a geometric series.
+  Otherwise the value must lie in an enclosure: partial sums, plus a
+  bound for the rest that comes from the test that proved convergence
+  (a geometric bound after the ratio test, the next term for an
+  alternating series, the integral for a decreasing one). The status is
+  then `numeric`. A numerical value without such a bound is not a check.
+- **Taylor polynomials:** the coefficients against the verifier's own
+  derivatives at the centre.
+- **Taylor series:** the general term gives the first 12 coefficients
+  (at least), and the sum, enclosed as above, equals the function at
+  points inside the interval; the interval by the convergence tests.
+- **`series`:** `f` minus the terms shown is of the order of the next
+  power, by the verifier's limits.
+- **Recurrences:** the closed form satisfies the recurrence for every
+  whole `n` (an equality) and the initial values.
+
+### 7. Reference answers and engines
+In a first probe, SymPy (`summation`, `rsolve`, `series`) answered all 12
+sums, both recurrences and all five expansions; Maxima (`simplify_sum`,
+`solve_rec`, `taylor`) the nine sums, both recurrences and two expansions
+put to it; Giac (`sum`, `rsolve`, `taylor`) the two sums, the recurrence
+and the expansion put to it. They give the corpus references and, at run
+time, values that the checks of §6 then have to confirm. SymPy's
+`is_convergent` decided all 12 series of the probe, but took 15 s on one
+(`\sum \frac{(2n)!}{(n!)^2 4^n}`), so it runs only under a time limit.
+
+### 8. Defaults (technical, following Stewart's *Calculus*)
+- The order in which the tests are tried: the form first (geometric,
+  `p`-series, telescoping), then the term test when the limit is clearly
+  not 0, comparison for algebraic terms, the alternating test with
+  `(-1)^n`, ratio with factorials or powers, root with `(\cdot)^n`, and
+  the integral test last.
+- A sum of a few terms with numbers as bounds is written out; a longer one
+  uses the formula.
+- `x^0 = 1` in a power series, also at `x = 0` (at the centre).
+
+## Consequences
+- Two new IR nodes, two functions and the claim kinds of §5; the parser
+  reads `\sum`, `\prod`, `!` and `\binom`. No schema change.
+- The verifier gains `incal.verify.sums` (induction, exact values,
+  convergence, enclosures), without SymPy.
+- Rule families `sum.*` (values), `conv.*` (tests), `taylor.*` and
+  `rec.*`; messages in `sums.ftl` and `series.ftl`.
+- Not in these packages: double sums whose inner sum has no closed form,
+  sums over other sets (`\sum_{d \mid n}`), upper and lower limits, series
+  of matrices, uniform convergence, and lists with dots.

@@ -42,8 +42,11 @@ from incal.parse.raw import (
     RAt,
     RAtom,
     Raw,
+    RBig,
+    RBinom,
     RCall,
     RDeriv,
+    RFactorial,
     RFrac,
     RGroup,
     RIntegral,
@@ -84,9 +87,12 @@ not occur in calculus problems, and their powers and products would make
 the exact arithmetic of the solvers slow."""
 
 _CLOSER = {"(": ")", "[": "]", "{": "}"}
-_INFIX_CHARS = "+=^_,'/"
+_INFIX_CHARS = "+=^_,'/!"
 _OPERATOR_CHARS = "+-=^_,/"
 _OP_NAMES = {"/": "slash"}
+
+_TWO_GROUPS = ("frac", "binom")
+"""Commands that take two groups ``{…}{…}``."""
 
 type _Error = tuple[str, str]
 """``(key, message)`` overriding a default error."""
@@ -128,6 +134,11 @@ def _variable_size(tokens: Sequence[Token], i: int) -> int:
     ):
         return 3
     return 0
+
+
+def _is_index(raw: Raw) -> bool:
+    """A letter that can be the index of a sum."""
+    return isinstance(raw, RLetter) or (isinstance(raw, RAtom) and raw.name in vocab.GREEK)
 
 
 _ASCENDING = ("<", "<=")
@@ -307,6 +318,8 @@ class Parser:
             elif lbp == BP_POW:  # len(factors) == 1, see above
                 if t.is_char("'"):
                     factors[-1] = self._prime(factors[-1])
+                elif t.is_char("!"):
+                    factors[-1] = self._factorial(factors[-1])
                 else:
                     factors[-1] = self._script(factors[-1])
             elif lbp == BP_ADD:
@@ -372,6 +385,10 @@ class Parser:
                 return self._limit()
             if t.text == "partial":
                 return self._partial()
+            if t.text in vocab.BIG_OPERATORS:
+                return self._big_operator()
+            if t.text == "binom":
+                return self._binom()
         elif t.kind is Kind.CHAR:
             if t.text in _CLOSER:
                 return self._group(self._advance(), tuples=t.text == "(")
@@ -612,7 +629,7 @@ class Parser:
     def _arg_errors(self, cmd: Token, ordinal: str) -> tuple[_Error, _Error]:
         """Messages for an empty / unclosed ``{group}`` argument of ``cmd``."""
         name = self._show(cmd)
-        needs = "two groups `{…}{…}`" if cmd.text == "frac" else "a group `{…}`"
+        needs = "two groups `{…}{…}`" if cmd.text in _TWO_GROUPS else "a group `{…}`"
         which = f"the {ordinal} one" if ordinal else "it"
         return (
             ("parse-empty-argument", f"`{name}` has an empty group `{{}}`."),
@@ -626,7 +643,7 @@ class Parser:
         if single is not None:
             return single
         name = self._show(cmd)
-        is_frac = cmd.text == "frac"
+        is_frac = cmd.text in _TWO_GROUPS
         t = self._peek()
         if t.kind is Kind.EOF or _is_closer(t):
             needs = "two groups `{…}{…}`" if is_frac else "a group `{…}`"
@@ -1016,6 +1033,130 @@ class Parser:
         )
         return RLimit(var, point, side, body, _span(cmd, body))
 
+    # -- sums, products, factorials (ADR-0019 §3) -----------------------
+    def _big_operator(self) -> RBig:
+        """``\\sum_{k=1}^{n} k^2``, ``\\prod_{k=1}^{n} \\frac{k+1}{k}``,
+        ``\\sum_{n \\ge 1} \\frac{1}{n^2}``: the index with its bounds, then
+        the product after it, ``\\cdot`` and ``/`` included."""
+        cmd = self._advance()
+        name = self._show(cmd)
+        lower: Raw | None = None
+        upper: Raw | None = None
+        head = cmd.span
+        while self._peek().is_char("^_"):
+            op = self._advance()
+            if (upper if op.text == "^" else lower) is not None:
+                raise self._double_script(op)
+            t = self._peek()
+            if t.kind is Kind.NUM and len(t.text) > 1:  # ^10 is ^{1} 0 in LaTeX
+                raise ParseError(
+                    f"Put a bound longer than one character in braces, as in "
+                    f"`{op.text}{{{t.text}}}`.",
+                    _span(op, t),
+                    "parse-script-needs-braces",
+                )
+            script = self._script_group(op)
+            head = (cmd.start, script.span[1])
+            if op.text == "^":
+                upper = script
+            else:
+                lower = script
+        example = f"`{name}_{{k=1}}^{{n}}`"
+        if lower is None:
+            raise ParseError(
+                f"`{name}` needs its index and where it starts, as in {example}.",
+                head,
+                "parse-sum-subscript",
+            )
+        var, start, end = self._index(lower, name, example)
+        if end is not None and upper is not None:
+            raise ParseError(
+                f"This `{name}` has two upper bounds; write it as {example}.",
+                head,
+                "parse-sum-bounds",
+            )
+        relation = strip(lower)
+        assert isinstance(relation, RRel)
+        if upper is None and end is None and relation.rel == "=":
+            raise ParseError(
+                f"`{name}` needs an upper bound, as in {example} or `{name}_{{n=1}}^{{\\infty}}`.",
+                head,
+                "parse-sum-bounds",
+            )
+        t = self._peek()
+        if not self._starts_operand(self._pos) and not t.is_char("-"):
+            if self._ends_operand(t):
+                raise ParseError(
+                    f"`{self._show(head)}` needs an expression after it, for example "
+                    f"{example[:-1]} k^2`.",
+                    head,
+                    "parse-sum-missing-operand",
+                )
+            raise self._reject(t)
+        body = self._expr(BP_ADD)
+        return RBig(cmd.text, var, start, end or upper, body, head, (cmd.start, body.span[1]))
+
+    def _index(self, sub: Raw, name: str, example: str) -> tuple[_Var, Raw, Raw | None]:
+        """The index, its first value and (``1 \\le k \\le n``) its last from
+        the subscript of a sum: ``k=1``, ``n \\ge 1`` or ``1 \\le k \\le n``."""
+        rel = strip(sub)
+        if isinstance(rel, RRel):
+            lhs, first = strip(rel.lhs), rel.lhs
+            if rel.rel in ("=", ">=") and _is_index(lhs):
+                assert isinstance(lhs, (RLetter, RAtom))
+                return lhs, rel.rhs, None
+            if isinstance(first, RRel) and (first.rel, rel.rel) == ("<=", "<="):
+                middle = strip(first.rhs)
+                if _is_index(middle):
+                    assert isinstance(middle, (RLetter, RAtom))
+                    return middle, first.lhs, rel.rhs
+        raise ParseError(
+            f"Write the index of `{name}` with its first value, as in {example}.",
+            sub.span,
+            "parse-sum-subscript",
+        )
+
+    def _factorial(self, base: Raw) -> RFactorial:
+        """``n!``: binds before a power (``n!^2`` is ``(n!)^2``)."""
+        mark = self._advance()
+        if isinstance(base, RFactorial):
+            raise ParseError(
+                "The double factorial `n!!` is not supported; for the factorial of a "
+                "factorial write `(n!)!`.",
+                _span(base, mark),
+                "parse-unsupported",
+            )
+        if isinstance(base, RPow):
+            written = self._show(base.span)
+            exponent = self._show(strip(base.exp).span)
+            inner = f"{self._show(base.base.span)}^{{{exponent}!}}"
+            raise ParseError(
+                f"It is not clear what `!` belongs to in `{written}!`: write "
+                f"`{inner}` or `({written})!`.",
+                _span(base, mark),
+                "parse-factorial-scope",
+            )
+        if isinstance(base, RCall):  # \sin(n)!
+            written = self._show(base.span)
+            raise ParseError(
+                f"It is not clear what `!` belongs to in `{written}!`: put its argument or "
+                f"the whole function in brackets, as in `({written})!`.",
+                _span(base, mark),
+                "parse-factorial-scope",
+            )
+        return RFactorial(base, _span(base, mark))
+
+    def _binom(self) -> RBinom:
+        """``\\binom{n}{k}`` (one-token arguments as in ``\\binom n k``)."""
+        cmd = self._advance()
+        parts: list[Raw] = []
+        for ordinal in ("first", "second"):
+            if self._peek().is_char("{"):
+                parts.append(self._group(self._advance(), self._arg_errors(cmd, ordinal)))
+            else:
+                parts.append(self._macro_arg(cmd, ordinal))
+        return RBinom(parts[0], parts[1], _span(cmd, parts[1]))
+
     def _side(self) -> str | None:
         """A one-sided limit marker after the point: ``^+``, ``^{-}``, ``+``."""
         t = self._peek()
@@ -1068,7 +1209,7 @@ class Parser:
             c = t.text
             if c == "^":
                 return 0 if self._is_side_marker(self._pos) else BP_POW
-            if c in "_'":
+            if c in "_'!":
                 return BP_POW
             if c in "+-":
                 limit_side = self._levels[-1].limit_point and self._tok(self._pos + 1).is_char("}")

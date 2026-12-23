@@ -178,11 +178,11 @@ def solve_application_problem(
 ) -> SolutionDoc:
     """The Solution document of an application of integrals."""
     from incal.pipeline import _symbolic_check  # noqa: PLC0415 - imports this module
-    from incal.pipeline_analysis import _unsolved  # noqa: PLC0415 - imports this module
+    from incal.pipeline_analysis import unsolved  # noqa: PLC0415 - imports this module
 
     found_region = problem.region
     if found_region is None:
-        return _unsolved(source, problem, bundle, "analysis-not-yet")
+        return unsolved(source, problem, bundle, "analysis-not-yet")
     region = Region(
         problem.task,
         found_region.variable,
@@ -193,7 +193,7 @@ def solve_application_problem(
     )
     solver = SOLVERS.get(region.method)
     if solver is None:
-        return _unsolved(source, problem, bundle, "analysis-not-yet")
+        return unsolved(source, problem, bundle, "analysis-not-yet")
     symbolic = _symbolic_check() if use_oracle else None
 
     def compare(a: Expr, b: Expr, where: tuple[Expr, ...]) -> Verification:
@@ -211,9 +211,9 @@ def solve_application_problem(
     try:
         found = solver(work)
     except AnalysisError as err:
-        return _unsolved(source, problem, bundle, err.key)
+        return unsolved(source, problem, bundle, err.key)
     if found.answer is None or found.status == "unsolved":
-        return _unsolved(source, problem, bundle, "analysis-unverified")
+        return unsolved(source, problem, bundle, "analysis-unverified")
     return _document(source, problem, bundle, found)
 
 

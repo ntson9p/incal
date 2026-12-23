@@ -38,6 +38,13 @@ Phase 4 adds equations (ADR-0017):
 * ``auto`` and ``solve``: a system of equations (``\\begin{cases}``, or
   equations separated by commas), solved for all its letters over the
   real numbers (ADR-0017 §6).
+
+Phase 5 adds sums and series (ADR-0019, :mod:`incal.router.series`):
+
+* ``auto``: a sum or product, finite or infinite; ``convergence``: an
+  infinite sum; ``taylor`` and ``series``: a function with a centre and a
+  degree. A letter that stands for whole numbers (``n`` in ``n!``) is
+  refused in the tasks for real variables, except in a limit.
 """
 
 from __future__ import annotations
@@ -51,7 +58,10 @@ from incal.ir.nodes import (
     Apply,
     At,
     Claim,
+    Const,
+    ConstKind,
     Derivative,
+    Domain,
     Eq,
     Expr,
     Ge,
@@ -67,7 +77,7 @@ from incal.ir.nodes import (
 )
 from incal.ir.normal import rational_value
 from incal.ir.subst import substitute
-from incal.router import analysis
+from incal.router import analysis, series
 from incal.router.problem import (
     Iteration,
     Problem,
@@ -97,6 +107,7 @@ TASKS = (
     "secant",
     "fixed_point",
     *analysis.TASKS,
+    *series.TASKS,
 )
 """Task names the API accepts."""
 
@@ -111,6 +122,26 @@ def route(expr: Expr, task: str = "auto") -> Problem:
     """The problem to solve for ``expr`` and the requested ``task``."""
     if task not in TASKS:
         raise RouteError("route-unknown-task", f"unknown task {task!r}")
+    if task in series.TASKS:
+        return series.series_problem(expr, task)
+    if series.has_sums(expr):
+        return series.sum_problem(expr, task)
+    if (
+        isinstance(expr, Limit)
+        and expr.var.domain is Domain.INTEGER
+        and expr.point != Const(ConstKind.INF)
+    ):
+        raise RouteError(
+            "route-sequence-limit",
+            "a letter in a factorial or a binomial coefficient is a whole number: only its "
+            "limit for n \\to \\infty makes sense",
+        )
+    if series.whole_letters(expr) and not isinstance(expr, Limit):
+        raise RouteError(
+            "route-whole-number",
+            "a letter in a factorial or a binomial coefficient is a whole number, and this "
+            "task needs a real variable",
+        )
     if task in analysis.TASKS:
         return analysis.analysis_problem(expr, task)
     if task == "auto" and isinstance(expr, Claim) and expr.kind == "identity":

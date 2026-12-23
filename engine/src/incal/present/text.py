@@ -13,6 +13,7 @@ from incal.ir.nodes import (
     Apply,
     Approx,
     At,
+    BigOperator,
     Bounds,
     Claim,
     Const,
@@ -83,7 +84,10 @@ def _p(e: Expr, min_prec: int) -> str:
     if isinstance(e, Frac) or (isinstance(e, Rat) and e.p > 0):
         prec = PREC_MUL  # 1/2 is a division in text: (1/2)^x, x^(1/2)
     elif isinstance(e, Apply):
-        prec = PREC_ATOM  # fn(args) binds tightest in text form
+        # fn(args) binds tightest in text form; n! like a power: (n!)^2, x/n!
+        prec = PREC_POW if e.fn == "factorial" else PREC_ATOM
+    elif isinstance(e, BigOperator):
+        prec = PREC_ATOM  # sum(…) is a call in text form
     else:
         prec = precedence(e)
     return f"({s})" if prec < min_prec else s
@@ -131,6 +135,8 @@ def _node(e: Expr) -> str:
     if isinstance(e, Apply):
         if is_dependent(e):
             return e.fn
+        if e.fn == "factorial":
+            return f"{_p(e.args[0], PREC_ATOM)}!"
         name = _TEXT_NAMES.get(e.fn, e.fn)
         return f"{name}({', '.join(_p(a, 0) for a in e.args)})"
     if isinstance(e, Derivative) and is_dependent(e.expr):
@@ -165,6 +171,9 @@ def _node(e: Expr) -> str:
         if e.lower is not None and e.upper is not None:
             return f"integrate({_p(e.expr, 0)}, {e.var.name}, {_p(e.lower, 0)}, {_p(e.upper, 0)})"
         return f"integrate({_p(e.expr, 0)}, {e.var.name})"
+    if isinstance(e, BigOperator):
+        name = type(e).__name__.lower()
+        return f"{name}({', '.join(_p(a, 0) for a in (e.expr, e.var, e.lower, e.upper))})"
     if isinstance(e, Limit):
         side = f", {e.side!r}" if e.side else ""
         return f"limit({_p(e.expr, 0)}, {e.var.name}, {_p(e.point, 0)}{side})"
@@ -210,6 +219,10 @@ def _claim(e: Claim) -> str:
     if phrase.layout == "relation":
         lhs, rhs = (_p(t, PREC_ADD) for t in e.items)
         return f"{lhs} {RELATION_TEXT[e.kind]} {rhs}"
+    if phrase.layout == "words":
+        return phrase.one
+    if phrase.layout == "expansion":
+        return " = ".join(_p(t, PREC_ADD) for t in e.items) + " + ..."
     items = [_p(t, PREC_REL) for t in e.items]
     if phrase.layout == "subject":
         return items[0] + phrase.one

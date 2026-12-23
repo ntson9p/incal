@@ -120,13 +120,13 @@ def solve_identity_problem(
 ) -> SolutionDoc:
     """The Solution document of an identity to prove."""
     from incal.pipeline import _symbolic_check  # noqa: PLC0415 - imports this module
-    from incal.pipeline_analysis import _unsolved  # noqa: PLC0415 - imports this module
+    from incal.pipeline_analysis import unsolved  # noqa: PLC0415 - imports this module
 
     goal, x = problem.goal, problem.variable
     if not (isinstance(goal, Claim) and goal.kind == "identity" and len(goal.items) == 2):
-        return _unsolved(source, problem, bundle, "analysis-not-yet")
+        return unsolved(source, problem, bundle, "analysis-not-yet")
     if x is None:
-        return _unsolved(source, problem, bundle, "route-prove-variables")
+        return unsolved(source, problem, bundle, "route-prove-variables")
     lhs, rhs = goal.items
     ctx = Context(variable=x, locale=bundle.locale)
     symbolic = _symbolic_check() if use_oracle else None
@@ -156,7 +156,7 @@ def solve_identity_problem(
         if counter is not None:
             found = checked(*counter)
     if found is None:
-        return _unsolved(source, problem, bundle, "id-not-proved")
+        return unsolved(source, problem, bundle, "id-not-proved")
     answer, steps, status = found
     return _document(source, problem, bundle, answer=answer, steps=steps, status=status)
 

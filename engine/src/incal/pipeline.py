@@ -78,6 +78,8 @@ from incal.ir.normal import canonical_key
 from incal.ir.subst import substitute
 from incal.pipeline_analysis import KINDS as ANALYSIS_KINDS
 from incal.pipeline_analysis import solve_analysis_problem
+from incal.pipeline_series import KINDS as SERIES_KINDS
+from incal.pipeline_series import solve_series_problem
 from incal.present.document import (
     collect_conditions,
     math_doc,
@@ -242,6 +244,8 @@ def _solve_problem(
         return _solve_iteration_problem(source, problem, bundle, clock)
     if problem.kind in ANALYSIS_KINDS:
         return solve_analysis_problem(source, problem, bundle, use_oracle)
+    if problem.kind in SERIES_KINDS:
+        return solve_series_problem(source, problem, bundle)
     outcome = _calculus_outcome(problem, bundle.locale, clock, use_oracle, complete=complete)
     clock.lap("verify")
 
@@ -788,7 +792,10 @@ def _oracle_limit(goal: Limit, complete: bool) -> _Found | None:
     if found is not None:
         return _Found(found.value, found.engine, found.conditions, found.agreed)
     # SymPy's "no limit" (NoLimitError) confirms steps that find none;
-    # the other engines' claims are not used
+    # the other engines' claims are not used. SymPy means a real variable:
+    # \cos(\pi n!) has no limit then, but 1 over the whole numbers.
+    if goal.var.domain is Domain.INTEGER:
+        return None
     return _sympy(NO_LIMIT) if ORACLE_NAME in verdict.no_limit else None
 
 

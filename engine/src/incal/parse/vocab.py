@@ -6,7 +6,7 @@ error messages and suggestions are deterministic.
 
 from __future__ import annotations
 
-from incal.ir.nodes import KNOWN_FUNCTIONS
+from incal.ir.nodes import COMBINATORIAL, KNOWN_FUNCTIONS
 
 GREEK: tuple[str, ...] = (
     "alpha",
@@ -65,7 +65,7 @@ FUNCTION_ALIASES: dict[str, str] = {
 ``\\operatorname{name}`` and read as the IR name (``\\operatorname{arcsinh}``
 → ``arsinh``)."""
 
-FUNCTIONS: frozenset[str] = KNOWN_FUNCTIONS | {"lg"} | frozenset(FUNCTION_ALIASES)
+FUNCTIONS: frozenset[str] = (KNOWN_FUNCTIONS - COMBINATORIAL) | {"lg"} | frozenset(FUNCTION_ALIASES)
 """Function names: ``\\sin`` … and ``\\operatorname{…}`` of a known name.
 ``\\lg`` is base-10 log.
 
@@ -107,12 +107,22 @@ FACTOR_COMMANDS: tuple[str, ...] = (
     "iiint",
     "lim",
     "partial",
+    "sum",
+    "prod",
+    "binom",
 )
 """Commands that start an operand (besides atoms and functions). ``ldot``
 is ``\\left.`` after normalization."""
 
 INTEGRALS: dict[str, int] = {"int": 1, "iint": 2, "iiint": 3}
 """Integral signs and how many integrals each stands for."""
+
+BIG_OPERATORS: tuple[str, ...] = ("sum", "prod")
+"""``\\sum`` and ``\\prod``: an index with bounds, and what is added or
+multiplied (ADR-0019 §3)."""
+
+BINOMIALS: frozenset[str] = frozenset({"dbinom", "tbinom"})
+"""Other sizes of ``\\binom``, normalized to it."""
 
 ARROWS: tuple[str, ...] = ("to", "rightarrow", "longrightarrow")
 """Limit arrows, normalized to ``\\to``."""
@@ -250,8 +260,6 @@ revolution); spaces around the words and their case do not matter."""
 # -- friendly errors --------------------------------------------------------
 UNSUPPORTED: dict[str, str] = {
     "oint": "Line integrals come in a later version (Phase 6).",
-    "sum": "Sums come in a later version (Phase 5).",
-    "prod": "Products with `\\prod` come in a later version (Phase 5).",
     "limsup": "Upper and lower limits come in a later version.",
     "liminf": "Upper and lower limits come in a later version.",
     "pm": "",
@@ -267,8 +275,13 @@ UNSUPPORTED: dict[str, str] = {
     "(`\\begin{cases}`) must be the whole input.",
     "end": "Environments such as matrices come in a later version; a system "
     "(`\\begin{cases}`) must be the whole input.",
-    "binom": "",
-    "choose": "",
+    "choose": "Write a binomial coefficient as `\\binom{n}{k}`.",
+    "cdots": "Write the general term, as in `\\sum_{n=0}^{\\infty} \\frac{1}{2^n}`: several "
+    "patterns fit any first terms.",
+    "ldots": "Write the general term, as in `\\sum_{n=0}^{\\infty} \\frac{1}{2^n}`: several "
+    "patterns fit any first terms.",
+    "dots": "Write the general term, as in `\\sum_{n=0}^{\\infty} \\frac{1}{2^n}`: several "
+    "patterns fit any first terms.",
     "langle": "",
     "rangle": "",
     "lfloor": "",
@@ -335,7 +348,6 @@ ENVIRONMENTS: dict[str, str] = {
 """``\\begin{name}`` environments, with the phase that brings them."""
 
 CHAR_ERRORS: dict[str, tuple[str, str]] = {
-    "!": ("parse-unsupported", "Factorials (`!`) come in a later version (Phase 7)."),
     "*": (
         "parse-unsupported",
         "Write multiplication as `\\cdot` or `\\times`, or put the factors side by side.",
@@ -353,7 +365,7 @@ KNOWN_COMMANDS: tuple[str, ...] = tuple(
     sorted(
         ATOMS
         | FUNCTIONS
-        | {"frac", "sqrt", "cdot", "times", "int", "lim", "partial"}
+        | {"frac", "sqrt", "cdot", "times", "int", "lim", "partial", "sum", "prod", "binom"}
         | {"leq", "geq", "neq"},
         key=lambda s: (-len(s), s),
     )
