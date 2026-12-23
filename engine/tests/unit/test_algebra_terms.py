@@ -32,6 +32,7 @@ from incal.ir.nodes import (
 from incal.parse import parse_latex
 from incal.present.latex import to_latex
 from incal.verify import equivalent, verify_derivation, worst_status
+from incal.verify.real_values import undefined_part
 
 x, y = sym("x"), sym("y")
 E = Const(ConstKind.E)
@@ -222,3 +223,10 @@ def test_zero_to_a_positive_power_is_zero(exponent: str) -> None:
 @pytest.mark.parametrize("exponent", [r"-\sqrt{2}", r"\ln\frac{1}{2}", "a"])
 def test_zero_to_another_power_stays(exponent: str) -> None:
     assert normalize(parse_latex(rf"0^{{{exponent}}}").expr, Options()) != num(0)
+
+
+@pytest.mark.parametrize("latex", [r"\frac{x}{x-x}", r"\frac{2x}{3(a-a)}", r"\frac{1}{x+y-x-y}"])
+def test_a_denominator_without_terms_stays(latex: str) -> None:
+    """Nothing to cancel with a sum that is 0, and no value to give."""
+    e = normalize(parse_latex(latex).expr, Options())
+    assert undefined_part(e) is not None

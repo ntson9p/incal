@@ -77,9 +77,10 @@ from incal.ir.nodes import (
 from incal.ir.normal import canonical_key
 from incal.ir.subst import substitute
 from incal.pipeline_analysis import KINDS as ANALYSIS_KINDS
-from incal.pipeline_analysis import solve_analysis_problem
+from incal.pipeline_analysis import solve_analysis_problem, unsolved
 from incal.pipeline_series import KINDS as SERIES_KINDS
 from incal.pipeline_series import solve_series_problem
+from incal.pipeline_undefined import Refusal, answer_refusal, refusal
 from incal.present.document import (
     collect_conditions,
     math_doc,
@@ -196,7 +197,11 @@ def solve(
         return _measured(doc, clock, 0) if timings else doc
     try:
         with metered() as meter:
-            doc = _solve_problem(latex, problem, bundle, clock, use_oracle, complete=complete)
+            missing = refusal(parsed.expr, problem)
+            if missing is not None:
+                doc = unsolved(latex, problem, bundle, *missing)
+            else:
+                doc = _solve_problem(latex, problem, bundle, clock, use_oracle, complete=complete)
     except RecursionError:
         # Inputs within the parser's limits can still nest past Python's
         # recursion limit in some solver; that is a limit of the solver, not
@@ -248,6 +253,9 @@ def _solve_problem(
         return solve_series_problem(source, problem, bundle)
     outcome = _calculus_outcome(problem, bundle.locale, clock, use_oracle, complete=complete)
     clock.lap("verify")
+    missing = _no_derivative(problem, outcome)
+    if missing is not None:
+        return unsolved(source, problem, bundle, *missing)
 
     steps: list[StepDoc] = steps_doc(outcome.steps, bundle) if outcome.steps else []
     answer: AnswerDoc | None = None
@@ -267,6 +275,12 @@ def _solve_problem(
         verification=outcome.verification,
         steps=steps,
     )
+
+
+def _no_derivative(problem: Problem, outcome: _Outcome) -> Refusal | None:
+    if outcome.answer is None:
+        return None
+    return answer_refusal(problem, outcome.steps, outcome.answer)
 
 
 def definite_outcome(goal: Integral, locale: str, use_oracle: bool) -> _Outcome:

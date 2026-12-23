@@ -89,6 +89,12 @@ keys are open sets, and the schema does not change.
   `route-unsupported`.
 - An equation that is already solved has its value worked out: `x = 2+3`
   is answered `x = 5` (it was repeated unchanged).
+- A definite integral without `i` whose integrand is not real between the
+  bounds is refused (`undefined-between`). `\int_{-2}^{-1} \ln x\,dx` was
+  answered with `\ln(-1)` in it or as a complex number, depending on which
+  engine was first. So is a limit or a definite integral with letters whose
+  value is not real: `\lim_{x\to 0} \sqrt{x^2-a^2}` was `i|a|`
+  (`undefined-complex-answer`).
 
 ### Fixed
 
@@ -96,6 +102,18 @@ keys are open sets, and the schema does not change.
   looked only at powers of 10, where these waves are 0. It now looks at
   other places too.
 - `0^{\sqrt{2}}` is worked out to 0 (it was left as it stood).
+- Problems with a part that has no real value are refused, with the part and
+  the reason: `\int \frac{1}{0}\,dx` was answered `\frac{1}{0}x + C`, and
+  `\frac{d}{dx} \ln(-1)` was 0. New error keys `undefined-…` (docs/04 §5.2).
+- `\lim_{x\to 0^-} \sqrt{x}`, `\lim_{n\to\infty} \ln(-n)` and other limits
+  with no real values next to the point are refused.
+- A derivative at a point, or a tangent line, where the formula of the
+  derivative has no value is refused (`undefined-derivative-at-point`):
+  `|x|` at 0 was answered 0.
+- `\int \frac{x}{x-x}\,dx`, and the tasks `extrema`, `range`,
+  `monotonicity`, `concavity` and `inflection_points` for a function that is
+  real on no interval, ended with an internal error (now also
+  `analysis-no-interval`).
 - `\arcsin` near the ends of its domain made the interval check fail.
 - `\lim_{x\to\infty} \infty` ended with an internal error.
 - `\sum_{k=-n}^{n} \frac{1}{k^2}` and other sums whose lower bound falls

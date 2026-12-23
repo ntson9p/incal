@@ -696,6 +696,21 @@ def isolate(s: poly.Poly) -> list[_Root]:
 
 
 # -- the decision --------------------------------------------------------------------------------
+def between_roots(p: poly.Poly) -> list[Fraction]:
+    """One number in each open interval that the real roots of ``p`` leave:
+    below them, between every two neighbours, above them."""
+    roots = isolate(poly.squarefree(p)) if poly.degree(p) > 0 else []
+    if not roots:
+        return [Fraction(0)]
+    out = [roots[0].lo - 1]
+    for left, right in pairwise(roots):
+        while left.hi >= right.lo:
+            left.bisect()
+            right.bisect()
+        out.append((left.hi + right.lo) / 2)
+    return [*out, roots[-1].hi + 1]
+
+
 @dataclass(slots=True)
 class _Place:
     """A critical point: a root of the polynomial, or a number placed by

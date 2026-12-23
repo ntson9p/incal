@@ -595,6 +595,8 @@ def _study(
         cells = cells_of(pieces, points, written, x, ctx=ctx, n=n)
         if cells is None:
             raise AnalysisError("analysis-sign-undecided", "a sign is not decided")
+        if not any(cells):
+            raise AnalysisError("analysis-no-interval", "no interval in the domain")
         steps.append(chart_step(d, cells, all_cuts, order))
     return _Study(tuple(steps), facts, listed(critical, x), cells, answer_only, notes, first)
 

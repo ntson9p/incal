@@ -937,6 +937,8 @@ def _cancel_content(t: Term, o: Options, *, sign: int) -> Term:
         if not (isinstance(s_base, Add) and s_exp == sign):
             continue
         parts = _sum_terms(s_base, _PLAIN, in_product=False)
+        if not parts:
+            continue  # x - x: nothing to share, and no value when it divides
         for j, (b, e) in enumerate(factors):
             if not (isinstance(e, Fraction) and e * sign < 0) or j == i:
                 continue

@@ -306,6 +306,9 @@ def _whole_names(e: Expr) -> set[str]:
             parts = node.args
         for part in parts:
             names |= {s.name for _, s in part.walk() if isinstance(s, Sym)}
+        if isinstance(node, Product):  # the letters i to n of a factor (ADR-0019 §8)
+            letters = {s.name for _, s in node.expr.walk() if isinstance(s, Sym)}
+            names |= letters & set("ijklmn")
     return names
 
 

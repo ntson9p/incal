@@ -27,6 +27,7 @@ analysis-not-yet = This property is not computed yet.
 assume-principal-power = We read a power with a fractional exponent, such as x^(1/3), as the principal power: it is real for a base that is not negative. For the real cube root of a negative number, write \sqrt[3]{ "{" }x{ "}" }.
 
 analysis-unverified = The answer could not be verified, so it is not given.
+analysis-no-interval = The function has a real value on no interval, so there is nothing to study.
 domain-unsupported = The function uses a part whose domain incal does not know yet.
 domain-unsolved = The conditions for the function to be defined could not be solved.
 parity-unsupported = The function uses a part whose domain incal does not know yet, so its symmetry cannot be checked.

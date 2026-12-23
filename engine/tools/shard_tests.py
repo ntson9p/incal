@@ -43,10 +43,12 @@ SECONDS = {
     "test_trig_equations": 9,
     "test_parse_roundtrip": 9,
     "test_portfolio": 9,
+    "test_undefined": 9,
     "test_products": 8,
     "test_sequence_limits": 8,
     "test_sums": 7,
     "test_series_contracts": 5,
+    "test_real_values": 5,
 }
 """Measured seconds of the slow files (2026-12-23, without coverage). Only
 the balance depends on them, never which files run."""

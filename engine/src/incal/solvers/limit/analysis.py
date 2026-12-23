@@ -1483,7 +1483,23 @@ def approach_of(goal: Limit) -> Approach | None:
 def positive_near(e: Expr, at: Approach) -> bool:
     """``e > 0`` near the point (its limit is positive, ``∞``, or 0 from
     above)."""
-    fact = analyze(e, at)
+    return _is_positive(analyze(e, at))
+
+
+def positivity(at: Approach) -> Callable[[Expr], bool]:
+    """:func:`positive_near` for many parts of one expression: the facts of
+    what they share are worked out once. Only for what is positive whatever
+    the letters are, with no condition on them."""
+    analyzer = _Analyzer(at)
+
+    def positive(e: Expr) -> bool:
+        fact = analyzer.fact(e)
+        return _is_positive(fact) and not (fact and fact.conditions)
+
+    return positive
+
+
+def _is_positive(fact: Fact | None) -> bool:
     if fact is None or fact.value is None:
         return False
     if fact.infinite:
@@ -1836,5 +1852,6 @@ __all__ = [
     "approach_of",
     "condition_param",
     "positive_near",
+    "positivity",
     "prime_powers",
 ]

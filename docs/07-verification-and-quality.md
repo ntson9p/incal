@@ -64,6 +64,27 @@ Verification status per step: `passed` (exact or symbolic), `numeric`
   that is real nowhere (`\frac{1}{a + ia\tan x}`) is the one exception:
   with nothing to keep real, its derivatives are compared as complex values
   on principal branches ([13 §3.8](13-wolfram-alpha-parity.md#38-portfolio-v1-as-built-phase-2)).
+- **Parts that have no real value** (`\frac{1}{0}`, `\ln(-1)`, `0^0`) look
+  like constants, so every rule carries them along: `\int \frac{1}{0}\,dx`
+  came out as `\frac{1}{0}x + C`, and the checks compare it with itself.
+  Such problems are refused before solving
+  ([04 §5.2](04-latex-input.md#52-parts-without-a-real-value)), and an answer
+  with such a part is not shown. Each quotient, root, logarithm, power and
+  function states what it needs of its argument
+  (`incal.verify.real_values`). A part is reported only when that fails for
+  **every** value of the letters: for a number, exactly or by 30, 60 and 90
+  digits; for a polynomial, by its exact signs; otherwise by interval
+  arithmetic over all reals. "Always 0" (`\sin^2 x + \cos^2 x - 1`) is the
+  one numerical claim: 0 at eight places, near and far. In the same way the
+  value of a limit or a definite integral with an `i` in it is not shown
+  when it is real at none of these places (`i|a|`). What cannot be decided
+  is not reported. A definite integral is refused only when interval
+  arithmetic proves a short interval inside the bounds to be outside the real
+  domain; a shorter one can be missed.
+- **A formula that is `0/0` at the point is no derivative there.**
+  `\frac{d}{dx}|x| = \frac{x}{|x|}` was tidied up to 0 at `x = 0`. The value
+  is now looked at before it is tidied. This also refuses `\cos|x|` at 0,
+  which has the derivative 0: finding it needs the definition as a limit.
 - **Results valid on part of the domain** (the 1.14 bug above): if most sample
   points of the integrand's real domain give `nan` for the answer, fail.
 - **Piecewise answers and parameters** (`n = −1` cases): sample each branch.

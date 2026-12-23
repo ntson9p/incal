@@ -475,6 +475,32 @@ the second fuzz run found nothing else over 30 s):
 Caching per node and cheaper checks for these shapes are a performance work
 package, not part of H2.
 
+### 5.2 Parts without a real value
+
+A problem written without `i` is about real numbers. One with a part that
+has no real value has no answer, and is `unsolved` before a solver sees it.
+The message names the part and says why. How this is shown:
+[07 §1.4](07-verification-and-quality.md#14-known-pitfalls-the-verifier-must-handle).
+
+| Where | Example | `error_key` |
+|---|---|---|
+| a number, in every problem | `\int \frac{1}{0}\,dx`, `\frac{d}{dx}\ln(-1)`, `x = 0^0`, `\arcsin 2` | `undefined-division`, `-log`, `-zero-power`, `-arcsine`, `-root`, `-power`, `-real-power`, `-log-base`, `-function`, `-factorial` |
+| a division by 0 for every value of the letters, in every problem | `\int \frac{x}{x-x}\,dx` | `undefined-division-everywhere` |
+| a function that is real on no interval, in a derivative, an integral or a limit | `\frac{d}{dx}\ln(-1-x^2)`, `\int(\sqrt{x-2}+\sqrt{1-x})\,dx` | `undefined-…-everywhere`, `undefined-together` |
+| a limit with no real values next to the point | `\lim_{x\to 0^-}\sqrt{x}`, `\lim_{n\to\infty}\ln(-n)` | `undefined-near…`, `undefined-far-above`, `undefined-far-below` |
+| a definite integral that leaves the real domain | `\int_{-2}^{-1}\ln x\,dx` | `undefined-between` |
+| a limit or a definite integral with letters whose value is not real | `\lim_{x\to 0}\sqrt{x^2-a^2}` | `undefined-answer`, `undefined-complex-answer` |
+| a derivative at a point where the function, or the formula of its derivative, has no value | `\left.\frac{d}{dx}\lvert x\rvert\right\rvert_{x=0}` | `undefined-at-point`, `undefined-derivative-at-point` |
+
+- **No refusal where "none" is the answer**: `\ln(-1-x^2) = 0` has the
+  solution set `∅`, and `\ln(-1-x^2)` the domain `∅`.
+- A two-sided limit needs values on one side only: `\lim_{x\to 0}\sqrt{x}`
+  is 0.
+- With `i` in the input only what has no complex value either is refused
+  (`\frac{i}{0}`).
+- `x^{1/3}` is the principal power (§4), so it has no real value at `x = -8`.
+  The message then suggests `\sqrt[3]{x}` (`undefined-power-negative`).
+
 ## 6. Testing
 
 - **Specification tests**: every row of §2 and §4.

@@ -45,8 +45,9 @@ from incal.ir.nodes import (
     Sym,
 )
 from incal.ir.normal import canonical_key, rational_value
-from incal.verify.evaluate import exact_value, mp_value
+from incal.verify.evaluate import exact_value
 from incal.verify.polynomial import read_polynomial
+from incal.verify.real_values import DIGITS, finite_value, is_zero
 
 NEAR: Final = 60
 """Terms looked at from a lower bound without letters on."""
@@ -59,8 +60,6 @@ MODERATE: Final = 1000
 """A power or a factorial of numbers up to this size can be worked out."""
 MAX_INNER: Final = 200
 """Terms of a sum inside the term."""
-DIGITS: Final = 30
-SMALL: Final = mpmath.mpf(10) ** -15
 
 _WHOLE: Final = (Domain.INTEGER, Domain.NATURAL)
 
@@ -99,7 +98,7 @@ def zero_power_term(op: BigOperator) -> Expr | None:
 
 
 def _is_zero_power(e: Expr, env: Env) -> bool:
-    return isinstance(e, Pow) and _is_zero(e.base, env) and _is_zero(e.exp, env)
+    return isinstance(e, Pow) and is_zero(e.base, env) and is_zero(e.exp, env)
 
 
 def _goes_through_zero(op: BigOperator) -> bool:
@@ -237,16 +236,6 @@ def _between(op: BigOperator, at: Expr, env: Env) -> bool:
 
 
 # -- why a value is missing --------------------------------------------------------------------
-def _value(e: Expr, env: Env, digits: int = DIGITS) -> Any | None:
-    """The finite value of ``e``, which may be a complex number."""
-    exact = exact_value(e, env)
-    with mpmath.workdps(digits):
-        if exact is not None:
-            return mpmath.mpf(exact.numerator) / exact.denominator
-        v = mp_value(e, {s: mpmath.mpf(x.numerator) / x.denominator for s, x in env.items()})
-    return v if v is not None and mpmath.isfinite(v) else None
-
-
 def _risky(e: Expr) -> list[Expr]:
     """The parts of ``e`` that may have no real value although their own
     parts have one: quotients, roots, logarithms, factorials, and sums with
@@ -280,11 +269,11 @@ def _no_value(e: Expr, env: Env) -> bool:
     if isinstance(e, BigOperator):
         return _no_value_inside(e, env)
     below = _denominator(e)
-    if below is not None and _is_zero(below, env):
+    if below is not None and is_zero(below, env):
         return True
     if isinstance(e, Frac):
         return False
-    values = [_value(c, env) for c in e.children()]
+    values = [finite_value(c, env) for c in e.children()]
     if any(v is None for v in values):
         return False  # too large, or another part is the reason
     if isinstance(e, Apply) and e.fn in ("factorial", "binomial"):
@@ -292,7 +281,7 @@ def _no_value(e: Expr, env: Env) -> bool:
         return bool(mpmath.im(last) != 0 or last < 0 or last != mpmath.floor(last))
     if any(s.domain not in _WHOLE for s in e.free_symbols()):
         return False  # other values of x may do
-    v = _value(e, env)
+    v = finite_value(e, env)
     if v is not None:
         return bool(mpmath.im(v) != 0)
     return bool(values) and all(u is not None and abs(u) <= MODERATE for u in values)
@@ -309,16 +298,6 @@ def _denominator(e: Expr) -> Expr | None:
     if isinstance(e, Apply) and e.fn in ("cot", "csc"):
         return Apply("sin", e.args)
     return None
-
-
-def _is_zero(e: Expr, env: Env) -> bool:
-    """``\\cos\\frac{\\pi}{2}`` is ``10^{-31}`` with 30 digits and much less
-    with 60; a small number such as ``e^{-100}`` keeps its size."""
-    v = _value(e, env)
-    if v is None or abs(v) > SMALL:
-        return False
-    sharp = _value(e, env, 2 * DIGITS)
-    return sharp is not None and (sharp == 0 or bool(abs(sharp) < SMALL * abs(v)))
 
 
 def _no_value_inside(e: BigOperator, env: Env) -> bool:
