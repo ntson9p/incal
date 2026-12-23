@@ -104,7 +104,7 @@ from incal.verify.evaluate import KNOWN_FUNCTIONS, Functions, Mpc, exact_value, 
 from incal.verify.iteration import value_step
 from incal.verify.limits import is_no_limit, structural_check, witnessed_no_limit
 from incal.verify.relations import is_statement, same_solutions
-from incal.verify.sums import compared, has_open_sum, proven
+from incal.verify.sums import compared, has_open_sum, proven, with_open_bounds
 from incal.verify.systems import same_system_solutions
 
 SAMPLES = 6
@@ -143,11 +143,18 @@ CONDITION_SCALES = (8, 32, 128)
 ``[-512, 512]`` in turn: a domain such as ``x > 4`` has no usual point."""
 
 
-def _scales(conditions: tuple[Expr, ...]) -> list[int]:
+SUM_SCALES = (2, 4)
+"""The same for sums: their letters are up to 12 already."""
+
+
+def _scales(conditions: tuple[Expr, ...], *sides: Expr) -> list[int]:
     """The scale of each draw: :data:`MAX_DRAWS` usual ones, then as many
     wider ones when there are conditions (used only if the usual draws
-    give fewer than 3 points)."""
-    wider = [CONDITION_SCALES[i % len(CONDITION_SCALES)] for i in range(MAX_DRAWS)]
+    give fewer than 3 points); smaller ones for sums, whose bounds they
+    are."""
+    has_sums = any(isinstance(n, BigOperator) for e in sides for _, n in e.walk())
+    scales = SUM_SCALES if has_sums else CONDITION_SCALES
+    wider = [scales[i % len(scales)] for i in range(MAX_DRAWS)]
     return [1] * MAX_DRAWS + (wider if conditions else [])
 
 
@@ -202,6 +209,11 @@ def equivalent(
         def compare(x: Expr, y: Expr) -> Verification:
             return _expressions(x, y, symbolic, conditions)
 
+        general = with_open_bounds(a, b)
+        if general is not None:
+            proof = proven(*general, compare)
+            if proof is not None:
+                return proof
         structural = structural_check(a, b, compare)
         if structural is not None and structural.status is not VStatus.UNKNOWN:
             return structural
@@ -385,7 +397,7 @@ def _exact_check(
     if _has_definite_integral(a) or _has_definite_integral(b):
         return None  # an integral has no exact value: quadrature decides
     points = 0
-    for i, scale in enumerate(_scales(conditions)):
+    for i, scale in enumerate(_scales(conditions, a, b)):
         if i == MAX_DRAWS and points >= 3:
             break  # the usual points were enough
         env = {s: _draw(rng, s) * scale for s in syms}
@@ -398,7 +410,9 @@ def _exact_check(
             continue
         if va != vb:
             pt = ", ".join(f"{s.name}={env[s]}" for s in syms)
-            return Verification(VStatus.FAILED, f"exact values differ at {pt}: {va} ≠ {vb}")
+            return Verification(
+                VStatus.FAILED, f"exact values differ at {pt}: {_shown(va)} ≠ {_shown(vb)}"
+            )
         points += 1
         if points == SAMPLES:
             return Verification(VStatus.PASSED, f"exact rational evaluation at {points} points")
@@ -407,6 +421,13 @@ def _exact_check(
         if points < 3
         else Verification(VStatus.PASSED, f"exact rational evaluation at {points} points")
     )
+
+
+def _shown(v: Fraction) -> str:
+    """``v`` in a message; a number with very many digits by its size."""
+    if max(v.numerator.bit_length(), v.denominator.bit_length()) <= 256:
+        return str(v)
+    return str(mpmath.nstr(mpmath.mpf(v.numerator) / v.denominator, 15))
 
 
 def _not_rational(a: Expr, b: Expr, env: dict[Sym, Fraction]) -> bool:
@@ -435,7 +456,7 @@ def _numeric_check(  # noqa: PLR0917 - one sampling loop
     # with more digits costs seconds and cannot turn a difference around
     recheck = not (_has_definite_integral(a) or _has_definite_integral(b))
     poles = _denominators(a, b)
-    for i, scale in enumerate(_scales(conditions)):
+    for i, scale in enumerate(_scales(conditions, a, b)):
         if i == MAX_DRAWS and agreed >= 3:
             break  # the usual points were enough
         env_q = {s: _draw(rng, s) * scale for s in syms}

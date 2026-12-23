@@ -45,6 +45,7 @@ import mpmath
 from incal.algebra import poly
 from incal.algebra.terms import Options, read_sum, write_sum
 from incal.core.steps import Verification, VStatus
+from incal.ir.build import add, num
 from incal.ir.nodes import (
     BigOperator,
     Domain,
@@ -55,7 +56,9 @@ from incal.ir.nodes import (
     Sum,
     Sym,
 )
-from incal.verify.evaluate import exact_value, mp_value
+from incal.ir.normal import rational_value
+from incal.verify.evaluate import MAX_TERMS, exact_value, mp_value
+from incal.verify.sum_terms import undefined_term
 
 STEPS: Final = 30
 """Successive ``n`` at which the step from ``n`` to ``n + 1`` is checked."""
@@ -90,6 +93,37 @@ def _is_open(s: BigOperator) -> bool:
     return not s.is_infinite and bool(s.lower.free_symbols() or s.upper.free_symbols())
 
 
+def with_open_bounds(a: Expr, b: Expr) -> tuple[Expr, Expr] | None:
+    """``a = b`` with a letter for the upper bound of its sums with very many
+    terms: ``\\sum_{k=1}^{5000} k = \\frac{5000 \\cdot 5001}{2}`` follows from
+    ``\\sum_{k=1}^{N} k = \\frac{N(N+1)}{2}`` for every ``N``."""
+    uppers = [
+        int(high)
+        for e in (a, b)
+        for _, s in e.walk()
+        if isinstance(s, BigOperator)
+        and (low := rational_value(s.lower)) is not None
+        and (high := rational_value(s.upper)) is not None
+        and high - low >= MAX_TERMS
+    ]
+    if not uppers:
+        return None
+    top, new = uppers[0], _fresh(a, b)
+
+    def general(e: Expr) -> Expr:
+        if isinstance(e, Int) and abs(e.value - top) <= NEAR:
+            return add(new, num(Fraction(e.value - top))) if e.value != top else new
+        kids = e.children()
+        new_kids = tuple(general(c) for c in kids)
+        return e if new_kids == kids else e.rebuild(new_kids)
+
+    return general(a), general(b)
+
+
+NEAR: Final = 3
+"""5001 next to a bound 5000 is ``N + 1``."""
+
+
 def proven(
     a: Expr, b: Expr, compare: Compare, conditions: tuple[Expr, ...] = ()
 ) -> Verification | None:
@@ -114,7 +148,7 @@ def _part_by_part(
     ka, kb = a.children(), b.children()
     if a.head() != b.head() or len(ka) != len(kb) or not ka:
         return None
-    if isinstance(a, BigOperator) and ka[1:] != kb[1:]:
+    if isinstance(a, BigOperator) and (ka[1:] != kb[1:] or _lacks_a_term(a, b)):
         return None
     found: list[Verification] = []
     for x, y in zip(ka, kb, strict=True):
@@ -125,6 +159,12 @@ def _part_by_part(
             found.append(v)
     worst = min((v.status for v in found), key=_ORDER.index)
     return Verification(worst, "; ".join(dict.fromkeys(v.method for v in found)))
+
+
+def _lacks_a_term(*sides: Expr) -> bool:
+    r"""A sum with an undefined term has no value: ``\frac{k^2}{k} = k``
+    says nothing about sums from ``k = 0`` on."""
+    return any(isinstance(s, BigOperator) and undefined_term(s) is not None for s in sides)
 
 
 # -- the equality with its sums as letters ---------------------------------------------------
@@ -171,19 +211,19 @@ def _without(conditions: tuple[Expr, ...], n: Sym) -> tuple[Expr, ...]:
     return tuple(c for c in conditions if c.free_of(n))
 
 
-def _outer_sums(e: Expr) -> Iterator[BigOperator]:
+def outer_sums(e: Expr) -> Iterator[BigOperator]:
     """The sums and products of ``e`` that are not inside another one."""
     if isinstance(e, BigOperator):
         yield e
         return
     for c in e.children():
-        yield from _outer_sums(c)
+        yield from outer_sums(c)
 
 
 def _variants(a: Expr, b: Expr) -> Iterator[tuple[Expr, Expr, Sym]]:
     """The equality with each letter of the bounds as the variable of the
     induction; then more general ones (see the module docstring)."""
-    sums = list(dict.fromkeys((*_outer_sums(a), *_outer_sums(b))))
+    sums = list(dict.fromkeys((*outer_sums(a), *outer_sums(b))))
     letters = dict.fromkeys(
         s
         for bound in (*(u.upper for u in sums), *(u.lower for u in sums))
@@ -236,7 +276,7 @@ def _replace(e: Expr, old: Expr, new: Expr) -> Expr:
 def _claim(a: Expr, b: Expr, n: Sym) -> _Claim | None:
     moving: list[_Moving] = []
     atoms: dict[Expr, Expr] = {}
-    for i, s in enumerate(dict.fromkeys((*_outer_sums(a), *_outer_sums(b)))):
+    for i, s in enumerate(dict.fromkeys((*outer_sums(a), *outer_sums(b)))):
         if s.is_infinite or s.var == n:
             return None
         lower, upper = _affine(s.lower, n), _affine(s.upper, n)
@@ -639,4 +679,4 @@ def _agree(a: Expr, b: Expr, env: Mapping[Sym, Fraction]) -> bool | None:
     return None
 
 
-__all__ = ["compared", "has_open_sum", "proven"]
+__all__ = ["compared", "has_open_sum", "outer_sums", "proven", "with_open_bounds"]

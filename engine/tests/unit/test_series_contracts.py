@@ -388,9 +388,13 @@ def test_factorials_of_huge_numbers_have_no_value() -> None:
         assert mp_value(limit, {}) is None
 
 
-def test_powers_of_minus_one_are_exact() -> None:
+def test_large_powers_of_numbers_are_exact() -> None:
+    x = Sym("x")
     assert exact_value(Pow(Neg(Int(1)), Int(1001)), {}) == -1
-    assert exact_value(Pow(Int(2), Int(1001)), {}) is None
+    assert exact_value(Pow(Int(2), Int(1001)), {}) == Fraction(2**1001)
+    assert exact_value(Pow(Int(2), Int(10**7)), {}) is None  # too many digits
+    # with a letter in the base the degree stays small enough for the samples
+    assert exact_value(Pow(x, Int(1001)), {x: Fraction(2)}) is None
 
 
 @pytest.mark.parametrize(
@@ -519,7 +523,8 @@ def test_expansions_are_read(  # noqa: PLR0917 - one parameter per column of the
         (r"\cos x,\ x=0,\ n=-1", "taylor", "route-taylor-degree"),
         (r"\cos x,\ x=0,\ n=\frac{1}{2}", "taylor", "route-taylor-degree"),
         (r"x^2=1", "taylor", "route-function-form"),
-        (r"n!", "auto", "route-whole-number"),
+        (r"x\cdot n!", "auto", "route-whole-number"),
+        (r"n!", "differentiate", "route-whole-number"),
         (r"n!=120", "auto", "route-whole-number"),
         (r"\frac{d}{dn} n!", "auto", "route-whole-number"),
         (r"\binom{n}{2}", "domain", "route-whole-number"),
@@ -538,7 +543,7 @@ def test_route_errors(source: str, task: str, key: str) -> None:
 @pytest.mark.parametrize(
     ("source", "task"),
     [
-        (r"\sum_{k=1}^{n} k^2", "auto"),
+        (r"\sum_{n=1}^{\infty} \frac{1}{n^2}", "auto"),
         (r"\sum_{n=1}^{\infty} \frac{1}{n^2}", "convergence"),
         (r"\cos x,\ x=0,\ n=4", "taylor"),
         (r"\cos x,\ x=\infty", "series"),

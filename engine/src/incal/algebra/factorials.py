@@ -235,6 +235,42 @@ def cancel_factorials(e: Expr) -> Expr:
     return e if new == kids else e.rebuild(new)
 
 
+def absorb_factors(e: Expr) -> Expr:
+    """``\\frac{n+2}{(n+2)!}`` as ``\\frac{1}{(n+1)!}`` and ``(n+1) \\cdot n!``
+    as ``(n+1)!``, in each term of ``e``."""
+    if not has_combinatorial(e):
+        return e
+    return write_sum([_absorbed(t) for t in read_sum(e)])
+
+
+def _absorbed(t: Term) -> Term:
+    for _ in range(MAX_SHIFT):
+        found = next(_absorbing(t), None)
+        if found is None:
+            return t
+        t = found
+    return t
+
+
+def _absorbing(t: Term) -> Iterator[Term]:
+    """``t`` with one factor taken into one factorial."""
+    for i, (b, e) in enumerate(t.factors):
+        if not is_factorial(b) or e not in (1, -1):
+            continue
+        u = b.children()[0]
+        for j, (c, k) in enumerate(t.factors):
+            if j == i or not c.free_symbols() or k not in (1, -1):
+                continue
+            step = 1 if k == e else -1  # (u+1) u! goes up, u!/u goes down
+            if difference(c, shifted(u, 1) if step == 1 else u) != 0:
+                continue
+            new = fact(shifted(u, step))
+            yield Term(
+                t.coef,
+                tuple((new if n == i else f, p) for n, (f, p) in enumerate(t.factors) if n != j),
+            )
+
+
 def _first_pair(e: Expr) -> Expr | None:
     """``(n+1)! = (n+1) \\cdot n!`` for the first pair that cancels in ``e``."""
     for _, node in e.walk():
@@ -299,6 +335,7 @@ __all__ = [
     "BINOMIAL",
     "CANCEL_FACTORIALS",
     "FACTORIAL",
+    "absorb_factors",
     "cancel_factorials",
     "difference",
     "fact",

@@ -137,7 +137,21 @@ SymPy, and never taken from the step's own reasoning.
     values agree: `\sum_{k=0}^{n} \binom{n}{k} = 2^n` (the terms depend on
     `n`) is compared at 30 successive `n`; terms that are not rational
     (`\ln \frac{k+1}{k}`) go through the same induction with 50 digits.
-- **Finite sums with numbers as bounds:** computed exactly.
+- **Finite sums with numbers as bounds:** computed exactly. A sum with
+  2000 terms or more is not added up: its value follows from the same
+  equality with a letter `N` for the upper bound, which is proven.
+- **Every term must have a value** (`incal.verify.sum_terms`). Two
+  expressions count as equal where both have a value, so `\frac{k^2}{k} =
+  k`, but `\sum_{k=0}^{n} \frac{k^2}{k}` has the undefined term
+  `\frac{0}{0}` and is not `\sum_{k=0}^{n} k`. The verifier looks at the
+  first 60 terms from a lower bound without letters on, at the whole
+  roots of the denominators, and at the terms at bounds with letters. A
+  problem with such a term is answered with its index
+  (`sum-undefined-term`), and no rewriting of its terms is accepted. With
+  a letter as the lower bound the condition that keeps the sum clear of
+  such terms is stated: `m \ge 1` for `\sum_{k=m}^{n} \frac{1}{k(k+1)}`.
+  A root or a logarithm with another letter in it has values for some of
+  its values, so it is never the reason.
 - **Convergence, by a test.** A claim about convergence is accepted from
   one of these theorems, with each hypothesis a checked fact:
 
@@ -200,8 +214,21 @@ time, values that the checks of §6 then have to confirm. SymPy's
   not 0, comparison for algebraic terms, the alternating test with
   `(-1)^n`, ratio with factorials or powers, root with `(\cdot)^n`, and
   the integral test last.
-- A sum of a few terms with numbers as bounds is written out; a longer one
-  uses the formula.
+- A sum of at most 6 terms with numbers as bounds is written out; a longer
+  one uses the formula. Without a formula the terms are added up (at most
+  50,000) and the answer is a decimal, with 15 digits as the other form.
+- The methods for finite sums, in this order: constant terms; geometric
+  sums; a polynomial times `q^k` (the sum minus `q` times the sum); sums of
+  known terms (the power sums up to `k^{20}` by Faulhaber's
+  formula, each shown with its formula); then telescoping, where the
+  term is a difference as it stands or by partial fractions, the rules for
+  logarithms, a conjugate, Pascal's rule, a product of a sine and a cosine
+  as a difference, or the difference that Gosper's algorithm finds. When
+  none applies the answer is `sum-no-formula`; it does not claim that there
+  is no formula.
+- An input with factorials or binomial coefficients and no sum is worked
+  out or simplified (`\frac{(n+1)!}{n!} = n+1`); one that is as simple as
+  it can be is answered `factorial-simple`.
 - `x^0 = 1` in a power series, also at `x = 0` (at the centre).
 
 ## Consequences

@@ -1,0 +1,385 @@
+r"""Shared pieces of the methods for finite sums and products: their bounds,
+the condition under which they have terms, and the steps that write a value
+the way a textbook does."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import replace
+from fractions import Fraction
+from itertools import islice
+from typing import Final
+
+from incal.algebra.closed_form import closed_form, expanded_form, read_form
+from incal.algebra.factorials import difference
+from incal.algebra.simplify import SIMPLIFY_TERMS, tidy
+from incal.algebra.terms import Options, Term, normalize, read_sum
+from incal.algebra.values import exact_values
+from incal.core.rules import Context
+from incal.core.steps import Derivation, Level, Param, Step
+from incal.core.strategy import rule
+from incal.ir.build import add, mul, num
+from incal.ir.nodes import (
+    Add,
+    Apply,
+    BigOperator,
+    Const,
+    ConstKind,
+    Domain,
+    Expr,
+    Frac,
+    Ge,
+    Int,
+    Le,
+    Mul,
+    Ne,
+    Neg,
+    Pow,
+    Sym,
+)
+from incal.ir.normal import canonical_key, rational_value
+from incal.ir.subst import substitute
+from incal.solvers.integral.common import rewrite_step
+from incal.solvers.sums.forms import COMBINED, LONG, combined, gathered, is_long, size, with_powers
+from incal.verify.sum_terms import defined_from
+
+
+def has_operator(e: Expr) -> bool:
+    """A sum or a product is left in ``e``."""
+    return any(isinstance(n, BigOperator) for _, n in e.walk())
+
+
+def count(op: BigOperator) -> Expr:
+    """How many terms ``op`` has: ``upper - lower + 1``."""
+    return combined(add(op.upper, Neg(op.lower), Int(1)))
+
+
+def written_count(op: BigOperator) -> Expr:
+    """``upper - lower + 1`` as it is written before it is worked out."""
+    return add(op.upper, Neg(op.lower), Int(1))
+
+
+def term_at(op: BigOperator, value: Expr) -> Expr:
+    """The term of ``op`` at the index ``value``, as it is written."""
+    return substitute(op.expr, {op.var: value})
+
+
+# -- the condition for terms to exist -----------------------------------------------------------
+def conditions(op: BigOperator) -> tuple[Expr, ...]:
+    """``upper \\ge lower``, solved for the letter when there is one:
+    ``n \\ge 1`` for the bounds 1 and ``2n - 1``. For a lower bound with
+    letters also that every term has a value: ``m \\ge 1`` in
+    ``\\sum_{k=m}^{n} \\frac{1}{k(k+1)}``."""
+    if op.is_infinite:
+        return ()
+    stated = [at_least(op.upper, op.lower)]
+    first = defined_from(op)
+    if first is not None:
+        stated.append(at_least(op.lower, num(Fraction(first))))
+    return tuple(c for c in stated if c is not None)
+
+
+def at_least(high: Expr, low: Expr) -> Expr | None:
+    """``high \\ge low``; ``None`` when that has no letter in it."""
+    gap = combined(add(high, Neg(low)))
+    if rational_value(gap) is not None:
+        return None
+    letters = gap.free_symbols()
+    solved = _solved(gap, letters[0]) if len(letters) == 1 else None
+    return solved or Ge(high, low)
+
+
+def _solved(gap: Expr, n: Sym) -> Expr | None:
+    """``a n + b \\ge 0`` as ``n \\ge c`` or ``n \\le c`` for a whole ``c``."""
+    slope, rest = Fraction(0), Fraction(0)
+    for t in read_sum(gap, COMBINED):
+        if not t.factors:
+            rest += t.coef
+        elif t.factors == ((n, Fraction(1)),):
+            slope += t.coef
+        else:
+            return None
+    if slope < 0:
+        return Le(n, num(Fraction(int(rest / -slope // 1))))
+    if slope == 0:
+        return None
+    return Ge(n, num(Fraction(-int(rest / slope // 1))))
+
+
+def with_conditions(d: Derivation, extra: tuple[Expr, ...]) -> Derivation:
+    """``d`` with ``extra`` stated by its first step."""
+    if not d.steps or not extra:
+        return d
+    first = d.steps[0]
+    stated = tuple(dict.fromkeys((*extra, *first.conditions_added)))
+    return replace(d, steps=(replace(first, conditions_added=stated), *d.steps[1:]))
+
+
+def not_one(q: Expr) -> Expr:
+    """``q \\neq 1``, solved when ``q`` is ``c x``, ``\\frac{c}{x}`` or
+    ``e^{cx}``: ``\\frac{1}{x} \\neq 1`` is ``x \\neq 1``."""
+    if isinstance(q, Pow) and q.base == Const(ConstKind.E):
+        terms = read_sum(q.exp, COMBINED)
+        if len(terms) == 1 and _one_letter(terms[0]):
+            return Ne(terms[0].factors[0][0], Int(0))
+        return Ne(q, Int(1))
+    terms = read_sum(q, COMBINED)
+    if len(terms) == 1 and (power := _one_letter(terms[0])):
+        c = terms[0].coef
+        return Ne(terms[0].factors[0][0], num(1 / c if power == 1 else c))
+    return Ne(q, Int(1))
+
+
+def _one_letter(t: Term) -> int:
+    """1 for ``c x``, -1 for ``\\frac{c}{x}``, else 0."""
+    if len(t.factors) != 1 or not isinstance(t.factors[0][0], Sym):
+        return 0
+    power = t.factors[0][1]
+    return int(power) if isinstance(power, Fraction) and abs(power) == 1 else 0
+
+
+# -- derivations ------------------------------------------------------------------------------
+class Chain:
+    """The steps so far and the expression they reach."""
+
+    def __init__(self, start: Expr) -> None:
+        self.start = start
+        self.current = start
+        self.steps: list[Step] = []
+        self.cost = 0.0
+
+    def go(
+        self,
+        after: Expr,
+        rule_id: str,
+        message: str,
+        params: Mapping[str, Param] | None = None,
+        *,
+        level: Level = Level.MAJOR,
+        conditions: tuple[Expr, ...] = (),
+        cost: float = 1.0,
+    ) -> None:
+        """One step to ``after`` (none when nothing changes)."""
+        if after == self.current:
+            return
+        self.steps.append(
+            rewrite_step(
+                rule_id,
+                message,
+                self.current,
+                after,
+                params,
+                level=level,
+                conditions=conditions,
+                cost=cost,
+            )
+        )
+        self.current = after
+        self.cost += cost
+
+    def follow(self, d: Derivation) -> None:
+        """The steps of ``d``, which starts here."""
+        if d.start != self.current:
+            raise ValueError("derivations do not connect")
+        self.steps.extend(d.steps)
+        self.current = d.result
+        self.cost += d.cost
+
+    def inside(self, path: tuple[int, ...], d: Derivation) -> None:
+        """The steps of ``d`` at the place ``path`` of the expression."""
+        root = self.current
+        self.steps.extend(s.lifted(root, path) for s in d.steps)
+        self.current = root.replace_at(path, d.result)
+        self.cost += d.cost
+
+    def derivation(self) -> Derivation:
+        return Derivation(self.start, self.current, tuple(self.steps), self.cost)
+
+
+# -- the value in its final form ------------------------------------------------------------------
+def finish(chain: Chain) -> None:
+    """Brings a value without sums to its final form: a number, or the
+    letters factored (``\\frac{n(n+1)(2n+1)}{6}``)."""
+    for d in islice(exact_values.run(chain.current, Context()), 1):
+        chain.follow(d)
+    known_binomials(chain)
+    e = chain.current
+    joined = join_logarithms(e)
+    if joined is not None:
+        chain.go(tidy(e), "sum.collect", "sum-collect", level=Level.MINOR)
+        chain.go(joined, "sum.join_logs", "sum-join-logs", level=Level.MINOR)
+        return
+    if not e.free_symbols():
+        value = normalize(e, NUMBER)
+        v = rational_value(value)
+        if v is None or max(abs(v.numerator), v.denominator) >= 10**LONG:
+            value = with_powers(e) or value
+        chain.go(value, "sum.number", "sum-number")
+        return
+    final = _with_number(e) or closed_form(e)
+    if is_long(final):
+        final = with_powers(e) or final
+    together = gathered(e)
+    if together is not None and (size(together) < size(final) or _divided_base(final)):
+        chain.go(together, "sum.one_fraction", "sum-one-fraction", level=Level.MINOR)
+        return
+    if size(final) > 2 * size(e) > 2 * SHORT:  # \frac{1 - x^{51}}{1 - x} divided out
+        chain.go(tidy(e), "sum.collect", "sum-collect", level=Level.MINOR)
+        return
+    if canonical_key(final) == canonical_key(e) and size(final) >= size(e):
+        return  # at most the order of factors differs
+    first = tidy(e)
+    keys = [canonical_key(v) for v in (e, final)]
+    if canonical_key(first) not in keys and size(first) <= size(e):
+        for d in islice(rule(SIMPLIFY_TERMS).run(e, Context()), 1):
+            chain.follow(d)
+    f = read_form(e)
+    polynomial = None if f is None else expanded_form(f)
+    if polynomial is None:
+        chain.go(final, "sum.collect", "sum-collect", level=Level.MINOR)
+        return
+    if isinstance(chain.current, Add) and isinstance(polynomial, Add):
+        chain.go(polynomial, "sum.expand", "sum-expand", level=Level.MINOR)
+        chain.go(final, "sum.factor", "sum-factor", level=Level.MINOR)
+        return
+    chain.go(final, "sum.collect", "sum-collect", level=Level.MINOR)
+
+
+SHORT: Final = 10
+
+
+def _divided_base(e: Expr) -> bool:
+    """A power such as ``(\\frac{1}{x})^n`` or ``(e^x)^n`` is in ``e``."""
+    return any(
+        isinstance(n, Pow)
+        and isinstance(n.base, (Frac, Pow))
+        and rational_value(n.base) is None
+        and bool(n.exp.free_symbols())
+        for _, n in e.walk()
+    )
+
+
+def _with_number(e: Expr) -> Expr | None:
+    r"""``\frac{n(n+1)(2n+1)}{6} - 5``, where factoring everything gives
+    ``\frac{(n-2)(2n^2 + 7n + 15)}{6}``: the constant term apart when the
+    rest then has linear factors only."""
+    f = read_form(e)
+    polynomial = None if f is None else expanded_form(f)
+    if polynomial is None or not isinstance(polynomial, Add):
+        return None
+    c = next((t for t in polynomial.terms if not t.free_symbols()), None)
+    if c is None or _all_linear(closed_form(e)):
+        return None
+    rest = closed_form(add(e, Neg(c)))
+    return add(rest, c) if _all_linear(rest) else None
+
+
+def _all_linear(e: Expr) -> bool:
+    """``e`` is a product or quotient of linear factors and their powers."""
+    if isinstance(e, Neg):
+        return _all_linear(e.arg)
+    if isinstance(e, Frac):
+        return not e.den.free_symbols() and _all_linear(e.num)
+    if isinstance(e, Mul):
+        return all(_all_linear(f) for f in e.factors)
+    if isinstance(e, Pow):
+        return not e.exp.free_symbols() and _all_linear(e.base)
+    if isinstance(e, Add):
+        return all(not any(isinstance(n, Pow) for _, n in t.walk()) for t in e.terms)
+    return True
+
+
+def known_binomials(chain: Chain) -> None:
+    r"""``\binom{m}{m+1} = 0``, ``\binom{m}{m} = 1`` and ``\binom{m}{0} = 1``,
+    for a letter ``m`` that is not negative."""
+    stated: dict[Expr, None] = {}
+
+    def written(e: Expr) -> Expr:
+        kids = e.children()
+        new = tuple(written(c) for c in kids)
+        out = e if new == kids else e.rebuild(new)
+        if not (isinstance(out, Apply) and out.fn == "binomial"):
+            return out
+        top, low = out.args
+        above = difference(low, top)
+        if above is None and rational_value(low) != 0:
+            return out
+        if above is not None and above < 0:
+            return out
+        if top.free_symbols():
+            stated.setdefault(at_least(top, Int(0)) or Ge(top, Int(0)))
+        return Int(0) if above else Int(1)
+
+    after = written(chain.current)
+    chain.go(
+        after,
+        "sum.known_binomial",
+        "sum-known-binomial",
+        level=Level.MINOR,
+        conditions=tuple(stated),
+    )
+
+
+def join_logarithms(e: Expr) -> Expr | None:
+    r"""``\ln(n+1) - \ln 2 - \ln n`` as ``\ln \frac{n+1}{2n}``: two or more
+    logarithms with the same base and whole coefficients, and nothing else."""
+    if not isinstance(tidy(e), Add):
+        return None
+    top: list[Expr] = []
+    bottom: list[Expr] = []
+    kinds: list[Apply] = []
+    for t in read_sum(e, Options(combine=True)):
+        if len(t.factors) != 1 or t.factors[0][1] != 1 or t.coef.denominator != 1:
+            return None
+        log = t.factors[0][0]
+        if not isinstance(log, Apply) or log.fn not in ("ln", "log"):
+            return None
+        kinds.append(log)
+        size = abs(int(t.coef))
+        u = log.args[-1]
+        (top if t.coef > 0 else bottom).append(u if size == 1 else Pow(u, Int(size)))
+    if len(kinds) < 2:
+        return None
+    first = kinds[0]
+    if any((k.fn, k.args[:-1]) != (first.fn, first.args[:-1]) for k in kinds):
+        return None
+    inside = closed_form(Frac(mul(*top), mul(*bottom)) if bottom else mul(*top))
+    return Apply(first.fn, (*first.args[:-1], inside))
+
+
+NUMBER: Final = Options(factor=True, expand=True, combine=True, cancel=True, identities=True)
+
+
+def factorwise(e: Expr) -> Expr:
+    """``e`` with the sums in it worked out one by one, but its factors kept:
+    ``\\frac{2n(2n+1)(2 \\cdot 2n+1)}{6}`` gives ``\\frac{2n(2n+1)(4n+1)}{6}``."""
+    if isinstance(e, Add):
+        return combined(e)
+    if isinstance(e, (Mul, Frac, Neg)):
+        return e.rebuild(tuple(factorwise(c) for c in e.children()))
+    if isinstance(e, Pow):
+        return Pow(factorwise(e.base), e.exp, e.meta)
+    return e
+
+
+def fresh_index(e: Expr, preferred: tuple[str, ...] = ("k", "j", "i", "m", "r")) -> Sym:
+    """A whole-number letter that does not occur in ``e``."""
+    used = {n.name for _, n in e.walk() if isinstance(n, Sym)}
+    name = next((p for p in preferred if p not in used), "k_1")
+    return Sym(name, Domain.INTEGER)
+
+
+__all__ = [
+    "Chain",
+    "conditions",
+    "count",
+    "factorwise",
+    "finish",
+    "fresh_index",
+    "has_operator",
+    "join_logarithms",
+    "not_one",
+    "term_at",
+    "with_conditions",
+    "written_count",
+]

@@ -832,6 +832,9 @@ VALUE_RULES: tuple[RewriteRule, ...] = (
 
 _some_value = somewhere(first_rule(*VALUE_RULES))
 
+exact_values: Strategy = seq(_some_value, repeat(_some_value, limit=500))
+"""Every exact value that occurs in an expression put in, and nothing else."""
+
 evaluate: Strategy = label(
     "evaluate",
     seq(
@@ -868,6 +871,7 @@ __all__ = [
     "VALUE_RULES",
     "constant_sign",
     "evaluate",
+    "exact_values",
     "log_ratio",
     "pi_multiple",
     "prime_exponents",

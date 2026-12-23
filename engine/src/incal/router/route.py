@@ -136,6 +136,9 @@ def route(expr: Expr, task: str = "auto") -> Problem:
             "a letter in a factorial or a binomial coefficient is a whole number: only its "
             "limit for n \\to \\infty makes sense",
         )
+    factorials = series.factorial_problem(expr, task)
+    if factorials is not None:
+        return factorials
     if series.whole_letters(expr) and not isinstance(expr, Limit):
         raise RouteError(
             "route-whole-number",

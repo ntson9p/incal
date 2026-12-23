@@ -13,7 +13,9 @@ from __future__ import annotations
 from typing import Final
 
 from incal.ir.nodes import (
+    COMBINATORIAL,
     And,
+    Apply,
     Approx,
     At,
     BigOperator,
@@ -78,7 +80,7 @@ def sum_problem(expr: Expr, task: str) -> Problem:
             "a sum or a product takes the task auto (its value) or convergence",
         )
     nodes = [n for _, n in expr.walk()]
-    if any(isinstance(n, (Derivative, At, Bounds, Integral, Limit)) for n in nodes):
+    if any(isinstance(n, _CALCULUS) for n in nodes):
         raise RouteError(
             "route-sum-calculus",
             "a sum together with a derivative, an integral or a limit is not supported yet",
@@ -91,6 +93,22 @@ def sum_problem(expr: Expr, task: str) -> Problem:
     first = next(n for n in nodes if isinstance(n, BigOperator))
     return Problem("auto", expr, first.var, kind="sum")
 
+
+def factorial_problem(expr: Expr, task: str) -> Problem | None:
+    """``5!``, ``\\binom{10}{3}``, ``\\frac{(n+1)!}{n!}`` under ``auto``: a
+    number, or an expression in whole-number letters only, to work out."""
+    if task != "auto" or not any(
+        isinstance(n, Apply) and n.fn in COMBINATORIAL for _, n in expr.walk()
+    ):
+        return None
+    if any(isinstance(n, (*_STATEMENTS, *_CALCULUS)) for _, n in expr.walk()):
+        return None
+    if any(s.domain is not Domain.INTEGER for s in expr.free_symbols()):
+        return None
+    return Problem("auto", expr, None, kind="sum")
+
+
+_CALCULUS: Final = (Derivative, At, Bounds, Integral, Limit)
 
 _STATEMENTS: Final = (Eq, Approx, Ne, Lt, Le, Gt, Ge, And, Or, In, Tuple, Table, Claim)
 """Relations, lists and claims: not a part of an expression."""
@@ -118,7 +136,7 @@ def _convergence_problem(expr: Expr) -> Problem:
             "route-convergence-form",
             "write one infinite sum, such as \\sum_{n=1}^{\\infty} \\frac{1}{n^2}",
         )
-    if any(isinstance(n, (Derivative, At, Bounds, Integral, Limit)) for _, n in expr.walk()):
+    if any(isinstance(n, _CALCULUS) for _, n in expr.walk()):
         raise RouteError(
             "route-sum-calculus",
             "a sum together with a derivative, an integral or a limit is not supported yet",

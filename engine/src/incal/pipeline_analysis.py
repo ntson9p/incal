@@ -15,7 +15,7 @@ interval in several variables, three constraints) is answered
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from functools import cmp_to_key
 from itertools import pairwise
@@ -58,6 +58,7 @@ from incal.ir.nodes import (
 from incal.ir.subst import substitute
 from incal.present.document import math_doc, steps_doc
 from incal.present.latex import to_latex
+from incal.present.messages import Value
 from incal.present.schema import SCHEMA_ID, AnswerDoc, AssumptionDoc, MathDoc, SolutionDoc
 from incal.present.text import to_text
 from incal.router.analysis import OPTIMIZATION_TASKS
@@ -1527,7 +1528,13 @@ def _document(
     )
 
 
-def unsolved(source: str, problem: Problem, bundle: Bundle, key: str) -> SolutionDoc:
+def unsolved(
+    source: str,
+    problem: Problem,
+    bundle: Bundle,
+    key: str,
+    params: Mapping[str, Value] | None = None,
+) -> SolutionDoc:
     from incal.pipeline import _localized, _problem_doc, _vdoc  # noqa: PLC0415 - imports this module
 
     return SolutionDoc(
@@ -1540,6 +1547,6 @@ def unsolved(source: str, problem: Problem, bundle: Bundle, key: str) -> Solutio
         conditions=[],
         verification=_vdoc(VStatus.UNKNOWN, "not solved"),
         steps=[],
-        error=_localized(bundle, key, key),
+        error=_localized(bundle, key, key, params),
         error_key=key,
     )

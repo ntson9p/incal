@@ -59,6 +59,8 @@ alg-combine-like-terms = We add terms with the same variable part, { $formula },
 alg-cancel = We cancel the factors the numerator and the denominator have in common: { $formula } (where the cancelled factor is not zero).
     .title = Cancel common factors
 
+alg-binomial-product = A binomial coefficient with a small lower number is a quotient of two short products.
+    .title = Write the binomial coefficient as a product
 alg-cancel-factorials = A factorial contains every smaller factorial as a factor, for example { $formula }, so the common part cancels.
     .title = Cancel the factorials
 

@@ -31,7 +31,7 @@ from __future__ import annotations
 
 import hashlib
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 
 from incal import engine_version
@@ -87,7 +87,7 @@ from incal.present.document import (
     verification_doc,
 )
 from incal.present.latex import to_latex
-from incal.present.messages import Bundle, MathValue, MessageError, load_bundle
+from incal.present.messages import Bundle, MathValue, MessageError, Value, load_bundle
 from incal.present.schema import (
     SCHEMA_ID,
     AnswerDoc,
@@ -1757,7 +1757,7 @@ def _failure(source: str, task: str, status: SolutionStatus, error: str, key: st
 
 
 def _localized(
-    bundle: Bundle, key: str, fallback: str, params: dict[str, str] | None = None
+    bundle: Bundle, key: str, fallback: str, params: Mapping[str, Value] | None = None
 ) -> str:
     try:
         return bundle.format(key, params or {}) if bundle.has(key) else fallback

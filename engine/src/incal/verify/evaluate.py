@@ -85,6 +85,7 @@ from incal.ir.nodes import (
 from incal.ir.subst import substitute
 
 MAX_EXACT_EXPONENT = 64
+"""The largest exponent of a base with letters in it."""
 
 MAX_EXACT_BITS = 2**20
 """The largest numerator or denominator (in bits) of an exact value that a
@@ -143,8 +144,8 @@ def exact_value(expr: Expr, env: Mapping[Sym, Fraction]) -> Fraction | None:
         b, e = exact_value(expr.base, env), exact_value(expr.exp, env)
         if b is None or e is None or e.denominator != 1:
             return None
-        if abs(e) > MAX_EXACT_EXPONENT and abs(b) != 1:  # (-1)^n is exact for every n
-            return None
+        if abs(e) > MAX_EXACT_EXPONENT and abs(b) != 1 and expr.base.free_symbols():
+            return None  # 2^{100} is a number like any other
         if abs(b) != 1 and _bits(b) * abs(e) > MAX_EXACT_BITS:
             return None
         if b == 0 and e <= 0:  # 0^0 and 0^(-n) are undefined
@@ -190,6 +191,19 @@ def _bits(v: Fraction) -> int:
     return max(v.numerator.bit_length(), v.denominator.bit_length())
 
 
+_most_terms: ContextVar[int] = ContextVar("most terms", default=MAX_TERMS)
+
+
+@contextmanager
+def longer_sums(terms: int) -> Iterator[None]:
+    """Allows up to ``terms`` terms in a sum or product inside the block."""
+    token = _most_terms.set(terms)
+    try:
+        yield
+    finally:
+        _most_terms.reset(token)
+
+
 _terms_left: ContextVar[list[int] | None] = ContextVar("terms left", default=None)
 
 
@@ -212,11 +226,12 @@ def _counted(terms: int) -> Iterator[bool]:
 def _indices(lower: Fraction | None, upper: Fraction | None) -> range | None:
     """The whole numbers from ``lower`` to ``upper``, none when ``upper`` is
     ``lower - 1`` (the empty sum); ``None`` when the bounds are not whole,
-    lie the wrong way round or are more than :data:`MAX_TERMS` apart."""
+    lie the wrong way round or are more than :data:`MAX_TERMS` apart
+    (:func:`longer_sums`)."""
     if lower is None or upper is None or lower.denominator != 1 or upper.denominator != 1:
         return None
     first, last = int(lower), int(upper)
-    if last < first - 1 or last - first >= MAX_TERMS:
+    if last < first - 1 or last - first >= _most_terms.get():
         return None
     return range(first, last + 1)
 

@@ -21,19 +21,31 @@ keys are open sets, and the schema does not change.
   `\binom{n}{k}`. An input that could be read in two ways is refused with
   a hint: `\sum_{k=1}^{n} k^2 + k` (`parse-sum-scope`), `2^n!`
   (`parse-factorial-scope`).
-- The tasks `convergence`, `taylor` and `series`. They and the values of
-  sums answer `unsolved` with `series-not-yet` until their packages come.
+- The tasks `convergence`, `taylor` and `series`. They, infinite sums and
+  products answer `unsolved` with `series-not-yet` until their packages come.
 - Limits, derivatives, integrals and equations take factorials and
   binomials of numbers, and limits also of the variable
   (`\lim_{n\to\infty} \frac{n!}{n^n} = 0`, `answer_only`). The variable is
   then a whole number, so only `n \to \infty` is accepted
   (`route-sequence-limit`), and "does not exist" is not answered yet.
+- Finite sums with full steps (P5.1): sums of powers, geometric sums, a
+  polynomial times `q^k`, and telescoping sums (partial fractions,
+  logarithms, roots, factorials, binomial coefficients, `\sin(kx)`), with
+  the condition on the bounds. Each step is proven for every whole number
+  in the bounds, or compared with 50 digits where roots, logarithms or `e`
+  occur. A sum of numbers without a formula is answered as a decimal. New
+  error keys: `sum-no-formula`, `sum-too-long`, and `sum-undefined-term` for
+  a sum with a term that has no value (`\sum_{k=0}^{n} \frac{1}{k}`).
+- `5!`, `\binom{10}{3}` and `\frac{(n+1)!}{n!}` are problems of their own;
+  `factorial-simple` when there is nothing to simplify.
 - Factorials and binomials of numbers are worked out like other numbers
   (`3!x^2` is `6x^2`), and quotients of factorials cancel.
 
 ### Changed
 
 - `x!`, `\sum` and `\prod` are no longer `parse-unsupported`.
+- `n!` and `5!` under `auto` are no longer `route-whole-number` or
+  `route-unsupported`.
 - An equation that is already solved has its value worked out: `x = 2+3`
   is answered `x = 5` (it was repeated unchanged).
 
