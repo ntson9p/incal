@@ -589,6 +589,254 @@ How P4.9d-3 meets these (constraints, §4 and §5; `incal.verify.lagrange`):
   line along which `f` is shown unbounded (`x^2 + y^2` on `x^2 - y^2 = 1`
   has no maximum: `optimize-unclassified`).
 
+How P4.9e meets these (applications, §6; `incal.verify.applications`):
+
+- **The region.** The curves `y = f(x)` and `y = g(x)` (`g = 0`, the axis,
+  for one curve) or `x = f(y)`, `x = g(y)`; the variable `t` is `x` or `y`.
+  Where the curves meet is solved by the equation pipeline, with its steps
+  (`app.intersections`, the fact filed under `f = g`). The ends are the
+  bounds in order, else the first and last meeting point
+  (`app-region-open` with fewer than two, `app-region-many` with
+  infinitely many). With one line `t = c` (`y=\sqrt{x},\ y=0,\ x=4`; one
+  curve and one line, `y=x^2,\ x=1`, with the axis) they are the line and
+  the meeting point nearest to it, when the curves meet on one side of the
+  line only, apart from the line itself (`app.ends`;
+  `app-region-ambiguous` when they meet on both sides, as `y=x^2,\ y=4,\
+  x=0`). The curves must be defined on all of `[a, b]`
+  (`app-not-continuous`; interval arithmetic on their domain conditions,
+  halving where a bound does not decide). Meeting points outside the
+  bounds are set aside in a step (`app.inside`). With bounds, an equation
+  that no rule solves (`e^x = x` on `[0, 1]`, or a curve and the axis of
+  revolution) is not needed when interval arithmetic shows that the
+  difference of its sides keeps one sign on `[a, b]` (`app.no-meeting`);
+  curves that cross where no rule solves the equation (`\cos x = x`) are
+  still `app-meet-unsolved`. Between consecutive cut
+  points, a test point (the simplest rational in the cell) gives the sign
+  of `f - g` (`app.upper`, its value worked out; `\approx` when it is not
+  rational); a sign the verifier's own sign test cannot decide is
+  `app-sign-undecided`.
+- **Area** (`app.area`): `A = \sum \int_p^q (\text{upper} -
+  \text{lower})\,dt`, one integral for each run of cells with the same upper
+  curve; for one curve, the curve where it lies above the axis and minus
+  the curve where it lies below.
+- **Volume, disks and washers** (axis `y = c` for curves `y = f(x)`, or
+  `x = c` for `x = g(y)`): the meeting points of each curve with the axis
+  are solved too (`app.axis-meeting`) and cut the cells. On each cell the
+  side of the axis comes from the sign of `\text{lower} - c` and `\text{upper}
+  - c` at the test point (`app.side`, showing the radii): above, `R =
+  \text{upper} - c` and `r = \text{lower} - c`; below, `R = c -
+  \text{lower}`, `r = c - \text{upper}`; a near edge on the axis gives a
+  disk (`r` left out). A cell with the axis strictly between the curves
+  is `app-axis-crosses`. `V = \sum \pi \int_p^q (R^2 - r^2)\,dt`
+  (`app.washers`; `app-disks` when every cross-section is a disk).
+- **Volume, shells** (axis `x = c` for curves `y = f(x)`, or `y = c` for
+  `x = g(y)`): the axis must not lie strictly between the ends
+  (`app-axis-crosses`); `\rho = t - c` (axis on the left) or `c - t`, and
+  `V = \sum 2\pi \int_p^q \rho\,h\,dt` with `h` the upper minus the lower curve
+  (`app.shells`). The method is the teacher's pick of §6, not a choice.
+- **Arc length** (one curve, bounds required by the router): `dy/dx` by the
+  derivative solver, its steps verified (`app.slope`). The curve must be
+  defined on all of `[a, b]`, its slope on the open interval: the slope may
+  be infinite at an end (`\sqrt{x}` at 0, a semicircle at `\pm 1`), and the
+  integral is then improper (worked out by the definite-integral pipeline,
+  with its limits). Each condition `d \ne 0` (`d > 0`) of the slope's
+  domain holds on `[a, b]`, or else on its middle part and, near each end
+  where `d` is 0 exactly, `d'` has one sign on a short piece (rising from
+  the left end, falling to the right one, for `d > 0`): by the mean value
+  theorem `d` is 0 on that piece only at the end. Roots and powers are
+  taken off first (`2\sqrt{x} \ne 0` when `x \ne 0`). Otherwise
+  `app-not-smooth` (`\sqrt[3]{x}` on `[-1, 1]`, `|x|`).
+  `L = \int_a^b \sqrt{1 + (dy/dx)^2}\,dt` (`app.length`). Under the root: when the slope is a sum `a + b` with `ab =
+  -\frac{1}{4}` (as in the textbook curves `\frac{x^2}{2} - \frac{\ln x}{4}` and
+  `\frac{x^3}{6} + \frac{1}{2x}`), `1 + (a + b)^2 = (a - b)^2` (`app.square`);
+  otherwise the expression is simplified (`app.radicand`; `1 + \tan^2 x =
+  \sec^2 x`), over one denominator when it has fractions in `t`
+  (`1 + \frac{x^2}{1 - x^2} = \frac{1}{1 - x^2}`), and the root of a fraction
+  split, `\sqrt{\frac{p}{q}} = \frac{\sqrt{p}}{\sqrt{q}}` (`app.root-fraction`;
+  the semicircle then has the steps of `\int \frac{dx}{\sqrt{1 - x^2}}`);
+  then `\sqrt{u^2} = u` (or `-u`) when interval arithmetic shows
+  `u > 0` (`u < 0`) on all of `[a, b]` (`app.root-square`).
+- **The integrals** are worked out by the definite-integral pipeline
+  (`app.integral`, its steps under the step; the oracle's gap closer when
+  rules are missing), then the sum tidied. An integral an engine answers
+  without steps is a `gap` step naming it (`app-integral-engine`) and makes
+  the solution `partial_steps`. An integral that nothing works out (`\sin
+  x` on `[0, \pi]`; without the oracle, any the rules do not do) is worked
+  out numerically with the rest of the expression, in one step
+  (`app.numeric`), and the answer is the decimal, `L \approx 3.8202`.
+- **Certificates.** The meeting and axis facts by their filed solutions.
+  The set-up (`app.area`, `app.washers`, `app.shells`, `app.length`) is
+  read against the verifier's own reading of the region: its own ends,
+  cut points and cells from the verified facts, its own sign of `f - g`
+  (and of `f - c`, `g - c`) on each cell, and its own integrand there
+  (`\text{upper} - \text{lower}`; `\pi(R^2 - r^2)` with its own radii; `2\pi
+  \rho h`; `\sqrt{1 + f'^2}` with its own `f'`). The pieces must follow one
+  another from `a` to `b` over whole cells, and each piece's integrand must
+  equal the verifier's on its cells (sampled inside the cell); then the
+  set-up's value is compared with mpmath quadrature over the cells. The
+  slope is compared with the verifier's own derivative on `[a, b]`; a
+  rewriting under the integral (`app.square`, `app.radicand`,
+  `app.root-square`, `app.root-fraction`) must keep the integrals and their
+  bounds and give an integrand equal to the old one on the interval (so
+  `\sqrt{(x - 1)^2} = x - 1` fails on `[0, 3]`). The ends of a region closed
+  by one line are the verifier's own (`app.ends`), from the filed meeting
+  points; a claim that an equation has no solution on `[a, b]`
+  (`app.no-meeting`, `d > 0` or `d < 0`) is checked by the verifier's own
+  interval arithmetic on the difference of the sides, which also lets its
+  own cells do without that equation's solutions. The answer `A = v` needs
+  a chain of verified steps from the set-up to `v`, and `v` must equal the
+  quadrature (30 digits; when an integrand is infinite at an end, to twice
+  mpmath's error estimates, each below `10^{-10}`). A decimal, `app.numeric`
+  and the answer `A \approx d`, is checked by the verifier's own quadrature,
+  with its error estimate (below `10^{-10}`): every value within the error
+  must round to `d`.
+  A wrong upper curve, a missing split, a wrong end, a radius measured from
+  the wrong axis or a length without the `1` fails.
+- **The solvers underneath:** `definite_outcome` in `incal.pipeline` runs a
+  definite integral through the same pipeline as the `integrate` task
+  (native rules, the oracle's gap closer, the retry with the oracle).
+- Not yet: three or more curves; curves that cross where no rule solves the
+  equation (`\cos x = x` on `[0, 1]`: the region would be cut at a
+  numerical point); an axis through the region (the solid of a region on
+  both sides); a slope infinite inside the interval (`\sqrt[3]{x}` on
+  `[-1, 1]`); surfaces of revolution.
+
+How P4.9f meets these (identity proofs, §7; `incal.verify.trig`,
+`incal.verify.identities`, `incal.solvers.identity`):
+
+- **The certificate.** With `w` the largest angle of which every angle is a
+  whole multiple (`x = mw`), shifted by a multiple of `\frac{\pi}{2}` in a
+  sine or cosine (of `\frac{\pi}{4}` in a tangent: the values of the shift
+  are rational), `\sin kw` and `\cos kw` are rational functions of
+  `t = \tan\frac{w}{2}`, from `(1 + it)^{2k} / (1 + t^2)^k`. Each side is
+  read into one reduced rational function (degree at most 400). Each side
+  agrees with its function wherever it is defined, the domain is open, and
+  the isolated points where `t` is undefined follow by continuity: equal
+  functions prove `L \equiv R` on the common domain, and different ones
+  differ at all but finitely many `t`, so the equation is not an identity.
+- **The steps.** A rewrite `a = b` gets the same certificate where both are
+  in the class, the usual check elsewhere (exact rational points, 50-digit
+  points, the oracle); a step between numbers compares exact values in
+  `\mathbb{Q}(\sqrt{2}, \sqrt{3})`. A group (one side rewritten, `L - R`
+  brought to 0) holds by its verified children, which must lead from its
+  left side to its right side.
+- **The answer.** `L \equiv R` must name the problem's two sides. It holds
+  by the certificate of `L` and `R` themselves; outside the class, by the
+  proof: one chain from one side to the other, two chains that end at the
+  same form, or `L - R` brought to 0, every step verified.
+  `L \not\equiv R;\ \text{counterexample: } x = x_0,\ a \neq b` needs
+  both sides defined at `x_0` with the values `a` and `b`, and `a \neq b`:
+  exact at the multiples of `\frac{\pi}{12}`, else by interval arithmetic
+  (`numeric`). An identity claimed for sides the certificate tells apart
+  fails, and so does a counterexample to an identity; a wrong step, a
+  chain that stops short of the other side, a wrong value or a side
+  undefined at the point fails too.
+- **The search.** Each side is rewritten by stages in a fixed order: exact
+  values (`id.values`); the reduction formulas for shifts by quarter turns
+  and sign changes (`id.reduction`); the sum formulas with exact values of
+  the shift (`id.shift`); the Pythagorean identities `\sin^2 + \cos^2 = 1`,
+  `1 + \tan^2 = \sec^2`, `1 + \cot^2 = \csc^2` in each of their forms
+  (`id.pythagorean`); sines and cosines (`id.sin-cos`); multiple angles
+  down to the smallest one (`id.double-angle`, in the form of
+  `\cos 2u` that suits the side; `id.sum-angle` for odd multiples); a
+  fraction cleared of the fractions inside it (`id.clear`); one fraction
+  (`id.one-fraction`); then rounds of multiplying out (the numerator, or
+  both parts: `id.expand`), factoring (a common factor or a difference of
+  squares, only where a factor then cancels or a Pythagorean sum appears:
+  `id.factor`) and cancelling (`id.cancel`). The last branches multiply by
+  a conjugate (`id.conjugate`) or keep one function (`id.substitute`,
+  `\sin^2 = 1 - \cos^2`). The two sides meet at a form both reach (the
+  same once tidied, or once a fraction over a number is split:
+  `\frac{\sqrt{2}\sin x + \sqrt{2}\cos x}{2}` and
+  `\frac{\sqrt{2}\sin x}{2} + \frac{\sqrt{2}\cos x}{2}`, joined by a step). The meeting with the fewest steps wins; a regrouping
+  step counts as two, and two chains cost two more than one. The chain
+  starts from the side that needs more moves and reads the other side's
+  moves backwards (each rule has a message for both directions). When the
+  other side needs more than two moves, both sides are shown rewritten to
+  the common form. A double-angle formula proved by citing itself is
+  redone through the sum formulas.
+- **The last resort** (`id.difference`): `L - R` in sines and cosines of
+  the smallest angle, as one fraction; its numerator multiplied out exactly
+  as a polynomial in `s = \sin w` and `c = \cos w`, and every `s^2`
+  replaced by `1 - c^2`. What is left, `p(c) + s\,q(c)`, is 0 for every `w`
+  only when `p = q = 0`: for an identity in the class the numerator
+  expands to 0, and for anything else it fails. It reads rational
+  coefficients, powers up to 12 and at most 200 terms; past these limits,
+  or when the stages before it leave another form, it gives up
+  (`id-not-proved`), never with a wrong answer.
+- **Counterexamples** (`id.counterexample`): the angles `0`,
+  `\frac{\pi}{2}`, `\frac{\pi}{4}`, `\frac{\pi}{6}`, `\frac{\pi}{3}`,
+  `\pi`, `\frac{3\pi}{4}`, … in order (the first where both values are
+  rational wins, else the first where they are exact), then
+  `x = 1, 2, -1, 3`, with the values left exact (`\sin 1`) and told apart
+  by interval arithmetic. The steps show each side's value at the point.
+- The conclusion (`id.proved`) says that the identity holds wherever both
+  sides are defined, and which method was used: one chain, both sides to
+  one form, or the difference of the sides.
+- Not yet: hyperbolic, exponential and logarithmic identities
+  (`\cosh^2 x - \sinh^2 x = 1`, `\ln x^2 = 2\ln x`: `id-not-proved`, and
+  never a counterexample that is not one); sum-to-product formulas as named
+  steps (such identities are proved by the difference of the sides);
+  shifts by `\frac{\pi}{6}` or `\frac{\pi}{3}` inside sines and cosines
+  (proved with steps checked numerically: their values are not rational);
+  identities in two variables (`route-prove-variables`).
+
+How P4.9g meets these (corpora, gates and the claim checker,
+`incal.corpus_claims`):
+
+- Four corpora, written in-house, whose references come from SymPy alone
+  (`tools/analysis_corpus_check.py`, §8): the analysis corpus (142
+  problems on the eleven tasks of §1, critical points and local extrema
+  also in two variables), the optimization corpus (36: one variable on an
+  interval or its domain, several variables, constraints), the
+  applications corpus (37: areas, volumes, arc lengths; each also with its
+  value to 40 digits by mpmath's quadrature) and the identities corpus (38:
+  30 identities and 8 false ones). Each corpus has a description in
+  `engine/tests/corpora/` (provenance, contents, how the references were
+  obtained, limits). Every problem has a `full_steps` gate. 117 of the 253
+  inputs also appear in the unit tests, written while the methods were
+  built: the corpora are regression gates whose references incal did not
+  choose, not problems incal has never seen.
+- The tool computes every reference by the conventions of this ADR, not by
+  incal's: SymPy's `continuous_domain`, `function_range`, `periodicity`,
+  `solveset`, `limit`, `integrate` and `hessian`, the sign of `f'` and
+  `f''` read at points inside each cell at 50 digits. It confirms each one
+  with numbers and stores no reference it cannot confirm. Making the
+  corpora found three places where SymPy's answer is not ADR-0018's:
+  `periodicity` answers `2\pi` for `\sin^2 x` (the tool divides by primes
+  while the result is still a period), `continuous_domain` answers ℝ for
+  `x^{2/3}` (the tool checks that `f` is real inside the domain and stores
+  no reference) and a closed-form arc length needs a positive variable to
+  take the root of a square.
+- `--check-answers` for the families `analysis`, `optimization`,
+  `application` and `identity` reads the answer and the reference with one
+  reader, by the phrases of `incal.ir.claims.PHRASES`, and compares them
+  claim by claim and by mathematics (`incal.corpus_claims`): intervals by
+  their ends (shown equal by the verifier) and brackets, points and values
+  coordinate by coordinate, families of points by their solutions with
+  `k ∈ ℤ`, a domain or a range as a set, critical points as solutions, an
+  exact application value by the verifier or within `10^{-30}` of
+  `oracle_value`, a decimal within half a unit of its last digit, an
+  identity by its relation and its sides, and a counterexample recomputed
+  at 50 digits. A reference changed on purpose (an end moved or closed,
+  parts swapped, a point, a value or a family's step changed, a
+  counterexample that is not one) fails the check; 74 such changes, every
+  third reference of the four corpora, were all caught.
+- The CI job `analysis` runs the four corpora with `--check-answers
+  --no-unknown-steps`, p95 under 2 s (4 s for the applications, which
+  integrate), under two hash seeds, and the reference tool's `--check`.
+  No answer of these corpora uses an answer engine (the fingerprints are
+  the same with `INCAL_ORACLE_ENGINES=none`), so the job installs none and
+  runs with the portfolio turned off: an answer that came to depend on one
+  would fail the gate.
+- Results (2026-12-23): 253 of 253 problems with full steps, 0 failed or
+  unchecked steps, every answer equal to its reference; p95 459 ms
+  (analysis), 780 ms (optimization), 1486 ms (applications), 659 ms
+  (identities) with 3 jobs. Not in the corpora, and why: `|\sin x|`'s
+  period (`analysis-unverified`: no smaller period shown), the arc length
+  of `\ln x` on `[1, 2]` (partial steps), rational powers of `x` (no
+  SymPy reference).
+
 Statuses: `passed` when every fact is exact; `numeric` when a fact rests on
 interval arithmetic, a numerical limit or quadrature. A numerical
 critical point (ADR-0017 §7) gives values `f(c) \approx v` certified by
@@ -617,7 +865,13 @@ not given in P4.9.
   region's description (`y = f(x)` about a horizontal line), shells
   otherwise.
 - **Arc length:** `L = \int_a^b \sqrt{1 + f'(x)^2}\,dx`, simplified before
-  integrating. An integral without a closed form is not answered in P4.9.
+  integrating.
+- **No closed form** (amended 2026-12-22, by the request to fix the P4.9e
+  follow-ups): an integral of an area, a volume or an arc length that no
+  rule and no engine works out is worked out numerically, and the answer
+  is a decimal, `L \approx 3.8202` (4 decimal places, or more for 4
+  significant digits, as for the numerical roots of ADR-0017 §7). This
+  replaces "an integral without a closed form is not answered in P4.9".
 
 ### 7. Identity proofs (one side, with fallbacks; confirmed 2026-12-22)
 The proof starts from the more complicated side and rewrites it into the
@@ -627,7 +881,8 @@ by a search toward the other side. If no chain is found within the budget,
 both sides are rewritten to a common form; as a last resort, `L - R` is
 written in sines and cosines over a common denominator and reduced to 0
 with `\sin^2 + \cos^2 = 1`, a method that always succeeds for these
-identities. The solution says which method it used. A false identity is
+identities (within limits on powers and terms; amended 2026-12-23, see
+"How P4.9f meets these" in §4). The solution says which method it used. A false identity is
 answered `L \not\equiv R` with a counterexample.
 
 ### 8. Defaults (technical, following Stewart's *Calculus*)
@@ -657,9 +912,11 @@ answered `L \not\equiv R` with a counterexample.
 - Rule families `fn.*`, `opt.*`, `app.*`, `id.*`; messages in
   `analysis.ftl`, `optimization.ftl`, `applications.ftl`, `identities.ftl`.
 - Limits of P4.9 (the "not yet" list): parameters; regions with three or
-  more curves; inequality constraints in several variables; arc lengths and
-  areas without a closed form; an all-properties overview; parametric and
-  polar curves; a range with a numerical end.
+  more curves; inequality constraints in several variables; an
+  all-properties overview; parametric and polar curves; a range with a
+  numerical end; identities that are not trigonometric, or in two
+  variables. (An area, volume or arc length without a closed form is
+  answered numerically since the §6 amendment.)
 - Work packages: P4.9a contracts; P4.9b domain, intercepts, parity, period;
   P4.9c the derivative-based properties, asymptotes and range; P4.9d
   optimization; P4.9e applications; P4.9f identity proofs; P4.9g corpora,

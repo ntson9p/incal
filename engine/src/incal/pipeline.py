@@ -36,6 +36,7 @@ from dataclasses import dataclass, field, replace
 
 from incal import engine_version
 from incal.algebra.simplify import simplified, simplify, tidy
+from incal.algebra.values import tidy_surds
 from incal.core.rules import Context
 from incal.core.search import best
 from incal.core.steps import Derivation, Level, Msg, Step, StepKind, Verification, VStatus
@@ -241,9 +242,45 @@ def _solve_problem(
         return _solve_iteration_problem(source, problem, bundle, clock)
     if problem.kind in ANALYSIS_KINDS:
         return solve_analysis_problem(source, problem, bundle, use_oracle)
+    outcome = _calculus_outcome(problem, bundle.locale, clock, use_oracle, complete=complete)
+    clock.lap("verify")
+
+    steps: list[StepDoc] = steps_doc(outcome.steps, bundle) if outcome.steps else []
+    answer: AnswerDoc | None = None
+    if outcome.answer is not None:
+        shown = _labelled(problem, outcome.answer)
+        alt = [] if outcome.alt is None else [math_doc(_labelled(problem, outcome.alt))]
+        answer = AnswerDoc(latex=to_latex(shown), text=to_text(shown), alt_forms=alt)
+    clock.lap("present")
+    return SolutionDoc(
+        schema=SCHEMA_ID,
+        status=outcome.status,
+        engine_version=engine_version(),
+        problem=_problem_doc(source, problem),
+        assumptions=[],
+        answer=answer,
+        conditions=_conditions_doc(outcome),
+        verification=outcome.verification,
+        steps=steps,
+    )
+
+
+def definite_outcome(goal: Integral, locale: str, use_oracle: bool) -> _Outcome:
+    """A definite integral solved as its own problem would be (the rules'
+    steps, the oracle where they stop, the same checks): used by the
+    applications of integrals (ADR-0018 §6)."""
+    problem = Problem("integrate", goal, goal.var, kind="definite")
+    return _calculus_outcome(problem, locale, _Clock(), use_oracle, complete=True)
+
+
+def _calculus_outcome(
+    problem: Problem, locale: str, clock: _Clock, use_oracle: bool, *, complete: bool
+) -> _Outcome:
+    """The steps, the oracle's answer and the decision for a derivative,
+    integral or limit problem."""
     ctx = Context(
         variable=problem.variable,
-        locale=bundle.locale,
+        locale=locale,
         notation=problem.notation,
         fallback=_gap_closer(complete) if use_oracle else None,
     )
@@ -287,26 +324,7 @@ def _solve_problem(
             )
     if problem.kind == "integral":
         outcome = _with_constant(problem, outcome, symbolic)
-    clock.lap("verify")
-
-    steps: list[StepDoc] = steps_doc(outcome.steps, bundle) if outcome.steps else []
-    answer: AnswerDoc | None = None
-    if outcome.answer is not None:
-        shown = _labelled(problem, outcome.answer)
-        alt = [] if outcome.alt is None else [math_doc(_labelled(problem, outcome.alt))]
-        answer = AnswerDoc(latex=to_latex(shown), text=to_text(shown), alt_forms=alt)
-    clock.lap("present")
-    return SolutionDoc(
-        schema=SCHEMA_ID,
-        status=outcome.status,
-        engine_version=engine_version(),
-        problem=_problem_doc(source, problem),
-        assumptions=[],
-        answer=answer,
-        conditions=_conditions_doc(outcome),
-        verification=outcome.verification,
-        steps=steps,
-    )
+    return outcome
 
 
 @dataclass(frozen=True)
@@ -351,6 +369,8 @@ class _Outcome:
     cases: tuple[Expr, ...] = ()
     """Parameters (ADR-0017 §8): the conditions of the main case the answer
     holds in, apart from those for the problem to be defined."""
+    engine: str = ""
+    """The engine of an answer given without steps (``answer_only``)."""
 
 
 def _steps(problem: Problem, ctx: Context) -> Derivation:
@@ -359,7 +379,9 @@ def _steps(problem: Problem, ctx: Context) -> Derivation:
     if problem.kind == "integral":
         return _integral_steps(goal, ctx)
     if problem.kind == "definite" and isinstance(goal, Integral):
-        return solve_definite(goal, ctx, lambda node: _integral_steps(node, ctx))
+        return _roots_tidied(
+            solve_definite(goal, ctx, lambda node: _integral_steps(node, ctx)), ctx
+        )
     if problem.kind == "point":
         return solve_point(goal, ctx)
     if problem.kind == "line" and problem.line is not None:
@@ -369,6 +391,19 @@ def _steps(problem: Problem, ctx: Context) -> Derivation:
     if problem.kind == "limit" and isinstance(goal, Limit):
         return solve_limit(goal, ctx) or Derivation.identity(goal)
     return solve_derivative_partial(goal, ctx)
+
+
+def _roots_tidied(found: Derivation, ctx: Context) -> Derivation:
+    """A definite integral's value with its roots tidied for the eye
+    (``5^{\\frac{3}{2}} = 5\\sqrt{5}``, roots cleared from denominators), as
+    for the values of the function-analysis tasks."""
+    value = found.result
+    if not found.steps or value.free_symbols():
+        return found
+    if any(isinstance(n, (Integral, Bounds, Limit)) for _, n in value.walk()):
+        return found
+    tidied = next(iter(tidy_surds.run(value, ctx)), None)
+    return found.then(tidied) if tidied is not None and tidied.steps else found
 
 
 def _integral_steps(goal: Expr, ctx: Context) -> Derivation:
@@ -589,6 +624,7 @@ def _decide(
                 None,
                 _vdoc(check.status, f"{found.source} answer; {check.method}"),
                 found.conditions,
+                engine=found.engine,
             )
     return _Outcome("unsolved", (), None, None, _vdoc(VStatus.UNKNOWN, "no verified answer"))
 

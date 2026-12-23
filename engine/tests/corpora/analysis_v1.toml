@@ -1,0 +1,1165 @@
+# Phase 4 function analysis corpus v1 (P4.9g): the eleven analysis tasks of
+# ADR-0018 §1 on textbook functions, written in-house by an AI agent;
+# provenance, the categories and the oracles are in analysis_v1.md.
+#
+# Inputs follow docs/04-latex-input.md §4.6: the function (f(x)=E, y=E or
+# E; f(x,y)=E for critical points and extrema in two variables), and an
+# interval after a comma where the answer would otherwise list infinitely
+# many intervals (periodic functions).
+#
+# Keys besides id/latex/task (the loader ignores unknown keys):
+#   category              informational;
+#   oracle_answer         the reference in the answer language of ADR-0018
+#                         §3, computed by SymPy (continuous_domain,
+#                         function_range, solveset, periodicity, limit,
+#                         diff, solve) by the conventions of ADR-0018 §4
+#                         and §8, and confirmed by numbers at 50 digits;
+#                         written by tools/analysis_corpus_check.py;
+#   expect_status         "full_steps": the gate `incal corpus run` checks.
+#
+# `incal corpus run --check-answers` checks every answer against its
+# reference claim by claim (incal.corpus_claims): the same parts; intervals
+# with the same ends and the same open or closed ends; points, values and
+# asymptotes coordinate by coordinate, families by their solutions; a
+# domain or range as a set; critical points as an equation's or a
+# system's solutions. LaTeX is written in TOML literal strings ('...'), so
+# a backslash is a single backslash.
+
+title = "Phase 4 function analysis v1"
+family = "analysis"
+
+[[problem]]
+id = "dom001"
+latex = '\frac{1}{x^2-1}'
+task = "domain"
+expect_status = "full_steps"
+category = "domain"
+oracle_answer = 'x \in \left(-\infty, -1\right) \cup \left(-1, 1\right) \cup \left(1, \infty\right)'
+
+[[problem]]
+id = "dom002"
+latex = '\sqrt{4-x^2}'
+task = "domain"
+expect_status = "full_steps"
+category = "domain"
+oracle_answer = 'x \in \left[-2, 2\right]'
+
+[[problem]]
+id = "dom003"
+latex = '\ln(x-2)'
+task = "domain"
+expect_status = "full_steps"
+category = "domain"
+oracle_answer = 'x \in \left(2, \infty\right)'
+
+[[problem]]
+id = "dom004"
+latex = '\frac{\sqrt{x+3}}{x-1}'
+task = "domain"
+expect_status = "full_steps"
+category = "domain"
+oracle_answer = 'x \in \left[-3, 1\right) \cup \left(1, \infty\right)'
+
+[[problem]]
+id = "dom005"
+latex = '\tan x'
+task = "domain"
+expect_status = "full_steps"
+category = "domain"
+oracle_answer = 'x \neq 2\pi k + \frac{\pi}{2} \text{ and } x \neq 2\pi k + \frac{3\pi}{2}'
+
+[[problem]]
+id = "dom006"
+latex = '\ln(x^2-4)'
+task = "domain"
+expect_status = "full_steps"
+category = "domain"
+oracle_answer = 'x \in \left(-\infty, -2\right) \cup \left(2, \infty\right)'
+
+[[problem]]
+id = "dom007"
+latex = '\frac{x}{x^2+1}'
+task = "domain"
+expect_status = "full_steps"
+category = "domain"
+oracle_answer = 'x \in \mathbb{R}'
+
+[[problem]]
+id = "dom008"
+latex = '\sqrt{\frac{x-1}{x+2}}'
+task = "domain"
+expect_status = "full_steps"
+category = "domain"
+oracle_answer = 'x \in \left(-\infty, -2\right) \cup \left[1, \infty\right)'
+
+[[problem]]
+id = "dom009"
+latex = '\frac{1}{\sqrt{x^2-5x+6}}'
+task = "domain"
+expect_status = "full_steps"
+category = "domain"
+oracle_answer = 'x \in \left(-\infty, 2\right) \cup \left(3, \infty\right)'
+
+[[problem]]
+id = "dom010"
+latex = '\arcsin(2x-1)'
+task = "domain"
+expect_status = "full_steps"
+category = "domain"
+oracle_answer = 'x \in \left[0, 1\right]'
+
+[[problem]]
+id = "dom011"
+latex = 'e^{1/x}'
+task = "domain"
+expect_status = "full_steps"
+category = "domain"
+oracle_answer = 'x \in \left(-\infty, 0\right) \cup \left(0, \infty\right)'
+
+[[problem]]
+id = "dom012"
+latex = '\frac{1}{\sin x}'
+task = "domain"
+expect_status = "full_steps"
+category = "domain"
+oracle_answer = 'x \neq 2\pi k \text{ and } x \neq 2\pi k + \pi'
+
+[[problem]]
+id = "dom013"
+latex = '\log_2(3-x)'
+task = "domain"
+expect_status = "full_steps"
+category = "domain"
+oracle_answer = 'x \in \left(-\infty, 3\right)'
+
+[[problem]]
+id = "dom014"
+latex = '\frac{1}{\ln x}'
+task = "domain"
+expect_status = "full_steps"
+category = "domain"
+oracle_answer = 'x \in \left(0, 1\right) \cup \left(1, \infty\right)'
+
+[[problem]]
+id = "rng001"
+latex = 'x^2-4x+3'
+task = "range"
+expect_status = "full_steps"
+category = "range"
+oracle_answer = 'f(x) \in \left[-1, \infty\right)'
+
+[[problem]]
+id = "rng002"
+latex = '\sin x'
+task = "range"
+expect_status = "full_steps"
+category = "range"
+oracle_answer = 'f(x) \in \left[-1, 1\right]'
+
+[[problem]]
+id = "rng003"
+latex = '\frac{1}{x}'
+task = "range"
+expect_status = "full_steps"
+category = "range"
+oracle_answer = 'f(x) \in \left(-\infty, 0\right) \cup \left(0, \infty\right)'
+
+[[problem]]
+id = "rng004"
+latex = 'e^{-x^2}'
+task = "range"
+expect_status = "full_steps"
+category = "range"
+oracle_answer = 'f(x) \in \left(0, 1\right]'
+
+[[problem]]
+id = "rng005"
+latex = '\frac{x}{x^2+1}'
+task = "range"
+expect_status = "full_steps"
+category = "range"
+oracle_answer = 'f(x) \in \left[-\frac{1}{2}, \frac{1}{2}\right]'
+
+[[problem]]
+id = "rng006"
+latex = '\sqrt{4-x^2}'
+task = "range"
+expect_status = "full_steps"
+category = "range"
+oracle_answer = 'f(x) \in \left[0, 2\right]'
+
+[[problem]]
+id = "rng007"
+latex = '3-2\cos x'
+task = "range"
+expect_status = "full_steps"
+category = "range"
+oracle_answer = 'f(x) \in \left[1, 5\right]'
+
+[[problem]]
+id = "rng008"
+latex = 'x^2,\ -1 \le x \le 2'
+task = "range"
+expect_status = "full_steps"
+category = "range"
+oracle_answer = 'f(x) \in \left[0, 4\right]'
+
+[[problem]]
+id = "rng009"
+latex = '\frac{x^2}{x^2+1}'
+task = "range"
+expect_status = "full_steps"
+category = "range"
+oracle_answer = 'f(x) \in \left[0, 1\right)'
+
+[[problem]]
+id = "rng010"
+latex = 'e^x+1'
+task = "range"
+expect_status = "full_steps"
+category = "range"
+oracle_answer = 'f(x) \in \left(1, \infty\right)'
+
+[[problem]]
+id = "rng011"
+latex = '\ln(x^2+1)'
+task = "range"
+expect_status = "full_steps"
+category = "range"
+oracle_answer = 'f(x) \in \left[0, \infty\right)'
+
+[[problem]]
+id = "rng012"
+latex = 'x^3-3x'
+task = "range"
+expect_status = "full_steps"
+category = "range"
+oracle_answer = 'f(x) \in \mathbb{R}'
+
+[[problem]]
+id = "rng013"
+latex = '|x-2|+1'
+task = "range"
+expect_status = "full_steps"
+category = "range"
+oracle_answer = 'f(x) \in \left[1, \infty\right)'
+
+[[problem]]
+id = "rng014"
+latex = '\arctan x'
+task = "range"
+expect_status = "full_steps"
+category = "range"
+oracle_answer = 'f(x) \in \left(-\frac{\pi}{2}, \frac{\pi}{2}\right)'
+
+[[problem]]
+id = "icp001"
+latex = 'x^3-4x'
+task = "intercepts"
+expect_status = "full_steps"
+category = "intercepts"
+oracle_answer = '\text{x-intercepts: } (-2, 0),\ (0, 0),\ (2, 0);\ \text{y-intercept: } (0, 0)'
+
+[[problem]]
+id = "icp002"
+latex = 'x^2-5x+6'
+task = "intercepts"
+expect_status = "full_steps"
+category = "intercepts"
+oracle_answer = '\text{x-intercepts: } (2, 0),\ (3, 0);\ \text{y-intercept: } (0, 6)'
+
+[[problem]]
+id = "icp003"
+latex = '\frac{x-1}{x+2}'
+task = "intercepts"
+expect_status = "full_steps"
+category = "intercepts"
+oracle_answer = '\text{x-intercept: } (1, 0);\ \text{y-intercept: } (0, -\frac{1}{2})'
+
+[[problem]]
+id = "icp004"
+latex = '\ln x'
+task = "intercepts"
+expect_status = "full_steps"
+category = "intercepts"
+oracle_answer = '\text{x-intercept: } (1, 0);\ \text{no y-intercept}'
+
+[[problem]]
+id = "icp005"
+latex = 'e^x-1'
+task = "intercepts"
+expect_status = "full_steps"
+category = "intercepts"
+oracle_answer = '\text{x-intercept: } (0, 0);\ \text{y-intercept: } (0, 0)'
+
+[[problem]]
+id = "icp006"
+latex = '\sin x'
+task = "intercepts"
+expect_status = "full_steps"
+category = "intercepts"
+oracle_answer = '\text{x-intercepts: } \left(2\pi k, 0\right),\ \left(2\pi k + \pi, 0\right);\ \text{y-intercept: } (0, 0)'
+
+[[problem]]
+id = "icp007"
+latex = 'x^2+1'
+task = "intercepts"
+expect_status = "full_steps"
+category = "intercepts"
+oracle_answer = '\text{no x-intercepts};\ \text{y-intercept: } (0, 1)'
+
+[[problem]]
+id = "icp008"
+latex = '\sqrt{x+4}-1'
+task = "intercepts"
+expect_status = "full_steps"
+category = "intercepts"
+oracle_answer = '\text{x-intercept: } (-3, 0);\ \text{y-intercept: } (0, 1)'
+
+[[problem]]
+id = "icp009"
+latex = '\frac{x^2-4}{x^2+1}'
+task = "intercepts"
+expect_status = "full_steps"
+category = "intercepts"
+oracle_answer = '\text{x-intercepts: } (-2, 0),\ (2, 0);\ \text{y-intercept: } (0, -4)'
+
+[[problem]]
+id = "icp010"
+latex = 'x^4-5x^2+4'
+task = "intercepts"
+expect_status = "full_steps"
+category = "intercepts"
+oracle_answer = '\text{x-intercepts: } (-2, 0),\ (-1, 0),\ (1, 0),\ (2, 0);\ \text{y-intercept: } (0, 4)'
+
+[[problem]]
+id = "icp011"
+latex = '2\cos x-1'
+task = "intercepts"
+expect_status = "full_steps"
+category = "intercepts"
+oracle_answer = '\text{x-intercepts: } \left(2\pi k + \frac{\pi}{3}, 0\right),\ \left(2\pi k + \frac{5\pi}{3}, 0\right);\ \text{y-intercept: } (0, 1)'
+
+[[problem]]
+id = "icp012"
+latex = '\frac{1}{x}'
+task = "intercepts"
+expect_status = "full_steps"
+category = "intercepts"
+oracle_answer = '\text{no x-intercepts};\ \text{no y-intercept}'
+
+[[problem]]
+id = "par001"
+latex = 'x^3-x'
+task = "parity"
+expect_status = "full_steps"
+category = "parity"
+oracle_answer = 'f \text{ is odd}'
+
+[[problem]]
+id = "par002"
+latex = 'x^4-2x^2'
+task = "parity"
+expect_status = "full_steps"
+category = "parity"
+oracle_answer = 'f \text{ is even}'
+
+[[problem]]
+id = "par003"
+latex = 'x^2+x'
+task = "parity"
+expect_status = "full_steps"
+category = "parity"
+oracle_answer = 'f \text{ is neither even nor odd}'
+
+[[problem]]
+id = "par004"
+latex = '\cos x+x^2'
+task = "parity"
+expect_status = "full_steps"
+category = "parity"
+oracle_answer = 'f \text{ is even}'
+
+[[problem]]
+id = "par005"
+latex = 'x\sin x'
+task = "parity"
+expect_status = "full_steps"
+category = "parity"
+oracle_answer = 'f \text{ is even}'
+
+[[problem]]
+id = "par006"
+latex = '\frac{x}{x^2+1}'
+task = "parity"
+expect_status = "full_steps"
+category = "parity"
+oracle_answer = 'f \text{ is odd}'
+
+[[problem]]
+id = "par007"
+latex = 'e^x'
+task = "parity"
+expect_status = "full_steps"
+category = "parity"
+oracle_answer = 'f \text{ is neither even nor odd}'
+
+[[problem]]
+id = "par008"
+latex = '|x|'
+task = "parity"
+expect_status = "full_steps"
+category = "parity"
+oracle_answer = 'f \text{ is even}'
+
+[[problem]]
+id = "par009"
+latex = '\tan x'
+task = "parity"
+expect_status = "full_steps"
+category = "parity"
+oracle_answer = 'f \text{ is odd}'
+
+[[problem]]
+id = "par010"
+latex = '\ln|x|'
+task = "parity"
+expect_status = "full_steps"
+category = "parity"
+oracle_answer = 'f \text{ is even}'
+
+[[problem]]
+id = "par011"
+latex = 'e^{x}+e^{-x}'
+task = "parity"
+expect_status = "full_steps"
+category = "parity"
+oracle_answer = 'f \text{ is even}'
+
+[[problem]]
+id = "par012"
+latex = 'x^3+1'
+task = "parity"
+expect_status = "full_steps"
+category = "parity"
+oracle_answer = 'f \text{ is neither even nor odd}'
+
+[[problem]]
+id = "per001"
+latex = '\sin 2x'
+task = "period"
+expect_status = "full_steps"
+category = "period"
+oracle_answer = '\text{period: } \pi'
+
+[[problem]]
+id = "per002"
+latex = '\cos\frac{x}{3}'
+task = "period"
+expect_status = "full_steps"
+category = "period"
+oracle_answer = '\text{period: } 6\pi'
+
+[[problem]]
+id = "per003"
+latex = '\tan 3x'
+task = "period"
+expect_status = "full_steps"
+category = "period"
+oracle_answer = '\text{period: } \frac{\pi}{3}'
+
+[[problem]]
+id = "per004"
+latex = '\sin x+\cos x'
+task = "period"
+expect_status = "full_steps"
+category = "period"
+oracle_answer = '\text{period: } 2\pi'
+
+[[problem]]
+id = "per005"
+latex = '\sin^2 x'
+task = "period"
+expect_status = "full_steps"
+category = "period"
+oracle_answer = '\text{period: } \pi'
+
+[[problem]]
+id = "per006"
+latex = '\sin x\cos x'
+task = "period"
+expect_status = "full_steps"
+category = "period"
+oracle_answer = '\text{period: } \pi'
+
+[[problem]]
+id = "per007"
+latex = '\sin 2x+\cos 3x'
+task = "period"
+expect_status = "full_steps"
+category = "period"
+oracle_answer = '\text{period: } 2\pi'
+
+[[problem]]
+id = "per008"
+latex = 'x^2'
+task = "period"
+expect_status = "full_steps"
+category = "period"
+oracle_answer = '\text{not periodic}'
+
+[[problem]]
+id = "per009"
+latex = '\cos(\pi x)'
+task = "period"
+expect_status = "full_steps"
+category = "period"
+oracle_answer = '\text{period: } 2'
+
+[[problem]]
+id = "per010"
+latex = '\tan\frac{x}{2}'
+task = "period"
+expect_status = "full_steps"
+category = "period"
+oracle_answer = '\text{period: } 2\pi'
+
+[[problem]]
+id = "per011"
+latex = 'e^{\sin x}'
+task = "period"
+expect_status = "full_steps"
+category = "period"
+oracle_answer = '\text{period: } 2\pi'
+
+[[problem]]
+id = "asy001"
+latex = '\frac{1}{x-2}'
+task = "asymptotes"
+expect_status = "full_steps"
+category = "asymptotes"
+oracle_answer = '\text{vertical asymptote: } x = 2;\ \text{horizontal asymptote: } y = 0;\ \text{no slant asymptotes}'
+
+[[problem]]
+id = "asy002"
+latex = '\frac{2x+1}{x-3}'
+task = "asymptotes"
+expect_status = "full_steps"
+category = "asymptotes"
+oracle_answer = '\text{vertical asymptote: } x = 3;\ \text{horizontal asymptote: } y = 2;\ \text{no slant asymptotes}'
+
+[[problem]]
+id = "asy003"
+latex = '\frac{x^2+1}{x-1}'
+task = "asymptotes"
+expect_status = "full_steps"
+category = "asymptotes"
+oracle_answer = '\text{vertical asymptote: } x = 1;\ \text{no horizontal asymptotes};\ \text{slant asymptote: } y = x + 1'
+
+[[problem]]
+id = "asy004"
+latex = '\frac{x^2}{x^2-4}'
+task = "asymptotes"
+expect_status = "full_steps"
+category = "asymptotes"
+oracle_answer = '\text{vertical asymptotes: } x = -2,\ x = 2;\ \text{horizontal asymptote: } y = 1;\ \text{no slant asymptotes}'
+
+[[problem]]
+id = "asy005"
+latex = 'e^{-x}'
+task = "asymptotes"
+expect_status = "full_steps"
+category = "asymptotes"
+oracle_answer = '\text{no vertical asymptotes};\ \text{horizontal asymptote: } y = 0;\ \text{no slant asymptotes}'
+
+[[problem]]
+id = "asy006"
+latex = '\frac{x}{\sqrt{x^2+1}}'
+task = "asymptotes"
+expect_status = "full_steps"
+category = "asymptotes"
+oracle_answer = '\text{no vertical asymptotes};\ \text{horizontal asymptotes: } y = 1,\ y = -1;\ \text{no slant asymptotes}'
+
+[[problem]]
+id = "asy007"
+latex = '\arctan x'
+task = "asymptotes"
+expect_status = "full_steps"
+category = "asymptotes"
+oracle_answer = '\text{no vertical asymptotes};\ \text{horizontal asymptotes: } y = \frac{\pi}{2},\ y = -\frac{\pi}{2};\ \text{no slant asymptotes}'
+
+[[problem]]
+id = "asy008"
+latex = '\ln x'
+task = "asymptotes"
+expect_status = "full_steps"
+category = "asymptotes"
+oracle_answer = '\text{vertical asymptote: } x = 0;\ \text{no horizontal asymptotes};\ \text{no slant asymptotes}'
+
+[[problem]]
+id = "asy009"
+latex = '\tan x'
+task = "asymptotes"
+expect_status = "full_steps"
+category = "asymptotes"
+oracle_answer = '\text{vertical asymptotes: } x = 2\pi k + \frac{\pi}{2},\ x = 2\pi k + \frac{3\pi}{2};\ \text{no horizontal asymptotes};\ \text{no slant asymptotes}'
+
+[[problem]]
+id = "asy010"
+latex = '\frac{x^3}{x^2+1}'
+task = "asymptotes"
+expect_status = "full_steps"
+category = "asymptotes"
+oracle_answer = '\text{no vertical asymptotes};\ \text{no horizontal asymptotes};\ \text{slant asymptote: } y = x'
+
+[[problem]]
+id = "asy011"
+latex = 'x+\frac{1}{x}'
+task = "asymptotes"
+expect_status = "full_steps"
+category = "asymptotes"
+oracle_answer = '\text{vertical asymptote: } x = 0;\ \text{no horizontal asymptotes};\ \text{slant asymptote: } y = x'
+
+[[problem]]
+id = "asy012"
+latex = '\frac{x^2-1}{x-1}'
+task = "asymptotes"
+expect_status = "full_steps"
+category = "asymptotes"
+oracle_answer = '\text{no vertical asymptotes};\ \text{no horizontal asymptotes};\ \text{slant asymptote: } y = x + 1'
+
+[[problem]]
+id = "asy013"
+latex = '\frac{3x^2}{x^2+x-2}'
+task = "asymptotes"
+expect_status = "full_steps"
+category = "asymptotes"
+oracle_answer = '\text{vertical asymptotes: } x = -2,\ x = 1;\ \text{horizontal asymptote: } y = 3;\ \text{no slant asymptotes}'
+
+[[problem]]
+id = "crit001"
+latex = 'x^3-3x'
+task = "critical_points"
+expect_status = "full_steps"
+category = "critical points"
+oracle_answer = 'x = -1 \text{ or } x = 1'
+
+[[problem]]
+id = "crit002"
+latex = 'x^4-2x^2'
+task = "critical_points"
+expect_status = "full_steps"
+category = "critical points"
+oracle_answer = 'x = -1 \text{ or } x = 0 \text{ or } x = 1'
+
+[[problem]]
+id = "crit003"
+latex = 'xe^{-x}'
+task = "critical_points"
+expect_status = "full_steps"
+category = "critical points"
+oracle_answer = 'x = 1'
+
+[[problem]]
+id = "crit004"
+latex = '\frac{x}{x^2+1}'
+task = "critical_points"
+expect_status = "full_steps"
+category = "critical points"
+oracle_answer = 'x = -1 \text{ or } x = 1'
+
+[[problem]]
+id = "crit005"
+latex = 'x-2\sin x'
+task = "critical_points"
+expect_status = "full_steps"
+category = "critical points"
+oracle_answer = 'x = 2\pi k + \frac{\pi}{3} \text{ or } x = 2\pi k + \frac{5\pi}{3}'
+
+[[problem]]
+id = "crit006"
+latex = '|x-1|'
+task = "critical_points"
+expect_status = "full_steps"
+category = "critical points"
+oracle_answer = 'x = 1'
+
+[[problem]]
+id = "crit007"
+latex = 'x^2e^x'
+task = "critical_points"
+expect_status = "full_steps"
+category = "critical points"
+oracle_answer = 'x = -2 \text{ or } x = 0'
+
+[[problem]]
+id = "crit008"
+latex = '\frac{\ln x}{x}'
+task = "critical_points"
+expect_status = "full_steps"
+category = "critical points"
+oracle_answer = 'x = e'
+
+[[problem]]
+id = "crit009"
+latex = 'x\ln x'
+task = "critical_points"
+expect_status = "full_steps"
+category = "critical points"
+oracle_answer = 'x = e^{-1}'
+
+[[problem]]
+id = "crit010"
+latex = '\sin x+\cos x'
+task = "critical_points"
+expect_status = "full_steps"
+category = "critical points"
+oracle_answer = 'x = 2\pi k + \frac{\pi}{4} \text{ or } x = 2\pi k + \frac{5\pi}{4}'
+
+[[problem]]
+id = "crit011"
+latex = 'x^4-4x^3'
+task = "critical_points"
+expect_status = "full_steps"
+category = "critical points"
+oracle_answer = 'x = 0 \text{ or } x = 3'
+
+[[problem]]
+id = "crit012"
+latex = 'f(x,y)=x^3-3xy+y^3'
+task = "critical_points"
+expect_status = "full_steps"
+category = "critical points"
+oracle_answer = '(x = 0 \text{ and } y = 0) \text{ or } (x = 1 \text{ and } y = 1)'
+
+[[problem]]
+id = "crit013"
+latex = 'f(x,y)=x^2+y^2-2x+4y'
+task = "critical_points"
+expect_status = "full_steps"
+category = "critical points"
+oracle_answer = 'x = 1 \text{ and } y = -2'
+
+[[problem]]
+id = "crit014"
+latex = 'f(x,y)=x^2-y^2'
+task = "critical_points"
+expect_status = "full_steps"
+category = "critical points"
+oracle_answer = 'x = 0 \text{ and } y = 0'
+
+[[problem]]
+id = "crit015"
+latex = 'f(x,y)=x^4+y^4-4xy'
+task = "critical_points"
+expect_status = "full_steps"
+category = "critical points"
+oracle_answer = '(x = -1 \text{ and } y = -1) \text{ or } (x = 0 \text{ and } y = 0) \text{ or } (x = 1 \text{ and } y = 1)'
+
+[[problem]]
+id = "mono001"
+latex = 'x^3-3x'
+task = "monotonicity"
+expect_status = "full_steps"
+category = "monotonicity"
+oracle_answer = '\text{increasing on } \left(-\infty, -1\right),\ \left(1, \infty\right);\ \text{decreasing on } \left(-1, 1\right)'
+
+[[problem]]
+id = "mono002"
+latex = 'x^4-2x^2'
+task = "monotonicity"
+expect_status = "full_steps"
+category = "monotonicity"
+oracle_answer = '\text{increasing on } \left(-1, 0\right),\ \left(1, \infty\right);\ \text{decreasing on } \left(-\infty, -1\right),\ \left(0, 1\right)'
+
+[[problem]]
+id = "mono003"
+latex = 'xe^{-x}'
+task = "monotonicity"
+expect_status = "full_steps"
+category = "monotonicity"
+oracle_answer = '\text{increasing on } \left(-\infty, 1\right);\ \text{decreasing on } \left(1, \infty\right)'
+
+[[problem]]
+id = "mono004"
+latex = '\frac{1}{x}'
+task = "monotonicity"
+expect_status = "full_steps"
+category = "monotonicity"
+oracle_answer = '\text{increasing on no interval};\ \text{decreasing on } \left(-\infty, 0\right),\ \left(0, \infty\right)'
+
+[[problem]]
+id = "mono005"
+latex = 'x^3'
+task = "monotonicity"
+expect_status = "full_steps"
+category = "monotonicity"
+oracle_answer = '\text{increasing on } \left(-\infty, \infty\right);\ \text{decreasing on no interval}'
+
+[[problem]]
+id = "mono006"
+latex = '\frac{x}{x^2+1}'
+task = "monotonicity"
+expect_status = "full_steps"
+category = "monotonicity"
+oracle_answer = '\text{increasing on } \left(-1, 1\right);\ \text{decreasing on } \left(-\infty, -1\right),\ \left(1, \infty\right)'
+
+[[problem]]
+id = "mono007"
+latex = '\ln(x^2+1)'
+task = "monotonicity"
+expect_status = "full_steps"
+category = "monotonicity"
+oracle_answer = '\text{increasing on } \left(0, \infty\right);\ \text{decreasing on } \left(-\infty, 0\right)'
+
+[[problem]]
+id = "mono008"
+latex = 'x-\ln x'
+task = "monotonicity"
+expect_status = "full_steps"
+category = "monotonicity"
+oracle_answer = '\text{increasing on } \left(1, \infty\right);\ \text{decreasing on } \left(0, 1\right)'
+
+[[problem]]
+id = "mono009"
+latex = '\frac{x^2}{x-1}'
+task = "monotonicity"
+expect_status = "full_steps"
+category = "monotonicity"
+oracle_answer = '\text{increasing on } \left(-\infty, 0\right),\ \left(2, \infty\right);\ \text{decreasing on } \left(0, 1\right),\ \left(1, 2\right)'
+
+[[problem]]
+id = "mono010"
+latex = '\sin x,\ 0 \le x \le 2\pi'
+task = "monotonicity"
+expect_status = "full_steps"
+category = "monotonicity"
+oracle_answer = '\text{increasing on } \left(0, \frac{\pi}{2}\right),\ \left(\frac{3\pi}{2}, 2\pi\right);\ \text{decreasing on } \left(\frac{\pi}{2}, \frac{3\pi}{2}\right)'
+
+[[problem]]
+id = "mono011"
+latex = 'x^2e^{-x}'
+task = "monotonicity"
+expect_status = "full_steps"
+category = "monotonicity"
+oracle_answer = '\text{increasing on } \left(0, 2\right);\ \text{decreasing on } \left(-\infty, 0\right),\ \left(2, \infty\right)'
+
+[[problem]]
+id = "mono012"
+latex = 'e^x'
+task = "monotonicity"
+expect_status = "full_steps"
+category = "monotonicity"
+oracle_answer = '\text{increasing on } \left(-\infty, \infty\right);\ \text{decreasing on no interval}'
+
+[[problem]]
+id = "mono013"
+latex = 'x^4-4x^3'
+task = "monotonicity"
+expect_status = "full_steps"
+category = "monotonicity"
+oracle_answer = '\text{increasing on } \left(3, \infty\right);\ \text{decreasing on } \left(-\infty, 3\right)'
+
+[[problem]]
+id = "ext001"
+latex = 'x^3-3x'
+task = "extrema"
+expect_status = "full_steps"
+category = "local extrema"
+oracle_answer = '\text{local maximum: } f(-1) = 2;\ \text{local minimum: } f(1) = -2'
+
+[[problem]]
+id = "ext002"
+latex = 'x^4-2x^2'
+task = "extrema"
+expect_status = "full_steps"
+category = "local extrema"
+oracle_answer = '\text{local maximum: } f(0) = 0;\ \text{local minima: } f(-1) = -1,\ f(1) = -1'
+
+[[problem]]
+id = "ext003"
+latex = 'xe^{-x}'
+task = "extrema"
+expect_status = "full_steps"
+category = "local extrema"
+oracle_answer = '\text{local maximum: } f(1) = e^{-1};\ \text{no local minimum}'
+
+[[problem]]
+id = "ext004"
+latex = 'x^3'
+task = "extrema"
+expect_status = "full_steps"
+category = "local extrema"
+oracle_answer = '\text{no local maximum};\ \text{no local minimum}'
+
+[[problem]]
+id = "ext005"
+latex = '\frac{x}{x^2+1}'
+task = "extrema"
+expect_status = "full_steps"
+category = "local extrema"
+oracle_answer = '\text{local maximum: } f(1) = \frac{1}{2};\ \text{local minimum: } f(-1) = -\frac{1}{2}'
+
+[[problem]]
+id = "ext006"
+latex = 'x^2e^{-x}'
+task = "extrema"
+expect_status = "full_steps"
+category = "local extrema"
+oracle_answer = '\text{local maximum: } f(2) = \frac{4}{e^{2}};\ \text{local minimum: } f(0) = 0'
+
+[[problem]]
+id = "ext007"
+latex = 'x+\frac{1}{x}'
+task = "extrema"
+expect_status = "full_steps"
+category = "local extrema"
+oracle_answer = '\text{local maximum: } f(-1) = -2;\ \text{local minimum: } f(1) = 2'
+
+[[problem]]
+id = "ext008"
+latex = '\sin x+\cos x,\ 0 \le x \le 2\pi'
+task = "extrema"
+expect_status = "full_steps"
+category = "local extrema"
+oracle_answer = '\text{local maximum: } f\left(\frac{\pi}{4}\right) = \sqrt{2};\ \text{local minimum: } f\left(\frac{5\pi}{4}\right) = -\sqrt{2}'
+
+[[problem]]
+id = "ext009"
+latex = '|x|'
+task = "extrema"
+expect_status = "full_steps"
+category = "local extrema"
+oracle_answer = '\text{no local maximum};\ \text{local minimum: } f(0) = 0'
+
+[[problem]]
+id = "ext010"
+latex = 'x\ln x'
+task = "extrema"
+expect_status = "full_steps"
+category = "local extrema"
+oracle_answer = '\text{no local maximum};\ \text{local minimum: } f\left(e^{-1}\right) = -\frac{1}{e}'
+
+[[problem]]
+id = "ext011"
+latex = 'f(x,y)=x^3-3xy+y^3'
+task = "extrema"
+expect_status = "full_steps"
+category = "local extrema"
+oracle_answer = '\text{no local maximum};\ \text{local minimum: } f(1, 1) = -1;\ \text{saddle point: } (0, 0)'
+
+[[problem]]
+id = "ext012"
+latex = 'f(x,y)=x^2+y^2-2x+4y'
+task = "extrema"
+expect_status = "full_steps"
+category = "local extrema"
+oracle_answer = '\text{no local maximum};\ \text{local minimum: } f(1, -2) = -5;\ \text{no saddle points}'
+
+[[problem]]
+id = "ext013"
+latex = 'f(x,y)=x^2-y^2'
+task = "extrema"
+expect_status = "full_steps"
+category = "local extrema"
+oracle_answer = '\text{no local maximum};\ \text{no local minimum};\ \text{saddle point: } (0, 0)'
+
+[[problem]]
+id = "ext014"
+latex = 'f(x,y)=x^4+y^4-4xy'
+task = "extrema"
+expect_status = "full_steps"
+category = "local extrema"
+oracle_answer = '\text{no local maximum};\ \text{local minima: } f(-1, -1) = -2,\ f(1, 1) = -2;\ \text{saddle point: } (0, 0)'
+
+[[problem]]
+id = "conc001"
+latex = 'x^3-3x'
+task = "concavity"
+expect_status = "full_steps"
+category = "concavity"
+oracle_answer = '\text{concave up on } \left(0, \infty\right);\ \text{concave down on } \left(-\infty, 0\right)'
+
+[[problem]]
+id = "conc002"
+latex = 'x^4'
+task = "concavity"
+expect_status = "full_steps"
+category = "concavity"
+oracle_answer = '\text{concave up on } \left(-\infty, \infty\right);\ \text{concave down on no interval}'
+
+[[problem]]
+id = "conc003"
+latex = 'x^4-6x^2'
+task = "concavity"
+expect_status = "full_steps"
+category = "concavity"
+oracle_answer = '\text{concave up on } \left(-\infty, -1\right),\ \left(1, \infty\right);\ \text{concave down on } \left(-1, 1\right)'
+
+[[problem]]
+id = "conc004"
+latex = 'e^{-x^2}'
+task = "concavity"
+expect_status = "full_steps"
+category = "concavity"
+oracle_answer = '\text{concave up on } \left(-\infty, -\frac{\sqrt{2}}{2}\right),\ \left(\frac{\sqrt{2}}{2}, \infty\right);\ \text{concave down on } \left(-\frac{\sqrt{2}}{2}, \frac{\sqrt{2}}{2}\right)'
+
+[[problem]]
+id = "conc005"
+latex = '\frac{1}{x}'
+task = "concavity"
+expect_status = "full_steps"
+category = "concavity"
+oracle_answer = '\text{concave up on } \left(0, \infty\right);\ \text{concave down on } \left(-\infty, 0\right)'
+
+[[problem]]
+id = "conc006"
+latex = 'xe^{x}'
+task = "concavity"
+expect_status = "full_steps"
+category = "concavity"
+oracle_answer = '\text{concave up on } \left(-2, \infty\right);\ \text{concave down on } \left(-\infty, -2\right)'
+
+[[problem]]
+id = "conc007"
+latex = '\ln x'
+task = "concavity"
+expect_status = "full_steps"
+category = "concavity"
+oracle_answer = '\text{concave up on no interval};\ \text{concave down on } \left(0, \infty\right)'
+
+[[problem]]
+id = "conc008"
+latex = 'x^3-6x^2+9x'
+task = "concavity"
+expect_status = "full_steps"
+category = "concavity"
+oracle_answer = '\text{concave up on } \left(2, \infty\right);\ \text{concave down on } \left(-\infty, 2\right)'
+
+[[problem]]
+id = "conc009"
+latex = '\frac{1}{x^2+1}'
+task = "concavity"
+expect_status = "full_steps"
+category = "concavity"
+oracle_answer = '\text{concave up on } \left(-\infty, -\frac{\sqrt{3}}{3}\right),\ \left(\frac{\sqrt{3}}{3}, \infty\right);\ \text{concave down on } \left(-\frac{\sqrt{3}}{3}, \frac{\sqrt{3}}{3}\right)'
+
+[[problem]]
+id = "conc010"
+latex = '\sin x,\ 0 \le x \le 2\pi'
+task = "concavity"
+expect_status = "full_steps"
+category = "concavity"
+oracle_answer = '\text{concave up on } \left(\pi, 2\pi\right);\ \text{concave down on } \left(0, \pi\right)'
+
+[[problem]]
+id = "conc011"
+latex = '\arctan x'
+task = "concavity"
+expect_status = "full_steps"
+category = "concavity"
+oracle_answer = '\text{concave up on } \left(-\infty, 0\right);\ \text{concave down on } \left(0, \infty\right)'
+
+[[problem]]
+id = "conc012"
+latex = 'x^5-5x'
+task = "concavity"
+expect_status = "full_steps"
+category = "concavity"
+oracle_answer = '\text{concave up on } \left(0, \infty\right);\ \text{concave down on } \left(-\infty, 0\right)'
+
+[[problem]]
+id = "infl001"
+latex = 'x^3'
+task = "inflection_points"
+expect_status = "full_steps"
+category = "inflection points"
+oracle_answer = '\text{inflection point: } (0, 0)'
+
+[[problem]]
+id = "infl002"
+latex = 'x^3-3x^2'
+task = "inflection_points"
+expect_status = "full_steps"
+category = "inflection points"
+oracle_answer = '\text{inflection point: } (1, -2)'
+
+[[problem]]
+id = "infl003"
+latex = 'x^4-6x^2'
+task = "inflection_points"
+expect_status = "full_steps"
+category = "inflection points"
+oracle_answer = '\text{inflection points: } (-1, -5),\ (1, -5)'
+
+[[problem]]
+id = "infl004"
+latex = 'e^{-x^2}'
+task = "inflection_points"
+expect_status = "full_steps"
+category = "inflection points"
+oracle_answer = '\text{inflection points: } \left(-\frac{\sqrt{2}}{2}, e^{-\frac{1}{2}}\right),\ \left(\frac{\sqrt{2}}{2}, e^{-\frac{1}{2}}\right)'
+
+[[problem]]
+id = "infl005"
+latex = '\frac{1}{x^2+1}'
+task = "inflection_points"
+expect_status = "full_steps"
+category = "inflection points"
+oracle_answer = '\text{inflection points: } \left(-\frac{\sqrt{3}}{3}, \frac{3}{4}\right),\ \left(\frac{\sqrt{3}}{3}, \frac{3}{4}\right)'
+
+[[problem]]
+id = "infl006"
+latex = 'xe^{-x}'
+task = "inflection_points"
+expect_status = "full_steps"
+category = "inflection points"
+oracle_answer = '\text{inflection point: } \left(2, \frac{2}{e^{2}}\right)'
+
+[[problem]]
+id = "infl007"
+latex = 'x^4'
+task = "inflection_points"
+expect_status = "full_steps"
+category = "inflection points"
+oracle_answer = '\text{no inflection points}'
+
+[[problem]]
+id = "infl008"
+latex = '\ln(x^2+1)'
+task = "inflection_points"
+expect_status = "full_steps"
+category = "inflection points"
+oracle_answer = '\text{inflection points: } \left(-1, \ln 2\right),\ \left(1, \ln 2\right)'
+
+[[problem]]
+id = "infl009"
+latex = '\sin x,\ 0 \le x \le 2\pi'
+task = "inflection_points"
+expect_status = "full_steps"
+category = "inflection points"
+oracle_answer = '\text{inflection point: } (\pi, 0)'
+
+[[problem]]
+id = "infl010"
+latex = 'x^5-5x^3'
+task = "inflection_points"
+expect_status = "full_steps"
+category = "inflection points"
+oracle_answer = '\text{inflection points: } \left(-\frac{\sqrt{6}}{2}, \frac{21\sqrt{6}}{8}\right),\ (0, 0),\ \left(\frac{\sqrt{6}}{2}, -\frac{21\sqrt{6}}{8}\right)'
+
+[[problem]]
+id = "infl011"
+latex = '\frac{1}{x}'
+task = "inflection_points"
+expect_status = "full_steps"
+category = "inflection points"
+oracle_answer = '\text{no inflection points}'
+
+[[problem]]
+id = "infl012"
+latex = '\arctan x'
+task = "inflection_points"
+expect_status = "full_steps"
+category = "inflection points"
+oracle_answer = '\text{inflection point: } (0, 0)'

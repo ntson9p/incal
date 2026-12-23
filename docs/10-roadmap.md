@@ -302,7 +302,7 @@ certificates. The work packages, in order:
 | P4.6 | Inequalities: the parser's `<`, `\le`, `\ne`, chained; answers as intervals (the inequality form as an alternate form); linear inequalities and chains, sign charts of polynomials and fractions, absolute values, roots, powers and logarithms; the sign certificate. Not yet: an irrational coefficient of the unknown (`x\sqrt{2} > 2`), periodic inequalities, two logarithms or powers of different bases, a fraction whose numerator is 0 (`\frac{x}{x} \ge 1`) | done |
 | P4.7 | Systems (`cases`, `array`, `aligned`, comma lists): two linear equations by substitution (a coefficient ±1) or elimination, more by rows with back substitution, free unknowns stated; two nonlinear equations by substitution with cases, or by eliminating proportional squares; several equations in one unknown; the system certificates; since P4.7e also real-number coefficients, three or more equations by substitution in turn, dividing by an unknown that cannot be 0 (`xy = 4`), a homogeneous quadratic factored, and unknowns in denominators. Not yet: systems where no unknown can be isolated or eliminated (`x^2+y^2=2, x^3+y^3=2`), a homogeneous quadratic with irrational factors next to a nonlinear equation, underdetermined nonlinear systems with several cases, systems with inequalities | done |
 | P4.8 | Parameters (ADR-0015): the unknown after a comma, the main case with its conditions, for linear and quadratic equations, linear inequalities and systems; numerical roots with a "may be incomplete" flag (Sturm's theorem for polynomials, interval arithmetic in `[-20, 20]` otherwise); the named methods `newton`, `secant`, `fixed_point`, `bisection` with an iteration table. Not yet: the excluded cases of a parameter solved (`a = 0`), parameters in other equations (radicals, logarithms, trigonometry), complex roots, a method on a root of even multiplicity, other methods | done |
-| P4.9 | Function analysis, applications of derivatives and integrals, optimization, trig identity proofs | in progress: contracts (P4.9a, [ADR-0018](adr/0018-function-analysis-optimization-applications.md)); domain, intercepts, parity, period (P4.9b); critical points, monotonicity, local extrema (P4.9c-1); concavity, inflection points (P4.9c-2); asymptotes (P4.9c-3); range (P4.9c-4); maximum and minimum in one variable (P4.9d-1); several variables: critical points, the second-derivative test, maximum and minimum on ℝⁿ (P4.9d-2); under equality constraints, by Lagrange multipliers (P4.9d-3) |
+| P4.9 | Function analysis, applications of derivatives and integrals, optimization, trig identity proofs ([ADR-0018](adr/0018-function-analysis-optimization-applications.md)): a task per property (domain, range, intercepts, parity, period, asymptotes, critical points, monotonicity, local extrema, concavity, inflection points); maximum and minimum on an interval, on the domain, in several variables and under equality constraints (Lagrange multipliers); area, volume by disks, washers and shells, arc length, a decimal when an integral has no closed form; trigonometric identity proofs with an exact certificate, counterexamples for false ones; four corpora with SymPy references checked claim by claim. Not yet: an overview of all properties in one answer, parameters, three variables, inequality constraints, parametric and polar curves, hyperbolic and logarithmic identities, `|\sin x|`'s period with steps | done |
 
 P4.2 (2026-12-21): the equation corpus v1 (`tests/corpora/equations_v1.toml`,
 331 equations in one unknown, [equations_v1.md](../engine/tests/corpora/equations_v1.md))
@@ -496,6 +496,37 @@ answer matching the references, 0 failed or unchecked steps, p95 332 ms.
 The equation, trigonometric equation, inequality and system corpora are
 unchanged. Making it showed a precision bug in the reference tool itself
 (polynomial roots read at 15 digits), which the corpus test caught.
+
+P4.9 (2026-12-23): function analysis, optimization, applications of
+integrals and trigonometric identity proofs
+([ADR-0018](adr/0018-function-analysis-optimization-applications.md); the
+product choices of 2026-12-22). **Analysis** (P4.9b, P4.9c): eleven tasks,
+one per property, each answered with claims (`\text{increasing on } …`)
+that the verifier certifies from facts it computes itself: the domain, the
+derivatives and their sign charts, limits for asymptotes. **Optimization**
+(P4.9d): the closed-interval method in one variable; critical points, the
+second-derivative test and global certificates in several; Lagrange
+multipliers under equality constraints, with the system solved by cases.
+**Applications** (P4.9e): the region from its curves and bounds, area,
+volume about any line by washers or shells, arc length, each integral by
+incal's own rules, or a decimal when none has a closed form. **Identities**
+(P4.9f): the more complicated side rewritten into the other with named
+identities, both sides to one form, or the difference of the sides brought
+to 0; an exact certificate (rational functions of `\tan\frac{w}{2}`), and a
+counterexample for a false identity. **Corpora** (P4.9g): four corpora
+written in-house ([analysis_v1.md](../engine/tests/corpora/analysis_v1.md),
+142 problems; [optimization_v1.md](../engine/tests/corpora/optimization_v1.md),
+36; [applications_v1.md](../engine/tests/corpora/applications_v1.md), 37;
+[identities_v1.md](../engine/tests/corpora/identities_v1.md), 38), their
+references from SymPy alone (`tools/analysis_corpus_check.py`, confirmed by
+numbers at 50 digits), checked by `--check-answers` claim by claim and by
+mathematics (`incal.corpus_claims`). The CI job `analysis` runs them: 253
+full steps, all gated, 0 failed or unchecked steps, every answer equal to
+its reference, p95 at most 780 ms (1486 ms for the applications), the same
+under two hash seeds and without the answer engines. The older corpora are
+unchanged. Making the corpora showed where SymPy's answers are not the
+ADR's: the period of `\sin^2 x` (SymPy: `2\pi`), the domain of `x^{2/3}`
+(SymPy: ℝ); the tool corrects the first and refuses the second.
 
 ## Phase 5 — Series, sums, recurrences, ODEs, transforms (≈ 12 weeks)
 

@@ -347,13 +347,32 @@ def test_regions_are_read(  # noqa: PLR0917 - one parameter per column of the ta
     assert (None if region.bounds is None else tuple(to_latex(b) for b in region.bounds)) == bounds
     assert (None if region.axis is None else to_latex(region.axis)) == axis
     assert p.notes == notes
+    assert region.line is None
+
+
+@pytest.mark.parametrize(
+    ("source", "variable", "curves", "line"),
+    [
+        (r"y=\sqrt{x},\ y=0,\ x=4", "x", [r"\sqrt{x}", "0"], "4"),
+        (r"y=x^2,\ x=1", "x", ["x^{2}"], "1"),
+        (r"x=y^2,\ x=0,\ y=2", "y", ["y^{2}", "0"], "2"),
+    ],
+)
+def test_one_line_is_read(source: str, variable: str, curves: list[str], line: str) -> None:
+    p = _route(source, "area")
+    assert p.region is not None
+    assert p.region.variable.name == variable
+    assert [to_latex(c) for c in p.region.curves] == curves
+    assert p.region.bounds is None
+    assert p.region.line is not None and to_latex(p.region.line) == line
 
 
 @pytest.mark.parametrize(
     ("source", "task", "key"),
     [
         (r"y=x^2", "area", "route-region-bounds"),
-        (r"y=x^2,\ x=1", "area", "route-region-bounds"),
+        (r"y=x^2,\ x=1", "arc_length", "route-region-bounds"),
+        (r"y=x^2,\ y=x,\ x=1,\ x=2,\ x=3", "area", "route-region-bounds"),
         (r"y=x^2,\ x=0,\ x=1,\ 0 \le x \le 1", "area", "route-region-bounds"),
         (r"y=x,\ x=y^2,\ x=1", "area", "route-region-mixed"),
         (r"y=x,\ y=x^2,\ y=x^3", "area", "route-region-curves"),
@@ -416,20 +435,18 @@ def test_every_new_routing_key_has_a_message() -> None:
 
 
 # -- the pipeline -------------------------------------------------------------------
-@pytest.mark.parametrize(
-    ("source", "task"),
-    [
-        (r"y=x^2,\ y=x,\ \text{about } y=-1", "volume"),
-        (r"\sin^2 x+\cos^2 x=1", "prove"),
-    ],
-)
-def test_a_task_without_its_solver_is_unsolved(source: str, task: str) -> None:
-    doc = solve(source, task)
-    assert doc["status"] == "unsolved"
-    assert doc["error_key"] == "analysis-not-yet"
-    assert doc["answer"] is None and doc["steps"] == []
-    assert doc["problem"]["task"] == task
-    assert doc["problem"]["latex"]
+def test_every_task_has_its_solver() -> None:
+    """Each ADR-0018 task is solved by its pipeline: the analysis solvers,
+    the applications of integrals and the identity proofs (P4.9f)."""
+    from incal import pipeline_analysis, pipeline_applications  # noqa: PLC0415
+    from incal.router import analysis as tasks  # noqa: PLC0415
+
+    routed = {t for name in dir(tasks) if name.endswith("_TASKS") for t in getattr(tasks, name)}
+    applications = {"area", "volume", "arc_length"}
+    assert routed - set(pipeline_analysis.SOLVERS) - applications == {"prove"}
+    assert {"area", "length", "shells", "washers"} <= set(pipeline_applications.SOLVERS)
+    doc = solve(r"\sin^2 x+\cos^2 x=1", "prove")
+    assert doc["status"] == "full_steps" and doc["problem"]["task"] == "prove"
 
 
 def test_assumptions_of_a_region_are_listed() -> None:

@@ -53,7 +53,11 @@ and each value ``x \\approx d`` of the answer must lie within half a unit
 of its last digit of one reference root (an exact ``x = c`` within
 ``10^{-30}``): for ``solve`` every root once, for a method one of them;
 the ``n``-th value must be ``oracle_iterate`` (a comparison of numbers,
-not the verifier: the references are independent of it).
+not the verifier: the references are independent of it). Corpora of
+function analysis, optimization, applications of integrals and identities
+(ADR-0018) store ``oracle_answer`` in the answer language of ADR-0018 §3,
+and applications also ``oracle_value`` (40 digits); they are compared
+claim by claim (:mod:`incal.corpus_claims`).
 
 Golden files are approved Solution documents, one JSON file per problem
 (``<golden dir>/<id>.json``), compared without volatile keys.
@@ -74,6 +78,7 @@ from typing import Final, cast
 
 import mpmath
 
+from incal import corpus_claims
 from incal.core.steps import Verification, VStatus
 from incal.ir.build import mul, unknowns_of
 from incal.ir.nodes import EMPTY_SET, REALS, Add, And, Approx, Domain, Eq, Expr, In, Or, Sym
@@ -130,6 +135,9 @@ class CorpusProblem:
     """The roots are those in ``[-20, 20]`` (``oracle_window``)."""
     iterate: str | None = None
     """A method's last value after ``n`` iterations (``oracle_iterate``)."""
+    decimal: str | None = None
+    """The value of an area, volume or arc length to 40 digits
+    (``oracle_value``)."""
 
 
 @dataclass(frozen=True)
@@ -191,6 +199,7 @@ def load_corpus(path: Path) -> Corpus:
                 roots=None if roots is None else tuple(str(r) for r in roots),
                 window=raw.get("oracle_window") is True,
                 iterate=str(raw["oracle_iterate"]) if "oracle_iterate" in raw else None,
+                decimal=str(raw["oracle_value"]) if "oracle_value" in raw else None,
             )
         )
     return Corpus(title, tuple(problems))
@@ -306,10 +315,11 @@ def answer_issues(
     problems: Sequence[CorpusProblem], entries: Sequence[CorpusEntry]
 ) -> tuple[int, list[str]]:
     """Answers of limit, equation, inequality and system problems that the
-    verifier cannot show equal to the problem's reference, and numerical
-    answers that do not match their reference roots; returns how many
-    problems were compared and the issues. Problems of other families, or
-    without a reference, are skipped."""
+    verifier cannot show equal to the problem's reference, numerical
+    answers that do not match their reference roots, and ADR-0018 answers
+    that are not their reference claim by claim; returns how many problems
+    were compared and the issues. Problems of other families, or without a
+    reference, are skipped."""
     checked = 0
     issues: list[str] = []
     for p, e in zip(problems, entries, strict=True):
@@ -324,12 +334,24 @@ def answer_issues(
             issue = _system_answer_issue(p, answer)
         elif p.family == "numeric" and (p.roots is not None or p.iterate is not None):
             issue = _numeric_answer_issue(p, answer)
+        elif p.family in corpus_claims.FAMILIES and (
+            p.reference is not None or p.decimal is not None
+        ):
+            issue = _claim_answer_issue(p, answer)
         else:
             continue
         checked += 1
         if issue is not None:
             issues.append(f"{p.id}: {issue}")
     return checked, issues
+
+
+def _claim_answer_issue(p: CorpusProblem, answer: AnswerDoc | None) -> str | None:
+    try:
+        problem = route(parse_latex(p.latex).expr, p.task)
+    except (ParseError, RouteError) as err:
+        return f"cannot read the problem: {err}"
+    return corpus_claims.answer_issue(problem, p.task, answer, p.reference, p.decimal)
 
 
 def _limit_answer_issue(answer: AnswerDoc | None, reference: str) -> str | None:

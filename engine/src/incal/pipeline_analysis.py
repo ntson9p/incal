@@ -3,12 +3,14 @@ integrals and identity proofs (ADR-0018): a problem the router gives with a
 :class:`~incal.router.problem.Function` or a
 :class:`~incal.router.problem.Region`, to a Solution document.
 
-The tasks of P4.9b: ``domain``, ``intercepts``, ``parity`` and ``period``.
 Each solver writes steps; :func:`incal.verify.analysis.verify_analysis`
 checks them, and the answer is checked on its own by the certificate of
 its claims (the domain by its conditions and test points). An answer is
-given only when that check passes; a task without its solver yet is
-answered ``unsolved`` with ``analysis-not-yet``.
+given only when that check passes; a case without its method yet (an
+interval in several variables, three constraints) is answered
+``unsolved`` with ``analysis-not-yet``. Applications of integrals are in
+:mod:`incal.pipeline_applications`, identity proofs in
+:mod:`incal.pipeline_identities`.
 """
 
 from __future__ import annotations
@@ -172,6 +174,14 @@ def solve_analysis_problem(
     """The Solution document of an ADR-0018 problem."""
     from incal.pipeline import _symbolic_check  # noqa: PLC0415 - imports this module
 
+    if problem.kind == "application":
+        from incal.pipeline_applications import solve_application_problem  # noqa: PLC0415
+
+        return solve_application_problem(source, problem, bundle, use_oracle)
+    if problem.kind == "identity":
+        from incal.pipeline_identities import solve_identity_problem  # noqa: PLC0415
+
+        return solve_identity_problem(source, problem, bundle, use_oracle)
     fn = problem.function
     task = problem.task
     if fn is None or task not in SOLVERS or (fn.constraints and task not in OPTIMIZATION_TASKS):

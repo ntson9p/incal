@@ -401,6 +401,79 @@ changes only by new optional fields (`AnswerDoc.complete`, `searched`,
   two or more unknowns (`0 = -2\lambda y`). The rational-equation method
   now reads a product of fractions as one fraction (`\frac{1}{x} \cdot
   \frac{1}{x+1} = \frac{1}{6}`).
+- Applications of integrals (P4.9e, ADR-0018 §6): `area`, `volume` and
+  `arc_length` with steps. The steps solve where the curves meet (and, for
+  washers, where each curve meets the axis), set aside the meeting points
+  outside the bounds, find the upper curve on each piece from a test point
+  (and, for washers, the side of the axis and the radii), set up the
+  integrals (`A = \int_0^1 (x - x^2)\,dx`; `V = \pi\int_0^1 ((x + 1)^2 -
+  (x^2 + 1)^2)\,dx` about `y = -1`; `V = 2\pi\int_0^1 (x + 1)(x - x^2)\,dx`
+  about `x = -1`; `L = \int_1^2 \sqrt{1 + (x - \frac{1}{4x})^2}\,dx`) and work
+  each one out by the definite-integral pipeline. Arc lengths take
+  `dy/dx` by the derivative solver and simplify under the root, with the
+  perfect square `1 + (a + b)^2 = (a - b)^2` when `ab = -\frac{1}{4}`, and
+  `\sqrt{u^2} = u` where `u > 0` on the interval. Curves `x = g(y)` are
+  described with right and left. The verifier reads the region itself
+  (its own ends, cells, upper curves, radii and `f'`), checks each piece
+  of the set-up against it and the value by mpmath quadrature; a rewriting
+  under the integral must keep the integrand's values on the interval.
+  New error keys: `app-meet-unsolved`, `app-bounds-order`,
+  `app-region-open`, `app-region-many`, `app-not-continuous`,
+  `app-sign-undecided`, `app-integral-unsolved`, `app-axis-crosses`,
+  `app-slope-unsolved`, `app-not-smooth` (`volume` and `arc_length`
+  answered `analysis-not-yet` before).
+- `incal.pipeline.definite_outcome` runs one definite integral through the
+  `integrate` pipeline (rules, the oracle's gap closer and retry), for
+  pipelines that need an integral's value with its steps.
+- The P4.9e follow-ups (ADR-0018 §6, amended):
+  - A region closed by one line (`y=\sqrt{x},\ y=0,\ x=4`; `y=x^2,\ x=1`
+    with the axis): the other end is the meeting point nearest to the line,
+    shown in a step (`app.ends`) and checked by the verifier's own ends;
+    `app-region-ambiguous` when the curves meet on both sides of the line.
+    The router reads one line (`Region.line`) instead of refusing it with
+    `route-region-bounds`.
+  - With bounds, an equation no rule solves is not needed when interval
+    arithmetic shows its difference keeps one sign on the interval
+    (`app.no-meeting`: `e^x` and `x` on `[0, 1]`; also a curve and the axis
+    of revolution); the verifier's cells use its own interval arithmetic.
+  - Arc lengths whose slope is infinite at an end (`\sqrt{x}` on `[0, 1]`,
+    a semicircle, `x^{2/3}` on `[0, 8]`) are improper integrals: the slope
+    must be defined on the open interval, shown by interval arithmetic and,
+    at an end where a condition is 0, the mean value theorem. Under the
+    root, fractions are put over one denominator and the root of a fraction
+    is split (`app.root-fraction`): the semicircle's length `\pi` now has
+    full steps.
+  - An integral that nothing works out is worked out numerically
+    (`app.numeric`) and the answer is a decimal, `L \approx 3.8202` for
+    `\sin x` on `[0, \pi]`, checked by the verifier's own quadrature with its
+    error estimate (it was `app-integral-unsolved`).
+  - Values: `|c| = c` and `|c| = -c` for numbers of known sign (`val.abs_positive`,
+    `val.abs_negative`: `\ln|e| = 1`, `|1 - \sqrt{2}| = \sqrt{2} - 1`), and the
+    value of a definite integral has its roots tidied (`\frac{80\sqrt{10}}{27} -
+    \frac{8}{27}`, not `\frac{40^{3/2}}{27} - \frac{8}{27}`). Answers of the
+    `integrate` task with bounds change accordingly (`\int_1^e \frac{dx}{x} = 1`).
+- Trigonometric identity proofs (P4.9f, ADR-0018 §7): the task `prove`
+  (also `auto` for `L \equiv R`) answers `\sin^2 x + \cos^2 x \equiv 1`
+  with steps, or `\sin 2x \not\equiv 2\sin x;\ \text{counterexample: }
+  x = \frac{\pi}{2},\ 0 \neq 2` (it was `analysis-not-yet`). The proof
+  rewrites the side that needs more moves into the other with named
+  identities (`id.*` rules: exact values, reduction formulas, the
+  Pythagorean identities, sines and cosines, double and sum angles,
+  clearing inner fractions, one fraction, multiplying out, factoring,
+  cancelling, conjugates, one function); when the other side needs more
+  than two moves, both sides are rewritten to one form; as a last resort,
+  `L - R` in sines and cosines over one denominator is brought to 0 with
+  `\sin^2 = 1 - \cos^2` (`id.difference`). The conclusion `id.proved`
+  says which method was used. A counterexample shows each side's value
+  at the point (`id.value`), an angle such as `\frac{\pi}{6}` where the
+  values are exact, else `x = 1, 2, -1, 3` with exact values such as
+  `\sin 1`. The verifier certifies trigonometric steps and answers
+  exactly (`incal.verify.trig`: rational functions of `\tan\frac{w}{2}`
+  and values in `\mathbb{Q}(\sqrt{2}, \sqrt{3})`), and other steps as
+  before; a claim must name the problem's sides, and a false identity or a
+  counterexample to a true one fails. New error key `id-not-proved` (an
+  identity that is not trigonometric, such as `\cosh^2 x - \sinh^2 x =
+  1`; never a counterexample that is not one).
 - A product of square roots of rational numbers is written as one root
   (`\frac{\sqrt{2}\sqrt{\frac{1}{2}}}{2} = \frac{1}{2}`, `val.surd_product`).
 - Equations: a number factor that is not rational (`\ln 2`, `\pi`,
@@ -409,6 +482,23 @@ changes only by new optional fields (`AnswerDoc.complete`, `searched`,
 - Values are tidied with a square root cleared from a denominator
   (`-\frac{2(2 - \sqrt{2})}{\sqrt{2}} = 2 - 2\sqrt{2}`), in the
   extrema of `\frac{x^2+1}{x-1}` too.
+- Four corpora for P4.9 (P4.9g), run by the new CI job `analysis` with
+  `--check-answers --no-unknown-steps`, under two hash seeds: function
+  analysis (142 problems on the eleven tasks), optimization (36),
+  applications of integrals (37, with values to 40 digits) and
+  trigonometric identities (38, 8 of them false). Their references come
+  from SymPy alone and are confirmed by numbers at 50 digits;
+  `tools/analysis_corpus_check.py --check` recomputes them. All 253 have
+  full steps.
+- `--check-answers` for the families `analysis`, `optimization`,
+  `application` and `identity` (`incal.corpus_claims`): the answer and the
+  reference are read into claims by the phrases of `incal.ir.claims`, and
+  compared by mathematics: intervals by their ends and brackets, points
+  and values coordinate by coordinate, families of points by their
+  solutions, a domain or a range as a set, a value by the verifier or
+  within `10^{-30}` of `oracle_value`, an identity by its relation and its
+  sides, a counterexample recomputed. The corpus loader reads
+  `oracle_value`.
 
 ### Changed
 

@@ -22,7 +22,7 @@ from fractions import Fraction
 from math import gcd, isqrt
 
 from incal.algebra.simplify import simplify
-from incal.algebra.terms import read_sum
+from incal.algebra.terms import Term, is_positive, read_sum, write_sum
 from incal.core.rules import Context, RewriteRule, RuleRegistry
 from incal.core.steps import Level, Param
 from incal.core.strategy import Strategy, attempt, first_rule, label, repeat, seq, somewhere
@@ -450,6 +450,71 @@ def _abs_value(e: Expr) -> Expr | None:
     return None if k is None else _pi_times(abs(k))
 
 
+def _abs_positive(e: Expr) -> Expr | None:
+    """``|c| = c`` for a number ``c`` shown to be positive: ``|e| = e``,
+    ``|\\sqrt{2} + 1| = \\sqrt{2} + 1`` (the numbers :data:`ABS` does not
+    cover)."""
+    inside = _abs_argument(e)
+    return inside if inside is not None and constant_sign(inside) == 1 else None
+
+
+def _abs_negative(e: Expr) -> Expr | None:
+    """``|c| = -c`` for a number ``c`` shown to be negative:
+    ``|1 - \\sqrt{2}| = \\sqrt{2} - 1`` (each term's sign changed)."""
+    inside = _abs_argument(e)
+    if inside is None or constant_sign(inside) != -1:
+        return None
+    terms = read_sum(inside)
+    return write_sum([Term(-t.coef, t.factors) for t in terms]) if terms else None
+
+
+def _abs_argument(e: Expr) -> Expr | None:
+    if not (isinstance(e, Apply) and e.fn == "abs" and len(e.args) == 1):
+        return None
+    inside = e.args[0]
+    if inside.free_symbols() or _abs_value(e) is not None:
+        return None
+    return inside
+
+
+def constant_sign(e: Expr) -> int | None:
+    """The sign of the number ``e`` when an exact argument shows it (never
+    by evaluating): positive numbers, ``π``, ``e`` and their products,
+    quotients, powers and sums (:func:`incal.algebra.terms.is_positive`), their
+    negatives, and ``a + b\\sqrt{n}`` with rational ``a``, ``b``. ``None``
+    otherwise."""
+    if e.free_symbols():
+        return None
+    if is_positive(e):
+        return 1
+    if isinstance(e, Neg) and is_positive(e.arg):
+        return -1
+    return _surd_sum_sign(e)
+
+
+def _surd_sum_sign(e: Expr) -> int | None:
+    """The sign of ``a + b\\sqrt{n}``: exact, as ``a^2`` and ``b^2 n`` differ
+    unless both are 0 (``n`` is square-free)."""
+    a, b, n = Fraction(0), Fraction(0), 1
+    for term in read_sum(e):
+        s = surd_of(write_sum([term]))
+        if s is None:
+            return None
+        c, m = s
+        if m == 1:
+            a += c
+        elif n in (1, m):
+            b, n = b + c, m
+        else:
+            return None  # two different roots
+    sa, sb = (a > 0) - (a < 0), (b > 0) - (b < 0)
+    if sb in (0, sa):
+        return sa  # no root, or both parts of one sign
+    if sa == 0:
+        return sb
+    return sa if a * a > b * b * n else sb
+
+
 _SPECIAL_AT_ZERO: dict[str, Expr] = {
     "erf": Int(0),
     "erfi": Int(0),
@@ -737,6 +802,8 @@ LOG_NUMBER = _value_rule("val.log_number", "val-log-number", _log_number)
 EXP_LOG = _value_rule("val.exp_log", "val-exp-log", _exp_log_value)
 HYPERBOLIC = _value_rule("val.hyperbolic", "val-hyperbolic", _hyperbolic_value)
 ABS = _value_rule("val.abs", "val-abs", _abs_value)
+ABS_POSITIVE = _value_rule("val.abs_positive", "val-abs-positive", _abs_positive)
+ABS_NEGATIVE = _value_rule("val.abs_negative", "val-abs-negative", _abs_negative)
 SPECIAL = _value_rule("val.special", "val-special", _special_value)
 ELLIPTIC = _value_rule("val.elliptic", "val-elliptic", _elliptic_value)
 SURD = _value_rule("val.surd", "val-surd", _surd_value)
@@ -757,6 +824,8 @@ VALUE_RULES: tuple[RewriteRule, ...] = (
     EXP_LOG,
     HYPERBOLIC,
     ABS,
+    ABS_POSITIVE,
+    ABS_NEGATIVE,
     SPECIAL,
     ELLIPTIC,
 )
@@ -797,6 +866,7 @@ __all__ = [
     "SURD_POWER",
     "SURD_PRODUCT",
     "VALUE_RULES",
+    "constant_sign",
     "evaluate",
     "log_ratio",
     "pi_multiple",

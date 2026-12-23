@@ -191,3 +191,53 @@ def test_log_ratio(a: Fraction | int, b: Fraction | int) -> None:
         return
     # a = b^r, checked exactly as a^q = b^p for r = p/q
     assert a**r.denominator == b**r.numerator
+
+
+# -- the sign of a number inside an absolute value -----------------------------------
+ONE, TWO, THREE = Int(1), Int(2), Int(3)
+
+
+@pytest.mark.parametrize(
+    "inside",
+    [
+        E,  # \ln|e| from \int_1^e \frac{1}{x}\,dx
+        add(sqrt(TWO), ONE),
+        add(ONE, E),
+        add(TWO, Neg(sqrt(THREE))),
+        add(sqrt(TWO), Neg(ONE)),
+        add(ONE, Neg(sqrt(TWO))),
+        add(frac(ONE, TWO), Neg(frac(sqrt(THREE), TWO))),
+        Neg(mul(TWO, E)),
+        Pow(E, TWO),
+        add(Int(-7), mul(Int(5), sqrt(TWO))),  # 5√2 ≈ 7.07: positive
+        add(Int(7), mul(Int(-5), sqrt(TWO))),
+    ],
+    ids=str,
+)
+def test_an_absolute_value_of_a_number_of_known_sign_agrees_with_sympy(inside: Expr) -> None:
+    e = Apply("abs", (inside,))
+    v = _value(e)
+    assert v is not None
+    assert not any(isinstance(n, Apply) and n.fn == "abs" for _, n in v.walk())
+    assert oracle.symbolic_equal(e, v)
+
+
+def test_an_absolute_value_is_kept_when_the_sign_is_not_shown() -> None:
+    for inside in (
+        add(ONE, Neg(E)),  # needs e > 1: not an exact argument here
+        add(PI, Neg(THREE)),
+        add(sqrt(TWO), sqrt(THREE), Int(-4)),  # two different roots
+        add(x, ONE),
+    ):
+        assert _value(Apply("abs", (inside,))) is None, str(inside)
+
+
+def test_logarithms_of_absolute_values_work_out() -> None:
+    for e, expected in (
+        (Apply("ln", (Apply("abs", (E,)),)), ONE),
+        (Apply("ln", (Apply("abs", (Pow(E, TWO),)),)), TWO),
+    ):
+        d = verify_derivation(next(evaluate.run(e, Context())), oracle.symbolic_equal)
+        assert worst_status(d.steps) in (VStatus.PASSED, VStatus.NUMERIC)
+        assert d.result == expected
+        assert oracle.symbolic_equal(e, expected)

@@ -15,6 +15,7 @@ proofs (ADR-0018 §1–2).
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Final
 
 from incal.ir.nodes import (
@@ -273,7 +274,7 @@ def _application_problem(expr: Expr, task: str) -> Problem:
         notes += ("assume-region-axis",)
     if task == "volume" and axis is None:
         axis, notes = Eq(Y, Int(0)), (*notes, "assume-axis-x")
-    region = Region(region.variable, region.curves, region.bounds, axis)
+    region = replace(region, axis=axis)
     return Problem(task, expr, region.variable, kind="application", notes=notes, region=region)
 
 
@@ -318,7 +319,7 @@ def _region(items: tuple[Expr, ...], task: str) -> Region:
         raise RouteError(
             "route-region-mixed", "write all the curves as y = f(x), or all as x = g(y)"
         )
-    bounds = _bounds(variable, lines, chains)
+    bounds, line = _bounds(variable, lines, chains)
     if not curves or len(curves) > 2 or (task == "arc_length" and len(curves) != 1):
         raise RouteError(
             "route-region-curves",
@@ -326,25 +327,31 @@ def _region(items: tuple[Expr, ...], task: str) -> Region:
             if task == "arc_length"
             else "a region takes one or two curves (three or more are not supported yet)",
         )
-    if bounds is None and len(curves) == 1:
+    if bounds is None and (task == "arc_length" or (len(curves) == 1 and line is None)):
         raise RouteError(
             "route-region-bounds",
             f"give the bounds, such as 0 \\le {variable.name} \\le 1",
         )
-    return Region(variable, tuple(curves), bounds)
+    return Region(variable, tuple(curves), bounds, line=line)
 
 
-def _bounds(variable: Sym, lines: list[Expr], chains: list[Expr]) -> tuple[Expr, Expr] | None:
-    if (lines and chains) or len(chains) > 1 or len(lines) not in (0, 2):
+def _bounds(
+    variable: Sym, lines: list[Expr], chains: list[Expr]
+) -> tuple[tuple[Expr, Expr] | None, Expr | None]:
+    """The two bounds, or one line ``x = c`` (the other end is where the
+    curves meet), or neither."""
+    if (lines and chains) or len(chains) > 1 or len(lines) > 2:
         raise RouteError(
             "route-region-bounds",
             f"give two bounds, as {variable.name} = a and {variable.name} = b "
             f"or a \\le {variable.name} \\le b",
         )
+    if len(lines) == 2:
+        return (lines[0], lines[1]), None
     if lines:
-        return lines[0], lines[1]
+        return None, lines[0]
     if not chains:
-        return None
+        return None, None
     chain = chains[0]
     if not (isinstance(chain, And) and chain.free_symbols() == (variable,)):
         raise RouteError(
@@ -357,7 +364,7 @@ def _bounds(variable: Sym, lines: list[Expr], chains: list[Expr]) -> tuple[Expr,
         raise RouteError(
             "route-region-bounds", f"give two bounds, as a \\le {variable.name} \\le b"
         )
-    return first.lhs, second.rhs
+    return (first.lhs, second.rhs), None
 
 
 # -- identities -------------------------------------------------------------------
