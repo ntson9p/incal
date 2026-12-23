@@ -14,7 +14,7 @@ from fractions import Fraction
 from math import gcd, lcm
 from typing import Final
 
-from incal.algebra.factorials import cancel_factorials, has_combinatorial
+from incal.algebra.factorials import cancel_factorials, difference, has_combinatorial
 from incal.algebra.simplify import CANCEL
 from incal.algebra.terms import Term, expand, normalize, read_sum, write_sum
 from incal.ir.build import add, mul, neg, num
@@ -29,6 +29,7 @@ from incal.ir.nodes import (
     Mul,
     Neg,
     Pow,
+    Product,
     Rat,
     Root,
     Sym,
@@ -36,7 +37,7 @@ from incal.ir.nodes import (
 from incal.ir.normal import rational_value
 from incal.ir.subst import substitute
 from incal.solvers.sums.forms import COMBINED
-from incal.verify.constants import Num
+from incal.verify.constants import number_expr
 from incal.verify.polynomial import read_polynomial
 from incal.verify.tendency import sign_at
 
@@ -250,32 +251,6 @@ def with_signs(a: Expr, n: Sym) -> Expr:
     return a if new == kids else a.rebuild(new)
 
 
-def number_expr(c: Num) -> Expr | None:
-    """A sum of rational multiples of roots, powers of ``e`` and ``\\pi`` and
-    logarithms of primes as an expression."""
-    terms: list[Expr] = []
-    for key, q in c.parts:
-        factors: list[Expr] = [] if abs(q) == 1 and key else [num(abs(q))]
-        for atom, k in key:
-            base = _atom(atom.name)
-            if base is None:
-                return None
-            factors.append(base if k == 1 else Pow(base, num(k)))
-        term = mul(*factors)
-        terms.append(neg(term) if q < 0 else term)
-    return tidy_term(add(*terms)) if terms else Int(0)
-
-
-def _atom(name: str) -> Expr | None:
-    if name.isdigit():
-        return Int(int(name))
-    if name in ("e", "pi"):
-        return Const(ConstKind.E if name == "e" else ConstKind.PI)
-    if name.startswith("ln ") and name[3:].isdigit():
-        return Apply("ln", (Int(int(name[3:])),))
-    return None
-
-
 def size_of(a: Expr, n: Sym) -> Expr:
     """``|a_n|`` with the signs ``(-1)^{\\dots}`` and minus signs left out;
     the other factors keep an absolute value when they are not positive for
@@ -372,7 +347,34 @@ def _unit(slopes: list[Fraction]) -> Fraction:
 
 def neighbour_quotient(a: Expr, n: Sym) -> Expr:
     """``\\frac{a_{n+1}}{a_n}``, simplified."""
-    return gathered_powers(tidy_term(Frac(next_term(a, n), a)), n)
+    return gathered_powers(tidy_term(Frac(_split_off(next_term(a, n), a, n), a)), n)
+
+
+def _split_off(b: Expr, a: Expr, n: Sym) -> Expr:
+    """``b = a_{n+1}`` written with the products and binomial coefficients of
+    ``a_n``: ``\\prod_{k=1}^{n+1} f(k) = f(n+1) \\prod_{k=1}^{n} f(k)`` and
+    ``\\binom{\\alpha}{n+1} = \\binom{\\alpha}{n} \\frac{\\alpha-n}{n+1}``."""
+    new: dict[Expr, Expr] = {}
+    for _, e in a.walk():
+        after = next_term(e, n)
+        if isinstance(e, Product) and not e.upper.free_of(n) and e.lower.free_of(n):
+            line = linear(e.upper, n)
+            if line is None or line[0].denominator != 1 or not 0 < line[0] <= MAX_NEW:
+                continue
+            tops = (tidy_term(add(e.upper, Int(i + 1))) for i in range(int(line[0])))
+            new[after] = mul(e, *(tidy_term(substitute(e.expr, {e.var: t})) for t in tops))
+        elif isinstance(e, Apply) and e.fn == "binomial" and e.args[0].free_of(n):
+            top, low = e.args
+            if linear(low, n) is None or difference(after.children()[1], low) != 1:
+                continue
+            step = Frac(tidy_term(add(top, neg(low))), tidy_term(add(low, Int(1))))
+            new[after] = mul(e, step)
+            new[Apply("abs", (after,))] = mul(size_of(step, n), Apply("abs", (e,)))
+    return substitute(b, new) if new else b
+
+
+MAX_NEW: Final = 4
+"""The most new factors of a product from one term to the next."""
 
 
 def nth_root(a: Expr, n: Sym) -> Expr | None:
@@ -411,9 +413,12 @@ def nth_root(a: Expr, n: Sym) -> Expr | None:
 
 
 def has_power_of(a: Expr, n: Sym) -> bool:
-    """A number to a power with ``n`` in it, or a factorial."""
+    """A number to a power with ``n`` in it, a factorial, or a product up to
+    ``n`` such as ``\\prod_{k=1}^{n} 3k``."""
     return has_combinatorial(a) or any(
-        isinstance(e, Pow) and not e.exp.free_of(n) for _, e in a.walk()
+        (isinstance(e, Pow) and not e.exp.free_of(n))
+        or (isinstance(e, Product) and not e.upper.free_of(n))
+        for _, e in a.walk()
     )
 
 

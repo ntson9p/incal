@@ -30,7 +30,7 @@ from incal.algebra.terms import expand, read_sum, write_sum
 from incal.algebra.values import exact_values
 from incal.core.rules import Context
 from incal.core.steps import Derivation, Level, Param
-from incal.ir.build import add, mul, neg
+from incal.ir.build import add, mul, neg, num
 from incal.ir.nodes import (
     Add,
     Apply,
@@ -53,12 +53,19 @@ from incal.ir.nodes import (
     Sym,
 )
 from incal.ir.normal import canonical_key, rational_value
-from incal.ir.subst import substitute
+from incal.ir.subst import free_letters, substitute
 from incal.solvers.integral.common import split_constant
 from incal.solvers.limit import solve_limit
-from incal.solvers.series.general import compared, read_general, size
+from incal.solvers.series.general import at_sample, compared, read_general, size
 from incal.solvers.series.numbers import closing
-from incal.solvers.series.terms import INF, geometric, geometric_expr, tidy_term, with_signs
+from incal.solvers.series.terms import (
+    INF,
+    geometric,
+    geometric_expr,
+    linear,
+    tidy_term,
+    with_signs,
+)
 from incal.solvers.sums import solve_sums
 from incal.solvers.sums.common import Chain, finish, term_at
 from incal.solvers.sums.differences import S, mixed
@@ -66,6 +73,7 @@ from incal.solvers.sums.forms import COMBINED, combined, positive_first
 from incal.solvers.sums.waves import as_waves
 from incal.verify.constants import UndecidedError, UnsupportedError
 from incal.verify.convergence import Verdict, verdict
+from incal.verify.evaluate import exact_value
 from incal.verify.limits import is_no_limit
 
 Integrate = Callable[[Integral], Derivation | None]
@@ -94,16 +102,6 @@ def solve_values(goal: Expr, ctx: Context, integrate: Integrate) -> Derivation |
                 chain.follow(finite)
         close(chain, ctx)
     return chain.derivation() if chain.steps else None
-
-
-def free_letters(e: Expr) -> set[Sym]:
-    """The letters of ``e`` that no sum, product, limit or integral in it
-    binds."""
-    if isinstance(e, Sym):
-        return {e}
-    inner = {s for c in e.children() for s in free_letters(c)}
-    binds = isinstance(e, (BigOperator, Limit)) or (isinstance(e, Integral) and e.lower is not None)
-    return inner - {e.var} if binds else inner  # type: ignore[attr-defined]
 
 
 def innermost(e: Expr) -> tuple[Path, BigOperator] | None:
@@ -167,12 +165,20 @@ class Solver:
     def _value(self, op: BigOperator, depth: int) -> Derivation | None:
         if (rational_value(op.lower) or Fraction(0)).denominator != 1:
             return None
-        for method in _methods(op):
+        for method in self.methods(op):
             for chain in method(self, op, depth):
                 if self.rest(chain, depth - 1) and not is_unbounded(chain.current):
-                    close(chain, self.ctx)
+                    self.close(chain)
                     return chain.derivation()
         return None
+
+    def methods(self, op: BigOperator) -> tuple[Method, ...]:
+        """What is tried for ``op``, in order."""
+        return methods_for(op)
+
+    def close(self, chain: Chain) -> None:
+        """Writes the value of one sum in its final form."""
+        close(chain, self.ctx)
 
     def definite(self, goal: Integral) -> Derivation | None:
         return self.integrate(goal)
@@ -183,10 +189,14 @@ Method = Callable[[Solver, Any, int], Iterable[Chain]]
 out next."""
 
 
-def _methods(op: BigOperator) -> tuple[Method, ...]:
+def methods_for(op: BigOperator) -> tuple[Method, ...]:
+    """The methods for a sum or a product of numbers."""
     from incal.solvers.series import products  # noqa: PLC0415 - cycle
     from incal.solvers.series.integrals import by_integral  # noqa: PLC0415 - cycle
-    from incal.solvers.series.known import known_series  # noqa: PLC0415 - cycle
+    from incal.solvers.series.known import (  # noqa: PLC0415 - cycle
+        binomial_series,
+        known_series,
+    )
 
     if isinstance(op, Product):
         return products.METHODS
@@ -194,6 +204,7 @@ def _methods(op: BigOperator) -> tuple[Method, ...]:
         _inner_sums,
         _signs,
         _zero,
+        _zero_powers,
         _geometric,
         _shift_and_subtract,
         _written_apart,
@@ -201,6 +212,7 @@ def _methods(op: BigOperator) -> tuple[Method, ...]:
         _partial_sums,
         _expanded,
         known_series,
+        binomial_series,
         _waves,
         by_integral,
     )
@@ -247,7 +259,7 @@ def again(op: Sum, term: Expr) -> Sum:
 def converges(op: Sum, term: Expr) -> bool:
     """``\\sum`` of ``term`` converges."""
     try:
-        return verdict(term, op.var) is not Verdict.DIVERGENT
+        return verdict(at_sample(term), op.var) is not Verdict.DIVERGENT
     except (UndecidedError, UnsupportedError):
         return False
 
@@ -285,6 +297,44 @@ def _zero(_solver: Solver, op: Sum, _depth: int) -> Iterable[Chain]:
         chain = Chain(op)
         chain.go(Int(0), "sum.zero_terms", "sum-zero-terms", {"term": op.expr})
         yield chain
+
+
+def _zero_powers(_solver: Solver, op: Sum, _depth: int) -> Iterable[Chain]:
+    """``\\sum_{n=0}^{\\infty} \\frac{0^n}{n+1} = 1``: ``0^n = 0`` for ``n \\ge
+    1``, and ``0^0 = 1``."""
+    exponents = {
+        e.exp
+        for _, e in op.expr.walk()
+        if isinstance(e, Pow) and rational_value(e.base) == 0 and not e.exp.free_of(op.var)
+    }
+    lower = rational_value(op.lower)
+    if len(exponents) != 1 or lower is None:
+        return
+    line = linear(exponents.pop(), op.var)
+    if line is None or line[0] <= 0 or line[0] * lower + line[1] < 0:
+        return
+    place = -line[1] / line[0]
+    later = num(max(place + 1, lower) if place.denominator == 1 else lower)
+    if exact_value(term_at(op, later), {}) != 0:
+        return  # a part without the power of 0
+    chain = Chain(op)
+    params: dict[str, Param] = {"n": op.var, "at": Eq(op.var, num(place))}
+    if place.denominator != 1 or place < lower:
+        chain.go(Int(0), "sum.zero_terms", "sum-zero-terms", {"term": op.expr})
+    else:
+        value = substitute(op.expr, {op.var: num(place)})
+        one = _with_one(value)
+        chain.go(one, "sum.zero_powers", "value-zero-powers", params)
+    yield chain
+
+
+def _with_one(e: Expr) -> Expr:
+    """``0^0`` as 1."""
+    if isinstance(e, Pow) and rational_value(e.base) == 0 and rational_value(e.exp) == 0:
+        return Int(1)
+    kids = e.children()
+    new = tuple(_with_one(c) for c in kids)
+    return e if new == kids else e.rebuild(new)
 
 
 # -- geometric series -------------------------------------------------------------------------
@@ -509,14 +559,15 @@ def _waves(_solver: Solver, op: Sum, _depth: int) -> Iterable[Chain]:
 
 __all__ = [
     "Integrate",
+    "Method",
     "Part",
     "Solver",
     "again",
     "by_partial",
     "close",
     "converges",
-    "free_letters",
     "innermost",
+    "methods_for",
     "solve_values",
     "split_terms",
     "with_factors",

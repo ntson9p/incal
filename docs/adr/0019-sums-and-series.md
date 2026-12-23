@@ -117,6 +117,7 @@ their work starts. The work packages are in docs/10.
 | infinite product | its value (`\frac{1}{2}`); without one, or for `convergence`: `\text{converges}`, `\text{diverges}` |
 | an expression with infinite sums in it (`1 + \sum \frac{1}{n^3}`) | its value, else a decimal (`\ldots \approx 2.2021`) |
 | power series, `convergence` | `\text{converges for } -1 \le x < 1;\ \text{radius of convergence: } 1` (also `\text{converges for all } x`, `\text{converges only for } x = 0`) |
+| power series, `auto` | its sum as a function, `-\ln(1-x)`, with `-1 \le x < 1` in `conditions`; without a known one the answer of `convergence` |
 | `taylor` | `e^{x} = \sum_{n=0}^{\infty} \frac{x^{n}}{n!} = 1 + x + \frac{x^{2}}{2} + \frac{x^{3}}{6} + \cdots;\ \text{for all } x` |
 | `taylor` with a degree | `T_{3}(x) = 1 + x + \frac{x^{2}}{2} + \frac{x^{3}}{6}` |
 | `series` | `\frac{1}{x(1-x)} = \frac{1}{x} + 1 + x + x^{2} + \cdots` |
@@ -126,6 +127,18 @@ A function without a simple general term (`\tan x`) gets the polynomial of
 degree 5 when no degree is given, with a note that says so. "Converges" is
 never answered with a value that is not shown to be the sum, and a value
 never without a proof of convergence.
+
+**Series with a letter** (P5.4). The variable is the letter in the base of
+the `n`-th power: the only one, or `x`, `y`, `z`, `w` or `t` among several
+(`\sum \frac{(x-a)^n}{b^n}`). When that does not tell (`(xy)^n`) the answer is
+`series-which-letter`. The radius of convergence is named only when the
+series is one in powers of `x - a`, not for `\sum (\ln x)^n` or `\sum
+\frac{1}{x^n}`. A formula that has no value, or another one, at a number
+where the series converges leaves this number out in `conditions`, and the
+answer's `note` gives the value there: `\sum_{n \ge 0} \frac{x^n}{n+1} =
+-\frac{\ln(1-x)}{x}` for `x \ne 0`, and 1 at `x = 0`. When the formula depends
+on the sign of `x` (`\cosh\sqrt{x}` and `\cos\sqrt{-x}` for `\sum
+\frac{x^n}{(2n)!}`), the first one is the answer and the note has the other.
 
 ### 6. Verification
 Every certificate is computed by the verifier from the terms, without
@@ -254,6 +267,35 @@ SymPy, and never taken from the step's own reasoning.
   interval is narrow. A series that is not proven to converge has no
   enclosure, and neither an extrapolation nor an acceleration is used: a
   numerical value without such a bound is not a check.
+- **Where a series with a letter converges** (P5.4,
+  `incal.verify.power_series`). The term is read as `h(x) c_n (r g(x))^n`, with
+  `h` and `g` free of `n`. The growth of `c_n` gives the number `\rho` for
+  which `\sum c_n w^n` converges when `|w| < \rho` and diverges when `|w| >
+  \rho`, and the certificate for series of numbers decides `w = \pm\rho`. So
+  the set of `x` is known as an inequality for `g(x)`, together with the zeros
+  of `h`, where every term is 0, and the numbers at which a term has no value.
+  A claim has to have the same solutions, and its radius `R` has to satisfy
+  `|r g(a \pm R)| = \rho`. In addition the series of numbers at each end,
+  between the ends and beyond them is decided on its own and has to agree.
+  Conditions on the other letters (`b \ne 0`, `a > 0` for `\ln a`) are stated.
+- **The sum as a function** (P5.4, `incal.verify.series_functions`). An
+  equality with series and the letter `x` has to hold for every `x` of the
+  stated set. It is accepted
+  - as proven, when the terms are equal, or when every series is a polynomial
+    times `w^n`, whose value is a rational function of `w`; each series has to
+    converge on the whole set by the certificate above;
+  - as `numeric`, when both sides agree at numbers all over the set, also at
+    each end that belongs to it and close to the others, with proven
+    enclosures of the series as for series of numbers. For a series that
+    converges everywhere the numbers lie around its own centre, where the
+    first terms are small enough to be added up (`x = 8 \pm \frac{4}{35}` for
+    `\sum \frac{(5x-40)^n}{n!}`).
+
+  Before that, every number at which the formula could fail is looked at (a
+  zero of a denominator, of an argument of `\ln`, or of a factor in front),
+  and left out of the set when the series has another value there. So
+  `\frac{x}{1-x}` for `\sum_{n \ge 1} x^n` is refused on `-1 \le x < 1`, and
+  `1 + x^2` for `\sum \frac{x^2}{(1+x^2)^n}` at `x = 0`.
 - **Convergence of a product** (`conv.factors`, `conv.product`,
   `conv.partial_products`): the limit of the factors, which has to be 1; the
   series of the logarithms of the factors, from the first index on where they
@@ -316,6 +358,14 @@ and Maclaurin or from two methods for alternating series
 mpmath's `nsum` alone is not enough: with a method that does not suit the
 terms it returns the sum of the first few hundred of them (`\sum
 \frac{1}{n^2} \approx 1.6427`) without a warning.
+
+**Series with a letter** (P5.4). The references in
+`tests/data/power_series.toml` look at single numbers `x`: the ends, close to
+them, between and beyond them. SymPy's `is_convergent` and the fitted size of
+the terms decide whether the series converges there, and have to agree when
+both decide; the sums come from the terms added up to 40 digits, and at the
+ends from SymPy and the extrapolated partial sums
+(`tools/power_series_references.py`). No engine is asked at run time.
 
 ### 8. Defaults (technical, following Stewart's *Calculus*)
 - The order in which the tests are tried: the form first (geometric,
@@ -408,22 +458,48 @@ terms it returns the sum of the first few hundred of them (`\sum
 - An input with factorials or binomial coefficients and no sum is worked
   out or simplified (`\frac{(n+1)!}{n!} = n+1`); one that is as simple as
   it can be is answered `factorial-simple`.
-- `x^0 = 1` in a power series, also at `x = 0` (at the centre).
+- Where a series with a letter converges, in this order: inner sums and
+  `\cos(n\pi)` first; a geometric series by its ratio; the root test when
+  `c_n` is an `n`-th power, else the ratio test; the limit is solved for `|x -
+  a| < R`; each end is a series of numbers with its own steps; then the zeros
+  of the factor in front and the numbers without a value. When the base is
+  another function (`\ln x`, `\frac{1}{x}`, `x^2 - 1`) the ends are values of
+  this function, and the inequality is solved last.
+- The sum as a function: the methods for values of series, with `x` as a
+  number between 0 and the end; a polynomial times `x^n` by derivatives of the
+  geometric series (`\sum n x^{n-1} = \frac{1}{(1-x)^2}`); known series, also
+  `(1+x)^{\alpha}` and `\frac{1}{\sqrt{1-4x}}`; and for a formula that needs
+  `x > 0` (`\sqrt{x}`) the two signs one by one. The result is written over
+  one denominator when it is rational, with factors that are positive near
+  the centre (`1 - x`, not `x - 1`).
+- `x^0 = 1` in a power series, also at `x = 0` (at the centre). The
+  solution says so (`series-center-power`).
 
 ## Consequences
 - Two new IR nodes, two functions and the claim kinds of §5; the parser
   reads `\sum`, `\prod`, `!` and `\binom`. No schema change.
 - The verifier gains `incal.verify.sums` (induction, exact values,
   enclosures) and, for convergence, `constants`, `growth`, `waves`,
-  `tendency`, `convergence` and `series_tests`, without SymPy.
+  `tendency`, `convergence` and `series_tests`; `enclosures`, `bounded` and
+  `series_values` for values; `power_series` and `series_functions` for
+  series with a letter. None of them uses SymPy.
 - Not decided (P5.2), and answered `series-convergence-unknown`:
   `\sum \frac{(-1)^n}{n + \sin n}` and its relatives (a wave below the
   fraction bar whose series converges only by its signs), `\sum \sin(n^2)`,
   `\sum \sin(\pi\sqrt{n^2+1})`, signs with a period such as
   `(-1)^{n(n+1)(n+2)/6}`, and series such as `\sum \frac{1}{n^3 \sin^2 n}`,
   whose convergence is an open problem.
-- Rule families `sum.*` (values), `conv.*` (tests), `taylor.*` and
-  `rec.*`; messages in `sums.ftl` and `series.ftl`.
+- Rule families `sum.*` (values), `conv.*` (tests), `pow.*` (where a series
+  with a letter converges), `function.*` (its sum), `taylor.*` and `rec.*`;
+  messages in `sums.ftl`, `series.ftl`, `values.ftl`, `power.ftl` and
+  `functions.ftl`.
+- Series with a letter that are not solved (P5.4), and answered
+  `series-letters-unknown`: a letter inside a sine or in a sum (`\sum
+  \frac{\cos(nx)}{n}`, `\sum \frac{1}{1+x^n}`), and a letter in an exponent
+  that is not a multiple of `n`. Without a formula, so answered with the set
+  only: `\sum \frac{x^n}{n^2}` (its sum is a new function),
+  `\sum \frac{x^{4n+1}}{4n+1}`, `\sum \frac{x^{3n}}{(3n)!}` and Bessel's
+  functions. Infinite products with letters are answered `series-not-yet`.
 - Without a value (P5.3): `\sum \frac{1}{(3n+1)2^n}` (its value has
   `\sqrt[3]{2}` in it), `\sum \frac{(-1)^n n}{n^2+1}`, `\sum_{n \ge 2} \sum_{k
   \ge 2} \frac{1}{k^n}` (it needs the order of the sums changed) and

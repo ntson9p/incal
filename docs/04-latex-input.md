@@ -63,7 +63,7 @@ flowchart LR
 | `\sin^{-1} x` | `\arcsin x` | yes / `\frac{1}{\sin x}` |
 | `f^2(x)`, `f^{-1}(x)` | `(f(x))^2`; `f^{-1}` = inverse function | yes |
 | `\lim_{n\to\infty}` with `n`, `m` or `k` | the limit of a sequence: whole numbers | yes, when it can make a difference (`\sin(n\pi)`, `(-1)^n`) / "a real variable" |
-| `0^0` in a term of an infinite series | 1, the convention of power series | yes (`series-zero-power`) / no other reading: it never changes convergence |
+| `0^0` in a term of an infinite series | 1, the convention of power series | yes (`series-zero-power`, `series-center-power`) / no other reading: it never changes convergence |
 | `\log x` | base 10 (school convention; Symbolab does the same) — configurable per locale/setting | yes / natural log |
 | `\ln x`, `\log_b x`, `\lg x` | natural, base *b*, base 10 | no |
 | `\int … dx`, `\int \frac{dx}{x}`, `\int f\,\mathrm{d}x` | the **last** differential matching an open integral closes it; `d` followed by a letter at the end of an integrand is a differential | only if `d` is also used as a variable |
@@ -403,7 +403,15 @@ hint.
   it converges. An infinite product answers its value, else
   `\text{converges}` or `\text{diverges}`. In a larger expression
   (`1 + \sum \frac{1}{n^3}`) a sum without a known value gives a decimal.
-  Letters besides the index (`\sum \frac{x^n}{n}`, P5.4) are not solved yet.
+- **A series with a letter besides the index** (`\sum_{n=1}^{\infty}
+  \frac{x^n}{n}`, P5.4) answers its sum as a function where one is known
+  (`-\ln(1-x)`, with `-1 \le x < 1` in `conditions`), otherwise for which
+  numbers it converges, with the radius of convergence. The task
+  `convergence` always answers the second. The variable is the letter in the
+  base of the `n`-th power; among several it is `x`, `y`, `z`, `w` or `t`
+  (`\sum \frac{(x-a)^n}{b^n}`). When that does not tell, the answer is
+  `series-which-letter`; when no method applies, `series-letters-unknown`.
+  `x^0` counts as 1 at `x = 0` too, with a note (`series-center-power`).
 - **Not read:** `n!!`, a list with dots (`1+\frac{1}{2}+\cdots`),
   `\choose` (write `\binom{n}{k}`), sequences such as `a_n` (they come with
   the recurrences, P5.7), and a sum together with an equation, a derivative,

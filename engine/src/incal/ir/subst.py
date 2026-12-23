@@ -36,6 +36,16 @@ def _sub(e: Expr, mapping: Mapping[Expr, Expr]) -> Expr:
     return e if new_kids == kids else e.rebuild(new_kids)
 
 
+def free_letters(e: Expr) -> set[Sym]:
+    """The letters of ``e`` that no sum, product, limit or definite integral
+    in it binds."""
+    if isinstance(e, Sym):
+        return {e}
+    inner = {s for c in e.children() for s in free_letters(c)}
+    binds = isinstance(e, (BigOperator, Limit)) or (isinstance(e, Integral) and e.lower is not None)
+    return inner - {e.var} if binds else inner  # type: ignore[attr-defined]
+
+
 def _bound_variable(e: Expr) -> Sym | None:
     if isinstance(e, (Derivative, At, Bounds, Integral, Limit, BigOperator)):
         var = e.var

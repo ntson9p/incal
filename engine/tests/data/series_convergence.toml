@@ -2023,3 +2023,36 @@ by = 'sympy'
 latex = '\sum_{n=1}^{\infty} \cos\frac{n}{n+1}'
 verdict = 'diverges'
 by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{\sum_{k=1}^{n} k}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \sum_{k=1}^{n} \frac{k}{n^3}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\sum_{k=1}^{n} k^2}{n^5}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\prod_{k=1}^{n} (2k-1)}{\prod_{k=1}^{n} (3k)}'
+verdict = 'converges absolutely'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\prod_{k=1}^{n} (2k-1)}{n!}'
+verdict = 'diverges'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} (-1)^n \prod_{k=1}^{n} \frac{2k-1}{2k}'
+verdict = 'converges conditionally'
+by = 'limit'
+size = '\prod_{k=1}^{n} \frac{2k-1}{2k}'
+like = '\frac{1}{\sqrt{n}}'
+slope = '\frac{1}{n\sqrt{n}}'

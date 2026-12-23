@@ -283,10 +283,18 @@ def _combinatorial(fn: str, args: list[Fraction | None]) -> Fraction | None:
     (a,) = tops
     if _bits(a) * k > MAX_EXACT_BITS:
         return None
-    value = Fraction(1)
-    for i in range(int(k)):
-        value *= (a - i) / Fraction(i + 1)
-    return value
+    row = _binomials(a)
+    while len(row) <= k:
+        i = len(row) - 1
+        row.append(row[-1] * (a - i) / (i + 1))
+    return row[int(k)]
+
+
+@functools.lru_cache(maxsize=8)
+def _binomials(a: Fraction) -> list[Fraction]:
+    """``\\binom{a}{0}, \\binom{a}{1}, …``, as far as they were needed: the
+    terms of a series ask for one after the other."""
+    return [Fraction(1)]
 
 
 _FUNCTIONS: dict[str, Callable[[Mpc], Mpc]] = {

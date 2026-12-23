@@ -83,6 +83,8 @@ TERMS: Final = (10, 18)
 ENOUGH: Final = mpmath.mpf(10) ** -18
 """The width of an interval, relative to its value, that needs no more
 work."""
+SMALLEST: Final = mpmath.mpf(10) ** -30
+"""An interval this short is enough even around 0."""
 CORRECTIONS: Final = 8
 """Terms with Bernoulli numbers in the Euler–Maclaurin formula."""
 DIFFERENCES: Final = (8, 14, 22)
@@ -417,7 +419,7 @@ def ends(v: Iv) -> tuple[Any, Any]:
 
 def _narrow(v: Iv) -> bool:
     size = max(abs(mpmath.mpf(v.a)), abs(mpmath.mpf(v.b)))
-    return bool(mpmath.mpf(v.delta) <= ENOUGH * size)
+    return bool(mpmath.mpf(v.delta) <= max(ENOUGH * size, SMALLEST))
 
 
 def _enclosed(op: BigOperator, join: Callable[[Iv, Iv], Iv], term: Expr) -> Iv | None:
@@ -437,7 +439,10 @@ def _enclosed(op: BigOperator, join: Callable[[Iv, Iv], Iv], term: Expr) -> Iv |
                 continue
             except (OscillationError, *_GIVE_UP):
                 break
-            total = head.up_to(at * size)
+            try:
+                total = head.up_to(at * size)
+            except _GIVE_UP:
+                total = None  # \\binom{1/2}{2001} is not worked out
             if total is None:
                 return best
             found = join(total, rest)

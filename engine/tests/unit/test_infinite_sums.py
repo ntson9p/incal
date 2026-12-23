@@ -184,7 +184,7 @@ def test_the_verdict(latex: str, task: str, answer: str) -> None:
         (r"\prod_{n=0}^{\infty} \left(1+\frac{1}{n}\right)", "series-product-undefined-factor"),
         (r"\frac{1}{\sum_{n=1}^{\infty} \frac{1}{2^n} - 1}", "undefined-answer"),
         (r"\sqrt{\sum_{n=1}^{\infty} \frac{1}{2^n} - 2}", "undefined-answer"),
-        (r"\sum_{n=0}^{\infty} x^n", "series-not-yet"),
+        (r"\sum_{n=0}^{\infty} (xy)^n", "series-which-letter"),
         (r"\prod_{n=1}^{\infty} \left(1-\frac{x^2}{n^2}\right)", "series-not-yet"),
         (r"\sum_{n=2}^{\infty} \sum_{k=2}^{\infty} \frac{1}{k^n}", "series-value-unknown"),
     ],

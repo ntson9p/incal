@@ -32,6 +32,7 @@ from incal.core.rules import Context
 from incal.core.steps import Derivation, Level, Msg, Param, Step, StepKind
 from incal.ir.build import add, mul, neg, num
 from incal.ir.nodes import (
+    COMBINATORIAL,
     Add,
     And,
     Apply,
@@ -49,6 +50,7 @@ from incal.ir.nodes import (
     Mul,
     Neg,
     Pow,
+    Product,
     Root,
     Sum,
     Sym,
@@ -81,7 +83,7 @@ from incal.verify.convergence import Value, Verdict, constant_value, sequence_li
 from incal.verify.growth import LOGARITHMS, N, answered
 from incal.verify.limits import NO_LIMIT, is_no_limit
 from incal.verify.polynomial import read_polynomial
-from incal.verify.series_tests import holds, sign_pattern
+from incal.verify.series_tests import holds, power_of_growth, sign_pattern
 from incal.verify.tendency import at_most, bound, falls_from, oscillates, sign_at, sign_from
 
 Integrate = Callable[[Integral], Derivation | None]
@@ -101,10 +103,24 @@ _UNDECIDED: Final = (UndecidedError, UnsupportedError)
 Steps = list[Step]
 
 
-def solve_convergence(goal: Sum, ctx: Context, integrate: Integrate) -> Derivation | None:
+Limits = dict[Expr, Derivation | None]
+"""The limits that were worked out for a problem."""
+
+
+def solve_convergence(
+    goal: Sum,
+    ctx: Context,
+    integrate: Integrate,
+    limits: Limits | None = None,
+    *,
+    brief: bool = False,
+) -> Derivation | None:
     """The steps to ``converges absolutely``, ``converges conditionally`` or
-    ``diverges``, or ``None``."""
-    solver = _Solver(ctx, integrate)
+    ``diverges``, or ``None``. ``limits`` keeps the limits for another series
+    of the same problem, and with ``brief`` a long comparison is left out
+    where Stirling's formula says enough."""
+    solver = _Solver(ctx, integrate, limits)
+    solver.brief = brief
     steps = solver.solve(goal, 0)
     if not steps:
         solver.plain = True
@@ -136,12 +152,20 @@ class _Scale:
 
 
 class _Solver:
-    def __init__(self, ctx: Context, integrate: Integrate) -> None:
+    def __init__(self, ctx: Context, integrate: Integrate, limits: Limits | None = None) -> None:
         self.ctx = ctx
+        self.limits: Limits = {} if limits is None else limits
         self.integrate = integrate
         self.open: set[Expr] = set()
+        self.brief = False
         self.plain = False
         """Whether a limit without steps may be used: the second attempt."""
+
+    def limit(self, goal: Limit) -> Derivation | None:
+        """The steps of a limit, worked out once."""
+        if goal not in self.limits:
+            self.limits[goal] = solve_limit(goal, self.ctx)
+        return self.limits[goal]
 
     def solve(self, goal: Sum, depth: int) -> Steps | None:
         if depth > MAX_DEPTH or goal.expr in self.open:
@@ -164,7 +188,7 @@ class _Solver:
                 step = _rewrite(rule, message, goal.expr, written, {"n": n})
                 return None if rest is None else [step, *rest]
         p = _Problem(self, goal, depth, verdict(goal.expr, n))
-        for test in _ORDER:
+        for test in (_by_growth, *_ORDER) if self.brief and not self.plain else _ORDER:
             try:
                 found = test(p)
             except _UNDECIDED:
@@ -207,7 +231,7 @@ class _Problem:
         nothing, or something else than the growth of ``e`` says."""
         own = expected if expected is not None else sequence_limit(e, self.n)
         goal = Limit(e, self.n, INF)
-        d = solve_limit(goal, self.solver.ctx)
+        d = self.solver.limit(goal)
         if own is None:
             return None
         if d is None or is_no_limit(d.result):
@@ -553,7 +577,7 @@ def _term_test(p: _Problem) -> Steps | None:
     size = size_of(p.a, p.n)
     if oscillates(size, p.n):
         goal = Limit(p.a, p.n, INF)
-        d = solve_limit(goal, p.solver.ctx)
+        d = p.solver.limit(goal)
         if d is not None and is_no_limit(d.result):
             return [*d.steps, p.conclude("conv.term_test", "conv-term-none", p.own)]
         if not any(isinstance(e, Apply) and e.fn in {"sin", "cos"} for _, e in p.a.walk()):
@@ -1529,6 +1553,28 @@ def _integral(p: _Problem) -> Steps | None:
     return [_falls(p, p.a, start), replace(step, children=d.steps), end]
 
 
+def _by_growth(p: _Problem) -> Steps | None:
+    """``\\binom{-1/2}{n}``: factorials and products like a power of ``n``,
+    when no other test has found anything."""
+    combined = any(
+        isinstance(e, Product) or (isinstance(e, Apply) and e.fn in COMBINATORIAL)
+        for _, e in p.a.walk()
+    )
+    fast = any(
+        isinstance(e, Pow) and not e.base.free_of(p.n) and not e.exp.free_of(p.n)
+        for _, e in p.a.walk()
+    )
+    wanted = p.solver.plain or (p.solver.brief and fast)
+    k = power_of_growth(p.a, p.n) if combined and wanted else None
+    if k is None:
+        return None
+    named = {"power": num(k)}
+    kind = {Verdict.ABSOLUTE: "converges", Verdict.CONDITIONAL: "conditional"}.get(p.own)
+    message = kind or ("term" if k >= 0 else "diverges")
+    params: dict[str, Param] = {"size": over_power(Int(1), p.n, num(-k))}
+    return [p.conclude("conv.growth", f"conv-growth-{message}", p.own, named, params=params)]
+
+
 _ORDER: Final[tuple[Callable[[_Problem], Steps | None], ...]] = (
     _zero,
     _geometric,
@@ -1557,6 +1603,7 @@ _ORDER: Final[tuple[Callable[[_Problem], Steps | None], ...]] = (
     _binomials,
     _small,
     _integral,
+    _by_growth,
 )
 
-__all__ = ["solve_convergence", "steps_to_limit"]
+__all__ = ["Integrate", "Limits", "solve_convergence", "steps_to_limit"]

@@ -23,6 +23,7 @@ import math
 import random
 from collections.abc import Iterator, Mapping
 from fractions import Fraction
+from functools import lru_cache
 from typing import Any, Final
 
 import mpmath
@@ -66,6 +67,7 @@ _WHOLE: Final = (Domain.INTEGER, Domain.NATURAL)
 Env = Mapping[Sym, Fraction]
 
 
+@lru_cache(maxsize=512)
 def undefined_term(op: BigOperator) -> Expr | None:
     """The index of the first term found that has no real value. In an
     infinite series ``0^0`` counts as 1, the usual convention there."""
@@ -236,15 +238,20 @@ def _between(op: BigOperator, at: Expr, env: Env) -> bool:
 
 
 # -- why a value is missing --------------------------------------------------------------------
-def _risky(e: Expr) -> list[Expr]:
+@lru_cache(maxsize=512)
+def _risky(e: Expr) -> tuple[Expr, ...]:
     """The parts of ``e`` that may have no real value although their own
     parts have one: quotients, roots, logarithms, factorials, and sums with
     such terms. A polynomial and ``e^{-kx}`` have none."""
+    return tuple(_risky_parts(e))
+
+
+def _risky_parts(e: Expr) -> list[Expr]:
     if isinstance(e, (Integral, Limit)):
         return []
     if isinstance(e, BigOperator):
-        return [e] if _risky(e.expr) else []
-    out = [r for c in e.children() for r in _risky(c)]
+        return [e] if _risky_parts(e.expr) else []
+    out = [r for c in e.children() for r in _risky_parts(c)]
     if _may_fail(e):
         out.append(e)
     return out
@@ -252,7 +259,7 @@ def _risky(e: Expr) -> list[Expr]:
 
 def _may_fail(e: Expr) -> bool:
     if isinstance(e, Frac):
-        return bool(e.den.free_symbols())
+        return bool(e.den.free_symbols()) or is_zero(e.den, {})
     if isinstance(e, Pow):
         base, exponent = rational_value(e.base), rational_value(e.exp)
         whole = exponent is not None and exponent.denominator == 1 and exponent >= 0

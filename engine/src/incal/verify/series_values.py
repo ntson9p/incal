@@ -38,7 +38,7 @@ from typing import Any, Final
 import mpmath
 from mpmath import iv
 
-from incal.algebra.terms import Options, expand, read_sum
+from incal.algebra.terms import Options, Term, expand, read_sum, write_sum
 from incal.core.steps import Verification, VStatus
 from incal.ir.build import add, mul, neg, num
 from incal.ir.nodes import (
@@ -75,6 +75,8 @@ from incal.verify.sum_terms import undefined_term
 from incal.verify.tendency import sign_at
 
 Compare = Callable[[Expr, Expr], Verification]
+Converges = Callable[[Sum], "bool | None"]
+"""Whether a series converges; ``None``: undecided."""
 
 DIGITS: Final = 12
 """Digits that two intervals must agree on to confirm an equality."""
@@ -305,12 +307,15 @@ def _converges(s: Sum) -> bool | None:
         return None
 
 
-def _by_terms(a: Expr, b: Expr, compare: Compare) -> Verification | None:
+def _by_terms(
+    a: Expr, b: Expr, compare: Compare, converges: Converges | None = None
+) -> Verification | None:
     left, right = _read(a), _read(b)
     if left is None or right is None or not (left.series and right.series):
         return None
     outside = sorted(_letters(a) | _letters(b), key=_name)
-    known = [None if outside else _converges(s) for _, s in (*left.series, *right.series)]
+    decide = converges or (lambda s: None if outside else _converges(s))
+    known = [decide(s) for _, s in (*left.series, *right.series)]
     pair = len(left.series) == len(right.series) == 1
     if False in known or (None in known and not pair):
         return None  # series with the same terms both converge, or both diverge
@@ -384,13 +389,15 @@ def _overlap(u: Any, v: Any) -> bool:
 
 
 # -- exact values -----------------------------------------------------------------------------
-def _by_exact_values(a: Expr, b: Expr, compare: Compare) -> Verification | None:
+def _by_exact_values(
+    a: Expr, b: Expr, compare: Compare, converges: Converges | None = None
+) -> Verification | None:
     """Every series of a polynomial times ``r^n`` replaced by its value."""
     known: dict[Expr, Expr] = {}
     for e in (a, b):
         for _, s in e.walk():
             if isinstance(s, Sum) and s.is_infinite and s not in known:
-                value = exact_series(s)
+                value = exact_series(s, None if converges is None else converges(s) is True)
                 if value is None:
                     return None
                 known[s] = value
@@ -402,19 +409,39 @@ def _by_exact_values(a: Expr, b: Expr, compare: Compare) -> Verification | None:
     return Verification(found.status, f"the exact value of the series; {found.method}")
 
 
-def exact_series(s: Sum) -> Expr | None:
+def check_functions(
+    a: Expr, b: Expr, compare: Compare, converges: Converges
+) -> Verification | None:
+    """``a = b`` for expressions with series that have real letters in them,
+    proven for all letters for which ``converges`` holds: term by term, or by
+    the exact values of the series. ``None``: no proof."""
+    try:
+        found = _by_terms(a, b, compare, converges) or _by_exact_values(a, b, compare, converges)
+    except (UndecidedError, UnsupportedError):
+        return None
+    return found if found is not None and found.status in _OK else None
+
+
+def exact_series(s: Sum, known: bool | None = None) -> Expr | None:
     """The value of ``\\sum_{n \\ge m} p(n) r^n``, or of a sum of such
-    series."""
+    series. ``known``: whether the series is known to converge; without it
+    ``|r| < 1`` is checked, which needs a number ``r``."""
     start, n = _start(s), s.var
     if start is None:  # \\sum_{k=m}^{\\infty}, for the index m of a sum around it
         if undefined_term(replace(s, lower=Int(0))) is not None:
             return None
         moved = Sum(substitute(s.expr, {n: add(n, s.lower)}), n, Int(0), s.upper)
-        return None if _start(moved) is None else exact_series(moved)
-    if undefined_term(s) is not None or (not _letters(s) and _converges(s) is not True):
+        return None if _start(moved) is None else exact_series(moved, known)
+    if known is False or undefined_term(s) is not None:
+        return None
+    if known is None and not _letters(s) and _converges(s) is not True:
         return None
     parts: list[Expr] = []
     for t in (t for part in _distributed(s.expr) for t in read_sum(part, Options(expand=True))):
+        only = _power_of_zero(t, start, n)
+        if only is not None:
+            parts.append(only)
+            continue
         front: list[Expr] = [num(t.coef)]
         ratio: list[Expr] = []
         moving: list[Expr] = []
@@ -434,11 +461,29 @@ def exact_series(s: Sum) -> Expr | None:
         p = read_polynomial(mul(*moving), n) if moving else (Fraction(1),)
         if p is None or not ratio:
             return None
-        value = _polynomial_times(p, mul(*ratio), start, n)
+        value = _polynomial_times(p, mul(*ratio), start, n, known=bool(known))
         if value is None:
             return None
         parts.append(mul(*front, value))
     return add(*parts) if parts else Int(0)
+
+
+def _power_of_zero(t: Term, start: int, n: Sym) -> Expr | None:
+    """The sum of ``c_n 0^{an+b}`` from ``n = start`` on: the one term with
+    the exponent 0, since ``0^0`` is 1 in a series. ``None`` when ``t`` has
+    no such factor, or one with a negative exponent."""
+    zeros = [f for f in t.factors if rational_value(f[0]) == 0 and isinstance(f[1], Expr)]
+    if len(zeros) != 1:
+        return None
+    slope = _slope(zeros[0][1], n)  # type: ignore[arg-type]
+    first = rational_value(substitute(zeros[0][1], {n: num(Fraction(start))}))  # type: ignore[arg-type]
+    if slope is None or first is None or slope < 0 or first < 0:
+        return None
+    place = start - first / slope
+    if first > 0 or place.denominator != 1:
+        return Int(0)
+    others = replace(t, factors=tuple(f for f in t.factors if f != zeros[0]))
+    return substitute(write_sum([others]), {n: num(place)})
 
 
 def _distributed(e: Expr) -> list[Expr]:
@@ -464,8 +509,10 @@ def _slope(e: Expr, n: Sym) -> Fraction | None:
     return step or None
 
 
-def _polynomial_times(p: tuple[Fraction, ...], r: Expr, start: int, n: Sym) -> Expr | None:
-    if sign_at(add(Int(1), neg(Apply("abs", (r,)))), n, 1) != 1:
+def _polynomial_times(
+    p: tuple[Fraction, ...], r: Expr, start: int, n: Sym, *, known: bool
+) -> Expr | None:
+    if not known and sign_at(add(Int(1), neg(Apply("abs", (r,)))), n, 1) != 1:
         return None
     values = [
         sum((c * k**i for i, c in enumerate(p)), Fraction(0)) for k in range(start, start + len(p))
@@ -537,6 +584,7 @@ def value_of(e: Expr) -> tuple[Any, Any] | None:
 
 
 __all__ = [
+    "check_functions",
     "check_values",
     "exact_series",
     "has_series",

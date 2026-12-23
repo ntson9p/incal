@@ -38,6 +38,9 @@ step uses ``is_convergent``, on a p-series or a geometric series:
   ``\sum \frac{|\sin n|}{n}`` diverges. Theorem 3.29 and the remark after
   it for ``\frac{1}{n \ln n (\ln\ln n)^2}``.
 
+Finite sums and products inside a term, such as ``\sum_{k=1}^{n}
+\frac{k}{n^3}``, are first worked out by SymPy's ``doit``.
+
 ``--check`` recomputes the references and compares them with the stored
 ones, exiting with status 1 on any difference.
 
@@ -74,9 +77,20 @@ HEADER = """\
 x = sympy.Symbol("x", positive=True)
 
 
+def _worked_out(series: Any) -> Any:
+    """The series without finite sums and products in its terms; SymPy writes
+    ``\\sum_n \\sum_k`` as one sum over both."""
+    *inner, last = series.limits
+    term = sympy.Sum(series.function, *inner) if inner else series.function
+    if term.has(sympy.Sum, sympy.Product):
+        term = sympy.combsimp(term.doit())
+    return sympy.Sum(term, last)
+
+
 def _term(latex: str) -> Any:
     """The expression in ``n`` as a function of the real ``x``."""
-    found = to_sympy(parse_latex(rf"\sum_{{n=1}}^{{\infty}} \left({latex}\right)").expr)
+    source = rf"\sum_{{n=1}}^{{\infty}} \left({latex}\right)"
+    found = _worked_out(to_sympy(parse_latex(source).expr))
     return found.function.subs(found.variables[0], x)
 
 
@@ -102,7 +116,7 @@ def _signs(series: Any) -> list[int]:
 
 def verdict(row: dict[str, Any]) -> tuple[str, str]:
     """``(verdict, by)`` for one series."""
-    series = to_sympy(parse_latex(row["latex"]).expr)
+    series = _worked_out(to_sympy(parse_latex(row["latex"]).expr))
     if "known" in row:
         return row["known"], "textbook"
     if "bound" in row:

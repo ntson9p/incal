@@ -53,7 +53,7 @@ from incal.verify.convergence import (
     verdict,
     without_sizes,
 )
-from incal.verify.growth import answered, classes, limit, period
+from incal.verify.growth import LOGARITHMS, answered, classes, limit, period
 from incal.verify.polynomial import read_polynomial
 from incal.verify.series_values import logarithms, product_verdict
 from incal.verify.sum_terms import undefined_term
@@ -354,6 +354,27 @@ def _dirichlet(a: Expr, n: Sym, named: Named) -> None:
     _need(_falls(b, n), "b_n decreases and tends to 0")
 
 
+def power_of_growth(a: Expr, n: Sym) -> Fraction | None:
+    """``k`` when the size of ``a_n`` is about ``C n^k`` for large ``n``."""
+    found: set[Fraction | None] = set()
+    for part in classes(a, n):
+        _, m = answered(n, lambda x, e=part: x.of(e).leading)  # type: ignore[misc]
+        exponents = [c.rational for u, c in m.log if u == LOGARITHMS[0]]
+        found.add(exponents[0] if len(m.log) == 1 and exponents else None if m.log else Fraction(0))
+    return found.pop() if len(found) == 1 else None
+
+
+def _growth(a: Expr, n: Sym, named: Named) -> Verdict:
+    """``|a_n| \\sim C n^k``: absolutely convergent for ``k < -1``, and
+    divergent for ``k \\ge 0``; between, the signs decide."""
+    k = power_of_growth(a, n)
+    _need(k is not None and k == rational_value(named["power"]), "the growth of the terms")
+    assert k is not None
+    if k < -1:
+        return Verdict.ABSOLUTE
+    return Verdict.DIVERGENT if k >= 0 else verdict(a, n)
+
+
 THEOREMS: Final[dict[str, Theorem]] = {
     "conv.zero": _zero_terms,
     "conv.geometric": _geometric,
@@ -372,6 +393,7 @@ THEOREMS: Final[dict[str, Theorem]] = {
     "conv.split": _split,
     "conv.telescoping": _telescoping,
     "conv.multiple": _scaled,
+    "conv.growth": _growth,
 }
 
 
@@ -559,7 +581,8 @@ def check_size(step: Step) -> Verification:
     same = equivalent(Pow(a, Int(2)), Pow(step.after, Int(2)))
     if same.status not in _OK:
         return same
-    if not at_most(Int(0), step.after, letters[0], int(first)):
+    is_size = isinstance(step.after, Apply) and step.after.fn == "abs"
+    if not is_size and not at_most(Int(0), step.after, letters[0], int(first)):
         return Verification(VStatus.UNKNOWN, "the size may be negative")
     return same
 
@@ -577,7 +600,7 @@ children are about convergence."""
 
 def verify_series(d: Derivation) -> Derivation:
     """Every step of a solution about convergence verified."""
-    return replace(d, steps=tuple(_verified(s) for s in d.steps))
+    return replace(d, steps=tuple(verified_step(s) for s in d.steps))
 
 
 def holds(step: Step) -> bool:
@@ -589,13 +612,14 @@ def holds(step: Step) -> bool:
     return own is None or own(step).status in _OK
 
 
-def _verified(step: Step) -> Step:
+def verified_step(step: Step) -> Step:
+    """A step of a solution about convergence, and its children, verified."""
     own = _OWN_CHECKS.get(step.rule_id)
     if own is not None:
-        children = tuple(_verified(c) for c in step.children)
+        children = tuple(verified_step(c) for c in step.children)
         return replace(step, children=children, verification=own(step))
     if isinstance(step.after, Claim):
-        children = tuple(_verified(c) for c in step.children)
+        children = tuple(verified_step(c) for c in step.children)
         return replace(step, children=children, verification=check_conclusion(step))
     return verify_step(step)
 
@@ -609,6 +633,8 @@ __all__ = [
     "check_statement",
     "check_sums",
     "holds",
+    "power_of_growth",
     "sign_pattern",
+    "verified_step",
     "verify_series",
 ]

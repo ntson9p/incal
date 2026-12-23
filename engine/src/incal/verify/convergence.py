@@ -44,10 +44,11 @@ from incal.ir.nodes import (
     Neg,
     Sym,
 )
-from incal.ir.subst import substitute
+from incal.ir.subst import free_letters, substitute
 from incal.verify.constants import ZERO, Num, UndecidedError, UnsupportedError
 from incal.verify.evaluate import mp_value
 from incal.verify.growth import (
+    TERMS,
     UNIT,
     Expander,
     MoreTermsError,
@@ -82,15 +83,24 @@ def verdict(term: Expr, n: Sym) -> Verdict:
     try:
         return _decided(term, n)
     except (OscillationError, UndecidedError, UnsupportedError):
-        if never_settles(term, n):
+        if never_settles(term, n) or _stays_away(term, n):
             return Verdict.DIVERGENT
         raise
+
+
+def _stays_away(term: Expr, n: Sym) -> bool:
+    """``(-1)^n \\sin n``: on the even numbers alone the terms do not tend
+    to 0."""
+    try:
+        return any(sequence_limit(p, n) != (0, ZERO) for p in classes(term, n))
+    except (OscillationError, UndecidedError, UnsupportedError):
+        return False
 
 
 def _decided(term: Expr, n: Sym) -> Verdict:
     parts = classes(term, n)
     try:
-        return answered(n, lambda x: _verdict(x, parts))
+        return _with_few_terms(term, n, parts) or answered(n, lambda x: _verdict(x, parts))
     except OscillationError:
         pass
     except UndecidedError:
@@ -108,6 +118,22 @@ def _decided(term: Expr, n: Sym) -> Verdict:
     if len(found) == 1 and found[0] is not None:
         return found[0]
     return _by_sizes(term, n, str(swinging))
+
+
+def _with_few_terms(term: Expr, n: Sym, parts: list[Expr]) -> Verdict | None:
+    """The first and shortest expansions, and then Dirichlet's test: many
+    more terms of ``\\frac{1}{\\ln(n+1)}`` take long and do not help."""
+    if len(parts) == 1:
+        return None
+    try:
+        return _verdict(Expander(n, TERMS[0]), parts)
+    except (MoreTermsError, ZeroDivisionError, OverflowError, RecursionError):
+        pass
+    try:
+        found = answered(n, lambda x: _by_waves(x, turning(term, n)))
+    except (OscillationError, UndecidedError, UnsupportedError):
+        return None
+    return None if found is Verdict.DIVERGENT else found
 
 
 def _by_sizes(term: Expr, n: Sym, reason: str) -> Verdict:
@@ -319,7 +345,7 @@ def is_far_limit(e: Expr) -> bool:
         isinstance(e, Limit)
         and isinstance(e.point, Const)
         and e.point.kind in {ConstKind.INF, ConstKind.NEG_INF}
-        and set(e.expr.free_symbols()) <= {e.var}
+        and free_letters(e.expr) <= {e.var}
     )
 
 

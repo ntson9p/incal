@@ -225,6 +225,11 @@ class BoundedWork(Work):
         super().__init__(terms)
         self.start = start
 
+    @property
+    def key(self) -> tuple[int, ...]:
+        """The bounds hold from the start on, at the current precision."""
+        return (self.terms, self.start.at, iv.prec)
+
     # -- bounds ------------------------------------------------------------------------------
     def ratio(self, m: Mono, k: Mono) -> Iv:
         """The largest value of ``\\frac{m}{k}`` for ``m`` at most as large as

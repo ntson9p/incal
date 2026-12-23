@@ -41,7 +41,8 @@ from typing import Any, Final
 
 import mpmath
 
-from incal.ir.build import add, mul
+from incal.algebra import poly
+from incal.ir.build import add, mul, num
 from incal.ir.nodes import (
     Add,
     Apply,
@@ -55,8 +56,10 @@ from incal.ir.nodes import (
     Mul,
     Neg,
     Pow,
+    Product,
     Rat,
     Root,
+    Sum,
     Sym,
 )
 from incal.ir.normal import rational_value
@@ -77,7 +80,7 @@ from incal.verify.constants import (
     sine_cosine,
     special,
 )
-from incal.verify.polynomial import read_polynomial
+from incal.verify.polynomial import interpolate, read_polynomial
 
 TERMS: Final = (5, 10, 20)
 """How many terms are kept; the next number when the first ones cancel."""
@@ -231,6 +234,11 @@ class Work:
     def __init__(self, terms: int) -> None:
         self.terms = terms
         self.left = MAX_WORK
+
+    @property
+    def key(self) -> tuple[int, ...]:
+        """What the expansions depend on, besides the expression."""
+        return (self.terms,)
 
     def spend(self, amount: int) -> None:
         self.left -= amount
@@ -431,6 +439,20 @@ class Work:
         inner = self.arctangent(self.times(eps, self.inverse(below)))
         return self.add(constant(arctangent(c)), inner)
 
+    def digamma(self, u: Series) -> Series:
+        """``\\psi(u) = \\ln u - \\frac{1}{2u} - \\sum_k \\frac{B_{2k}}{2k
+        u^{2k}}`` for a ``u`` that grows."""
+        back = self.inverse(u)
+        square = self.times(back, back)
+        parts = [self.logarithm(u), self.scaled(back, of(Fraction(-1, 2)))]
+        current = square
+        for k in range(1, self.terms + 1):
+            parts.append(self.scaled(current, of(-_bernoulli(2 * k) / (2 * k))))
+            current = self.times(current, square)
+        k = self.terms + 1
+        parts.append(self.after(current, of(-_bernoulli(2 * k) / (2 * k))))
+        return self.add(*parts)
+
     def factorial(self, u: Series) -> Series:
         """Stirling: ``\\ln u! = u\\ln u - u + \\frac{1}{2}\\ln(2\\pi u) +
         \\sum_k \\frac{B_{2k}}{2k(2k-1)u^{2k-1}}``."""
@@ -526,6 +548,12 @@ def _same_parity(p: list[Fraction]) -> int | None:
 
 
 # -- reading an expression -------------------------------------------------------------------------
+_SHARED_FUNCTIONS: Final = ("factorial", "binomial", "Gamma")
+MAX_SHARED: Final = 1000
+_SHARED: Final[dict[tuple[Expr, Sym, tuple[int, ...]], tuple[Series, int]]] = {}
+"""An expansion depends on nothing but the key; with the work it took."""
+
+
 class Expander:
     """The expansion of expressions in the whole number ``n``."""
 
@@ -537,7 +565,23 @@ class Expander:
     def of(self, e: Expr) -> Series:
         found = self.known.get(e)
         if found is None:
-            found = self.known[e] = self._read(e)
+            shared = isinstance(e, Apply) and e.fn in _SHARED_FUNCTIONS
+            found = self.known[e] = self._shared(e) if shared else self._read(e)
+        return found
+
+    def _shared(self, e: Expr) -> Series:
+        """Factorials take long, and the same ones stand in the series at
+        every number ``x``: their expansions are kept."""
+        key = (e, self.n, self.work.key)
+        kept = _SHARED.get(key)
+        if kept is not None:
+            self.work.spend(kept[1])  # as much as without the store
+            return kept[0]
+        before = self.work.left
+        found = self._read(e)
+        if len(_SHARED) >= MAX_SHARED:
+            _SHARED.clear()
+        _SHARED[key] = found, before - self.work.left
         return found
 
     def _read(self, e: Expr) -> Series:
@@ -569,7 +613,92 @@ class Expander:
             return self._apply(e)
         if isinstance(e, Limit):
             return constant(_inner_limit(e))
+        if isinstance(e, (Product, Sum)):
+            return self._running(e)
         raise UnsupportedError(f"{type(e).__name__} has no expansion")
+
+    # -- finite products and sums up to n ----------------------------------------------------------
+    def _running(self, op: Product | Sum) -> Series:
+        """``\\prod_{k=1}^{n} (2k-1)`` and ``\\sum_{k=1}^{n} \\frac{1}{k}``:
+        the upper bound is ``pn + q`` with whole ``p > 0`` and ``q``."""
+        first = rational_value(op.lower)
+        line = read_polynomial(op.upper, self.n)
+        if (
+            first is None
+            or first.denominator != 1
+            or line is None
+            or len(line) != 2
+            or line[1] < 1
+            or any(c.denominator != 1 for c in line)
+        ):
+            raise UnsupportedError("a sum or a product with other bounds")
+        found = self._product if isinstance(op, Product) else self._sum
+        return found(op.expr, op, first)
+
+    def _product(self, e: Expr, op: Product | Sum, first: Fraction) -> Series:
+        """``\\prod_{k=a}^{U} e``: ``\\prod_{k=a}^{U} (k - r) = \\frac{\\Gamma(U
+        + 1 - r)}{\\Gamma(a - r)}``."""
+        w = self.work
+        if e.free_of(op.var):
+            return self.of(Pow(e, add(op.upper, num(1 - first))))
+        if isinstance(e, Mul):
+            out = constant(ONE)
+            for f in e.factors:
+                out = w.times(out, self._product(f, op, first))
+            return out
+        if isinstance(e, Frac):
+            above, below = (self._product(c, op, first) for c in (e.num, e.den))
+            return w.times(above, w.inverse(below))
+        if isinstance(e, Pow) and (q := rational_value(e.exp)) is not None:
+            return w.power(self._product(e.base, op, first), of(q))
+        p = read_polynomial(e, op.var)
+        roots = _all_roots(p) if p is not None else None
+        if p is None or roots is None:
+            raise UnsupportedError("a product of other factors")
+        out = self._product(num(p[-1]), op, first)
+        for r in roots:
+            if r.denominator == 1 and r >= first:
+                return NOTHING
+            top = w.factorial(w.minus(self.of(op.upper), constant(of(r))))
+            out = w.times(out, w.times(top, w.inverse(constant(_gamma(first - r)))))
+        return out
+
+    def _sum(self, e: Expr, op: Product | Sum, first: Fraction) -> Series:
+        """``\\sum_{k=a}^{U} e`` for a polynomial (the sum is one of the next
+        degree) and for ``\\frac{c}{k-r}``, with ``\\psi(U+1-r) - \\psi(a-r)``.
+        What has no ``k`` stands in front: ``\\sum_{k=1}^{n} \\frac{k}{n^3} =
+        \\frac{1}{n^3} \\sum_{k=1}^{n} k``."""
+        w = self.work
+        if isinstance(e, Add):
+            return w.add(*(self._sum(t, op, first) for t in e.terms))
+        if isinstance(e, Neg):
+            return w.negative(self._sum(e.arg, op, first))
+        k = op.var
+        if not e.free_of(self.n):
+            outer, inner = _in_front(e, k)
+            if inner == e:
+                raise UnsupportedError("a sum with the index of the series in each term")
+            return w.times(self.of(outer), self._sum(inner, op, first))
+        p = read_polynomial(e, k)
+        if p is not None:
+            xs = [first - 1 + i for i in range(len(p) + 1)]
+            ys = [Fraction(0)]
+            for x in xs[1:]:
+                ys.append(ys[-1] + poly.value(p, x))
+            total, upper = NOTHING, self.of(op.upper)
+            for c in reversed(interpolate(xs, ys)):
+                total = w.add(w.times(total, upper), constant(of(c)))
+            return total
+        top = rational_value(e.num) if isinstance(e, Frac) else None
+        below = read_polynomial(e.den, k) if isinstance(e, Frac) else None
+        if top is None or below is None or len(below) != 2:
+            raise UnsupportedError("a sum of other terms")
+        r = -below[0] / below[1]
+        if r.denominator == 1 and r >= first:
+            raise UnsupportedError("a division by 0")
+        end = w.digamma(w.minus(self.of(op.upper), constant(of(r - 1))))
+        start = special("psi", of(first - r), mpmath.digamma)
+        return w.scaled(w.minus(end, constant(start)), of(top / below[1]))
 
     def _root(self, e: Root) -> Series:
         k = rational_value(e.index)
@@ -692,6 +821,9 @@ class Expander:
     def _binomial(self, a: Expr, b: Expr) -> Series:
         w = self.work
         top, low = self.of(a), self.of(b)
+        q = rational_value(a)
+        if q is not None and any(direction(m) > 0 for _, m in low.terms):
+            return self._of_number(q, low)
         k = _whole_constant(low)
         if k is None:
             rest = w.minus(top, low)
@@ -704,8 +836,63 @@ class Expander:
             out = w.times(out, w.minus(top, constant(of(i))))
         return out
 
+    def _of_number(self, a: Fraction, low: Series) -> Series:
+        """``\\binom{\\alpha}{k} = (-1)^k \\frac{\\Gamma(k - \\alpha)}{k!\\,
+        \\Gamma(-\\alpha)}`` for large ``k``; 0 for a whole ``\\alpha \\ge 0``."""
+        w = self.work
+        if a.denominator == 1 and a >= 0:
+            return NOTHING
+        sign = w.sine_cosine(w.scaled(low, PI))[1]
+        top = w.factorial(w.minus(low, constant(of(a + 1))))
+        below = w.times(w.factorial(low), constant(_gamma(-a)))
+        return w.times(sign, w.times(top, w.inverse(below)))
+
 
 _E: Final = Const(ConstKind.E)
+
+
+def _all_roots(p: poly.Poly) -> list[Fraction] | None:
+    """The roots of ``p``, each as often as it counts, when all are
+    rational."""
+    out: list[Fraction] = []
+    while len(p) > 1:
+        found = poly.rational_roots(p)
+        if not found:
+            return None
+        for r in found:
+            out.append(r)
+            p, _ = poly.divide(p, (-r, Fraction(1)))
+    return out
+
+
+def _in_front(e: Expr, k: Sym) -> tuple[Expr, Expr]:
+    """``(u, v)`` with ``e = uv`` and no ``k`` in ``u``."""
+    if e.free_of(k):
+        return e, Int(1)
+    if isinstance(e, Mul):
+        outer = [f for f in e.factors if f.free_of(k)]
+        inner = [f for f in e.factors if not f.free_of(k)]
+        parts = [_in_front(f, k) for f in inner]
+        return mul(*outer, *(u for u, _ in parts)), mul(*(v for _, v in parts))
+    if isinstance(e, Frac):
+        (a, b), (c, d) = _in_front(e.num, k), _in_front(e.den, k)
+        return Frac(a, c), b if d == Int(1) else Frac(b, d)
+    return Int(1), e
+
+
+def _gamma(q: Fraction) -> Num:
+    """``\\Gamma(q)`` for a rational ``q`` that is not 0, -1, -2, ..."""
+    if q.denominator > 2:
+        return special("Gamma", of(q), mpmath.gamma)
+    out = Fraction(1)
+    while q > 1:
+        q -= 1
+        out *= q
+    while q < 0:
+        out /= q
+        q += 1
+    root = ONE if q == 1 else power(PI, Fraction(1, 2))
+    return root.scaled(out)
 
 
 def _inner_limit(e: Limit) -> Num:
@@ -828,6 +1015,12 @@ def _period_of(node: Expr, n: Sym) -> int:
         and not node.free_of(n)
     ):
         turns = Frac(node.args[0], Const(ConstKind.PI))
+    elif isinstance(node, Apply) and node.fn == "binomial":
+        a = rational_value(node.args[0])
+        if a is not None and (a.denominator > 1 or a < 0) and not node.free_of(n):
+            turns = node.args[1]
+            p = read_polynomial(turns, n)
+            return 1 if p is None or _half_line(p) else 2
     if turns is None:
         return 1
     p = _multiple_of_pi(turns, n) if isinstance(node, Apply) else read_polynomial(turns, n)
@@ -840,6 +1033,11 @@ def _period_of(node: Expr, n: Sym) -> int:
         if all(_even_change(p, size, j) for j in range(size)):
             return size
     return MAX_PERIOD + 1
+
+
+def _half_line(p: tuple[Fraction, ...]) -> bool:
+    """``2n + 3``: the parity does not change."""
+    return all(c.denominator == 1 and c % 2 == 0 for c in p[1:])
 
 
 def _divisors(k: int) -> set[int]:

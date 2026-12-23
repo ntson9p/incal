@@ -52,7 +52,7 @@ from incal.solvers.series.general import (
     size,
     square_root,
 )
-from incal.solvers.series.terms import INF, PI, tidy_term
+from incal.solvers.series.terms import INF, PI, geometric, tidy_term
 from incal.solvers.sums.common import Chain, term_at
 from incal.solvers.sums.forms import positive_first
 from incal.solvers.sums.powers import bernoulli
@@ -96,6 +96,42 @@ def known_series(solver: Solver, op: Sum, _depth: int) -> Iterable[Chain]:
         if chain is not None:
             yield chain
     del solver
+
+
+def binomial_series(_solver: Solver, op: Sum, _depth: int) -> Iterable[Chain]:
+    """``\\sum \\binom{\\alpha}{n} x^n = (1+x)^{\\alpha}`` for ``|x| < 1``, for ``x
+    = 1`` with ``\\alpha > -1`` and for ``x = -1`` with ``\\alpha > 0``."""
+    n = op.var
+    lower = rational_value(op.lower)
+    parts = [f for _, f in op.expr.walk() if isinstance(f, Apply) and f.fn == "binomial"]
+    if lower is None or lower < 0 or len(parts) != 1:
+        return
+    alpha, k = parts[0].args
+    if k != n or not alpha.free_of(n):
+        return
+    front = tidy_term(Frac(op.expr, parts[0]))
+    x: Expr = _ONE
+    if not front.free_of(n):
+        rest = geometric(front, n)
+        if rest is None:
+            return
+        front, x = rest.c, rest.r
+    side = compared(size(x), 1)
+    least = -1 if sign(x) == 1 else 0
+    if side is None or side > 0 or (side == 0 and compared(alpha, least) != 1):
+        return
+
+    def term(j: Expr, a: Expr = alpha, at: Expr = x) -> Expr:
+        above = Apply("binomial", (a, j))
+        return above if at == _ONE else mul(above, Pow(at, j))
+
+    a = Sym("alpha")
+    formula = formula_of(Pow(add(_ONE, X), a), term(N, a, X), 0)
+    params: dict[str, Param] = {"formula": formula, "x": x, "a": alpha}
+    value = power(tidy_term(add(_ONE, x)), alpha)
+    chain = through(op, front, 0, Standard(term, 0, value, "value-binomial", params))
+    if chain is not None:
+        yield chain
 
 
 # -- from the given series to the known one ----------------------------------------------------
@@ -153,7 +189,7 @@ def same_term(a: Expr, b: Expr) -> bool:
     return canonical_key(tidy_term(a)) == canonical_key(tidy_term(b))
 
 
-def _formula(value: Expr, term: Expr, first: int) -> Eq:
+def formula_of(value: Expr, term: Expr, first: int) -> Eq:
     return Eq(value, Sum(term, N, num(Fraction(first)), INF))
 
 
@@ -206,7 +242,7 @@ def _exp(x: Expr) -> Standard:
     def term(n: Expr) -> Expr:
         return Frac(_ONE if x == _ONE else Pow(x, n), _fact(n))
 
-    formula = _formula(Pow(E, X), Frac(Pow(X, N), _fact(N)), 0)
+    formula = formula_of(Pow(E, X), Frac(Pow(X, N), _fact(N)), 0)
     return Standard(term, 0, power(E, x), "value-exponential", {"formula": formula, "x": x})
 
 
@@ -225,7 +261,7 @@ def _even_or_odd(x: Expr, *, odd: bool, alternating: bool) -> Standard:
     name = {(0, 1): "cos", (1, 1): "sin", (0, 0): "cosh", (1, 0): "sinh"}[
         int(odd), int(alternating)
     ]
-    formula = _formula(fn(name, X), term(N, X), 0)
+    formula = formula_of(fn(name, X), term(N, X), 0)
     params: dict[str, Param] = {"formula": formula, "x": x}
     return Standard(term, 0, fn(name, x), "value-exponential", params)
 
@@ -353,7 +389,7 @@ def _log(x: Expr, *, alternating: bool) -> Standard:
         return fn("ln", inside) if alternating else Neg(fn("ln", inside))
 
     message = "value-logarithm-plus" if alternating else "value-logarithm-minus"
-    params: dict[str, Param] = {"formula": _formula(value(X), term(N, X), 1), "x": x}
+    params: dict[str, Param] = {"formula": formula_of(value(X), term(N, X), 1), "x": x}
     return Standard(term, 1, value(x), message, params)
 
 
@@ -371,7 +407,7 @@ def _arctan(x: Expr, *, alternating: bool) -> Standard:
         return mul(Frac(_ONE, _TWO), fn("ln", Frac(add(_ONE, at), add(_ONE, neg(at)))))
 
     message = "value-arctangent" if alternating else "value-artanh"
-    params: dict[str, Param] = {"formula": _formula(value(X), term(N, X), 0), "x": x}
+    params: dict[str, Param] = {"formula": formula_of(value(X), term(N, X), 0), "x": x}
     return Standard(term, 0, value(x), message, params)
 
 
@@ -539,7 +575,7 @@ def _cotangent(s: Fraction, a: Expr, *, alternating: bool) -> Standard:
 
     letter = Sym("a")
     square: Expr = Pow(letter, _TWO)
-    formula = _formula(value(letter), term(N, square if plus else neg(square)), 1)
+    formula = formula_of(value(letter), term(N, square if plus else neg(square)), 1)
     params: dict[str, Param] = {"formula": Eq(formula.rhs, formula.lhs), "a": a}
     return Standard(term, 1, value(a), "value-partial-fractions-of-cotangent", params)
 
@@ -956,6 +992,7 @@ __all__ = [
     "Standard",
     "X",
     "fn",
+    "formula_of",
     "known_series",
     "polynomial",
     "same_term",

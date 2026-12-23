@@ -22,8 +22,8 @@ keys are open sets, and the schema does not change.
   a hint: `\sum_{k=1}^{n} k^2 + k` (`parse-sum-scope`), `2^n!`
   (`parse-factorial-scope`).
 - The tasks `convergence`, `taylor` and `series`. What has no solver yet
-  (`taylor`, `series`, power series) answers `unsolved`
-  with `series-not-yet` until its package comes.
+  (`taylor`, `series`) answers `unsolved` with `series-not-yet` until its
+  package comes.
 - Limits, derivatives, integrals and equations take factorials and
   binomials of numbers, and limits also of the variable
   (`\lim_{n\to\infty} \frac{n!}{n^n} = 0`, `answer_only`). The variable is
@@ -78,6 +78,19 @@ keys are open sets, and the schema does not change.
   `convergence` also takes an infinite product. New error keys:
   `series-part-diverges`, `series-value-unknown`,
   `series-product-undefined-factor`, `product-convergence-unknown`.
+- Series with a letter besides the index, with full steps (P5.4). The task
+  `convergence` answers for which numbers they converge: `\sum
+  \frac{x^n}{n}` gives `\text{converges for } -1 \le x < 1;\ \text{radius of
+  convergence: } 1`. `auto` answers the sum as a function where one is known
+  (`-\ln(1-x)`, with `-1 \le x < 1` in `conditions`), otherwise the same as
+  `convergence`. `answer.note` gives the value where the formula has none
+  (`answer-single-value`) or the formula for the other sign of `x`
+  (`answer-other-case`). New error keys: `series-which-letter`,
+  `series-letters-unknown`. `x^0` counts as 1 at `x = 0`, with a note
+  (`series-center-power`).
+- The binomial series for numbers (P5.4): `\sum \binom{1/2}{n} \frac{1}{3^n} =
+  \frac{2\sqrt{3}}{3}`. The task `convergence` also takes terms with finite
+  sums and products in them.
 - `lim.continuous`: the limit goes inside a continuous function when what
   is inside needs steps of its own, as in `\lim_{x \to \infty}
   \cos\frac{\pi x}{3x+1} = \frac{1}{2}` and `\lim_{x \to 0}

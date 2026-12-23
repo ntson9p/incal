@@ -27,11 +27,14 @@ from __future__ import annotations
 from fractions import Fraction
 
 from incal.algebra import poly
+from incal.algebra.simplify import CANCEL
+from incal.algebra.terms import normalize
 from incal.core.rules import Context
 from incal.core.steps import Derivation, Level
 from incal.ir.build import add, mul, num
-from incal.ir.nodes import EMPTY_SET, REALS, And, Expr, Frac, In, Neg, Sym
+from incal.ir.nodes import EMPTY_SET, REALS, And, Expr, Frac, In, Int, Neg, Sym
 from incal.ir.normal import rational_value
+from incal.ir.subst import substitute
 from incal.present.latex import is_chain
 from incal.solvers.equation.common import Steps, coefficient, is_polynomial, plain, polynomial
 from incal.solvers.inequality.common import (
@@ -46,6 +49,7 @@ from incal.solvers.inequality.common import (
 )
 from incal.solvers.inequality.forms import is_number
 from incal.solvers.integral.common import as_poly
+from incal.verify.signs import number_sign
 
 
 def solve_linear(goal: Expr, x: Sym, ctx: Context, solve: Solver) -> Derivation | None:
@@ -179,10 +183,10 @@ def solve_chain(goal: Expr, x: Sym, ctx: Context, solve: Solver) -> Derivation |
     assert isinstance(first, Relation) and isinstance(second, Relation)
     lo, mid, hi = first.lhs, first.rhs, second.rhs
     ql, qh = rational_value(lo), rational_value(hi)
-    if ql is None or qh is None or not is_polynomial(mid, x):
-        return None
-    p = as_poly(mid, x)
-    if p is None or poly.degree(p) != 1:
+    p = as_poly(mid, x) if is_polynomial(mid, x) else None
+    if ql is None or qh is None or p is None:
+        return _chain_of_numbers(goal, x)
+    if poly.degree(p) != 1:
         return None
     k1, k2 = type(first), type(second)
 
@@ -209,4 +213,34 @@ def solve_chain(goal: Expr, x: Sym, ctx: Context, solve: Solver) -> Derivation |
         ql, qh = ql / a, qh / a
         key = key.replace("-positive", "-all-positive").replace("-negative", "-all-negative")
         s.go(chain(num(ql), x, num(qh)), "ineq.divide", key, {"c": c})
+    return s.derivation() if to_intervals(s, x) else None
+
+
+def _chain_of_numbers(goal: And, x: Sym) -> Derivation | None:
+    """``-\\pi < x - \\pi < \\pi``: as :func:`solve_chain`, with real numbers
+    other than the rational ones."""
+    first, second = goal.items
+    assert isinstance(first, Relation) and isinstance(second, Relation)
+    low, mid, high = first.lhs, first.rhs, second.rhs
+    b = normalize(substitute(mid, {x: Int(0)}), CANCEL)
+    a = normalize(add(substitute(mid, {x: add(x, Int(1))}), Neg(mid)), CANCEL)
+    line = normalize(add(mid, Neg(mul(a, x)), Neg(b)), CANCEL)
+    signs = [number_sign(c) for c in (a, b)] if a.free_of(x) and b.free_of(x) else [None]
+    if line != Int(0) or signs[0] is None or signs[0][0] == 0:
+        return None
+    if not (is_number(low) and is_number(high)):
+        return None
+    k1, k2 = type(first), type(second)
+    s = Steps(goal)
+    if b != Int(0):
+        size, key = (b.arg, "ineq-add-all") if isinstance(b, Neg) else (b, "ineq-subtract-all")
+        low, high = (normalize(add(e, Neg(b)), CANCEL) for e in (low, high))
+        term = normalize(mul(a, x), CANCEL)
+        s.go(And((k1(low, term), k2(term, high))), "ineq.move_number", key, {"term": size})
+    if a != Int(1):
+        turned = signs[0][0] < 0
+        k1, k2 = (TURNED[k1], TURNED[k2]) if turned else (k1, k2)
+        low, high = (normalize(Frac(e, a), CANCEL) for e in (low, high))
+        key = f"ineq-divide-all-{'negative' if turned else 'positive'}"
+        s.go(And((k1(low, x), k2(x, high))), "ineq.divide", key, {"c": a})
     return s.derivation() if to_intervals(s, x) else None

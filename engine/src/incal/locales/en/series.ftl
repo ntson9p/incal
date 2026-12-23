@@ -21,6 +21,7 @@ series-not-yet = Series with letters besides the index and expansions are not co
 
 series-convergence-unknown = We found no convergence test that decides this series.
 series-zero-power = The term for \({ $index } = { $value }\) contains \(0^0\). We read it as 1, as usual in series. A single term does not change whether a series converges.
+series-center-power = We read { $power } as 1 also where \({ $zero }\), as usual for power series.
 product-convergence-unknown = We found no convergence test that decides this product.
 series-value-unknown = We found no value for this expression.
 series-part-diverges = { $part } diverges, so this expression has no value.
@@ -156,6 +157,15 @@ conv-limit-growth = We compare how fast the parts of { $a } grow. For large \({ 
     .title = Find the limit
 conv-limit = We work out the limit.
     .title = Find the limit
+
+conv-growth-converges = For large \({ $n }\) the size of the terms is about a constant times { $size }: Stirling's formula says how fast factorials and such products grow. The exponent of { $n } in \(\frac{ "{" }1{ "}" }{ "{" }{ $n }^p{ "}" }\) is greater than 1, so by comparison with a p-series the series converges, also with absolute values.
+    .title = Compare the growth of the terms with a p-series
+conv-growth-diverges = For large \({ $n }\) the size of the terms is about a constant times { $size }: Stirling's formula says how fast factorials and such products grow. The terms keep their sign, and the p-series with these terms diverges, so this series diverges too.
+    .title = Compare the growth of the terms with a p-series
+conv-growth-conditional = For large \({ $n }\) the size of the terms is about a constant times { $size }: Stirling's formula says how fast factorials and such products grow. So the series of the sizes diverges. But the signs alternate and the sizes fall to 0, so the series itself converges.
+    .title = Compare the growth of the terms with a p-series
+conv-growth-term = For large \({ $n }\) the size of the terms is about a constant times { $size }: Stirling's formula says how fast factorials and such products grow. So the terms do not tend to 0, and the series diverges.
+    .title = The terms do not tend to 0
 
 conv-tail = The first terms do not decide whether a series converges: they only add a finite number. So this series behaves like the one that starts at \({ $n } = { $N }\).
     .title = Put the first terms back

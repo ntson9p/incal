@@ -130,7 +130,10 @@ def _check_bounds(n: BigOperator) -> None:
 
 
 def _convergence_problem(expr: Expr) -> Problem:
-    if not (isinstance(expr, BigOperator) and expr.is_infinite) or has_sums(expr.expr):
+    inner = [] if not isinstance(expr, BigOperator) else [n for _, n in expr.expr.walk()]
+    if not (isinstance(expr, BigOperator) and expr.is_infinite) or any(
+        isinstance(n, BigOperator) and n.is_infinite for n in inner
+    ):
         raise RouteError(
             "route-convergence-form",
             "write one infinite sum, such as \\sum_{n=1}^{\\infty} \\frac{1}{n^2}",

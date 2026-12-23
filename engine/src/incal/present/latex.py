@@ -537,7 +537,9 @@ class _Printer:
         if phrase.layout == "expansion":
             sides = [self.p(t, (*path, i), PREC_ADD) for i, t in enumerate(e.items)]
             return " = ".join(sides) + phrase.one
-        items = [self.p(t, (*path, i), PREC_REL) for i, t in enumerate(e.items)]
+        alone = len(e.items) == 1 and phrase.layout != "subject"  # a single statement: no brackets
+        prec = 0 if alone else PREC_REL
+        items = [self.p(t, (*path, i), prec) for i, t in enumerate(e.items)]
         if phrase.layout == "subject":
             return f"{items[0]} \\text{{{phrase.one}}}"
         if not items:

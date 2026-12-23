@@ -5,6 +5,8 @@
 
 value-geometric = Each term is { $ratio } times the one before, so this is a geometric series with the first term \(A = { $first }\) and the ratio \(q = { $ratio }\). The size of the ratio is { $size }, which is less than 1. So the series converges, and its value is \(\frac{ "{" }A{ "}" }{ "{" }1 - q{ "}" }\).
     .title = Geometric series
+value-zero-powers = Powers of 0 are 0, except \(0^0 = 1\). So all terms are 0 except the one for \({ $at }\).
+    .title = Only one term is not 0
 value-shift-and-subtract = We call the series \(S\). The quotient of neighbouring terms tends to { $ratio }, whose size is less than 1, so the series converges by the ratio test. We multiply by the ratio: \({ $times } = { $moved }\). Every power moves one place on. In \({ $difference }\) the terms with the same power combine, and only a simpler series stays. Then we divide by { $below }.
     .title = Multiply by the ratio and subtract
 
@@ -73,6 +75,8 @@ value-partial-fractions-of-cotangent = We compare with the p-series for \(p = 2\
     .title = Use a known series
 value-partial-fractions-of-tangent = We compare with the p-series for \(p = 2\): the series converges. Its value is known from the partial fractions of the tangent: \({ $formula }\). Here \(b = { $a }\).
     .title = Use a known series
+value-binomial = This is the binomial series \({ $formula }\). It holds for \(|x| < 1\), for \(x = 1\) when \(\alpha > -1\), and for \(x = -1\) when \(\alpha > 0\). Here \(\alpha = { $a }\) and \(x = { $x }\).
+    .title = Use the binomial series
 value-central-binomial = The binomial series for \((1-4x)^{ "{" }-1/2{ "}" }\) has the coefficients \(\binom{ "{" }2n{ "}" }{ "{" }n{ "}" }\). It gives \({ $formula }\), and converges for \(|x| < \frac{ "{" }1{ "}" }{ "{" }4{ "}" }\). Here \(x = { $x }\).
     .title = Use the binomial series
 value-reciprocal-binomial = The quotient of neighbouring terms tends to a number below 1, so the series converges by the ratio test. We know \(2\arcsin^2 x = \sum_{ "{" }n=1{ "}" }^{ "{" }\infty{ "}" } \frac{ "{" }(2x)^{ "{" }2n{ "}" }{ "}" }{ "{" }n^2 \binom{ "{" }2n{ "}" }{ "{" }n{ "}" }{ "}" }\) for \(|x| < 1\); this series and its derivatives give \({ $formula }\). Here \(x = { $x }\).

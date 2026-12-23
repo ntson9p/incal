@@ -22,7 +22,11 @@ from typing import Any, Final
 
 import mpmath
 
+from incal.algebra.simplify import CANCEL
+from incal.algebra.terms import normalize
 from incal.algebra.values import _sin_cos, prime_exponents
+from incal.ir.build import add, mul, neg, num
+from incal.ir.nodes import Apply, Const, ConstKind, Expr, Int, Pow
 
 DIGITS: Final = 60
 NEAR_ZERO: Final = mpmath.mpf(10) ** -30
@@ -384,6 +388,33 @@ def special(name: str, c: Num, f: Any) -> Num:
         return opaque(f"{name}({c.name()})", f(c.value()))
 
 
+# -- numbers as expressions ----------------------------------------------------------------------
+def number_expr(c: Num) -> Expr | None:
+    """A sum of rational multiples of roots, powers of ``e`` and ``\\pi`` and
+    logarithms of primes as an expression."""
+    terms: list[Expr] = []
+    for key, q in c.parts:
+        factors: list[Expr] = [] if abs(q) == 1 and key else [num(abs(q))]
+        for atom, k in key:
+            base = _atom(atom.name)
+            if base is None:
+                return None
+            factors.append(base if k == 1 else Pow(base, num(k)))
+        term = mul(*factors)
+        terms.append(neg(term) if q < 0 else term)
+    return normalize(add(*terms), CANCEL) if terms else Int(0)
+
+
+def _atom(name: str) -> Expr | None:
+    if name.isdigit():
+        return Int(int(name))
+    if name in ("e", "pi"):
+        return Const(ConstKind.E if name == "e" else ConstKind.PI)
+    if name.startswith("ln ") and name[3:].isdigit():
+        return Apply("ln", (Int(int(name[3:])),))
+    return None
+
+
 __all__ = [
     "ONE",
     "PI",
@@ -395,6 +426,7 @@ __all__ = [
     "exponential",
     "inverse",
     "logarithm",
+    "number_expr",
     "of",
     "opaque",
     "power",

@@ -223,7 +223,8 @@ def _claim(e: Claim) -> str:
         return phrase.one
     if phrase.layout == "expansion":
         return " = ".join(_p(t, PREC_ADD) for t in e.items) + " + ..."
-    items = [_p(t, PREC_REL) for t in e.items]
+    alone = len(e.items) == 1 and phrase.layout != "subject"
+    items = [_p(t, 0 if alone else PREC_REL) for t in e.items]
     if phrase.layout == "subject":
         return items[0] + phrase.one
     if not items:

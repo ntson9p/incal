@@ -26,9 +26,11 @@ the kinds in :data:`KINDS` to a Solution document.
    decimal then, from a proven enclosure
    (:mod:`incal.verify.enclosures`).
 
-The other kinds, and series with a letter besides the index, are answered
-``unsolved`` with ``series-not-yet`` until their work packages (P5.4 to
-P5.6) add the solvers.
+**Infinite series with a letter besides the index** (P5.4): where they
+converge (:mod:`incal.pipeline_power`).
+
+The other kinds are answered ``unsolved`` with ``series-not-yet`` until their
+work packages (P5.5, P5.6) add the solvers.
 """
 
 from __future__ import annotations
@@ -52,6 +54,7 @@ from incal.ir.nodes import (
     BigOperator,
     Claim,
     Dec,
+    Eq,
     Expr,
     Frac,
     Ge,
@@ -66,7 +69,9 @@ from incal.ir.nodes import (
     Sym,
 )
 from incal.ir.normal import canonical_key, rational_value
+from incal.ir.subst import free_letters, substitute
 from incal.pipeline_analysis import unsolved
+from incal.pipeline_power import Function, sum_as_function, variable_of, where_it_converges
 from incal.present.document import math_doc, steps_doc
 from incal.present.latex import to_latex
 from incal.present.messages import Bundle, MathValue
@@ -76,12 +81,13 @@ from incal.router.problem import Problem
 from incal.solvers.integral.definite import solve_definite
 from incal.solvers.series.convergence import solve_convergence
 from incal.solvers.series.products import solve_product
-from incal.solvers.series.values import free_letters, solve_values
+from incal.solvers.series.values import solve_values
 from incal.solvers.sums import solve_sums
 from incal.solvers.sums.forms import COMBINED, is_long
 from incal.verify.check import derivation_conditions, equivalent, verify_derivation, worst_status
 from incal.verify.evaluate import longer_sums, mp_value
 from incal.verify.intervals import decimal_text, decimals_for, rounded
+from incal.verify.power_series import has_zero, read_powers
 from incal.verify.real_values import undefined_part
 from incal.verify.series_tests import check_claim, verify_series
 from incal.verify.series_values import value_of
@@ -118,9 +124,10 @@ def solve_series_problem(source: str, problem: Problem, bundle: Bundle) -> Solut
 # -- infinite sums and products -------------------------------------------------------------------
 def _infinite_problem(source: str, problem: Problem, bundle: Bundle) -> SolutionDoc:
     goal = problem.goal
-    if free_letters(goal) or any(
-        rational_value(op.lower) is None for op in _operators(goal) if not free_letters(op.lower)
-    ):
+    letters = free_letters(goal)
+    if letters:
+        return _with_letters(source, problem, bundle, letters)
+    if any(rational_value(op.lower) is None for op in _operators(goal)):
         return unsolved(source, problem, bundle, "series-not-yet")
     for op in _operators(goal):
         missing = undefined_term(op)
@@ -139,6 +146,97 @@ def _infinite_problem(source: str, problem: Problem, bundle: Bundle) -> Solution
     if doc["status"] != "unsolved":
         doc["assumptions"] = _zero_power_notes(problem, bundle)
     return doc
+
+
+def _with_letters(source: str, problem: Problem, bundle: Bundle, letters: set[Sym]) -> SolutionDoc:
+    """A series with a letter besides the index: where it converges."""
+    goal = problem.goal
+    if (
+        not isinstance(goal, Sum)
+        or _infinite(goal.expr)
+        or rational_value(goal.lower) is None
+        or any(isinstance(n, (Integral, Limit)) for _, n in goal.walk())
+    ):
+        return unsolved(source, problem, bundle, "series-not-yet")
+    missing = undefined_term(goal)
+    if missing is not None:
+        place = {"index": _math(goal.var), "value": _math(missing)}
+        return unsolved(source, problem, bundle, "series-undefined-term", place)
+    x = variable_of(goal, letters)
+    if x is None:
+        return unsolved(source, problem, bundle, "series-which-letter")
+    asked = replace(problem, variable=x)
+    ctx = Context(variable=x, locale=bundle.locale)
+    found = where_it_converges(goal, x, ctx, _integral_solver(ctx))
+    if found is None:
+        return unsolved(source, asked, bundle, "series-letters-unknown")
+    d, status = found
+    whole = None
+    if problem.kind == "sum":
+        whole = sum_as_function(d, x, ctx, _integral_solver(ctx), lambda s: _number(s, ctx))
+    if whole is None:
+        doc = _document(source, asked, bundle, d, status, None)
+    else:
+        doc = _document(source, asked, bundle, whole.d, whole.status, None)
+        _add_other_values(doc, whole, bundle)
+    doc["assumptions"] = _center_notes(goal, x, asked, bundle)
+    return doc
+
+
+def _number(series: Sum, ctx: Context) -> Derivation | None:
+    """The verified value of a series of numbers."""
+    found = solve_values(series, ctx, _integral_solver(ctx))
+    if found is None:
+        return None
+    d = verify_series(found)
+    return None if _confirmed(series, d) is None else d
+
+
+def _add_other_values(doc: SolutionDoc, found: Function, bundle: Bundle) -> None:
+    """The other formula, and the values at the numbers that the answer leaves
+    out, as a note."""
+    answer = doc["answer"]
+    if answer is None:
+        return
+    key = "answer-single-value"
+    parts = [
+        bundle.format(key, {"at": _math(at), "value": _math(value)}) for at, value in found.singles
+    ]
+    if found.other is not None:
+        key = "answer-other-case"
+        where, value = found.other
+        parts.insert(0, bundle.format(key, {"at": _math(where), "value": _math(value)}))
+    if parts:
+        answer["note"] = " ".join(parts)
+        answer["note_key"] = key
+
+
+def _center_notes(goal: Sum, x: Sym, problem: Problem, bundle: Bundle) -> list[AssumptionDoc]:
+    """``x^0`` is read as 1 for ``x = 0`` too."""
+    p = read_powers(goal.expr, goal.var)
+    first = rational_value(goal.lower)
+    if p is None or first is None or first > 0 or first.denominator != 1:
+        return []
+    k = int(first)
+    power = next(
+        (
+            e
+            for _, e in goal.expr.walk()
+            if isinstance(e, Pow)
+            and not e.base.free_of(x)
+            and rational_value(substitute(e.exp, {goal.var: Int(0)})) == 0
+        ),
+        None,
+    )
+    if power is None or k > 0 or not has_zero(power.base, x):
+        return []
+    key = "series-center-power"
+    place = {"power": _math(Pow(power.base, Int(0))), "zero": _math(Eq(power.base, Int(0)))}
+    return [
+        AssumptionDoc(
+            id=key, message_key=key, message=bundle.format(key, place), chosen=problem.task
+        )
+    ]
 
 
 def _operators(goal: Expr) -> list[BigOperator]:
@@ -460,10 +558,11 @@ def _free(e: Expr) -> set[Sym]:
 
 
 # -- the document ----------------------------------------------------------------------------
-def _conditions(steps: tuple[Step, ...]) -> list[Expr]:
+def _conditions(steps: tuple[Step, ...], start: Expr) -> list[Expr]:
     """The conditions of the steps; of ``n \\ge 0`` and ``n \\ge 1`` only the
-    second, and of ``n \\ge m`` and ``n \\ge m + 1``."""
-    stated = derivation_conditions(steps)
+    second, and of ``n \\ge m`` and ``n \\ge m + 1``. What holds for every index
+    of the sum is left out."""
+    stated = [c for c in derivation_conditions(steps) if not _holds_for_index(c, start)]
     out: list[Expr] = []
     for c in stated:
         weaker = isinstance(c, Ge) and any(
@@ -476,6 +575,14 @@ def _conditions(steps: tuple[Step, ...]) -> list[Expr]:
         if not weaker and canonical_key(c) not in {canonical_key(o) for o in out}:
             out.append(c)
     return out
+
+
+def _holds_for_index(c: Expr, start: Expr) -> bool:
+    """``n \\ge 1`` in ``\\sum_{n=1}^{\\infty}``."""
+    if not (isinstance(start, BigOperator) and isinstance(c, Ge) and c.lhs == start.var):
+        return False
+    least, first = rational_value(c.rhs), rational_value(start.lower)
+    return least is not None and first is not None and least <= first
 
 
 def _document(  # noqa: PLR0917 - the parts of a document
@@ -500,7 +607,7 @@ def _document(  # noqa: PLR0917 - the parts of a document
             text=to_text(answer),
             alt_forms=[] if alternate is None else [math_doc(alternate)],
         ),
-        conditions=[math_doc(c) for c in _conditions(d.steps)],
+        conditions=[math_doc(c) for c in _conditions(d.steps, d.start)],
         verification=_vdoc(status.status, status.method),
         steps=steps_doc(d.steps, bundle),
     )

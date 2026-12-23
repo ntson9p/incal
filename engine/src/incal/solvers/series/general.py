@@ -8,6 +8,9 @@ are the same series to them.
 
 from __future__ import annotations
 
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from fractions import Fraction
 from typing import Final
@@ -16,6 +19,7 @@ from incal.algebra import poly
 from incal.ir.build import add, mul, neg, num
 from incal.ir.nodes import Apply, Expr, Int, Pow, Root, Sym
 from incal.ir.normal import rational_value
+from incal.ir.subst import substitute
 from incal.solvers.series.numbers import surd, surd_expr
 from incal.solvers.series.terms import factors_of, linear, tidy_term
 from incal.verify.polynomial import read_polynomial
@@ -160,10 +164,32 @@ def power(base: Expr, exp: Expr) -> Expr:
 # -- numbers ----------------------------------------------------------------------------------
 _N: Final = Sym("n")
 
+_SAMPLE: Final[ContextVar[Mapping[Expr, Expr] | None]] = ContextVar("sample", default=None)
+"""Numbers for the letters of a power series, positive and inside its
+interval of convergence. They choose the form of the known series: ``\\sum
+\\frac{(-x)^n}{n}`` has alternating signs for them. That the value found
+holds for the other numbers ``x`` too is up to the verifier."""
+
+
+@contextmanager
+def sampled(values: Mapping[Expr, Expr]) -> Iterator[None]:
+    """:func:`sign` and :func:`compared` with these numbers for letters."""
+    token = _SAMPLE.set(values)
+    try:
+        yield
+    finally:
+        _SAMPLE.reset(token)
+
+
+def at_sample(e: Expr) -> Expr:
+    """``e`` with the numbers of :func:`sampled` for its letters."""
+    values = _SAMPLE.get()
+    return e if values is None or not e.free_symbols() else substitute(e, values)
+
 
 def sign(c: Expr) -> int | None:
     """The sign of a number."""
-    return sign_at(c, _N, 1)
+    return sign_at(at_sample(c), _N, 1)
 
 
 def size(c: Expr) -> Expr:
@@ -226,10 +252,12 @@ __all__ = [
     "ONE",
     "Central",
     "General",
+    "at_sample",
     "central",
     "compared",
     "power",
     "read_general",
+    "sampled",
     "sign",
     "size",
     "square_root",
