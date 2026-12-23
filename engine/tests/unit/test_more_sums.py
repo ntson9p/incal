@@ -176,6 +176,25 @@ def test_the_value(source: str, first: int) -> None:
 
 
 @pytest.mark.parametrize(
+    ("source", "answer", "ends"),
+    [
+        (r"\sum_{i=1}^{n} (i^4-(i-1)^4)", "n^{4}", r"\left(1 - 0\right) + \left(16 - 1\right)"),
+        (r"\sum_{i=1}^{100} (5^i-5^{i-1})", "5^{100} - 1", r"\left(5 - 1\right)"),
+        (r"\sum_{k=0}^{n} ((k+1)^3-k^3)", "(n + 1)^{3}", r"\left(1 - 0\right)"),
+        (r"\sum_{k=1}^{n} (k(k+1)-(k-1)k)", "n(n + 1)", r"\left(2 - 0\right)"),
+    ],
+)
+def test_a_difference_as_it_is_written(source: str, answer: str, ends: str) -> None:
+    """It cancels at once; the powers are not added up one by one."""
+    doc = solve(source)
+    assert doc["answer"] is not None
+    assert doc["answer"]["latex"] == answer
+    assert doc["steps"][0]["rule_id"] == "sum.telescope"
+    assert ends in doc["steps"][0]["explanation"]
+    check(source, doc, 1)
+
+
+@pytest.mark.parametrize(
     ("source", "expected"),
     [
         (r"\sum_{k=1}^{n} \cos\frac{2\pi k}{n}", [r"n \ge 2"]),  # the sum is 1 at n = 1

@@ -133,6 +133,23 @@ def telescopes(t: Expr, k: Sym) -> bool:
     return bool(found) and all(f.telescopes for f in found)
 
 
+def is_difference(t: Expr, k: Sym) -> bool:
+    """``t`` is written as a difference of two neighbours: ``k^3 -
+    (k-1)^3``, which is not multiplied out."""
+    if not isinstance(t, Add) or len(t.terms) != 2:
+        return False
+    if sum(isinstance(p, Neg) for p in t.terms) != 1:
+        return False
+    one, two = (normal(p.arg if isinstance(p, Neg) else p) for p in t.terms)
+    if one.free_of(k):
+        return False
+    return any(_equal(two, substitute(one, {k: add(k, num(s))})) for s in (-1, 1))
+
+
+def _equal(e: Expr, f: Expr) -> bool:
+    return canonical_key(tidy(normal(e))) == canonical_key(tidy(normal(f)))
+
+
 def collapse(op: Sum) -> Chain | None:
     """The parts at the two ends of a telescoping sum."""
     k = op.var
@@ -151,7 +168,7 @@ def collapse(op: Sum) -> Chain | None:
                 low.append(_times(total, _at(f.g, k, op.lower, s)))
                 high.append(_times(-total, _at(f.g, k, op.upper, s + 1)))
         ends += [*low, *high]
-    ends = positive_first([neat(e) for e in ends])
+    ends = positive_first([e for e in map(neat, ends) if rational_value(e) != 0])
     chain = Chain(op)
     second = combined(add(op.lower, Int(1)))
     params: dict[str, Param] = {
@@ -181,7 +198,8 @@ def _shown(t: Expr, k: Sym, at: Expr) -> Expr:
     parts = []
     for p in t.terms if isinstance(t, Add) else (t,):
         value = normal(substitute(p, {k: at}))
-        parts.append(value if has_combinatorial(value) else gentle(value))
+        value = value if has_combinatorial(value) else gentle(value)
+        parts.append(Neg(value) if value == Int(0) and isinstance(p, Neg) else value)
     parts = positive_first(parts)
     return Add(tuple(parts), Meta(hints=("paren",))) if len(parts) > 1 else parts[0]
 
@@ -372,6 +390,7 @@ __all__ = [
     "Rewriting",
     "collapse",
     "families",
+    "is_difference",
     "moved",
     "normal",
     "rewritings",

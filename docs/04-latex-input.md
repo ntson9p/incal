@@ -402,6 +402,12 @@ hint.
   `route-taylor-form`, `route-taylor-variables`, `route-taylor-centre`,
   `route-taylor-degree`, `route-whole-number`, `route-sequence-limit`. A kind without a solver yet
   answers `unsolved` with `series-not-yet`.
+- A finite sum or product that is read but not solved answers `unsolved`:
+  `sum-no-formula` and `product-no-formula` (no method applies; the answer
+  does not claim that there is no formula), `sum-too-long` and
+  `product-too-long`, `sum-undefined-term` and `product-undefined-factor`
+  (with the index where there is no value, as in
+  `\sum_{k=0}^{n} \frac{1}{k}`).
 
 ## 5. Errors
 

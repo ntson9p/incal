@@ -80,7 +80,14 @@ from incal.solvers.sums.geometric import geometric_sum, ratio_of
 from incal.solvers.sums.pascal import parts_of_rows
 from incal.solvers.sums.powers import MAX_POWER, power_sum
 from incal.solvers.sums.products import product_value
-from incal.solvers.sums.telescope import Rewriting, collapse, normal, rewritings, telescopes
+from incal.solvers.sums.telescope import (
+    Rewriting,
+    collapse,
+    is_difference,
+    normal,
+    rewritings,
+    telescopes,
+)
 from incal.solvers.sums.terms_apart import fractions_apart, last_change, simpler_terms
 from incal.solvers.sums.waves import as_waves, trigonometric
 from incal.verify.evaluate import exact_value
@@ -190,6 +197,8 @@ def _sum(op: Sum, ctx: Context, depth: int, *, last: bool = True) -> Derivation 
         return _continued(signs, ctx, depth, last=last)
     if op.expr.free_of(op.var):
         chain = _constant(op)
+    elif is_difference(op.expr, op.var) and (ends := collapse(op)) is not None:
+        chain = ends
     else:
         found = geometric_sum(op)
         if found is None:

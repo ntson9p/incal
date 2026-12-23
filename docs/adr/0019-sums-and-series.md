@@ -237,7 +237,8 @@ built.
 - A sum of at most 6 terms with numbers as bounds is written out; a longer
   one uses the formula. Without a formula the terms are added up (at most
   50,000) and the answer is a decimal, with 15 digits as the other form.
-- The methods for finite sums, in this order: constant terms; geometric
+- The methods for finite sums, in this order: constant terms; a difference
+  of neighbours that is written as one (`k^2 - (k-1)^2`); geometric
   sums; a polynomial times `q^k` (the sum minus `q` times the sum); sums of
   known terms (the power sums up to `k^{20}` by Faulhaber's
   formula, each shown with its formula); then telescoping, where the
