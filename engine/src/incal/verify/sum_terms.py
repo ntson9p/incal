@@ -23,6 +23,7 @@ from typing import Any, Final
 import mpmath
 
 from incal.algebra import poly
+from incal.algebra.terms import Options, read_sum
 from incal.ir.build import num
 from incal.ir.nodes import (
     Apply,
@@ -31,6 +32,7 @@ from incal.ir.nodes import (
     Domain,
     Expr,
     Frac,
+    Int,
     Integral,
     Limit,
     Pow,
@@ -72,7 +74,20 @@ def undefined_term(op: BigOperator) -> Expr | None:
     for end in (op.lower, op.upper):
         if end.free_symbols() and _undefined(op, end):
             return end
+    if lower is None and _goes_through_zero(op) and _undefined(op, Int(0)):
+        return Int(0)  # \sum_{k=-n}^{n} \frac{1}{k}
     return None
+
+
+def _goes_through_zero(op: BigOperator) -> bool:
+    """``-n`` or ``1 - n`` below and ``n`` above."""
+    upper = read_sum(op.upper, Options(expand=True, combine=True))
+    return _is_falling(op.lower) and all(t.coef > 0 for t in upper)
+
+
+def _is_falling(lower: Expr) -> bool:
+    letters = [t for t in read_sum(lower, Options(expand=True, combine=True)) if t.factors]
+    return bool(letters) and all(t.coef < 0 for t in letters)
 
 
 def defined_from(op: BigOperator) -> int | None:
@@ -144,6 +159,7 @@ def _places(op: BigOperator, at: Expr) -> Iterator[dict[Sym, Fraction]]:
     ordered = sorted(letters, key=lambda s: (s.name, s.domain.value))
     rng = random.Random(f"{canonical_key(op.expr)} at {canonical_key(at)}")
     number = _whole(at)
+    falls = _is_falling(op.lower)
     for attempt in range(DRAWS + 2):
         env = {s: _draw(rng, s) for s in ordered}
         if attempt >= DRAWS:
@@ -156,7 +172,7 @@ def _places(op: BigOperator, at: Expr) -> Iterator[dict[Sym, Fraction]]:
                 yield env
             continue
         for down, up in _shifts(number, attempt, bool(lows), bool(ups)):
-            near = {s: Fraction(number - down) for s in lows}
+            near = {s: Fraction(abs(number) + down if falls else number - down) for s in lows}
             near |= {s: Fraction(max(number, 1) + up) for s in ups}
             if _between(op, at, env | near):
                 yield env | near

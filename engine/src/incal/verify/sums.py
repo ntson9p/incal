@@ -14,8 +14,8 @@ b_k``): each sum is a letter of its own, with the rule for how it changes
 from ``n`` to ``n + 1``. The equality is solved for one of them, ``S =
 F(n, others)``, and the step is checked for arbitrary values of the others.
 
-**Bounds** ``\alpha n + \beta`` (``2n``, ``n - 1``, also below) add
-``\alpha`` terms per step. For any other upper bound ``U`` the more general
+**Bounds** ``\alpha n + \beta`` (``2n``, ``n - 1``, also below, and ``-n``)
+add or take away ``|\alpha|`` terms per step. For any other upper bound ``U`` the more general
 equality with a letter for ``U`` is proven (``\sum_{k=1}^{n^2} k``).
 
 **Terms with** ``n`` **in them** (``\sum_{k=1}^{n} nk``): the more general
@@ -73,6 +73,7 @@ EXACT_STEPS: Final = 12
 MAX_SLOPE: Final = 6
 """The largest ``\\alpha`` of a bound ``\\alpha n + \\beta``."""
 MAX_START: Final = 60
+MAX_BITS: Final = 5_000
 DIGITS: Final = 50
 CLOSE: Final = mpmath.mpf(10) ** -25
 
@@ -302,8 +303,8 @@ def _atoms(e: Expr, atoms: Mapping[Expr, Expr]) -> Expr:
 
 
 def _affine(e: Expr, n: Sym) -> tuple[int, Expr] | None:
-    """``e = q·n + r`` with a whole ``0 \\le q \\le`` :data:`MAX_SLOPE` and
-    ``r`` free of ``n``."""
+    """``e = q·n + r`` with a whole ``|q| \\le`` :data:`MAX_SLOPE` and ``r``
+    free of ``n``."""
     if e.free_of(n):
         return 0, e
     slope, rest = Fraction(0), []
@@ -314,7 +315,7 @@ def _affine(e: Expr, n: Sym) -> tuple[int, Expr] | None:
             return None
         else:
             rest.append(t)
-    if slope.denominator != 1 or not 0 <= slope <= MAX_SLOPE:
+    if slope.denominator != 1 or abs(slope) > MAX_SLOPE:
         return None
     return int(slope), write_sum(rest) if rest else Int(0)
 
@@ -442,6 +443,9 @@ def _start(claim: _Claim, place: Mapping[Sym, Fraction]) -> int | None:
 class _Tally:
     exact: int = 0
     start: int | None = None
+    large: bool = False
+    """The numbers have more than :data:`MAX_BITS` digits by now
+    (``3^{2^n}``): the steps from here on are compared with 50 digits."""
     coefficients: list[Number] = field(default_factory=list)
     """The factor of the target sum at the successive ``n`` of one place."""
 
@@ -467,6 +471,7 @@ def _prove_for(
                 return None
         never_zero = never_zero and _never_zero(tally.coefficients)
         tally.coefficients.clear()
+        tally.large = False
     exact = tally.exact >= EXACT_STEPS and never_zero
     at = f" from {claim.n.name} = {tally.start}" if len(places) == 1 else ""
     how = f"exact, {tally.exact} steps" if exact else f"{DIGITS} digits"
@@ -505,11 +510,12 @@ def _first_allowed(
 def _step(claim: _Claim, target: _Moving, env: dict[Sym, Fraction], n: int, tally: _Tally) -> bool:
     """``F(n+1)`` is what the sum becomes when it is ``F(n)`` and goes on by
     its next terms, for ``S = F(n, others)`` from the equality."""
-    for mode in (_EXACT, _NUMERIC):
+    for mode in (_NUMERIC,) if tally.large else (_EXACT, _NUMERIC):
         verdict = _step_in(claim, target, env, n, mode)
         if verdict is None:
             continue
-        holds, coefficient = verdict
+        holds, coefficient, value = verdict
+        tally.large = isinstance(value, Fraction) and _bits(value) > MAX_BITS
         tally.exact += mode.exact
         tally.coefficients.append(coefficient)
         return holds
@@ -518,8 +524,9 @@ def _step(claim: _Claim, target: _Moving, env: dict[Sym, Fraction], n: int, tall
 
 def _step_in(
     claim: _Claim, target: _Moving, env: dict[Sym, Fraction], n: int, mode: _Mode
-) -> tuple[bool, Number] | None:
-    """Whether the step from ``n`` holds, and the factor of the sum there."""
+) -> tuple[bool, Number, Number] | None:
+    """Whether the step from ``n`` holds, with the factor of the sum there
+    and the value of the sum at ``n + 1``."""
     now: dict[Sym, Number] = {**env, claim.n: Fraction(n)}
     solved = _solved(claim, target, now, mode)
     if solved is None:
@@ -537,7 +544,11 @@ def _step_in(
     solved = _solved(claim, target, after, mode)
     if solved is None:
         return None
-    return mode.same(solved[0], expected), c
+    return mode.same(solved[0], expected), c, expected
+
+
+def _bits(v: Fraction) -> int:
+    return max(v.numerator.bit_length(), v.denominator.bit_length())
 
 
 def _never_zero(values: list[Number]) -> bool:
@@ -591,20 +602,23 @@ def _solved(
 
 def _advanced(m: _Moving, old: Number, env: Mapping[Sym, Number], mode: _Mode) -> Number | None:
     """The sum at ``n + 1`` from its value ``old`` at ``n``: ``q`` more
-    terms at the top, ``p`` fewer at the bottom."""
+    terms at the top, ``p`` fewer at the bottom (or the other way round when
+    these are negative). The new terms come first."""
     if not (m.p or m.q):
         return old
     lower, upper = _EXACT.value(m.node.lower, env), _EXACT.value(m.node.upper, env)
     if lower is None or upper is None:
         return None
+    more = [upper + i for i in range(1, m.q + 1)] + [lower - i for i in range(1, -m.p + 1)]
+    fewer = [lower + i for i in range(m.p)] + [upper - i for i in range(-m.q)]
     out = old
-    for i in range(1, m.q + 1):
-        t = mode.value(m.node.expr, {**env, m.node.var: upper + i})
+    for k in more:
+        t = mode.value(m.node.expr, {**env, m.node.var: k})
         if t is None:
             return None
         out = out + t if isinstance(m.node, Sum) else out * t
-    for i in range(m.p):
-        t = mode.value(m.node.expr, {**env, m.node.var: lower + i})
+    for k in fewer:
+        t = mode.value(m.node.expr, {**env, m.node.var: k})
         if t is None or (isinstance(m.node, Product) and t == 0):
             return None
         out = out - t if isinstance(m.node, Sum) else out / t

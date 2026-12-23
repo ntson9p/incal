@@ -11,7 +11,7 @@ from itertools import islice
 from typing import Final
 
 from incal.algebra.closed_form import closed_form, expanded_form, read_form
-from incal.algebra.factorials import difference
+from incal.algebra.factorials import difference, shifted
 from incal.algebra.simplify import SIMPLIFY_TERMS, tidy
 from incal.algebra.terms import Options, Term, normalize, read_sum, write_sum
 from incal.algebra.values import exact_values
@@ -47,10 +47,12 @@ from incal.solvers.sums.forms import (
     gathered,
     gentle,
     is_long,
+    is_readable,
     size,
     unworked,
     with_powers,
 )
+from incal.solvers.sums.writing import has_angle, neat
 from incal.verify.sum_terms import defined_from
 
 
@@ -62,6 +64,15 @@ def has_operator(e: Expr) -> bool:
 def count(op: BigOperator) -> Expr:
     """How many terms ``op`` has: ``upper - lower + 1``."""
     return combined(add(op.upper, Neg(op.lower), Int(1)))
+
+
+def few_indices(op: BigOperator, most: int) -> list[Expr] | None:
+    """The indices when there are at most ``most``, also between bounds with
+    letters: ``n, n+1, n+2``."""
+    more = difference(op.upper, op.lower)
+    if more is None or not 0 <= more < most:
+        return None
+    return [shifted(op.lower, i) for i in range(more + 1)]
 
 
 def written_count(op: BigOperator) -> Expr:
@@ -82,11 +93,24 @@ def conditions(op: BigOperator) -> tuple[Expr, ...]:
     ``\\sum_{k=m}^{n} \\frac{1}{k(k+1)}``."""
     if op.is_infinite:
         return ()
+    if below_zero(op.lower) and _not_negative(op.upper):  # m \ge 0, n \ge 0
+        ends = (at_least(combined(Neg(op.lower)), Int(0)), at_least(op.upper, Int(0)))
+        return tuple(dict.fromkeys(c for c in ends if c is not None))
     stated = [at_least(op.upper, op.lower)]
     first = defined_from(op)
     if first is not None:
         stated.append(at_least(op.lower, num(Fraction(first))))
     return tuple(c for c in stated if c is not None)
+
+
+def below_zero(lower: Expr) -> bool:
+    """``-n`` or ``1 - 2n``: a first index with minus signs only."""
+    letters = [t for t in read_sum(lower, COMBINED) if t.factors]
+    return bool(letters) and all(t.coef < 0 for t in letters)
+
+
+def _not_negative(upper: Expr) -> bool:
+    return all(t.coef > 0 for t in read_sum(upper, COMBINED))
 
 
 def at_least(high: Expr, low: Expr) -> Expr | None:
@@ -228,55 +252,63 @@ def finish(chain: Chain) -> None:
         chain.follow(d)
     known_binomials(chain)
     e = chain.current
+    if has_angle(e):
+        e = neat(tidy(neat(e)))  # \sin a - \sin(-a)
+    elif isinstance(e, Add):
+        e = neat(e)
     joined = join_logarithms(e)
     if joined is not None and not is_long(joined):
-        chain.go(tidy(e), "sum.collect", "sum-collect", level=Level.MINOR)
+        chain.go(neat(tidy(e)), "sum.collect", "sum-collect", level=Level.MINOR)
         chain.go(joined, "sum.join_logs", "sum-join-logs", level=Level.MINOR)
         return
     if not e.free_symbols():
-        value = normalize(e, NUMBER)
+        value = e if has_angle(e) else normalize(e, NUMBER)
         v = rational_value(value)
         if v is None or max(abs(v.numerator), v.denominator) >= 10**LONG:
             value = with_powers(e) or value
-            if v is None and is_long(value):
+            if is_long(value) and (v is None or not is_readable(value)):
                 value = gentle(e)  # \\ln(100!)
-        chain.go(value, "sum.number", "sum-number")
+        chain.go(neat(value), "sum.number", "sum-number")
         return
     final = _with_number(e) or closed_form(e)
     if is_long(final):
         shorter = [w for w in (with_powers(e), unworked(e)) if w is not None]
         final = min((*shorter, final) if is_long(e) else shorter, key=size)
         if not is_long(e) and size(final) < size(e):
-            chain.go(final, "sum.collect", "sum-collect", level=Level.MINOR)
+            chain.go(neat(final), "sum.collect", "sum-collect", level=Level.MINOR)
             return
     over_one = over_one_denominator(final)
     if over_one is not None:
-        chain.go(over_one, "sum.one_fraction", "sum-one-fraction", level=Level.MINOR)
+        chain.go(neat(over_one), "sum.one_fraction", "sum-one-fraction", level=Level.MINOR)
         return
     together = gathered(e)
     if together is not None and (size(together) < size(final) or _divided_base(final)):
-        chain.go(together, "sum.one_fraction", "sum-one-fraction", level=Level.MINOR)
+        chain.go(neat(together), "sum.one_fraction", "sum-one-fraction", level=Level.MINOR)
         return
     if size(final) > 2 * size(e) > 2 * SHORT:  # \frac{1 - x^{51}}{1 - x} divided out
-        chain.go(tidy(e), "sum.collect", "sum-collect", level=Level.MINOR)
+        chain.go(neat(tidy(e)), "sum.collect", "sum-collect", level=Level.MINOR)
         return
     if canonical_key(final) == canonical_key(e) and size(final) >= size(e):
+        chain.go(neat(e), "sum.collect", "sum-collect", level=Level.MINOR)
         return  # at most the order of factors differs
     first = tidy(e)
+    if _has_exponent(final) and size(first) < size(final):  # n \cdot 2^{n-1} - n
+        chain.go(neat(first), "sum.collect", "sum-collect", level=Level.MINOR)
+        return
     keys = [canonical_key(v) for v in (e, final)]
     if canonical_key(first) not in keys and size(first) <= size(e):
-        for d in islice(rule(SIMPLIFY_TERMS).run(e, Context()), 1):
+        for d in islice(rule(SIMPLIFY_TERMS).run(chain.current, Context()), 1):
             chain.follow(d)
     f = read_form(e)
     polynomial = None if f is None else expanded_form(f)
     if polynomial is None:
-        chain.go(final, "sum.collect", "sum-collect", level=Level.MINOR)
+        chain.go(neat(final), "sum.collect", "sum-collect", level=Level.MINOR)
         return
     if isinstance(chain.current, Add) and isinstance(polynomial, Add):
-        chain.go(polynomial, "sum.expand", "sum-expand", level=Level.MINOR)
-        chain.go(final, "sum.factor", "sum-factor", level=Level.MINOR)
+        chain.go(neat(polynomial), "sum.expand", "sum-expand", level=Level.MINOR)
+        chain.go(neat(final), "sum.factor", "sum-factor", level=Level.MINOR)
         return
-    chain.go(final, "sum.collect", "sum-collect", level=Level.MINOR)
+    chain.go(neat(final), "sum.collect", "sum-collect", level=Level.MINOR)
 
 
 def over_one_denominator(e: Expr) -> Expr | None:
@@ -304,6 +336,11 @@ def over_one_denominator(e: Expr) -> Expr | None:
         return None
     below = Term(Fraction(1), tuple((b, -x) for b, x in shared.items()))
     return Frac(write_sum([t.times(below) for t in terms], COMBINED), write_sum([below]))
+
+
+def _has_exponent(e: Expr) -> bool:
+    """A power with a letter in its exponent."""
+    return any(isinstance(n, Pow) and n.exp.free_symbols() for _, n in e.walk())
 
 
 def _has_letter_power(e: Expr) -> bool:
@@ -366,6 +403,8 @@ def known_binomials(chain: Chain) -> None:
         if not (isinstance(out, Apply) and out.fn == "binomial"):
             return out
         top, low = out.args
+        if low == Int(1) and top.free_symbols():
+            return top
         above = difference(low, top)
         if above is None and rational_value(low) != 0:
             return out

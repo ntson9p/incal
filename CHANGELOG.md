@@ -46,6 +46,12 @@ keys are open sets, and the schema does not change.
   missing at an end, a polynomial or `\frac{1}{k+1}` in front, and
   Vandermonde's identity. They are compared at 30 values of `n`, not proven
   (`verification.status` is `numeric`).
+- More sums with full steps (P5.1): sines and cosines, also with a sign, a
+  power or a polynomial in front (`\sum_{k=1}^{n} k\cos(kx)`), products of
+  tangents, `\arctan\frac{1}{k^2+k+1}`, roots of squares, fractions in
+  `2^k`, absolute values, sums from `-n` to `n`, half a row or every other
+  term of a row of `\binom{n}{k}`, and `\prod_{k=1}^{n-1}
+  \sin\frac{k\pi}{n}`.
 - A value with very many digits keeps its factorials and powers
   (`2^{500} \cdot 500!`), with the decimal as its other form.
 - `5!`, `\binom{10}{3}` and `\frac{(n+1)!}{n!}` are problems of their own;
@@ -63,6 +69,8 @@ keys are open sets, and the schema does not change.
 
 ### Fixed
 
+- `\sum_{k=-n}^{n} \frac{1}{k^2}` and other sums whose lower bound falls
+  past a term without a value are answered `sum-undefined-term`.
 - `\int_0^{x} x\,dx` at `x = 2`: a bound that is just the letter of the
   integral's own variable was not replaced.
 - A service worker could not start under its memory limit on machines with

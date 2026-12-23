@@ -47,16 +47,20 @@ NEAR: Final = 3
 
 
 def _general(e: Expr, shortest: int) -> tuple[Expr, Sym, int] | None:
-    """``e`` with a letter ``N`` for its highest exponent, when that is more
-    than ``shortest``, and the exponent."""
-    exponents = [n.exp.value for _, n in e.walk() if isinstance(n, Pow) and isinstance(n.exp, Int)]
+    """``e`` with a letter ``N`` for its highest exponent (without its
+    sign), when that is more than ``shortest``, and the exponent."""
+    exponents = [
+        abs(m) for _, n in e.walk() if isinstance(n, Pow) and (m := whole_number(n.exp)) is not None
+    ]
     if not exponents or (top := max(exponents)) <= shortest:
         return None
     letter = Sym("N", Domain.INTEGER)
 
     def general(e: Expr) -> Expr:
-        if isinstance(e, Pow) and isinstance(e.exp, Int) and abs(e.exp.value - top) <= NEAR:
-            return Pow(general(e.base), add(letter, num(e.exp.value - top)))
+        m = whole_number(e.exp) if isinstance(e, Pow) else None
+        if isinstance(e, Pow) and m is not None and abs(abs(m) - top) <= NEAR:
+            exponent = add(letter, num(abs(m) - top))
+            return Pow(general(e.base), exponent if m > 0 else Neg(exponent))
         kids = e.children()
         new = tuple(general(c) for c in kids)
         return e if new == kids else e.rebuild(new)
@@ -101,11 +105,29 @@ def is_long(e: Expr) -> bool:
     return any(isinstance(n, Int) and abs(n.value) >= 10**LONG for _, n in e.walk())
 
 
+MAX_DIGITS: Final = 100
+"""The longest number that the parser reads."""
+
+
+def is_readable(e: Expr) -> bool:
+    return all(abs(n.value) < 10**MAX_DIGITS for _, n in e.walk() if isinstance(n, Int))
+
+
 def gentle(e: Expr) -> Expr:
-    """``e`` tidied, unless that works out a large power: ``200 \\cdot
-    2^{201}`` stays."""
+    """``e`` tidied, except where that works out a large power: ``200 \\cdot
+    2^{201}`` stays, and ``3^{2^{11}}`` is ``3^{2048}``."""
     out = tidy(e)
-    return e if is_long(out) else out
+    if not is_long(out):
+        return out
+    kids = e.children()
+    new = tuple(gentle(c) for c in kids)
+    return e if new == kids else e.rebuild(new)
+
+
+def tidied(e: Expr) -> Expr:
+    """``e`` tidied, with very long numbers left as they are."""
+    out = tidy(e)
+    return unworked(e) if is_long(out) else out
 
 
 def unworked(e: Expr) -> Expr:
@@ -391,8 +413,11 @@ __all__ = [
     "gathered",
     "gentle",
     "is_long",
+    "is_readable",
     "positive_first",
     "size",
+    "tidied",
+    "unworked",
     "whole_number",
     "with_powers",
 ]

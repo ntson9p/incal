@@ -548,13 +548,13 @@ questions. The work packages, in order:
 | Package | Content | Status |
 |---|---|---|
 | P5.0 | Contracts for sums and series: ADR-0019; `Sum`, `Product`, factorials and binomials in the IR, the parser, the printers and the SymPy adapter; the tasks `convergence`, `taylor` and `series` and their inputs | done (2026-12-23) |
-| P5.1 | Values of factorials and binomials (`3! = 6`); finite sums and products: linearity, the power-sum formulas, geometric sums, telescoping with partial fractions, `k \cdot k!`; the induction certificate; values from the engines (Gosper, Zeilberger) where no method applies | |
+| P5.1 | Values of factorials and binomials (`3! = 6`); finite sums and products: linearity, the power-sum formulas, geometric sums, telescoping with partial fractions, `k \cdot k!`; the induction certificate; then products, the binomial theorem, sums of sines and cosines, absolute values, sums from `-n` to `n`, parts of a row of binomials (of 106 textbook problems 92 have full steps, one has a term without a value, 9 have no elementary closed form and 4 are left, see P5.7; values from the engines were measured and not built, [ADR-0019](adr/0019-sums-and-series.md) §7) | done (2026-12-23) |
 | P5.2 | Convergence of series of numbers: the tests of ADR-0019 §6 with their certificates, absolute and conditional; limits of sequences that do not exist (`(-1)^n`) | |
 | P5.3 | Values of infinite sums and products: geometric, telescoping, known series; enclosures for the values of the engines | |
 | P5.4 | Power series: radius and interval of convergence, their sums | |
 | P5.5 | `taylor`: polynomials, and series with their general term and where they hold | |
 | P5.6 | `series`: Laurent, Puiseux and asymptotic expansions | |
-| P5.7 | Recurrences: linear with constant coefficients (characteristic equation), first order, generating functions | |
+| P5.7 | Recurrences: linear with constant coefficients (characteristic equation), first order, generating functions; Zeilberger's algorithm, which proves sums of binomial coefficients by a recurrence (`\sum_{k=0}^{n} \binom{2k}{k}\binom{2n-2k}{n-k} = 4^n`) | |
 | P5.8 | Corpora for sums and series, their CI gate, docs | |
 | P5.9 | ODE contracts (its own ADR and product questions) | |
 | P5.10 | First-order ODEs: separable, linear, exact, Bernoulli, homogeneous; initial values | |

@@ -70,7 +70,7 @@ def binomial_sum(op: Sum) -> Chain | None:
         return None
     same = _vandermonde(current)
     if same is not None:
-        chain.go(same[0], "sum.vandermonde", "sum-vandermonde", same[1])
+        chain.go(same[0], "sum.vandermonde", *same[1:])
         return chain
     row = _read(current)
     if row is None:
@@ -184,12 +184,9 @@ def top_of(op: Sum) -> Expr | None:
 def _theorem(chain: Chain, op: Sum, row: _Row) -> Chain | None:
     """Terms missing at the two ends are added and taken away."""
     k = op.var
-    low = whole_number(op.lower)
-    short = difference(row.top, op.upper)
-    if low is None or short is None or not (0 <= low <= MAX_MISSING and 0 <= short <= MAX_MISSING):
+    missing = _missing(op, row.top)
+    if missing is None:
         return None
-    missing = [num(Fraction(i)) for i in reversed(range(low))]
-    missing += [shifted(row.top, -i) for i in reversed(range(short))]
     total = combined(add(row.a, row.b))
     params: dict[str, Param] = {
         "theorem": _formula(),
@@ -225,6 +222,16 @@ def _theorem(chain: Chain, op: Sum, row: _Row) -> Chain | None:
     return chain
 
 
+def _missing(op: Sum, top: Expr) -> list[Expr] | None:
+    """The places of the row that the sum leaves out, at most
+    :data:`MAX_MISSING` at an end."""
+    low, short = whole_number(op.lower), difference(top, op.upper)
+    if low is None or short is None or not (0 <= low <= MAX_MISSING and 0 <= short <= MAX_MISSING):
+        return None
+    first = [num(Fraction(i)) for i in reversed(range(low))]
+    return [*first, *(shifted(top, -i) for i in reversed(range(short)))]
+
+
 def _simple(e: Expr) -> Expr:
     """``e`` with ``\\binom{n}{n-1}`` and ``\\binom{n}{1}`` as ``n``, and other
     binomial coefficients near the ends of a row as polynomials."""
@@ -254,10 +261,19 @@ def _polynomial(chain: Chain, op: Sum, row: _Row, p: tuple[Fraction, ...]) -> Ch
     r"""``k^2 = k(k-1) + k``, and ``k(k-1) \binom{n}{k} = n(n-1)
     \binom{n-2}{k-2}``."""
     k, n = op.var, row.top
-    if whole_number(op.lower) not in (0, 1) or difference(op.upper, n) != 0:
+    missing = _missing(op, n)
+    if missing is None:
         return None
-    if whole_number(op.lower) == 1 and p[0] != 0:
-        return None
+    ends = [tidy(normal(_simple(substitute(op.expr, {k: i})))) for i in missing]
+    ends = [e for e in ends if rational_value(e) != 0]
+    if ends:
+        whole = Sum(op.expr, k, Int(0), n)
+        chain.go(add(whole, *map(Neg, ends)), "sum.whole_row", "sum-whole-row", {"top": n})
+        inner = _polynomial(Chain(whole), whole, row, p)
+        if inner is None:
+            return None
+        chain.inside((0,), inner.derivation())
+        return chain
     parts = _falling(p)
     ab = _powers(row, k)
     rows = [
@@ -354,34 +370,51 @@ def _identity(n: Expr, k: Expr, j: int) -> Expr:
 # -- the reciprocal of k+1 --------------------------------------------------------------------
 def with_reciprocal(op: Sum) -> tuple[Expr, dict[str, Param]] | None:
     r"""``\sum_{k=0}^{n} \frac{1}{k+1} \binom{n}{k} a^k = \frac{1}{n+1}
-    \sum_{k=0}^{n} \binom{n+1}{k+1} a^k``."""
-    k, n = op.var, top_of(op)
-    if n is None:
-        return None
+    \sum_{k=0}^{n} \binom{n+1}{k+1} a^k``; also ``\frac{1}{k+2}
+    \binom{n}{k} = \frac{k+1}{(n+1)(n+2)} \binom{n+2}{k+2}``."""
+    k = op.var
     terms = read_sum(op.expr, Options())
     if len(terms) != 1:
         return None
-    above = shifted(k, 1)
-    for i, (base, exp) in enumerate(terms[0].factors):
-        if exp == -1 and difference(base, above) == 0:
-            rest = [f for m, f in enumerate(terms[0].factors) if m != i]
-            old, new = Apply("binomial", (n, k)), Apply("binomial", (shifted(n, 1), above))
-            changed = [(new if b == old else b, e) for b, e in rest]
-            if changed == rest:
-                return None
-            term = write_sum([Term(terms[0].coef, tuple(changed))])
-            identity = Eq(Mul((Frac(Int(1), above), old)), Mul((Frac(Int(1), shifted(n, 1)), new)))
-            after = Mul((Frac(Int(1), shifted(n, 1)), Sum(term, k, op.lower, op.upper)))
-            return after, {"identity": identity}
-    return None
+    factors = terms[0].factors
+    rows = [b for b, e in factors if isinstance(b, Apply) and b.fn == "binomial" and e == 1]
+    rows = [b for b in rows if not b.args[1].free_of(k) and b.args[0].free_of(k)]
+    if len(rows) != 1 or difference(rows[0].args[1], k) is None:
+        return None
+    old = rows[0]
+    n, low = old.args
+    found: list[tuple[int, int, Expr]] = []
+    for i, (base, exp) in enumerate(factors):
+        if exp != -1 or base.free_of(k):
+            continue
+        ahead = difference(base, low)  # \frac{1}{k+2} \binom{n}{k}: 2
+        if ahead is not None and 1 <= ahead <= MAX_MISSING:
+            found.append((ahead, i, _further(old, ahead)))
+        elif difference(combined(add(base, low)), n) == 1:
+            found.append((1, i, Apply("binomial", (shifted(n, 1), low))))
+    if not found:
+        return None
+    ahead, i, new = min(found, key=lambda f: f[:2])
+    front = mul(*(shifted(low, j) for j in range(1, ahead))) if ahead > 1 else Int(1)
+    below = mul(*(shifted(n, j) for j in range(1, ahead + 1)))
+    rest = [f for m, f in enumerate(factors) if m != i and f[0] != old]
+    term = tidy(mul(write_sum([Term(terms[0].coef, tuple(rest))]), front, new))
+    identity = Eq(Mul((Frac(Int(1), factors[i][0]), old)), Mul((Frac(front, below), new)))
+    after = Mul((Frac(Int(1), below), Sum(term, k, op.lower, op.upper)))
+    return after, {"identity": identity}
+
+
+def _further(row: Apply, steps: int) -> Expr:
+    return Apply("binomial", tuple(shifted(a, steps) for a in row.args))
 
 
 # -- two rows ---------------------------------------------------------------------------------
-def _vandermonde(op: Sum) -> tuple[Expr, dict[str, Param]] | None:
+def _vandermonde(op: Sum) -> tuple[Expr, str, dict[str, Param]] | None:
     """``\\sum_{k=0}^{r} \\binom{m}{k} \\binom{n}{r-k} = \\binom{m+n}{r}``."""
     k = op.var
     terms = read_sum(op.expr, Options())
-    if len(terms) != 1 or op.lower != Int(0):
+    low = whole_number(op.lower)
+    if len(terms) != 1 or low is None:
         return None
     found: list[Apply] = []
     rest: list[tuple[Expr, Fraction | Expr]] = []
@@ -400,13 +433,18 @@ def _vandermonde(op: Sum) -> tuple[Expr, dict[str, Param]] | None:
     if one.args[1] != k:
         return None
     m, n = one.args[0], two.args[0]
-    if two.args[1] == k:  # \binom{n}{k} = \binom{n}{n-k}
-        r: Expr = n
+    turned: Expr = two
+    ahead = difference(two.args[1], k)
+    if ahead is not None:  # \binom{n}{k+s} = \binom{n}{(n-s)-k}
+        turned = Apply("binomial", (n, combined(add(n, Neg(two.args[1])))))
+        r = shifted(n, -ahead)
     else:
         r = combined(add(two.args[1], k))
         if not r.free_of(k):
             return None
-    if difference(op.upper, r) != 0 and difference(op.upper, m) != 0:
+    first = max(0, -ahead) if ahead is not None else 0
+    enough = [difference(op.upper, end) for end in (r, m)]
+    if not 0 <= low <= first or not any(d is not None and d >= 0 for d in enough):
         return None
     value: Expr = Apply("binomial", (combined(add(m, n)), r))
     c = write_sum([Term(terms[0].coef, tuple(rest))])
@@ -416,9 +454,10 @@ def _vandermonde(op: Sum) -> tuple[Expr, dict[str, Param]] | None:
         "n": n,
         "r": r,
         "value": value,
-        "symmetry": Eq(Apply("binomial", (n, k)), Apply("binomial", (n, combined(add(n, Neg(k)))))),
+        "symmetry": Eq(two, turned),
     }
-    return (value if c == Int(1) else tidy(Mul((c, value)))), params
+    message = "sum-vandermonde" if turned == two else "sum-vandermonde-turned"
+    return (value if c == Int(1) else tidy(Mul((c, value)))), message, params
 
 
 # -- factorials --------------------------------------------------------------------------------

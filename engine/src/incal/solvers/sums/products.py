@@ -40,9 +40,10 @@ from incal.core.rules import Context
 from incal.core.steps import Derivation, Level, Param
 from incal.ir.build import add, mul, num
 from incal.ir.nodes import (
-    COMBINATORIAL,
     Add,
     Apply,
+    Const,
+    ConstKind,
     Domain,
     Eq,
     Expr,
@@ -60,9 +61,16 @@ from incal.ir.nodes import (
 from incal.ir.normal import canonical_key, rational_value
 from incal.ir.subst import substitute
 from incal.solvers.integral.common import linear_parts
-from incal.solvers.sums.common import Chain, at_least, count, not_one, term_at, written_count
+from incal.solvers.sums.common import (
+    Chain,
+    at_least,
+    count,
+    few_indices,
+    not_one,
+    term_at,
+    written_count,
+)
 from incal.solvers.sums.forms import (
-    COMBINED,
     LONG,
     combined,
     gentle,
@@ -74,6 +82,7 @@ from incal.solvers.sums.forms import (
 )
 from incal.solvers.sums.geometric import ratio_of
 from incal.solvers.sums.telescope import Family, group, moved, normal
+from incal.solvers.sums.writing import is_negative, neat, powers_below
 from incal.verify.evaluate import exact_value, mp_value
 
 MAX_WRITTEN: Final = 6
@@ -94,12 +103,11 @@ def product_value(
     such as ``100!`` is not worked out."""
     lower, upper = whole_number(op.lower), whole_number(op.upper)
     chain = Chain(op)
-    if lower is not None and upper is not None:
-        if upper < lower:
-            chain.go(Int(1), "prod.empty", "prod-empty")
-            return chain.derivation()
-        if upper - lower < MAX_WRITTEN:
-            return _written_out(op, lower, upper, ctx)
+    if (difference(op.upper, op.lower) or 0) < 0:
+        chain.go(Int(1), "prod.empty", "prod-empty")
+        return chain.derivation()
+    if (few := few_indices(op, MAX_WRITTEN)) is not None:
+        return _written_out(op, few, ctx)
     if (zero := _zero_factor(op, lower, upper)) is not None:
         needed = at_least(op.upper, zero)
         chain.go(
@@ -110,11 +118,28 @@ def product_value(
             conditions=() if needed is None else (needed,),
         )
         return chain.derivation()
+    if (sines := _sines_around(op)) is not None:
+        value, stated = sines
+        chain.go(value, "prod.sines", "prod-sines", {"top": op.upper}, conditions=stated)
+        _finish(chain, ctx)
+        return chain.derivation()
     if _worked_out(chain, op, add_up):
         if numbers or chain.current.free_symbols():
             _finish(chain, ctx)
         return chain.derivation()
     return _multiplied_up(op)
+
+
+def _sines_around(op: Product) -> tuple[Expr, tuple[Expr, ...]] | None:
+    r"""``\prod_{k=1}^{n-1} \sin\frac{k\pi}{n} = \frac{n}{2^{n-1}}``: the
+    distances from 1 to the other corners of a regular polygon."""
+    t, k, n = op.expr, op.var, shifted(op.upper, 1)
+    if not (isinstance(t, Apply) and t.fn == "sin" and op.lower == Int(1)):
+        return None
+    if tidy(Frac(Mul((t.args[0], n)), Mul((Const(ConstKind.PI), k)))) != Int(1):
+        return None
+    needed = at_least(op.upper, op.lower)
+    return Frac(n, Pow(Int(2), op.upper)), () if needed is None else (needed,)
 
 
 def _worked_out(chain: Chain, op: Product, add_up: AddUp) -> bool:
@@ -125,7 +150,7 @@ def _worked_out(chain: Chain, op: Product, add_up: AddUp) -> bool:
         chain.go(
             Product(identity.rhs, k, op.lower, op.upper),
             "prod.doubling",
-            "prod-doubling-cos" if isinstance(op.expr, Apply) else "prod-doubling",
+            _doubling_message(op.expr),
             {"identity": identity},
             conditions=conditions,
         )
@@ -159,10 +184,10 @@ def _first_product(e: Expr) -> tuple[tuple[int, ...], Product] | None:
 
 
 # -- a few factors ----------------------------------------------------------------------------
-def _written_out(op: Product, lower: int, upper: int, ctx: Context) -> Derivation:
+def _written_out(op: Product, indices: list[Expr], ctx: Context) -> Derivation:
     """``\\prod_{k=1}^{3} (2k-1) = 1 \\cdot 3 \\cdot 5 = 15``."""
     chain = Chain(op)
-    factors = [tidy(normal(term_at(op, num(Fraction(i))))) for i in range(lower, upper + 1)]
+    factors = [tidy(normal(term_at(op, i))) for i in indices]
     chain.go(mul(*factors), "prod.write_out", "prod-write-out", {"count": len(factors)})
     _finish(chain, ctx)
     return chain.derivation()
@@ -224,7 +249,7 @@ def _pieces(t: Expr, k: Sym) -> tuple[Expr, list[Expr]] | None:
         parts.append(c)
     parts += powers
     for family in group(moving, k):
-        parts += [_neat(_positive_first(p)) for p in _of_family(family, k)]
+        parts += [neat(_positive_first(p)) for p in _of_family(family, k)]
     if towers and len(parts) > 1:
         factored = Mul(tuple(parts))  # it shows where (k+1)^{k+1} comes from
     return factored, parts or [Int(1)]
@@ -279,6 +304,12 @@ def _tower(base: Expr, exp: Expr, k: Sym) -> list[tuple[Expr, Fraction]] | None:
     return [own, (base, Fraction(rest))] if rest else [own]
 
 
+def _doubling_message(t: Expr) -> str:
+    if isinstance(t, Apply):
+        return "prod-doubling-cos"
+    return "prod-doubling-cosines" if Neg(Int(1)) in t.children() else "prod-doubling"
+
+
 def _doubling(op: Product) -> tuple[Eq, tuple[Expr, ...]] | None:
     r"""``1 + x^{2^k} = \frac{1 - x^{2^{k+1}}}{1 - x^{2^k}}`` and ``\cos(2^k
     x) = \frac{\sin(2^{k+1} x)}{2 \sin(2^k x)}``: quotients of neighbours."""
@@ -289,8 +320,11 @@ def _doubling(op: Product) -> tuple[Eq, tuple[Expr, ...]] | None:
             return None
         sine = Apply("sin", t.args)
         after = Apply("sin", (moved(t.args[0], k, s),))
-        needed = () if _no_zero(t.args[0], op, s) else (Ne(_neat(_sine_at(sine, op, s)), Int(0)),)
-        return Eq(t, Frac(_neat(after), Mul((Int(2), sine)))), needed
+        needed = () if _no_zero(t.args[0], op, s) else (Ne(neat(_sine_at(sine, op, s)), Int(0)),)
+        return Eq(t, Frac(neat(after), Mul((Int(2), sine)))), needed
+    cosines = _doubled_cosine(op)
+    if cosines is not None:
+        return cosines
     y = next((u for u in t.terms if u != Int(1)), None) if isinstance(t, Add) else None
     if y is None or not isinstance(t, Add) or len(t.terms) != 2 or Int(1) not in t.terms:
         return None
@@ -309,6 +343,29 @@ def _doubling(op: Product) -> tuple[Eq, tuple[Expr, ...]] | None:
         return None
     apart: tuple[Expr, ...] = () if rational_value(first) is not None else (not_one(first),)
     return Eq(t, Frac(add(moved(y, k, s), Neg(Int(1))), add(y, Neg(Int(1))))), apart
+
+
+def _doubled_cosine(op: Product) -> tuple[Eq, tuple[Expr, ...]] | None:
+    r"""``2\cos u - 1 = \frac{2\cos 2u + 1}{2\cos u + 1}``."""
+    t = op.expr
+    if not (isinstance(t, Add) and len(t.terms) == 2 and Neg(Int(1)) in t.terms):
+        return None
+    twice = next(u for u in t.terms if u != Neg(Int(1)))
+    if not (isinstance(twice, Mul) and len(twice.factors) == 2 and twice.factors[0] == Int(2)):
+        return None
+    cosine = twice.factors[1]
+    if not (isinstance(cosine, Apply) and cosine.fn == "cos"):
+        return None
+    s = _doubles(cosine.args[0], op.var)
+    if s is None:
+        return None
+
+    def above(angle: Expr) -> Expr:
+        return add(Mul((Int(2), Apply("cos", (angle,)))), Int(1))
+
+    first = _sine_at(above(cosine.args[0]), op, s)
+    after = moved(cosine.args[0], op.var, s)
+    return Eq(t, Frac(above(after), above(cosine.args[0]))), (Ne(neat(first), Int(0)),)
 
 
 def _sine_at(sine: Expr, op: Product, s: int) -> Expr:
@@ -473,14 +530,14 @@ def _telescoped(op: Product, t: Frac) -> Derivation | None:
         "two": _shown(t, k, second),
         "last": _shown(t, k, op.upper),
     }
-    after = _neat(gentle(Frac(high, low) if up > down else Frac(low, high)))
+    after = neat(gentle(Frac(high, low) if up > down else Frac(low, high)))
     chain.go(after, "prod.telescope", "prod-telescope", params, cost=1.5)
     return chain.derivation()
 
 
 def _shown(t: Frac, k: Sym, at: Expr) -> Expr:
     """One factor, not reduced: ``\\frac{4}{2}`` shows what cancels."""
-    top, below = (_neat(gentle(normal(substitute(p, {k: at})))) for p in (t.num, t.den))
+    top, below = (neat(gentle(normal(substitute(p, {k: at})))) for p in (t.num, t.den))
     return Frac(top, below)
 
 
@@ -631,7 +688,7 @@ def collected(e: Expr) -> Expr:
     if not others:
         return value
     out = tidy(mul(value, write_sum([Term(Fraction(1), others)])))
-    return _neat(_powers_below(_as_binomial(_one_less(absorb_factors(out)))))
+    return neat(powers_below(_as_binomial(_one_less(absorb_factors(out)))))
 
 
 def _one_less(e: Expr) -> Expr:
@@ -645,7 +702,7 @@ def _one_less(e: Expr) -> Expr:
             continue
         u = f.children()[0]
         for j, (b, y) in enumerate(factors):
-            if isinstance(y, Expr) and difference(b, u) == 0 and _is_negative(y) == (x == 1):
+            if isinstance(y, Expr) and difference(b, u) == 0 and is_negative(y) == (x == 1):
                 factors[i] = (fact(shifted(u, -1)), x)
                 factors[j] = (b, combined(expand(add(y, num(Fraction(x))))))
                 return write_sum([Term(terms[0].coef, tuple(factors))])
@@ -666,44 +723,6 @@ def _as_binomial(e: Expr) -> Expr:
         return e
     shorter = next((u for u in low if isinstance(u, Sym)), low[0])
     return Apply("binomial", (top[0], shorter))
-
-
-def _neat(e: Expr) -> Expr:
-    """``\\sin(x \\cdot 2^{-n})`` as ``\\sin \\frac{x}{2^n}``."""
-    kids = e.children()
-    new = tuple(_neat(c) for c in kids)
-    if isinstance(e, Apply) and e.fn not in COMBINATORIAL:
-        new = tuple(_powers_below(c) for c in new)
-    return e if new == kids else e.rebuild(new)
-
-
-def _powers_below(e: Expr) -> Expr:
-    """``\\frac{4^{-n} (2n)!}{(n!)^2}`` as ``\\frac{(2n)!}{4^n (n!)^2}``."""
-    terms = read_sum(e, Options())
-    if len(terms) != 1:
-        return e
-    t = terms[0]
-    down: list[tuple[Expr, Fraction | Expr]] = [
-        (b, _opposite(x)) for b, x in t.factors if isinstance(x, Expr) and _is_negative(x)
-    ]
-    if not down:
-        return e
-    down += [(b, -x) for b, x in t.factors if isinstance(x, Fraction) and x < 0]
-    up = [
-        (b, x) for b, x in t.factors if not (x < 0 if isinstance(x, Fraction) else _is_negative(x))
-    ]
-    top = write_sum([Term(Fraction(t.coef.numerator), tuple(up))])
-    return Frac(top, write_sum([Term(Fraction(t.coef.denominator), tuple(down))]))
-
-
-def _is_negative(e: Expr) -> bool:
-    """``-n``, ``-2n - 1`` and ``1 - k``: no letter with a plus sign."""
-    letters = [t for t in read_sum(e, COMBINED) if t.factors]
-    return bool(letters) and all(t.coef < 0 for t in letters)
-
-
-def _opposite(e: Expr) -> Expr:
-    return combined(expand(Neg(e)))
 
 
 def _has_form(base: Expr, exp: Fraction | Expr) -> bool:

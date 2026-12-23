@@ -26,6 +26,7 @@ from typing import Final
 from incal.algebra.closed_form import closed_form
 from incal.algebra.factorials import (
     CANCEL_FACTORIALS,
+    difference,
     has_combinatorial,
     polynomial_binomial,
     work_out_factorials,
@@ -34,7 +35,7 @@ from incal.algebra.simplify import tidy
 from incal.algebra.terms import expand, normalize, read_sum, write_sum
 from incal.algebra.values import exact_values
 from incal.core.rules import Context
-from incal.core.steps import Derivation, Level
+from incal.core.steps import Derivation, Level, Param
 from incal.core.strategy import attempt, rule
 from incal.ir.build import add, mul, num
 from incal.ir.nodes import (
@@ -62,8 +63,11 @@ from incal.solvers.integral.common import constant_coefficients, split_constant
 from incal.solvers.sums.binomials import binomial_sum, from_factorials, with_reciprocal
 from incal.solvers.sums.common import (
     Chain,
+    at_least,
+    below_zero,
     conditions,
     count,
+    few_indices,
     finish,
     has_operator,
     term_at,
@@ -71,11 +75,14 @@ from incal.solvers.sums.common import (
     written_count,
 )
 from incal.solvers.sums.differences import mixed, shift_and_subtract
-from incal.solvers.sums.forms import COMBINED, gathered, whole_number
+from incal.solvers.sums.forms import COMBINED, combined, gathered, whole_number
 from incal.solvers.sums.geometric import geometric_sum, ratio_of
+from incal.solvers.sums.pascal import parts_of_rows
 from incal.solvers.sums.powers import MAX_POWER, power_sum
 from incal.solvers.sums.products import product_value
 from incal.solvers.sums.telescope import Rewriting, collapse, normal, rewritings, telescopes
+from incal.solvers.sums.terms_apart import fractions_apart, last_change, simpler_terms
+from incal.solvers.sums.waves import as_waves, trigonometric
 from incal.verify.evaluate import exact_value
 
 MAX_OPERATORS: Final = 12
@@ -172,14 +179,12 @@ def _operator(op: BigOperator, ctx: Context, depth: int) -> Derivation | None:
 def _sum(op: Sum, ctx: Context, depth: int, *, last: bool = True) -> Derivation | None:
     """The value of a sum. ``last`` is false for a part of a larger sum,
     whose value is only simplified together with the others."""
-    lower, upper = whole_number(op.lower), whole_number(op.upper)
-    if lower is not None and upper is not None:
-        if upper < lower:
-            chain = Chain(op)
-            chain.go(Int(0), "sum.empty", "sum-empty")
-            return chain.derivation()
-        if upper - lower < MAX_WRITTEN:
-            return _written_out(op, lower, upper, ctx)
+    if (difference(op.upper, op.lower) or 0) < 0:
+        chain = Chain(op)
+        chain.go(Int(0), "sum.empty", "sum-empty")
+        return chain.derivation()
+    if (few := few_indices(op, MAX_WRITTEN)) is not None and _is_short(op, few):
+        return _written_out(op, few, ctx)
     signs = _with_signs(op)
     if signs is not None:
         return _continued(signs, ctx, depth, last=last)
@@ -256,11 +261,16 @@ def _harder(op: Sum, ctx: Context, depth: int, *, last: bool) -> Derivation | No
     if depth <= 0:
         return None
     methods = (
+        _cancelling,
         _products,
         _binomials,
+        _simpler,
         _by_terms,
         _known_apart,
         _telescoping,
+        _symmetric,
+        _sign_change,
+        _constant_factor,
         _logarithms,
         _each_apart,
     )
@@ -268,7 +278,8 @@ def _harder(op: Sum, ctx: Context, depth: int, *, last: bool) -> Derivation | No
         d = method(op, ctx, depth, last=last)
         if d is not None:
             return d
-    return _added_up(op)
+    few = few_indices(op, MAX_WRITTEN)
+    return _added_up(op) if few is None else _written_out(op, few, ctx)
 
 
 def _products(op: Sum, ctx: Context, depth: int, *, last: bool) -> Derivation | None:
@@ -300,10 +311,14 @@ def _binomials(op: Sum, ctx: Context, depth: int, *, last: bool) -> Derivation |
             _close(chain, last=last)
             return chain.derivation()
     known = binomial_sum(op)
-    if known is None:
-        return None
-    _close(known, last=last)
-    return known.derivation()
+    if known is not None:
+        _close(known, last=last)
+        return known.derivation()
+    for chain in parts_of_rows(op):
+        if _rest(chain, ctx, depth):
+            _close(chain, last=last)
+            return chain.derivation()
+    return None
 
 
 def _logarithms(op: Sum, ctx: Context, depth: int, *, last: bool) -> Derivation | None:
@@ -356,7 +371,7 @@ def _telescoping(op: Sum, ctx: Context, depth: int, *, last: bool) -> Derivation
     terms of a known kind next to it are split off."""
     k = op.var
     own = Rewriting(op.expr, "", "")
-    for way in chain_of((own,), rewritings(op)):
+    for way in chain_of((own,), rewritings(op), fractions_apart(op), trigonometric(op)):
         chain = Chain(op)
         if way.rule:
             inner = Sum(way.after, k, op.lower, op.upper)
@@ -367,7 +382,58 @@ def _telescoping(op: Sum, ctx: Context, depth: int, *, last: bool) -> Derivation
                 way.params,
                 conditions=way.conditions,
             )
-        if _collapsed(chain, ctx, depth):
+        found = _by_parts if way.rule == "sum.by_parts" else _collapsed
+        if found(chain, ctx, depth):
+            _close(chain, last=last)
+            return chain.derivation()
+    return None
+
+
+def _by_parts(chain: Chain, ctx: Context, depth: int) -> bool:
+    """Two neighbours, which cancel, and a simpler sum."""
+    place = _innermost(chain.current)
+    assert place is not None
+    path, op = place
+    *neighbours, simpler = _terms(op.expr)
+    first = Sum(add(*neighbours), op.var, op.lower, op.upper)
+    second = _with_sign(simpler, lambda u: Sum(u, op.var, op.lower, op.upper))
+    inner = Chain(op)
+    inner.go(add(first, second), "sum.split", "sum-split")
+    ends = collapse(first)
+    if ends is None:
+        return False
+    inner.inside((0,), ends.derivation())
+    if not _rest(inner, ctx, depth):
+        return False
+    chain.inside(path, inner.derivation())
+    return True
+
+
+def _constant_factor(op: Sum, ctx: Context, depth: int, *, last: bool) -> Derivation | None:
+    r"""``\sum 3\sin(kx) = 3\sum \sin(kx)``."""
+    split = split_constant(op.expr, op.var)
+    if split is None or split[0] == Int(1):
+        return None
+    chain = Chain(op)
+    after = _joined([split], lambda g: Sum(g, op.var, op.lower, op.upper))
+    chain.go(after, "sum.constant_factor", "sum-constant-factor")
+    if not _rest(chain, ctx, depth):
+        return None
+    _close(chain, last=last)
+    return chain.derivation()
+
+
+def _simpler(op: Sum, ctx: Context, depth: int, *, last: bool) -> Derivation | None:
+    r"""``\sum |k| = \sum k`` from 0 on; ``\sin^2(kx) = \frac{1}{2} -
+    \frac{\cos(2kx)}{2}``."""
+    ways = list(simpler_terms(op))
+    as_sum = as_waves(op.expr, op.var)
+    if as_sum is not None:
+        ways.append((as_sum[0], "sum.trig_powers", "sum-trig-powers", as_sum[1]))
+    for after, rule_id, message, params in ways:
+        chain = Chain(op)
+        chain.go(Sum(after, op.var, op.lower, op.upper), rule_id, message, params)
+        if _rest(chain, ctx, depth):
             _close(chain, last=last)
             return chain.derivation()
     return None
@@ -466,11 +532,19 @@ def _rest(chain: Chain, ctx: Context, depth: int) -> bool:
     return True
 
 
+def _is_short(op: Sum, indices: list[Expr]) -> bool:
+    """``\\sum_{k=n}^{n+4} k^2`` is shorter with the formulas for powers."""
+    return not op.lower.free_symbols() or len(indices) <= MAX_WITH_LETTERS
+
+
+MAX_WITH_LETTERS: Final = 3
+
+
 # -- a few terms --------------------------------------------------------------------------------
-def _written_out(op: Sum, lower: int, upper: int, ctx: Context) -> Derivation:
+def _written_out(op: Sum, indices: list[Expr], ctx: Context) -> Derivation:
     """``\\sum_{k=1}^{4} k^2 = 1^2 + 2^2 + 3^2 + 4^2 = 30``."""
     chain = Chain(op)
-    terms = [term_at(op, _int(i)) for i in range(lower, upper + 1)]
+    terms = [term_at(op, i) for i in indices]
     chain.go(add(*terms), "sum.write_out", "sum-write-out", {"count": len(terms)})
     if not chain.current.free_symbols():
         for d in islice(work_out_factorials.run(chain.current, ctx), 1):
@@ -658,6 +732,8 @@ def _from_one(op: Sum, ctx: Context, depth: int, *, last: bool) -> Derivation | 
     lower = whole_number(op.lower)
     if lower in (0, 1):
         return None
+    if below_zero(op.lower):
+        return _symmetric(op, ctx, depth, last=last)
     chain = Chain(op)
     k = op.var
     if lower is None or lower > 1:
@@ -700,6 +776,88 @@ def _from_one(op: Sum, ctx: Context, depth: int, *, last: bool) -> Derivation | 
             "sum-negative-terms",
             {"index": k, "minus": Neg(k), "first": op.lower, "zero": zero},
         )
+    if not _rest(chain, ctx, depth):
+        return None
+    _close(chain, last=last)
+    return chain.derivation()
+
+
+def _cancelling(op: Sum, ctx: Context, depth: int, *, last: bool) -> Derivation | None:
+    r"""``\sum_{k=-n}^{n} \sin(kx) = 0``: opposite terms."""
+    if not below_zero(op.lower) or combined(add(op.upper, op.lower)) != Int(0):
+        return None
+    if not _same(add(_mirrored(op), op.expr)):
+        return None
+    chain = Chain(op)
+    params: dict[str, Param] = {"index": op.var, "minus": Neg(op.var)}
+    chain.go(Int(0), "sum.odd_term", "sum-odd-term", params)
+    return chain.derivation()
+
+
+def _symmetric(op: Sum, ctx: Context, depth: int, *, last: bool) -> Derivation | None:
+    r"""``\sum_{k=-n}^{n} k^2 = 2 \sum_{k=1}^{n} k^2``: each index together
+    with its opposite."""
+    if not below_zero(op.lower):
+        return None
+    k, t, back = op.var, op.expr, _mirrored(op)
+    size = combined(Neg(op.lower))
+    zero = tidy(term_at(op, Int(0)))
+    middle = () if rational_value(zero) == 0 else (zero,)
+    params: dict[str, Param] = {"index": k, "minus": Neg(k), "zero": zero}
+    chain = Chain(op)
+    if combined(add(op.upper, op.lower)) != Int(0):
+        ends = (Sum(back, k, Int(1), size), *middle, Sum(t, k, Int(1), op.upper))
+        chain.go(
+            add(*ends), "sum.negative_terms", "sum-negative-terms", {**params, "first": op.lower}
+        )
+    elif _same(add(t, Neg(back))):
+        twice = Mul((Int(2), Sum(t, k, Int(1), size)))
+        chain.go(add(twice, *middle), "sum.even_term", "sum-even-term", params)
+    else:
+        pairs = Sum(add(t, back), k, Int(1), size)
+        chain.go(add(pairs, *middle), "sum.pairs", "sum-pairs", params)
+    if not _rest(chain, ctx, depth):
+        return None
+    _close(chain, last=last)
+    return chain.derivation()
+
+
+def _same(difference: Expr) -> bool:
+    """Whether ``difference`` is 0 when it is collected."""
+    return rational_value(tidy(expand(difference))) == 0
+
+
+MAX_CHANGE: Final = 200
+"""The last index before which the sign of ``u`` in ``|u|`` may change."""
+
+
+def _sign_change(op: Sum, ctx: Context, depth: int, *, last: bool) -> Derivation | None:
+    r"""``\sum_{k=1}^{n} |k-5|``: the terms before the last change of sign
+    apart."""
+    lower, upper = whole_number(op.lower), whole_number(op.upper)
+    if lower is None:
+        return None
+    changes = [
+        last_change(n.args[0], op.var, lower, MAX_CHANGE)
+        for _, n in op.expr.walk()
+        if isinstance(n, Apply) and n.fn == "abs" and not n.free_of(op.var)
+    ]
+    if not changes or any(c is None for c in changes):
+        return None
+    change = max(c for c in changes if c is not None)
+    if change < lower or (upper is not None and upper <= change):
+        return None
+    chain = Chain(op)
+    first = Sum(op.expr, op.var, op.lower, _int(change))
+    rest = Sum(op.expr, op.var, _int(change + 1), op.upper)
+    needed = at_least(op.upper, _int(change))
+    chain.go(
+        add(first, rest),
+        "sum.sign_change",
+        "sum-sign-change",
+        {"index": op.var, "last": _int(change)},
+        conditions=() if needed is None else (needed,),
+    )
     if not _rest(chain, ctx, depth):
         return None
     _close(chain, last=last)

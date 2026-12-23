@@ -24,8 +24,10 @@ import mpmath
 
 from incal import engine_version
 from incal.algebra.closed_form import expanded_form, read_form
+from incal.algebra.terms import normalize
 from incal.core.rules import Context
 from incal.core.steps import Derivation, Level, Msg, Step, StepKind, Verification, VStatus
+from incal.ir.build import add
 from incal.ir.nodes import (
     Add,
     Approx,
@@ -50,7 +52,7 @@ from incal.present.schema import SCHEMA_ID, AnswerDoc, SolutionDoc
 from incal.present.text import to_text
 from incal.router.problem import Problem
 from incal.solvers.sums import solve_sums
-from incal.solvers.sums.forms import is_long
+from incal.solvers.sums.forms import COMBINED, is_long
 from incal.verify.check import derivation_conditions, equivalent, verify_derivation, worst_status
 from incal.verify.evaluate import longer_sums, mp_value
 from incal.verify.intervals import decimal_text, decimals_for, rounded
@@ -243,18 +245,18 @@ def _free(e: Expr) -> set[Sym]:
 # -- the document ----------------------------------------------------------------------------
 def _conditions(steps: tuple[Step, ...]) -> list[Expr]:
     """The conditions of the steps; of ``n \\ge 0`` and ``n \\ge 1`` only the
-    second."""
+    second, and of ``n \\ge m`` and ``n \\ge m + 1``."""
     stated = derivation_conditions(steps)
-    lowest: dict[Expr, Fraction] = {}
-    for c in stated:
-        if isinstance(c, Ge) and (b := rational_value(c.rhs)) is not None:
-            lowest[c.lhs] = max(b, lowest.get(c.lhs, b))
     out: list[Expr] = []
     for c in stated:
-        bound = rational_value(c.rhs) if isinstance(c, Ge) else None
-        if isinstance(c, Ge) and bound is not None and bound != lowest[c.lhs]:
-            continue
-        if canonical_key(c) not in {canonical_key(o) for o in out}:
+        weaker = isinstance(c, Ge) and any(
+            isinstance(o, Ge)
+            and o.lhs == c.lhs
+            and (d := rational_value(normalize(add(o.rhs, Neg(c.rhs)), COMBINED))) is not None
+            and d > 0
+            for o in stated
+        )
+        if not weaker and canonical_key(c) not in {canonical_key(o) for o in out}:
             out.append(c)
     return out
 

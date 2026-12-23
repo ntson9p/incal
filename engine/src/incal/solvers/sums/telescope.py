@@ -13,8 +13,8 @@ with one or more functions ``g``. When the ``c_s`` of each ``g`` add up to
 * the conjugate (``\frac{1}{\sqrt{k} + \sqrt{k+1}}``);
 * a difference found by Gosper's algorithm (``k \cdot k! = (k+1)! - k!``,
   :mod:`incal.solvers.sums.gosper`);
-* for ``\sin(ak+b)`` and ``\cos(ak+b)``, a product-to-sum formula after
-  multiplying by ``2 \sin \frac{a}{2}``.
+* formulas from trigonometry (:mod:`incal.solvers.sums.waves`), and other
+  fractions that split (:mod:`incal.solvers.sums.terms_apart`).
 """
 
 from __future__ import annotations
@@ -39,7 +39,6 @@ from incal.ir.nodes import (
     Frac,
     Int,
     Meta,
-    Mul,
     Ne,
     Neg,
     Pow,
@@ -49,10 +48,11 @@ from incal.ir.nodes import (
 )
 from incal.ir.normal import canonical_key, rational_value
 from incal.ir.subst import substitute
-from incal.solvers.integral.common import as_poly, linear_parts, poly_expr
+from incal.solvers.integral.common import as_poly, poly_expr
 from incal.solvers.integral.rational import cover_up, decompose, factor
 from incal.solvers.sums.common import Chain
-from incal.solvers.sums.forms import combined, gentle, positive_first, whole_number
+from incal.solvers.sums.forms import combined, gentle, is_long, positive_first, whole_number
+from incal.solvers.sums.writing import neat
 
 MAX_SHIFT: Final = 8
 """``g(k)`` and ``g(k+8)`` cancel after 8 terms at each end; not more."""
@@ -151,7 +151,7 @@ def collapse(op: Sum) -> Chain | None:
                 low.append(_times(total, _at(f.g, k, op.lower, s)))
                 high.append(_times(-total, _at(f.g, k, op.upper, s + 1)))
         ends += [*low, *high]
-    ends = positive_first(ends)
+    ends = positive_first([neat(e) for e in ends])
     chain = Chain(op)
     second = combined(add(op.lower, Int(1)))
     params: dict[str, Param] = {
@@ -164,11 +164,15 @@ def collapse(op: Sum) -> Chain | None:
 
 
 def _at(g: Expr, k: Sym, bound: Expr, s: int) -> Expr:
-    return tidy(normal(substitute(g, {k: combined(add(bound, num(s)))})))
+    there = substitute(g, {k: combined(add(bound, num(s)))})
+    out = gentle(normal(there))
+    return gentle(there) if is_long(out) else out  # 3^{2048} - 1 stays
 
 
 def _times(c: Fraction, g: Expr) -> Expr:
-    return tidy(mul(num(c), g)) if c != 1 else g
+    if c < 0:
+        return Neg(_times(-c, g))
+    return gentle(mul(num(c), g)) if c != 1 else g
 
 
 def _shown(t: Expr, k: Sym, at: Expr) -> Expr:
@@ -207,7 +211,6 @@ def rewritings(op: Sum) -> Iterator[Rewriting]:
     found = neighbours(op)
     if found is not None:
         yield Rewriting(found, "sum.difference", "sum-difference", {"identity": Eq(t, found)})
-    yield from _sines(t, k)
 
 
 def _partial_fractions(t: Expr, k: Sym) -> Iterator[Rewriting]:
@@ -266,7 +269,7 @@ def _logarithms(op: Sum) -> Iterator[Rewriting]:
         log = moving[0][0]
         if not isinstance(log, Apply) or log.fn not in ("ln", "log"):
             return
-        parts = _split_log(log, k, lower)
+        parts = split_logarithm(log, k, lower)
         if parts is None:
             return
         rest = write_sum([Term(term.coef, tuple(f for f in term.factors if f != moving[0]))])
@@ -277,7 +280,7 @@ def _logarithms(op: Sum) -> Iterator[Rewriting]:
         yield Rewriting(after, "sum.log_rules", "sum-log-rules", {"identity": Eq(op.expr, after)})
 
 
-def _split_log(log: Apply, k: Sym, lower: int) -> list[Expr] | None:
+def split_logarithm(log: Apply, k: Sym, lower: int) -> list[Expr] | None:
     u = tidy(_one_fraction(log.args[-1]))
     top, bottom = (u.num, u.den) if isinstance(u, Frac) else (u, Int(1))
     out: list[Expr] = []
@@ -365,29 +368,13 @@ def _pascal(op: Sum) -> Iterator[Rewriting]:
     yield Rewriting(after, "sum.pascal", "sum-pascal", {"identity": Eq(t, after)})
 
 
-def _sines(t: Expr, k: Sym) -> Iterator[Rewriting]:
-    r"""``2 \sin\frac{a}{2} \sin(ak+b) = \cos(ak+b-\frac{a}{2}) -
-    \cos(ak+b+\frac{a}{2})``."""
-    if not (isinstance(t, Apply) and t.fn in ("sin", "cos")):
-        return
-    linear = linear_parts(t.args[0], k)
-    if linear is None:
-        return
-    slope, start = linear
-    half = tidy(Frac(slope, Int(2)))
-    below = Apply("sin", (half,))
-    left, right = (normal(add(Mul((slope, k)), start, sign)) for sign in (Neg(half), half))
-    other = "cos" if t.fn == "sin" else "sin"
-    one, two = Apply(other, (left,)), Apply(other, (right,))
-    after = add(one, Neg(two)) if t.fn == "sin" else add(two, Neg(one))
-    yield Rewriting(
-        after,
-        "sum.product_to_sum",
-        "sum-product-to-sum",
-        {"half": below, "identity": Eq(mul(Int(2), below, t), after)},
-        factor=Frac(Int(1), mul(Int(2), below)),
-        conditions=(Ne(below, Int(0)),) if slope.free_symbols() else (),
-    )
-
-
-__all__ = ["Rewriting", "collapse", "families", "moved", "normal", "rewritings", "telescopes"]
+__all__ = [
+    "Rewriting",
+    "collapse",
+    "families",
+    "moved",
+    "normal",
+    "rewritings",
+    "split_logarithm",
+    "telescopes",
+]

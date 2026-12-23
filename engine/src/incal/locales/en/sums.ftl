@@ -81,6 +81,66 @@ sum-pascal = By Pascal's rule each term is the difference of two neighbours: \({
     .title = Pascal's rule
 sum-product-to-sum = We multiply each term by \(2{ $half }\) and divide by it again, because the product is a difference of two neighbours: \({ $identity }\).
     .title = Multiply by a sine
+sum-product-to-sum-hyperbolic = We multiply each term by \(2{ $half }\) and divide by it again, because the product is a difference of two neighbours: \({ $identity }\).
+    .title = Multiply by a hyperbolic sine
+sum-product-to-sum-signs = The signs alternate, so we multiply each term by \(2{ $half }\) and divide by it again: \({ $identity }\). The two parts are neighbours with opposite signs.
+    .title = Multiply by a cosine
+sum-product-to-sum-parts = We multiply each term by \(2{ $half }\) and divide by it again: \({ $identity }\). The first two parts are neighbours, and the last one is a simpler sum.
+    .title = Multiply by a sine
+sum-product-to-sum-hyperbolic-parts = We multiply each term by \(2{ $half }\) and divide by it again: \({ $identity }\). The first two parts are neighbours, and the last one is a simpler sum.
+    .title = Multiply by a hyperbolic sine
+sum-damped-wave = We multiply each term by { $by } and divide by it again, because then almost everything cancels: \({ $identity }\).
+    .title = Multiply so that neighbours cancel
+sum-trig-powers = We write the product as a sum of single functions, with the product-to-sum formulas: \({ $identity }\).
+    .title = Write the product as a sum
+sum-neighbouring-angles = The two angles always differ by { $turn }. So we multiply each term by { $by } and divide by it again, because the subtraction formula gives a difference of two neighbours: \({ $identity }\).
+    .title = Use the subtraction formula
+sum-doubled-sine = The angle doubles from term to term, so we use \(\frac{ "{" }1{ "}" }{ "{" }\sin 2u{ "}" } = \cot u - \cot 2u\): \({ $identity }\).
+    .title = Use the double-angle formula
+sum-doubled-tangent = The angle changes by the factor 2 from term to term, so we use \(\tan u = \cot u - 2\cot 2u\): \({ $identity }\).
+    .title = Use the double-angle formula
+sum-arctangents = We use \(\arctan a - \arctan b = \arctan\frac{ "{" }a - b{ "}" }{ "{" }1 + ab{ "}" }\), which is true for \(ab > -1\): \({ $identity }\).
+    .title = Write the term as a difference
+sum-half-row = A row of Pascal's triangle reads the same from both ends: \(\binom{ "{" }m{ "}" }{ "{" }j{ "}" } = \binom{ "{" }m{ "}" }{ "{" }m - j{ "}" }\). The row for \({ $top }\) has an even number of terms, so ours are exactly half of its sum.
+    .title = Take half of the row
+sum-half-row-with = A row of Pascal's triangle reads the same from both ends: \(\binom{ "{" }m{ "}" }{ "{" }j{ "}" } = \binom{ "{" }m{ "}" }{ "{" }m - j{ "}" }\). So half of the whole row for \({ $top }\) has our terms, but only half of the middle term { $middle }. We add the other half.
+    .title = Take half of the row
+sum-half-row-without = A row of Pascal's triangle reads the same from both ends: \(\binom{ "{" }m{ "}" }{ "{" }j{ "}" } = \binom{ "{" }m{ "}" }{ "{" }m - j{ "}" }\). So half of the whole row for \({ $top }\) has our terms and half of the middle term { $middle }. We subtract that half.
+    .title = Take half of the row
+sum-every-other-even = We add the binomial theorem for \((1 + 1)^m\) and for \((1 - 1)^m\). The terms with an odd index cancel, and the others appear twice: \({ $identity }\). Here \(m = { $top } \ge 1\), so the power of 0 is 0.
+    .title = Keep the even places of the row
+sum-every-other-odd = We subtract the binomial theorem for \((1 - 1)^m\) from the one for \((1 + 1)^m\). The terms with an even index cancel, and the others appear twice: \({ $identity }\). Here \(m = { $top } \ge 1\), so the power of 0 is 0.
+    .title = Keep the odd places of the row
+sum-pascal-signs = By Pascal's rule each term is a difference of two neighbours: \({ $identity }\). When we add them, everything cancels except the ends.
+    .title = Use Pascal's rule
+sum-chosen-twice = To choose from a choice, we can take the smaller group first: \({ $identity }\). The terms with \({ $index } < { $first }\) are 0, so we count with { $new } in place of { $index }.
+    .title = Take a constant factor out
+sum-absorb-index = We use \({ $identity }\), so the index in front disappears.
+    .title = Take the index into the binomial coefficient
+sum-binomial-cosine = With \(i^2 = -1\), the term is the real part of a term of \({ $theorem }\), and \({ $identity }\). We take the real part for \(u = { $u }\).
+    .title = Use the binomial theorem with complex numbers
+sum-binomial-sine = With \(i^2 = -1\), the term is the imaginary part of a term of \({ $theorem }\), and \({ $identity }\). We take the imaginary part for \(u = { $u }\).
+    .title = Use the binomial theorem with complex numbers
+sum-odd-term = The terms for { $index } and { $minus } are opposite numbers, so they cancel in pairs, and the term for 0 is 0.
+    .title = Opposite terms cancel
+sum-even-term = The terms for { $index } and { $minus } are equal, so we take each pair together. The term for 0 is { $zero }.
+    .title = Equal terms in pairs
+sum-pairs = We take the terms for { $index } and { $minus } together. The term for 0 is { $zero }.
+    .title = Pairs of terms
+sum-sign-change = After \({ $index } = { $last }\) the expression between the bars does not change its sign any more, so we add up the terms until there apart.
+    .title = Split where the sign changes
+sum-change-of-base = We change the base of the logarithm: \({ $identity }\).
+    .title = Change of base
+sum-absolute-value = From { $index } = { $first } on, the expression between the bars does not change its sign: \({ $identity }\).
+    .title = Remove the absolute value
+sum-root-of-square = Under the root is a square: \({ $identity }\).
+    .title = Take the root of the square
+sum-fraction-apart = We divide each part of the numerator by the product below: \({ $identity }\).
+    .title = Split the fraction
+sum-powers-apart = We split the fraction into simpler fractions, with the power as the unknown: \({ $identity }\). These will cancel each other when we add.
+    .title = Partial fractions
+sum-doubling-exponents = The exponent doubles from term to term. With \((u - 1)(u + 1) = u^2 - 1\) each term is a difference of two neighbours: \({ $identity }\).
+    .title = Write the term as a difference
 sum-add-up = There is no simple formula for this sum, so we add its { $count } terms exactly.
     .title = Add the terms
 
@@ -92,7 +152,7 @@ sum-mirror = Every index is negative, so we count with { $minus } in place of { 
     .title = Count with positive numbers
 sum-negative-terms = The formulas are for sums that start at 1. We add the terms from { $first } to \(-1\) with { $minus } in place of { $index }, then the term for 0, which is { $zero }, then the rest.
     .title = Split off the negative numbers
-sum-known-binomial = We use \(\binom{ "{" }m{ "}" }{ "{" }0{ "}" } = \binom{ "{" }m{ "}" }{ "{" }m{ "}" } = 1\), and \(\binom{ "{" }m{ "}" }{ "{" }j{ "}" } = 0\) for \(j > m\): we cannot choose more than there are.
+sum-known-binomial = We use \(\binom{ "{" }m{ "}" }{ "{" }0{ "}" } = \binom{ "{" }m{ "}" }{ "{" }m{ "}" } = 1\), \(\binom{ "{" }m{ "}" }{ "{" }1{ "}" } = m\), and \(\binom{ "{" }m{ "}" }{ "{" }j{ "}" } = 0\) for \(j > m\): we cannot choose more than there are.
     .title = Simple binomial coefficients
 
 ## The value
@@ -138,6 +198,10 @@ prod-telescope = Written out, the product is \({ $one } \cdot { $two } \cdots { 
     .title = Everything in the middle cancels
 prod-doubling = We use \((1 - y)(1 + y) = 1 - y^2\), so each factor is a quotient of two neighbours: \({ $identity }\).
     .title = Write the factor as a quotient
+prod-doubling-cosines = We use \((2\cos u - 1)(2\cos u + 1) = 4\cos^2 u - 1 = 2\cos 2u + 1\), so each factor is a quotient of two neighbours: \({ $identity }\).
+    .title = Write each factor as a quotient
+prod-sines = We use the complex roots of 1. For \(m = { $top } + 1\) the polynomial \(1 + z + \dots + z^{ "{" }m - 1{ "}" }\) is the product of \(z - e^{ "{" }2\pi ik/m{ "}" }\) for \(k = 1\) to \(m - 1\). At \(z = 1\) its value is \(m\), and the factors have the absolute values \(2\sin\frac{ "{" }k\pi{ "}" }{ "{" }m{ "}" }\).
+    .title = Use the roots of 1
 prod-doubling-cos = We use \(\sin 2u = 2\sin u\cos u\), so each factor is a quotient of two neighbours: \({ $identity }\).
     .title = Write the factor as a quotient
 prod-multiply-up = There is no simple formula for this product, so we multiply its { $count } factors exactly.
@@ -165,6 +229,8 @@ sum-as-binomial = The factorials are a binomial coefficient: \({ $identity }\).
 sum-binomial-reciprocal = We use \({ $identity }\), so the fraction with the index disappears.
     .title = Take the fraction into the binomial coefficient
 sum-vandermonde = We count in two ways how many choices of { $r } things there are from \({ $m } + { $n }\) things. If the first group has { $m } and the second { $n } things, each term is the number of choices with { $index } things from the first group. Together they are all choices: { $value }.
+    .title = Vandermonde's identity
+sum-vandermonde-turned = Choosing is the same as leaving out the others: \({ $symmetry }\). Then each term is the number of choices of { $r } things from \({ $m } + { $n }\) things with { $index } from the first group of { $m }. Together they are all choices: { $value }.
     .title = Vandermonde's identity
 sum-log-of-product = A sum of logarithms is the logarithm of the product.
     .title = Logarithm of a product

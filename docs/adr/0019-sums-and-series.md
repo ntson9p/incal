@@ -132,7 +132,8 @@ SymPy, and never taken from the step's own reasoning.
     be shown to be 0 for no `n`.
   - Bounds `\alpha n + \beta` add `\alpha` terms per step; for another
     upper bound (`n^2`) the more general equality with a letter for it is
-    proven.
+    proven. A bound may also fall (`\sum_{k=-n}^{n}`): the step then adds
+    the terms that are new below, or takes away those that leave above.
   - Without a proof the status is never better than `numeric`, however many
     values agree: `\sum_{k=0}^{n} \binom{n}{k} = 2^n` (the terms depend on
     `n`) is compared at 30 successive `n`; terms that are not rational
@@ -140,6 +141,8 @@ SymPy, and never taken from the step's own reasoning.
   - When a condition limits the letter of the induction from above
     (`\prod_{k=0}^{m-1} (n-k)`, `m \le n`), the other letters are taken
     large enough for all 30 steps to be inside the condition.
+  - Where numbers in the comparison grow beyond 5,000 bits (`3^{2^k}`), it
+    goes on with 50 digits instead of exact fractions.
 - **Finite sums with numbers as bounds:** computed exactly. A sum with
   2000 terms or more is not added up: its value follows from the same
   equality with a letter `N` for the upper bound, which is proven.
@@ -153,6 +156,8 @@ SymPy, and never taken from the step's own reasoning.
   (`sum-undefined-term`), and no rewriting of its terms is accepted. With
   a letter as the lower bound the condition that keeps the sum clear of
   such terms is stated: `m \ge 1` for `\sum_{k=m}^{n} \frac{1}{k(k+1)}`.
+  A lower bound that falls (`-n`) passes every whole number below it, so
+  `\sum_{k=-n}^{n} \frac{1}{k^2}` has an undefined term.
   A root or a logarithm with another letter in it has values for some of
   its values, so it is never the reason.
 - **Convergence, by a test.** A claim about convergence is accepted from
@@ -211,6 +216,18 @@ time, values that the checks of §6 then have to confirm. SymPy's
 `is_convergent` decided all 12 series of the probe, but took 15 s on one
 (`\sum \frac{(2n)!}{(n!)^2 4^n}`), so it runs only under a time limit.
 
+**Finite sums get no values from the engines at run time** (measured in
+P5.1). Of 106 textbook sums and products, four that have a closed form are
+left without steps. SymPy answers none of the four in a readable form
+(hypergeometric functions, or Gamma functions at their poles), Giac none,
+and Maxima two: `\sum_{k=0}^{n} \binom{2k}{k}\binom{2n-2k}{n-k} = 4^n` and
+`\sum_{k=0}^{n} 2^{-k}\binom{n+k}{k} = 2^n`. Maxima finds them with
+Zeilberger's algorithm. The algorithm in our own solver would give the
+same values with a proof (a recurrence and its certificate), and would also
+prove the binomial sums that are now only compared at 30 values of `n`; so
+that is the better next step for this class (P5.7), and an adapter is not
+built.
+
 ### 8. Defaults (technical, following Stewart's *Calculus*)
 - The order in which the tests are tried: the form first (geometric,
   `p`-series, telescoping), then the term test when the limit is clearly
@@ -241,7 +258,22 @@ time, values that the checks of §6 then have to confirm. SymPy's
   so that the row starts at 0; a polynomial in front is written with
   `k(k-1)\cdots`, each of which lowers the row by `k\binom{n}{k} =
   n\binom{n-1}{k-1}`; then the binomial theorem, minus at most 3 missing
-  terms at each end; two rows by Vandermonde's identity.
+  terms at each end; two rows by Vandermonde's identity, also with the
+  indices moved. Half a row (`\sum_{k=0}^{n} \binom{2n+1}{k}`) and every
+  other term (`\binom{n}{2k}`) follow from the whole row and its symmetry,
+  `\sum_{k=0}^{m} (-1)^k \binom{n}{k}` from Pascal's rule, and `\cos(kx)`
+  in front from `2\cos\frac{x}{2}`.
+- Sines and cosines: products and powers become sums first; then the sum
+  is multiplied by `2\sin\frac{d}{2}` for the angle `d` from term to term,
+  which makes the terms telescope. The same factor works with a sign
+  `(-1)^k` or a power `r^k` in front, and with a polynomial, whose degree
+  falls by one each time. The factor must not be 0, which is a condition of
+  the answer: `\sin\frac{x}{2} \ne 0`, or `n \ge 2` for the angles
+  `\frac{2\pi k}{n}`.
+- An absolute value is split where its content changes sign, and a sum from
+  `-n` to `n` at 0, where odd terms cancel in pairs.
+- A sum with at most 3 terms between bounds with letters
+  (`\sum_{k=n}^{n+1}`) is written out.
 - In a product the letters `i` to `n` of a factor are whole numbers, as in
   a bound: `\prod_{k=1}^{m} \frac{n+1-k}{k} = \binom{n}{m}`.
 - Numbers of more than 40 digits are not worked out when they come from a
