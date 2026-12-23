@@ -109,6 +109,9 @@ def test_the_series_converges_where_the_oracles_say_so(row: dict[str, Any]) -> N
         assert doc["status"] == "full_steps", doc.get("error")
         assert doc["answer"] is not None
         assert statuses(doc["steps"]) <= {"passed", "numeric"}
+        if doc["answer"]["latex"] == r"\text{diverges}":
+            assert not row["converges"]
+            return
         found = claims(doc["answer"]["latex"])
         _x, values = read(row)
         if "converges for all" in found:
@@ -131,7 +134,8 @@ def test_the_sum_is_the_function_of_the_oracles(row: dict[str, Any]) -> None:
         assert doc["answer"] is not None
         assert statuses(doc["steps"]) <= {"passed", "numeric"}
         if not row.get("function", True):
-            assert claims(doc["answer"]["latex"])
+            answer = doc["answer"]["latex"]
+            assert answer == r"\text{diverges}" or claims(answer)
             return
         x, values = read(row)
         f = parse_latex(doc["answer"]["latex"]).expr

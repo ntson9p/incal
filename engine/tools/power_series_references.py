@@ -16,11 +16,14 @@ evaluates to 60 digits, far out:
 
 * ``\ln|a_n| = Ln + A\ln n + B + \dots`` is fitted; ``L`` is not 0 except at the
   ends of an interval (the root test);
-* where ``L = 0``, a series whose terms do not get smaller diverges; for the
+* where ``L = 0``, a series whose terms do not get smaller diverges (not asked
+  with logarithms: ``\frac{\ln n}{n^{1/32}}`` grows up to ``n = e^{32}``); for the
   others SymPy's ``Sum.is_convergent`` is asked, and ``|a_n| \approx C n^{-p}``
   is fitted: ``p > 1`` or not, and the signs. When both decide, they have to
   agree. ``p`` cannot be fitted when a term has logarithms (``logarithms =
-  true``), and then only SymPy is used.
+  true``). Then Cauchy's condensation test is used: ``\sum a_n`` and ``\sum 2^k
+  a_{2^k}`` converge for the same series with positive terms that fall, and the
+  second one has no logarithms.
 
 The values come from ``tools/series_value_references.py``: between the ends the
 terms are added up, and at the ends SymPy's closed form and the extrapolated
@@ -61,16 +64,20 @@ from incal.parse import parse_latex
 
 FILE = Path(__file__).parent.parent / "tests" / "data" / "power_series.toml"
 SECONDS = 15
+BRIEFLY = 4
+"""For SymPy as a second opinion."""
 DIGITS = 18
 FAR = (300, 420, 600, 840, 1200, 1680)
 """Multiples of 60, so that signs such as ``\\cos\\frac{n\\pi}{3}`` repeat."""
+LN2 = mpmath.ln(mpmath.mpf(2))
 CLEAR = mpmath.mpf(1) / 1000
 NEAR = Fraction(1, 32)
 HEADER = """\
 # Series with a letter x: at which numbers they converge, and their sums there
 # (work package P5.4): exercises of the kind of a calculus textbook. The
 # references come from SymPy and mpmath (tools/power_series_references.py).
-# `function = false`: no formula for the sum is expected.
+# `function = false`: no formula for the sum is expected. The last rows have
+# the letter in an exponent.
 """
 
 
@@ -91,11 +98,12 @@ def _places(ends: list[Any]) -> list[Any]:
     return [*ends, *sorted(others)]
 
 
-def _far(term: Any, n: Any, k: int) -> Any:
+def _far(term: Any, n: Any, k: int, digits: int = 60) -> Any:
     """``a_k`` without exact fractions on the way: ``(1 + \\frac{1}{n})^{n^2}``
     has millions of digits."""
     plain = not term.has(sympy.Sum, sympy.Product)
-    v = term.evalf(60, subs={n: k}) if plain else term.subs(n, k).doit().evalf(60)
+    given = {n: k}
+    v = term.evalf(digits, subs=given) if plain else term.subs(given).doit().evalf(digits)
     if not v.is_number or v.has(sympy.nan):
         raise ValueError(f"no value for n = {k}")
     return v
@@ -156,6 +164,27 @@ def _numeric(term: Any, n: Any, logs: list[Any]) -> bool | None:
     return None
 
 
+def _condensed(term: Any, n: Any) -> bool | None:
+    """The same for a term with logarithms, by its values at ``n = 2^k``. With
+    alternating signs the series converges when the sizes tend to 0 (from some
+    ``n`` on they are monotone)."""
+    if term.has(sympy.Sum, sympy.Product, sympy.harmonic, sympy.factorial):
+        return None
+    signs = [1 if sympy.re(_far(term, n, 600 + k)) > 0 else -1 for k in range(12)]
+    alternating = all(a != b for a, b in pairwise(signs))
+    if not alternating and len(set(signs)) > 1:
+        return None
+    logs = [
+        mpmath.ln(mpmath.mpf(str(abs(_far(term, n, 2**k, 800))))) + (0 if alternating else k * LN2)
+        for k in FAR
+    ]
+    basis = [lambda x: x, mpmath.ln, lambda _: mpmath.mpf(1), lambda x: 1 / x]
+    rate, power = _fit(logs, basis)[:2]
+    if abs(rate) > CLEAR:
+        return bool(rate < 0)
+    return bool(power < (0 if alternating else -1) - CLEAR)
+
+
 def _converges(series: Any, logarithms: bool) -> bool:
     """Whether a series of numbers converges."""
     ((n, low, _high),) = series.limits
@@ -169,10 +198,10 @@ def _converges(series: Any, logarithms: bool) -> bool:
     rate = _rate(term, n, logs)
     if abs(rate) > CLEAR:
         return bool(rate < 0)
-    if all(b >= a for a, b in pairwise(logs)):
+    if not logarithms and all(b >= a for a, b in pairwise(logs)):
         return False
-    own = None if logarithms else _numeric(term, n, logs)
-    asked = values._within(SECONDS, series.is_convergent)
+    own = _condensed(term, n) if logarithms else _numeric(term, n, logs)
+    asked = values._within(SECONDS if own is None else BRIEFLY, series.is_convergent)
     told = None if asked is None else bool(asked)
     if own is None and told is None:
         raise ValueError("neither oracle decides")

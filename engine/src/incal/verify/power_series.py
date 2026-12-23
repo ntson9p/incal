@@ -134,9 +134,9 @@ def read_powers(a: Expr, n: Sym) -> Powers | None:
     numbers: list[Expr] = []
     ratio: list[Expr] = []
     base: list[Expr] = []
-    for b, k in _factors(a, n):
+    for b, k in powers_of(a, n):
         plain = not any(s != n for e in (b, k) for s in free_letters(e))
-        line = _line(k, n) if b.free_of(n) else None
+        line = line_in(k, n) if b.free_of(n) else None
         if line is None:
             if not plain:
                 return None
@@ -152,18 +152,18 @@ def read_powers(a: Expr, n: Sym) -> Powers | None:
     return Powers(*parts)
 
 
-def _factors(e: Expr, n: Sym) -> list[tuple[Expr, Expr]]:
+def powers_of(e: Expr, n: Sym) -> list[tuple[Expr, Expr]]:
     """``e`` as a product of powers. ``(uv)^k = u^k v^k`` is used for whole
     exponents only, so it holds for negative numbers too."""
     if isinstance(e, Neg):
-        return [(Int(-1), Int(1)), *_factors(e.arg, n)]
+        return [(Int(-1), Int(1)), *powers_of(e.arg, n)]
     if isinstance(e, Mul):
-        return [f for x in e.factors for f in _factors(x, n)]
+        return [f for x in e.factors for f in powers_of(x, n)]
     if isinstance(e, Frac):
-        below = [(b, neg(k)) for b, k in _factors(e.den, n)]
-        return [*_factors(e.num, n), *below]
+        below = [(b, neg(k)) for b, k in powers_of(e.den, n)]
+        return [*powers_of(e.num, n), *below]
     if isinstance(e, Pow) and _is_whole(e.exp, n):
-        return [(b, mul(k, e.exp)) for b, k in _factors(e.base, n)]
+        return [(b, mul(k, e.exp)) for b, k in powers_of(e.base, n)]
     if isinstance(e, Pow):
         return [(e.base, e.exp)]
     return [(e, Int(1))]
@@ -186,7 +186,7 @@ def _power(b: Expr, k: Expr) -> Expr:
     return Pow(b, k)
 
 
-def _line(k: Expr, n: Sym) -> tuple[Expr, Expr] | None:
+def line_in(k: Expr, n: Sym) -> tuple[Expr, Expr] | None:
     """``(s, t)`` with ``k = sn + t``, both without ``n``."""
     slope: list[Expr] = []
     rest: list[Expr] = []
@@ -461,7 +461,7 @@ def _without_letters(a: Expr, n: Sym) -> Expr:
     change whether the series converges (when it is not 0)."""
     if not free_letters(a) - {n}:
         return a
-    kept = [_power(b, k) for b, k in _factors(a, n) if not (b.free_of(n) and k.free_of(n))]
+    kept = [_power(b, k) for b, k in powers_of(a, n) if not (b.free_of(n) and k.free_of(n))]
     return mul(*kept) if kept else Int(1)
 
 
@@ -492,7 +492,7 @@ def check_region(
         return Verification(VStatus.UNKNOWN, "not a claim about a power series")
     claimed = _claimed(named[0], x)
     others = tuple(s for s in _letters(series, claimed) if s != x)
-    points = _at_points(series, claimed, x, others, conditions)
+    points = at_points(series, claimed, x, others, conditions)
     if points.status is VStatus.FAILED:
         return points
     try:
@@ -551,7 +551,7 @@ def _check_radius_plain(claim: Claim | None) -> Verification:
 
 
 # -- single numbers --------------------------------------------------------------------------------
-def _at_points(
+def at_points(
     series: Sum, claimed: Expr, x: Sym, others: tuple[Sym, ...], conditions: tuple[Expr, ...]
 ) -> Verification:
     """The claim at its ends, between and beyond them."""
@@ -842,6 +842,7 @@ __all__ = [
     "Powers",
     "Reach",
     "as_power",
+    "at_points",
     "check_region",
     "claims_of",
     "conditions_on_letters",
@@ -849,8 +850,10 @@ __all__ = [
     "ends_of",
     "has_zero",
     "is_true",
+    "line_in",
     "linear_in",
     "main_letter",
+    "powers_of",
     "reach",
     "read_powers",
     "region",

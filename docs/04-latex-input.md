@@ -412,6 +412,8 @@ hint.
   (`\sum \frac{(x-a)^n}{b^n}`). When that does not tell, the answer is
   `series-which-letter`; when no method applies, `series-letters-unknown`.
   `x^0` counts as 1 at `x = 0` too, with a note (`series-center-power`).
+  The letter can also stand in an exponent, when it is the only one:
+  `\sum_{n=1}^{\infty} \frac{1}{n^p}` converges for `p > 1`.
 - **Not read:** `n!!`, a list with dots (`1+\frac{1}{2}+\cdots`),
   `\choose` (write `\binom{n}{k}`), sequences such as `a_n` (they come with
   the recurrences, P5.7), and a sum together with an equation, a derivative,

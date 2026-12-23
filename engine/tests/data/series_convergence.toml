@@ -2056,3 +2056,21 @@ by = 'limit'
 size = '\prod_{k=1}^{n} \frac{2k-1}{2k}'
 like = '\frac{1}{\sqrt{n}}'
 slope = '\frac{1}{n\sqrt{n}}'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{1}{(-1)^n \ln n}'
+verdict = 'converges conditionally'
+by = 'sympy'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{\ln n}{(-1)^{n+1} \sqrt{n}}'
+verdict = 'converges conditionally'
+by = 'limit'
+size = '\frac{\ln n}{\sqrt{n}}'
+like = '\frac{1}{\sqrt{n}}'
+slope = '\frac{\ln n}{n\sqrt{n}}'
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{1}{(-1)^n n (\ln n)^2}'
+verdict = 'converges absolutely'
+by = 'sympy'

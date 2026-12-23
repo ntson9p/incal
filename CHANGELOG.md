@@ -88,6 +88,13 @@ keys are open sets, and the schema does not change.
   (`answer-other-case`). New error keys: `series-which-letter`,
   `series-letters-unknown`. `x^0` counts as 1 at `x = 0`, with a note
   (`series-center-power`).
+- Series with a letter in an exponent (P5.4): `\sum \frac{1}{n^p}` gives
+  `\text{converges for } p > 1`, `\sum \frac{1}{n(\ln n)^p}` the same and
+  `\sum \frac{(-1)^n}{n^p}` `p > 0`, with steps: comparison with powers of
+  `n` and `\ln n`, the exponent that decides, and the border on its own. New
+  rule ids `exp.*`.
+- Convergence of series with `(-1)^n` below the fraction bar next to
+  logarithms, `\sum \frac{1}{(-1)^n \ln n}`, which had no answer (P5.4).
 - The binomial series for numbers (P5.4): `\sum \binom{1/2}{n} \frac{1}{3^n} =
   \frac{2\sqrt{3}}{3}`. The task `convergence` also takes terms with finite
   sums and products in them.

@@ -139,6 +139,9 @@ answer's `note` gives the value there: `\sum_{n \ge 0} \frac{x^n}{n+1} =
 -\frac{\ln(1-x)}{x}` for `x \ne 0`, and 1 at `x = 0`. When the formula depends
 on the sign of `x` (`\cosh\sqrt{x}` and `\cos\sqrt{-x}` for `\sum
 \frac{x^n}{(2n)!}`), the first one is the answer and the note has the other.
+With the only letter in an exponent that does not have `n` in it (`\sum
+\frac{1}{n^p}`), both tasks answer `\text{converges for } p > 1`. The sum
+(`\zeta(p)`) is not looked for.
 
 ### 6. Verification
 Every certificate is computed by the verifier from the terms, without
@@ -278,6 +281,18 @@ SymPy, and never taken from the step's own reasoning.
   `|r g(a \pm R)| = \rho`. In addition the series of numbers at each end,
   between the ends and beyond them is decided on its own and has to agree.
   Conditions on the other letters (`b \ne 0`, `a > 0` for `\ln a`) are stated.
+- **A letter in an exponent** (P5.4, `incal.verify.exponents`), as in
+  `\sum \frac{\ln n}{n^p}`. The term is read as a product of powers `b(n)^{u +
+  vp}` with a base that is positive from some `n` on, and signs `(-1)^n`. The
+  expansion of each `b(n)` gives `|a_n| \sim C(p) e^{L(n)}` with `C(p) > 0`,
+  where the coefficients of `L` over the growth functions (`n`, `n\ln n`,
+  `\ln n`, `\ln\ln n`, `\ln\ln\ln n`) are linear in `p`. Without signs the
+  first coefficient that is not at the border of convergence decides
+  (`\frac{1}{n^k (\ln n)^m \cdots}` with exponents 1); with signs the terms
+  have to tend to 0. The number `p` where the deciding coefficient is at the
+  border is decided as a series of numbers, and so are single numbers on both
+  sides of it, which have to agree. A limit `\lim \frac{|a_n|}{b_n} = C(p)` is
+  checked by the same expansions, and at single numbers `p`.
 - **The sum as a function** (P5.4, `incal.verify.series_functions`). An
   equality with series and the letter `x` has to hold for every `x` of the
   stated set. It is accepted
@@ -365,7 +380,11 @@ them, between and beyond them. SymPy's `is_convergent` and the fitted size of
 the terms decide whether the series converges there, and have to agree when
 both decide; the sums come from the terms added up to 40 digits, and at the
 ends from SymPy and the extrapolated partial sums
-(`tools/power_series_references.py`). No engine is asked at run time.
+(`tools/power_series_references.py`). No engine is asked at run time. Terms
+with logarithms, whose size cannot be fitted, are decided by Cauchy's
+condensation test: `\sum a_n` and `\sum 2^k a_{2^k}` converge for the same
+series with positive decreasing terms, and the second one has no logarithms.
+The engine does not use this test, so it is an independent check.
 
 ### 8. Defaults (technical, following Stewart's *Calculus*)
 - The order in which the tests are tried: the form first (geometric,
@@ -472,6 +491,16 @@ ends from SymPy and the extrapolated partial sums
   `x > 0` (`\sqrt{x}`) the two signs one by one. The result is written over
   one denominator when it is rational, with factors that are positive near
   the centre (`1 - x`, not `x - 1`).
+- For which exponents a series converges, in this order: signs such as
+  `\cos(n\pi)`; a term that is not a product of powers of `n`, `\ln n` and
+  `\ln\ln n` is compared with one (limit comparison); terms that tend to a
+  number other than 0 (divergence test); a factor such as `2^n` or `n!`, which
+  decides alone; else the first exponent that is not 1, which has to be
+  greater than 1: a `p`-series, or the integral test with `u = \ln x`. When
+  the next exponents matter at the border, the series for this `p` is looked
+  at first; after a comparison the simpler series is taken, from the first
+  index on where all its terms have a value. With signs `(-1)^n` the exponent
+  is compared with 0 (alternating series test).
 - `x^0 = 1` in a power series, also at `x = 0` (at the centre). The
   solution says so (`series-center-power`).
 
@@ -481,8 +510,8 @@ ends from SymPy and the extrapolated partial sums
 - The verifier gains `incal.verify.sums` (induction, exact values,
   enclosures) and, for convergence, `constants`, `growth`, `waves`,
   `tendency`, `convergence` and `series_tests`; `enclosures`, `bounded` and
-  `series_values` for values; `power_series` and `series_functions` for
-  series with a letter. None of them uses SymPy.
+  `series_values` for values; `power_series`, `exponents` and
+  `series_functions` for series with a letter. None of them uses SymPy.
 - Not decided (P5.2), and answered `series-convergence-unknown`:
   `\sum \frac{(-1)^n}{n + \sin n}` and its relatives (a wave below the
   fraction bar whose series converges only by its signs), `\sum \sin(n^2)`,
@@ -490,13 +519,17 @@ ends from SymPy and the extrapolated partial sums
   `(-1)^{n(n+1)(n+2)/6}`, and series such as `\sum \frac{1}{n^3 \sin^2 n}`,
   whose convergence is an open problem.
 - Rule families `sum.*` (values), `conv.*` (tests), `pow.*` (where a series
-  with a letter converges), `function.*` (its sum), `taylor.*` and `rec.*`;
-  messages in `sums.ftl`, `series.ftl`, `values.ftl`, `power.ftl` and
+  with a letter converges), `exp.*` (the same for a letter in an exponent),
+  `function.*` (its sum), `taylor.*` and `rec.*`; messages in `sums.ftl`,
+  `series.ftl`, `values.ftl`, `power.ftl`, `exponents.ftl` and
   `functions.ftl`.
 - Series with a letter that are not solved (P5.4), and answered
   `series-letters-unknown`: a letter inside a sine or in a sum (`\sum
-  \frac{\cos(nx)}{n}`, `\sum \frac{1}{1+x^n}`), and a letter in an exponent
-  that is not a multiple of `n`. Without a formula, so answered with the set
+  \frac{\cos(nx)}{n}`, `\sum \frac{1}{1+x^n}`, `\sum \frac{1}{n^k - 1}`), an
+  exponent that is not linear in the letter (`\sum \frac{1}{n^{p^2}}`), letters
+  both in a base and in an exponent (`\sum \frac{x^n}{n^p}`), and a first term
+  that has a value only for some exponents (`\sum_{n \ge 1} \frac{(\ln
+  n)^p}{n^2}`). Without a formula, so answered with the set
   only: `\sum \frac{x^n}{n^2}` (its sum is a new function),
   `\sum \frac{x^{4n+1}}{4n+1}`, `\sum \frac{x^{3n}}{(3n)!}` and Bessel's
   functions. Infinite products with letters are answered `series-not-yet`.

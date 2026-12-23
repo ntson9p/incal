@@ -30,7 +30,7 @@ from typing import Final
 import mpmath
 
 from incal.ir.build import mul, num
-from incal.ir.nodes import Add, Apply, Const, ConstKind, Expr, Frac, Mul, Neg, Pow, Root, Sym
+from incal.ir.nodes import Add, Apply, Const, ConstKind, Expr, Frac, Int, Mul, Neg, Pow, Root, Sym
 from incal.ir.normal import rational_value
 from incal.verify.constants import (
     DIGITS,
@@ -198,12 +198,25 @@ def waves(x: Expander, e: Expr) -> Waves:
 
 def turning(e: Expr, n: Sym) -> Expr:
     """``(-q)^{u}`` as ``q^u\\cos(\\pi u)``, for a ``u`` that is whole for
-    every ``n``."""
+    every ``n``. Below a fraction bar the cosine is 1 or -1, so it can stand
+    above it as well."""
     if isinstance(e, Pow) and (q := rational_value(e.base)) is not None and q < 0:
         if not _is_whole(e.exp, n):
             return e
         wave = Apply("cos", (mul(Const(ConstKind.PI), e.exp),))
         return wave if q == -1 else mul(Pow(num(-q), e.exp), wave)
+    if isinstance(e, Frac):
+        signs: list[Expr] = []
+        below: list[Expr] = []
+        for f in e.den.factors if isinstance(e.den, Mul) else (e.den,):
+            q = rational_value(f.base) if isinstance(f, Pow) else None
+            if isinstance(f, Pow) and q is not None and q < 0 and _is_whole(f.exp, n):
+                signs.append(turning(Pow(Int(-1), f.exp), n))
+                below.append(Pow(num(-q), f.exp))
+            else:
+                below.append(f)
+        if signs:
+            e = Frac(mul(e.num, *signs), mul(*below))
     kids = e.children()
     new = tuple(turning(c, n) for c in kids)
     return e if new == kids else e.rebuild(new)

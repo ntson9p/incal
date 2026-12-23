@@ -8,6 +8,10 @@ the series converges, with its radius of convergence.
 growth of the coefficients and against the series of numbers at single values
 of ``x``.
 
+:func:`for_which_exponents` does the same for a letter in an exponent
+(``\sum \frac{1}{n^p}``), with :mod:`incal.solvers.series.exponents` and
+:mod:`incal.verify.exponents`.
+
 :func:`sum_as_function` answers ``auto``: the function that the series is equal
 to there. The steps come from :mod:`incal.solvers.series.functions` and are
 checked by :mod:`incal.verify.series_functions`. Where the function has no value
@@ -31,12 +35,14 @@ from incal.ir.nodes import REALS, And, Domain, Eq, Expr, Ge, Gt, In, Le, Lt, Ne,
 from incal.ir.subst import substitute
 from incal.solvers.integral.common import rewrite_step
 from incal.solvers.series.convergence import Integrate
+from incal.solvers.series.exponents import solve_exponents
 from incal.solvers.series.functions import part_with_sign, solve_function
 from incal.solvers.series.power import solve_region
 from incal.solvers.series.terms import tidy_term
 from incal.verify import series_functions
 from incal.verify.check import worst_status
 from incal.verify.evaluate import mp_value
+from incal.verify.exponents import verify_exponents
 from incal.verify.power_series import (
     claims_of,
     conditions_on_letters,
@@ -82,6 +88,20 @@ def where_it_converges(
     if status not in _SHOWN:
         return None
     return d, Verification(status, "every step; the growth of the coefficients")
+
+
+def for_which_exponents(
+    series: Sum, p: Sym, ctx: Context, integrate: Integrate
+) -> tuple[Derivation, Verification] | None:
+    """The same for a letter in an exponent: ``\\sum \\frac{1}{n^p}``."""
+    found = solve_exponents(series, p, replace(ctx, variable=p), integrate)
+    if found is None:
+        return None
+    d = verify_exponents(found, p)
+    status = worst_status(d.steps)
+    if status not in _SHOWN:
+        return None
+    return d, Verification(status, "every step; the growth of the terms")
 
 
 @dataclass(frozen=True)

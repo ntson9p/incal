@@ -1,7 +1,8 @@
 # Series with a letter x: at which numbers they converge, and their sums there
 # (work package P5.4): exercises of the kind of a calculus textbook. The
 # references come from SymPy and mpmath (tools/power_series_references.py).
-# `function = false`: no formula for the sum is expected.
+# `function = false`: no formula for the sum is expected. The last rows have
+# the letter in an exponent.
 
 [[series]]
 latex = '\sum_{n=1}^{\infty} (-1)^n n x^n'
@@ -588,3 +589,246 @@ ends = ['-1', '1']
 converges = ['-15/16', '-1/2', '-1/4', '1/4', '1/2', '15/16']
 diverges = ['-1', '1', '-11', '-2', '-17/16', '17/16', '2', '11']
 values = { '-1/2' = '-0.0740740740740740741', '-1/4' = '-0.096', '1/4' = '0.740740740740740741', '1/2' = '6.0' }
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n^p}'
+variable = 'p'
+function = false
+ends = ['1']
+converges = ['33/32', '3/2', '6']
+diverges = ['1', '-4', '1/2', '31/32']
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{5}{n^{2p+1}}'
+variable = 'p'
+function = false
+ends = ['0']
+converges = ['1/32', '1/2', '5']
+diverges = ['0', '-5', '-1/2', '-1/32']
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} n^{-s}'
+variable = 's'
+function = false
+ends = ['1']
+converges = ['33/32', '3/2', '6']
+diverges = ['1', '-4', '1/2', '31/32']
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n^x}'
+function = false
+ends = ['1']
+converges = ['33/32', '3/2', '6']
+diverges = ['1', '-4', '1/2', '31/32']
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{3^p}{n^p}'
+variable = 'p'
+function = false
+ends = ['1']
+converges = ['33/32', '3/2', '6']
+diverges = ['1', '-4', '1/2', '31/32']
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{1}{n(\ln n)^p}'
+variable = 'p'
+function = false
+logarithms = true
+ends = ['1']
+converges = ['33/32', '3/2', '6']
+diverges = ['1', '-4', '1/2', '31/32']
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} n(1+n^2)^p'
+variable = 'p'
+function = false
+ends = ['-1']
+converges = ['-6', '-3/2', '-33/32']
+diverges = ['-1', '-31/32', '-1/2', '4']
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\ln n}{n^p}'
+variable = 'p'
+function = false
+logarithms = true
+ends = ['1']
+converges = ['33/32', '3/2', '6']
+diverges = ['1', '-4', '1/2', '31/32']
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^{n-1}}{n^p}'
+variable = 'p'
+function = false
+ends = ['0']
+converges = ['1/32', '1/2', '5']
+diverges = ['0', '-5', '-1/2', '-1/32']
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{(-1)^{n-1}(\ln n)^p}{n}'
+variable = 'p'
+function = false
+logarithms = true
+ends = []
+converges = ['-60/7', '-9/7', '-4/7', '0', '3/7', '10/7', '50/7']
+diverges = []
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} (-1)^n \frac{\ln n}{n^p}'
+variable = 'p'
+function = false
+logarithms = true
+ends = ['0']
+converges = ['1/32', '1/2', '5']
+diverges = ['0', '-5', '-1/2', '-1/32']
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{1}{n^p \ln n}'
+variable = 'p'
+function = false
+logarithms = true
+ends = ['1']
+converges = ['33/32', '3/2', '6']
+diverges = ['1', '-4', '1/2', '31/32']
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{1}{n^p (\ln n)^2}'
+variable = 'p'
+function = false
+logarithms = true
+ends = ['1']
+converges = ['1', '33/32', '3/2', '6']
+diverges = ['-4', '1/2', '31/32']
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{1}{(n\ln n)^p}'
+variable = 'p'
+function = false
+logarithms = true
+ends = ['1']
+converges = ['33/32', '3/2', '6']
+diverges = ['1', '-4', '1/2', '31/32']
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{n^p}{2^n}'
+variable = 'p'
+function = false
+ends = []
+converges = ['-60/7', '-9/7', '-4/7', '0', '3/7', '10/7', '50/7']
+diverges = []
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{2^n}{n^p}'
+variable = 'p'
+function = false
+ends = []
+converges = []
+diverges = ['-60/7', '-9/7', '-4/7', '0', '3/7', '10/7', '50/7']
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{n^p}{n!}'
+variable = 'p'
+function = false
+ends = []
+converges = ['-60/7', '-9/7', '-4/7', '0', '3/7', '10/7', '50/7']
+diverges = []
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{(\ln n)^p}{n^2}'
+variable = 'p'
+function = false
+logarithms = true
+ends = []
+converges = ['-60/7', '-9/7', '-4/7', '0', '3/7', '10/7', '50/7']
+diverges = []
+
+[[series]]
+latex = '\sum_{n=2}^{\infty} \frac{(\ln n)^p}{\sqrt{n}}'
+variable = 'p'
+function = false
+logarithms = true
+ends = []
+converges = []
+diverges = ['-60/7', '-9/7', '-4/7', '0', '3/7', '10/7', '50/7']
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} (-1)^n n^{2p-1}'
+variable = 'p'
+function = false
+ends = ['\frac{1}{2}']
+converges = ['-9/2', '0', '15/32']
+diverges = ['\frac{1}{2}', '17/32', '1', '11/2']
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{\sqrt{n+1}-\sqrt{n}}{n^p}'
+variable = 'p'
+function = false
+ends = ['\frac{1}{2}']
+converges = ['17/32', '1', '11/2']
+diverges = ['\frac{1}{2}', '-9/2', '0', '15/32']
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \left(\sin\frac{1}{n}\right)^p'
+variable = 'p'
+function = false
+ends = ['1']
+converges = ['33/32', '3/2', '6']
+diverges = ['1', '-4', '1/2', '31/32']
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \left(1-\cos\frac{1}{n}\right)^a'
+like = '\sum_{n=1}^{\infty} \left(2\sin^2\frac{1}{2n}\right)^a'
+variable = 'a'
+function = false
+ends = ['\frac{1}{2}']
+converges = ['17/32', '1', '11/2']
+diverges = ['\frac{1}{2}', '-9/2', '0', '15/32']
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{n^a}{n^3+1}'
+variable = 'a'
+function = false
+ends = ['2']
+converges = ['-3', '3/2', '63/32']
+diverges = ['2', '65/32', '5/2', '7']
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{\sqrt{n}(n^p)}'
+variable = 'p'
+function = false
+ends = ['\frac{1}{2}']
+converges = ['17/32', '1', '11/2']
+diverges = ['\frac{1}{2}', '-9/2', '0', '15/32']
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \left(\frac{n}{n^2+1}\right)^p'
+variable = 'p'
+function = false
+ends = ['1']
+converges = ['33/32', '3/2', '6']
+diverges = ['1', '-4', '1/2', '31/32']
+
+[[series]]
+latex = '\sum_{n=1}^{\infty} \frac{1}{n^p \ln(n+1)}'
+variable = 'p'
+function = false
+logarithms = true
+ends = ['1']
+converges = ['33/32', '3/2', '6']
+diverges = ['1', '-4', '1/2', '31/32']
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{1}{(n+2)^p (\ln(n+2))^2}'
+variable = 'p'
+function = false
+logarithms = true
+ends = ['1']
+converges = ['1', '33/32', '3/2', '6']
+diverges = ['-4', '1/2', '31/32']
+
+[[series]]
+latex = '\sum_{n=0}^{\infty} \frac{1}{(n^2+1)^p}'
+variable = 'p'
+function = false
+ends = ['\frac{1}{2}']
+converges = ['17/32', '1', '11/2']
+diverges = ['\frac{1}{2}', '-9/2', '0', '15/32']

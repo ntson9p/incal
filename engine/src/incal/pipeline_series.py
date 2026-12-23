@@ -71,7 +71,13 @@ from incal.ir.nodes import (
 from incal.ir.normal import canonical_key, rational_value
 from incal.ir.subst import free_letters, substitute
 from incal.pipeline_analysis import unsolved
-from incal.pipeline_power import Function, sum_as_function, variable_of, where_it_converges
+from incal.pipeline_power import (
+    Function,
+    for_which_exponents,
+    sum_as_function,
+    variable_of,
+    where_it_converges,
+)
 from incal.present.document import math_doc, steps_doc
 from incal.present.latex import to_latex
 from incal.present.messages import Bundle, MathValue
@@ -167,7 +173,10 @@ def _with_letters(source: str, problem: Problem, bundle: Bundle, letters: set[Sy
         return unsolved(source, problem, bundle, "series-which-letter")
     asked = replace(problem, variable=x)
     ctx = Context(variable=x, locale=bundle.locale)
-    found = where_it_converges(goal, x, ctx, _integral_solver(ctx))
+    integrate = _integral_solver(ctx)
+    found = where_it_converges(goal, x, ctx, integrate)
+    if found is None and letters == {x}:
+        found = for_which_exponents(goal, x, ctx, integrate)
     if found is None:
         return unsolved(source, asked, bundle, "series-letters-unknown")
     d, status = found
