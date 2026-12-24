@@ -20,7 +20,6 @@ route-ode-twice = A value is given twice.
 assume-ode-function = We read y as a function, because the equation has a derivative of an expression with y in it.
 
 # -- what the pipeline says
-ode-order-not-yet = This is a differential equation of order { $order }. We can solve only equations of the first order yet.
 ode-system-not-yet = This is a system of differential equations. We cannot solve systems of differential equations yet.
 ode-no-formula = We do not find a formula for the solutions of this differential equation. Many differential equations do not have one.
 ode-values-not-used = The solutions are { $solutions }. But we do not find the one with { $given }.

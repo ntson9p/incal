@@ -6,17 +6,16 @@ one that passes every check is shown: each part of it solves the equation
 (:mod:`incal.verify.ode_solutions`), and every step holds
 (:mod:`incal.verify.ode_steps`). An answer that holds only for ``x > 0`` says so.
 
-Equations of a higher order and systems follow with P5.11 and P5.12."""
+Systems follow with P5.12."""
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import replace
 from typing import Final
 
 from incal.core.rules import Context, Solver
 from incal.core.steps import Derivation, Step, StepKind, Verification, VStatus
-from incal.ir.build import num
 from incal.ir.nodes import Expr, Gt, In, Int, Lt, Sym, Tuple
 from incal.ir.normal import rational_value
 from incal.pipeline_analysis import unsolved
@@ -37,12 +36,14 @@ from incal.solvers.odes.starting import (
     with_values,
     without_value,
 )
+from incal.solvers.odes.starting_higher import with_all_values
 from incal.verify.check import worst_status
 from incal.verify.intervals import UnsupportedError
 from incal.verify.ode_intervals import on_one_interval, only_one
-from incal.verify.ode_solutions import EDGE, SEVERAL, complete
+from incal.verify.ode_solutions import EDGE, ELSEWHERE, SEVERAL, complete
 from incal.verify.ode_steps import verify_ode_steps
-from incal.verify.odes import Ode, branches, fits, solves, worst
+from incal.verify.ode_values import complete_with_values
+from incal.verify.odes import Branch, Ode, branches, fits, solves, worst
 
 KINDS: Final = ("ode",)
 _SHOWN: Final = (VStatus.PASSED, VStatus.NUMERIC)
@@ -59,10 +60,6 @@ def solve_ode_problem(
     assert ode is not None
     if len(ode.names) > 1:
         return unsolved(source, problem, bundle, "ode-system-not-yet")
-    if ode.order > 1:
-        return unsolved(
-            source, problem, bundle, "ode-order-not-yet", {"order": _math(num(ode.order))}
-        )
     ctx = Context(variable=ode.x, locale=bundle.locale, fallback=fallback)
     q = Question(ode, Names.of(ode), ctx)
     try:
@@ -156,7 +153,8 @@ def _first(q: Question, found: Solution) -> tuple[Solution, Derivation, Verifica
     """This answer, or the one for ``x > 0`` only, with the given values."""
     for solution in (found, *_on_one_side(q, found)):
         general = replace(with_letters(q.ode, solution), ode=replace(q.ode, given=()))
-        for one in with_values(q, general) if q.ode.given else (general,):
+        way = with_values if q.order == 1 else with_all_values
+        for one in way(q, general) if q.ode.given else (general,):
             last = with_letters(one.ode or q.ode, one)
             shown = confirmed(q.ode, last)
             if shown is not None:
@@ -227,7 +225,8 @@ def confirmed(asked: Ode, found: Solution) -> tuple[Derivation, Verification] | 
     answer = either(found.parts)
     ode = found.ode or asked
     if isinstance(answer, In):
-        return _no_solution(asked, found, steps)
+        way = _no_solution if asked.order == 1 else _contradicted
+        return way(asked, found, steps)
     try:
         parts = branches(ode, answer)
         checks = [solves(ode, p, found.where, symbolic) for p in parts]
@@ -238,7 +237,7 @@ def confirmed(asked: Ode, found: Solution) -> tuple[Derivation, Verification] | 
         checks += [on_one_interval(with_given, p, found.where) for p in parts]
         if worst(checks).status not in _SHOWN:
             return None
-        whole = complete(ode, parts, found.where)
+        whole = _complete(ode, parts, found)
     except UnsupportedError:
         return None
     if whole.status not in _SHOWN and whole not in (SEVERAL, EDGE):
@@ -254,6 +253,32 @@ def confirmed(asked: Ode, found: Solution) -> tuple[Derivation, Verification] | 
     return d, Verification(status, f"every step; {last.method}")
 
 
+def _complete(ode: Ode, parts: Sequence[Branch], found: Solution) -> Verification:
+    """No solution is missing. Values at several places leave some of the constants."""
+    whole = complete(ode, parts, found.where)
+    before = found.general
+    if whole != ELSEWHERE or before is None:
+        return whole
+    return complete_with_values(ode, either(before.parts), parts, before.where)
+
+
+def _contradicted(
+    asked: Ode, found: Solution, steps: tuple[Step, ...]
+) -> tuple[Derivation, Verification] | None:
+    """No solution with ``C_1, …, C_n`` has the given values."""
+    before = found.general
+    assert before is not None
+    try:
+        whole = complete_with_values(asked, either(before.parts), (), before.where)
+    except UnsupportedError:
+        return None
+    d = Derivation(problem_of(asked), found.parts[0], found.steps, 0.0)
+    d = verify_ode_steps(d, asked, before.where)
+    if whole.status not in _SHOWN or worst_status(d.steps) not in _SHOWN:
+        return None
+    return replace(d, steps=(*steps, *d.steps)), whole
+
+
 def problem_of(ode: Ode) -> Expr:
     """The equations as they are asked."""
     if len(ode.equations) == 1:
@@ -266,12 +291,16 @@ def _notes(ode: Ode, found: Solution) -> list[Note]:
     if len(found.constants) == 1:
         key = "ode-one-constant" if not ode.given else "ode-any-constant"
         notes.append((key, {"constant": _math(found.constants[0])}))
+    elif found.constants:
+        listed = Tuple(found.constants)
+        notes.append(("ode-several-constants", {"constants": _math(listed)}))
     if ode.given and not isinstance(found.parts[0], In):
         own = found.ode or ode
         parts = branches(own, either(found.parts))
-        sure = complete(own, parts, found.where)
+        sure = _complete(own, parts, found)
         if sure == SEVERAL:
-            notes.append(("ode-several-solutions", {"y": _math(Sym(ode.names[0]))}))
+            key = "ode-several-solutions" if ode.order == 1 else "ode-several-with-values"
+            notes.append((key, {"y": _math(Sym(ode.names[0]))}))
         if sure == EDGE:
             notes.append(("ode-start-at-edge", {}))
     return notes

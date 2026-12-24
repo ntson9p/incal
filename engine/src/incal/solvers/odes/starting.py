@@ -102,7 +102,7 @@ def with_values(q: Question, general: Solution) -> Iterator[Solution]:
     distinct: list[Solution] = []
     for one in found:
         known = any(_same_part(one.parts[0], other.parts[0]) for other in distinct)
-        if not known and _is_right(q, one):
+        if not known and is_right(q, one):
             distinct.append(one)
     if distinct:
         whole = distinct[0] if len(distinct) == 1 else _all_of(q, general, distinct)
@@ -136,7 +136,7 @@ def _with_more(q: Question, found: Solution, more: Sequence[Given]) -> Iterator[
         k = letters.pop(0)
         if at.lhs.free_of(k) and at.rhs.free_of(k):
             return
-        for found_value, steps in _values(q, at, k):
+        for found_value, steps in values_of(q, at, k):
             value = plain_logarithms(found_value)
             chosen = Eq(k, value)
             put = _bound(g, q.fact("letter-put", eq, at, _said(q, g), key="start-put"))
@@ -145,8 +145,8 @@ def _with_more(q: Question, found: Solution, more: Sequence[Given]) -> Iterator[
             end = q.fact("letter-solution", chosen, done, {"k": k, "value": value})
             new = _fixed(last.ode or q.ode, chosen)
             own = replace(q, ode=new)
-            tail = next(_finished(own, new.given[0], done, (put, solve, end), ()), None)
-            if tail is not None and _is_right(own, tail) and _has_places(own, tail):
+            tail = next(finished(own, new.given[0], done, (put, solve, end), ()), None)
+            if tail is not None and is_right(own, tail) and _has_places(own, tail):
                 last = replace(tail, general=last, ode=new, fixed=(*last.fixed, chosen))
                 break
         else:
@@ -185,7 +185,7 @@ def _in_order(e: Expr) -> list[Sym]:
     return list(dict.fromkeys(n for _, n in e.walk() if isinstance(n, Sym) and n in found))
 
 
-def _is_right(q: Question, found: Solution) -> bool:
+def is_right(q: Question, found: Solution) -> bool:
     """The formula with its constant is a solution: with the other value of ``C`` in
     ``4 = (0 + C)^2`` it can fail."""
     try:
@@ -274,7 +274,7 @@ def _of_part(
     letters = constants or whole
     if not letters:
         if same(at.lhs, at.rhs):
-            yield from _finished(q, g, eq, first, ())
+            yield from finished(q, g, eq, first, ())
         return
     c = letters[0]
     if at.lhs.free_of(c) and at.rhs.free_of(c):
@@ -284,7 +284,7 @@ def _of_part(
             yield Solution((eq,), (*first, put, every), (c,), general.conditions)
         return
     put = _bound(g, q.fact("start-put", eq, at, _said(q, g)))
-    for value, steps in _values(q, at, c):
+    for value, steps in values_of(q, at, c):
         if not same(*(substitute(e, {c: value}) for e in at.children())):
             continue  # 1 = -\frac{1}{\sqrt C} has no solution
         chosen = Eq(c, value)
@@ -297,7 +297,7 @@ def _of_part(
         solve = q.fact("start-constant", at, chosen, said, steps, key=key)
         done = _with_constant(q, eq, c, value)
         last = q.fact("start-solution", chosen, done, {"c": c, "value": value})
-        yield from _finished(q, g, done, (*first, put, solve, last), where)
+        yield from finished(q, g, done, (*first, put, solve, last), where)
 
 
 def _always(c: Expr) -> bool:
@@ -359,7 +359,7 @@ def _valued(e: Expr) -> Expr:
     return neat(evaluated(neat(evaluated(e))))
 
 
-def _values(q: Question, at: Eq, c: Sym) -> Iterator[tuple[Expr, tuple[Step, ...]]]:
+def values_of(q: Question, at: Eq, c: Sym) -> Iterator[tuple[Expr, tuple[Step, ...]]]:
     """The values of the constant, and the steps to them."""
     if c in {at.lhs, at.rhs}:
         yield (at.lhs if at.rhs == c else at.rhs), ()
@@ -467,7 +467,7 @@ class _Range:
         return () if self.hi is None else (Lt(x, self.hi),)
 
 
-def _finished(
+def finished(
     q: Question, g: Given, eq: Eq, steps: tuple[Step, ...], where: Iterable[Expr]
 ) -> Iterator[Solution]:
     """The solution with the interval on which it holds. ``y = \\frac{x^2}{4}`` with
@@ -618,18 +618,24 @@ def _largest(q: Question, x0: Mpc, f: Expr, where: tuple[Expr, ...]) -> _Range |
     the equation have values and the conditions hold. The derivative is the one of the
     formula, or the slope that the equation gives (:func:`incal.verify.ode_intervals.needed`)."""
     lhs, rhs = q.equation.children()
+    rows, tops = [f], []
     try:
-        rates = [rate_of(f, q.x)]
+        for _ in range(q.order - 1):
+            rows.append(rate_of(rows[-1], q.x))
+        tops.append(rate_of(rows[-1], q.x))
     except UnsupportedError:
-        rates = []
-    given = slope_from(lhs, rhs, q.slope)
+        if len(rows) < q.order:
+            return None
+    last = q.letter(q.order)
+    given = slope_from(lhs, rhs, last)
     if given is not None:
-        rates.append(given if given == rhs else neat(given))
+        tops.append(given if given == rhs else neat(given))
+    lower: dict[Expr, Expr] = {q.letter(k): e for k, e in enumerate(rows)}
     best: _Range | None = None
-    for rate in rates:
-        slope = substitute(rate, {q.y: f})
-        put: dict[Expr, Expr] = {q.y: f, q.slope: slope}
-        found = _where_all(q, (f, slope, substitute(lhs, put), substitute(rhs, put)), x0)
+    for rate in tops:
+        top = substitute(rate, lower)
+        put = {**lower, last: top}
+        found = _where_all(q, (*rows, top, substitute(lhs, put), substitute(rhs, put)), x0)
         if found is not None and (best is None or _is_larger(q, found, best)):
             best = found
     for c in where if best is not None else ():
@@ -894,6 +900,7 @@ def impossible(q: Question) -> Solution | None:
     if g.order:
         return None
     put: dict[Expr, Expr] = {q.x: g.at, q.y: g.value}
+    put |= {q.letter(h.order): h.value for h in q.ode.given if h.at == g.at}
     none = In(q.said(q.y), EMPTY_SET)
     missing = without_value(q, g)
     if missing is not None:
@@ -901,7 +908,8 @@ def impossible(q: Question) -> Solution | None:
         step = q.fact("start-none", q.ode.equations[0], none, params, key="start-no-value")
         return Solution((none,), (_bound(g, step),))
     lhs, rhs = (_valued(substitute(e, put)) for e in q.equation.children())
-    if not (lhs.free_of(q.slope) and rhs.free_of(q.slope)) or same(lhs, rhs):
+    slopes = [q.letter(k) for k in range(1, q.order + 1)]
+    if any(not (lhs.free_of(p) and rhs.free_of(p)) for p in slopes) or same(lhs, rhs):
         return None
     if any(_value(q, e) is None for e in (lhs, rhs)):
         return None
@@ -910,4 +918,13 @@ def impossible(q: Question) -> Solution | None:
     return Solution((none,), (_bound(g, step),))
 
 
-__all__ = ["given_statement", "impossible", "misses", "with_values", "without_value"]
+__all__ = [
+    "finished",
+    "given_statement",
+    "impossible",
+    "is_right",
+    "misses",
+    "values_of",
+    "with_values",
+    "without_value",
+]

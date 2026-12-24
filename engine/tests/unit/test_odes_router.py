@@ -134,7 +134,7 @@ def test_other_tasks_do_not_take_differential_equations() -> None:
 # -- the answer until the solver is there ----------------------------------------------------------
 def test_the_answer_says_that_the_solver_is_not_there_yet() -> None:
     document = solve("y''=2xy,y(0)=1,y'(0)=0")
-    assert (document["status"], document["error_key"]) == ("unsolved", "ode-order-not-yet")
+    assert (document["status"], document["error_key"]) == ("unsolved", "ode-no-formula")
     assert document["problem"]["latex"] == r"y'' = 2xy,\ y(0) = 1,\ y'(0) = 0"
     assert solve("x'=y,y'=-x")["error_key"] == "ode-system-not-yet"
     assert solve(r"y'=y,y(0)=\frac{1}{0}")["error_key"] == "undefined-division"

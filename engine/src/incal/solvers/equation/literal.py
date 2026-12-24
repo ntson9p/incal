@@ -748,7 +748,7 @@ def _root(s: Steps, x: Sym, n: int) -> bool:
     if _is_zero(k):
         s.go(Eq(x, Int(0)), "eq.root", "eq-root-zero", {"x": x, "power": current.lhs, "k": k})
         return True
-    square = _square_base(k) if n == 2 else None
+    square = square_base(k) if n == 2 else None
     r = square or (Root(k) if n == 2 else Root(k, Int(n)))
     params: dict[str, Param] = {"x": x, "power": current.lhs, "k": k, "n": n, "root": r}
     if n % 2 == 1:
@@ -765,14 +765,14 @@ def _root(s: Steps, x: Sym, n: int) -> bool:
     return True
 
 
-def _square_base(k: Expr) -> Expr | None:
+def square_base(k: Expr) -> Expr | None:
     """``2a`` for ``4a^2``, ``\\sqrt 2\\,a`` for ``2a^2``: the solutions of ``x^2 = 4a^2`` are
     ``\\pm 2a``, whatever the sign of ``a`` is."""
     if isinstance(k, Frac):
-        above, below = _square_base(k.num), _square_base(k.den)
+        above, below = square_base(k.num), square_base(k.den)
         return None if above is None or below is None else Frac(above, below)
     if isinstance(k, Mul):
-        bases = [_square_base(f) for f in k.factors]
+        bases = [square_base(f) for f in k.factors]
         found = [b for b in bases if b is not None]
         return mul(*found) if len(found) == len(bases) else None
     if isinstance(k, Int):
@@ -809,9 +809,9 @@ def _quadratic(s: Steps, left: list[Expr], right: list[Expr], x: Sym, ctx: Conte
     d = expand(sub(power(b, 2), mul(Int(4), a, c)))
     plain = Facts()
     conditions: list[Condition] = list(nonzero_conditions(a))
-    if _square_base(d) is None and not plain.nonnegative(d):
+    if square_base(d) is None and not plain.nonnegative(d):
         conditions.append(nonnegative_condition(d))
-    root = _square_base(d) or Root(d)
+    root = square_base(d) or Root(d)
     top_plus = _top(b, root, 1)
     top_minus = _top(b, root, -1)
     bottom = expand(mul(Int(2), a))

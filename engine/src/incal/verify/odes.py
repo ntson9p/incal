@@ -121,9 +121,20 @@ class Ode:
 
     def about(self, name: str, equation: Eq) -> Ode:
         """The question about another function that is ``equation``: ``u`` after a
-        substitution."""
+        substitution, also with another variable, ``v\\frac{dv}{dy} = 2y``."""
+        found = [
+            n
+            for _, n in equation.walk()
+            if isinstance(n, Derivative) and isinstance(n.expr, Apply) and n.expr.fn == name
+        ]
+        x = found[0].var if found else self.x
+        assert isinstance(x, Sym)
+        order = max((n.order for n in found), default=1)
         kept = tuple(c for c in self.conditions if not any(c.contains(f) for f in self.functions))
-        return Ode((name,), self.x, (equation,), (1,), (), kept, self.notation)
+        notation = self.notation
+        if x != self.x:
+            kept, notation = tuple(c for c in kept if c.free_of(self.x)), ()
+        return Ode((name,), x, (equation,), (order,), (), kept, notation)
 
     @property
     def letters(self) -> tuple[Sym, ...]:

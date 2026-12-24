@@ -92,6 +92,10 @@ SEVERAL: Final = Verification(
 """The theorem on the one solution with given values does not hold at this place."""
 EDGE: Final = Verification(VStatus.UNKNOWN, "the equation has no value at the starting place")
 """Solutions next to this place can have the given value there."""
+ELSEWHERE: Final = Verification(
+    VStatus.UNKNOWN, "the values are not the starting values at one place"
+)
+"""See :mod:`incal.verify.ode_values`."""
 NO_SLOPE: Final = Verification(VStatus.UNKNOWN, "no slope at the starting place")
 
 
@@ -478,7 +482,7 @@ class _Look:
         given = {g.order: g for g in self.ode.given}
         same_place = all(g.at == self.ode.given[0].at for g in self.ode.given)
         if set(given) != set(range(n)) or len(self.ode.given) != n or not same_place:
-            return _verdict(VStatus.UNKNOWN, "the values are not the starting values at one place")
+            return ELSEWHERE
         x0 = real_value(given[0].at, self.numbers())
         start = [real_value(given[k].value, self.numbers()) for k in range(n)]
         known = [v for v in start if v is not None]

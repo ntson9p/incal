@@ -105,6 +105,8 @@ class Names:
     """The letters in use."""
 
     used: set[str] = field(default_factory=set)
+    several: bool = False
+    """The solutions have several constants, ``C_1, C_2, …``"""
 
     @staticmethod
     def of(ode: Ode) -> Names:
@@ -112,7 +114,7 @@ class Names:
         return Names(found | {name.partition("_")[0] for name in found})
 
     def copy(self) -> Names:
-        return Names(set(self.used))
+        return Names(set(self.used), self.several)
 
     def new(self, wanted: str) -> Sym:
         """The first of the letters (separated by spaces) that is not in use."""
@@ -123,7 +125,13 @@ class Names:
         return Sym(name)
 
     def constant(self) -> Sym:
-        return self.new("C K D")
+        if not self.several:
+            return self.new("C K D")
+        first = next(w for w in ("C", "K", "D", "M") if w not in self.used)
+        return self.new(" ".join(f"{first}_{i}" for i in range(1, 100)))
+
+    def constants(self, count: int) -> tuple[Sym, ...]:
+        return tuple(self.constant() for _ in range(count))
 
 
 # -- the question ----------------------------------------------------------------------------------
@@ -168,16 +176,22 @@ class Question:
         (eq,) = self.ode.equations
         return Eq(self.read(eq.lhs), self.read(eq.rhs))
 
+    @property
+    def order(self) -> int:
+        return self.ode.orders[0]
+
+    def letter(self, k: int) -> Sym:
+        """``y^{(k)}`` as a letter."""
+        return jet(self.ode.names[0], k) if k else self.y
+
     def read(self, e: Expr) -> Expr:
         return substitute(in_letters(e, self.ode), {jet(self.ode.names[0], 0): self.y})
 
     def said(self, e: Expr) -> Expr:
-        """``e`` with the function and its derivative for their letters."""
+        """``e`` with the function and its derivatives for their letters."""
         name = self.ode.names[0]
-        back: dict[Expr, Expr] = {
-            self.y: self.ode.function(name),
-            self.slope: self.ode.derivative(name),
-        }
+        orders = range(max(1, self.order) + 1)
+        back: dict[Expr, Expr] = {self.letter(k): self.ode.derivative(name, k) for k in orders}
         return substitute(e, back)
 
     def eq(self, lhs: Expr, rhs: Expr) -> Eq:

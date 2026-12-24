@@ -1,0 +1,143 @@
+# Differential equations of the second and higher order (ADR-0020 §6).
+
+# -- the form of a linear equation
+ode-arrange = We bring all terms with { $y } to the left side, the highest derivative first, and the rest to the right side.
+    .title = Write the equation in order
+ode-arrange-over = We divide the equation by { $factor }.
+    .title = Divide the equation
+ode-arrange-times = We multiply the equation by { $factor }. Then each derivative has the power of { $x } in front that belongs to its order.
+    .title = Multiply the equation
+
+# -- the two parts of the solution
+ode-split = The equation is linear. When we subtract two of its solutions, the right side drops out: the difference solves the equation with 0 on the right side. So every solution is \({ $y } = { $y_h } + { $y_p }\), where { $y_p } is one solution of the whole equation and { $y_h } is any solution of { $equation }. We start with { $y_h }.
+    .title = Split the solution into two parts
+ode-sum = We add the two parts. These are all solutions.
+    .title = Add the two parts
+
+# -- the characteristic equation
+ode-characteristic = Each derivative of an exponential function is a multiple of it. So we try \({ $y_h } = { $try }\): each derivative brings one factor { $r }. We divide by { $try }, which is never 0. What is left is the characteristic equation.
+    .title = Find the characteristic equation
+ode-characteristic-powers = In each term the power of { $x } fits the order of the derivative. So we try a power, \({ $y_h } = { $try }\): each term is then a multiple of { $try }. We divide by it, and { $products } is left. We multiply this out.
+    .title = Find the characteristic equation
+ode-roots = We solve the characteristic equation.
+    .title = Solve the characteristic equation
+ode-roots-double = We solve the characteristic equation. It is a square, so { $root } is a double root.
+    .title = Solve the characteristic equation
+ode-roots-one = We solve the characteristic equation. { $root } is its only root, and it counts { $times } times.
+    .title = Solve the characteristic equation
+ode-roots-repeated = We solve the characteristic equation. The root { $root } counts { $times } times.
+    .title = Solve the characteristic equation
+ode-roots-complex-pair = The characteristic equation has no real roots. We solve it with complex numbers, where \(i^2 = -1\).
+    .title = Solve the characteristic equation
+ode-roots-complex = Not all roots of the characteristic equation are real. We solve it with complex numbers, where \(i^2 = -1\).
+    .title = Solve the characteristic equation
+ode-roots-complex-repeated = We solve the characteristic equation with complex numbers, where \(i^2 = -1\). The root { $root } and the one with the other sign of \(i\) count { $times } times each.
+    .title = Solve the characteristic equation
+ode-roots-complex-and-repeated = Not all roots of the characteristic equation are real. We solve it with complex numbers, where \(i^2 = -1\). The root { $root } counts { $times } times.
+    .title = Solve the characteristic equation
+ode-char-factor = We write the left side as a product.
+    .title = Factor
+ode-char-square = We solve for \({ $r }^2\). The square of { $r } is negative, so the roots are { $root }.
+    .title = Take the square root
+ode-char-formula = The quadratic formula with \(a = { $a }\), \(b = { $b }\) and \(c = { $c }\) gives the roots. The number under the root is \(b^2 - 4ac = { $d }\). It is negative, so \(i\) comes in.
+    .title = Use the quadratic formula
+
+# -- the solutions with 0 on the right side
+ode-general-part = Each root { $r } gives the solution \(e^{ "{" }{ $r }{ $x }{ "}" }\). The equation is linear with 0 on the right side, so sums and multiples of solutions are solutions too. There are as many constants as the order of the equation, so these are all.
+    .title = Write down the solutions
+ode-general-part-repeated = The root { $r } gives the solution \(e^{ "{" }{ $r }{ $x }{ "}" }\). It counts several times, and each time more gives another solution with one more factor { $x }. Sums and multiples of solutions are solutions too. There are as many constants as the order of the equation, so these are all.
+    .title = Write down the solutions
+ode-general-part-complex = A pair of roots \(a \pm bi\) gives the two real solutions \(e^{ "{" }a{ $x }{ "}" }\cos b{ $x }\) and \(e^{ "{" }a{ $x }{ "}" }\sin b{ $x }\), because \(e^{ "{" }(a + bi){ $x }{ "}" } = e^{ "{" }a{ $x }{ "}" }(\cos b{ $x } + i\sin b{ $x })\). Sums and multiples of solutions are solutions too. There are as many constants as the order of the equation, so these are all.
+    .title = Write down the solutions
+ode-general-part-mixed = A real root { $r } gives the solution \(e^{ "{" }{ $r }{ $x }{ "}" }\), and a pair \(a \pm bi\) gives \(e^{ "{" }a{ $x }{ "}" }\cos b{ $x }\) and \(e^{ "{" }a{ $x }{ "}" }\sin b{ $x }\). A root that counts several times gives each time another solution with one more factor { $x }. Sums and multiples of solutions are solutions too. There are as many constants as the order of the equation, so these are all.
+    .title = Write down the solutions
+
+# -- the same for powers
+ode-general-part-powers = Each root { $r } gives a power as a solution. The bars make it one for negative numbers too. The equation is linear with 0 on the right side, so sums and multiples of solutions are solutions too. There are as many constants as the order of the equation, so these are all.
+    .title = Write down the solutions
+ode-general-part-powers-plain = Each root { $r } gives a power as a solution. The equation is linear with 0 on the right side, so sums and multiples of solutions are solutions too. There are as many constants as the order of the equation, so these are all.
+    .title = Write down the solutions
+ode-general-part-powers-repeated = The root { $r } gives a power as a solution. It counts several times, and each time more gives another solution with one more factor { $t }. Sums and multiples of solutions are solutions too. There are as many constants as the order of the equation, so these are all.
+    .title = Write down the solutions
+ode-general-part-powers-complex = For a pair of roots \(a \pm bi\) we write the power as \(e^{ "{" }{ $r }{ $t }{ "}" }\). Its real parts are the two solutions: the power with the exponent \(a\), times the cosine or the sine of \(b{ $t }\). Sums and multiples of solutions are solutions too. There are as many constants as the order of the equation, so these are all.
+    .title = Write down the solutions
+ode-general-part-powers-mixed = A real root gives a power as a solution. A pair of roots \(a \pm bi\) gives the power with the exponent \(a\), times the cosine or the sine of \(b{ $t }\). A root that counts several times gives each time another solution with one more factor { $t }. Sums and multiples of solutions are solutions too. There are as many constants as the order of the equation, so these are all.
+    .title = Write down the solutions
+
+# -- undetermined coefficients
+ode-rewrite = We write the right side as a sum of terms that we know a solution for.
+    .title = Rewrite the right side
+ode-particular = Now we look for one solution { $y_p } of the whole equation. We choose a form with unknown numbers in it and find the numbers.
+    .title = Find one solution
+ode-particular-sum = Now we look for one solution { $y_p } of the whole equation. We find a solution for each part of the right side. The equation is linear, so their sum { $sum } is a solution for the whole right side.
+    .title = Find one solution
+ode-part = We find a solution { $y_p } for the part { $right } of the right side.
+    .title = Find a solution for { $right }
+ode-guess = Derivatives of { $right } are functions of the same kind. So we look for a solution of this kind, with unknown numbers.
+    .title = Choose the form of the solution
+ode-guess-constant = The right side is a number. So we look for a solution that is a number.
+    .title = Choose the form of the solution
+ode-guess-raised = Derivatives of { $right } are functions of the same kind. But a function of this kind already solves the equation with 0 on the right side, so it cannot give { $right }. We multiply by { $power }.
+    .title = Choose the form of the solution
+ode-guess-rates = We work out the derivatives of { $y_p }.
+    .title = Differentiate
+ode-put-in = We put { $y_p } and its derivatives into the equation.
+    .title = Put them into the equation
+ode-compare = Both sides are the same for every { $x } only when the numbers in front of the same functions are the same.
+    .title = Compare the numbers
+ode-compare-one = Both sides are the same for every { $x } only when the numbers in front of the function are the same.
+    .title = Compare the numbers
+ode-unknowns = We solve for the unknown numbers.
+    .title = Find the numbers
+
+# -- variation of parameters
+ode-variation = Now we look for one solution { $y_p } of the whole equation. We take the solutions of the equation with 0 on the right side and replace the constants by functions: \({ $y_p } = { $sum }\).
+    .title = Find one solution by variation of parameters
+ode-leading = We divide by { $factor }, so that the highest derivative has the factor 1.
+    .title = Divide the equation
+ode-wronskian = We call the solutions { $first } to { $last }. Their Wronskian \({ $W }\) is the determinant with these functions in the first row and their derivatives below.
+    .title = Work out the Wronskian
+ode-wronskian-two = We take \({ $first }\) and \({ $last }\). Their Wronskian is \({ $W } = y_1y_2' - y_2y_1'\).
+    .title = Work out the Wronskian
+ode-rates = We ask for \(u_1'y_1 + u_2'y_2 = 0\). Then the equation says \(u_1'y_1' + u_2'y_2' = { $f }\). These two equations give \(u_1' = -\frac{ "{" }y_2 \cdot { $f }{ "}" }{ "{" }{ $W }{ "}" }\) and \(u_2' = \frac{ "{" }y_1 \cdot { $f }{ "}" }{ "{" }{ $W }{ "}" }\).
+    .title = Find the derivatives of the new functions
+ode-rates-many = We ask that the terms with the derivatives of the new functions add up to 0 in all lower derivatives of { $y_p }. Then the equation says that they add up to { $f } in the last one. Cramer's rule solves this system.
+    .title = Find the derivatives of the new functions
+ode-rate-integrals = We integrate. We need only one solution, so we leave out the constants.
+    .title = Integrate
+
+# -- lower orders
+ode-integrate-once = We integrate both sides. { $c } can be any number.
+    .title = Integrate to get { $left }
+ode-integrate-again = We integrate again. The constants are integrated too, and { $c } can be any number.
+    .title = Integrate to get { $left }
+ode-rename = A constant divided by a number is again any number, so we keep its name.
+    .title = Simplify the constants
+ode-lower = There is no { $y } in the equation, only its derivatives. So we put \({ $v } = { $slope }\). Then \({ $dv } = { $next }\), and the equation for { $v } has a lower order.
+    .title = Put { $v } for { $slope }
+ode-lower-in-function = There is no { $x } in the equation. So we look at the derivative as a function of { $y }: \({ $slope } = { $v }({ $y })\). By the chain rule \({ $second } = { $rate } \cdot { $slope } = { $v }{ $rate }\). This gives an equation of the first order for { $v }.
+    .title = Put { $v } for { $slope }
+ode-again = We solve this equation for { $y } on its own.
+    .title = Solve the equation for { $y }
+ode-collect = The solutions are those of all cases.
+    .title = Put the cases together
+
+# -- given values
+ode-start-part-of = The solution with the given values is one of these. We look at { $part }.
+    .title = Choose the solution
+ode-general-rates = The values are given for a derivative too. So we differentiate the solutions.
+    .title = Differentiate the solutions
+ode-start-system = We put the given values { $given } into the formulas.
+    .title = Use the given values
+ode-start-constants = We solve for the constants.
+    .title = Find the constants
+ode-start-constants-free = We solve for the constants. The equations do not fix all of them.
+    .title = Find the constants
+ode-start-all = We put the constants into the solution.
+    .title = Write down the solution
+ode-start-impossible = These equations contradict each other: no constants solve all of them. So no solution has the values { $given }.
+    .title = See that there is no solution
+
+# -- the answer
+ode-several-constants = { $constants } are any numbers.
+ode-several-with-values = More than one solution can have the given values: at some place the equation does not say what the highest derivative of { $y } is, or this value does not change smoothly with { $y } and its derivatives. Solutions can be joined there.

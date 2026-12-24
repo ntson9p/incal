@@ -1,5 +1,4 @@
-r"""The methods for differential equations of the first order, in the order of
-ADR-0020 §6."""
+r"""The methods for differential equations of one function, in the order of ADR-0020 §6."""
 
 from __future__ import annotations
 
@@ -18,7 +17,9 @@ from incal.solvers.odes.common import (
     same,
 )
 from incal.solvers.odes.exact import exact, with_factor, written_exactly
+from incal.solvers.odes.higher import constant_coefficients, euler
 from incal.solvers.odes.linear import linear
+from incal.solvers.odes.lowering import integrated, without_function, without_variable
 from incal.solvers.odes.powers import by_slope, clairaut
 from incal.solvers.odes.reading import constants_where, slope_of
 from incal.solvers.odes.separable import direct, separable
@@ -47,6 +48,14 @@ METHODS: tuple[Method, ...] = (
 def methods(q: Question) -> tuple[Method, ...]:
     """The methods in their order. An equation written ``M\\,dx + N\\,dy = 0`` that is
     exact is solved as such, also when it is linear."""
+    if q.order > 1:
+        return (
+            integrated,
+            constant_coefficients,
+            euler,
+            without_function(solutions),
+            without_variable(solutions),
+        )
     if slope_of(q) is None:
         return (clairaut, by_slope(solutions))
     if written_exactly(q):
@@ -57,7 +66,9 @@ def methods(q: Question) -> tuple[Method, ...]:
 def solutions(q: Question) -> Iterator[Solution]:
     """The answers that the methods find, the best one first; each of them still has
     to pass the checks."""
-    hidden = _of_front(q)
+    hidden = _of_front(q) if q.order == 1 else ()
+    if q.order > 1:
+        q = replace(q, names=replace(q.names.copy(), several=True))
     for method in methods(q):
         fresh = replace(q, names=q.names.copy())
         for found in method(fresh):

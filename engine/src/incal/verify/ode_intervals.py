@@ -47,22 +47,24 @@ type Ways = tuple[tuple[Expr, ...], ...]
 
 def needed(ode: Ode, branch: Branch) -> Ways:
     """What must have a value for the formula to be a solution, in one of two ways: the
-    formula ``f``, its derivative, and the sides of the equation with these; or ``f``, the
-    slope ``g(x, f)`` that the equation gives, and the sides with this one. The second is
-    enough because a continuous function whose derivative is continuous next to a place has
-    it there too: ``y = \\frac{3}{4}x\\sqrt[3]{x}`` at 0, where the rule for the derivative
-    of ``\\sqrt[3]{x}`` divides by 0."""
+    formula ``f``, its derivatives, and the sides of the equation with these; or ``f`` and the
+    lower derivatives, the highest one ``g(x, f, f', …)`` that the equation gives, and the
+    sides with this one. The second is enough because a continuous function whose derivative
+    is continuous next to a place has it there too: ``y = \\frac{3}{4}x\\sqrt[3]{x}`` at 0,
+    where the rule for the derivative of ``\\sqrt[3]{x}`` divides by 0."""
     f = branch.formula
     if f is None:
         raise UnsupportedError("a solution that is no formula")
-    y, p = jet(branch.name, 0), jet(branch.name, 1)
+    n = ode.orders[0]
+    rows = branch.derivatives(n)
+    lower: dict[Expr, Expr] = {jet(branch.name, k): e for k, e in enumerate(rows[:-1])}
     ((lhs, rhs),) = sides(ode)
     out = []
-    for rate in (derivative(f, ode.x), slope_from(lhs, rhs, p)):
+    for rate in (rows[-1], slope_from(lhs, rhs, jet(branch.name, n))):
         if rate is not None:
-            slope = substitute(rate, {y: f})
-            put: dict[Expr, Expr] = {y: f, p: slope}
-            out.append((f, slope, substitute(lhs, put), substitute(rhs, put)))
+            top = substitute(rate, lower)
+            put = {**lower, jet(branch.name, n): top}
+            out.append((*rows[:-1], top, substitute(lhs, put), substitute(rhs, put)))
     return tuple(out)
 
 
@@ -141,12 +143,9 @@ def from_edge(ode: Ode, branch: Branch, at: Expr, where: Expr) -> Verification:
 def _is_edge(ode: Ode, at: Expr) -> bool:
     """The equation has no value at the starting place."""
     ((lhs, rhs),) = sides(ode)
-    given = [g.value for g in ode.given if g.at == at and not g.order]
-    return (
-        bool(given)
-        and undefined_at(substitute(sub(lhs, rhs), {ode.x: at, jet(ode.names[0], 0): given[0]}), {})
-        is not None
-    )
+    put: dict[Expr, Expr] = {jet(ode.names[0], g.order): g.value for g in ode.given if g.at == at}
+    given = jet(ode.names[0], 0) in put
+    return given and undefined_at(substitute(sub(lhs, rhs), {ode.x: at, **put}), {}) is not None
 
 
 def _from_start(where: Expr, at: Expr, x: Sym) -> Ge | Le | None:
@@ -229,6 +228,19 @@ def only_one(ode: Ode, branch: Branch) -> Verification:
         if not all(_is_met(_need(c, ode.x), lo, hi) for c in needs):
             return Verification(VStatus.UNKNOWN, "solutions can be joined between the places")
     return Verification(VStatus.NUMERIC, f"{len(needs)} conditions at {PLACES} places")
+
+
+def has_values_between(parts: Iterable[Expr], x: Sym, places: Sequence[Expr]) -> bool:
+    """The parts have values at the places and between them."""
+    whole = [e for e in parts if not e.free_of(x)]
+    if any({*e.free_symbols()} - {x} for e in (*whole, *places)):
+        return _always(whole, x)
+    needs = [_need(c, x) for c in _conditions(whole, x)]
+    with mpmath.workdps(DIGITS):
+        ends = [_number(at) for at in places]
+        lo, hi = min(ends), max(ends)
+        inside = lo == hi or all(_is_met(need, lo, hi) for need in needs)
+        return inside and not any(_fails_at(need, at) for need in needs for at in ends)
 
 
 def _is_bound(c: Expr, x: Sym) -> bool:
@@ -432,6 +444,7 @@ def _fails_at(need: _Need, end: Mpc) -> bool:
 
 __all__ = [
     "from_edge",
+    "has_values_between",
     "largest_interval",
     "needed",
     "on_one_interval",

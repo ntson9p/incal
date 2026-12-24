@@ -3,7 +3,7 @@
 Every step of a correct solution is changed on purpose: a term or a factor more in its
 result, another starting value, a condition that is shifted. A change that the verifier
 accepts would be an error that a reader could be shown. The equations are chosen so that
-every rule for equations of the first order occurs."""
+every rule occurs."""
 
 import re
 from collections.abc import Iterator
@@ -53,6 +53,24 @@ EQUATIONS = [
     r"2xy'=y,\ y(0)=0",
     r"xy'=ky,\ y(1)=2,\ y(2)=8",
     r"y'=2y,\ y(0)=1,\ y(1)=3",
+    r"y'''=x+1",
+    r"y''-3y'+2y=0",
+    r"y''+4y'+13y=0",
+    r"y'''-3y''+3y'-y=0",
+    r"y''-3y'+2y=x^2+e^x",
+    r"y''+4y=x\cos 2x",
+    r"y'''+y'=\sin^2 x",
+    r"2y''+2y=\tan x",
+    r"x^2y''-3xy'+4y=\ln x",
+    r"xy''-y'=x^2",
+    r"xy''+y'=0",
+    r"yy''=(y')^2",
+    r"y''=(y')^2+1",
+    r"y''-3y'+2y=0,\ y(0)=1,\ y'(0)=0",
+    r"y''=(y')^2,\ y(0)=5,\ y'(0)=0",
+    r"y''+y=\sec x,\ y(0)=1,\ y'(0)=2",
+    r"y''+y=0,\ y(0)=0,\ y(\pi)=0",
+    r"y''+y=0,\ y(0)=0,\ y(\pi)=1",
 ]
 
 Checked = tuple[Derivation, Ode, tuple[Expr, ...]]
