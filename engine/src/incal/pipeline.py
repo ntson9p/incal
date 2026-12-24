@@ -259,7 +259,9 @@ def _solve_problem(
     if problem.kind in RECURRENCE_KINDS:
         return solve_recurrence_problem(source, problem, bundle)
     if problem.kind in ODE_KINDS:
-        return solve_ode_problem(source, problem, bundle)
+        return solve_ode_problem(
+            source, problem, bundle, _gap_closer(complete) if use_oracle else None
+        )
     if problem.kind in SERIES_KINDS:
         return solve_series_problem(source, problem, bundle)
     outcome = _calculus_outcome(problem, bundle.locale, clock, use_oracle, complete=complete)

@@ -537,7 +537,36 @@ def _apply_derivative(e: Apply, x: Sym) -> Expr:
             return Neg(Frac(du, Root(Add((Int(1), Neg(Pow(u, Int(2))))))))
         case "abs":
             return Frac(Mul((u, du)), e)
-    raise UnsupportedError(f"the function {e.fn}")
+    special = _special_slope(e.fn, u)
+    if special is None:
+        raise UnsupportedError(f"the function {e.fn}")
+    return times(special)
+
+
+def _special_slope(fn: str, u: Expr) -> Expr | None:
+    """The derivative of a function that is defined by an integral, or of an inverse
+    hyperbolic function, at ``u``."""
+    square = Pow(u, Int(2))
+    match fn:
+        case "erf" | "erfc" | "erfi":
+            power = Pow(Const(ConstKind.E), square if fn == "erfi" else Neg(square))
+            slope = Frac(Mul((Int(2), power)), Root(Const(ConstKind.PI), Int(2)))
+            return Neg(slope) if fn == "erfc" else slope
+        case "Ei":
+            return Frac(Pow(Const(ConstKind.E), u), u)
+        case "li":
+            return Frac(Int(1), Apply("ln", (u,)))
+        case "Si" | "Ci" | "Shi" | "Chi":
+            inner = {"Si": "sin", "Ci": "cos", "Shi": "sinh", "Chi": "cosh"}[fn]
+            return Frac(Apply(inner, (u,)), u)
+        case "FresnelS" | "FresnelC":
+            angle = Frac(Mul((Const(ConstKind.PI), square)), Int(2))
+            return Apply("sin" if fn == "FresnelS" else "cos", (angle,))
+        case "arsinh":
+            return Frac(Int(1), Root(Add((square, Int(1))), Int(2)))
+        case "artanh":
+            return Frac(Int(1), Add((Int(1), Neg(square))))
+    return None
 
 
 def is_analytic(e: Expr) -> bool:

@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import random
 from collections.abc import Iterator, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from fractions import Fraction
 from typing import Final
 
@@ -115,6 +115,12 @@ class Ode:
         """``y'``; the function itself for order 0."""
         f = self.function(name)
         return Derivative(f, self.x, order, Meta(hints=self.notation)) if order else f
+
+    def about(self, name: str, equation: Eq) -> Ode:
+        """The question about another function that is ``equation``: ``u`` after a
+        substitution."""
+        kept = tuple(c for c in self.conditions if not any(c.contains(f) for f in self.functions))
+        return Ode((name,), self.x, (equation,), (1,), (), kept, self.notation)
 
     @property
     def letters(self) -> tuple[Sym, ...]:
@@ -236,8 +242,54 @@ def solves(
 ) -> Verification:
     """The branch solves the equation at every point where it has real values
     and the ``conditions`` hold."""
+    found = _holds_everywhere(ode, branch, conditions, symbolic)
+    if found.status is not VStatus.FAILED or not _is_curve(branch):
+        return found
+    return _any_real([solves(ode, b, conditions, symbolic) for b in _curves(branch)])
+
+
+def _holds_everywhere(
+    ode: Ode, branch: Branch, conditions: Sequence[Expr], symbolic: SymbolicCheck | None
+) -> Verification:
     values = branch.derivatives(ode.order)
-    own = _constant_at_point(branch, values) if branch.formula is None else {}
+    ways = _constant_at_point(branch, values) if branch.formula is None else ({},)
+    found = [_solves_with(ode, branch, values, own, conditions, symbolic) for own in ways]
+    return _any_real(found)
+
+
+def _any_real(found: Sequence[Verification]) -> Verification:
+    """The verdict on all values that a letter can have, as far as they are real: a
+    relation with a square in it holds for one of the two."""
+    real = [v for v in found if v.status is not VStatus.UNKNOWN]
+    return worst(real or found)
+
+
+def _is_curve(branch: Branch) -> bool:
+    """A relation that holds on some curves only, because it has no constant that can be
+    any number: ``\\frac{y}{x} = -1``."""
+    return branch.formula is None and all(s.domain is not Domain.REAL for s in branch.constants)
+
+
+def _curves(branch: Branch) -> tuple[Branch, ...]:
+    """The formulas for ``y`` of such a relation."""
+    from incal.verify.ode_search import isolate  # noqa: PLC0415 - imports this module
+
+    y = jet(branch.name, 0)
+    if branch.rhs.free_of(y):
+        found = isolate(branch.lhs, y, branch.rhs)
+    else:
+        found = isolate(sub(branch.lhs, branch.rhs), y, Int(0))
+    return tuple(replace(branch, formula=f, lhs=y, rhs=f) for f in found)
+
+
+def _solves_with(  # noqa: PLR0917 - the parts of the check
+    ode: Ode,
+    branch: Branch,
+    values: tuple[Expr, ...],
+    own: Mapping[Expr, Expr],
+    conditions: Sequence[Expr],
+    symbolic: SymbolicCheck | None,
+) -> Verification:
     values = tuple(substitute(v, own) for v in values)
     put: dict[Expr, Expr] = {jet(branch.name, k): v for k, v in enumerate(values)}
     letters = {ode.x, *ode.letters, *(s for v in values for s in free_letters(v))}
@@ -245,12 +297,14 @@ def solves(
         substitute(substitute(in_letters(c, ode), own), put) for c in (*ode.conditions, *conditions)
     ]  # those with a constant that this branch does not have are about another one
     known = tuple(c for c in written if free_letters(c) <= letters)
+    # a root or a logarithm has only some values, so the relation has to hold as well
+    gap = None if not own else substitute(sub(branch.lhs, branch.rhs), own)
     found = []
     for lhs, rhs in sides(ode):
         a, b = substitute(lhs, put), substitute(rhs, put)
-        exact = _exact(a, b, known)
+        exact = None if gap is not None and not _is_rational(gap) else _exact(a, b, known)
         if exact is None:
-            exact = _numeric(a, b, values, known, ode)
+            exact = _numeric(a, b, values, known, ode, gap)
         if exact.status is VStatus.NUMERIC and symbolic is not None and symbolic(a, b):
             exact = Verification(VStatus.PASSED, f"{exact.method}; symbolic check")
         found.append(exact)
@@ -262,18 +316,21 @@ def worst(found: Sequence[Verification]) -> Verification:
     return min(found, key=lambda v: order.index(v.status))
 
 
-def _constant_at_point(branch: Branch, values: tuple[Expr, ...]) -> dict[Expr, Expr]:
-    """The constant of a relation at a point ``(x, y)``: the one that belongs to the
-    point; empty when the derivatives do not have it."""
+def _constant_at_point(branch: Branch, values: tuple[Expr, ...]) -> tuple[Mapping[Expr, Expr], ...]:
+    """The constant of a relation at a point ``(x, y)``: the values that it can have
+    there; no value is needed when the derivatives do not have it."""
+    from incal.verify.ode_search import isolate  # noqa: PLC0415 - imports this module
+
     left = [c for c in branch.constants if any(not v.free_of(c) for v in values)]
     if not left:
-        return {}
+        return ({},)
     if len(left) > 1:
         raise UnsupportedError("a relation with several constants")
-    value = affine_root(sub(branch.lhs, branch.rhs), left[0])
-    if value is None:
-        raise UnsupportedError("a relation that is not linear in its constant")
-    return {left[0]: value}
+    (c,) = left
+    apart = branch.lhs.free_of(c)
+    gap = sub(branch.lhs, branch.rhs)
+    found = isolate(branch.rhs, c, branch.lhs) if apart else isolate(gap, c, Int(0))
+    return tuple({c: v} for v in found)
 
 
 def affine_root(e: Expr, c: Sym) -> Expr | None:
@@ -316,14 +373,21 @@ def _is_rational(e: Expr) -> bool:
     )
 
 
-def _numeric(
-    a: Expr, b: Expr, values: Sequence[Expr], conditions: tuple[Expr, ...], ode: Ode
+def _numeric(  # noqa: PLR0917 - the parts of the check
+    a: Expr,
+    b: Expr,
+    values: Sequence[Expr],
+    conditions: tuple[Expr, ...],
+    ode: Ode,
+    gap: Expr | None = None,
 ) -> Verification:
-    """Agreement at random points at which ``y, y', …`` are real."""
+    """Agreement at random points at which ``y, y', …`` are real, and ``gap`` is 0."""
     agreed = 0
     with mpmath.workdps(DIGITS):
-        for point in draws(a, b, seed_for(a, b), *values, *conditions):
+        for point in draws(a, b, seed_for(a, b), *values, *conditions, *([gap] if gap else [])):
             if conditions and not conditions_hold(conditions, point):
+                continue
+            if gap is not None and not _agree(gap, Int(0), values, point):
                 continue
             same = _agree(a, b, values, point)
             if same is None:

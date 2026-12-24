@@ -236,7 +236,51 @@ def isolate(e: Expr, c: Sym, target: Expr) -> tuple[Expr, ...]:
     line = affine_root(gap, c)
     if line is not None:
         return (line,)
-    return _quadratic(gap, c)
+    return _quadratic(cleared(gap, c), c)
+
+
+def cleared(e: Expr, c: Sym) -> Expr:
+    """``e`` without denominators, and without a square root around ``c``. It is 0
+    wherever ``e`` is; for the other sign of the root it can be 0 in more places."""
+    return _without_root(_over_one_line(e)[0], c)
+
+
+def _over_one_line(e: Expr) -> tuple[Expr, Expr]:
+    """Numerator and denominator: ``C^2 x + 1 - Cy`` and ``C`` for ``Cx + \\frac{1}{C} - y``."""
+    if isinstance(e, Neg):
+        a, b = _over_one_line(e.arg)
+        return neg(a), b
+    if isinstance(e, Frac):
+        (a, b), (c, d) = _over_one_line(e.num), _over_one_line(e.den)
+        return _times(a, d), _times(b, c)
+    if isinstance(e, (Add, Mul)):
+        parts = [_over_one_line(k) for k in e.children()]
+        below = [b for _, b in parts]
+        if isinstance(e, Mul):
+            return _times(*(a for a, _ in parts)), _times(*below)
+        above = [_times(a, *below[:i], *below[i + 1 :]) for i, (a, _) in enumerate(parts)]
+        return add(*above), _times(*below)
+    return e, Int(1)
+
+
+def _times(*factors: Expr) -> Expr:
+    return mul(*[f for f in factors if f != Int(1)] or [Int(1)])
+
+
+def _without_root(e: Expr, c: Sym) -> Expr:
+    """``(Cx - y)^2 - (1 + C^2)`` for ``Cx - y + \\sqrt{1 + C^2}``: 0 where this is 0, and also
+    for the other sign of the root."""
+    found = [n for _, n in e.walk() if isinstance(n, Root) and not n.free_of(c)]
+    roots_ = tuple(dict.fromkeys(found))
+    if len(roots_) != 1 or rational_value(roots_[0].index) != 2:
+        return e
+    r = Sym("r#root")
+    flat = substitute(e, {roots_[0]: r})
+    at = [substitute(flat, {r: Int(k)}) for k in (0, 1)]
+    slope = sub(at[1], at[0])
+    if equivalent(flat, add(at[0], mul(slope, r))).status not in (VStatus.PASSED, VStatus.NUMERIC):
+        return e
+    return sub(power(at[0], 2), mul(power(slope, 2), roots_[0].radicand))
 
 
 def _quadratic(e: Expr, c: Sym) -> tuple[Expr, ...]:
@@ -331,6 +375,7 @@ def critical(e: Expr, *, soft: bool = True) -> tuple[Expr, ...]:
 
 
 __all__ = [
+    "cleared",
     "critical",
     "isolate",
     "nearest",

@@ -1,26 +1,228 @@
 r"""Solution documents for differential equations (ADR-0020).
 
-P5.9 reads the equations, the values given for them and the conditions. Their
-solution begins with P5.10; until then the answer says so."""
+The methods (:mod:`incal.solvers.odes`) propose answers, the best one first. The first
+one that passes every check is shown: each part of it solves the equation
+(:mod:`incal.verify.odes`), no solution is missing
+(:mod:`incal.verify.ode_solutions`), and every step holds
+(:mod:`incal.verify.ode_steps`). An answer that holds only for ``x > 0`` says so.
+
+Equations of a higher order and systems follow with P5.11 and P5.12."""
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Iterator
+from dataclasses import replace
 from typing import Final
 
+from incal.core.rules import Context, Solver
+from incal.core.steps import Derivation, Step, StepKind, Verification, VStatus
+from incal.ir.build import num
+from incal.ir.nodes import Expr, Gt, In, Int, Lt, Sym, Tuple
+from incal.ir.normal import rational_value
 from incal.pipeline_analysis import unsolved
-from incal.present.messages import Bundle
+from incal.pipeline_recurrence import symbolic_check
+from incal.present.document import math_doc
+from incal.present.latex import to_latex
+from incal.present.messages import Bundle, MathValue
 from incal.present.schema import SolutionDoc
+from incal.present.text import to_text
 from incal.router.problem import Problem
+from incal.solvers.odes.common import Names, OdeError, Question, Solution, either
+from incal.solvers.odes.letters import with_letters
+from incal.solvers.odes.solver import solutions
+from incal.solvers.odes.starting import impossible, with_values
+from incal.verify.check import worst_status
+from incal.verify.intervals import UnsupportedError
+from incal.verify.ode_solutions import SEVERAL, complete
+from incal.verify.ode_steps import verify_ode_steps
+from incal.verify.odes import Ode, branches, fits, solves, worst
 
 KINDS: Final = ("ode",)
+_SHOWN: Final = (VStatus.PASSED, VStatus.NUMERIC)
+
+Note = tuple[str, dict[str, MathValue | str | int]]
 
 
-def solve_ode_problem(source: str, problem: Problem, bundle: Bundle) -> SolutionDoc:
-    """The solutions of a differential equation, or the reason why there are none."""
+def solve_ode_problem(
+    source: str, problem: Problem, bundle: Bundle, fallback: Solver | None = None
+) -> SolutionDoc:
+    """The solutions of a differential equation, or the reason why there are none.
+    ``fallback`` closes integrals that the rules do not solve."""
     ode = problem.ode
     assert ode is not None
-    key = "ode-not-yet" if len(ode.names) == 1 else "ode-system-not-yet"
-    return unsolved(source, problem, bundle, key)
+    if len(ode.names) > 1:
+        return unsolved(source, problem, bundle, "ode-system-not-yet")
+    if ode.order > 1:
+        return unsolved(
+            source, problem, bundle, "ode-order-not-yet", {"order": _math(num(ode.order))}
+        )
+    ctx = Context(variable=ode.x, locale=bundle.locale, fallback=fallback)
+    q = Question(ode, Names.of(ode), ctx)
+    try:
+        found = next(confirmed_answers(q), None)
+    except OdeError as gone:
+        why = {k: _math(v) if isinstance(v, Expr) else v for k, v in gone.params.items()}
+        return unsolved(source, problem, bundle, gone.key, why)
+    if found is None:
+        return unsolved(source, problem, bundle, "ode-no-formula")
+    solution, d, status = found
+    from incal.pipeline_series import _document  # noqa: PLC0415 - imports this module
+
+    doc = _document(source, problem, bundle, d, status, None)
+    if has_gap(d.steps):
+        doc["status"] = "partial_steps"
+    shown = (*solution.fixed, *solution.conditions)
+    doc["conditions"] = [math_doc(c) for c in dict.fromkeys(shown)]
+    notes = _notes(ode, solution)
+    if notes and doc["answer"] is not None:
+        doc["answer"]["note"] = " ".join(bundle.format(key, params) for key, params in notes)
+        doc["answer"]["note_key"] = notes[0][0]
+    return doc
 
 
-__all__ = ["KINDS", "solve_ode_problem"]
+def confirmed_answers(q: Question) -> Iterator[tuple[Solution, Derivation, Verification]]:
+    """The answers that pass every check."""
+    general = replace(q, ode=replace(q.ode, given=()))
+    if q.ode.given:
+        none = impossible(q)
+        if none is not None:
+            checked = _nothing(q.ode, none)
+            if checked is not None:
+                yield none, *checked
+            return
+    kept: tuple[Solution, Derivation, Verification] | None = None
+    for found in solutions(general):
+        if kept is not None and has_gap(found.steps):
+            continue
+        shown = _first(q, found)
+        if shown is None:
+            continue
+        if not has_gap(shown[1].steps):
+            yield shown
+            return
+        kept = kept or shown  # another method can do without the engine
+    if kept is not None:
+        yield kept
+
+
+def _first(q: Question, found: Solution) -> tuple[Solution, Derivation, Verification] | None:
+    """This answer, or the one for ``x > 0`` only, with the given values."""
+    for solution in (found, *_on_one_side(q, found)):
+        general = replace(with_letters(q.ode, solution), ode=replace(q.ode, given=()))
+        for one in with_values(q, general) if q.ode.given else (general,):
+            last = with_letters(one.ode or q.ode, one)
+            shown = confirmed(q.ode, last)
+            if shown is not None:
+                return last, *shown
+    return None
+
+
+def has_gap(steps: Iterable[Step]) -> bool:
+    """A step has no steps of its own: an engine did it."""
+    return any(s.kind is StepKind.GAP for top in steps for s in top.walk())
+
+
+def _on_one_side(q: Question, found: Solution) -> Iterator[Solution]:
+    """The answer for ``x > 0`` only, or for ``x < 0`` when the starting place is there."""
+    side: Expr = Gt(q.x, Int(0))
+    if q.ode.given:
+        at = rational_value(q.ode.given[0].at)
+        if at == 0:
+            return
+        side = Lt(q.x, Int(0)) if at is not None and at < 0 else side
+    yield replace(found, conditions=(side, *found.conditions))
+
+
+def _no_solution(
+    asked: Ode, found: Solution, steps: tuple[Step, ...]
+) -> tuple[Derivation, Verification] | None:
+    """The one solution with the first of the given values does not have another one."""
+    before = found.general
+    assert before is not None
+    assert before.ode is not None
+    parts = branches(before.ode, either(before.parts))
+    checks = [solves(before.ode, p, before.where) for p in parts]
+    checks += [fits(before.ode, p) for p in parts]
+    whole = complete(before.ode, parts, before.where)
+    d = Derivation(problem_of(asked), found.parts[0], found.steps, 0.0)
+    d = verify_ode_steps(d, asked, before.where)
+    if worst([*checks, whole]).status not in _SHOWN or worst_status(d.steps) not in _SHOWN:
+        return None
+    status = Verification(worst([*checks, whole]).status, "the only solution with the first value")
+    return replace(d, steps=(*steps, *d.steps)), status
+
+
+def _nothing(ode: Ode, found: Solution) -> tuple[Derivation, Verification] | None:
+    """The answer that no solution has the given values."""
+    d = verify_ode_steps(Derivation(problem_of(ode), found.parts[0], found.steps, 0.0), ode)
+    status = worst_status(d.steps)
+    if status not in _SHOWN:
+        return None
+    return d, Verification(status, "the equation at the starting place")
+
+
+def confirmed(asked: Ode, found: Solution) -> tuple[Derivation, Verification] | None:
+    """The solution with its checks, when every step and the answer pass."""
+    symbolic = symbolic_check()
+    steps: tuple[Step, ...] = ()
+    before = found.general
+    while before is not None:
+        assert before.ode is not None
+        own = Derivation(problem_of(asked), either(before.parts), before.steps, 0.0)
+        done = verify_ode_steps(own, before.ode, before.where, symbolic).steps
+        if worst_status(done) not in _SHOWN:
+            return None
+        steps, before = (*done, *steps), before.general
+    answer = either(found.parts)
+    ode = found.ode or asked
+    if isinstance(answer, In):
+        return _no_solution(asked, found, steps)
+    try:
+        parts = branches(ode, answer)
+        checks = [solves(ode, p, found.where, symbolic) for p in parts]
+        if worst(checks).status not in _SHOWN:
+            return None
+        checks += [fits(replace(ode, given=asked.given), p, symbolic) for p in parts]
+        if worst(checks).status not in _SHOWN:
+            return None
+        whole = complete(ode, parts, found.where)
+    except UnsupportedError:
+        return None
+    if whole.status not in _SHOWN and whole != SEVERAL:
+        return None
+    d = Derivation(problem_of(asked), answer, found.steps, 0.0)
+    d = verify_ode_steps(d, replace(ode, given=asked.given), found.where, symbolic)
+    d = replace(d, steps=(*steps, *d.steps))
+    every = worst_status(d.steps)
+    if every not in _SHOWN:
+        return None
+    last = whole if whole != SEVERAL else worst(checks)
+    status = VStatus.NUMERIC if VStatus.NUMERIC in {every, worst(checks).status} else last.status
+    return d, Verification(status, f"every step; {last.method}")
+
+
+def problem_of(ode: Ode) -> Expr:
+    """The equations as they are asked."""
+    if len(ode.equations) == 1:
+        return ode.equations[0]
+    return Tuple(ode.equations)
+
+
+def _notes(ode: Ode, found: Solution) -> list[Note]:
+    notes: list[Note] = []
+    if len(found.constants) == 1:
+        key = "ode-one-constant" if not ode.given else "ode-any-constant"
+        notes.append((key, {"constant": _math(found.constants[0])}))
+    if ode.given and not isinstance(found.parts[0], In):
+        own = found.ode or ode
+        parts = branches(own, either(found.parts))
+        if complete(own, parts, found.where) == SEVERAL:
+            notes.append(("ode-several-solutions", {"y": _math(Sym(ode.names[0]))}))
+    return notes
+
+
+def _math(e: Expr) -> MathValue:
+    return MathValue(to_latex(e), to_text(e))
+
+
+__all__ = ["KINDS", "confirmed", "confirmed_answers", "solve_ode_problem"]

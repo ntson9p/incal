@@ -1458,6 +1458,10 @@ class _Interpreter:
             return self.ir(arg), raw.span[1], []
         items = [(e, w) for _, e, w in self._items(product.factors, product.ops)]
         extra: list[_Factor] = []
+        after: list[_Factor] = []
+        slopes = [k for k, (e, _) in enumerate(items) if k and self._is_slope(e)]
+        if slopes:  # \cos x y': the derivative of the function ends the argument
+            items, after = items[: slopes[0]], items[slopes[0] :]
         letters = [k for k, (e, _) in enumerate(items) if not isinstance(e, (Int, Dec))]
         if len(letters) >= 2:  # \sin x y: more than one non-number factor
             factor = self.override(FN_ARG_PRODUCT, "factor")
@@ -1465,11 +1469,19 @@ class _Interpreter:
             self.assume(FN_ARG_PRODUCT, (("fn", raw.name),), raw.span, chosen=chosen)
             if factor:
                 items, extra = items[: letters[0] + 1], items[letters[0] + 1 :]
+        extra += after
         end = items[-1][1][1]
         inner = _mul(items, None if extra else product.span)
         if negated:
             return Neg(inner, Meta(span=(arg.span[0], end))), end, extra
         return inner, end, extra
+
+    def _is_slope(self, e: Expr) -> bool:
+        """``y'``, ``(y')^2`` or ``\\frac{d^2y}{dx^2}`` in a differential equation"""
+        slope = e.base if isinstance(e, Pow) else e
+        if not (self.differential and isinstance(slope, Derivative)):
+            return False
+        return isinstance(slope.expr, Apply) and slope.expr.fn in self.deps
 
     # -- primes ------------------------------------------------------------
     def _chosen_variable(self, options: list[str], where: Span) -> str | None:
