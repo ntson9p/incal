@@ -38,7 +38,6 @@ from incal.ir.nodes import (
     Domain,
     Expr,
     Frac,
-    Int,
     Integral,
     Limit,
     Pow,
@@ -81,8 +80,10 @@ def undefined_term(op: BigOperator) -> Expr | None:
     for end in (op.lower, op.upper):
         if end.free_symbols() and _undefined(op, end):
             return end
-    if lower is None and _goes_through_zero(op) and _undefined(op, Int(0)):
-        return Int(0)  # \sum_{k=-n}^{n} \frac{1}{k}
+    if lower is None and _passes_every_number(op):
+        for i in _around(op):
+            if _undefined(op, num(Fraction(i))):
+                return num(Fraction(i))
     return None
 
 
@@ -103,10 +104,18 @@ def _is_zero_power(e: Expr, env: Env) -> bool:
     return isinstance(e, Pow) and is_zero(e.base, env) and is_zero(e.exp, env)
 
 
-def _goes_through_zero(op: BigOperator) -> bool:
-    """``-n`` or ``1 - n`` below and ``n`` above."""
+def _passes_every_number(op: BigOperator) -> bool:
+    """``-n`` or ``1 - n`` below, and ``n - 1`` or a number above: every whole
+    number up to the upper bound is an index when ``n`` is large enough, as 0
+    in ``\\sum_{k=-n}^{n} \\frac{1}{k}``."""
     upper = read_sum(op.upper, Options(expand=True, combine=True))
-    return _is_falling(op.lower) and all(t.coef > 0 for t in upper)
+    return _is_falling(op.lower) and all(t.coef > 0 for t in upper if t.factors)
+
+
+def _around(op: BigOperator) -> list[int]:
+    """The whole numbers from 0 outwards, and the zeros of the denominators."""
+    near = {*range(-AROUND, AROUND + 1), *_poles(op)}
+    return sorted(near, key=lambda i: (abs(i), i))
 
 
 def _is_falling(lower: Expr) -> bool:

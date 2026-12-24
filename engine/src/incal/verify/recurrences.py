@@ -40,6 +40,7 @@ from incal.ir.build import add, mul, neg, num, sub
 from incal.ir.nodes import (
     Add,
     Apply,
+    BigOperator,
     Domain,
     Eq,
     Expr,
@@ -376,20 +377,20 @@ def product(*factors: Expr) -> Expr:
 
 
 def _sums_apart(n: Sym, *sides: Expr) -> tuple[Expr, ...]:
-    """The sides with one letter for a sum up to ``n`` and up to ``n + 1``:
-    the longer one is the letter and its last terms. The bounds are such that
-    the sums have no negative length from the first ``n`` on, because each side
-    has a value there (:func:`_at_first`)."""
-    found: dict[tuple[Expr, Expr], list[Sum]] = {}
+    """The sides with one letter for a sum (or product) up to ``n`` and up to
+    ``n + 1``: the longer one is the letter and its last terms. The bounds are
+    such that the sums have no negative length from the first ``n`` on, because
+    each side has a value there (:func:`_at_first`)."""
+    found: dict[tuple[type[BigOperator], Expr, Expr], list[BigOperator]] = {}
     for e in sides:
         for _, x in e.walk():
-            if isinstance(x, Sum) and x.lower.free_symbols() == ():
+            if isinstance(x, BigOperator) and x.lower.free_symbols() == ():
                 term = substitute(x.expr, {x.var: _INDEX})
-                kept = found.setdefault((term, x.lower), [])
+                kept = found.setdefault((type(x), term, x.lower), [])
                 if x not in kept:
                     kept.append(x)
     new: dict[Expr, Expr] = {}
-    for i, ((term, _), sums) in enumerate(found.items()):
+    for i, ((kind, term, _), sums) in enumerate(found.items()):
         lengths = [_apart(x.upper, sums[0].upper, n) for x in sums]
         known = [j for j in lengths if j is not None]
         if len(known) != len(sums) or max(known) - min(known) > FIRST:
@@ -401,7 +402,8 @@ def _sums_apart(n: Sym, *sides: Expr) -> tuple[Expr, ...]:
                 substitute(term, {_INDEX: add(shortest.upper, Int(j + 1))})
                 for j in range(more - min(known))
             ]
-            new[x] = add(letter, *tail) if tail else letter
+            together = add if kind is Sum else mul
+            new[x] = together(letter, *tail) if tail else letter
     return tuple(substitute(e, new) if new else e for e in sides)
 
 
@@ -455,12 +457,19 @@ def _at_first(lhs: Expr, rhs: Expr, n: Sym, first: int) -> Verification | None:
         at = {**draws, n: Fraction(first + i)}
         u, v = (value_at(e, at) for e in (lhs, rhs))
         if u is None or v is None:
-            if letters:
+            if letters and not any(_part_without_value(e, n, first + i) for e in (lhs, rhs)):
                 return None  # a condition on a letter may not hold
             return Verification(VStatus.FAILED, f"no value at n = {first + i}")
         if not _same(u, v):
             return Verification(VStatus.FAILED, f"the recurrence fails at n = {first + i}")
     return None
+
+
+def _part_without_value(e: Expr, n: Sym, place: int) -> bool:
+    """A part with no letter but ``n`` that has no value: ``0^n`` at 0."""
+    if e.free_symbols() == (n,) and value_at(e, {n: Fraction(place)}) is None:
+        return True
+    return any(_part_without_value(c, n, place) for c in e.children())
 
 
 def value_at(e: Expr, at: Mapping[Sym, Number]) -> Number | None:

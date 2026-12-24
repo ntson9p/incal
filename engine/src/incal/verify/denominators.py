@@ -10,16 +10,26 @@ r"""Where a formula in a whole number ``n`` has a value (P5.7).
 
 from __future__ import annotations
 
-from collections.abc import Iterator
-from dataclasses import dataclass
+import math
+from collections.abc import Iterator, Mapping
+from dataclasses import dataclass, replace
 from fractions import Fraction
 from typing import Any, Final
 
 import mpmath
 
-from incal.algebra import poly
+from incal.algebra import mpoly, poly
+from incal.algebra.closed_form import factors_of
+from incal.algebra.hypergeometric import (
+    Linear,
+    NotProperError,
+    as_linear,
+    polynomial,
+    read_term,
+)
+from incal.algebra.mpoly import MPoly
 from incal.core.steps import Verification, VStatus
-from incal.ir.nodes import Apply, BigOperator, Expr, Frac, Mul, Pow, Sym
+from incal.ir.nodes import Apply, BigOperator, Domain, Expr, Frac, Mul, Pow, Sym
 from incal.ir.normal import rational_value
 from incal.verify.constants import UndecidedError, UnsupportedError
 from incal.verify.evaluate import exact_value, mp_value
@@ -52,7 +62,8 @@ def denominators(e: Expr, n: Sym, first: int) -> Iterator[Denominator]:
             yield from denominators(c, n, first)
         return
     if isinstance(e, Frac) and e.den.free_symbols():
-        yield Denominator(e.den, n, first)
+        for d in e.den.factors if isinstance(e.den, Mul) else (e.den,):
+            yield Denominator(d, n, first)
     if isinstance(e, Pow) and e.base.free_symbols():
         q = rational_value(e.exp)
         if q is not None and q < 0:
@@ -75,6 +86,70 @@ def defined(e: Expr, n: Sym, first: int) -> Verification:
         if not never_zero_from(d):
             status, method = VStatus.NUMERIC, "a value at the first indices"
     return Verification(status, method)
+
+
+def defined_for_whole_letters(e: Expr, n: Sym, first: int, least: Mapping[Sym, int]) -> bool:
+    r"""No denominator of ``e`` with another whole letter is 0, for ``n`` from
+    ``first`` on and every other letter from its least value on: ``n - m`` is 0
+    for ``n = m``. Denominators with a real letter are not looked at."""
+    lowest = {**least, n: first}
+    for d in denominators(e, n, first):
+        letters = [s for s in d.e.free_symbols() if s != d.n]
+        if all(s == n for s in letters) or any(s not in lowest for s in letters):
+            continue
+        if not never_zero_for_all(d.e, {**lowest, d.n: d.first}):
+            return False
+    return True
+
+
+def never_zero_for_all(e: Expr, least: Mapping[Sym, int]) -> bool:
+    """Every factor of ``e`` is a polynomial that has one sign when each letter
+    is at least its least value, or a linear form that is never 0
+    (``2n - 2m + 1``)."""
+    letters = (_INDEX, *least)
+    try:
+        t = read_term(e, letters)
+    except NotProperError:
+        return False
+    if not t.top or not all(_not_negative(u, least) for u, _ in t.factorials):
+        return False
+    size = t.size
+    factors = [dict(p) for p in factors_of(t.top, tuple(range(size)))[1]]
+    factors += [polynomial(u) for u, _ in t.below] + [dict(b) for b, _ in t.powers]
+    return all(_one_sign(p, least) or _never_divides(p, size) for p in factors)
+
+
+_INDEX: Final = Sym("index#", Domain.INTEGER)
+
+
+def _one_sign(p: MPoly, least: Mapping[Sym, int]) -> bool:
+    for i, low in enumerate(least.values(), start=1):
+        p = mpoly.shifted(p, i, low)
+    signs = {c > 0 for c in p.values()}
+    return len(signs) == 1 and any(not any(m) for m in p)
+
+
+def _never_divides(p: MPoly, size: int) -> bool:
+    u = as_linear(p, size)
+    return u is not None and any(u[:-1]) and u[-1] % math.gcd(*u[:-1]) != 0
+
+
+def never_negative_for_all(e: Expr, least: Mapping[Sym, int]) -> bool:
+    """``n + m`` for whole letters that are at least ``least``."""
+    try:
+        t = read_term(e, (_INDEX, *least))
+    except NotProperError:
+        return False
+    u = as_linear(t.top, t.size) if not (t.factorials or t.below or t.powers) else None
+    return u is not None and _not_negative(u, least)
+
+
+def _not_negative(u: Linear, least: Mapping[Sym, int]) -> bool:
+    lows = (0, *least.values())
+    return (
+        all(x >= 0 for x in u[:-1])
+        and sum(x * low for x, low in zip(u, lows, strict=False)) + u[-1] >= 0
+    )
 
 
 def zero_from(d: Denominator) -> int | None:
@@ -108,25 +183,31 @@ def _number(d: Denominator, at: int) -> Any:
 
 
 def never_zero_from(d: Denominator) -> bool:
-    if _by_form(d.e):
-        return True
+    """A product is not 0 when none of its factors is."""
+    if isinstance(d.e, Mul):
+        return all(never_zero_from(replace(d, e=f)) for f in d.e.factors)
+    if isinstance(d.e, Pow) and d.e.exp.free_of(d.n):
+        return never_zero_from(replace(d, e=d.e.base))
+    if isinstance(d.e, Apply) and d.e.fn == "factorial":
+        return _never_negative(replace(d, e=d.e.args[0]))
+    q = rational_value(d.e.base if isinstance(d.e, Pow) else d.e)
+    if q is not None:
+        return q != 0
     values = [exact_value(d.e, {d.n: Fraction(d.first + i)}) for i in range(STEPS)]
     if None not in values and never_zero_values(values):
         return True
     return _one_term_wins(d)
 
 
-def _by_form(e: Expr) -> bool:
-    """A product of factorials and of powers of numbers, where it has a
-    value."""
-    if isinstance(e, Mul):
-        return all(_by_form(f) for f in e.factors)
-    if isinstance(e, Pow):
-        return _by_form(e.base)
-    if isinstance(e, Apply):
-        return e.fn == "factorial"
-    q = rational_value(e)
-    return q is not None and q != 0
+def _never_negative(d: Denominator) -> bool:
+    """A polynomial in ``n - first`` without a negative coefficient: its
+    factorial has a value from ``first`` on."""
+    values = [exact_value(d.e, {d.n: Fraction(d.first + i)}) for i in range(STEPS)]
+    kept = [v for v in values if v is not None]
+    if len(kept) != len(values):
+        return False
+    p = interpolated(kept)
+    return p is not None and all(c >= 0 for c in p)
 
 
 def _one_term_wins(d: Denominator) -> bool:
@@ -167,4 +248,13 @@ def _one_term_wins(d: Denominator) -> bool:
     return True
 
 
-__all__ = ["Denominator", "defined", "denominators", "never_zero_from", "zero_from"]
+__all__ = [
+    "Denominator",
+    "defined",
+    "defined_for_whole_letters",
+    "denominators",
+    "never_negative_for_all",
+    "never_zero_for_all",
+    "never_zero_from",
+    "zero_from",
+]

@@ -17,7 +17,7 @@ apart; a long sum of numbers, added up.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import replace
 from itertools import chain as chain_of
 from itertools import islice
@@ -60,9 +60,15 @@ from incal.ir.nodes import (
 from incal.ir.normal import rational_value
 from incal.ir.subst import substitute
 from incal.solvers.integral.common import constant_coefficients, split_constant
-from incal.solvers.sums.binomials import binomial_sum, from_factorials, with_reciprocal
+from incal.solvers.sums.binomials import (
+    binomial_sum,
+    from_factorials,
+    simple_term,
+    with_reciprocal,
+)
 from incal.solvers.sums.common import (
     Chain,
+    Failures,
     at_least,
     below_zero,
     conditions,
@@ -77,9 +83,11 @@ from incal.solvers.sums.common import (
 from incal.solvers.sums.differences import mixed, shift_and_subtract
 from incal.solvers.sums.forms import COMBINED, combined, gathered, whole_number
 from incal.solvers.sums.geometric import geometric_sum, ratio_of
+from incal.solvers.sums.gosper import has_no_formula
 from incal.solvers.sums.pascal import parts_of_rows
 from incal.solvers.sums.powers import MAX_POWER, power_sum
 from incal.solvers.sums.products import product_value
+from incal.solvers.sums.readable import with_binomials
 from incal.solvers.sums.telescope import (
     Rewriting,
     collapse,
@@ -91,6 +99,7 @@ from incal.solvers.sums.telescope import (
 from incal.solvers.sums.terms_apart import fractions_apart, last_change, simpler_terms
 from incal.solvers.sums.waves import as_waves, trigonometric
 from incal.verify.evaluate import exact_value
+from incal.verify.sum_terms import undefined_term
 
 MAX_OPERATORS: Final = 12
 """Sums and products worked out in one problem."""
@@ -107,16 +116,21 @@ def solve_sums(goal: Expr, ctx: Context) -> Derivation | None:
     chain = Chain(goal)
     if not has_operator(goal):
         return _without_operators(chain, ctx)
+    kept: set[Expr] = set()
+    """``x(x+1)\\cdots(x+n)`` and ``\\sum_{k=1}^{n} \\frac{1}{k}`` in the value of a sum
+    have no shorter form."""
     for _ in range(MAX_OPERATORS):
-        place = _innermost(chain.current)
+        place = _innermost(chain.current, kept)
         if place is None:
             break
         path, op = place
         d = _operator(op, ctx, MAX_DEPTH)
         if d is None:
             return None
+        if op == goal and d.steps[-1].rule_id == "sum.recurrence":
+            kept = {n for _, n in d.result.walk() if isinstance(n, BigOperator)}
         chain.inside(path, _without_bound(d, chain.current, path))
-    if has_operator(chain.current):
+    if _innermost(chain.current, kept) is not None:
         return None
     if not isinstance(goal, BigOperator):
         finish(chain)  # the value of the operator is in its final form already
@@ -137,13 +151,15 @@ def _without_operators(chain: Chain, ctx: Context) -> Derivation | None:
     return chain.derivation() if chain.steps else None
 
 
-def _innermost(e: Expr) -> tuple[Path, BigOperator] | None:
-    """The first sum or product with none inside it."""
+def _innermost(e: Expr, kept: Collection[Expr] = ()) -> tuple[Path, BigOperator] | None:
+    """The first sum or product with none inside it that is not ``kept``."""
     return next(
         (
             (path, n)
             for path, n in e.walk()
-            if isinstance(n, BigOperator) and not any(has_operator(c) for c in n.children())
+            if isinstance(n, BigOperator)
+            and n not in kept
+            and not any(has_operator(c) for c in n.children())
         ),
         None,
     )
@@ -265,9 +281,13 @@ def _at_whole_turns(e: Apply) -> Expr | None:
     return Pow(Neg(Int(1)), odd)
 
 
+_WITHOUT_VALUE: Final = Failures()
+
+
 def _harder(op: Sum, ctx: Context, depth: int, *, last: bool) -> Derivation | None:
     """A sum that takes several methods; the first that reaches a value."""
-    if depth <= 0:
+    key = (op, ctx, depth, last)
+    if depth <= 0 or key in _WITHOUT_VALUE:
         return None
     methods = (
         _cancelling,
@@ -277,18 +297,91 @@ def _harder(op: Sum, ctx: Context, depth: int, *, last: bool) -> Derivation | No
         _by_terms,
         _known_apart,
         _telescoping,
+        _counted_from_zero,
         _symmetric,
         _sign_change,
         _constant_factor,
         _logarithms,
         _each_apart,
+        _from_zero,
+        _by_recurrence,
     )
-    for method in methods:
+    for method in () if has_no_formula(op) else methods:
         d = method(op, ctx, depth, last=last)
         if d is not None:
             return d
     few = few_indices(op, MAX_WRITTEN)
-    return _added_up(op) if few is None else _written_out(op, few, ctx)
+    d = _added_up(op) if few is None else _written_out(op, few, ctx)
+    if d is None:
+        _WITHOUT_VALUE.add(key)
+    return d
+
+
+def _from_zero(op: Sum, ctx: Context, depth: int, *, last: bool) -> Derivation | None:
+    r"""``\\sum_{k=1}^{n} \\binom{n}{k}^2``: the sum from 0 on is simpler."""
+    first = whole_number(op.lower)
+    letters = [s for s in op.upper.free_symbols() if not op.expr.free_of(s)]
+    if first is None or not 0 < first <= MAX_ADDED or not letters or not has_combinatorial(op.expr):
+        return None
+    whole = Sum(op.expr, op.var, Int(0), op.upper)
+    if undefined_term(whole) is not None:
+        return None
+    parts = [simple_term(op, Int(i)) for i in range(first)]
+    chain = Chain(op)
+    chain.go(
+        add(whole, *(Neg(p) for p in parts)),
+        "sum.from_zero",
+        "sum-from-zero",
+        {"index": op.var, "first": op.lower},
+    )
+    d = _sum(whole, ctx, depth - 1, last=False)
+    if d is None:
+        return None
+    chain.inside((0,), d)
+    _close(chain, last=last)
+    return chain.derivation()
+
+
+MAX_ADDED: Final = 3
+"""Terms before a sum that are added and taken away again."""
+
+
+def _counted_from_zero(op: Sum, ctx: Context, depth: int, *, last: bool) -> Derivation | None:
+    r"""``\\sum_{k=-n}^{n} (-1)^k\\binom{2n}{n+k}^3`` with ``k - n`` in place of ``k``."""
+    chain = counted_from_zero(op) if has_combinatorial(op.expr) else None
+    if chain is None or not _rest(chain, ctx, depth):
+        return None
+    _close(chain, last=last)
+    return chain.derivation()
+
+
+def counted_from_zero(op: Sum) -> Chain | None:
+    """The step to an index that starts at 0, for a lower bound that changes
+    with the upper one."""
+    if not any(s in op.upper.free_symbols() for s in op.lower.free_symbols()):
+        return None
+    new = tidy(normal(add(op.var, op.lower)))
+    chain = Chain(op)
+    chain.go(
+        Sum(
+            tidy(normal(term_at(op, new))),
+            op.var,
+            Int(0),
+            normalize(add(op.upper, Neg(op.lower)), COMBINED),
+        ),
+        "sum.shift_index",
+        "sum-shift-index",
+        {"index": op.var, "new": new},
+    )
+    return chain
+
+
+def _by_recurrence(op: Sum, ctx: Context, depth: int, *, last: bool) -> Derivation | None:
+    """A sum whose terms change with its upper bound (Zeilberger's algorithm)."""
+    from incal.solvers.sums.recurrence import sum_by_recurrence  # noqa: PLC0415 - cycle
+
+    del depth, last
+    return sum_by_recurrence(op, ctx)
 
 
 def _products(op: Sum, ctx: Context, depth: int, *, last: bool) -> Derivation | None:
@@ -527,6 +620,8 @@ def _close(chain: Chain, *, last: bool) -> None:
     """The final form of the value; a number is always worked out."""
     if last or not chain.current.free_symbols():
         finish(chain)
+        if isinstance(chain.start, Sum) and (nice := with_binomials(chain.current)) is not None:
+            chain.go(nice, "sum.write_binomial", "zeil-write-binomial", level=Level.MINOR)
 
 
 def _rest(chain: Chain, ctx: Context, depth: int) -> bool:

@@ -92,9 +92,8 @@ def test_identities_are_proven(a: str, b: str) -> None:
 @pytest.mark.parametrize(
     ("a", "b"),
     [
-        # terms that depend on n: compared, never "passed"
-        (r"\sum_{k=0}^{n} \binom{n}{k}", "2^n"),
-        (r"\sum_{k=1}^{n} nk", r"\frac{n^2(n+1)}{2}"),
+        # terms with n that are not made of factorials: compared, never "passed"
+        (r"\prod_{k=1}^{n} (n+k)", r"\frac{(2n)!}{n!}"),
         # values that are not rational: 50 digits
         (r"\sum_{k=1}^{n} \ln\frac{k+1}{k}", r"\ln(n+1)"),
         (r"\sum_{k=1}^{n} (\sqrt{k+1}-\sqrt{k})", r"\sqrt{n+1}-1"),

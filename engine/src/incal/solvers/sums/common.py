@@ -50,10 +50,11 @@ from incal.solvers.sums.forms import (
     is_readable,
     size,
     unworked,
+    whole_number,
     with_powers,
 )
 from incal.solvers.sums.writing import has_angle, neat
-from incal.verify.sum_terms import defined_from
+from incal.verify.sum_terms import defined_from, undefined_term
 
 
 def has_operator(e: Expr) -> bool:
@@ -96,11 +97,29 @@ def conditions(op: BigOperator) -> tuple[Expr, ...]:
     if below_zero(op.lower) and _not_negative(op.upper):  # m \ge 0, n \ge 0
         ends = (at_least(combined(Neg(op.lower)), Int(0)), at_least(op.upper, Int(0)))
         return tuple(dict.fromkeys(c for c in ends if c is not None))
-    stated = [at_least(op.upper, op.lower)]
+    stated = [_with_terms(op, at_least(op.upper, op.lower))]
     first = defined_from(op)
     if first is not None:
         stated.append(at_least(op.lower, num(Fraction(first))))
     return tuple(c for c in stated if c is not None)
+
+
+def _with_terms(op: BigOperator, stated: Expr | None) -> Expr | None:
+    r"""``n \ge 1`` for ``\sum_{k=0}^{n} \frac{k}{n}``: at the first values of the
+    bound the terms have no value."""
+    if not (isinstance(stated, Ge) and isinstance(stated.lhs, Sym)):
+        return stated
+    n, first = stated.lhs, whole_number(stated.rhs)
+    if first is None or op.expr.free_of(n):
+        return stated
+    for i in range(first, first + MAX_LATE):
+        if undefined_term(substitute(op, {n: num(Fraction(i))})) is None:
+            return Ge(n, num(Fraction(i))) if i > first else stated
+    return stated
+
+
+MAX_LATE: Final = 4
+"""Values of a bound at which the terms may have no value."""
 
 
 def below_zero(lower: Expr) -> bool:
@@ -187,6 +206,25 @@ def _one_letter(t: Term) -> int:
 
 
 # -- derivations ------------------------------------------------------------------------------
+class Failures:
+    """Sums that a method has no value for. The methods come back to the same
+    sum by several ways. Only failures are kept: a value has the notation of
+    the problem it was found in, which does not count for ``==``."""
+
+    MOST: Final = 4096
+
+    def __init__(self) -> None:
+        self._keys: set[object] = set()
+
+    def __contains__(self, key: object) -> bool:
+        return key in self._keys
+
+    def add(self, key: object) -> None:
+        if len(self._keys) >= self.MOST:
+            self._keys.clear()
+        self._keys.add(key)
+
+
 class Chain:
     """The steps so far and the expression they reach."""
 
@@ -395,6 +433,24 @@ def known_binomials(chain: Chain) -> None:
     r"""``\binom{m}{m+1} = 0``, ``\binom{m}{m} = 1`` and ``\binom{m}{0} = 1``,
     for a letter ``m`` that is not negative."""
     stated: dict[Expr, None] = {}
+    known = {
+        c.lhs: first
+        for c in (conditions(chain.start) if isinstance(chain.start, BigOperator) else ())
+        if isinstance(c, Ge) and (first := rational_value(c.rhs)) is not None
+    }
+
+    def is_too_large(low: Expr, top: Expr) -> bool:
+        r"""``\binom{0}{n+1} = 0`` for ``n \ge 0``, which is stated"""
+        if rational_value(top) is None:
+            return False
+        needed = at_least(low, add(top, Int(1)))
+        if not isinstance(needed, Ge) or not isinstance(needed.lhs, Sym):
+            return False
+        least = rational_value(needed.rhs)
+        if least is None or least > max(known.get(needed.lhs, 0), 0):
+            return False
+        stated.setdefault(needed)
+        return True
 
     def written(e: Expr) -> Expr:
         kids = e.children()
@@ -405,6 +461,8 @@ def known_binomials(chain: Chain) -> None:
         top, low = out.args
         if low == Int(1) and top.free_symbols():
             return top
+        if is_too_large(low, top):
+            return Int(0)
         above = difference(low, top)
         if above is None and rational_value(low) != 0:
             return out
@@ -475,6 +533,7 @@ def fresh_index(e: Expr, preferred: tuple[str, ...] = ("k", "j", "i", "m", "r"))
 
 __all__ = [
     "Chain",
+    "Failures",
     "conditions",
     "count",
     "factorwise",

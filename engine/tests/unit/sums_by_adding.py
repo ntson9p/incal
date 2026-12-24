@@ -4,9 +4,14 @@ and of its answer, worked out by SymPy term by term."""
 from __future__ import annotations
 
 import itertools
+from collections.abc import Callable
+from fractions import Fraction
 
 import sympy
 
+from incal.ir.build import num
+from incal.ir.nodes import Apply, Eq, Expr, Tuple
+from incal.ir.sequences import elements
 from incal.oracle.sympy_adapter import to_sympy
 from incal.parse import parse_latex
 from incal.present.schema import SolutionDoc
@@ -71,3 +76,39 @@ def check(source: str, doc: SolutionDoc, first: int = 1) -> None:
             if "m" in env and "n" in env and env["n"] < env["m"]:
                 continue
             assert same(added(problem, env), added(value, env)), (latex, env)
+
+
+def with_elements(e: Expr, value: Callable[[Expr], sympy.Expr], name: str = "S") -> Expr:
+    """``e`` with a number for every ``S_i``."""
+    if isinstance(e, Apply) and e.fn == name:
+        v = value(e.args[0])
+        assert v.is_Rational, v
+        return num(Fraction(int(v.p), int(v.q)))
+    kids = tuple(with_elements(c, value, name) for c in e.children())
+    return e if kids == e.children() else e.rebuild(kids)
+
+
+def check_relations(source: str, doc: SolutionDoc, first: int = 0, many: int = 6) -> None:
+    """The answer is a recurrence for ``S_n``, which is the sum, with first
+    values, or one formula for even and one for odd ``n``: each equation holds
+    for the sums added up."""
+    answer = doc["answer"]
+    assert answer is not None
+    problem, said = expression(source), parse_latex(answer["latex"]).expr
+    equations = said.items if isinstance(said, Tuple) else (said,)
+    others = {**VALUES, "m": sympy.Integer(4)}
+    known: dict[int, sympy.Expr] = {}
+    for eq in equations:
+        assert isinstance(eq, Eq) and elements(eq), eq
+        running = {s.name for x in elements(eq) for s in x.free_symbols()}
+        for i in range(first, first + many) if running else (0,):
+            env = {**others, **dict.fromkeys(running, sympy.Integer(i))}
+
+            def value(index: Expr, env: dict[str, sympy.Expr] = env) -> sympy.Expr:
+                at = int(added(to_sympy(index), env))
+                if at not in known:
+                    known[at] = added(problem, {**others, "n": sympy.Integer(at)})
+                return known[at]
+
+            left, right = (added(to_sympy(with_elements(x, value)), env) for x in (eq.lhs, eq.rhs))
+            assert left == right, (answer["latex"], env)

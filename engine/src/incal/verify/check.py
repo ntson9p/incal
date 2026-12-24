@@ -60,10 +60,11 @@ from __future__ import annotations
 
 import hashlib
 import random
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import replace
 from fractions import Fraction
 from itertools import pairwise
+from typing import Final
 
 import mpmath
 
@@ -956,6 +957,10 @@ def _integration_variable(
     return values[0] if values else None
 
 
+_BY_RECURRENCE: Final = "sum.recurrence"
+"""A step with its own checks (:mod:`~.telescoping_steps`)."""
+
+
 def verify_step(
     step: Step,
     symbolic: SymbolicCheck | None = None,
@@ -969,6 +974,10 @@ def verify_step(
     checks stands on its own verification. Steps on statements are checked
     for the same solutions in ``unknown``, or in the ``unknowns`` of a
     system (:func:`step_equivalence`)."""
+    if step.rule_id == _BY_RECURRENCE:
+        from incal.verify.telescoping_steps import verify_sum_step  # noqa: PLC0415 - cycle
+
+        return verify_sum_step(step, conditions, symbolic)
     verified = (verify_step(c, symbolic, conditions, unknown, unknowns) for c in step.children)
     children = tuple(c for c in verified if c.kind is not StepKind.CHECK or _all_verified(c))
     v = step_equivalence(step, symbolic, conditions, unknown, unknowns)
@@ -1028,10 +1037,18 @@ def verify_derivation(
 
 
 def derivation_conditions(steps: tuple[Step, ...]) -> tuple[Expr, ...]:
-    """The conditions stated by any step, without repeats, in order."""
-    return tuple(
-        dict.fromkeys(c for top in steps for s in top.walk_solution() for c in s.conditions_added)
-    )
+    """The conditions stated by any step, without repeats, in order. A sum that is
+    found by its recurrence states what it needs itself: ``n \\ge 1`` for a
+    product in its steps is not a condition for the sum."""
+    return tuple(dict.fromkeys(c for top in steps for c in _stated_in(top)))
+
+
+def _stated_in(step: Step) -> Iterator[Expr]:
+    yield from step.conditions_added
+    if step.rule_id != _BY_RECURRENCE:
+        for c in step.children:
+            if c.kind is not StepKind.CHECK:
+                yield from _stated_in(c)
 
 
 # -- conditions ------------------------------------------------------------------------

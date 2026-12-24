@@ -37,9 +37,9 @@ conditions, verification and the step tree.
 | `incal.ir` | immutable expression nodes (no auto-evaluation), paths, matcher, normal forms |
 | `incal.router` | parsed expression + task → goal |
 | `incal.core` | rules, goal rules, strategy combinators, search, the step tree |
-| `incal.solvers.derivative` | derivative rules and solver |
+| `incal.solvers` | one package per kind of problem: `derivative`, `integral`, `limit`, `equation`, `inequality`, `system`, `iteration`, `analysis`, `identity`, `sums`, `series`, `taylor`, `expansions`, `recurrences` |
 | `incal.algebra` | clean-up rules (Simplify) |
-| `incal.verify` | checks every step and answer: exact rational sampling, 50-digit evaluation |
+| `incal.verify` | checks every step and answer: proofs (induction, exact expansions, enclosures, certificates) where there is one, else exact rational sampling and 50-digit evaluation |
 | `incal.oracle` | answer engines behind adapters; the only place that imports SymPy |
 | `incal.present` | LaTeX/text printers, Fluent messages, Solution document |
 | `incal.report` | static HTML review report (vendored KaTeX), golden-file diff |

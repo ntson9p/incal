@@ -147,6 +147,8 @@ their work starts. The work packages are in docs/10.
 | recurrence | `a_{n} = 2^{n+1} - 1` |
 | recurrence without a first value | `a_{n} = C \cdot 2^{n} - 1`, `a_{n} = C_{1} \cdot 2^{n} + C_{2} \cdot 3^{n}` |
 | several sequences | `a_{n} = 2^{n},\ b_{n} = 2^{n} - 1` |
+| a finite sum with a recurrence but no formula (`\sum_{k=0}^{n} \binom{n}{k}^3`) | `(n + 2)^{2}S_{n + 2} = (7n^{2} + 21n + 16)S_{n + 1} + 8(n + 1)^{2}S_{n},\ S_{0} = 1,\ S_{1} = 2` |
+| a finite sum with one formula for even and one for odd `n` | `S_{2m} = (-1)^{m}\binom{2m}{m},\ S_{2m + 1} = 0` |
 | a sequence that repeats | `a_{n+3} = a_{n},\ a_{0} = 2,\ a_{1} = -1,\ a_{2} = \frac{1}{2}` |
 | `generating_function` | `G(x) = \frac{x}{1-x-x^{2}},\ F_{n} = \ldots`, with `\left|x\right| < \ldots` as an interval in `conditions` |
 
@@ -218,6 +220,22 @@ never without a proof of convergence.
   note `generating-near`. A series that converges only for `x = 0` (`a_n = n!`)
   has no such function, which the answer says (`generating-diverges`).
 
+**Finite sums without a formula** (P5.7; the first point confirmed 2026-12-24).
+
+- **The recurrence is the answer**, with as many first values as it needs, and a
+  note (`answer-only-a-recurrence`) that no formula was found. It does not claim that
+  there is none.
+- **The recurrence gives every value.** It is written so that it has a value for
+  every `n` from the first one on, and for every whole value of the other letters
+  that the conditions allow. Where the factor of the last element can be 0 for some
+  value of another letter, the note says that the next element does not follow
+  there (`answer-only-a-recurrence-letters`).
+- **One formula for even and one for odd `n`** is an answer of its own
+  (`answer-even-and-odd`).
+- **A simpler sum** is an answer when its terms do not change with `n`:
+  `\sum_{k=1}^{n} \frac{(-1)^{k+1}}{k}\binom{n}{k} = \sum_{k=1}^{n} \frac{1}{k}`
+  (`answer-simpler-sum`).
+
 **Series with a letter** (P5.4). The variable is the letter in the base of
 the `n`-th power: the only one, or `x`, `y`, `z`, `w` or `t` among several
 (`\sum \frac{(x-a)^n}{b^n}`). When that does not tell (`(xy)^n`) the answer is
@@ -253,14 +271,38 @@ SymPy, and never taken from the step's own reasoning.
     proven. A bound may also fall (`\sum_{k=-n}^{n}`): the step then adds
     the terms that are new below, or takes away those that leave above.
   - Without a proof the status is never better than `numeric`, however many
-    values agree: `\sum_{k=0}^{n} \binom{n}{k} = 2^n` (the terms depend on
-    `n`) is compared at 30 successive `n`; terms that are not rational
+    values agree. `\sum_{k=0}^{n} \binom{n}{k} = 2^n`, whose terms depend on
+    `n`, was such a case until P5.7 (see below); terms that are not rational
     (`\ln \frac{k+1}{k}`) go through the same induction with 50 digits.
   - When a condition limits the letter of the induction from above
     (`\prod_{k=0}^{m-1} (n-k)`, `m \le n`), the other letters are taken
     large enough for all 30 steps to be inside the condition.
   - Where numbers in the comparison grow beyond 5,000 bits (`3^{2^k}`), it
     goes on with 50 digits instead of exact fractions.
+- **Finite sums, by a recurrence** (P5.7, `incal.verify.telescoping`). The terms of
+  `\sum_{k=0}^{n} \binom{n}{k}^2` change with `n`, so there is no induction over the same
+  terms. Zeilberger's algorithm (`incal.algebra.zeilberger`) proposes polynomials
+  `c_j(n)` and a term `G` with
+  `\sum_j c_j(n) F(n+j, k) = G(n, k+1) - G(n, k)`.
+  - The verifier **checks this identity**: every term is brought to the same
+    factorials, and what is left is a polynomial that has to be 0. How it was found
+    does not matter.
+  - Added up over `k` it is a recurrence for the sum. The values of `G` at the ends
+    are exact limits, because `G` can have a pole where `F` is 0. The recurrence is
+    also compared with the sums added up for the first `n`.
+  - A formula is the sum when it satisfies the same recurrence and has the same first
+    values. The values before the recurrence starts, and after a whole root of
+    `c_J(n)`, are compared one by one.
+  - With another letter (`\sum_k \binom{n}{k}\binom{m}{k} = \binom{n+m}{n}`) both sides
+    are rational functions of it for a given `n`. What is shown for all but finitely
+    many values holds for all values for which both sides exist.
+  - A written recurrence is accepted only when no denominator in it can be 0, and no
+    factorial in it negative, for any allowed value of any whole letter
+    (`denominators`).
+- **Sums with the same terms** (P5.7, `incal.verify.same_terms`): `\sum_{k=0}^{n}
+  \frac{1}{k!(n-k)!} = \frac{1}{n!}\sum_{k=0}^{n} \binom{n}{k}` holds because the terms are
+  the same, and a different first or last index because of the terms in between. No
+  value of a sum is needed.
 - **Finite sums with numbers as bounds:** computed exactly. A sum with
   2000 terms or more is not added up: its value follows from the same
   equality with a letter `N` for the upper bound, which is proven.
@@ -274,8 +316,9 @@ SymPy, and never taken from the step's own reasoning.
   (`sum-undefined-term`), and no rewriting of its terms is accepted. With
   a letter as the lower bound the condition that keeps the sum clear of
   such terms is stated: `m \ge 1` for `\sum_{k=m}^{n} \frac{1}{k(k+1)}`.
-  A lower bound that falls (`-n`) passes every whole number below it, so
-  `\sum_{k=-n}^{n} \frac{1}{k^2}` has an undefined term.
+  A lower bound that falls (`-n`) passes every whole number up to the upper
+  bound, so `\sum_{k=-n}^{n} \frac{1}{k^2}` has an undefined term, and so has
+  `\sum_{k=-n}^{n} \frac{1}{k+2}`.
   A root or a logarithm with another letter in it has values for some of
   its values, so it is never the reason.
 - **Convergence, by a test.** A claim about convergence is accepted from
@@ -533,6 +576,16 @@ prove the binomial sums that are now only compared at 30 values of `n`; so
 that is the better next step for this class (P5.7), and an adapter is not
 built.
 
+This was built in P5.7: both sums are solved with steps and a proof. Of 168 sums
+of binomial coefficients and factorials from textbooks and from tests, 151 are answered
+with full steps, 42 of them with a recurrence or with one formula each for even and
+odd `n`; 139 are proven, and 12 are compared at the first `n`. The answers are checked
+against the terms added up by SymPy (`tests/unit/sums_by_adding.py`), and so are those
+of random products of binomial coefficients, factorials, powers and fractions: in about
+1,900 of them no value was wrong. One sum had a value although a term of it has none
+(`\frac{1}{k+2}` with `k` from `-n`), which is now found. About 40% have no answer. No
+engine is asked at run time.
+
 **Infinite sums and products get no values from the engines either**
 (measured in P5.3). Of 276 textbook sums SymPy finds a value for 150.
 All that it finds and our solver does not are values of special functions,
@@ -628,6 +681,22 @@ is asked at run time.
   other term (`\binom{n}{2k}`) follow from the whole row and its symmetry,
   `\sum_{k=0}^{m} (-1)^k \binom{n}{k}` from Pascal's rule, and `\cos(kx)`
   in front from `2\cos\frac{x}{2}`.
+- **By a recurrence** (P5.7), after all these: a row that starts at another place is
+  moved or split (`\sum_{k=2}^{n}`); the recurrence of the lowest order, up to 4;
+  multiplied by its denominators only as far as needed. Then the methods for
+  recurrences solve it. Without a formula there, the quotients of the first values are
+  compared with a fraction in `n`; when they fit one, `S_{n+1} = r(n)S_n` is solved, and
+  its formula is then proven with the recurrence. After that even and odd `n` are tried
+  on their own. The formula is
+  written with binomial coefficients where nothing else is left of the factorials
+  (`\frac{(2n)!}{(n!)^2} = \binom{2n}{n}`). An answer whose sum did not get simpler is not
+  given.
+- **Gosper's algorithm also says no.** When the term's quotient is known exactly and no
+  polynomial up to the degree bound (at most 30) solves the equation, no formula
+  with factorials exists, and the methods that would look for one are skipped.
+- **Limits of the search:** order 4, and 400,000 products of two monomials, which take
+  about 2.5 seconds. Beyond that there is no recurrence. These are counts, not times, so
+  the answer does not depend on the computer.
 - Sines and cosines: products and powers become sums first; then the sum
   is multiplied by `2\sin\frac{d}{2}` for the angle `d` from term to term,
   which makes the terms telescope. The same factor works with a sign
@@ -771,7 +840,9 @@ is asked at run time.
   series; `expansions`, `expansion_check` and `full_expansion` for expansions,
   `defined` and `pieces` for the sets in answers; `recurrences`,
   `recurrence_steps`, `exponential_polynomials`, `towers` and `denominators` for
-  recurrences; `generating` for generating functions. None of them uses SymPy.
+  recurrences; `generating` for generating functions; `telescoping`,
+  `telescoping_steps` and `same_terms` for sums by a recurrence. None of them uses
+  SymPy.
 - Not decided (P5.2), and answered `series-convergence-unknown`:
   `\sum \frac{(-1)^n}{n + \sin n}` and its relatives (a wave below the
   fraction bar whose series converges only by its signs), `\sum \sin(n^2)`,
@@ -780,8 +851,8 @@ is asked at run time.
   whose convergence is an open problem.
 - Rule families `sum.*` (values), `conv.*` (tests), `pow.*` (where a series
   with a letter converges), `exp.*` (the same for a letter in an exponent),
-  `function.*` (its sum), `taylor.*`, `series.*` (expansions), `rec.*` and
-  `gen.*` (generating functions);
+  `function.*` (its sum), `taylor.*`, `series.*` (expansions), `rec.*`,
+  `gen.*` (generating functions) and `zeil.*` (sums by a recurrence);
   messages in `sums.ftl`, `series.ftl`, `values.ftl`, `power.ftl`,
   `exponents.ftl`, `functions.ftl`, `taylor.ftl`, `expansions.ftl` and
   `recurrences.ftl`.
@@ -826,6 +897,12 @@ is asked at run time.
   each other, right sides with a factorial or a fraction in second order,
   `T(n) = T(\frac{n}{2}) + T(\frac{n}{4}) + n`, and most that are not linear.
   Complex numbers in a recurrence are refused (`route-recurrence-real`).
+- Finite sums of binomial coefficients that are not solved (P5.7), and answered
+  `sum-no-formula`: `\sum \binom{n}{k}^6` and `\sum (-1)^k\binom{n}{k}^4` (the search is too
+  long), `n` in both base and exponent (`\sum \binom{n}{k}k^n`), `\sum
+  \binom{n-2k}{k}` and roots in the terms, sums whose terms do not depend on `n` and
+  have no formula (`\sum_{k=0}^{n} \binom{2k}{k}`), and a sum with only a recurrence
+  inside a larger expression (`1 + \sum \binom{n}{k}^3`).
 - Generating functions (P5.7) that are not found (`generating-no-function`,
   `generating-no-recurrence`): `a_n = \frac{1}{n^2}` and `a_n = H_n^2` (new functions),
   recurrences with `n` in a coefficient when no formula for the elements is found

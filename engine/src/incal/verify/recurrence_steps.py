@@ -474,7 +474,10 @@ class _Checker:
 
     # -- the same formula in another form
     def _work_out(self, s: Step) -> Step:
-        return self._with_children(s, self._shifted_sum(s))
+        # \\prod_{k=0}^{n-1} (m-k) = \\frac{m!}{(m-n)!} for m \\ge n
+        stated = tuple(dict.fromkeys(c for x in s.children for c in x.conditions_added))
+        inner = replace(self, conditions=(*self.conditions, *stated))
+        return self._with_children(s, inner._shifted_sum(s))
 
     def _shifted_sum(self, s: Step) -> Verification:
         assert isinstance(s.before, Eq) and isinstance(s.after, Eq)
@@ -490,6 +493,8 @@ class _Checker:
             back: dict[Expr, Expr] = {Sym(f"{i.name}#{i.place}"): i.value for i in self.rec.initial}
             lhs, rhs = (substitute(e, back) for e in (lhs, rhs))
         return self._same(lhs, rhs, first + 1)
+
+    _constant_factor = _shifted_sum
 
     def _same(self, a: Expr, b: Expr, first: int = 0) -> Verification:
         """The same for every ``n`` from ``first`` on."""

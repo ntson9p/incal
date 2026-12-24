@@ -45,8 +45,8 @@ keys are open sets, and the schema does not change.
   `product-undefined-factor`.
 - Sums with `\binom{n}{k}` (P5.1): the binomial theorem, also with terms
   missing at an end, a polynomial or `\frac{1}{k+1}` in front, and
-  Vandermonde's identity. They are compared at 30 values of `n`, not proven
-  (`verification.status` is `numeric`).
+  Vandermonde's identity. Since P5.7 most of them are proven (see below); the
+  others are compared at 30 values of `n` (`verification.status` is `numeric`).
 - More sums with full steps (P5.1): sines and cosines, also with a sign, a
   power or a polynomial in front (`\sum_{k=1}^{n} k\cos(kx)`), products of
   tangents, `\arctan\frac{1}{k^2+k+1}`, roots of squares, fractions in
@@ -142,6 +142,17 @@ keys are open sets, and the schema does not change.
   interval where the series converges. Also for formulas (`a_n = n^2`, `a_n =
   \binom{2n}{n}`, `a_n = \sin(n\theta)`) and partial sums. New rule ids `gen.*`, and note
   and error keys `generating-…`.
+- Finite sums of binomial coefficients and factorials whose terms change with the
+  upper bound, with full steps and a proof (P5.7, Zeilberger's algorithm):
+  `\sum_{k=0}^{n} \binom{2k}{k}\binom{2n-2k}{n-k} = 4^n`, `\sum_{k=0}^{n}
+  \binom{n}{k}\binom{m}{k} = \binom{m+n}{m}`. A sum without a formula
+  (`\sum_{k=0}^{n} \binom{n}{k}^3`) is answered with its recurrence, `(n + 2)^{2}S_{n +
+  2} = (7n^{2} + 21n + 16)S_{n + 1} + 8(n + 1)^{2}S_{n},\ S_{0} = 1,\ S_{1} = 2`. These
+  sums were `sum-no-formula`. New rule ids `zeil.*` and `sum.recurrence`, and note keys
+  `answer-only-a-recurrence`, `answer-only-a-recurrence-letters`,
+  `answer-even-and-odd` and `answer-simpler-sum`.
+- Products of numbers that are not multiples of 2 or 3
+  (`\prod_{k=0}^{n-1} (3k+1)(3k+2) = \frac{(3n)!}{3^n n!}`, P5.7).
 - Power series with a binomial coefficient below a polynomial (`\sum
   \frac{1}{n+1}\binom{2n}{n}x^n`) and with a power of a letter (`\sum s^n x^{n+1}`) now
   have their sums (P5.7).
@@ -214,8 +225,9 @@ keys are open sets, and the schema does not change.
   `analysis-no-interval`).
 - `\arcsin` near the ends of its domain made the interval check fail.
 - `\lim_{x\to\infty} \infty` ended with an internal error.
-- `\sum_{k=-n}^{n} \frac{1}{k^2}` and other sums whose lower bound falls
-  past a term without a value are answered `sum-undefined-term`.
+- `\sum_{k=-n}^{n} \frac{1}{k^2}`, `\sum_{k=-n}^{n} \frac{1}{k+2}` and other
+  sums whose lower bound falls past a term without a value are answered
+  `sum-undefined-term`.
 - `\int_0^{x} x\,dx` at `x = 2`: a bound that is just the letter of the
   integral's own variable was not replaced.
 - The verifier reads `(-\frac{1}{4})^n` as an alternating sign times a power,

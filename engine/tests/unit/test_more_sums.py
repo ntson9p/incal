@@ -63,6 +63,8 @@ FORMS = [
     (r"\sum_{k=2}^{100} \frac{1}{\log_k(100!)}", 1, "1"),
     # absolute values and symmetric bounds
     (r"\sum_{k=-n}^{n} |k|", 0, "n(n + 1)"),
+    (r"\sum_{k=-n}^{-1} \frac{1}{k(k-1)}", 1, r"\frac{n}{n + 1}"),
+    (r"\sum_{k=-n}^{n} \frac{1}{4k^2-1}", 0, r"-\frac{1}{2n + 1}"),
     (r"\sum_{k=-n}^{n} k^3", 0, "0"),
     (r"\sum_{k=-n}^{n} k^2", 0, r"\frac{n(n + 1)(2n + 1)}{3}"),
     (r"\sum_{k=1-n}^{n-1} (n-|k|)", 1, "n^{2}"),
@@ -216,6 +218,10 @@ def test_conditions(source: str, expected: list[str]) -> None:
     [
         r"\sum_{k=-n}^{n} \frac{1}{k}",
         r"\sum_{k=-n}^{n} \frac{1}{k^2}",
+        r"\sum_{k=-n}^{n-1} \frac{1}{k}",
+        r"\sum_{k=-n}^{n+1} \frac{1}{k+2}\binom{k+2}{2}",
+        r"\sum_{k=-n}^{-1} \frac{k+3}{k+3}",
+        r"\sum_{k=-n}^{n} \frac{k-50}{k-50}",
         r"\sum_{k=1-n}^{50} \frac{1}{2^k-1}",
         r"\sum_{k=n}^{n+1} \frac{1}{k-n}",
     ],
@@ -233,7 +239,6 @@ def test_a_term_without_a_value(source: str) -> None:
         r"\sum_{k=1}^{n} \arctan k",
         r"\sum_{k=0}^{m} \binom{n}{k}",
         r"\sum_{k=1}^{n} \sin(k^2)",
-        r"\sum_{k=1}^{n} \frac{(-1)^{k+1}}{k}\binom{n}{k}",
         r"\prod_{k=1}^{n} \tan(kx)",
     ],
 )

@@ -76,36 +76,7 @@ PROVEN = [
 ]
 
 
-@pytest.mark.parametrize(("source", "first"), PROVEN)
-def test_proven_for_every_bound(source: str, first: int) -> None:
-    doc = solve(source)
-    assert doc["status"] == "full_steps", doc.get("error")
-    assert doc["steps"]
-    assert doc["verification"]["status"] == "passed", doc["verification"]
-    check(source, doc, first)
-
-
-NUMERIC = [
-    (r"\prod_{k=1}^{n} \sqrt{\frac{k+1}{k}}", 1),
-    (r"\prod_{k=1}^{n} \sqrt[3]{k^2}", 1),
-    (r"\prod_{k=1}^{n} e^{2k-1}", 1),
-    (r"\prod_{k=1}^{n} 4^{\frac{1}{k(k+1)}}", 1),
-    (r"\prod_{k=2}^{n} \log_{k}(k+1)", 2),
-    (r"\prod_{k=1}^{n} \pi k", 1),
-    (r"\prod_{k=1}^{n} \frac{n+k}{n}", 1),
-    (r"\prod_{k=1}^{n-1} (n-k)", 2),
-    (r"\prod_{k=1}^{n} (n-k)", 1),
-    (r"\prod_{k=0}^{n} (1+x^{2^k})", 1),
-    (r"\prod_{k=0}^{n} \cos(2^k x)", 1),
-    (r"\prod_{k=1}^{n} \cos\frac{x}{2^k}", 1),
-    (r"\prod_{k=1}^{n} \cos\frac{\pi}{2^{k+1}}", 1),
-    # logarithms
-    (r"\sum_{k=1}^{n} \ln k", 1),
-    (r"\sum_{k=1}^{n} \ln(2k)", 1),
-    (r"\sum_{k=1}^{n} \log_{2} k", 1),
-    (r"\sum_{k=1}^{n} (k+3\ln k)", 1),
-    (r"\sum_{k=1}^{100} \ln k", 1),
-    (r"2\sum_{k=1}^{100} \ln k+1", 1),
+PASCAL = [
     # the binomial theorem
     (r"\sum_{k=0}^{n} \binom{n}{k}", 0),
     (r"\sum_{k=0}^{n} (-1)^k\binom{n}{k}", 1),
@@ -142,6 +113,41 @@ NUMERIC = [
     # with other terms
     (r"\sum_{k=0}^{n} \left(\binom{n}{k}+k\right)", 0),
     (r"\sum_{k=0}^{n} \binom{n}{k}(1+2^k)", 0),
+]
+"""Terms with the upper bound in them: proven by a recurrence for the sum, and
+by comparing the terms."""
+
+
+@pytest.mark.parametrize(("source", "first"), PROVEN + PASCAL)
+def test_proven_for_every_bound(source: str, first: int) -> None:
+    doc = solve(source)
+    assert doc["status"] == "full_steps", doc.get("error")
+    assert doc["steps"]
+    assert doc["verification"]["status"] == "passed", doc["verification"]
+    check(source, doc, first)
+
+
+NUMERIC = [
+    (r"\prod_{k=1}^{n} \sqrt{\frac{k+1}{k}}", 1),
+    (r"\prod_{k=1}^{n} \sqrt[3]{k^2}", 1),
+    (r"\prod_{k=1}^{n} e^{2k-1}", 1),
+    (r"\prod_{k=1}^{n} 4^{\frac{1}{k(k+1)}}", 1),
+    (r"\prod_{k=2}^{n} \log_{k}(k+1)", 2),
+    (r"\prod_{k=1}^{n} \pi k", 1),
+    (r"\prod_{k=1}^{n} \frac{n+k}{n}", 1),
+    (r"\prod_{k=1}^{n-1} (n-k)", 2),
+    (r"\prod_{k=1}^{n} (n-k)", 1),
+    (r"\prod_{k=0}^{n} (1+x^{2^k})", 1),
+    (r"\prod_{k=0}^{n} \cos(2^k x)", 1),
+    (r"\prod_{k=1}^{n} \cos\frac{x}{2^k}", 1),
+    (r"\prod_{k=1}^{n} \cos\frac{\pi}{2^{k+1}}", 1),
+    # logarithms
+    (r"\sum_{k=1}^{n} \ln k", 1),
+    (r"\sum_{k=1}^{n} \ln(2k)", 1),
+    (r"\sum_{k=1}^{n} \log_{2} k", 1),
+    (r"\sum_{k=1}^{n} (k+3\ln k)", 1),
+    (r"\sum_{k=1}^{100} \ln k", 1),
+    (r"2\sum_{k=1}^{100} \ln k+1", 1),
 ]
 
 

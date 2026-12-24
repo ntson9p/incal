@@ -9,13 +9,15 @@ r"""Linear recurrences of the first order, ``a_{n+1} = p(n)\, a_n + q(n)`` (P5.7
 * Any other one is divided by the solution ``P_n`` of ``P_{n+1} = p(n)P_n``:
   ``b_n = \frac{a_n}{P_n}`` has the differences ``\frac{q(n)}{P_{n+1}}``.
 
-A sum without a formula stays in the answer: ``a_n = \sum_{k=1}^{n} \frac{1}{k}``.
+A sum or a product without a formula stays in the answer: ``a_n =
+\sum_{k=1}^{n} \frac{1}{k}``.
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
+from fractions import Fraction
 
 from incal.algebra.factorials import shifted
 from incal.core.rules import Context
@@ -39,6 +41,7 @@ from incal.ir.nodes import (
 from incal.ir.normal import rational_value
 from incal.ir.subst import substitute
 from incal.solvers.equation.solver import solve_equation
+from incal.solvers.integral.common import split_constant
 from incal.solvers.recurrences.common import (
     Linear,
     Names,
@@ -58,7 +61,9 @@ from incal.solvers.recurrences.common import (
     worked,
 )
 from incal.solvers.sums import solve_sums
+from incal.solvers.sums.forms import size
 from incal.verify.check import equivalent
+from incal.verify.evaluate import exact_value
 from incal.verify.recurrences import Initial, Recurrence
 
 _SURE = (VStatus.PASSED, VStatus.NUMERIC)
@@ -243,9 +248,42 @@ def _with_sum(
     first = constants[0] if constants else f.value
     assert first is not None
     value = later if first == Int(0) else add(first, later)
+    key = "rec-shifted-sum"
+    own = exact_value(later.expr, {later.var: Fraction(f.start)})
+    if own is not None and own == rational_value(first):  # 1 + 1/2 + 1/3 + ...
+        value, key = Sum(later.expr, later.var, Int(f.start), later.upper), "rec-first-term"
     last = formula(f.rec, f.name, value)
-    steps.append(fact("rec.shifted-sum", "rec-shifted-sum", shown, last, {"var": total.var}))
+    steps.append(fact("rec.shifted-sum", key, shown, last, {"var": total.var}))
+    front = _in_front(value)
+    if front is not None:
+        factor, value = front
+        after = formula(f.rec, f.name, value)
+        steps.append(
+            fact("rec.constant-factor", "rec-constant-factor", last, after, {"factor": factor})
+        )
     return Solution({f.name: value}, tuple(steps), constants)
+
+
+def _in_front(e: Expr) -> tuple[Expr, Expr] | None:
+    r"""The factor, and ``c - \sum \frac{1}{k}`` for ``c + \sum (-\frac{1}{k})``."""
+    if isinstance(e, Add):
+        found = _in_front(e.terms[-1])
+        return None if found is None else (found[0], Add((*e.terms[:-1], found[1])))
+    if not isinstance(e, Sum):
+        return None
+    negative = isinstance(e.expr, Neg)
+    term = e.expr.arg if isinstance(e.expr, Neg) else e.expr
+    c, inner = split_constant(term, e.var) or (Int(1), term)
+    if isinstance(inner, Frac) and isinstance(inner.den, Mul):  # \frac{3}{4k}
+        below = [f for f in inner.den.factors if f.free_of(e.var)]
+        if below:
+            left = [f for f in inner.den.factors if f not in below]
+            c, inner = Frac(c, mul(*below)), Frac(inner.num, mul(*left))
+    if c == Int(1) and not negative:
+        return None
+    new = replace(e, expr=inner)
+    whole: Expr = new if c == Int(1) else Mul((c, new))
+    return (Neg(c), Neg(whole)) if negative else (c, whole)
 
 
 def _renamed(message: str, before: Eq, after: Eq, constant: Expr) -> Step:
@@ -339,8 +377,6 @@ def _factor(f: _First) -> tuple[Product, Expr | None, tuple[Step, ...]]:
 def _product(f: _First) -> Solution | None:
     """``a_n = a_0 \\prod_{k=0}^{n-1} p(k)``"""
     product, value, made = _factor(f)
-    if value is None:
-        return None
     first: Expr = f.rec.element(f.name, Int(f.start))
     constants: tuple[Sym, ...] = ()
     key = "rec-product"
@@ -350,17 +386,44 @@ def _product(f: _First) -> Solution | None:
     shown = formula(f.rec, f.name, mul(first, product))
     params = {"first": f.rec.element(f.name, Int(f.start)), "factor": f.p}
     steps = [fact("rec.telescope", key, f.written(), shown, params)]
+    if value is None:
+        return _with_product(f, steps, shown, product, constants)
     whole = formula(f.rec, f.name, _times(first, value))
     steps.append(fact("rec.work-out", "rec-work-out-product", shown, whole, children=made))
+    needed = tuple(  # m \\ge n for \\frac{m!}{(m-n)!}
+        dict.fromkeys(
+            c for x in made for c in x.conditions_added if any(s != f.n for s in c.free_symbols())
+        )
+    )
     if f.value is not None:
-        return _finished(f, steps, whole)
+        return replace(_finished(f, steps, whole), conditions=needed)
     front, kept = _without_factor(value)
     last = formula(f.rec, f.name, _times(first, kept))
     if front:
         steps.append(
             fact("rec.constant-changed", "rec-factor-changed", whole, last, {"constant": first})
         )
-    return Solution({f.name: last.rhs}, tuple(steps), constants)
+    return Solution({f.name: last.rhs}, tuple(steps), constants, needed)
+
+
+def _with_product(
+    f: _First, steps: list[Step], shown: Eq, product: Product, constants: tuple[Sym, ...]
+) -> Solution:
+    """A product without a formula, from 0 to ``n - 1`` or from 1 to ``n``."""
+    k = product.var
+    later = Product(moved(product.expr, k, -1), k, Int(f.start + 1), f.n)
+    kept = min(product, later, key=size)
+    first = constants[0] if constants else f.value
+    assert first is not None
+    value = kept if first == Int(1) else mul(first, kept)
+    if isinstance(first, Neg):
+        value = neg(kept if first.arg == Int(1) else mul(first.arg, kept))
+    last = formula(f.rec, f.name, value)
+    if last != shown:
+        key = "rec-shifted-product" if kept != product else "rec-first-value"
+        params = {"var": k, "first": Eq(f.rec.element(f.name, Int(f.start)), first)}
+        steps.append(fact("rec.shifted-sum", key, shown, last, params))
+    return Solution({f.name: value}, tuple(steps), constants)
 
 
 def _times(a: Expr, b: Expr) -> Expr:

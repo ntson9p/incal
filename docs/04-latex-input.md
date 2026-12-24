@@ -447,6 +447,14 @@ hint.
   `x^0` counts as 1 at `x = 0` too, with a note (`series-center-power`).
   The letter can also stand in an exponent, when it is the only one:
   `\sum_{n=1}^{\infty} \frac{1}{n^p}` converges for `p > 1`.
+- **What a finite sum of binomial coefficients answers** (P5.7): a formula
+  (`\sum_{k=0}^{n} \binom{2k}{k}\binom{2n-2k}{n-k} = 4^n`); without one, its
+  recurrence with the first values, `S_n` being the sum
+  (`\sum_{k=0}^{n} \binom{n}{k}^3`). `answer.note_key` tells what the answer is:
+  `answer-only-a-recurrence`, `answer-only-a-recurrence-letters` (the next value
+  does not follow for some values of another letter), `answer-even-and-odd` (one
+  formula each) or `answer-simpler-sum` (another sum, whose terms do not depend on
+  the upper bound). The sequence has the name `S`, or `T`, … when that is taken.
 - **Not read:** `n!!`, a list with dots (`1+\frac{1}{2}+\cdots`),
   `\choose` (write `\binom{n}{k}`), and a sum together with an equation, a
   derivative, an integral or a limit.
@@ -501,7 +509,7 @@ hint.
   `x=0^+`), `expansion-oscillates` (`\sin x` at `\infty`), or
   `expansion-unknown` when none was found or confirmed.
 - A finite sum or product that is read but not solved answers `unsolved`:
-  `sum-no-formula` and `product-no-formula` (no method applies; the answer
+  `sum-no-formula` and `product-no-formula` (no method applies; the message
   does not claim that there is no formula), `sum-too-long` and
   `product-too-long`, `sum-undefined-term` and `product-undefined-factor`
   (with the index where there is no value, as in

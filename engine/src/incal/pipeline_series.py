@@ -88,11 +88,15 @@ from incal.present.schema import SCHEMA_ID, AnswerDoc, AssumptionDoc, SolutionDo
 from incal.present.text import to_text
 from incal.router.problem import Problem
 from incal.solvers.integral.definite import solve_definite
+from incal.solvers.recurrences.common import problem_of
 from incal.solvers.series.convergence import solve_convergence
 from incal.solvers.series.products import solve_product
 from incal.solvers.series.values import solve_values
 from incal.solvers.sums import solve_sums
 from incal.solvers.sums.forms import COMBINED, is_long
+from incal.solvers.sums.parity import even_and_odd
+from incal.solvers.sums.recurrence import recurrence_steps
+from incal.solvers.sums.solver import counted_from_zero
 from incal.verify.check import derivation_conditions, equivalent, verify_derivation, worst_status
 from incal.verify.evaluate import longer_sums, mp_value
 from incal.verify.intervals import decimal_text, decimals_for, rounded
@@ -102,6 +106,8 @@ from incal.verify.series_tests import check_claim, verify_series
 from incal.verify.series_values import value_of
 from incal.verify.sum_terms import undefined_term, zero_power_term
 from incal.verify.sums import outer_sums
+from incal.verify.telescoping import gives_all_values
+from incal.verify.telescoping_steps import verify_sum_steps
 
 KINDS: Final = ("sum", "convergence", "taylor", "expansion")
 """The problem kinds of ADR-0019."""
@@ -429,7 +435,14 @@ def _finite(source: str, problem: Problem, bundle: Bundle) -> SolutionDoc:
         d = verify_derivation(found)
         status = _checked(goal, d)
         if status is not None:
-            return _document(source, problem, bundle, d, status, _alternate(d.result))
+            doc = _document(source, problem, bundle, d, status, _alternate(d.result))
+            if doc["answer"] is not None and any(isinstance(n, Sum) for _, n in d.result.walk()):
+                doc["answer"]["note_key"] = "answer-simpler-sum"
+                doc["answer"]["note"] = bundle.format("answer-simpler-sum", {})
+            return doc
+    by_recurrence = _recurrence_of(source, problem, bundle)
+    if by_recurrence is not None:
+        return by_recurrence
     decimal = _added_up(goal)
     if decimal is not None:
         d, sharp = decimal
@@ -440,6 +453,43 @@ def _finite(source: str, problem: Problem, bundle: Bundle) -> SolutionDoc:
     kind = "product" if _only_products(goal) else "sum"
     key = "no-formula" if _free(goal) else "too-long"
     return unsolved(source, problem, bundle, f"{kind}-{key}")
+
+
+def _recurrence_of(source: str, problem: Problem, bundle: Bundle) -> SolutionDoc | None:
+    """What we know about a sum without a formula whose terms change with its
+    upper bound: a recurrence, which gives the values from the first ones."""
+    goal = problem.goal
+    if not isinstance(goal, Sum):
+        return None
+    moved = counted_from_zero(goal)
+    whole = goal if moved is None else moved.current
+    found = recurrence_steps(whole) if isinstance(whole, Sum) else None
+    if found is None or not isinstance(whole, Sum):
+        return None
+    where = (Ge(found.recurrence.n, Int(found.question.first)), *found.stated)
+    before = () if moved is None else verify_derivation(moved.derivation()).steps
+    steps = (*before, *verify_sum_steps(whole, found.steps, where))
+    if worst_status(steps) is not VStatus.PASSED:
+        return None
+    answer, key = problem_of(found.recurrence), "answer-only-a-recurrence"
+    apart = even_and_odd(found, Context())
+    if apart is not None:
+        more = verify_sum_steps(whole, apart[1], where)
+        if worst_status(more) is VStatus.PASSED:
+            answer, steps, key = apart[0], (*steps, *more), "answer-even-and-odd"
+    d = Derivation(goal, answer, steps, 0.0)
+    proven = Verification(VStatus.PASSED, "every step is proven")
+    doc = _document(source, problem, bundle, d, proven, None)
+    needed = (Ge(found.recurrence.n, Int(found.start)), *found.stated)
+    doc["conditions"] = [math_doc(c) for c in needed]
+    if doc["answer"] is not None:
+        params = {"sum": _math(found.whole), "n": _math(found.recurrence.n)}
+        if apart is None and not gives_all_values(found.question, found.relation, where):
+            key = "answer-only-a-recurrence-letters"
+            params["front"] = _math(found.front)
+        doc["answer"]["note_key"] = key
+        doc["answer"]["note"] = bundle.format(key, params)
+    return doc
 
 
 def _only_products(e: Expr) -> bool:

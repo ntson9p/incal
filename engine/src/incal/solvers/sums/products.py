@@ -7,7 +7,7 @@ split into one product for each:
 * a power ``r^{f(k)}``: ``r^{\sum f(k)}``, by the methods for sums;
 * a quotient ``\frac{g(k+s)}{g(k)}``, which telescopes;
 * ``k + c``: a factorial (``\prod_{k=1}^{n} k = n!``), and ``2k + c`` with
-  an odd ``c``: ``\frac{(2n)!}{2^n n!}``.
+  an odd ``c``: ``\frac{(2n)!}{2^n n!}``; also ``(3k-2)(3k-1)``.
 
 Pieces such as ``k + \frac{1}{3}`` or ``k^2 + 1`` that nothing cancels have no
 value in these terms, and neither has their product.
@@ -248,6 +248,8 @@ def _pieces(t: Expr, k: Sym) -> tuple[Expr, list[Expr]] | None:
     if c != Int(1):
         parts.append(c)
     parts += powers
+    runs, moving = _runs(moving, k)
+    parts += runs
     for family in group(moving, k):
         parts += [neat(_positive_first(p)) for p in _of_family(family, k)]
     if towers and len(parts) > 1:
@@ -472,7 +474,7 @@ def _simple(op: Product, add_up: AddUp) -> Derivation | None:
         return _through(chain, op, t.radicand, lambda v: Root(v, index))
     if isinstance(t, Frac) and (found := _telescoped(op, t)) is not None:
         return found
-    return _factorial(op) or _odd(op)
+    return _factorial(op) or _odd(op) or _run(op)
 
 
 def _nth_power(t: Expr, n: Expr) -> Expr:
@@ -627,6 +629,81 @@ def _odd(op: Product) -> Derivation | None:
         key = "prod-odd-part"
     chain = Chain(op)
     chain.go(value, "prod.odd", key, params, cost=1.5)
+    return chain.derivation()
+
+
+# -- (3k-2)(3k-1) -----------------------------------------------------------------------------
+RUNS: Final = {3: 3, 4: 2, 5: 5, 7: 7}
+"""Factors ``ak + b`` for every ``b`` that has no factor ``d`` in common with ``a``
+are all the numbers but the multiples of ``d``: ``a`` and ``d``."""
+
+
+def _runs(
+    moving: list[tuple[Expr, Fraction]], k: Sym
+) -> tuple[list[Expr], list[tuple[Expr, Fraction]]]:
+    """``(3k-2)(3k-1)`` as one piece, with its power, and the other factors."""
+    kept: list[tuple[Expr, Fraction]] = []
+    found: dict[tuple[int, Fraction], dict[int, tuple[Expr, Fraction]]] = {}
+    for base, e in moving:
+        linear = linear_parts(base, k)
+        a = None if linear is None else whole_number(linear[0])
+        b = None if linear is None else whole_number(linear[1])
+        if a not in RUNS or b is None or b in found.get((a, e), {}):
+            kept.append((base, e))
+        else:
+            found.setdefault((a, e), {})[b] = (base, e)
+    pieces: list[Expr] = []
+    for (a, e), group_ in found.items():
+        first = min(group_) // a * a
+        run = [first + r for r in range(1, a) if r % RUNS[a]]
+        if sorted(group_) != run or e.denominator != 1:
+            kept += group_.values()
+            continue
+        piece = mul(*(group_[b][0] for b in run))
+        piece = piece if abs(e) == 1 else Pow(piece, Int(abs(int(e))))
+        pieces.append(piece if e > 0 else Frac(Int(1), piece))
+    return pieces, kept
+
+
+def _run(op: Product) -> Derivation | None:
+    r"""``\prod_{k=1}^{n} (3k-2)(3k-1) = \frac{(3n)!}{3^n n!}``: the multiples of 3
+    filled in."""
+    k = op.var
+    factors = op.expr.factors if isinstance(op.expr, Mul) else ()
+    linear = [linear_parts(f, k) for f in factors]
+    if not linear or None in linear:
+        return None
+    a = whole_number(linear[0][0]) if linear[0] is not None else None
+    bs = [whole_number(b[1]) for b in linear if b is not None]
+    if a not in RUNS or None in bs:
+        return None
+    d = RUNS[a]
+    start = min(b for b in bs if b is not None) // a
+    if sorted(b for b in bs if b is not None) != [start * a + r for r in range(1, a) if r % d]:
+        return None
+    before = whole_number(add(op.lower, num(Fraction(start))))  # so many runs come first
+    if before is None or before < 0:
+        return None
+    n = combined(add(op.upper, num(Fraction(start + 1))))
+    top = combined(expand(mul(Int(a), n)))
+    many = combined(expand(mul(num(Fraction(a, d)), n)))
+    left = 1
+    for i in range(1, before * a + 1):
+        left *= i if i % d else 1
+    params: dict[str, Param] = {
+        "last": gentle(normal(substitute(factors[-1], {k: op.upper}))),
+        "all": fact(top),
+        "step": Int(d),
+        "multiples": Mul((Pow(Int(d), many), fact(many))),
+    }
+    below: list[Expr] = [Pow(Int(d), many), fact(many)]
+    key = "prod-run"
+    if left != 1:
+        below.insert(0, Int(left))
+        params["left"] = Int(left)
+        key = "prod-run-part"
+    chain = Chain(op)
+    chain.go(Frac(fact(top), Mul(tuple(below))), "prod.run", key, params, cost=1.5)
     return chain.derivation()
 
 

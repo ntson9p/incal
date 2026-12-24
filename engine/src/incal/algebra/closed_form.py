@@ -18,9 +18,20 @@ import math
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from fractions import Fraction
+from itertools import product as each_with_each
 from typing import Final
 
 from incal.algebra import poly
+from incal.algebra.mpoly import (
+    Monomial,
+    MPoly,
+    as_number,
+    letter,
+    plus,
+    primitive,
+    product,
+    quotient,
+)
 from incal.algebra.simplify import tidy
 from incal.algebra.terms import Options, normalize
 from incal.ir.build import add, mul, num
@@ -37,11 +48,6 @@ from incal.ir.nodes import (
 )
 from incal.ir.normal import rational_value
 
-Monomial = tuple[int, ...]
-"""The exponents of the letters, in the order of :class:`Form`."""
-MPoly = dict[Monomial, Fraction]
-"""A polynomial in several letters; no zero coefficients."""
-
 MAX_POWER: Final = 60
 """The highest whole exponent that is multiplied out."""
 MAX_MONOMIALS: Final = 400
@@ -51,67 +57,22 @@ NEAR: Final = 3
 """``n - m + c`` and ``n + m + c`` are tried as factors for ``|c| \\le 3``."""
 
 
+MAX_LINES: Final = 5_000
+"""So many candidates for a linear factor in several letters are looked at."""
+
+
 class NoFormError(Exception):
     """The expression is not of this kind."""
 
 
 # -- polynomials in several letters ----------------------------------------------------------
-def _plus(p: MPoly, q: MPoly, c: Fraction = Fraction(1)) -> MPoly:
-    out = dict(p)
-    for m, v in q.items():
-        new = out.get(m, Fraction(0)) + c * v
-        if new:
-            out[m] = new
-        else:
-            out.pop(m, None)
-    return out
-
-
 def _product(p: MPoly, q: MPoly) -> MPoly:
     if len(p) * len(q) > MAX_MONOMIALS * 50:
         raise NoFormError
-    out: MPoly = {}
-    for a, u in p.items():
-        for b, v in q.items():
-            m = tuple(i + j for i, j in zip(a, b, strict=True))
-            out[m] = out.get(m, Fraction(0)) + u * v
-    out = {m: v for m, v in out.items() if v}
+    out = product(p, q)
     if len(out) > MAX_MONOMIALS:
         raise NoFormError
     return out
-
-
-def _quotient(p: MPoly, q: MPoly) -> MPoly | None:
-    """``p / q`` when ``q`` divides ``p``."""
-    lead = max(q)
-    out: MPoly = {}
-    rest = dict(p)
-    while rest:
-        top = max(rest)
-        m = tuple(i - j for i, j in zip(top, lead, strict=True))
-        if min(m, default=0) < 0:
-            return None
-        c = rest[top] / q[lead]
-        out[m] = c
-        rest = _plus(rest, _product({m: c}, q), Fraction(-1))
-    return out
-
-
-def _constant(p: MPoly) -> Fraction | None:
-    """``p`` as a number, when it is one."""
-    if not p:
-        return Fraction(0)
-    ((m, c), *others) = p.items()
-    return c if not others and not any(m) else None
-
-
-def _primitive(p: MPoly) -> tuple[Fraction, MPoly]:
-    """``p = c · q`` with coprime whole coefficients in ``q``, the leading
-    one positive."""
-    lcm = math.lcm(*(v.denominator for v in p.values()))
-    gcd = math.gcd(*(int(v * lcm) for v in p.values()))
-    c = Fraction(gcd, lcm) * (1 if p[max(p)] > 0 else -1)
-    return c, {m: v / c for m, v in p.items()}
 
 
 # -- factors ----------------------------------------------------------------------------------
@@ -123,42 +84,39 @@ def _key(p: MPoly) -> Key:
     return tuple(sorted(p.items(), reverse=True))
 
 
-def _factors(p: MPoly, whole: tuple[int, ...]) -> tuple[Fraction, dict[Key, int]]:
+def factors_of(p: MPoly, whole: tuple[int, ...]) -> tuple[Fraction, dict[Key, int]]:
     """``p`` as a number times powers of polynomials: the letters, the
-    linear factors over the rationals that contain one letter, ``a - b +
-    c`` and ``a + b + c`` for the whole letters ``a``, ``b``, and the
-    rest."""
-    content, p = _primitive(p)
+    linear factors over the rationals that contain one letter or only the
+    letters ``whole`` (``n - 2k + 1``), and the rest."""
+    content, p = primitive(p)
     size = len(next(iter(p)))
     out: dict[Key, int] = {}
 
     def take(q: MPoly) -> None:
         nonlocal p
-        while (rest := _quotient(p, q)) is not None:
+        while (rest := quotient(p, q)) is not None:
             out[_key(q)] = out.get(_key(q), 0) + 1
             p = rest
 
     for i in range(size):
         if any(m[i] for m in p):
-            take(_unit(size, i))
+            take(letter(i, size))
     for i in range(size):
         if any(m[i] for m in p):
             for q in _in_one_letter(p, i):
                 take(q)
     for q in _in_two_letters(p, whole, size):
         take(q)
-    left = _constant(p)
+    for q in _linear_in_many(p, whole):
+        take(q)
+    left = as_number(p)
     if left is None:
-        c, p = _primitive(p)
+        c, p = primitive(p)
         content *= c
         out[_key(p)] = out.get(_key(p), 0) + 1
     else:
         content *= left
     return content, out
-
-
-def _unit(size: int, i: int) -> MPoly:
-    return {tuple(int(j == i) for j in range(size)): Fraction(1)}
 
 
 def _in_one_letter(p: MPoly, i: int) -> Iterator[MPoly]:
@@ -180,7 +138,7 @@ def _in_one_letter(p: MPoly, i: int) -> Iterator[MPoly]:
         while not poly.divide(common, linear)[1]:
             common = poly.divide(common, linear)[0]
     if poly.degree(common) >= 1:
-        yield _primitive(_lifted(poly.squarefree(common), size, i))[1]
+        yield primitive(_lifted(poly.squarefree(common), size, i))[1]
 
 
 def _lifted(p: poly.Poly, size: int, i: int) -> MPoly:
@@ -192,11 +150,58 @@ def _in_two_letters(p: MPoly, whole: tuple[int, ...], size: int) -> Iterator[MPo
     for a, b in ((a, b) for a in whole for b in whole if a < b):
         for s in (-1, 1):
             for c in sorted(range(-NEAR, NEAR + 1), key=abs):
-                q = _plus(_unit(size, a), _unit(size, b), Fraction(s))
+                q = plus(letter(a, size), letter(b, size), Fraction(s))
                 if c:
                     q[one] = Fraction(c)
-                if _quotient(p, q) is not None:
+                if quotient(p, q) is not None:
                     yield q
+
+
+def _linear_in_many(p: MPoly, whole: tuple[int, ...]) -> Iterator[MPoly]:
+    """The other linear factors in letters of ``whole``. The zero of such a
+    factor in one letter changes linearly with the others, so it is found
+    from the zeros of ``p`` at a few points."""
+    if as_number(p) is not None or max(sum(m) for m in p) < 2:
+        return
+    size = len(next(iter(p)))
+    for a in whole:
+        rest = [b for b in whole if b > a and any(m[b] for m in p)]
+        if not rest or not any(m[a] for m in p):
+            continue
+        base = [Fraction(5 + 3 * i, 7 if i not in whole else 1) for i in range(size)]
+        corner = list(base)
+        roots: list[tuple[Fraction, ...]] = [_zeros(p, a, base)]
+        for b in rest:
+            point = list(base)
+            point[b] += 1
+            corner[b] += 1
+            roots.append(_zeros(p, a, point))
+        last = set(_zeros(p, a, corner))
+        if math.prod(len(x) for x in roots) > MAX_LINES:
+            continue
+        for first, *others in each_with_each(*roots):
+            slopes = [x - first for x in others]
+            if first + sum(slopes) not in last:
+                continue
+            q = plus({}, letter(a, size))
+            for b, slope in zip(rest, slopes, strict=True):
+                q = plus(q, letter(b, size), -slope)
+            zero = first - sum(m * base[b] for b, m in zip(rest, slopes, strict=True))
+            q = plus(q, {(0,) * size: -zero})
+            yield primitive(q)[1]
+
+
+def _zeros(p: MPoly, a: int, at: list[Fraction]) -> tuple[Fraction, ...]:
+    """The rational zeros in the letter ``a`` for these values of the others."""
+    out: dict[int, Fraction] = {}
+    for m, v in p.items():
+        c = v
+        for i, e in enumerate(m):
+            if i != a and e:
+                c *= at[i] ** e
+        out[m[a]] = out.get(m[a], Fraction(0)) + c
+    found = poly.trim([out.get(d, Fraction(0)) for d in range(max(out) + 1)])
+    return poly.rational_roots(found) or () if poly.degree(found) >= 1 else ()
 
 
 # -- quotients and exponentials ----------------------------------------------------------------
@@ -223,7 +228,7 @@ class Quotient:
 
     def plus(self, other: Quotient) -> Quotient:
         den = self.common(other)
-        return _cancelled(_plus(self.over(den), other.over(den)), den)
+        return _cancelled(plus(self.over(den), other.over(den)), den)
 
     def times(self, other: Quotient) -> Quotient:
         den = dict(self.den)
@@ -236,7 +241,7 @@ def _cancelled(top: MPoly, den: Mapping[Key, int]) -> Quotient:
     left: list[tuple[Key, int]] = []
     for q, power in den.items():
         e = power
-        while e and top and (rest := _quotient(top, dict(q))) is not None:
+        while e and top and (rest := quotient(top, dict(q))) is not None:
             top, e = rest, e - 1
         if e and top:
             left.append((q, e))
@@ -290,7 +295,7 @@ class Form:
         if len(self.parts) != 1:
             raise NoFormError
         ((ratios, c),) = self.parts.items()
-        content, factors = _factors(c.top, self.whole)
+        content, factors = factors_of(c.top, self.whole)
         top: MPoly = {(0,) * len(self.letters): 1 / content}
         for q, e in c.den:
             for _ in range(e):
@@ -345,7 +350,7 @@ def _read(e: Expr, letters: tuple[Sym, ...]) -> Form:
         if e not in letters:
             raise NoFormError
         size = len(letters)
-        return Form(letters, {(Fraction(1),) * size: Quotient(_unit(size, letters.index(e)))})
+        return Form(letters, {(Fraction(1),) * size: Quotient(letter(letters.index(e), size))})
     v = rational_value(e)
     if v is not None:
         return _number(v, letters)
@@ -461,7 +466,7 @@ def _flat(f: Form, c: Quotient) -> Expr | None:
     """``-5n - 6`` for a part that has no factors to show."""
     if c.den or len(c.top) == 1:
         return None
-    content, factors = _factors(c.top, f.whole)
+    content, factors = factors_of(c.top, f.whole)
     if abs(content) != 1 or sum(factors.values()) != 1:
         return None
     return _polynomial(f, c.top)
@@ -492,7 +497,7 @@ def _scaled(c: Quotient, k: int) -> Quotient:
 
 
 def _written(f: Form, ratios: Ratios, c: Quotient, *, alone: bool = False) -> Expr:
-    content, tops = _factors(c.top, f.whole)
+    content, tops = factors_of(c.top, f.whole)
     top: list[Expr] = []
     bottom: list[Expr] = []
     turned = alone and content < 0 and -1 in ratios
@@ -564,7 +569,7 @@ def _in_groups(f: Form, p: MPoly) -> Expr:
         groups.setdefault(own, {})[rest] = c
     terms: list[Expr] = []
     for own in sorted(groups):
-        content, factors = _factors(groups[own], f.whole)
+        content, factors = factors_of(groups[own], f.whole)
         powers = [
             f.letters[i] if k == 1 else Pow(f.letters[i], Int(k))
             for i, k in zip(reversed(f.grouped), own, strict=True)
@@ -610,4 +615,12 @@ def expanded_form(f: Form) -> Expr | None:
     return add(*terms)
 
 
-__all__ = ["Form", "Quotient", "closed_form", "expanded_form", "read_form", "write_form"]
+__all__ = [
+    "Form",
+    "Quotient",
+    "closed_form",
+    "expanded_form",
+    "factors_of",
+    "read_form",
+    "write_form",
+]

@@ -20,8 +20,9 @@ equality with a letter for ``U`` is proven (``\sum_{k=1}^{n^2} k``).
 
 **Terms with** ``n`` **in them** (``\sum_{k=1}^{n} nk``): the more general
 equality with a new letter for the ``n`` in the bounds is tried. When that
-is false (``\sum_{k=0}^{n} \binom{n}{k} = 2^n``) there is no certificate
-here.
+is false (``\sum_{k=0}^{n} \binom{n}{k} = 2^n``) the certificate is a recurrence
+for the sum (:mod:`incal.verify.telescoping`). Two sums with the same terms are
+compared term by term (:mod:`incal.verify.same_terms`).
 
 The step is an equality of ordinary expressions at whole numbers. It is
 evaluated exactly at :data:`STEPS` successive ``n`` (the ones after the
@@ -43,13 +44,15 @@ from typing import Any, Final
 import mpmath
 
 from incal.algebra import poly
-from incal.algebra.terms import Options, read_sum, write_sum
+from incal.algebra.factorials import COMBINED, difference
+from incal.algebra.terms import Options, normalize, read_sum, write_sum
 from incal.core.steps import Verification, VStatus
-from incal.ir.build import add, num
+from incal.ir.build import add, num, sub
 from incal.ir.nodes import (
     BigOperator,
     Domain,
     Expr,
+    Frac,
     Int,
     Ne,
     Product,
@@ -57,8 +60,11 @@ from incal.ir.nodes import (
     Sym,
 )
 from incal.ir.normal import rational_value
+from incal.ir.subst import free_letters, substitute
 from incal.verify.evaluate import MAX_TERMS, exact_value, mp_value
+from incal.verify.same_terms import same_terms
 from incal.verify.sum_terms import undefined_term
+from incal.verify.telescoping import by_recurrence, least_value_of
 
 STEPS: Final = 30
 """Successive ``n`` at which the step from ``n`` to ``n + 1`` is checked."""
@@ -137,7 +143,72 @@ def proven(
     if not has_open_sum(a) and not has_open_sum(b):
         v = compare(a, b)
         return v if v.status in _ACCEPTED else None
-    return _part_by_part(a, b, compare, conditions) or _by_induction(a, b, conditions)
+    found = _proof(a, b, compare, conditions)
+    if found is not None and found.status is VStatus.PASSED:
+        place = _differs_at(a, b, conditions)
+        if place is not None:
+            return Verification(VStatus.FAILED, f"values differ at {place}")
+    return found
+
+
+def _proof(a: Expr, b: Expr, compare: Compare, conditions: tuple[Expr, ...]) -> Verification | None:
+    found = _part_by_part(a, b, compare, conditions) or _by_induction(a, b, conditions)
+    if found is not None and found.status is VStatus.PASSED:
+        return found
+    return (
+        _moved_index(a, b, compare)
+        or same_terms(a, b, conditions)
+        or by_recurrence(a, b, conditions)
+        or found
+    )
+
+
+FARTHEST: Final = 200
+"""Places of constants are looked at up to here."""
+MOST_PLACES: Final = 16
+
+
+def _differs_at(a: Expr, b: Expr, conditions: tuple[Expr, ...]) -> str | None:
+    r"""A proof looks at the first values of ``n``. Constants can make a
+    difference later: ``\frac{n-45}{n-45}`` has no value at 45, and
+    ``\binom{n}{70}`` is 0 before 70. Both sides are compared at these places."""
+    from incal.verify.check import (  # noqa: PLC0415 - cycle
+        _draw,
+        conditions_hold,
+        seed_for,
+    )
+    from incal.verify.denominators import denominators, zero_from  # noqa: PLC0415 - cycle
+
+    letters = sorted(
+        {s for e in (a, b) for s in free_letters(e)}, key=lambda s: (s.name, s.domain.value)
+    )
+    nodes = [x for e in (a, b) for _, x in e.walk()]
+    bounds = [c for x in nodes if isinstance(x, BigOperator) for c in (x.lower, x.upper)]
+    moving = [s for s in letters if any(not c.free_of(s) for c in bounds)]
+    if len(moving) != 1:
+        return None
+    (n,) = moving
+    first = least_value_of(n, conditions)
+    constants = {abs(v) for x in nodes if isinstance(x, Int) and (v := x.value)}
+    slopes = {c for c in constants if c <= MAX_SLOPE} | {1}
+    places = {c // s for c in constants for s in slopes if c % s == 0 and c // s <= FARTHEST}
+    for e in (a, b):
+        for d in denominators(e, n, first):
+            if d.n == n and set(d.e.free_symbols()) <= {n}:
+                places |= {v for v in (zero_from(d),) if v is not None}
+    rng = random.Random(seed_for(a, b) + 5)
+    about = tuple(c for c in conditions if set(c.free_symbols()) <= set(letters))
+    with mpmath.workdps(DIGITS):
+        for v in sorted((v for v in places if v >= first), reverse=True)[:MOST_PLACES]:
+            env = {s: _draw(rng, s) for s in letters} | {n: Fraction(v)}
+            if not conditions_hold(about, env):
+                continue
+            verdict = _agree(a, b, env)
+            if verdict is None and len(letters) == 1:
+                verdict = _no_value(a, b, env)
+            if verdict is False:
+                return ", ".join(f"{s.name}={env[s]}" for s in letters)
+    return None
 
 
 def _part_by_part(
@@ -160,6 +231,33 @@ def _part_by_part(
             found.append(v)
     worst = min((v.status for v in found), key=_ORDER.index)
     return Verification(worst, "; ".join(dict.fromkeys(v.method for v in found)))
+
+
+def _moved_index(a: Expr, b: Expr, compare: Compare) -> Verification | None:
+    r"""The same terms counted from another place, or backwards: ``\sum_{k=-n}^{n}
+    \binom{2n}{n+k} = \sum_{k=0}^{2n} \binom{2n}{k}``."""
+    if not isinstance(a, BigOperator) or not isinstance(b, BigOperator) or type(a) is not type(b):
+        return None
+    if a.is_infinite or b.is_infinite or _lacks_a_term(a, b):
+        return None
+    if a.var != b.var and not a.expr.free_of(b.var):
+        return None
+    if difference(sub(a.upper, a.lower), sub(b.upper, b.lower)) != 0:
+        return None
+    for place in (
+        add(b.var, sub(a.lower, b.lower)),
+        sub(add(a.lower, b.upper), b.var),
+    ):
+        moved = substitute(a.expr, {a.var: place})
+        if normalize(moved, COMBINED) == normalize(b.expr, COMBINED):  # \sqrt{n - (n - k)}
+            v = Verification(VStatus.PASSED, "identical")
+        else:
+            v = compare(moved, b.expr)
+        if v.status is VStatus.PASSED:
+            return Verification(
+                v.status, f"the same terms, counted from another index ({v.method})"
+            )
+    return None
 
 
 def _lacks_a_term(*sides: Expr) -> bool:
@@ -655,8 +753,8 @@ def _same_sums(claim: _Claim, places: list[dict[Sym, Fraction]]) -> Verification
 def compared(a: Expr, b: Expr, conditions: tuple[Expr, ...] = ()) -> Verification:
     """The values of ``a`` and ``b`` where there is no proof: at
     :data:`STEPS` successive values of the letters in the bounds (each from
-    1 on, from its condition on, or from the last value the sums need), for
-    several values of the other letters. Never more than ``numeric``."""
+    its condition on, else from 1 on), for several values of the other
+    letters. Never more than ``numeric``."""
     from incal.verify.check import (  # noqa: PLC0415 - cycle
         _draw,
         _sampled_symbols,
@@ -680,6 +778,7 @@ def compared(a: Expr, b: Expr, conditions: tuple[Expr, ...] = ()) -> Verificatio
     about = tuple(
         c for c in conditions if set(c.free_symbols()) <= set(letters) and not isinstance(c, Ne)
     )
+    first = {s: least_value_of(s, conditions) for s in whole}
     rng = random.Random(seed_for(a, b) + 3)
     agreed = 0
     with mpmath.workdps(DIGITS):
@@ -687,12 +786,14 @@ def compared(a: Expr, b: Expr, conditions: tuple[Expr, ...] = ()) -> Verificatio
             env = {s: _draw(rng, s) for s in letters if s not in bounds}
             # successive values for the first letter, near ones for the rest
             env |= {
-                s: Fraction(i + 1 if j == 0 else max(1, i + 1 + rng.randint(-6, 6)))
+                s: Fraction(first[s] + (i if j == 0 else max(0, i + rng.randint(-6, 6))))
                 for j, s in enumerate(whole)
             }
             if not conditions_hold(about, env):
                 continue
             verdict = _agree(a, b, env)
+            if verdict is None and len(letters) == 1:
+                verdict = _no_value(a, b, env)
             if verdict is False:
                 at = ", ".join(f"{s.name}={env[s]}" for s in letters)
                 return Verification(VStatus.FAILED, f"values differ at {at}")
@@ -705,6 +806,21 @@ def compared(a: Expr, b: Expr, conditions: tuple[Expr, ...] = ()) -> Verificatio
 
 
 MAX_COMPARED: Final = 100
+
+
+def _no_value(a: Expr, b: Expr, env: Mapping[Sym, Fraction]) -> bool | None:
+    """``False`` when one side has an exact value and the other one none at
+    all: ``0^n`` for ``n = 0``. A side with a sum in it may only be too long;
+    there a denominator has to be 0."""
+    for x, y in ((a, b), (b, a)):
+        nodes = [z for _, z in y.walk()]
+        closed = not any(isinstance(z, BigOperator) for z in nodes) or any(
+            isinstance(z, Frac) and exact_value(z.den, env) == 0 for z in nodes
+        )
+        here = [mode.value(y, env) for mode in (_EXACT, _NUMERIC)]
+        if closed and here == [None, None] and _EXACT.value(x, env) is not None:
+            return False
+    return None
 
 
 def _agree(a: Expr, b: Expr, env: Mapping[Sym, Fraction]) -> bool | None:

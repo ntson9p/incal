@@ -70,7 +70,10 @@ def binomial_sum(op: Sum) -> Chain | None:
         return None
     same = _vandermonde(current)
     if same is not None:
-        chain.go(same[0], "sum.vandermonde", *same[1:])
+        value, message, params, chosen = same
+        needed = at_least(chosen, Int(0))
+        stated = () if needed is None else (needed,)
+        chain.go(value, "sum.vandermonde", message, params, conditions=stated)
         return chain
     row = _read(current)
     if row is None:
@@ -210,7 +213,7 @@ def _theorem(chain: Chain, op: Sum, row: _Row) -> Chain | None:
         )
         return chain
     whole = Sum(op.expr, k, Int(0), row.top)
-    parts = [Neg(tidy(normal(_simple(substitute(op.expr, {k: i}))))) for i in missing]
+    parts = [Neg(simple_term(op, i)) for i in missing]
     chain.go(add(whole, *parts), "sum.whole_row", "sum-whole-row", {"top": row.top})
     chain.go(
         add(value, *parts),
@@ -220,6 +223,11 @@ def _theorem(chain: Chain, op: Sum, row: _Row) -> Chain | None:
         conditions=conditions,
     )
     return chain
+
+
+def simple_term(op: Sum, i: Expr) -> Expr:
+    """The term at ``i``, with ``\\binom{n}{0} = 1`` worked out."""
+    return tidy(normal(_simple(substitute(op.expr, {op.var: i}))))
 
 
 def _missing(op: Sum, top: Expr) -> list[Expr] | None:
@@ -409,8 +417,9 @@ def _further(row: Apply, steps: int) -> Expr:
 
 
 # -- two rows ---------------------------------------------------------------------------------
-def _vandermonde(op: Sum) -> tuple[Expr, str, dict[str, Param]] | None:
-    """``\\sum_{k=0}^{r} \\binom{m}{k} \\binom{n}{r-k} = \\binom{m+n}{r}``."""
+def _vandermonde(op: Sum) -> tuple[Expr, str, dict[str, Param], Expr] | None:
+    """``\\sum_{k=0}^{r} \\binom{m}{k} \\binom{n}{r-k} = \\binom{m+n}{r}``: the value,
+    the message with its parameters, and ``r``."""
     k = op.var
     terms = read_sum(op.expr, Options())
     low = whole_number(op.lower)
@@ -457,7 +466,7 @@ def _vandermonde(op: Sum) -> tuple[Expr, str, dict[str, Param]] | None:
         "symmetry": Eq(two, turned),
     }
     message = "sum-vandermonde" if turned == two else "sum-vandermonde-turned"
-    return (value if c == Int(1) else tidy(Mul((c, value)))), message, params
+    return (value if c == Int(1) else tidy(Mul((c, value)))), message, params, r
 
 
 # -- factorials --------------------------------------------------------------------------------

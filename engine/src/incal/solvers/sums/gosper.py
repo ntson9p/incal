@@ -16,15 +16,18 @@ shows that no such ``T`` with a rational ``\frac{T}{t}`` exists:
 
 from __future__ import annotations
 
+from dataclasses import replace
 from fractions import Fraction
 from typing import Final
 
-from incal.algebra import poly
+from incal.algebra import mpoly, poly
 from incal.algebra.factorials import absorb_factors, cancel_factorials, has_combinatorial
+from incal.algebra.hypergeometric import NotProperError, added, product_of, read_terms
 from incal.algebra.simplify import simplified, tidy
 from incal.algebra.terms import read_sum
+from incal.algebra.zeilberger import next_quotient
 from incal.ir.build import add, mul
-from incal.ir.nodes import Apply, Expr, Frac, Int, Neg, Pow, Sum, Sym
+from incal.ir.nodes import Apply, Domain, Expr, Frac, Int, Mul, Neg, Pow, Sum, Sym
 from incal.ir.subst import substitute
 from incal.solvers.integral.common import as_poly, poly_expr
 from incal.solvers.sums.forms import combined, whole_number
@@ -33,6 +36,10 @@ from incal.verify.evaluate import exact_value
 
 MAX_DISPERSION: Final = 20
 MAX_DEGREE: Final = 8
+"""Differences with longer polynomials are not worth showing."""
+FARTHEST: Final = 60
+MAX_CHECKED: Final = 30
+"""Up to this degree we look whether there is a difference at all."""
 
 ONE: Final[poly.Poly] = (Fraction(1),)
 
@@ -87,6 +94,9 @@ def term_ratio(t: Expr, k: Sym) -> tuple[poly.Poly, poly.Poly] | None:
         return None  # rational terms telescope by partial fractions
     if any(len(read_sum(f)) > 1 and has_combinatorial(f) for f in (t,)):
         return None
+    exact = exact_ratio(t, k)
+    if exact is not None:
+        return exact
     after = normal(substitute(t, {k: add(k, Int(1))}))
     quotient = tidy(cancel_factorials(tidy(Frac(after, t))))
     size = quotient.arg if isinstance(quotient, Neg) else quotient
@@ -100,6 +110,48 @@ def term_ratio(t: Expr, k: Sym) -> tuple[poly.Poly, poly.Poly] | None:
     return poly.divide(a, g)[0], poly.divide(b, g)[0]
 
 
+_NONE: Final = Sym("none#", Domain.INTEGER)
+"""The terms of Zeilberger's algorithm have a second moving letter."""
+
+
+def exact_ratio(t: Expr, k: Sym) -> tuple[poly.Poly, poly.Poly] | None:
+    """The same for a term with linear forms in its factorials and powers,
+    without any simplifying."""
+    size = t.arg if isinstance(t, Neg) else t
+    top, bottom = (size.num, size.den) if isinstance(size, Frac) else (size, Int(1))
+    under = _factors(bottom, k)
+    try:
+        parts = added(read_terms(top if under else size, (k, _NONE)))
+    except NotProperError:
+        return None
+    if len(parts) != 1:
+        return None
+    (term,) = parts
+    own = _dense(term.top)
+    front, above, under_front, below = next_quotient(replace(term, top=mpoly.constant(1, 2)))
+    a = poly.mul(_shifted(own, 1), _dense(mpoly.product(front, product_of(above, 2))))
+    b = poly.mul(own, _dense(mpoly.product(under_front, product_of(below, 2))))
+    if under:
+        a, b = poly.mul(a, under), poly.mul(b, _shifted(under, 1))
+    g = poly.gcd(a, b)
+    return poly.divide(a, g)[0], poly.divide(b, g)[0]
+
+
+def _factors(e: Expr, k: Sym) -> poly.Poly | None:
+    """A polynomial in ``k`` written as a product, multiplied out."""
+    out = ONE
+    for f in e.factors if isinstance(e, Mul) else (e,):
+        p = as_poly(f, k)
+        if not p:
+            return None
+        out = poly.mul(out, p)
+    return out
+
+
+def _dense(p: mpoly.MPoly) -> poly.Poly:
+    return tuple(mpoly.as_number(c) or Fraction(0) for c in mpoly.by_powers(p, 0))
+
+
 def _shifted(p: poly.Poly, j: int) -> poly.Poly:
     """``p(k + j)``."""
     out: poly.Poly = ()
@@ -110,13 +162,7 @@ def _shifted(p: poly.Poly, j: int) -> poly.Poly:
 
 def gosper(a: poly.Poly, b: poly.Poly) -> tuple[poly.Poly, poly.Poly] | None:
     """``\\frac{T}{t}`` for ``\\frac{t(k+1)}{t(k)} = \\frac{a}{b}``."""
-    p, q, r = ONE, a, _shifted(b, -1)
-    for j in range(1, MAX_DISPERSION + 1):
-        while poly.degree(g := poly.gcd(q, _shifted(r, j))) >= 1:
-            q = poly.divide(q, g)[0]
-            r = poly.divide(r, _shifted(g, -j))[0]
-            for i in range(1, j):
-                p = poly.mul(p, _shifted(g, -i))
+    p, q, r = _form(a, b)
     s = _solve(p, q, r)
     if s is None:
         return None
@@ -125,18 +171,61 @@ def gosper(a: poly.Poly, b: poly.Poly) -> tuple[poly.Poly, poly.Poly] | None:
     return poly.divide(top, g)[0], poly.divide(bottom, g)[0]
 
 
-def _solve(p: poly.Poly, q: poly.Poly, r: poly.Poly) -> poly.Poly | None:
+def _form(
+    a: poly.Poly, b: poly.Poly, most: int = MAX_DISPERSION
+) -> tuple[poly.Poly, poly.Poly, poly.Poly]:
+    """``p``, ``q`` and ``r`` of ``\\frac{a(k)}{b(k)} = \\frac{p(k+1)}{p(k)} \\cdot
+    \\frac{q(k)}{r(k+1)}``."""
+    p, q, r = ONE, a, _shifted(b, -1)
+    for j in range(1, most + 1):
+        while poly.degree(g := poly.gcd(q, _shifted(r, j))) >= 1:
+            q = poly.divide(q, g)[0]
+            r = poly.divide(r, _shifted(g, -j))[0]
+            for i in range(1, j):
+                p = poly.mul(p, _shifted(g, -i))
+    return p, q, r
+
+
+def _solve(p: poly.Poly, q: poly.Poly, r: poly.Poly, most: int = MAX_DEGREE) -> poly.Poly | None:
     """A polynomial ``s`` with ``p(k) = q(k) s(k+1) - r(k) s(k)``, of the
-    lowest degree."""
-    for degree in range(MAX_DEGREE + 1):
-        columns = []
-        for i in range(degree + 1):
-            power = (*([Fraction(0)] * i), Fraction(1))
-            columns.append(poly.sub(poly.mul(q, _shifted(power, 1)), poly.mul(r, power)))
-        found = _linear(columns, p)
-        if found is not None:
-            return poly.trim(found)
-    return None
+    lowest degree: the columns of the lower powers come first."""
+    columns = []
+    for i in range(min(_highest_degree(p, q, r), most) + 1):
+        power = (*([Fraction(0)] * i), Fraction(1))
+        columns.append(poly.sub(poly.mul(q, _shifted(power, 1)), poly.mul(r, power)))
+    found = _linear(columns, p) if columns else None
+    return None if found is None else poly.trim(found)
+
+
+def _highest_degree(p: poly.Poly, q: poly.Poly, r: poly.Poly) -> int:
+    """No ``s`` with ``p(k) = q(k) s(k+1) - r(k) s(k)`` has a higher degree.
+
+    For ``s = k^d + \\dots`` the right side starts with ``(q - r) k^d``. When the
+    first terms of ``q`` and ``r`` are both ``c k^m``, the next one is
+    ``(cd + b_q - b_r) k^{m+d-1}`` with their second coefficients; it is 0 for one
+    ``d`` only."""
+    m = max(poly.degree(q), poly.degree(r))
+    if poly.degree(q) != poly.degree(r) or q[-1] != r[-1]:
+        return poly.degree(p) - m
+    special = (r[m - 1] - q[m - 1]) / q[m] if m else Fraction(0)
+    usual = poly.degree(p) - m + 1
+    return max(usual, int(special)) if special.denominator == 1 else usual
+
+
+def has_no_formula(op: Sum) -> bool:
+    r"""The terms do not change with the upper bound and are no differences of
+    neighbours: then ``\sum_{k=1}^{n} \frac{2^k}{k}`` has no formula, and none of
+    its parts can help."""
+    k = op.var
+    if whole_number(op.lower) is None or whole_number(op.upper) is not None:
+        return False
+    if any(not op.expr.free_of(s) for s in op.upper.free_symbols()):
+        return False
+    ratio = exact_ratio(op.expr, k)
+    if ratio is None:
+        return False
+    p, q, r = _form(*ratio, FARTHEST)
+    return _highest_degree(p, q, r) <= MAX_CHECKED and _solve(p, q, r, MAX_CHECKED) is None
 
 
 def _linear(columns: list[poly.Poly], target: poly.Poly) -> list[Fraction] | None:
@@ -167,4 +256,4 @@ def _linear(columns: list[poly.Poly], target: poly.Poly) -> list[Fraction] | Non
     return out if any(out) else None
 
 
-__all__ = ["gosper", "neighbours", "term_ratio"]
+__all__ = ["gosper", "has_no_formula", "neighbours", "term_ratio"]
