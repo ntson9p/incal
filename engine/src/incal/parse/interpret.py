@@ -60,6 +60,7 @@ from incal.ir.nodes import (
     Sym,
     Tuple,
 )
+from incal.ir.sequences import CALL, SUBSCRIPT
 from incal.parse import vocab
 from incal.parse.errors import ParseError, Span
 from incal.parse.raw import (
@@ -74,6 +75,7 @@ from incal.parse.raw import (
     RFactorial,
     RFrac,
     RGroup,
+    RIndexed,
     RIntegral,
     RLetter,
     RLimit,
@@ -206,6 +208,10 @@ although ``d`` is also used as a variable."""
 SEQUENCE = AssumptionRule("sequence", "assume-sequence", "whole", ("real",))
 """``n`` in ``\\lim_{n \\to \\infty}`` takes whole values: a limit of a sequence."""
 
+SEQUENCE_CALL = AssumptionRule("sequence-call", "assume-sequence-call", "sequence", ("product",))
+"""``T(n) = 2T(n-1) + 1``: ``T(n)`` is an element of the sequence ``T``, not
+``T`` times ``n`` (ADR-0019 §3)."""
+
 RULES_V1: tuple[AssumptionRule, ...] = (
     FN_CALL,
     FN_POWER,
@@ -216,6 +222,7 @@ RULES_V1: tuple[AssumptionRule, ...] = (
     ABS_BARS,
     DIFFERENTIAL,
     SEQUENCE,
+    SEQUENCE_CALL,
 )
 """Phase 1 rules; their messages (and the ``.reading`` attributes of every
 rule) are still to be added to ``locales/en/parse.ftl``."""
@@ -318,6 +325,8 @@ class _Survey:
     whole: list[str] = field(default_factory=list)  # whole numbers (ADR-0019 §3)
     sequences: dict[str, Span] = field(default_factory=dict)  # n in \\lim_{n \\to \\infty}
     calculus: list[str] = field(default_factory=list)  # variables of \\int, d/dx
+    indexed: list[str] = field(default_factory=list)  # a in a_{n+1}
+    indices: list[str] = field(default_factory=list)  # n in a_{n+1}
 
 
 def _letter_name(raw: Raw) -> str | None:
@@ -375,6 +384,9 @@ def _survey(root: Raw) -> _Survey:
             name(raw.name)
             if in_partial and raw.name not in s.partial:
                 s.partial.append(raw.name)
+        elif isinstance(raw, RIndexed):
+            s.indexed.append(raw.name)
+            s.indices.extend(_letters(raw.index))
         elif isinstance(raw, RDeriv):
             bind(raw.var)
             s.calculus.append(raw.var.name)
@@ -429,6 +441,67 @@ COUNTING: Final = frozenset("ijklmn")
 """Letters that stand for whole numbers in a product."""
 SEQUENCE_LETTERS: Final = COUNTING | {"N"}
 """Letters that stand for whole numbers in ``\\lim_{n \\to \\infty}``."""
+
+
+def _called_sequences(root: Raw) -> dict[str, list[str]]:
+    """The letters that stand for sequences written as functions, each with
+    the letters of its indices: ``T`` in ``T(n) = 2T(n-1) + 1``. Such a letter
+    stands before brackets with a counting letter in them, on both sides of
+    ``=``; or with two different brackets on one side, unless it is a letter
+    to solve for (``x(n+1) - x(n-1) = 4``)."""
+    top = strip(root)
+    rows = top.rows if isinstance(top, RSystem) else (top,)
+    if isinstance(top, RTuple) and top.bracket is None:
+        rows = top.items
+    left: dict[str, list[tuple[str, Raw]]] = {}
+    right: dict[str, list[tuple[str, Raw]]] = {}
+    for row in rows:
+        relation = strip(row)
+        if isinstance(relation, RRel) and relation.rel == "=":
+            for side, found in ((relation.lhs, left), (relation.rhs, right)):
+                for name, n, index in _counting_calls(side):
+                    found.setdefault(name, []).append((n, index))
+    out: dict[str, list[str]] = {}
+    for name in dict.fromkeys((*left, *right)):
+        one, two = left.get(name, []), right.get(name, [])
+        different = len({_written(index) for _, index in (*one, *two)}) > 1
+        if different and ((one and two) or name not in _SOLVED_FOR):
+            out[name] = [n for n, _ in (*one, *two)]
+    return out
+
+
+_SOLVED_FOR: Final = ("x", "y", "z", "w", "t")
+"""Letters that an equation is solved for (ADR-0017 §8)."""
+
+
+def _counting_calls(side: Raw) -> list[tuple[str, str, Raw]]:
+    """``(T, n, n-1)`` for each ``T(n-1)`` in ``side``."""
+    out: list[tuple[str, str, Raw]] = []
+    stack = [side]
+    while stack:
+        raw = stack.pop()
+        if isinstance(raw, RProduct):
+            for i, (f, g) in enumerate(zip(raw.factors, raw.factors[1:], strict=False)):
+                core, name = _call_core(g), _letter_name(f)
+                if raw.ops[i] != "juxt" or core is None or name is None or "_" in name:
+                    continue
+                index = core[0]
+                names = set(_letters(index))
+                if isinstance(index, RGroup) and len(names) == 1 and name not in names:
+                    (n,) = names
+                    if n in SEQUENCE_LETTERS and n != "i":
+                        out.append((name, n, index))
+        stack.extend(reversed(children(raw)))
+    return out
+
+
+def _written(raw: Raw) -> str:
+    """``raw`` without its places in the input, to compare it."""
+    if isinstance(raw, (RNum, RLetter, RAtom)):
+        return raw.text if isinstance(raw, RNum) else raw.name
+    inner = " ".join(_written(c) for c in children(raw))
+    signs = "".join(sign for sign, _, _ in raw.rest) if isinstance(raw, RSum) else ""
+    return f"({type(raw).__name__}{signs} {inner})"
 
 
 def _letters(raw: Raw | None) -> list[str]:
@@ -523,6 +596,13 @@ class _Interpreter:
         self.assumptions: list[Assumption] = []
         self.survey = _survey(raw)
         self.sequences = self._sequences()
+        self.called = self._called(raw)
+        self.whole = {  # membership only
+            *self.survey.whole,
+            *self.sequences,
+            *self.survey.indices,
+            *(n for names in self.called.values() for n in names),
+        }
         self.d_variable = False  # d read as a variable somewhere
         self.deps = self._dependents()
 
@@ -616,7 +696,8 @@ class _Interpreter:
 
     def _constant_is_variable(self, letter: str) -> bool:
         _, rule = LETTER_CONSTANTS[letter]
-        return letter in self.survey.bound or self.override(rule, "variable")
+        bound = letter in self.survey.bound or letter in self.survey.indices
+        return bound or self.override(rule, "variable")
 
     # -- structure ---------------------------------------------------------
     def top(self, raw: Raw) -> Expr:
@@ -626,9 +707,15 @@ class _Interpreter:
         if isinstance(root, RSystem):
             return self._system(root)
         if isinstance(root, RTuple) and root.bracket is None:
-            items = tuple(self._item(item) for item in root.items)
-            return Tuple(items, Meta(hints=("bare",), span=root.span))
+            items = [e for item in root.items for e in self._items_of(item)]
+            return Tuple(tuple(items), Meta(hints=("bare",), span=root.span))
         return self._item(root)
+
+    def _items_of(self, raw: Raw) -> tuple[Expr, ...]:
+        """One item of a list, or the equations that ``F_1 = F_2 = 1`` stands
+        for."""
+        item = self._item(raw)
+        return item.items if isinstance(item, And) and item.hints() == ("system",) else (item,)
 
     def _system(self, raw: RSystem) -> Expr:
         """``\\begin{cases} … \\end{cases}``: ``and`` of its lines, each a
@@ -643,7 +730,7 @@ class _Interpreter:
                     r.span,
                     "parse-system-row",
                 )
-            items.append(self._relation(r))
+            items.extend(self._items_of(r))
         if len(items) == 1:
             return items[0]
         return And(tuple(items), Meta(hints=("system",), span=raw.span))
@@ -668,6 +755,16 @@ class _Interpreter:
             kind = "from_right" if r.side == "+" else "from_left"
             return Claim(kind, (self.ir(r.lhs), self.ir(r.rhs)), Meta(span=r.span))
         node = _RELATION_NODES[r.rel]
+        if isinstance(r.lhs, RRel) and r.rel == "=":  # F_1 = F_2 = 1
+            value = self.ir(r.rhs)
+            named: list[Expr] = []
+            chain: Raw = r.lhs
+            while isinstance(chain, RRel):
+                named.append(self.ir(chain.rhs))
+                chain = chain.lhs
+            named.append(self.ir(chain))
+            equal = tuple(Eq(e, value, Meta(span=r.span)) for e in reversed(named))
+            return And(equal, Meta(hints=("system",), span=r.span))
         if isinstance(r.lhs, RRel):
             first = r.lhs
             middle = self.ir(first.rhs)
@@ -691,6 +788,15 @@ class _Interpreter:
             return {}
         s = self.survey
         return {n: span for n, span in s.sequences.items() if n not in s.calculus}
+
+    def _called(self, raw: Raw) -> dict[str, list[str]]:
+        """The letters read as sequences written as functions, ``T(n)``."""
+        found = _called_sequences(raw)
+        if self.override(SEQUENCE_CALL, "product"):
+            for name in found:
+                self.assume(SEQUENCE_CALL, (("fn", name),), raw.span, chosen="product")
+            return {}
+        return found
 
     def finish(self, expr: Expr) -> None:
         """Checks and assumptions that need the whole input."""
@@ -718,6 +824,9 @@ class _Interpreter:
             return Int(int(raw.text), meta)
         if isinstance(raw, RLetter):
             return self._letter(raw)
+        if isinstance(raw, RIndexed):
+            written = Meta(hints=(SUBSCRIPT,), span=raw.span)
+            return Apply(raw.name, (self.ir(raw.index),), written)
         if isinstance(raw, RAtom):
             return self._atom(raw)
         if isinstance(raw, RNeg):
@@ -788,10 +897,14 @@ class _Interpreter:
         name = raw.name
         if name in self.deps:
             return self._dependent(name, raw.span)
+        letter, _, number = name.partition("_")
+        if number and letter in self.survey.indexed:  # a_0 next to a_n
+            written = Meta(hints=(SUBSCRIPT,), span=raw.span)
+            return Apply(letter, (Int(int(number)),), written)
         reading = LETTER_CONSTANTS.get(name)
         if reading is not None:
             kind, rule = reading
-            if name not in self.survey.bound:
+            if name not in self.survey.bound and name not in self.survey.indices:
                 if self.override(rule, "variable"):
                     self.assume(rule, (), raw.span, chosen="variable")
                 else:
@@ -818,10 +931,11 @@ class _Interpreter:
 
     def _sym(self, name: str, span: Span | None) -> Sym:
         """The variable ``name``: a whole number when it is the index of a
-        sum or product, or stands in its bounds, in a factorial or in a
-        binomial coefficient (ADR-0019 §3); else a real number."""
-        whole = name in self.survey.whole or name in self.sequences
-        return Sym(name, Domain.INTEGER if whole else Domain.REAL, Meta(span=span))
+        sum or product, or stands in its bounds, in a factorial, in a
+        binomial coefficient or in the index of a sequence (ADR-0019 §3); else
+        a real number."""
+        domain = Domain.INTEGER if name in self.whole else Domain.REAL
+        return Sym(name, domain, Meta(span=span))
 
     def _dependent(self, name: str, span: Span) -> Apply:
         """``y`` standing for ``y(x)`` (``f`` for ``f(x)`` when ``f'`` occurs)."""
@@ -946,7 +1060,7 @@ class _Interpreter:
         where = (f.span[0], group.span[1])
         f = _numbered_prime(f) or f
         call: Expr
-        special = self._special_letter_call(f, group, where)
+        special = self._element_call(f, args, where) or self._special_letter_call(f, group, where)
         if isinstance(group, RTuple) and not group.commas and special is None:
             _check_commas(group)
         if special is not None:
@@ -997,6 +1111,14 @@ class _Interpreter:
             else:
                 call = self._expression_prime(call, wrap.order, around)
         return call
+
+    def _element_call(self, f: Raw, args: tuple[Raw, ...], where: Span) -> Expr | None:
+        """``T(n-1)`` for a sequence ``T``."""
+        name = _letter_name(f)
+        if name is None or name not in self.called or len(args) != 1:
+            return None
+        self.assume(SEQUENCE_CALL, (("fn", name),), where)
+        return Apply(name, (self.ir(args[0]),), Meta(hints=(CALL,), span=where))
 
     def _special_letter_call(self, f: Raw, group: RGroup | RTuple, where: Span) -> Expr | None:
         """``F(\\varphi \\mid m)``, ``E(\\varphi \\mid m)`` (italic letters, with the

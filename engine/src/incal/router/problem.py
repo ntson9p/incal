@@ -7,6 +7,7 @@ from fractions import Fraction
 
 from incal.ir.nodes import And, Apply, Eq, Expr, Ge, Gt, Le, Lt, Ne, Sym
 from incal.solvers.derivative.variants import Implicit, Line
+from incal.verify.recurrences import Recurrence
 
 
 @dataclass(frozen=True)
@@ -102,7 +103,8 @@ class Problem:
     ``integral`` (indefinite), ``definite``, ``limit``, ``equation``,
     ``inequality``, ``system``, ``iteration``, ``analysis``,
     ``optimization``, ``application``, ``identity``, ``sum``,
-    ``convergence``, ``taylor`` or ``expansion``."""
+    ``convergence``, ``taylor``, ``expansion``, ``recurrence`` or
+    ``generating``."""
     shown: Expr | None = None
     """The problem as the reader wrote it, when that differs from ``goal``."""
     answer_lhs: Expr | None = None
@@ -125,6 +127,8 @@ class Problem:
     """The region or curve of an application of integrals (ADR-0018)."""
     expansion: Expansion | None = None
     """What ``taylor`` or ``series`` expands (ADR-0019)."""
+    recurrence: Recurrence | None = None
+    """The recurrences and their first values (ADR-0019, P5.7)."""
 
 
 def is_inequality(e: Expr) -> bool:

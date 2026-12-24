@@ -469,7 +469,7 @@ def _prove_for(
             others = {m.atom: Fraction(rng.randint(1, 12)) for m in claim.sums if m is not target}
             if not _step(claim, target, {**place, **others}, s + j, tally):
                 return None
-        never_zero = never_zero and _never_zero(tally.coefficients)
+        never_zero = never_zero and never_zero_values(tally.coefficients)
         tally.coefficients.clear()
         tally.large = False
     exact = tally.exact >= EXACT_STEPS and never_zero
@@ -551,21 +551,21 @@ def _bits(v: Fraction) -> int:
     return max(v.numerator.bit_length(), v.denominator.bit_length())
 
 
-def _never_zero(values: list[Number]) -> bool:
+def never_zero_values(values: list[Number]) -> bool:
     """The factor ``c(n)`` of the sum, given at successive ``n``, is not 0
     at any later whole number either: it is a polynomial without such a
     root, or 1 over a polynomial. (Where it is 0, the equality says nothing
     about the sum.)"""
     if any(not isinstance(v, Fraction) or v == 0 for v in values):
         return False
-    if _interpolated([1 / v for v in values]) is not None:
+    if interpolated([1 / v for v in values]) is not None:
         return True
-    p = _interpolated(values)
+    p = interpolated(values)
     roots = None if p is None else poly.rational_roots(p)
     return roots is not None and all(r.denominator != 1 or r < 0 for r in roots)
 
 
-def _interpolated(values: list[Fraction]) -> poly.Poly | None:
+def interpolated(values: list[Fraction]) -> poly.Poly | None:
     """The polynomial with these values at 0, 1, 2, …, when its degree is
     low enough to leave :data:`SPARE` of them as a check."""
     rows, row = [values], values
@@ -715,4 +715,12 @@ def _agree(a: Expr, b: Expr, env: Mapping[Sym, Fraction]) -> bool | None:
     return None
 
 
-__all__ = ["compared", "has_open_sum", "outer_sums", "proven", "with_open_bounds"]
+__all__ = [
+    "compared",
+    "has_open_sum",
+    "interpolated",
+    "never_zero_values",
+    "outer_sums",
+    "proven",
+    "with_open_bounds",
+]

@@ -31,6 +31,17 @@ class RLetter:
 
 
 @dataclass(frozen=True, slots=True)
+class RIndexed:
+    """``a_{n+1}``: a letter with an index that is not a plain number, an
+    element of the sequence ``a`` (ADR-0019 §3). ``a_0`` is the
+    :class:`RLetter` with the name ``a_0``."""
+
+    name: str
+    index: Raw
+    span: Span
+
+
+@dataclass(frozen=True, slots=True)
 class RAtom:
     """A command that is an operand by itself: Greek letters, ``\\pi``,
     ``\\infty``; ``partial`` is a ``\\partial`` outside ``\\partial_x`` (only
@@ -282,6 +293,7 @@ class RSystem:
 type Raw = (
     RNum
     | RLetter
+    | RIndexed
     | RAtom
     | RGroup
     | RTuple
@@ -319,6 +331,8 @@ def children(raw: Raw) -> tuple[Raw, ...]:
     integrals, limits and evaluation bars included)."""
     if isinstance(raw, (RGroup, RNeg)):
         return (raw.inner,) if isinstance(raw, RGroup) else (raw.arg,)
+    if isinstance(raw, RIndexed):
+        return (raw.index,)
     if isinstance(raw, RTuple):
         return raw.items
     if isinstance(raw, RSystem):

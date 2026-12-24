@@ -49,6 +49,7 @@ from incal.parse.raw import (
     RFactorial,
     RFrac,
     RGroup,
+    RIndexed,
     RIntegral,
     RLetter,
     RLimit,
@@ -147,7 +148,10 @@ _DESCENDING = (">", ">=")
 
 def _check_chain(first: RRel, rel: str, op: Span) -> None:
     """A second relation after ``first`` must continue an inequality chain
-    in the same direction (``a < x \\le b`` or ``a > x \\ge b``)."""
+    in the same direction (``a < x \\le b`` or ``a > x \\ge b``). Elements of
+    a sequence can share a value: ``F_1 = F_2 = 1`` (ADR-0019 §3)."""
+    if first.rel == rel == "=" and _are_elements(first):
+        return
     if first.rel in ("=", "~=", "===") or rel in ("=", "~=", "==="):
         raise ParseError(
             "Only one `=` is supported for now; write each equation separately.",
@@ -170,6 +174,18 @@ def _check_chain(first: RRel, rel: str, op: Span) -> None:
             op,
             "parse-chained-relation",
         )
+
+
+def _are_elements(chain: Raw) -> bool:
+    """``F_1 = F_2``, ``T(1) = T(2)``: only elements with a number as index."""
+    if isinstance(chain, RRel):
+        return chain.rel == "=" and _are_elements(chain.lhs) and _are_elements(chain.rhs)
+    if isinstance(chain, RLetter):
+        return "_" in chain.name
+    if not (isinstance(chain, RProduct) and len(chain.factors) == 2):
+        return False
+    letter, index = chain.factors
+    return isinstance(letter, RLetter) and isinstance(strip(index), RNum)
 
 
 def _span(a: Raw | Token, b: Raw | Token) -> Span:
@@ -1346,27 +1362,32 @@ class Parser:
             return RPrime(base.base, base.order + order, _span(base, last))
         return RPrime(base, order, _span(base, last))
 
-    def _script(self, base: Raw) -> RPow | RLetter:
+    def _script(self, base: Raw) -> RPow | RLetter | RIndexed:
         op = self._advance()
         if op.text == "_":
             indexed = self._indexed(base, op)
             if indexed is not None:
                 return indexed
-            raise ParseError(
-                "Subscripts other than a number after a letter (`x_0`, `x_{12}`) are not "
-                "supported yet; `\\log_b` also takes a subscript.",
-                op.span,
-                "parse-unsupported-subscript",
-            )
+            raise self._bad_subscript(op)
         if isinstance(base, RPow):
             raise self._double_script(op)
         exp = self._script_group(op)
         return RPow(base, exp, _span(base, exp))
 
-    def _indexed(self, base: Raw, op: Token) -> RLetter | None:
+    @staticmethod
+    def _bad_subscript(op: Token) -> ParseError:
+        return ParseError(
+            "A subscript stands after one letter: a number (`x_0`, `x_{12}`) or the index of a "
+            "sequence (`a_n`, `a_{n+1}`); `\\log_b` also takes a subscript.",
+            op.span,
+            "parse-unsupported-subscript",
+        )
+
+    def _indexed(self, base: Raw, op: Token) -> RLetter | RIndexed | None:
         """``x_0``, ``x_{12}``: a letter with a whole-number index (just after
         the ``_`` in ``op``), one letter named ``x_0`` (ADR-0017 §9: the
-        start of an iteration); ``None`` for another subscript."""
+        start of an iteration); ``a_n``, ``a_{n+1}``: an element of a sequence
+        (ADR-0019 §3); ``None`` for another subscript."""
         if not isinstance(base, RLetter) or "_" in base.name:
             return None
         t = self._peek()
@@ -1384,7 +1405,10 @@ class Parser:
         if braced and number.kind is Kind.NUM and number.text.isdigit():
             self._pos += 3
             return RLetter(f"{base.name}_{number.text}", (base.span[0], close.end))
-        return None
+        index = strip(self._script_group(op))
+        if isinstance(index, (RTuple, RRel)):  # a_{i,j}
+            raise self._bad_subscript(op)
+        return RIndexed(base.name, index, _span(base, self._prev or op))
 
     def _script_group(self, op: Token) -> Raw:
         """The argument of ``^`` or ``_`` (just consumed as ``op``): a ``{group}``

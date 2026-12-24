@@ -125,6 +125,18 @@ keys are open sets, and the schema does not change.
   expansions are compared with coefficients that mpmath finds from values of
   the function. Not solved yet, among others: `\Gamma(x)` at 0
   ([ADR-0019](docs/adr/0019-sums-and-series.md), Consequences).
+- Recurrences with full steps (P5.7), for `auto` and `solve`: `a_{n+1} = 2a_n +
+  1,\ a_0 = 0` is answered `a_{n} = 2^{n} - 1`. Without first values the answer
+  has constants (`a_{n} = C_{1} \cdot 2^{n} + C_{2} \cdot 3^{n}`). Linear ones with
+  constant coefficients by the characteristic equation; first order with any
+  coefficients; those that a new sequence makes linear (`\frac{a_n}{1+a_n}`,
+  `a_n^2`, `\sqrt{a_n^2+1}`, `a_n^2 - 2`); several sequences; `T(n) =
+  2T(\frac{n}{2}) + n` for the powers of 2; and sequences that repeat. The parser
+  reads `a_n`, `a_{n+1}`, `F_{n-2}`, and `T(n-1)` in a recurrence (assumption
+  `sequence-call`). `a_n` was `parse-unsupported-subscript`. Formulas are proven
+  for every `n`. New rule ids `rec.*`, note keys `recurrence-one-constant`,
+  `recurrence-constants` and `recurrence-powers-only`, and error keys
+  `recurrence-…` and `route-recurrence-…` (docs/04 §4.7).
 - `f^{(4)}(x)` is read as the fourth derivative of `f` (also for `g`, `h`, `F`
   and `G`), and derivatives of an order above 3 are printed so (P5.5).
 - `lim.continuous`: the limit goes inside a continuous function when what

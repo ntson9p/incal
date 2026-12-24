@@ -50,6 +50,7 @@ from incal.ir.nodes import (
     WildSeq,
     int_text,
 )
+from incal.ir.sequences import is_subscript
 from incal.present.latex import (
     PREC_ADD,
     PREC_ATOM,
@@ -135,6 +136,8 @@ def _node(e: Expr) -> str:
     if isinstance(e, Apply):
         if is_dependent(e):
             return e.fn
+        if is_subscript(e):
+            return f"{e.fn}_{_p(e.args[0], PREC_ATOM)}"
         if e.fn == "factorial":
             return f"{_p(e.args[0], PREC_ATOM)}!"
         name = _TEXT_NAMES.get(e.fn, e.fn)

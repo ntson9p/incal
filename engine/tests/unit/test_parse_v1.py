@@ -115,8 +115,9 @@ def test_phase_0_rules_are_unchanged_and_new_rules_are_separate() -> None:
         "abs-bars",
         "differential",
         "sequence",
+        "sequence-call",
     ]
-    assert len(RULES_BY_ID) == len(ALL_RULES) == 14
+    assert len(RULES_BY_ID) == len(ALL_RULES) == 15
 
 
 def test_every_rule_has_message_keys_for_each_reading() -> None:

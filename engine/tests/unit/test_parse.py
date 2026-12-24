@@ -720,7 +720,7 @@ ERRORS = [
     ("\\log_10 x", "parse-script-needs-braces", (4, 7)),
     ("x^2^3", "parse-double-script", (3, 4)),
     ("\\sin^2^3 x", "parse-double-script", (6, 7)),
-    ("x_a", "parse-unsupported-subscript", (1, 2)),
+    ("(x)_a", "parse-unsupported-subscript", (3, 4)),
     ("x_12", "parse-script-needs-braces", (1, 4)),
     ("\\sin_2 x", "parse-unsupported-subscript", (4, 5)),
     ("\\operatorname{Li}(x)", "parse-polylog-order", (0, 17)),

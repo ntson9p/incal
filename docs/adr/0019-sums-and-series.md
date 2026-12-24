@@ -58,7 +58,7 @@ their work starts. The work packages are in docs/10.
 | `convergence` | an infinite sum (the sum itself, not only its terms) | whether it converges, absolutely or conditionally; for a power series, where |
 | `taylor` | a function, optionally a centre and a degree | the series, or the polynomial of that degree |
 | `series` | a function and a point (also `\infty`, `-\infty`, and one side: `0^+`) | its expansion there: Taylor, Laurent (at a pole), Puiseux (at a branch point) or asymptotic (at `\infty`), with a general term when there is a simple one, otherwise the first terms and `O(\ldots)` |
-| `auto`, `solve` | a recurrence with initial values | the closed form of the sequence |
+| `auto`, `solve` | one or more recurrences, with or without first values | the closed form of each sequence |
 
 ### 3. Inputs (docs/04 §4.7)
 - **Sums and products:** `\sum_{k=1}^{n} k^2`, `\sum_{n=1}^{\infty} \frac{1}{n^2}`,
@@ -102,7 +102,18 @@ their work starts. The work packages are in docs/10.
 - **Sequences** (with the recurrences, P5.7): a letter with an index
   expression, `a_n`, `a_{n+1}`, is the sequence `a` at that index. In a
   recurrence, `a_0` is its value at 0; elsewhere `x_0` stays a letter
-  (ADR-0017 §9).
+  (ADR-0017 §9). `T(n) = 2T(n-1) + 1` is read as a sequence as well when the
+  same letter stands before brackets with `n` and with `n - 1`, `\frac{n}{2}`, …
+  in an equation; the solution lists this as the assumption `sequence-call`
+  (confirmed 2026-12-24).
+- **A recurrence** is an equation, or several with commas or in `cases`, one for
+  each sequence, whose indices are `n` plus whole numbers that differ by 12 at
+  most, or `n` and `\frac{n}{b}`. After it stand first values (`a_0 = 1`, at any
+  whole index from -60 to 60), a first index (`n \ge 2`), and `a_n > 0`, which
+  chooses the sign when only `a_{n+1}^2` is given. Without a first index it
+  begins at the first given value, else at 0, or later when the relation has no
+  value there (`a_{n+1} = \frac{a_n}{n}` begins at 1). A sequence inside a sum, a
+  limit, a derivative or an integral is refused (`route-recurrence-calculus`).
 
 ### 4. The IR
 - `Sum(expr, var, lower, upper)` and `Product(expr, var, lower, upper)`:
@@ -133,6 +144,9 @@ their work starts. The work packages are in docs/10.
 | `series` with a simple general term | `\frac{e^{x}}{x^{3}} = \sum_{n=0}^{\infty} \frac{x^{n-3}}{n!} = \frac{1}{x^{3}} + \frac{1}{x^{2}} + \frac{1}{2x} + \frac{1}{6} + \cdots;\ \text{for } x \ne 0` |
 | `series` without one, or with a degree | `\frac{1}{\sin x} = \frac{1}{x} + \frac{x}{6} + \frac{7x^{3}}{360} + O(x^{5})` |
 | recurrence | `a_{n} = 2^{n+1} - 1` |
+| recurrence without a first value | `a_{n} = C \cdot 2^{n} - 1`, `a_{n} = C_{1} \cdot 2^{n} + C_{2} \cdot 3^{n}` |
+| several sequences | `a_{n} = 2^{n},\ b_{n} = 2^{n} - 1` |
+| a sequence that repeats | `a_{n+3} = a_{n},\ a_{0} = 2,\ a_{1} = -1,\ a_{2} = \frac{1}{2}` |
 
 A function without a simple general term (`\tan x`) gets the polynomial of
 degree 5 when no degree is given, with a note that says so. A function that
@@ -175,6 +189,25 @@ never without a proof of convergence.
   `\frac{1}{x}`, which is the answer), or `expansion-unknown`.
   When every term is larger than the power that was asked for, the first terms
   are given with the note `expansion-degree`.
+
+**Recurrences** (P5.7; the first point confirmed 2026-12-24).
+
+- **Without first values the answer has constants** and is every solution:
+  `C` for one, `C_1, C_2, …` for more, with a note. A given value takes one of
+  them away. Values that say nothing new are allowed, and values that do not fit
+  are named (`recurrence-contradiction`, `recurrence-does-not-fit`).
+- **From which index:** `n \ge 1` stands in `conditions` when the sequence does
+  not begin at 0. `T(n) = 2T(\frac{n}{2}) + n` is solved for the powers of 2,
+  which the note says (`recurrence-powers-only`).
+- **Real form:** complex roots of the characteristic equation give
+  `\left(\sqrt{2}\right)^{n}\cos\left(\frac{n\pi}{4}\right)`.
+- **A sum that has no closed form** stays in the answer:
+  `n!\left(1 + \sum_{k=1}^{n} \frac{1}{k!}\right)`.
+- **No answer** is given with the reason: `recurrence-stops` names the first
+  element without a value (`a_{n+1} = \frac{a_n}{1 + a_n}` with `a_0 =
+  -\frac{1}{100}` ends before `a_{100}`), `recurrence-sign` asks for `a_n > 0`, and
+  `recurrence-no-formula-elements` gives the first elements (`a_{n+1} = a_n^2 +
+  1`). It does not claim that there is no formula.
 
 **Series with a letter** (P5.4). The variable is the letter in the base of
 the `n`-th power: the only one, or `x`, `y`, `z`, `w` or `t` among several
@@ -424,8 +457,31 @@ SymPy, and never taken from the step's own reasoning.
   coefficient would decide a series or a limit. The verifier shows such a
   constant to be 0 exactly, by writing it over one denominator; when a constant
   is nearly 0 and neither can be shown, there is no verdict.
-- **Recurrences:** the closed form satisfies the recurrence for every
-  whole `n` (an equality) and the initial values.
+- **Recurrences** (`incal.verify.recurrences`): a formula is the solution when
+  - it satisfies the recurrence for every whole `n` from the first one on. Sums
+    of `c\,n^k\rho^n` are compared exactly, with `\rho` a real or complex
+    algebraic number (`exponential_polynomials`): these functions are linearly
+    independent, so every coefficient has to be 0. Products of powers with
+    exponents such as `2^n` are compared by their exponents (`towers`); factorials
+    and sums up to `n` by induction as above. In addition both sides are compared
+    at the first eight `n`, so that a formula without a value there is refused;
+  - it has the given first values;
+  - it has a value at every index (`denominators`): `\frac{1}{n-100}` has none at
+    100. A denominator is a polynomial, whose whole roots are found, or one of its
+    terms is larger than all others together from some `n` on;
+  - the recurrence gives each element from those before it, so that the first
+    elements decide the sequence, and with constants the formula reaches all
+    first elements: the constants are independent, and there are as many as first
+    elements that are left open. `a_n = C \cdot 2^n` is not all of `a_{n+2} =
+    5a_{n+1} - 6a_n`.
+- **Steps of a recurrence** (`recurrence_steps`): a new sequence such as `b_n =
+  \frac{1}{a_n}` is checked on every solution: its first elements are letters,
+  the next ones follow from the recurrence, and the new relation has to hold for
+  all letters. Roots of the characteristic equation are divided out one after the
+  other, so that none is missing and each is counted as often as it occurs. With
+  one number changed at a time in all steps of 146 textbook recurrences (5,281
+  wrong steps), the only ones that pass still say something true, such as
+  `(r-3)^3 = 0` for `(r-3)^2 = 0`, which has the same solutions.
 
 ### 7. Reference answers and engines
 In a first probe, SymPy (`summation`, `rsolve`, `series`) answered all 12
@@ -660,6 +716,23 @@ is asked at run time.
   are follows from the first term that is left out.
 - `x^0 = 1` in a power series, also at `x = 0` (at the centre). The
   solution says so (`series-center-power`).
+- A recurrence, in this order: the formula of a geometric or an arithmetic
+  sequence; `a_{n+1} = ra_n + d` by its fixed point; `a_{n+1} - a_n = g(n)` by
+  adding the differences; with constant coefficients the characteristic equation,
+  and one solution for the right side with unknown coefficients (times `n` when it
+  is a solution of the equation without a right side); else, for first order, the
+  change of the constant, `a_n = P_n c_n` with the product `P_n` of the
+  coefficients. `\frac{a_{n+1}}{a_n} = 2` is first solved for the next element.
+- A recurrence that is not linear is made linear by a new sequence: `\frac{1}{a_n}`,
+  `\frac{a_n - x_1}{a_n - x_2}` with the solutions `x_1`, `x_2` of `x = f(x)` (or
+  `\frac{1}{a_n - x_1}` when there is one), `\log_b a_n` for products and powers,
+  `a_n^2` for square roots, and `a_n = 2\cos\theta_n` or `t_n + \frac{1}{t_n}` for
+  `a_{n+1} = a_n^2 - 2` and what a linear change makes of it (`4a_n(1 - a_n)`,
+  `2a_n^2 - 1`, Newton's method for `\sqrt{2}`). When the elements repeat after six
+  steps or fewer, they are the answer instead of a formula.
+- Several sequences: first the one that stands alone, then those that need only
+  known ones; two that need each other by putting one into the other. For
+  `T(\frac{n}{b})` the sequence `t_m = T(b^m)` is solved.
 
 ## Consequences
 - Two new IR nodes, two functions and the claim kinds of §5; the parser
@@ -670,7 +743,9 @@ is asked at run time.
   `series_values` for values; `power_series`, `exponents` and
   `series_functions` for series with a letter; `local` and `taylor` for Taylor
   series; `expansions`, `expansion_check` and `full_expansion` for expansions,
-  `defined` and `pieces` for the sets in answers. None of them uses SymPy.
+  `defined` and `pieces` for the sets in answers; `recurrences`,
+  `recurrence_steps`, `exponential_polynomials`, `towers` and `denominators` for
+  recurrences. None of them uses SymPy.
 - Not decided (P5.2), and answered `series-convergence-unknown`:
   `\sum \frac{(-1)^n}{n + \sin n}` and its relatives (a wave below the
   fraction bar whose series converges only by its signs), `\sum \sin(n^2)`,
@@ -681,7 +756,8 @@ is asked at run time.
   with a letter converges), `exp.*` (the same for a letter in an exponent),
   `function.*` (its sum), `taylor.*`, `series.*` (expansions) and `rec.*`;
   messages in `sums.ftl`, `series.ftl`, `values.ftl`, `power.ftl`,
-  `exponents.ftl`, `functions.ftl`, `taylor.ftl` and `expansions.ftl`.
+  `exponents.ftl`, `functions.ftl`, `taylor.ftl`, `expansions.ftl` and
+  `recurrences.ftl`.
 - Without a general term (P5.5), so answered with a polynomial:
   `e^x \cos x` and `e^{ax}\cos bx`, products of two series such as `e^x\ln(1+x)`
   (their coefficients are sums), functions with an absolute value, and
@@ -717,6 +793,12 @@ is asked at run time.
   \ge 2} \frac{1}{k^n}` (it needs the order of the sums changed) and
   `\prod (1 - \frac{1}{2^n})` have the verdict with a decimal, or
   `series-value-unknown`.
+- Recurrences without a formula here (P5.7), and answered with the first
+  elements: linear ones of second or higher order whose coefficients have `n` in
+  them (`a_{n+2} = (n+1)a_{n+1} + a_n`), three or more sequences that all need
+  each other, right sides with a factorial or a fraction in second order,
+  `T(n) = T(\frac{n}{2}) + T(\frac{n}{4}) + n`, and most that are not linear.
+  Complex numbers in a recurrence are refused (`route-recurrence-real`).
 - Not in these packages: double sums whose inner sum has no closed form,
   sums over other sets (`\sum_{d \mid n}`), upper and lower limits, series
   of matrices, uniform convergence, and lists with dots.

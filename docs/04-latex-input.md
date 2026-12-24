@@ -448,9 +448,8 @@ hint.
   The letter can also stand in an exponent, when it is the only one:
   `\sum_{n=1}^{\infty} \frac{1}{n^p}` converges for `p > 1`.
 - **Not read:** `n!!`, a list with dots (`1+\frac{1}{2}+\cdots`),
-  `\choose` (write `\binom{n}{k}`), sequences such as `a_n` (they come with
-  the recurrences, P5.7), and a sum together with an equation, a derivative,
-  an integral or a limit.
+  `\choose` (write `\binom{n}{k}`), and a sum together with an equation, a
+  derivative, an integral or a limit.
 - Errors of the parser: `parse-sum-subscript`, `parse-sum-bounds`,
   `parse-sum-missing-operand`, `parse-sum-scope`, `parse-factorial-scope`.
   Errors of the router: `route-sum-task`, `route-sum-form`,
@@ -461,6 +460,29 @@ hint.
   `route-whole-number`, `route-sequence-limit`. A kind without a solver yet
   (an infinite product with a letter besides the index) answers `unsolved`
   with `series-not-yet`.
+- **Recurrences** (P5.7), tasks `auto` and `solve`: `a_{n+1} = 2a_n + 1,\ a_0 = 0`.
+  A letter with an index that has a letter in it (`a_n`, `x_{k+1}`, `F_{n-2}`) is
+  an element of a sequence; `x_1` is one only together with such an element.
+  Several sequences stand in a list or in `\begin{cases}`. Also accepted after the
+  recurrence: a first index `n \ge 2`, and `a_n > 0`. `F_1 = F_2 = 1` gives two
+  first values.
+- **`T(n) = 2T(n-1) + 1`** is a sequence when the letter stands before brackets
+  with `n` alone and with another index in one equation: `n-1`, `n+1`,
+  `\frac{n}{2}`. The assumption `sequence-call` says so; its other reading is
+  the product (`product`). `T(n) = 2n` alone stays a product. The
+  indices `n` and `\frac{n}{b}` go together in one recurrence for one sequence.
+- Errors of the router for recurrences: `route-recurrence-form`,
+  `route-recurrence-explicit` (every element has the same index),
+  `route-recurrence-index` (two letters in the indices),
+  `route-recurrence-shift`, `route-recurrence-order` (indices more than 12
+  apart), `route-recurrence-place`, `route-recurrence-twice`,
+  `route-recurrence-range`, `route-recurrence-power`, `route-recurrence-count`
+  (not one recurrence for each sequence), `route-recurrence-letter`,
+  `route-recurrence-real`, `route-recurrence-task` and
+  `route-recurrence-calculus`. Without an answer: `recurrence-no-formula`,
+  `recurrence-no-formula-elements`, `recurrence-contradiction`,
+  `recurrence-does-not-fit`, `recurrence-stops`, `recurrence-sign` and
+  `recurrence-power-start`.
 - A function without a Taylor series at the centre answers `unsolved`:
   `taylor-undefined` (`\ln x` at 0) or `taylor-not-smooth` (`|x|` and
   `\sqrt{x}` at 0). `taylor-unknown` means that none was found, or that it

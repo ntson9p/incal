@@ -45,6 +45,8 @@ Phase 5 adds sums and series (ADR-0019, :mod:`incal.router.series`):
   infinite sum; ``taylor`` and ``series``: a function with a centre and a
   degree. A letter that stands for whole numbers (``n`` in ``n!``) is
   refused in the tasks for real variables, except in a limit.
+* ``auto`` and ``solve``: recurrences such as ``a_{n+1} = 2a_n + 1``, and
+  ``generating_function`` (:mod:`incal.router.recurrences`).
 """
 
 from __future__ import annotations
@@ -77,7 +79,7 @@ from incal.ir.nodes import (
 )
 from incal.ir.normal import rational_value
 from incal.ir.subst import substitute
-from incal.router import analysis, series
+from incal.router import analysis, recurrences, series
 from incal.router.problem import (
     Iteration,
     Problem,
@@ -108,6 +110,7 @@ TASKS = (
     "fixed_point",
     *analysis.TASKS,
     *series.TASKS,
+    *recurrences.TASKS,
 )
 """Task names the API accepts."""
 
@@ -122,6 +125,8 @@ def route(expr: Expr, task: str = "auto") -> Problem:
     """The problem to solve for ``expr`` and the requested ``task``."""
     if task not in TASKS:
         raise RouteError("route-unknown-task", f"unknown task {task!r}")
+    if recurrences.has_elements(expr) or task in recurrences.TASKS:
+        return recurrences.recurrence_problem(expr, task)
     if task in series.TASKS:
         return series.series_problem(expr, task)
     if series.has_sums(expr):

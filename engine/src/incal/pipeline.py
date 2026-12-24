@@ -78,6 +78,8 @@ from incal.ir.normal import canonical_key
 from incal.ir.subst import substitute
 from incal.pipeline_analysis import KINDS as ANALYSIS_KINDS
 from incal.pipeline_analysis import solve_analysis_problem, unsolved
+from incal.pipeline_recurrence import KINDS as RECURRENCE_KINDS
+from incal.pipeline_recurrence import solve_recurrence_problem
 from incal.pipeline_series import KINDS as SERIES_KINDS
 from incal.pipeline_series import solve_series_problem
 from incal.pipeline_undefined import Refusal, answer_refusal, refusal
@@ -249,6 +251,8 @@ def _solve_problem(
         return _solve_iteration_problem(source, problem, bundle, clock)
     if problem.kind in ANALYSIS_KINDS:
         return solve_analysis_problem(source, problem, bundle, use_oracle)
+    if problem.kind in RECURRENCE_KINDS:
+        return solve_recurrence_problem(source, problem, bundle)
     if problem.kind in SERIES_KINDS:
         return solve_series_problem(source, problem, bundle)
     outcome = _calculus_outcome(problem, bundle.locale, clock, use_oracle, complete=complete)

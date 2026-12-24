@@ -66,6 +66,7 @@ from incal.ir.nodes import (
     WildSeq,
     int_text,
 )
+from incal.ir.sequences import is_subscript
 
 PREC_REL = 1
 PREC_ADD = 10
@@ -520,6 +521,8 @@ class _Printer:
             # \left(\frac{a}{b}\right)^{n}: on a bare fraction the exponent
             # would sit on the denominator
             return f"{paren(self.p(e.base, (*path, 0), 0))}^{{{exp}}}"
+        if isinstance(e.base, Root) and not isinstance(e.exp, Int):
+            return f"{paren(self.p(e.base, (*path, 0), 0))}^{{{exp}}}"  # (\\sqrt{2})^{n}
         base = self.p(e.base, (*path, 0), PREC_POW + 1)
         return f"{base}^{{{exp}}}"
 
@@ -551,6 +554,8 @@ class _Printer:
         if is_dependent(e):
             return _symbol(e.fn)
         args = [self.p(a, (*path, i), 0) for i, a in enumerate(e.args)]
+        if is_subscript(e):
+            return f"{_symbol(e.fn)}_{{{args[0]}}}"
         if e.fn == "abs":
             return f"\\left|{args[0]}\\right|"
         if e.fn == "factorial":

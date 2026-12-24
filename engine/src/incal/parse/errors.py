@@ -34,7 +34,7 @@ key                                     example input
 ``parse-missing-script``                ``x^``
 ``parse-script-needs-braces``           ``x^23``, ``x^-1``
 ``parse-double-script``                 ``x^2^3``
-``parse-unsupported-subscript``         ``x_1``, ``\\sin_2 x``
+``parse-unsupported-subscript``         ``(x)_1``, ``\\sin_2 x``
 ``parse-unknown-command``               ``\\foo``, ``\\sinx``
 ``parse-unknown-function``              ``\\operatorname{foo}``
 ``parse-unsupported-name``              ``\\mathrm{abc}``
