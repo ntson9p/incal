@@ -38,8 +38,8 @@ smaller after as many steps again goes to 0, also the one of ``\\sqrt[3]{u}``.""
 SMALLER: Final = mpmath.mpf(1) / 100
 NOTHING: Final = mpmath.mpf(10) ** -15
 HALVES: Final = 30
-"""Steps towards the place where a condition fails. The last one is far larger than
-:data:`NOTHING`: a value right next to a zero would be read as 0."""
+"""Steps towards an end, or the place where a condition fails. The last one is far larger
+than :data:`NOTHING`: a value right next to a zero would be read as 0."""
 
 
 type Ways = tuple[tuple[Expr, ...], ...]
@@ -375,7 +375,7 @@ def _need(c: Expr, x: Sym) -> _Need:
 
 
 def _place(t: Mpc, lo: Mpc, hi: Mpc) -> Mpc:
-    """From ``0 < t < 1`` to the interval."""
+    """From ``0 < t < 1`` to the interval; ``t = 0`` is the end of a half line."""
     if mpmath.isfinite(lo) and mpmath.isfinite(hi):
         return lo + t * (hi - lo)
     far = t / (1 - t)
@@ -387,17 +387,22 @@ def _place(t: Mpc, lo: Mpc, hi: Mpc) -> Mpc:
 
 
 def _is_met(need: _Need, lo: Mpc, hi: Mpc) -> bool:
-    """The need is met at many places, and where it comes closest to 0 between them."""
+    """The need is met at many places, more and more of them towards an end, and where it
+    comes closest to 0 between them."""
 
     def at(t: Mpc) -> Mpc | None:
         return need(_place(t, lo, hi))
 
-    places = [(mpmath.mpf(2 * i + 1)) / (2 * PLACES) for i in range(PLACES)]
+    places = [mpmath.mpf(2 * i + 1) / (2 * PLACES) for i in range(PLACES)]
+    last = [places[0] / 2**k for k in range(1, HALVES)]
+    finite = [mpmath.isfinite(end) for end in (lo, hi)]
+    places = [*(reversed(last) if any(finite) else ()), *places]
+    places += [1 - t for t in last] if all(finite) else []
     values = [at(t) for t in places]
     known = [v for v in values if v is not None and v > 0]
-    if len(known) < PLACES:
+    if len(known) < len(places):
         return False
-    for i in range(1, PLACES - 1):
+    for i in range(1, len(places) - 1):
         if known[i] <= known[i - 1] and known[i] <= known[i + 1]:
             least = _least(at, places[i - 1], places[i + 1])
             if least is None or least < NOTHING * max(1, known[i]):

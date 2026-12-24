@@ -455,7 +455,7 @@ def _next_to_limit(
                     inside = middle
                 else:
                     outside = middle
-            for step in (Fraction(1, 30), Fraction(1, 1000)):
+            for step in (Fraction(1, 30), Fraction(1, 1000), Fraction(1, 10**5)):
                 near = {**point, x: inside - step * (1 if side > 0 else -1)}
                 if conditions_hold(conditions, near):
                     yield near
