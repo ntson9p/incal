@@ -329,7 +329,8 @@ def _values(q: Question, at: Eq, c: Sym) -> Iterator[tuple[Expr, tuple[Step, ...
         return
     real = Sym(c.name)
     goal = Eq(substitute(at.rhs, {c: real}), substitute(at.lhs, {c: real}))
-    found = solve_equation(goal, real, replace(q.ctx, variable=real))
+    by_hand = any(isinstance(n, (Apply, Root)) and n.free_of(c) for n in _with_letters(at))
+    found = None if by_hand else solve_equation(goal, real, replace(q.ctx, variable=real))
     if found is not None and not isinstance(found.result, In):
         result = found.result
         items = result.items if isinstance(result, Or) else (result,)
@@ -346,6 +347,12 @@ def _values(q: Question, at: Eq, c: Sym) -> Iterator[tuple[Expr, tuple[Step, ...
             out = _valued(v)
             if out.free_symbols() or _value(q, out) is not None:
                 yield out, ()
+
+
+def _with_letters(e: Expr) -> Iterator[Expr]:
+    """The parts of ``a\\ln|b| + C`` that have letters. The methods for equations do not check
+    a letter inside of a logarithm or a root."""
+    return (n for _, n in e.walk() if free_letters(n))
 
 
 def _members(e: Expr) -> Iterator[Expr]:
@@ -597,7 +604,7 @@ def _largest(q: Question, x0: Mpc, f: Expr, where: tuple[Expr, ...]) -> _Range |
 
 def _where_all(q: Question, pieces: Iterable[Expr], x0: Mpc) -> _Range | None:
     """The interval around ``x_0`` on which all the pieces have values; None when one has no
-    value at ``x_0``."""
+    value at ``x_0``, or when it depends on a letter."""
     out = _Range()
     for e in dict.fromkeys(pieces):
         if e.free_symbols() == (q.x,):
@@ -608,6 +615,8 @@ def _where_all(q: Question, pieces: Iterable[Expr], x0: Mpc) -> _Range | None:
         if needs is None:
             return None
         for c in dict.fromkeys(p for need in needs for p in _plain_needs(need, q.x)):
+            if free_letters(c) - {q.x}:
+                return None
             if isinstance(c, Ne) and _is_zero_at(q, total(c.lhs, minus(c.rhs)), x0):
                 return None
             found = _of_need(q, c, x0)

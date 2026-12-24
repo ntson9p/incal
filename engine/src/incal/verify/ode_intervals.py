@@ -29,11 +29,13 @@ from incal.verify.intervals import UnsupportedError, derivative
 from incal.verify.odes import Branch, Ode, affine_root, jet, sides
 from incal.verify.real_values import undefined_at
 
-DIGITS: Final = 40
+DIGITS: Final = 60
 PLACES: Final = 160
 """Places between the ends at which the needs are looked at."""
-CLOSER: Final = 80
-"""Steps towards the place where a need comes closest to failing."""
+CLOSER: Final = 70
+"""Steps towards the place where a need comes closest to failing. A value that is much
+smaller after as many steps again goes to 0, also the one of ``\\sqrt[3]{u}``."""
+SMALLER: Final = mpmath.mpf(1) / 100
 NOTHING: Final = mpmath.mpf(10) ** -15
 
 
@@ -251,9 +253,28 @@ def _where_met(
     near = [start + s * mpmath.mpf(2) ** k for k in range(-20, 8) for s in (1, -1)]
     far = [_place(mpmath.mpf(2 * i + 1) / (2 * PLACES), lo, hi) for i in range(PLACES)]
     places = [v for v in (start, *near, *far) if hold(v)]
+    places += _last_places(hold, start, sorted((lo, hi, *near, *far)))
     if not any(all(not _fails_at(need, v) for need in way for v in places) for way in needs):
         return _failed("the conditions hold in a place where the formula has no value")
     return Verification(VStatus.NUMERIC, f"the conditions at {len(places)} places")
+
+
+def _last_places(hold: Callable[[Mpc], bool], start: Mpc, line: Sequence[Mpc]) -> list[Mpc]:
+    """The places next to the first ones, on both sides, at which the conditions fail."""
+    out = []
+    for side in ([v for v in line if v > start], [v for v in reversed(line) if v < start]):
+        inside = start
+        for v in side:
+            if hold(v):
+                inside = v
+                continue
+            outside = v if mpmath.isfinite(v) else inside
+            for _ in range(CLOSER):
+                middle = (inside + outside) / 2
+                inside, outside = (middle, outside) if hold(middle) else (inside, middle)
+            out.append(inside)
+            break
+    return out
 
 
 def _own(e: Expr, x: Sym) -> tuple[Expr, ...]:
@@ -292,12 +313,14 @@ def _needs(ways: Ways, x: Sym) -> list[list[_Need]]:
 def _works_beside(ways: Ways, needs: list[list[_Need]], x: Sym, end: Mpc, out: int) -> bool:
     """The formula solves the equation also a little further out than the end."""
     lhs, rhs = ways[0][-2:]
+    letters = sorted({*lhs.free_symbols(), *rhs.free_symbols()} - {x}, key=lambda s: s.name)
+    numbers = {s: mpmath.mpf(13 + 4 * i) / 9 for i, s in enumerate(letters)}
     for k in (4, 6, 8):
         at = end + out * mpmath.mpf(10) ** -k
-        a, b = mp_value(lhs, {x: at}), mp_value(rhs, {x: at})
+        a, b = mp_value(lhs, {**numbers, x: at}), mp_value(rhs, {**numbers, x: at})
         if a is None or b is None or any(_fails_at(need, at) for need in needs[0]):
             return False
-        if abs(a - b) > NOTHING * (abs(a) + abs(b)):
+        if abs(a - b) > NOTHING * max(1, abs(a), abs(b)):
             return False
     return True
 
@@ -381,15 +404,17 @@ def _is_met(need: _Need, lo: Mpc, hi: Mpc) -> bool:
 
 def _least(at: Callable[[Mpc], Mpc | None], a: Mpc, b: Mpc) -> Mpc | None:
     """The smallest value between two places with one dip between them."""
-    smallest = None
-    for _ in range(CLOSER):
+    smallest = first = None
+    for i in range(2 * CLOSER):
         third = (b - a) / 3
         u, v = at(a + third), at(b - third)
         if u is None or v is None:
             return None
         smallest = min(u, v) if smallest is None else min(smallest, u, v)
+        first = smallest if i < CLOSER else first
         a, b = (a, b - third) if u < v else (a + third, b)
-    return smallest
+    goes_to_0 = smallest is not None and first is not None and smallest < SMALLER * first
+    return mpmath.mpf(0) if goes_to_0 else smallest
 
 
 def _fails_at(need: _Need, end: Mpc) -> bool:

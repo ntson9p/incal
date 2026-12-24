@@ -7,6 +7,12 @@ some, and numbers for its ``letters``) it writes back
 * ``runs``: solutions followed by numbers. ``[x0, y0, x1, y1, x2, y2]`` are three places
   on one solution. With starting values there is one run, which starts there.
 * ``constant``: the numbers ``c`` for which ``y = c`` is a solution.
+* ``ends``: for ``y' = g(x, y)`` with a starting value and without letters, the places at
+  which this solution ends, ``inf`` where it goes on. It is followed in steps through all
+  multiples of 1/64, which become shorter and shorter where the slope grows or the
+  equation has no value. A multiple of pi/2 at which the equation has no value, such as
+  a pole of the tangent, is found exactly: numbers can step over it. There are none for a
+  solution that joins a line ``y = c``.
 
 The equation is read by the engine's parser and handed to SymPy; from there on nothing of
 the engine is used. ``F(x, y, y') = 0`` is solved for ``y'`` by numbers and followed with
@@ -49,15 +55,23 @@ FAR = Fraction(3, 10)
 """How far a solution is followed."""
 CLOSE = 1e-11
 LARGE = 200.0
+GRID = 64
+LINE = 6.0
+ROUGH = 1e-7
+"""How far an end is looked for."""
+SHORT = 1e-8
+"""A step that is shorter than this is at an end."""
+MANY = 1500
+"""A solution that needs more steps than this gets no ends."""
 SEED = 20261224
 STARTS = [Fraction(n, 16) for n in (17, 9, 33, 25, -15, -7, -31)]
 """Not 0 or 1, where a formula can have no value, and no solution runs through them."""
 HEADER = """\
 # Differential equations of the first order: exercises of the kind of a textbook (work
 # package P5.10). `runs` are places [x0, y0, x1, y1, x2, y2] on one solution, `constant`
-# the solutions y = c, both found by numbers without the engine
-# (tools/ode_references.py). `names` are the function and its variable, `letters` are the
-# numbers for the letters of an equation.
+# the solutions y = c, and `ends` the places where the solution with the starting value
+# ends, all found by numbers without the engine (tools/ode_references.py). `names` are
+# the function and its variable, `letters` are the numbers for the letters of an equation.
 """
 FUNCTIONS: dict[Any, Callable[[float], float]] = {
     sympy.exp: math.exp,
@@ -206,6 +220,66 @@ class Equation:
                 return [x, y, x + far / 2, fine[0], x + far, fine[1]]
         return None
 
+    def ends(self, x: float, y: float) -> list[str] | None:
+        if self.numbers or sympy.diff(self.f, self.p) != 1:
+            return None
+        (slope,) = self.slopes(x, y)
+        found = [self.end(x, y, slope, side) for side in (-1, 1)]
+        return None if None in found else [f"{v:.6g}" for v in found]
+
+    def end(self, x0: float, y0: float, slope: float, side: int) -> float | None:
+        """The place at which the solution ends on one side."""
+        x, y, p, size = x0, y0, slope, 1 / GRID
+        steps = flat = 0
+        while abs(x - x0) < LINE:
+            flat = flat + 1 if abs(p) < 1e-9 else 0
+            if flat > GRID // 4:
+                return None
+            goal = _next(x, 1 / GRID, side) / GRID
+            quarter = _next(x, math.pi / 2, side)
+            pole = quarter * math.pi / 2
+            if side * (goal - pole) > -SHORT and self.is_pole(quarter):
+                goal = pole - side * SHORT
+                if side * (goal - x) <= 0:
+                    return pole
+            while x != goal:
+                steps += 1
+                if steps > MANY:
+                    return None
+                h = goal - x if abs(goal - x) <= size else side * size
+                whole = self.step(x, y, p, h)
+                half = self.step(x, y, p, h / 2)
+                two = self.step(x + h / 2, *half, h / 2) if half is not None else None
+                if whole is None or two is None or abs(whole[0] - two[0]) > ROUGH * (1 + abs(y)):
+                    size = abs(h) / 2
+                    if size < SHORT:
+                        return x
+                    continue
+                if abs(two[0]) > 1e100:
+                    return x
+                x = goal if h == goal - x else x + h
+                y, p = two
+                size = min(1 / GRID, 2 * size)
+        return side * math.inf
+
+    def is_pole(self, k: int) -> bool:
+        """Whether the equation has no value at ``k`` times pi/2."""
+        at = self.f.subs(self.x, k * sympy.pi / 2)
+        return bool(at.has(sympy.zoo, sympy.nan, sympy.oo, -sympy.oo))
+
+    def step(self, x: float, y: float, p: float, h: float) -> tuple[float, float] | None:
+        """``y`` and its slope after one step of the Runge-Kutta method."""
+        ks: list[float] = []
+        for before in (0.0, 0.5, 0.5, 1.0):
+            k = self.follow(x + before * h, y + before * h * (ks[-1] if ks else 0.0), p)
+            if k is None:
+                return None
+            p = k
+            ks.append(k)
+        after = y + h * (ks[0] + 2 * ks[1] + 2 * ks[2] + ks[3]) / 6
+        last = self.follow(x + h, after, p)
+        return None if last is None else (after, last)
+
     def constants(self) -> list[Fraction]:
         """The simple numbers ``c`` for which ``y = c`` is a solution."""
         found = []
@@ -218,6 +292,11 @@ class Equation:
             if known and all(abs(v) < 1e-12 for v in known):
                 found.append(c)
         return found
+
+
+def _next(x: float, unit: float, side: int) -> int:
+    """The number of the next multiple of ``unit``."""
+    return math.floor(x / unit) + 1 if side > 0 else math.ceil(x / unit) - 1
 
 
 def _plain(e: Any) -> Any:
@@ -241,6 +320,9 @@ def reference(row: dict[str, Any]) -> dict[str, Any] | str:
             if (r := eq.solution(x, y, p, side)) is not None
         ]
         out = {"names": eq.names, "runs": [_shown(r) for r in runs]}
+        ends = eq.ends(x, y)
+        if ends is not None:
+            out["ends"] = ends
         return out if runs else "no run from the starting values"
     rng = random.Random(f"{SEED}{row['equation']}")
     places = [(x, y) for x in STARTS for y in STARTS]
@@ -282,6 +364,9 @@ def _same(a: dict[str, Any], b: dict[str, Any]) -> bool:
         for p, q in zip(a["runs"], b["runs"], strict=True)
         for u, v in zip(p, q, strict=True)
     ]
+    ends = [(float(u), float(v)) for u, v in zip(a.get("ends", []), b.get("ends", []), strict=True)]
+    if any(u != v and abs(u - v) > 1e-4 for u, v in ends):
+        return False
     return all(abs(u - v) <= 1e-9 * max(1.0, abs(u)) for u, v in pairs)
 
 
@@ -296,6 +381,8 @@ def _written(row: dict[str, Any], found: dict[str, Any]) -> Iterator[str]:
     for r in found["runs"]:
         yield "    [" + ", ".join(f"'{v}'" for v in r) + "],"
     yield "]"
+    if "ends" in found:
+        yield f"ends = ['{found['ends'][0]}', '{found['ends'][1]}']"
     if found.get("constant"):
         yield "constant = [" + ", ".join(f"'{c}'" for c in found["constant"]) + "]"
 
@@ -308,7 +395,7 @@ def main() -> int:
     args = parser.parse_args()
     rows = [r for r in tomllib.loads(FILE.read_text())["ode"] if args.only in r["equation"]]
     with ProcessPoolExecutor(args.jobs) as pool:
-        found = list(pool.map(reference, rows, chunksize=4))
+        found = list(pool.map(reference, rows))
     bad = 0
     lines = [HEADER]
     for row, one in zip(rows, found, strict=True):

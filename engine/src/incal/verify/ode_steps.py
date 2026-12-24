@@ -55,6 +55,7 @@ from incal.verify.ode_intervals import (
 )
 from incal.verify.odes import (
     CLOSE,
+    Branch,
     Ode,
     affine_root,
     branches,
@@ -208,8 +209,10 @@ class _Checker:
         slope, eq = _equation(step.before), _equation(step.after)
         assert isinstance(slope.lhs, Derivative)
         assert slope.lhs.expr == eq.lhs
-        v = _symbol(self.flat(slope.lhs.var))
-        return self.says_same(derivative(self.flat(eq.rhs), v), self.flat(slope.rhs))
+        v, rest = _symbol(self.flat(slope.lhs.var)), self.flat(eq.rhs)
+        if not rest.free_of(self.ode.x if v == self.y else self.y):
+            raise UnsupportedError("a rest with both variables in it")
+        return self.says_same(derivative(rest, v), self.flat(slope.rhs))
 
     def _exact_function(self, step: Step) -> Verification:
         """The derivatives of ``F`` are ``M`` and ``N``."""
@@ -331,15 +334,28 @@ class _Checker:
     def _start_interval(self, step: Step) -> Verification:
         """The largest interval with the starting place in it on which the formula, its
         derivative and the equation have values."""
+        branch, at, where = self.located(step)
+        inside = largest_interval(needed(self.ode, branch), self.ode.x, at, where)
+        return worst([self.solution(branch, (where,)), inside])
+
+    def located(self, step: Step) -> tuple[Branch, Expr, Expr]:
+        """The formula, its starting place, and where it holds."""
+        at, _ = self.start(step)
         (where,) = step.conditions_added
         (branch,) = branches(self.ode, step.after)
-        at = dict(step.bindings)["at"]
-        return largest_interval(needed(self.ode, branch), self.ode.x, at, where)
+        return branch, at, where
+
+    def solution(self, branch: Branch, where: tuple[Expr, ...]) -> Verification:
+        """It solves the equation under these conditions and has the given values."""
+        solved = solves(self.ode, branch, _parts(where), self.symbolic)
+        return worst([solved, fits(self.ode, branch, self.symbolic)])
 
     def _start_needs(self, step: Step) -> Verification:
         """The formula solves the equation where the conditions hold."""
+        self.start(step)
         (branch,) = branches(self.ode, step.after)
-        return on_one_interval(self.ode, branch, step.conditions_added)
+        where = step.conditions_added
+        return worst([self.solution(branch, where), on_one_interval(self.ode, branch, where)])
 
     def _start_bars(self, step: Step) -> Verification:
         """The same formula on the interval."""
@@ -349,15 +365,15 @@ class _Checker:
 
     def _start_edge(self, step: Step) -> Verification:
         """The formula holds next to the starting place, where the equation has no value."""
-        (where,) = step.conditions_added
-        (branch,) = branches(self.ode, step.after)
-        return from_edge(self.ode, branch, dict(step.bindings)["at"], where)
+        branch, at, where = self.located(step)
+        edge = from_edge(self.ode, branch, at, where)
+        return worst([self.solution(branch, (where,)), edge])
 
     def _start_side(self, step: Step) -> Verification:
         """The formula holds only on one side of the starting place."""
-        (where,) = step.conditions_added
-        (branch,) = branches(self.ode, step.after)
-        return one_side(self.ode, branch, dict(step.bindings)["at"], where)
+        branch, at, where = self.located(step)
+        side = one_side(self.ode, branch, at, where)
+        return worst([self.solution(branch, (where,)), side])
 
     def _start_contradiction(self, step: Step) -> Verification:
         """The statement for the second value is false."""
@@ -383,7 +399,12 @@ class _Checker:
 
     # -- statements --------------------------------------------------------------------
     def _says(self, step: Step) -> Verification:
-        """What the step says, and what it shows on its way."""
+        """What the step says, and what it shows on its way. A condition of the step that the
+        answer does not have is checked as it stands."""
+        where = _parts(step.conditions_added)
+        if any(c not in self.conditions for c in where):
+            own = replace(self, conditions=(*self.ode.conditions, *where))
+            return own._says(step)
         return worst([self.holds(step.after), *(self.holds(e) for _, e in step.bindings)])
 
     def holds(self, e: Expr) -> Verification:
@@ -474,6 +495,11 @@ class _Checker:
 
 
 # -- reading a step --------------------------------------------------------------------------------
+def _parts(where: Iterable[Expr]) -> tuple[Expr, ...]:
+    """The conditions one by one: ``-1 < x < 1`` is two."""
+    return tuple(p for c in where for p in (c.items if isinstance(c, And) else (c,)))
+
+
 def _equation(e: Expr) -> Eq:
     assert isinstance(e, Eq)
     return e

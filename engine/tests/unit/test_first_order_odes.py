@@ -191,3 +191,21 @@ def test_the_answer_has_the_solutions_found_by_numbers(row: dict[str, Any]) -> N
     for c in row.get("constant", []):
         places = [(x, _mp(c)) for x in (mpmath.mpf("0.37"), mpmath.mpf("0.71"), mpmath.mpf("1.93"))]
         assert any(answer.passes(p, places) for p in answer.parts), f"y = {c}"
+
+
+ENDS = [r for r in ROWS if "ends" in r]
+
+
+@pytest.mark.parametrize("row", ENDS, ids=[r["equation"] for r in ENDS])
+def test_the_answer_holds_up_to_the_ends_found_by_numbers(row: dict[str, Any]) -> None:
+    answer = Answer(row, solve(row["equation"]))
+    if any(left != answer.y for left, _ in answer.parts):
+        assert not answer.where  # a relation says nothing about an interval
+        return
+    start = mpmath.mpf(row["runs"][0][0])
+    for end, side in zip(map(mpmath.mpf, row["ends"]), (-1, 1), strict=True):
+        near = mpmath.mpf(10) ** -3
+        far = start + 5 * side if mpmath.isinf(end) else end - side * near
+        assert answer.holds({answer.x: far}), row["ends"]
+        if mpmath.isfinite(end):
+            assert not answer.holds({answer.x: end + side * near}), row["ends"]

@@ -62,6 +62,8 @@ ROUNDING: Final = 20
 CLOSE: Final = mpmath.mpf(10) ** -20
 SAMPLES: Final = 8
 DRAWS: Final = 240
+HALVES: Final = 24
+"""Steps towards the place where a condition stops to hold."""
 ENOUGH: Final = 4
 """Points with real values that an agreement needs."""
 SCALES: Final = (1, 1, 3, 12, 60)
@@ -305,6 +307,9 @@ def _solves_with(  # noqa: PLR0917 - the parts of the check
         exact = None if gap is not None and not _is_rational(gap) else _exact(a, b, known)
         if exact is None:
             exact = _numeric(a, b, values, known, ode, gap)
+        if exact.status is not VStatus.FAILED:
+            wrong = _fails_near_a_limit(a, b, values, known, ode, gap)
+            exact = wrong or exact
         if exact.status is VStatus.NUMERIC and symbolic is not None and symbolic(a, b):
             exact = Verification(VStatus.PASSED, f"{exact.method}; symbolic check")
         found.append(exact)
@@ -400,6 +405,61 @@ def _numeric(  # noqa: PLR0917 - the parts of the check
     if agreed < ENOUGH:
         return Verification(VStatus.UNKNOWN, f"the answer has real values at {agreed} points only")
     return Verification(VStatus.NUMERIC, f"{DIGITS}-digit values at {agreed} points")
+
+
+def _fails_near_a_limit(  # noqa: PLR0917 - the parts of the check
+    a: Expr,
+    b: Expr,
+    values: Sequence[Expr],
+    conditions: tuple[Expr, ...],
+    ode: Ode,
+    gap: Expr | None = None,
+) -> Verification | None:
+    """A place next to the limit of a condition such as ``x > -C`` where the equation does
+    not hold: random places miss a limit that is a little wrong."""
+    own = [c for c in conditions if not c.free_of(ode.x)]
+    if not own:
+        return None
+    with mpmath.workdps(DIGITS):
+        for c in own:
+            tried = 0
+            for point in draws(a, b, seed_for(a, b), *values, *conditions, *([gap] if gap else [])):
+                for near in _next_to_limit(c, conditions, ode.x, point):
+                    if gap is not None and not _agree(gap, Int(0), values, near):
+                        continue
+                    same = _agree(a, b, values, near)
+                    if same is False:
+                        return Verification(
+                            VStatus.FAILED, f"the equation does not hold {_where(near)}"
+                        )
+                    tried += same is not None
+                if tried >= SAMPLES:
+                    break
+    return None
+
+
+def _next_to_limit(
+    c: Expr, conditions: tuple[Expr, ...], x: Sym, point: Point
+) -> Iterator[dict[Sym, Fraction]]:
+    """Places at which the conditions hold, close to one where ``c`` stops to hold."""
+    if not conditions_hold((c,), point):
+        return
+    for far in (Fraction(1), Fraction(8), Fraction(64)):
+        for side in (far, -far):
+            inside, outside = point[x], point[x] + side
+            if conditions_hold((c,), {**point, x: outside}):
+                continue
+            for _ in range(HALVES):
+                middle = (inside + outside) / 2
+                if conditions_hold((c,), {**point, x: middle}):
+                    inside = middle
+                else:
+                    outside = middle
+            for step in (Fraction(1, 30), Fraction(1, 1000)):
+                near = {**point, x: inside - step * (1 if side > 0 else -1)}
+                if conditions_hold(conditions, near):
+                    yield near
+            return
 
 
 def _agree(a: Expr, b: Expr, values: Sequence[Expr], point: Point) -> bool | None:

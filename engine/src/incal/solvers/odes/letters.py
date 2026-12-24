@@ -11,7 +11,7 @@ from collections.abc import Iterator
 from dataclasses import replace
 
 from incal.algebra.terms import is_positive
-from incal.ir.nodes import Add, Expr, Ge, Gt, In, Lt, Ne, Neg, Pow, Sym
+from incal.ir.nodes import Add, Apply, Expr, Ge, Gt, In, Lt, Ne, Neg, Pow, Sym
 from incal.ir.normal import canonical_key, rational_value
 from incal.ir.subst import free_letters
 from incal.solvers.odes.common import ZERO, Solution, equations, factors_of, minus, total
@@ -25,7 +25,9 @@ def with_letters(ode: Ode, found: Solution) -> Solution:
     if not letters:
         return found
     said = {_key(c) for c in found.conditions}
-    given = [d for eq in ode.equations for e in eq.children() for d in critical(e, soft=False)]
+    asked = [e for eq in ode.equations for e in eq.children()]
+    asked += [e for g in ode.given for e in (g.at, g.value)]
+    given = [d for e in asked for d in critical(e, soft=False)]
     said |= {_key(c) for d in given for c in _not_zero(d)}
     new: list[Expr] = []
     for c in _needed(found, letters):
@@ -62,9 +64,11 @@ def _not_zero(d: Expr) -> Iterator[Expr]:
 
 
 def _plain(c: Expr) -> Expr:
-    """``a \ne b`` for ``-a \ne -b`` and for ``a - b \ne 0``"""
+    """``a \ne b`` for ``-a \ne -b`` and for ``a - b \ne 0``, ``b \ne 0`` for ``|b| \ne 0``"""
     if not isinstance(c, Ne):
         return c
+    if isinstance(c.lhs, Apply) and c.lhs.fn == "abs" and c.rhs == ZERO:
+        return _plain(Ne(c.lhs.args[0], ZERO))
     if isinstance(c.lhs, Neg) and isinstance(c.rhs, Neg):
         return Ne(c.lhs.arg, c.rhs.arg)
     if c.rhs == ZERO and isinstance(c.lhs, Add) and len(c.lhs.terms) == 2:

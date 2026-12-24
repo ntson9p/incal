@@ -152,10 +152,13 @@ class _Look:
         self.settle_letters()
 
     def settle_letters(self) -> None:
-        """Numbers for the letters with which ``k > 0`` holds."""
+        """Numbers for the letters with which ``k > 0`` holds, and the given values are real:
+        ``y(0) = \\ln b``."""
         about = [c for c in self.places if free_letters(c) <= set(self.letters)]
+        values = [e for g in self.ode.given for e in (g.at, g.value) if free_letters(e)]
         for _ in range(TRIES):
-            if all(_holds(c, self.numbers()) for c in about):
+            real = all(real_value(e, self.numbers()) is not None for e in values)
+            if real and all(_holds(c, self.numbers()) for c in about):
                 return
             self.letters = {s: draw(self.rng, s) for s in self.letters}
         raise UnsupportedError("conditions that no numbers were found for")
