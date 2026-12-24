@@ -22,8 +22,8 @@ keys are open sets, and the schema does not change.
   a hint: `\sum_{k=1}^{n} k^2 + k` (`parse-sum-scope`), `2^n!`
   (`parse-factorial-scope`).
 - The tasks `convergence`, `taylor` and `series`. What has no solver yet
-  (`taylor`, `series`) answers `unsolved` with `series-not-yet` until its
-  package comes.
+  (`series`) answers `unsolved` with `series-not-yet` until its package
+  comes.
 - Limits, derivatives, integrals and equations take factorials and
   binomials of numbers, and limits also of the variable
   (`\lim_{n\to\infty} \frac{n!}{n^n} = 0`, `answer_only`). The variable is
@@ -98,6 +98,18 @@ keys are open sets, and the schema does not change.
 - The binomial series for numbers (P5.4): `\sum \binom{1/2}{n} \frac{1}{3^n} =
   \frac{2\sqrt{3}}{3}`. The task `convergence` also takes terms with finite
   sums and products in them.
+- Taylor series and Taylor polynomials with full steps (P5.5), for the task
+  `taylor`: `\ln x,\ x=1` is answered with the general term, the first terms
+  and `\text{for } 0 < x \le 2`; `\cos x,\ n=4` with `T_{4}(x) = \ldots`. A
+  function without a simple general term gets the polynomial of degree 5 with
+  a note (`taylor-no-general-term`, `taylor-absolute`, `taylor-too-long`,
+  `taylor-only-polynomial`). New
+  error keys: `taylor-undefined`, `taylor-not-smooth` and `taylor-unknown`; new
+  rule ids `taylor.*`. The verifier finds the coefficients on its own, without
+  a derivative, and encloses the sum of the series at numbers all over the
+  interval.
+- `f^{(4)}(x)` is read as the fourth derivative of `f` (also for `g`, `h`, `F`
+  and `G`), and derivatives of an order above 3 are printed so (P5.5).
 - `lim.continuous`: the limit goes inside a continuous function when what
   is inside needs steps of its own, as in `\lim_{x \to \infty}
   \cos\frac{\pi x}{3x+1} = \frac{1}{2}` and `\lim_{x \to 0}
@@ -137,6 +149,8 @@ keys are open sets, and the schema does not change.
 
 ### Fixed
 
+- `\frac{d}{dx} \sec(\pi x)`, `\csc(\pi x)` and `\frac{1}{\sin(\pi x)}` had no
+  answer: at a pole the check computed `10^{107}` where there is no value.
 - `\lim_{x\to\infty} \sin(\pi x)` and similar limits: the numerical check
   looked only at powers of 10, where these waves are 0. It now looks at
   other places too.

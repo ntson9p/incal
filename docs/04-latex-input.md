@@ -70,6 +70,7 @@ flowchart LR
 | `\int\int f\,dy\,dx`, `\iint_D` | iterated integral, innermost differential first; region integrals need region info → error with hint | — |
 | `\frac{d}{dx}`, `\frac{d^n}{dx^n}`, `\frac{dy}{dx}`, `\frac{\partial}{\partial x}` | derivative operators (applied to the following factor, or to `y` for `\frac{dy}{dx}`) | no |
 | `f'(x)`, `y''`, `(x^3+2x)'` | derivative (with respect to the main variable) | `y'` makes `y` a function of `x` (ODE context) |
+| `f^{(4)}(x)` | the fourth derivative, for the function names `f`, `g`, `h`, `F`, `G`; the order is a whole number from 1 to 999 | `x^{(4)}` and `y^{(4)}` are powers |
 | `\lim_{x\to a^+}`, `x\rightarrow a`, `x\to\infty`, `(x,y)\to(0,0)` | limit with side and point | no |
 | `\|a\|b\|c\|` | bars matched by context: a bar where an operand is expected opens, where an operator is expected closes | yes when two readings parse |
 | `2\frac{1}{2}` | product `2·\frac12` in calculus mode; mixed number `5/2` in arithmetic/K-12 mode | yes / swap |
@@ -383,7 +384,18 @@ hint.
   (also `\dbinom`, `\tbinom`) is the binomial coefficient.
 - **`taylor` and `series`**: the function, then `x=a` (the centre, 0
   without it; `\infty` only for `series`), then `n=4` (the degree, 0 to
-  20).
+  20). The function can have a name: `g(t) = e^{2t},\ t=1`.
+- **What `taylor` answers** (P5.5). Without a degree the whole series, with
+  its general term, its first terms and the numbers for which it is the
+  function: `\ln(x + 1) = \sum_{n=1}^{\infty} \frac{(-1)^{n+1}x^{n}}{n} = x -
+  \frac{x^{2}}{2} + \cdots;\ \text{for } -1 < x \le 1`. With `n=3` the
+  polynomial `T_{3}(x) = \ldots`. A function without a simple general term
+  (`\tan x`) gets the polynomial of degree 5, with a `note`: `note_key` is
+  `taylor-no-general-term`, `taylor-absolute` (an absolute value in the
+  function), `taylor-too-long` (a polynomial with more than 24 terms) or
+  `taylor-only-polynomial` (none of these).
+  `\frac{\sin x}{x}` has only a hole at 0: the series is given for `x \ne 0`, and
+  a polynomial has the note `taylor-hole`.
 - **Whole-number letters** (the letters of a bound, a factorial or a
   binomial coefficient) are whole numbers everywhere in the problem. The
   tasks for real variables refuse them (`\frac{d}{dn} n!`,
@@ -425,7 +437,11 @@ hint.
   bound is below the lower one), `route-convergence-form`,
   `route-taylor-form`, `route-taylor-variables`, `route-taylor-centre`,
   `route-taylor-degree`, `route-whole-number`, `route-sequence-limit`. A kind without a solver yet
-  answers `unsolved` with `series-not-yet`.
+  (the task `series`) answers `unsolved` with `series-not-yet`.
+- A function without a Taylor series at the centre answers `unsolved`:
+  `taylor-undefined` (`\ln x` at 0) or `taylor-not-smooth` (`|x|` and
+  `\sqrt{x}` at 0). `taylor-unknown` means that none was found, or that it
+  could not be confirmed.
 - A finite sum or product that is read but not solved answers `unsolved`:
   `sum-no-formula` and `product-no-formula` (no method applies; the answer
   does not claim that there is no formula), `sum-too-long` and

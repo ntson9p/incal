@@ -29,6 +29,7 @@ from incal.ir.nodes import (
     Limit,
     Meta,
     Mul,
+    Pow,
     Tuple,
 )
 from incal.parse import Assumption, ParseError, parse_latex
@@ -658,6 +659,29 @@ def test_call_then_prime() -> None:
     assert parse_latex("f(x)'").expr == deriv(apply("f", x), x)
 
 
+@pytest.mark.parametrize(
+    ("source", "same"),
+    [
+        ("f^{(4)}(x)", "f''''(x)"),
+        ("f^{(2)}(x)", "f''(x)"),
+        ("g^{(3)}(t)", "g'''(t)"),
+        ("f^{(4)}(0)", "f''''(0)"),
+        ("f^{(4)}(x)+f(x)", "f''''(x)+f(x)"),
+        ("2f^{(5)}(\\pi)", "2f'''''(\\pi)"),
+        ("f^{(4)}(x)^2", "f''''(x)^2"),
+    ],
+)
+def test_the_order_of_a_derivative_in_brackets(source: str, same: str) -> None:
+    ours, theirs = parse_latex(source), parse_latex(same)
+    assert ours.expr == theirs.expr
+    assert [a.id for a in ours.assumptions] == [a.id for a in theirs.assumptions]
+
+
+def test_a_power_is_not_an_order() -> None:
+    assert parse_latex("f^{4}(x)").expr == Pow(apply("f", x), Int(4))
+    assert parse_latex("x^{(4)}").expr == Pow(x, Int(4))
+
+
 def test_dependent_letter_with_its_own_variable_is_a_call() -> None:
     result = parse_latex("y' = y(x)")
     assert result.expr == Eq(deriv(dep(), x), dep())
@@ -668,7 +692,10 @@ def test_dependent_letter_with_its_own_variable_is_a_call() -> None:
     ("source", "key", "span"),
     [
         ("f^{-1}(x)", "parse-unsupported", (0, 9)),
-        ("f^{(2)}(x)", "parse-unsupported", (2, 7)),
+        ("f^{(n)}(x)", "parse-unsupported", (2, 7)),
+        ("f^{(0)}(x)", "parse-unsupported", (2, 7)),
+        ("f^{(-1)}(x)", "parse-unsupported", (0, 11)),
+        ("f^{(4)}(x, y)", "parse-unsupported", (0, 13)),
         ("f'(x, y)", "parse-unsupported", (0, 8)),
     ],
 )

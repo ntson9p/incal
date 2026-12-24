@@ -18,6 +18,7 @@ ENGINE = Path(__file__).resolve().parent.parent
 TESTS = ENGINE / "tests"
 
 SECONDS = {
+    "test_taylor_list": 240,
     "test_series_convergence": 124,
     "test_series_value_list": 100,
     "test_integrals": 90,
@@ -25,6 +26,7 @@ SECONDS = {
     "test_improper": 45,
     "test_integrals_rationalizing": 40,
     "test_optimize": 32,
+    "test_taylor": 32,
     "test_analysis_asymptotes": 30,
     "test_integrals_pieces": 22,
     "test_numeric_roots": 22,
@@ -51,7 +53,7 @@ SECONDS = {
     "test_series_contracts": 5,
     "test_real_values": 5,
 }
-"""Measured seconds of the slow files (2026-12-23, without coverage). Only
+"""Measured seconds of the slow files (2026-12-24, without coverage). Only
 the balance depends on them, never which files run."""
 OTHER_SECONDS = 2
 """The weight of every other file."""

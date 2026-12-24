@@ -364,7 +364,56 @@ def _apply(e: Apply, x: Sym, at: Iv) -> Iv:
         return s if e.fn == "arcsin" else iv.pi / 2 - s
     if e.fn == "abs":
         return iv.fabs(u)
+    if e.fn == "erfc":
+        return 1 - _integral_function("erf", u)
+    if e.fn in _INTEGRAL_FUNCTIONS:
+        return _integral_function(e.fn, u)
     raise UnsupportedError(f"the function {e.fn}")
+
+
+# -- functions that are defined as integrals ------------------------------------------
+_INTEGRAL_FUNCTIONS: Final = ("erf", "erfi", "Si", "Shi")
+_LARGEST: Final = {"erf": 5, "erfi": 12, "Si": 24, "Shi": 60}
+"""Up to this argument the terms are added up; beyond it too many digits of
+an alternating sum would cancel."""
+
+
+def _integral_function(fn: str, u: Iv) -> Iv:
+    """``erf``, ``erfi`` and ``Shi`` increase, so their values at the ends
+    bound them; ``Si`` has a slope between -1 and 1."""
+    if fn == "Si":
+        middle = iv.mpf(iv.mpf(u.mid).a)
+        off = iv.mpf([0, iv.fabs(u - middle).b])
+        return _at_one_number(fn, middle) + iv.mpf([-off.b, off.b])
+    low, high = _at_one_number(fn, iv.mpf(u.a)), _at_one_number(fn, iv.mpf(u.b))
+    return iv.mpf([low.a, high.b])
+
+
+def _at_one_number(fn: str, u: Iv) -> Iv:
+    """``\\sum_n \\frac{(\\pm 1)^n u^{2n+1}}{n!\\,(2n+1)}`` for ``erf`` and
+    ``erfi`` (times ``\\frac{2}{\\sqrt{\\pi}}``), with ``(2n+1)!`` for ``n!`` for
+    ``Si`` and ``Shi``: the integral of the series of ``e^{\\pm t^2}`` and
+    ``\\frac{\\sin t}{t}``."""
+    size = iv.fabs(u)
+    if not bool(size.b <= _LARGEST[fn]):
+        if fn != "erf":
+            raise UnsupportedError(f"a large argument of {fn}")
+        near = 1 - iv.mpf([0, iv.exp(-(size**2)).b])  # 1 - erf u < e^{-u^2} for u > 0
+        return near if bool(u.a > 0) else -near
+    square = u * u
+    term, total, n = u, u, 0
+    while True:
+        n += 1
+        term = term * square / (n if fn in ("erf", "erfi") else 2 * n * (2 * n + 1))
+        if fn in ("erf", "Si"):
+            term = -term
+        total = total + term / (2 * n + 1)
+        ratio = iv.mpf(square.b) / (n + 1)
+        if bool(ratio.b < 0.5) and bool(iv.fabs(term).b < iv.mpf(2) ** -iv.prec):
+            break  # the rest is less than this term, as each one is less than half of the last
+    rest = iv.fabs(term).b
+    total = total + iv.mpf([-rest, rest])
+    return 2 * total / iv.sqrt(iv.pi) if fn in ("erf", "erfi") else total
 
 
 def _arsinh(u: Iv) -> Iv:

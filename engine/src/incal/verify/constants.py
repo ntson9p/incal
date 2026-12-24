@@ -31,7 +31,7 @@ from incal.ir.nodes import Apply, Const, ConstKind, Expr, Int, Pow
 DIGITS: Final = 60
 NEAR_ZERO: Final = mpmath.mpf(10) ** -30
 """Relative to the size of its terms; a smaller sum is not decided."""
-MAX_TERMS: Final = 60
+MAX_TERMS: Final = 150
 MAX_BITS: Final = 4000
 
 
@@ -46,12 +46,14 @@ class UnsupportedError(Exception):
 @dataclass(frozen=True, slots=True)
 class Atom:
     """A positive constant with a name; ``log_of`` is the ``(x, s)`` with
-    ``atom = s \\ln x``, and ``power_of_e`` the ``u`` with ``atom = e^u``."""
+    ``atom = s \\ln x``, ``power_of_e`` the ``u`` with ``atom = e^u``, and
+    ``whole`` the sum that the atom stands for: ``1 + \\sqrt{5}``."""
 
     name: str
     value: Any = field(compare=False, repr=False)
     log_of: tuple[Atom, int] | None = field(default=None, compare=False, repr=False)
     power_of_e: Num | None = field(default=None, compare=False, repr=False)
+    whole: Num | None = field(default=None, compare=False, repr=False)
 
 
 Key = tuple[tuple[Atom, Fraction], ...]
@@ -244,10 +246,37 @@ def power(c: Num, r: Fraction) -> Num:
         for _ in range(int(r) - 1):
             out *= c
         return out
+    norm = _norm(c)
+    if norm is not None and r.denominator == 1 and -6 <= r < 0:  # \\frac{1}{1 + \\sqrt{5}}
+        return power(_conjugate(c).scaled(1 / norm), -r)
     content = _content(c)
     rest = c.scaled(1 / content)
-    whole = Atom(f"({rest.name()})", rest.value())
+    whole = Atom(f"({rest.name()})", rest.value(), whole=rest)
     return _rational_power(content, r) * _single(whole, k=r)
+
+
+def _norm(c: Num) -> Fraction | None:
+    """``u^2 - v^2`` for ``c = u + v`` with two square roots of rational
+    numbers, as in ``1 + \\sqrt{5}``."""
+    if len(c.parts) != 2:
+        return None
+    u, v = (_rational_square(*p) for p in c.parts)
+    return None if u is None or v is None else u - v
+
+
+def _rational_square(key: Key, q: Fraction) -> Fraction | None:
+    out = q * q
+    for atom, k in key:
+        if not atom.name.isdigit() or k != Fraction(1, 2):
+            return None
+        out *= int(atom.name)
+    return out
+
+
+def _conjugate(c: Num) -> Num:
+    """``u - v`` for ``c = u + v``."""
+    (one, a), (two, b) = c.parts
+    return Num(((one, a), (two, -b)))
 
 
 def _content(c: Num) -> Fraction:
@@ -306,8 +335,17 @@ def _log_of_atom(atom: Atom) -> Num:
 def _opaque_log(c: Num) -> Num:
     if c == ONE:
         return ZERO
+    norm = _norm(c)
+    if norm is not None and prime_exponents(abs(norm)) is not None:
+        (_, a), (_, b) = c.parts
+        if (a > 0) is not (b > 0):  # \\ln(\\sqrt{5} - 1) = \\ln 4 - \\ln(\\sqrt{5} + 1)
+            both = Num(tuple((key, abs(q)) for key, q in c.parts))
+            return logarithm(of(abs(norm))) + -logarithm(both)
+    content = _content(c)
+    if len(c.parts) > 1 and content != 1 and prime_exponents(content) is not None:
+        return logarithm(of(content)) + _opaque_log(c.scaled(1 / content))
     with mpmath.workdps(DIGITS):
-        whole = Atom(f"({c.name()})", c.value())
+        whole = Atom(f"({c.name()})", c.value(), whole=c)
         return opaque(f"ln {whole.name}", mpmath.log(whole.value), whole)
 
 
@@ -396,7 +434,7 @@ def number_expr(c: Num) -> Expr | None:
     for key, q in c.parts:
         factors: list[Expr] = [] if abs(q) == 1 and key else [num(abs(q))]
         for atom, k in key:
-            base = _atom(atom.name)
+            base = _atom(atom.name) if atom.whole is None else number_expr(atom.whole)
             if base is None:
                 return None
             factors.append(base if k == 1 else Pow(base, num(k)))

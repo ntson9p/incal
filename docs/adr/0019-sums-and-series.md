@@ -124,7 +124,11 @@ their work starts. The work packages are in docs/10.
 | recurrence | `a_{n} = 2^{n+1} - 1` |
 
 A function without a simple general term (`\tan x`) gets the polynomial of
-degree 5 when no degree is given, with a note that says so. "Converges" is
+degree 5 when no degree is given, with a note that says so. A function that
+is a polynomial is equal to its series, so the answer has no sum: `x^{2} = 1 +
+2(x - 1) + (x - 1)^{2};\ \text{for all } x`. The set after the series is where
+it is equal to the function: `\text{for } 0 < x \le 2` for `\ln x` at 1, and
+`\text{for } x \ne 0` for `\frac{\sin x}{x}`. "Converges" is
 never answered with a value that is not shown to be the sum, and a value
 never without a proof of convergence.
 
@@ -317,11 +321,32 @@ SymPy, and never taken from the step's own reasoning.
   stay positive; or the limit of the partial products. "Converges" means: to a number that is not 0. When the partial
   products tend to 0 the answer is the value 0, and the step says that such
   a product is also called divergent to 0.
-- **Taylor polynomials:** the coefficients against the verifier's own
-  derivatives at the centre.
-- **Taylor series:** the general term gives the first 12 coefficients
-  (at least), and the sum, enclosed as above, equals the function at
-  points inside the interval; the interval by the convergence tests.
+- **Coefficients of a function at a number** (P5.5, `incal.verify.local`).
+  The verifier works out `\frac{f^{(k)}(a)}{k!}` on its own, without a
+  derivative: `h = e^g` satisfies `h' = g'h`, which gives `n h_n = \sum_k k g_k
+  h_{n-k}`, and there are such recurrences for powers, logarithms, sines and
+  cosines; the other functions are integrals of these. The coefficients are
+  exact constants (`\frac{\sqrt{2}}{2}`, `\ln 2`, `\cos 1`). Where this fails, the
+  reason is known: no value at `a`, or no derivative of some order. A solution
+  that differentiates is so checked in a second way.
+- **Taylor polynomials** (P5.5, `incal.verify.taylor`): the polynomial, the
+  formula with `f^{(k)}(a)`, the table of the derivatives and the expansions
+  of the parts have to give these coefficients. A derivative is in addition
+  compared with the derivative of the line before as a function. When the
+  constants get too long for that, fewer coefficients are compared (at least
+  up to the second power), and the status is not above that of the comparison
+  of the functions. Two polynomials (a line of a long division) are compared
+  in all their coefficients, which is a proof; other functions that agree in
+  the first ones count as checked numerically, unless the verifier can show
+  that they are equal.
+- **Taylor series** (P5.5): the general term gives the first 20 coefficients
+  (at least; up to 48 when many are 0); the series converges on the set in the
+  answer, by the certificate for series with a letter; and its sum, enclosed
+  as above, is the value of the function at numbers all over the set and at
+  each end that belongs to it. The set may not be too small either: at an end,
+  and at numbers outside, where the series still converges, the function has
+  no value or another one. Every step from the function to the series is an
+  equality and is checked in the same two ways.
 - **`series`:** `f` minus the terms shown is of the order of the next
   power, by the verifier's limits.
 - **Recurrences:** the closed form satisfies the recurrence for every
@@ -385,6 +410,15 @@ with logarithms, whose size cannot be fitted, are decided by Cauchy's
 condensation test: `\sum a_n` and `\sum 2^k a_{2^k}` converge for the same
 series with positive decreasing terms, and the second one has no logarithms.
 The engine does not use this test, so it is an independent check.
+
+**Taylor series** (P5.5). The references in `tests/data/taylor.toml` are
+coefficients from Cauchy's integral on a circle around the centre (mpmath, 130
+digits), compared with SymPy's `series` for the first six, and single numbers
+at which the series has to have, or may not have, the value of the function
+(`tools/taylor_references.py`). At an end of the interval the terms are fitted
+and extrapolated as above. When a series is written as several sums, one end
+can belong to the interval although a single sum diverges there (`\ln(1+x+x^2)`
+at 1): this is noted in the list. No engine is asked at run time.
 
 ### 8. Defaults (technical, following Stewart's *Calculus*)
 - The order in which the tests are tried: the form first (geometric,
@@ -501,6 +535,26 @@ The engine does not use this test, so it is an independent check.
   at first; after a comparison the simpler series is taken, from the first
   index on where all its terms have a value. With signs `(-1)^n` the exponent
   is compared with 0 (alternating series test).
+- A Taylor series, in this order: a polynomial is multiplied out; the pattern
+  of the derivatives for `e^x` (every centre), and for `\sin x`, `\cos x`,
+  `\sinh x`, `\cosh x` and `(1+x)^{\alpha}` about 0; integration term by term for
+  `\ln(1 \pm x)`, `\arctan x`, `\arcsin x`, `\operatorname{arsinh} x`,
+  `\operatorname{artanh} x`, `\operatorname{erf}(x)` and `\operatorname{Si}(x)`;
+  known series put in, after the function is written with them (another
+  centre by `t = x - a`, partial fractions, laws of logarithms, addition
+  formulas, products of sines and cosines as sums); last, the integral of a
+  derivative whose series is known.
+- A Taylor polynomial, in this order: the table of the derivatives when they
+  are short (14 nodes); the first terms of the series; the table up to 45
+  nodes and degree 6; for a quotient of polynomials with rational
+  coefficients a long division that begins with the lowest powers, also in
+  place of a series with roots in its general term
+  (`\frac{1}{1-x-x^2} = 1 + x + 2x^2 + 3x^3 + \cdots`); the known expansions of the parts put into one another
+  (`e^{\sin x}`, `\frac{x}{e^x-1}`); the polynomials of the parts of a sum or a
+  product, each with its own steps, added or multiplied; a longer table, up to
+  degree 10.
+- The first four terms that are not 0 are written out. Coefficients are kept
+  exact.
 - `x^0 = 1` in a power series, also at `x = 0` (at the centre). The
   solution says so (`series-center-power`).
 
@@ -511,7 +565,8 @@ The engine does not use this test, so it is an independent check.
   enclosures) and, for convergence, `constants`, `growth`, `waves`,
   `tendency`, `convergence` and `series_tests`; `enclosures`, `bounded` and
   `series_values` for values; `power_series`, `exponents` and
-  `series_functions` for series with a letter. None of them uses SymPy.
+  `series_functions` for series with a letter; `local` and `taylor` for Taylor
+  series. None of them uses SymPy.
 - Not decided (P5.2), and answered `series-convergence-unknown`:
   `\sum \frac{(-1)^n}{n + \sin n}` and its relatives (a wave below the
   fraction bar whose series converges only by its signs), `\sum \sin(n^2)`,
@@ -522,7 +577,18 @@ The engine does not use this test, so it is an independent check.
   with a letter converges), `exp.*` (the same for a letter in an exponent),
   `function.*` (its sum), `taylor.*` and `rec.*`; messages in `sums.ftl`,
   `series.ftl`, `values.ftl`, `power.ftl`, `exponents.ftl` and
-  `functions.ftl`.
+  `functions.ftl` and `taylor.ftl`.
+- Without a general term (P5.5), so answered with a polynomial:
+  `e^x \cos x` and `e^{ax}\cos bx`, products of two series such as `e^x\ln(1+x)`
+  (their coefficients are sums), functions with an absolute value, and
+  compositions such as `e^{\sin x}`. Answered `taylor-unknown`: a few rational
+  functions with long constants, such as `\frac{5-2x}{(4-x^2)^2} + e^x` at
+  `\frac{\pi}{4}`. Functions with a letter besides the variable are refused
+  (`route-taylor-variables`).
+- The numerical value of a trigonometric function whose argument is a
+  multiple of `\frac{\pi}{2}` up to rounding is now exactly 0, or there is none
+  (P5.5): `\sec\frac{3\pi}{2}` was `10^{50}`, so that the derivative of `\sec(\pi x)`
+  could not be confirmed.
 - Series with a letter that are not solved (P5.4), and answered
   `series-letters-unknown`: a letter inside a sine or in a sum (`\sum
   \frac{\cos(nx)}{n}`, `\sum \frac{1}{1+x^n}`, `\sum \frac{1}{n^k - 1}`), an

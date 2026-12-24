@@ -61,14 +61,14 @@ def surd(e: Expr) -> Surd | None:
         for p in parts[1:]:
             if total is None or p is None:
                 return None
-            total = _sum(total, p) if isinstance(e, Add) else _product(total, p)
+            total = _sum(total, p) if isinstance(e, Add) else product(total, p)
         return total
     if isinstance(e, Frac):
         top, below = surd(e.num), surd(e.den)
         if top is None or below is None:
             return None
-        turned = _inverse(below)
-        return None if turned is None else _product(top, turned)
+        turned = inverse(below)
+        return None if turned is None else product(top, turned)
     return None
 
 
@@ -99,11 +99,11 @@ def _power(e: Pow) -> Surd | None:
         base, k = root, 2 * k
     out: Surd = (Fraction(1), Fraction(0), 1)
     for _ in range(abs(int(k))):
-        step = _product(out, base)
+        step = product(out, base)
         if step is None:
             return None
         out = step
-    return out if k > 0 else _inverse(out)
+    return out if k > 0 else inverse(out)
 
 
 def _common(u: Surd, v: Surd) -> int | None:
@@ -121,7 +121,7 @@ def _sum(u: Surd, v: Surd) -> Surd | None:
     return None if n is None else _made(u[0] + v[0], u[1] + v[1], n)
 
 
-def _product(u: Surd, v: Surd) -> Surd | None:
+def product(u: Surd, v: Surd) -> Surd | None:
     n = _common(u, v)
     if n is None:
         if not u[0] and not v[0]:  # \\sqrt{2} \\sqrt{3}
@@ -132,7 +132,7 @@ def _product(u: Surd, v: Surd) -> Surd | None:
     return _made(u[0] * v[0] + u[1] * v[1] * n, u[0] * v[1] + u[1] * v[0], n)
 
 
-def _inverse(u: Surd) -> Surd | None:
+def inverse(u: Surd) -> Surd | None:
     size = u[0] ** 2 - u[1] ** 2 * u[2]
     return None if size == 0 else _made(u[0] / size, -u[1] / size, u[2])
 
@@ -226,7 +226,7 @@ def _one_rational(e: Expr) -> Expr | None:
     below = False
     for base, x in terms[0].factors:
         value = surd(Pow(base, num(x))) if isinstance(x, Fraction) else None
-        made = None if value is None else _product(known, value)
+        made = None if value is None else product(known, value)
         if made is None:
             rest.append((base, x))
             continue
@@ -287,8 +287,8 @@ def _logarithms(e: Expr) -> Expr:
         one, two = surd(u), surd(v)
         if one is None or two is None or not (one[1] or two[1]):
             return None
-        other = two if way == 1 else _inverse(two)
-        whole = None if other is None else _product(one, other)
+        other = two if way == 1 else inverse(two)
+        whole = None if other is None else product(one, other)
         return None if whole is None else Apply("ln", (surd_expr(whole),))
 
     return _pairs(e, "ln", join)
@@ -303,18 +303,18 @@ def _arctangents(e: Expr) -> Expr:
         if one is None or two is None or not (one[1] or two[1]):
             return None
         two = two if way == 1 else (-two[0], -two[1], two[2])
-        both, product = _sum(one, two), _product(one, two)
-        if both is None or product is None:
+        both, times = _sum(one, two), product(one, two)
+        if both is None or times is None:
             return None
-        below = _sum((Fraction(1), Fraction(0), 1), (-product[0], -product[1], product[2]))
+        below = _sum((Fraction(1), Fraction(0), 1), (-times[0], -times[1], times[2]))
         assert below is not None
         if not below[0] and not below[1]:
             sign = sign_at(surd_expr(one), _N, 1)
             return Frac(PI, Int(2)) if sign == 1 else Neg(Frac(PI, Int(2)))
         if sign_at(surd_expr(below), _N, 1) != 1:
             return None
-        turned = _inverse(below)
-        whole = None if turned is None else _product(both, turned)
+        turned = inverse(below)
+        whole = None if turned is None else product(both, turned)
         if whole is None:
             return None
         return _known_angle(whole)

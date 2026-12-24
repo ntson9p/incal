@@ -24,8 +24,8 @@ from incal.solvers.limit import solve_limit
 from incal.solvers.limit.series import (
     MAX_EXPONENT,
     SERIES_COST,
+    Expansions,
     Series,
-    _Expander,
     _int_root,
     series_limit,
 )
@@ -365,7 +365,7 @@ def _sympy_coefficients(e: Expr, t: Sym, point: Expr, low: int, high: int) -> li
 def test_series_coefficients_are_sympys(latex: str, point: str, side: str | None) -> None:
     t = Sym("x")
     e, p = parse_latex(latex).expr, parse_latex(point).expr
-    s = _Expander(t, p, side, 10).expand(e)
+    s = Expansions(t, p, side, 10).expand(e)
     assert s.known
     assert s.o - s.v >= 3  # enough terms to be worth checking
     expected = _sympy_coefficients(e, t, p, s.v, min(s.o, s.v + 10))
@@ -374,9 +374,9 @@ def test_series_coefficients_are_sympys(latex: str, point: str, side: str | None
 
 def test_series_keeps_exact_polynomials_exact() -> None:
     x = Sym("x")
-    s = _Expander(x, Int(0), None, 6).expand(parse_latex("x^4+2x^5").expr)
+    s = Expansions(x, Int(0), None, 6).expand(parse_latex("x^4+2x^5").expr)
     assert s == Series(4, (Fraction(1), Fraction(2)), 10**9)
-    inverse = _Expander(x, Int(0), None, 6).expand(parse_latex(r"\frac{1}{3x^2}").expr)
+    inverse = Expansions(x, Int(0), None, 6).expand(parse_latex(r"\frac{1}{3x^2}").expr)
     assert inverse == Series(-2, (Fraction(1, 3),), 10**9)
 
 

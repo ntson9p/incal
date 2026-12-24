@@ -552,8 +552,8 @@ def test_route_errors(source: str, task: str, key: str) -> None:
 @pytest.mark.parametrize(
     ("source", "task"),
     [
-        (r"\cos x,\ x=0,\ n=4", "taylor"),
         (r"\cos x,\ x=\infty", "series"),
+        (r"\frac{\cos x}{x},\ x=0,\ n=4", "series"),
     ],
 )
 def test_not_yet(source: str, task: str) -> None:

@@ -330,6 +330,21 @@ def _letter_name(raw: Raw) -> str | None:
     return None
 
 
+def _numbered_prime(raw: Raw) -> RPrime | None:
+    """``f^{(4)}`` before a bracket: four primes, for the function letters."""
+    if not (isinstance(raw, RPow) and _letter_name(raw.base) in vocab.FUNCTION_LETTERS):
+        return None
+    braced = raw.exp.inner if isinstance(raw.exp, RGroup) and raw.exp.bracket == "{" else None
+    if not (isinstance(braced, RGroup) and braced.bracket == "("):
+        return None
+    order = braced.inner
+    if not (isinstance(order, RNum) and order.text.isascii() and order.text.isdigit()):
+        return None
+    if len(order.text) > 3 or int(order.text) < 1:
+        return None
+    return RPrime(raw.base, int(order.text), raw.span)
+
+
 def _call_core(raw: Raw) -> tuple[RGroup | RTuple, list[RPow | RPrime]] | None:
     """``(…)``, ``(…)^2``, ``(…)'``: the bracket group and the powers and
     primes around it (outermost first), or None."""
@@ -374,9 +389,11 @@ def _survey(root: Raw) -> _Survey:
         elif isinstance(raw, RProduct):
             for i, (f, g) in enumerate(zip(raw.factors, raw.factors[1:], strict=False)):
                 core = _call_core(g)
-                letter = _letter_name(f.base) if isinstance(f, RPrime) else None
+                primes = f if isinstance(f, RPrime) else _numbered_prime(f)
+                letter = _letter_name(primes.base) if primes is not None else None
                 if raw.ops[i] != "juxt" or core is None or letter is None:
                     continue
+                s.primed.setdefault(letter, f.span)
                 group = core[0]
                 arg = _letter_name(strip(group.inner)) if isinstance(group, RGroup) else None
                 if arg is not None:  # y'(t): y is a function of t
@@ -923,6 +940,7 @@ class _Interpreter:
         group, wraps = found
         args = group.items if isinstance(group, RTuple) else (group.inner,)
         where = (f.span[0], group.span[1])
+        f = _numbered_prime(f) or f
         call: Expr
         special = self._special_letter_call(f, group, where)
         if isinstance(group, RTuple) and not group.commas and special is None:
@@ -949,10 +967,10 @@ class _Interpreter:
                     "parse-unsupported",
                 )
             braced = f.exp.inner if isinstance(f.exp, RGroup) and f.exp.bracket == "{" else f.exp
-            if isinstance(braced, RGroup) and braced.bracket == "(":  # f^{(2)}(x)
+            if isinstance(braced, RGroup) and braced.bracket == "(":  # f^{(n)}(x)
                 raise ParseError(
-                    f"Write higher derivatives with primes, as in `{_tex(name)}''(x)`, or "
-                    "as `\\frac{d^2}{dx^2}`.",
+                    "Write the order of a derivative as a whole number, as in "
+                    f"`{_tex(name)}^{{(4)}}(x)`.",
                     f.exp.span,
                     "parse-unsupported",
                 )

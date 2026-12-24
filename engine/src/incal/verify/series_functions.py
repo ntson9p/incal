@@ -250,7 +250,7 @@ def exceptions(goal: Sum, states: Sequence[Expr], domain: Domain) -> tuple[Expr,
     looked: dict[Expr, None] = {}
     for v in ends_of(domain.where, x):
         looked[v] = None
-    for e in (p.front, p.base, *(d for s in states for d in _critical(s, x))):
+    for e in (p.front, p.base, *(d for s in states for d in critical(s, x))):
         for v in zeros_of(e, x) or ():
             looked[v] = None
     out: list[Expr] = []
@@ -289,7 +289,7 @@ _GIVES_ZERO: Final = {"sin": 0, "tan": 0, "ln": 1, "arctan": 0, "arcsin": 0, "si
 """``\\ln 1`` becomes 0: then the terms with ``(\\ln 1)^n`` are 0."""
 
 
-def _critical(e: Expr, x: Sym) -> list[Expr]:
+def critical(e: Expr, x: Sym) -> list[Expr]:
     """What may not be 0 in ``e``: denominators, and the numbers in a
     logarithm."""
     out: list[Expr] = []
@@ -416,6 +416,7 @@ def _shown(place: dict[Expr, Expr]) -> str:
 __all__ = [
     "Domain",
     "check_equal",
+    "critical",
     "exceptions",
     "needs",
     "other_conditions",

@@ -78,6 +78,7 @@ from incal.pipeline_power import (
     variable_of,
     where_it_converges,
 )
+from incal.pipeline_taylor import solve_taylor_problem
 from incal.present.document import math_doc, steps_doc
 from incal.present.latex import to_latex
 from incal.present.messages import Bundle, MathValue
@@ -122,6 +123,8 @@ def solve_series_problem(source: str, problem: Problem, bundle: Bundle) -> Solut
     goal = problem.goal
     if problem.kind in ("sum", "convergence") and _infinite(goal):
         return _infinite_problem(source, problem, bundle)
+    if problem.kind == "taylor":
+        return solve_taylor_problem(source, problem, bundle)
     if problem.kind != "sum":
         return unsolved(source, problem, bundle, "series-not-yet")
     return _finite(source, problem, bundle)

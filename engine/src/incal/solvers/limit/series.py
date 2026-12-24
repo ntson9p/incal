@@ -71,12 +71,12 @@ MAX_EXPONENT = 64
 (``(2 + u)^{10^9}`` would need a number of a billion bits)."""
 
 
-class _NoExpansionError(Exception):
+class NoExpansionError(Exception):
     """The body has no expansion here (an irrational coefficient, a
     fractional power, a function without a series)."""
 
 
-class _PrecisionLostError(Exception):
+class PrecisionLostError(Exception):
     """Every known coefficient cancelled: more terms are needed."""
 
 
@@ -133,7 +133,10 @@ class _Shown:
     series: Series
 
 
-class _Expander:
+class Expansions:
+    """Expands expressions near a point, with ``cap`` terms, and remembers the
+    functions with a Taylor series on the way."""
+
     def __init__(self, t: Sym, point: Expr, side: str | None, cap: int) -> None:
         self.t = t
         self.cap = cap
@@ -146,7 +149,7 @@ class _Expander:
         else:
             p = rational(point)
             if p is None:
-                raise _NoExpansionError
+                raise NoExpansionError
             self.var = self._make(0, [p, Fraction(1)], _INF)
         self.memo: dict[Expr, Series] = {}
 
@@ -180,7 +183,7 @@ class _Expander:
 
     def inv(self, a: Series) -> Series:
         if not a.known:
-            raise _PrecisionLostError
+            raise PrecisionLostError
         c0 = a.c[0]
         if len(a.c) == 1 and a.o >= _INF:
             return Series(-a.v, (1 / c0,), _INF)  # 1/(c u^v) exactly
@@ -200,7 +203,7 @@ class _Expander:
         root (``\sqrt[3]{u^3} = u``), and for an even ``vk`` from an even
         ``v`` (``\sqrt{u^4} = u^2``, but ``\sqrt{u^2} = |u|``)."""
         if abs(k.numerator) > MAX_EXPONENT or k.denominator > MAX_EXPONENT:
-            raise _NoExpansionError
+            raise NoExpansionError
         if k.denominator == 1:
             n = int(k)
             if n < 0:
@@ -215,15 +218,15 @@ class _Expander:
                     base = self.mul(base, base)
             return out
         if not a.known:
-            raise _PrecisionLostError
+            raise PrecisionLostError
         vk = a.v * k
         if vk.denominator != 1 or a.c[0] < 0:
-            raise _NoExpansionError  # a fractional power of u, or of a negative number
+            raise NoExpansionError  # a fractional power of u, or of a negative number
         if a.v and not (self.positive or odd_root or (a.v % 2 == 0 and vk.numerator % 2 == 0)):
-            raise _NoExpansionError  # √(u²) = |u|
+            raise NoExpansionError  # √(u²) = |u|
         lead = _rational_power(a.c[0], k)
         if lead is None:
-            raise _NoExpansionError
+            raise NoExpansionError
         # a = c0 u^v (1 + h)
         h = self._make(1, list(x / a.c[0] for x in a.c[1:]), a.o - a.v)
         unit = self.compose(lambda n: _binomial(k, n), h)
@@ -234,10 +237,10 @@ class _Expander:
         """``Σ coef(n) g^n`` for ``g → 0``."""
         if not g.known:
             if g.o < 1:
-                raise _PrecisionLostError  # g may not tend to 0
+                raise PrecisionLostError  # g may not tend to 0
             return self._make(0, [coef(0)], g.o)  # g = O(u^o): coef(0) + O(u^o)
         if g.v < 1:
-            raise _NoExpansionError
+            raise NoExpansionError
         terms = self.cap // g.v + 1
         total = self._make(0, [coef(0)], _INF) if coef(0) else self._make(_INF, [], _INF)
         power = self._make(0, [Fraction(1)], _INF)
@@ -264,7 +267,7 @@ class _Expander:
         if not depends(e, t):
             c = rational(e)
             if c is None:
-                raise _NoExpansionError  # π, e, √2, a parameter: not a rational coefficient
+                raise NoExpansionError  # π, e, √2, a parameter: not a rational coefficient
             return self._make(0, [c], _INF)
         if e == t:
             return self.var
@@ -287,7 +290,7 @@ class _Expander:
                 return self._function(Apply("exp", (e.exp,)), "exp", e.exp, shown=e)
             k = rational(e.exp)
             if k is None:
-                raise _NoExpansionError
+                raise NoExpansionError
             s = self.power(self.expand(e.base), k)
             if k.denominator != 1:
                 self._show(e, s)
@@ -295,7 +298,7 @@ class _Expander:
         if isinstance(e, Root):
             n = rational(e.index)
             if n is None or n.denominator != 1 or n < 2:
-                raise _NoExpansionError
+                raise NoExpansionError
             base = self.expand(e.radicand)
             odd = n % 2 == 1
             if odd and base.known and base.c[0] < 0:
@@ -306,35 +309,35 @@ class _Expander:
             return s
         if isinstance(e, Apply) and len(e.args) == 1:
             return self._function(e, e.fn, e.args[0], shown=e)
-        raise _NoExpansionError
+        raise NoExpansionError
 
     def _function(self, e: Expr, fn: str, arg: Expr, *, shown: Expr) -> Series:
         g = self.expand(arg)
         if fn == "ln":
             if not g.known:
-                raise _PrecisionLostError
+                raise PrecisionLostError
             if g.v != 0 or g.c[0] != 1:
-                raise _NoExpansionError  # ln of a number other than 1 is irrational
+                raise NoExpansionError  # ln of a number other than 1 is irrational
             h = self.add(g, self._make(0, [Fraction(-1)], _INF))
             s = self.compose(_ln1p, h)
-        elif fn in _QUOTIENTS:
-            top, bottom = _QUOTIENTS[fn]
+        elif fn in QUOTIENTS:
+            top, bottom = QUOTIENTS[fn]
             above = self._make(0, [Fraction(1)], _INF) if top is None else self._near_zero(top, g)
             s = self.mul(above, self.inv(self._near_zero(bottom, g)))
         elif fn in _COEFS:
             if g.known and g.v == 0 and fn != "exp":
-                raise _NoExpansionError
+                raise NoExpansionError
             if fn == "exp" and g.known and g.v <= 0:
-                raise _NoExpansionError  # e^{c + …} with c ≠ 0: irrational
+                raise NoExpansionError  # e^{c + …} with c ≠ 0: irrational
             s = self.compose(_COEFS[fn], g)
         else:
-            raise _NoExpansionError
+            raise NoExpansionError
         self._show(shown, s)
         return s
 
     def _near_zero(self, fn: str, g: Series) -> Series:
         if g.known and g.v == 0:
-            raise _NoExpansionError  # sin, cos, … of a number other than 0 are irrational
+            raise NoExpansionError  # sin, cos, … of a number other than 0 are irrational
         return self.compose(_COEFS[fn], g)
 
     def _show(self, e: Expr, s: Series) -> None:
@@ -398,7 +401,7 @@ _COEFS: dict[str, Callable[[int], Fraction]] = {
     "arsinh": _arsinh,
 }
 
-_QUOTIENTS: dict[str, tuple[str | None, str]] = {
+QUOTIENTS: dict[str, tuple[str | None, str]] = {
     "tan": ("sin", "cos"),
     "cot": ("cos", "sin"),
     "sec": (None, "cos"),
@@ -456,16 +459,16 @@ def series_limit(goal: Limit) -> Derivation | None:
         top: Series | None = None
         bottom: Series | None = None
         try:
-            ex = _Expander(t, p, goal.side, cap)
+            ex = Expansions(t, p, goal.side, cap)
             body = goal.expr
             if isinstance(body, Frac):
                 top, bottom = ex.expand(body.num), ex.expand(body.den)
                 s = ex.mul(top, ex.inv(bottom))
             else:
                 s = ex.expand(body)
-        except _NoExpansionError:
+        except NoExpansionError:
             return None
-        except _PrecisionLostError:
+        except PrecisionLostError:
             continue
         if not s.known:
             continue
@@ -492,10 +495,16 @@ def _value(s: Series, goal: Limit, at_infinity: int) -> Expr | None:
 
 
 def _derivation(
-    goal: Limit, ex: _Expander, s: Series, value: Expr, *, top: Series | None, bottom: Series | None
+    goal: Limit,
+    ex: Expansions,
+    s: Series,
+    value: Expr,
+    *,
+    top: Series | None,
+    bottom: Series | None,
 ) -> Derivation:
     t, p = goal.var, goal.point
-    known = [Eq(x.expr, _printed(x.series, t, p, MAX_SHOWN)) for x in ex.shown]
+    known = [Eq(x.expr, printed(x.series, t, p, MAX_SHOWN)) for x in ex.shown]
     params: dict[str, Param] = {
         "t": t,
         "p": p,
@@ -505,17 +514,17 @@ def _derivation(
     }
     at_infinity = bool(infinity_sign(p))
     if top is not None and bottom is not None:
-        params["top"] = _printed(top, t, p, 1)
-        params["bottom"] = _printed(bottom, t, p, 1)
+        params["top"] = printed(top, t, p, 1)
+        params["bottom"] = printed(bottom, t, p, 1)
         message = "lim-series-infinity" if at_infinity else "lim-series"
     else:
-        params["expansion"] = Eq(goal.expr, _printed(s, t, p, 1))
+        params["expansion"] = Eq(goal.expr, printed(s, t, p, 1))
         message = "lim-series-sum-infinity" if at_infinity else "lim-series-sum"
     step = rewrite_step("lim.series", message, goal, value, params, cost=SERIES_COST)
     return Derivation(goal, value, (step,), step.cost)
 
 
-def _printed(s: Series, t: Sym, p: Expr, terms: int) -> Expr:
+def printed(s: Series, t: Sym, p: Expr, terms: int) -> Expr:
     """The first ``terms`` nonzero terms of ``s`` and an ``O(·)`` of the
     next power, in powers of ``t - p`` (of ``\\frac{1}{t}`` at ``±∞``); an
     exact series (a polynomial) of at most :data:`MAX_SHOWN` terms in full."""
@@ -574,4 +583,14 @@ def _times(n: int, e: Expr) -> Expr:
     return e if n == 1 else Mul((Int(n), e))
 
 
-__all__ = ["PRECISIONS", "SERIES_COST", "Series", "series_limit"]
+__all__ = [
+    "PRECISIONS",
+    "QUOTIENTS",
+    "SERIES_COST",
+    "Expansions",
+    "NoExpansionError",
+    "PrecisionLostError",
+    "Series",
+    "printed",
+    "series_limit",
+]

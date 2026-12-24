@@ -151,29 +151,24 @@ def is_parts(e: Expr) -> bool:
 
 
 MAX_PRIMES = 3
-"""Derivatives of a user function up to this order are written with primes."""
+"""Derivatives of a user function up to this order are written with primes,
+the others as ``f^{(4)}(x)``."""
 
 
 def prime_function(e: Derivative) -> Apply | None:
     """``f(x)`` when ``e`` is a derivative of a user function of one
-    variable in that variable, of order at most :data:`MAX_PRIMES`: written
-    ``f'(x)``, ``f''(x)`` (ADR-0018 §4; a higher order keeps the Leibniz
-    form)."""
+    variable in that variable: written ``f'(x)``, ``f''(x)``, ``f^{(4)}(x)``
+    (ADR-0018 §4, ADR-0019 §5)."""
     f = e.expr
-    if (
-        isinstance(f, Apply)
-        and not f.is_known
-        and not is_dependent(f)
-        and f.args == (e.var,)
-        and e.order <= MAX_PRIMES
-    ):
+    if isinstance(f, Apply) and not f.is_known and not is_dependent(f) and f.args == (e.var,):
         return f
     return None
 
 
 def _primed(f: Apply, order: int, argument: str) -> str:
-    """``f'(x)``: the name, ``order`` primes, the argument."""
-    return _symbol(f.fn) + "'" * order + f"({argument})"
+    """``f'(x)``: the name, ``order`` primes or ``(order)``, the argument."""
+    primes = "'" * order if order <= MAX_PRIMES else f"^{{({order})}}"
+    return f"{_symbol(f.fn)}{primes}{paren(argument)}"
 
 
 MAX_SUBSCRIPTS = 3
@@ -360,7 +355,8 @@ class _Printer:
             lines = [" & ".join(cells[i : i + n]) for i in range(0, len(cells), n)]
             columns = "|".join("c" for _ in range(n))
             body = " \\\\ ".join(lines[1:])
-            return f"\\begin{{array}}{{{columns}}} {lines[0]} \\\\ \\hline {body} \\end{{array}}"
+            line = " " if "plain" in e.hints() else " \\hline "  # equations have no header
+            return f"\\begin{{array}}{{{columns}}} {lines[0]} \\\\{line}{body} \\end{{array}}"
         if isinstance(e, Tuple) and is_parts(e):
             return PARTS_LATEX.join(self.p(t, (*path, i), 0) for i, t in enumerate(e.items))
         if isinstance(e, Claim):
@@ -443,7 +439,8 @@ class _Printer:
         for i, t in enumerate(e.terms):
             tp = (*path, i)
             if i == 0:
-                parts.append(self.p(t, tp, PREC_ADD))
+                s = self.p(t, tp, PREC_ADD)
+                parts.append(paren(s) if isinstance(t, Add) and "group" in t.hints() else s)
             elif isinstance(t, Neg) and tp not in self.highlights:
                 parts.append(f" - {self.p(t.arg, (*tp, 0), PREC_MUL)}")
             elif isinstance(t, Int) and t.value < 0 and tp not in self.highlights:
@@ -537,7 +534,8 @@ class _Printer:
         if phrase.layout == "expansion":
             sides = [self.p(t, (*path, i), PREC_ADD) for i, t in enumerate(e.items)]
             return " = ".join(sides) + phrase.one
-        alone = len(e.items) == 1 and phrase.layout != "subject"  # a single statement: no brackets
+        # a single statement and "for 0 < x < 1, x ≠ 1/2": no brackets
+        alone = (len(e.items) == 1 and phrase.layout != "subject") or e.kind == "valid_for"
         prec = 0 if alone else PREC_REL
         items = [self.p(t, (*path, i), prec) for i, t in enumerate(e.items)]
         if phrase.layout == "subject":
@@ -748,4 +746,6 @@ def _needs_cdot(prev: Expr, prev_plain: str, nxt_plain: str) -> bool:
         return True
     if nxt_plain[:1].isdigit() or nxt_plain.startswith("."):
         return True
+    if isinstance(prev, Const) and prev.kind is ConstKind.E and nxt_plain.startswith("e^"):
+        return True  # e \\cdot e^{x}, not ee^{x}
     return nxt_plain.startswith("\\frac") and prev_plain[-1:].isdigit()

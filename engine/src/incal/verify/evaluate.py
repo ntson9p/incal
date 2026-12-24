@@ -392,6 +392,10 @@ def _elliptic_pi(*args: Mpc) -> Mpc:
         return mpmath.ellippi(n, phi - mpmath.pi * k, m) + shift
 
 
+NOISE_BITS = 24
+"""A sine smaller than the rounding error of its argument times ``2^{24}`` is
+0."""
+
 _SPECIAL: dict[str, Callable[..., Mpc]] = {
     "EllipticF": mpmath.ellipf,  # (φ, m)
     "EllipticE": mpmath.ellipe,  # (m) or (φ, m)
@@ -772,7 +776,23 @@ def _apply(e: Apply, env: Mapping[Sym, Mpc], fns: Functions) -> Mpc | None:
     if e.fn in ("ln", "Ci", "Chi", "li", "Ei") and args[0] == 0:
         return None  # logarithmic singularities at 0 (li at 1 is caught by mpmath)
     value = fn(args[0])
+    if e.fn in _WAVES and mpmath.im(args[0]) == 0:
+        return _without_noise(args[0], value)
     return value if mpmath.isfinite(value) else None
+
+
+def _without_noise(t: Mpc, value: Mpc) -> Mpc | None:
+    """The value of a trigonometric function at ``t``, which is only known to
+    the working precision: ``\\sin\\pi`` is computed as ``10^{-51}`` and
+    ``\\sec\\frac{3\\pi}{2}`` as ``10^{50}``. The first is 0, the second has no
+    value."""
+    if not mpmath.isfinite(value):
+        return None
+    room = mpmath.mag(t) - mpmath.mp.prec + NOISE_BITS
+    size = mpmath.mag(value)
+    if size <= room:
+        return mpmath.mpf(0)
+    return None if size >= -room else value
 
 
 def _mp_combinatorial(fn: str, args: list[Mpc]) -> Mpc | None:

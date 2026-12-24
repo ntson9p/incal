@@ -174,7 +174,7 @@ def test_parts_are_joined_by_semicolons() -> None:
         (Derivative(f, x, 1), "f'(x)"),
         (Derivative(f, x, 2), "f''(x)"),
         (Derivative(f, x, 3), "f'''(x)"),
-        (Derivative(f, x, 4), r"\frac{d^{4}}{dx^{4}}(f(x))"),
+        (Derivative(f, x, 4), "f^{(4)}(x)"),
         (At(Derivative(f, x, 1), x, Neg(Int(1))), "f'(-1)"),
         (At(Derivative(f, x, 2), x, Int(0)), "f''(0)"),
         (Eq(Derivative(f, x, 1), Add((Int(3), x))), "f'(x) = 3 + x"),
