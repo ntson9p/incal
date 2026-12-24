@@ -4,7 +4,9 @@
 Phase 5 (§1), what an infinite sum answers (§5) and what `taylor` answers
 (§5) on 2026-12-23 (each the recommended option). The technical contract
 is in force on the `phase-5` branch; §3, §6 and §8 were completed with
-convergence and the limits of sequences (P5.2) the same day.
+convergence and the limits of sequences (P5.2) the same day. For `series`
+(P5.6) the product owner chose the form of the answer and what is said about
+the two sides of a point (§5) on 2026-12-24, again the recommended options.
 
 ## Context
 Phase 5 (docs/10) is series, sums, recurrences, ODEs and transforms. It
@@ -55,7 +57,7 @@ their work starts. The work packages are in docs/10.
 | `auto` | a sum or a product, finite or infinite | its value; for an infinite one without a known value, whether it converges |
 | `convergence` | an infinite sum (the sum itself, not only its terms) | whether it converges, absolutely or conditionally; for a power series, where |
 | `taylor` | a function, optionally a centre and a degree | the series, or the polynomial of that degree |
-| `series` | a function and a point (also `\infty`) | the first terms of its expansion there: Taylor, Laurent (at a pole), Puiseux (at a branch point) or asymptotic (at `\infty`) |
+| `series` | a function and a point (also `\infty`, `-\infty`, and one side: `0^+`) | its expansion there: Taylor, Laurent (at a pole), Puiseux (at a branch point) or asymptotic (at `\infty`), with a general term when there is a simple one, otherwise the first terms and `O(\ldots)` |
 | `auto`, `solve` | a recurrence with initial values | the closed form of the sequence |
 
 ### 3. Inputs (docs/04 §4.7)
@@ -88,7 +90,15 @@ their work starts. The work packages are in docs/10.
 - **A list with dots** (`1 + \frac{1}{2} + \frac{1}{4} + \cdots`) is not
   read: several general terms fit any first terms.
 - **Taylor:** `f`, `f,\ x=a` (the centre; 0 without it), `f,\ x=a,\ n=4`
-  (the degree, 0 to 20). `series` takes the same, with `x=\infty` too.
+  (the degree, 0 to 20).
+- **`series`** (P5.6) takes the same, and also `x=\infty` and `x=-\infty`, and
+  one side of a number: `x=0^+` or `x=0^-` (the claims `from_right` and
+  `from_left` of ADR-0018 §3; `taylor` refuses them, `route-taylor-side`,
+  because a Taylor series holds on both sides). At infinity the degree `n=4`
+  means the terms down to `\frac{1}{x^4}`. A factorial or a binomial
+  coefficient with a letter is expanded for large whole numbers only, so its
+  point is `\infty` without being named (`n!`), and any other one is refused
+  (`route-series-whole`).
 - **Sequences** (with the recurrences, P5.7): a letter with an index
   expression, `a_n`, `a_{n+1}`, is the sequence `a` at that index. In a
   recurrence, `a_0` is its value at 0; elsewhere `x_0` stays a letter
@@ -120,7 +130,8 @@ their work starts. The work packages are in docs/10.
 | power series, `auto` | its sum as a function, `-\ln(1-x)`, with `-1 \le x < 1` in `conditions`; without a known one the answer of `convergence` |
 | `taylor` | `e^{x} = \sum_{n=0}^{\infty} \frac{x^{n}}{n!} = 1 + x + \frac{x^{2}}{2} + \frac{x^{3}}{6} + \cdots;\ \text{for all } x` |
 | `taylor` with a degree | `T_{3}(x) = 1 + x + \frac{x^{2}}{2} + \frac{x^{3}}{6}` |
-| `series` | `\frac{1}{x(1-x)} = \frac{1}{x} + 1 + x + x^{2} + \cdots` |
+| `series` with a simple general term | `\frac{e^{x}}{x^{3}} = \sum_{n=0}^{\infty} \frac{x^{n-3}}{n!} = \frac{1}{x^{3}} + \frac{1}{x^{2}} + \frac{1}{2x} + \frac{1}{6} + \cdots;\ \text{for } x \ne 0` |
+| `series` without one, or with a degree | `\frac{1}{\sin x} = \frac{1}{x} + \frac{x}{6} + \frac{7x^{3}}{360} + O(x^{5})` |
 | recurrence | `a_{n} = 2^{n+1} - 1` |
 
 A function without a simple general term (`\tan x`) gets the polynomial of
@@ -131,6 +142,39 @@ it is equal to the function: `\text{for } 0 < x \le 2` for `\ln x` at 1, and
 `\text{for } x \ne 0` for `\frac{\sin x}{x}`. "Converges" is
 never answered with a value that is not shown to be the sum, and a value
 never without a proof of convergence.
+
+**Expansions** (`series`, P5.6; the first two points confirmed 2026-12-24).
+
+- **The full series, else first terms with `O(\ldots)`.** With a general term
+  the answer says for which numbers it is the function, as `taylor` does. The
+  terms need not be powers of `x - a`: `\ln(1+x) = \ln x + \sum_{n=1}^{\infty}
+  \frac{(-1)^{n+1}}{nx^{n}}` for `x \ge 1`, `\tanh x = 1 + \sum_{n=1}^{\infty}
+  2(-1)^n e^{-2nx}` for `x > 0`, `x^x = \sum_{n=0}^{\infty} \frac{(x\ln
+  x)^n}{n!}` for `x > 0`. Without a simple general term the answer has three to
+  six terms and the size of the first one that is left out, with the note
+  `expansion-first-terms`; with a degree it always has this form.
+- **The right side, the left one in a note.** Where the two sides of a number
+  differ, the answer is for `x > a` and says so (`\text{for } x > 0`), and
+  `note` has the expansion for `x < a` (`expansion-other-side`), that the
+  function has no values there (`expansion-one-side`), or that none was found
+  (`expansion-other-side-unknown`). `x=0^-` asks for the left side with steps of
+  its own.
+- **`O(m)` is as small as it can be:** the first term that is left out has
+  exactly the order `m`. `O(x^4)` for an odd function, whose next term is in
+  `x^5`, is not accepted.
+- **A sum that ends** is an equality without `O`: `\frac{x+1}{x^2} =
+  \frac{1}{x} + \frac{1}{x^2}`. A function that is its own expansion
+  (`\sqrt{x}` at 0, `x^x` at `\infty`) is answered `f(x) = \sqrt{x}`.
+- **An exponential factor stands in front** of a bracket: `n! =
+  \sqrt{2\pi n}\left(\frac{n}{e}\right)^{n}\left(1 + \frac{1}{12n} + \cdots +
+  O\left(\frac{1}{n^4}\right)\right)`. A degree counts inside the bracket.
+- **No expansion** is answered with the reason: `expansion-undefined` (no real
+  values: `\ln(-x^2)`), `expansion-zero` (a division by 0 all over the side:
+  `\frac{1}{|x|-x}` for `x \to 0^+`), `expansion-oscillates` (`\sin x` and
+  `\operatorname{Si}(x)` at infinity; `\sin\frac{1}{x}` at 0 has a series in
+  `\frac{1}{x}`, which is the answer), or `expansion-unknown`.
+  When every term is larger than the power that was asked for, the first terms
+  are given with the note `expansion-degree`.
 
 **Series with a letter** (P5.4). The variable is the letter in the base of
 the `n`-th power: the only one, or `x`, `y`, `z`, `w` or `t` among several
@@ -347,8 +391,39 @@ SymPy, and never taken from the step's own reasoning.
   and at numbers outside, where the series still converges, the function has
   no value or another one. Every step from the function to the series is an
   equality and is checked in the same two ways.
-- **`series`:** `f` minus the terms shown is of the order of the next
-  power, by the verifier's limits.
+- **A set in an answer** (P5.6, `incal.verify.defined`, `incal.verify.pieces`;
+  also for `taylor`). `e^{\ln x} = x` holds for `x > 0` only, and values at some
+  places cannot show that the function has a value everywhere on a set. So each
+  part of the function is asked what it needs (a denominator is not 0, the
+  number in a logarithm is positive), and between two neighbours of the zeros
+  and poles of these expressions one number decides. And the function and the
+  sum of the series have to be equal on every piece between the numbers where
+  `|u|`, `\sqrt{u}` or `\ln u` turn (`|x-3| = 3-x` for `x \le 3`), and at these
+  numbers. A set that cannot be shown to be right is not claimed.
+- **Expansions near a point and at infinity** (P5.6, `incal.verify.expansions`).
+  The arithmetic is that of the growth of terms, above, with `x = a \pm
+  \frac{1}{n}` or `x = \pm n` for a real `n \to \infty`: exact coefficients,
+  monomials with powers, logarithms and exponential functions, and a bound for
+  the rest. For a large argument `\Gamma` and the factorial use Stirling's
+  series, and `\operatorname{erf}`, `\operatorname{Ei}` and `\operatorname{li}`
+  their asymptotic ones.
+  - `f = P + O(m)` holds when every term of `f - P` above `m` is 0. In an
+    answer the first term left out has the order `m` exactly.
+  - A step that puts expansions together has to give its result from the terms
+    that are written in it, not only from those that the verifier knows.
+  - In addition the error `f - P` is computed from values of the function close
+    to the point, with up to 1200 digits, and has to shrink like `m`. This does
+    not use expansions at all.
+- **Expansions with a general term** that are not series in powers of `x - a`
+  (`incal.verify.full_expansion`): the first eight terms agree with the exact
+  expansion at the point, or at the other end for `e^{1/x}` at 0; the enclosed sum is the
+  value of the function at numbers all over the set; the set reaches the
+  point, and is where the series converges, or the part of it on one side.
+- **A leading coefficient has to be known not to be 0** (P5.6). `\frac{1}{1+\pi} +
+  \frac{\pi}{1+\pi} - 1` is 0 in a form that hides it, and a term with this
+  coefficient would decide a series or a limit. The verifier shows such a
+  constant to be 0 exactly, by writing it over one denominator; when a constant
+  is nearly 0 and neither can be shown, there is no verdict.
 - **Recurrences:** the closed form satisfies the recurrence for every
   whole `n` (an equality) and the initial values.
 
@@ -419,6 +494,16 @@ at which the series has to have, or may not have, the value of the function
 and extrapolated as above. When a series is written as several sums, one end
 can belong to the interval although a single sum diverges there (`\ln(1+x+x^2)`
 at 1): this is noted in the list. No engine is asked at run time.
+
+**Expansions** (P5.6). The 484 references in `tests/data/expansions.toml` are found
+from values of the function alone (`tools/expansion_references.py`). A row names
+the functions of the expansion, from the largest on; at as many numbers extremely
+close to the point (or far out) their coefficients follow from linear equations,
+worked out by mpmath with hundreds of digits. A second set of numbers has to
+give the same coefficients, and the coefficient of the next function may not
+grow closer to the point, which it would do if a larger one were missing in the
+list. So the references do not rest on any program's expansion. No engine
+is asked at run time.
 
 ### 8. Defaults (technical, following Stewart's *Calculus*)
 - The order in which the tests are tried: the form first (geometric,
@@ -555,6 +640,24 @@ at 1): this is noted in the list. No engine is asked at run time.
   degree 10.
 - The first four terms that are not 0 are written out. Coefficients are kept
   exact.
+- An expansion (`series`), in this order: the Taylor or Laurent series at a
+  number, by the methods above (partial fractions, known series, with a power
+  of `x - a` in front); a sum that ends, by dividing each term; a series in
+  another letter (`t = \frac{1}{x}`, `\sqrt{x}`, `e^{-2x}`, `x\ln x`), after the
+  largest term is taken out of the logarithms (`\ln(1+x) = \ln x + \ln(1 +
+  \frac{1}{x})`); else the first terms. For these a number `a \ne 0` is moved
+  to 0 (`t = x - a`), and the function is written with parts whose expansions
+  are known: `x^x = e^{x\ln x}`, `|x| = -x` for `x < 0`, `\arctan x =
+  \frac{\pi}{2} - \arctan\frac{1}{x}` for a large `x`, `\tanh x =
+  \frac{1-e^{-2x}}{1+e^{-2x}}`, `\arcsin u` near 1 with `\sqrt{1-u}`. In a part
+  such as `\frac{1}{\sin x}` or `\sqrt{x^2+x}` the largest term is taken out,
+  `x\sqrt{1 + \frac{1}{x}}`, and the known expansion of `(1+u)^r`, `\ln(1+u)`
+  or `e^u` is used with the small `u`. At last the parts are multiplied and
+  added, and terms smaller than the largest `O(\ldots)` are dropped. A function
+  with a Taylor series that is only known by name (`\tan x`) gets its
+  polynomial from the derivatives.
+- As many terms of each part are written as the answer needs. How many that
+  are follows from the first term that is left out.
 - `x^0 = 1` in a power series, also at `x = 0` (at the centre). The
   solution says so (`series-center-power`).
 
@@ -566,7 +669,8 @@ at 1): this is noted in the list. No engine is asked at run time.
   `tendency`, `convergence` and `series_tests`; `enclosures`, `bounded` and
   `series_values` for values; `power_series`, `exponents` and
   `series_functions` for series with a letter; `local` and `taylor` for Taylor
-  series. None of them uses SymPy.
+  series; `expansions`, `expansion_check` and `full_expansion` for expansions,
+  `defined` and `pieces` for the sets in answers. None of them uses SymPy.
 - Not decided (P5.2), and answered `series-convergence-unknown`:
   `\sum \frac{(-1)^n}{n + \sin n}` and its relatives (a wave below the
   fraction bar whose series converges only by its signs), `\sum \sin(n^2)`,
@@ -575,9 +679,9 @@ at 1): this is noted in the list. No engine is asked at run time.
   whose convergence is an open problem.
 - Rule families `sum.*` (values), `conv.*` (tests), `pow.*` (where a series
   with a letter converges), `exp.*` (the same for a letter in an exponent),
-  `function.*` (its sum), `taylor.*` and `rec.*`; messages in `sums.ftl`,
-  `series.ftl`, `values.ftl`, `power.ftl`, `exponents.ftl` and
-  `functions.ftl` and `taylor.ftl`.
+  `function.*` (its sum), `taylor.*`, `series.*` (expansions) and `rec.*`;
+  messages in `sums.ftl`, `series.ftl`, `values.ftl`, `power.ftl`,
+  `exponents.ftl`, `functions.ftl`, `taylor.ftl` and `expansions.ftl`.
 - Without a general term (P5.5), so answered with a polynomial:
   `e^x \cos x` and `e^{ax}\cos bx`, products of two series such as `e^x\ln(1+x)`
   (their coefficients are sums), functions with an absolute value, and
@@ -585,6 +689,15 @@ at 1): this is noted in the list. No engine is asked at run time.
   functions with long constants, such as `\frac{5-2x}{(4-x^2)^2} + e^x` at
   `\frac{\pi}{4}`. Functions with a letter besides the variable are refused
   (`route-taylor-variables`).
+- Expansions (P5.6) that are answered `expansion-unknown`: `\Gamma(x)` at 0 (its
+  coefficients need Euler's constant, which has no name in the IR yet), a few
+  rational functions at `\pi` or `\frac{\pi}{2}` whose exact coefficients get too
+  long, and `\tan x\cot x`. First terms although there is a general one: a series
+  of roots whose general term is a quotient of factorials at infinity
+  (`\sqrt{x^2+x}`), `|\sin x|` at 0, `\operatorname{arccot} x` at 1, and
+  `\ln(x^2+1) - 2\ln(x+1)` at infinity. Constants that the verifier cannot show to
+  be 0, such as `\sqrt{3+2\sqrt{2}} - 1 - \sqrt{2}` or `\sin 2 - 2\sin 1\cos 1`,
+  leave a problem without an answer when it depends on them.
 - The numerical value of a trigonometric function whose argument is a
   multiple of `\frac{\pi}{2}` up to rounding is now exactly 0, or there is none
   (P5.5): `\sec\frac{3\pi}{2}` was `10^{50}`, so that the derivative of `\sec(\pi x)`

@@ -369,7 +369,7 @@ hint.
 | infinite sum or product | `\sum_{n=1}^{\infty} \frac{1}{n^2}`, `\sum_{n \ge 1} \frac{1}{n^2}` | `auto` |
 | does it converge? | `\sum_{n=1}^{\infty} \frac{(-1)^n}{\sqrt{n}}`; a power series: `\sum_{n=1}^{\infty} \frac{x^n}{n}` | `convergence` |
 | Taylor series, Taylor polynomial | `e^x`; `\ln x,\ x=1`; `\cos x,\ x=0,\ n=4` | `taylor` |
-| expansion at a point | `\frac{1}{x(1-x)},\ x=0`; `\sqrt{x^2+x},\ x=\infty` | `series` |
+| expansion at a point | `\frac{1}{x(1-x)}`; `\sqrt{x^2+x},\ x=\infty`; `\frac{1}{\sin x},\ n=3`; `\sqrt{x+x^2},\ x=0^+` | `series` |
 
 - **The index** is one letter, and both bounds are needed; `n \ge 1` alone
   goes to `\infty`. The index and every letter in a bound are whole
@@ -383,8 +383,13 @@ hint.
   `2(n!)`. `2^n!` and `\sin(n)!` are refused (`parse-factorial-scope`). `\binom{n}{k}`
   (also `\dbinom`, `\tbinom`) is the binomial coefficient.
 - **`taylor` and `series`**: the function, then `x=a` (the centre, 0
-  without it; `\infty` only for `series`), then `n=4` (the degree, 0 to
-  20). The function can have a name: `g(t) = e^{2t},\ t=1`.
+  without it), then `n=4` (the degree, 0 to 20). The function can have a
+  name: `g(t) = e^{2t},\ t=1`. Only `series` takes `x=\infty`,
+  `x=-\infty` and one side of a number, `x=0^+` or `x=0^-` (with `taylor`:
+  `route-taylor-side`). At infinity `n=4` means the terms down to
+  `\frac{1}{x^4}`. A factorial with a letter (`n!`) is expanded for `n \to
+  \infty`, also when no point is given; another point is refused
+  (`route-series-whole`).
 - **What `taylor` answers** (P5.5). Without a degree the whole series, with
   its general term, its first terms and the numbers for which it is the
   function: `\ln(x + 1) = \sum_{n=1}^{\infty} \frac{(-1)^{n+1}x^{n}}{n} = x -
@@ -396,6 +401,22 @@ hint.
   `taylor-only-polynomial` (none of these).
   `\frac{\sin x}{x}` has only a hole at 0: the series is given for `x \ne 0`, and
   a polynomial has the note `taylor-hole`.
+- **What `series` answers** (P5.6). The whole series where it has a simple
+  general term, with the numbers for which it is the function:
+  `\frac{e^{x}}{x^{3}} = \sum_{n=0}^{\infty} \frac{x^{n-3}}{n!} = \frac{1}{x^{3}} +
+  \frac{1}{x^{2}} + \frac{1}{2x} + \frac{1}{6} + \cdots;\ \text{for } x \ne 0`. It
+  need not have powers of `x`: `\ln(1+x)` at `\infty` is `\ln x` plus a series in
+  `\frac{1}{x}`, and `x^x` at 0 a series in `x\ln x`. Otherwise, and whenever a
+  degree is given, the first terms with the size of the next one:
+  `\frac{1}{\sin x} = \frac{1}{x} + \frac{x}{6} + \frac{7x^{3}}{360} + O(x^{5})`. An
+  expansion that ends has no `O`: `\frac{x+1}{x^2} = \frac{1}{x^2} + \frac{1}{x}`.
+- **Two sides.** When the expansions on both sides of the point differ, the
+  answer is the one for `x > a` and says so (`\text{for } x > 0`); its `note`
+  has the other one. `x=0^-` asks for the left side.
+- The `note_key` of `series` is the first of its notes: `expansion-degree`
+  (every term is larger than the power that was asked for),
+  `expansion-first-terms`, `expansion-one-side` (no real values on the other
+  side), `expansion-other-side` or `expansion-other-side-unknown`.
 - **Whole-number letters** (the letters of a bound, a factorial or a
   binomial coefficient) are whole numbers everywhere in the problem. The
   tasks for real variables refuse them (`\frac{d}{dn} n!`,
@@ -436,12 +457,19 @@ hint.
   `route-sum-calculus`, `route-sum-bounds`, `route-sum-order` (the upper
   bound is below the lower one), `route-convergence-form`,
   `route-taylor-form`, `route-taylor-variables`, `route-taylor-centre`,
-  `route-taylor-degree`, `route-whole-number`, `route-sequence-limit`. A kind without a solver yet
-  (the task `series`) answers `unsolved` with `series-not-yet`.
+  `route-taylor-degree`, `route-taylor-side`, `route-series-whole`,
+  `route-whole-number`, `route-sequence-limit`. A kind without a solver yet
+  (an infinite product with a letter besides the index) answers `unsolved`
+  with `series-not-yet`.
 - A function without a Taylor series at the centre answers `unsolved`:
   `taylor-undefined` (`\ln x` at 0) or `taylor-not-smooth` (`|x|` and
   `\sqrt{x}` at 0). `taylor-unknown` means that none was found, or that it
   could not be confirmed.
+- A function without an expansion at the point (task `series`) answers
+  `unsolved`: `expansion-undefined` (no real values: `\ln(-x^2)`),
+  `expansion-zero` (a division by 0 all over the side: `\frac{1}{|x|-x}` for
+  `x=0^+`), `expansion-oscillates` (`\sin x` at `\infty`), or
+  `expansion-unknown` when none was found or confirmed.
 - A finite sum or product that is read but not solved answers `unsolved`:
   `sum-no-formula` and `product-no-formula` (no method applies; the answer
   does not claim that there is no formula), `sum-too-long` and

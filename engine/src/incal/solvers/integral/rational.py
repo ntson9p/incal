@@ -27,7 +27,7 @@ import math
 from collections.abc import Iterator
 from dataclasses import dataclass
 from fractions import Fraction
-from math import gcd, lcm
+from math import gcd, isqrt, lcm
 
 from incal.algebra import poly
 from incal.algebra.terms import Term, normalize, read_sum, write_sum
@@ -125,7 +125,10 @@ def _primitive(p: Poly) -> Poly:
 
 def _divisors(n: int) -> list[int]:
     n = abs(n)
-    return [k for k in range(1, n + 1) if n % k == 0] if n <= 10**6 else [1]
+    if n > 10**6:
+        return [1]
+    small = [k for k in range(1, isqrt(n) + 1) if n % k == 0]
+    return sorted({*small, *(n // k for k in small)})
 
 
 def _rational_roots(p: Poly) -> list[Fraction]:

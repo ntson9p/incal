@@ -18,7 +18,7 @@ route-axis-task = An axis written \text{ "{" }about { "}" } y=c belongs to a vol
 route-axis-form = Write the axis as \text{ "{" }about { "}" } y = c or \text{ "{" }about { "}" } x = c, with a number c.
 route-prove-form = Write the identity to prove as an equation, for example \sin^2 x + \cos^2 x = 1.
 route-prove-variables = An identity to prove has one variable, such as x.
-route-claim-input = \text{ "{" }about { "}" } belongs to a volume of revolution and \equiv to an identity to prove: choose the task volume or prove.
+route-claim-input = \text{ "{" }about { "}" } belongs to a volume of revolution, \equiv to an identity to prove, and one side of a point, such as x=0^+, to a series: choose the task volume, prove or series.
 
 assume-region-axis = The region lies between the curve and the axis.
 assume-axis-x = The region turns about the x-axis.

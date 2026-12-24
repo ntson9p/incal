@@ -350,6 +350,11 @@ def _apply(e: Apply, x: Sym, at: Iv) -> Iv:
         return 2 / (iv.exp(u) - iv.exp(-u))
     if e.fn == "arctan":
         return iv.atan2(u, iv.mpf(1))
+    if e.fn == "arccot":  # \arctan\frac{1}{u}, with a jump at 0
+        if bool(u.a <= 0) and bool(u.b >= 0) and not bool(u.a == u.b):
+            raise ArithmeticError("arccot of a number that may be 0")
+        angle = iv.atan2(iv.mpf(1), u)
+        return angle - iv.pi if bool(u.b < 0) else angle
     if e.fn == "arsinh":  # increasing: from the two ends
         low, high = _arsinh(iv.mpf(u.a)), _arsinh(iv.mpf(u.b))
         return iv.mpf([low.a, high.b])

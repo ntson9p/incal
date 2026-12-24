@@ -5,7 +5,8 @@ A claim is a statement about the problem's function with a fixed meaning
 kind its words, in English like the connectives ``\\text{ or }``
 (ADR-0017 §1); the LaTeX and text printers write them, and the corpus
 checks split answers on them. The table has no other use: a phrase is
-never parsed into a claim, except ``about`` (an input, ADR-0018 §2).
+never parsed into a claim, except the inputs ``about`` (ADR-0018 §2),
+``from_right`` and ``from_left`` (ADR-0019 §3).
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Final, Literal
 
-type Layout = Literal["label", "subject", "relation", "words", "expansion"]
+type Layout = Literal["label", "subject", "relation", "words", "expansion", "side"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -26,7 +27,9 @@ class Phrase:
     ``one`` (``f is odd``). ``relation``: the two items with ``one`` between
     them (``L \\equiv R``, LaTeX only). ``words``: ``one`` alone, for a claim
     without items (``diverges``). ``expansion``: the items joined by ``=``,
-    with dots after the last (``f = 1 + x + \\cdots``). ``none``: the words
+    with dots after the last (``f = 1 + x + \\cdots``). ``side``: a letter and
+    a number with ``one``, the side from which it comes close (``x = 0^{+}``).
+    ``none``: the words
     for a claim that lists nothing (``no vertical asymptotes``).
     """
 
@@ -95,6 +98,9 @@ PHRASES: Final[dict[str, Phrase]] = {
     "valid_everywhere": _listed("for all ", "", ""),
     # an input: the axis of a volume of revolution
     "about": _listed("about ", "", ""),
+    # an input: the point of an expansion with a side, x = 0^+ (ADR-0019 §3)
+    "from_right": Phrase("side", "+"),
+    "from_left": Phrase("side", "-"),
 }
 """Every claim kind and its words."""
 

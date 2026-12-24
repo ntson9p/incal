@@ -373,15 +373,16 @@ def check_equal(a: Expr, b: Expr, domain: Domain, at: list[dict[Expr, Expr]]) ->
         found = equivalent(a, b, None, limits)
         if found.status is not VStatus.UNKNOWN:
             return found
-        return _at_places(a, b, at)
-    numbers = _at_places(a, b, at)
+        return check_at(a, b, at)
+    numbers = check_at(a, b, at)
     if numbers.status is not VStatus.NUMERIC:
         return numbers
     proof = check_functions(a, b, lambda u, v: equivalent(u, v, None, limits), domain.converges)
     return numbers if proof is None else replace(proof, method=f"{proof.method}; {numbers.method}")
 
 
-def _at_places(a: Expr, b: Expr, at: list[dict[Expr, Expr]]) -> Verification:
+def check_at(a: Expr, b: Expr, at: list[dict[Expr, Expr]]) -> Verification:
+    """``a = b`` at the given numbers."""
     agreed = 0
     for place in at:
         found = _compared(at_number(a, place), at_number(b, place))
@@ -415,6 +416,7 @@ def _shown(place: dict[Expr, Expr]) -> str:
 
 __all__ = [
     "Domain",
+    "check_at",
     "check_equal",
     "critical",
     "exceptions",

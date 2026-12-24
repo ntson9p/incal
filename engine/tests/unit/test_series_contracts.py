@@ -149,6 +149,8 @@ SERIES = Sum(Frac(Pow(x, n), _factorial(n)), n, Int(0), INF)
             r"\frac{1}{x} = \frac{1}{x} + \cdots",
             "1/x = 1/x + ...",
         ),
+        (Claim("from_right", (x, Int(0))), "x = 0^{+}", "x = 0+"),
+        (Claim("from_left", (x, Frac(Int(1), Int(2)))), r"x = \frac{1}{2}^{-}", "x = (1/2)-"),
     ],
 )
 def test_claims_about_series_are_printed(claim: Claim, latex: str, text: str) -> None:
@@ -494,6 +496,39 @@ def test_expansions_are_read(  # noqa: PLR0917 - one parameter per column of the
 
 
 @pytest.mark.parametrize(
+    ("source", "centre", "side", "degree"),
+    [
+        (r"\sqrt{x},\ x=0^+", "0", "+", None),
+        (r"\sqrt{x}, x=0^{-}, n=3", "0", "-", 3),
+        (r"f(x)=\frac{1}{x},\ x=\frac{\pi}{2}^+", r"\frac{\pi}{2}", "+", None),
+        (r"\frac{1}{x},\ x=-2^-", "-2", "-", None),
+        (r"\frac{1}{x},\ x=0", "0", None, None),
+        (r"n!", r"\infty", None, None),
+        (r"\binom{2n}{n},\ n=\infty", r"\infty", None, None),
+    ],
+)
+def test_the_side_of_a_point_is_read(
+    source: str, centre: str, side: str | None, degree: int | None
+) -> None:
+    p = _route(source, "series")
+    assert p.expansion is not None
+    found = (to_latex(p.expansion.centre), p.expansion.side, p.expansion.degree)
+    assert found == (centre, side, degree)
+
+
+def test_a_point_with_a_side_is_printed_and_read_again() -> None:
+    for source in (r"\sqrt{x},\ x = 0^{+}", r"f(x) = \ln x,\ x = 0^{-},\ n = 3"):
+        expr = parse_latex(source).expr
+        assert to_latex(expr) == source
+
+
+@pytest.mark.parametrize("source", ["x=0^+ + 1", "x=2^+3", "0^+=x", "x=0^+=3", "x<0^+", "0^+"])
+def test_a_side_belongs_to_the_end_of_a_point(source: str) -> None:
+    with pytest.raises(ParseError):
+        parse_latex(source)
+
+
+@pytest.mark.parametrize(
     ("source", "task", "key"),
     [
         (r"\sum_{k=1}^{n} k^2", "differentiate", "route-sum-task"),
@@ -527,6 +562,14 @@ def test_expansions_are_read(  # noqa: PLR0917 - one parameter per column of the
         (r"f(x)=ax", "series", "route-taylor-variables"),
         (r"\cos x,\ x=a", "taylor", "route-taylor-centre"),
         (r"\cos x,\ x=\infty", "taylor", "route-taylor-centre"),
+        (r"\sqrt{x},\ x=0^+", "taylor", "route-taylor-side"),
+        (r"\sqrt{x},\ x=\infty^+", "series", "route-taylor-centre"),
+        (r"\sqrt{x},\ x=0^+,\ x=1", "series", "route-taylor-form"),
+        (r"\sqrt{x},\ y=0^+", "series", "route-taylor-form"),
+        (r"\sqrt{x},\ x=0^+", "auto", "route-claim-input"),
+        (r"x=0^+", "solve", "route-claim-input"),
+        (r"n!,\ n=2", "series", "route-series-whole"),
+        (r"\binom{x}{2},\ x=0^+", "series", "route-series-whole"),
         (r"\cos x,\ x=\infty+1", "series", "route-taylor-centre"),
         (r"\cos x,\ x=0,\ n=21", "taylor", "route-taylor-degree"),
         (r"\cos x,\ x=0,\ n=-1", "taylor", "route-taylor-degree"),
@@ -549,22 +592,6 @@ def test_route_errors(source: str, task: str, key: str) -> None:
 
 
 # -- the pipeline ------------------------------------------------------------------
-@pytest.mark.parametrize(
-    ("source", "task"),
-    [
-        (r"\cos x,\ x=\infty", "series"),
-        (r"\frac{\cos x}{x},\ x=0,\ n=4", "series"),
-    ],
-)
-def test_not_yet(source: str, task: str) -> None:
-    doc = solve(source, task=task)
-    assert doc["status"] == "unsolved"
-    assert doc["error_key"] == "series-not-yet"
-    assert "not computed yet" in str(doc["error"])
-    assert doc["answer"] is None
-    assert doc["problem"]["task"] == task
-
-
 @pytest.mark.parametrize(
     ("source", "value"),
     [

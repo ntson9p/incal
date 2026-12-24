@@ -58,10 +58,10 @@ def solve_taylor_problem(source: str, problem: Problem, bundle: Bundle) -> Solut
     ctx = Context(variable=x, locale=bundle.locale)
     s = Setting(q.f, x, q.a, ctx, fn.name, _integral_solver(ctx))
     found = solve_taylor(s, q.degree)
-    shown = _confirmed(found, q)
+    shown = confirmed(found, q)
     fallback = shown is not None and shown[0].fallback
     if shown is None and q.degree is None:
-        shown, fallback = _confirmed(solve_polynomial(s, FALLBACK), q), True
+        shown, fallback = confirmed(solve_polynomial(s, FALLBACK), q), True
     if shown is None:
         return unsolved(source, problem, bundle, "taylor-unknown")
     why = "taylor-only-polynomial"
@@ -91,7 +91,7 @@ def _why_no_series(f: Expr, x: Sym) -> str:
     return "taylor-no-general-term"
 
 
-def _confirmed(found: Taylor | None, q: Question) -> tuple[Taylor, Derivation, Verification] | None:
+def confirmed(found: Taylor | None, q: Question) -> tuple[Taylor, Derivation, Verification] | None:
     """The solution with its checks, when every step and the answer pass."""
     if found is None:
         return None
@@ -107,4 +107,4 @@ def _math(e: Expr) -> MathValue:
     return MathValue(to_latex(e), to_text(e))
 
 
-__all__ = ["solve_taylor_problem"]
+__all__ = ["confirmed", "solve_taylor_problem"]

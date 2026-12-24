@@ -120,6 +120,7 @@ _L3: Final = _up(_LAST)
 _L2: Final = _up(_L3)
 _L1: Final = _up(_L2)
 N: Final = _up(_L1)
+LAST: Final = _LAST
 LOGARITHMS: Final = (_L1, _L2, _L3)
 """``\\ln n``, ``\\ln\\ln n``, ``\\ln\\ln\\ln n``."""
 
@@ -153,7 +154,7 @@ def _combined(
     found = dict(a)
     for m, c in b:
         found[m] = found.get(m, ZERO) + (c if sign > 0 else -c)
-    kept = [(m, c) for m, c in found.items() if c != ZERO]
+    kept = [(m, c) for m, c in found.items() if not c.is_nothing]
     return tuple(sorted(kept, key=_decreasing))
 
 
@@ -207,8 +208,10 @@ class Series:
 
     @property
     def leading(self) -> tuple[Num, Mono]:
+        """The first term; its coefficient is known not to be 0."""
         if not self.terms:
             raise MoreTermsError
+        self.terms[0][0].settled()
         return self.terms[0]
 
     def sign(self) -> int:
@@ -220,12 +223,12 @@ NOTHING: Final = Series(())
 
 
 def constant(c: Num) -> Series:
-    return Series(((c, UNIT),)) if c != ZERO else NOTHING
+    return NOTHING if c.is_nothing else Series(((c, UNIT),))
 
 
 def ordered(parts: dict[Mono, Num]) -> list[tuple[Mono, Num]]:
     """The parts that are not 0, from the largest on."""
-    return sorted(((m, c) for m, c in parts.items() if c != ZERO), key=_decreasing)
+    return sorted(((m, c) for m, c in parts.items() if not c.is_nothing), key=_decreasing)
 
 
 class Work:
@@ -391,7 +394,7 @@ class Work:
         for c, m in s.terms:
             way = direction(m)
             if way > 0:
-                large.append((m, c))
+                large.append((m, c.settled()))
             elif way == 0:
                 middle = c
             else:
@@ -406,7 +409,7 @@ class Work:
         return self.times(Series(((exponential(middle), Mono(large)),)), series)
 
     def sine_cosine(self, s: Series) -> tuple[Series, Series]:
-        known = tuple((m, c) for c, m in s.terms if direction(m) > 0)
+        known = tuple((m, c.settled()) for c, m in s.terms if direction(m) > 0)
         if _half_turns(known) is None:  # more terms do not help: \\cos(n!)
             raise OscillationError("an angle that grows without a pattern")
         large, middle, eps = self.split(s)
@@ -960,7 +963,7 @@ def summable(s: Series) -> bool:
         if _summable(s.rest):
             return True
         raise MoreTermsError
-    return _summable(s.terms[0][1])
+    return _summable(s.leading[1])
 
 
 def _summable(m: Mono) -> bool:

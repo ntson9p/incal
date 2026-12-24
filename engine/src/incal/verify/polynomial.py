@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import random
 from fractions import Fraction
+from functools import lru_cache
 
 from incal.algebra import poly
 from incal.ir.nodes import Add, Dec, Expr, Frac, Int, Mul, Neg, Pow, Rat, Sym
@@ -59,6 +60,7 @@ def degree_bound(e: Expr, x: Sym) -> int | None:
     return None
 
 
+@lru_cache(maxsize=1024)
 def read_polynomial(e: Expr, x: Sym) -> poly.Poly | None:
     """The coefficients of ``e`` as a polynomial in ``x`` with rational
     coefficients (constant first), or ``None`` when it is not one."""

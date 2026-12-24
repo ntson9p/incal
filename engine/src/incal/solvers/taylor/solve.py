@@ -51,6 +51,7 @@ from incal.solvers.taylor.products import by_expansions
 from incal.solvers.taylor.series import Series, Setting, find_series, finite_series, first_terms
 from incal.solvers.taylor.sums import Reach, monomial_of
 from incal.verify import series_functions
+from incal.verify.defined import gaps, natural_set
 from incal.verify.polynomial import read_polynomial
 from incal.verify.power_series import converges_at, is_true, zeros_of
 from incal.verify.real_values import undefined_part
@@ -86,25 +87,39 @@ def solve_taylor(s: Setting, degree: int | None) -> Taylor | None:
     """The steps to the Taylor series, or to ``T_n`` when a degree is given."""
     if degree is not None:
         return solve_polynomial(s, degree)
-    found = finite_series(s)
-    if found is not None:
-        return _finite(s, found)
-    series = find_series(s)
-    if series is not None:
-        return _complete(s, series)
+    whole = solve_series(s)
+    if whole is not None:
+        return whole
     polynomial = solve_polynomial(s, FALLBACK)
     return None if polynomial is None else replace(polynomial, fallback=True)
 
 
+def solve_series(s: Setting) -> Taylor | None:
+    """The steps to the Taylor series with its general term, or to the sum
+    that ends."""
+    found = finite_series(s)
+    if found is not None:
+        ended = _finite(s, found)
+        if ended is not None:
+            return ended
+    series = find_series(s) if found is None else None
+    return None if series is None else complete(s, series)
+
+
 # -- series ----------------------------------------------------------------------------------------
-def _complete(s: Setting, found: Series) -> Taylor:
-    """The steps after the series: where it holds, and the first terms."""
+def complete(s: Setting, found: Series) -> Taylor | None:
+    """The steps after the series: where it holds, and the first terms.
+    ``None`` when the function has no value in some part of this set."""
     x = s.x
     series = found.d.result
     where, steps = _where(s, found)
     holes = holes_of(s.f, x, where)
+    given = conditions_for(s.f, x, where, holes)
+    if given is None:
+        return None
     shown = first_terms(found.total, s.power)
-    answer = Tuple((Claim("expansion", (s.f, series, shown)), valid(where, holes, s)), _PARTS)
+    claim = valid(where, holes, s, given)
+    answer = Tuple((Claim("expansion", (s.f, series, shown)), claim), _PARTS)
     last = statement("taylor.result", "taylor-result", Eq(s.f, series), answer, {"f": s.f})
     whole = (*found.d.steps, *steps, last)
     d = Derivation(s.f, answer, whole, found.d.cost + len(steps) + 1)
@@ -128,7 +143,7 @@ def _where(s: Setting, found: Series) -> tuple[Expr, list[Step]]:
         key += "-integrated"
     before = Eq(s.f, found.d.result)
     steps = [statement("taylor.where", key, before, here, params)]
-    wider, ends = _with_ends(s, found.d.result, reach)
+    wider, ends = with_ends(s, found.d.result, reach)
     if ends:
         after = wider.statement(x, s.a)
         at = [Eq(x, v) for v in ends]
@@ -140,7 +155,7 @@ def _where(s: Setting, found: Series) -> tuple[Expr, list[Step]]:
     return here, steps
 
 
-def _with_ends(s: Setting, series: Expr, reach: Reach) -> tuple[Reach, list[Expr]]:
+def with_ends(s: Setting, series: Expr, reach: Reach) -> tuple[Reach, list[Expr]]:
     """The ends at which the series still converges: its sum there is the
     function, if this is continuous at the end (Abel's theorem)."""
     assert reach.radius is not None
@@ -159,8 +174,7 @@ def _holds_at(s: Setting, series: Expr, v: Expr) -> bool:
     here: dict[Expr, Expr] = {s.x: v}
     if undefined_part(series_functions.at_number(s.f, here)) is not None:
         return False
-    domain = series_functions.Domain(s.x, Eq(s.x, v))
-    found = series_functions.check_equal(s.f, series, domain, [here])
+    found = series_functions.check_at(s.f, series, [here])
     return found.status in (VStatus.PASSED, VStatus.NUMERIC)
 
 
@@ -177,21 +191,35 @@ def holes_of(f: Expr, x: Sym, where: Expr) -> tuple[Expr, ...]:
     return tuple(out)
 
 
-def valid(where: Expr, holes: tuple[Expr, ...], s: Setting) -> Claim:
-    """``for all x`` or ``for -1 < x \\le 1``."""
-    away = tuple(Ne(s.x, v) for v in holes)
+def conditions_for(
+    f: Expr, x: Sym, where: Expr, holes: tuple[Expr, ...]
+) -> tuple[Expr, ...] | None:
+    """What has to be not 0 for ``f`` to have a value everywhere in the set,
+    such as ``\\sin x``; ``None`` when this is not enough."""
+    left = gaps(f, x, where, holes)
+    if any(g.is_known or g.need.kind != "not zero" for g in left):
+        return None
+    return tuple(g.need.expr for g in left)
+
+
+def valid(where: Expr, holes: tuple[Expr, ...], s: Setting, given: tuple[Expr, ...] = ()) -> Claim:
+    """``for all x``, ``for -1 < x \\le 1`` or ``for \\sin x \\ne 0``."""
+    away = (*(Ne(s.x, v) for v in holes), *(Ne(e, Int(0)) for e in given))
     if where == In(s.x, REALS):
         return Claim("valid_for", away) if away else Claim("valid_everywhere", (s.x,))
     return Claim("valid_for", (where, *away))
 
 
 # -- functions that are polynomials ----------------------------------------------------------------
-def _finite(s: Setting, found: Series) -> Taylor:
+def _finite(s: Setting, found: Series) -> Taylor | None:
     """The answer for a function whose series ends."""
-    everywhere = In(s.x, REALS)
-    holes = holes_of(s.f, s.x, everywhere)
+    natural = natural_set(s.f, s.x)
+    if natural is None:
+        return None
+    everywhere, holes, given = natural
     p = found.d.result
-    answer = Tuple((Eq(s.call if p == s.f else s.f, p), valid(everywhere, holes, s)), _PARTS)
+    claim = valid(everywhere, holes, s, given)
+    answer = Tuple((Eq(s.call if p == s.f else s.f, p), claim), _PARTS)
     steps, key = found.d.steps, "taylor-ends-here"
     before: Expr = Eq(s.f, p)
     params: dict[str, Param] = {"f": s.f, "at": Eq(s.x, s.a), "power": s.power}
@@ -264,4 +292,14 @@ def _cut(s: Setting, found: Series, n: int) -> Derivation:
     return Derivation(s.f, result, (*steps, last), found.d.cost + 1)
 
 
-__all__ = ["Taylor", "solve_polynomial", "solve_taylor"]
+__all__ = [
+    "Taylor",
+    "complete",
+    "conditions_for",
+    "holes_of",
+    "solve_polynomial",
+    "solve_series",
+    "solve_taylor",
+    "valid",
+    "with_ends",
+]

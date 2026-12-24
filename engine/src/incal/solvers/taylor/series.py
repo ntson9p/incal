@@ -212,12 +212,14 @@ def in_x(found: Series, s: Setting) -> Series:
     if s.at_zero:
         return found
     place: dict[Expr, Expr] = {s.letter: s.power}
-    steps = tuple(_put(step, place) for step in found.d.steps)
+    steps = tuple(put_in(step, place) for step in found.d.steps)
     whole = replace(found.d, result=substitute(found.d.result, place), steps=steps)
     return replace(found, d=whole, conditions=tuple(substitute(c, place) for c in found.conditions))
 
 
-def _put(step: Step, place: dict[Expr, Expr]) -> Step:
+def put_in(step: Step, place: dict[Expr, Expr]) -> Step:
+    """The step with other expressions for the keys of ``place``."""
+
     def said(m: Msg | None) -> Msg | None:
         if m is None:
             return None
@@ -231,7 +233,7 @@ def _put(step: Step, place: dict[Expr, Expr]) -> Step:
         title=said(step.title) or step.title,
         explanation=said(step.explanation),
         conditions_added=tuple(substitute(c, place) for c in step.conditions_added),
-        children=tuple(_put(c, place) for c in step.children),
+        children=tuple(put_in(c, place) for c in step.children),
     )
 
 
@@ -245,15 +247,15 @@ def about(f: Expr, x: Sym, a: Expr, t: Sym) -> Expr:
     ``a = 2``."""
     if t == x:
         return f
-    return _collected(substitute(f, {x: add(a, t)}), t)
+    return collected(substitute(f, {x: add(a, t)}), t)
 
 
-def _collected(e: Expr, t: Sym) -> Expr:
+def collected(e: Expr, t: Sym) -> Expr:
     """Polynomials in ``t`` in ascending powers."""
     if e.free_of(t) or e == t:
         return e
     if isinstance(e, Pow) and isinstance(e.exp, Int):
-        base = _collected(e.base, t)
+        base = collected(e.base, t)
         return base if e.exp.value == 1 else Pow(base, e.exp)
     p = read_polynomial(e, t)
     if p is not None:
@@ -261,10 +263,10 @@ def _collected(e: Expr, t: Sym) -> Expr:
     line = line_of(e, t) if isinstance(e, Add) or e.free_of(t) else None
     if line is not None:
         c, b, k = line
-        body = Flat(constant(b), k, ()).written(t)
-        return body if rational_value(c) == 0 else add(constant(c), body)
+        c, body = constant(c), Flat(constant(b), k, ()).written(t)
+        return body if rational_value(c) == 0 else add(c, body)
     kids = e.children()
-    new = tuple(_opened(c, t) if isinstance(e, Apply) else _collected(c, t) for c in kids)
+    new = tuple(_opened(c, t) if isinstance(e, Apply) else collected(c, t) for c in kids)
     return e if new == kids else e.rebuild(new)
 
 
@@ -275,7 +277,7 @@ def _opened(e: Expr, t: Sym) -> Expr:
         return ascending(p, t)
     parts = None if e.free_of(t) else flats(e, t)
     if parts is None or any(f.others or f.m < 0 for f in parts):
-        return _collected(e, t)
+        return collected(e, t)
     found: dict[int, list[Expr]] = {}
     for f in parts:  # 2(\\frac{\\pi}{4} + t) = \\frac{\\pi}{2} + 2t
         found.setdefault(f.m, []).append(f.c)
@@ -545,6 +547,7 @@ __all__ = [
     "Setting",
     "about",
     "by_known",
+    "collected",
     "condition",
     "conditions_of",
     "difference",
@@ -554,4 +557,5 @@ __all__ = [
     "in_x",
     "join",
     "powers_of",
+    "put_in",
 ]

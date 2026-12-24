@@ -179,13 +179,15 @@ def _span(a: Raw | Token, b: Raw | Token) -> Span:
 class _Level:
     """Parser state of one bracket level: integrals whose differential may
     still come at this level, and whether this is a limit point (where
-    ``0^+`` marks a side, not a power)."""
+    ``0^+`` marks a side, not a power) or the right side of an equation in
+    a list (``x=0^+`` before a comma or the end)."""
 
-    __slots__ = ("integrals", "limit_point")
+    __slots__ = ("integrals", "limit_point", "list_point")
 
     def __init__(self, *, limit_point: bool = False) -> None:
         self.integrals = 0
         self.limit_point = limit_point
+        self.list_point = False
 
 
 class Parser:
@@ -1174,18 +1176,21 @@ class Parser:
         return None
 
     def _is_side_marker(self, i: int) -> bool:
-        """At a limit point, ``^+}`` / ``^{+}}`` (and ``-``) mark the side."""
-        if not self._levels[-1].limit_point:
+        """At a limit point, ``^+}`` / ``^{+}}`` (and ``-``) mark the side;
+        in ``x=0^+`` the same before a comma or the end."""
+        level = self._levels[-1]
+        if not (level.limit_point or level.list_point):
             return False
         nxt = self._tok(i + 1)
         if nxt.is_char("+-"):
-            return self._tok(i + 2).is_char("}")
-        return (
-            nxt.is_char("{")
-            and self._tok(i + 2).is_char("+-")
-            and self._tok(i + 3).is_char("}")
-            and self._tok(i + 4).is_char("}")
-        )
+            last = self._tok(i + 2)
+        elif nxt.is_char("{") and self._tok(i + 2).is_char("+-") and self._tok(i + 3).is_char("}"):
+            last = self._tok(i + 4)
+        else:
+            return False
+        if level.limit_point:
+            return last.is_char("}")
+        return last.is_char(",") or last.kind is Kind.EOF
 
     # -- operators (led) -------------------------------------------------
     def _lbp(self, t: Token, *, fn_arg: bool) -> int:
@@ -1312,8 +1317,16 @@ class Parser:
             rel, span = rel + "=", (op.start, after.end)
         if isinstance(left, RRel):
             _check_chain(left, rel, span)
+        level = self._levels[-1]
+        level.list_point = rel == "=" and not self._delims and not isinstance(left, RRel)
         right = self._expr(BP_REL)
-        return RRel(left, right, span, _span(left, right), rel)
+        side = None
+        if level.list_point and self._is_side_marker(self._pos):
+            side = self._side()
+        level.list_point = False
+        assert self._prev is not None
+        end = right if side is None else self._prev
+        return RRel(left, right, span, _span(left, end), rel, side)
 
     def _prime(self, base: Raw) -> RPrime:
         """``base'``, ``base''``: all the primes that follow."""

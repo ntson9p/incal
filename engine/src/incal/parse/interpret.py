@@ -660,9 +660,13 @@ class _Interpreter:
 
     def _relation(self, r: RRel) -> Expr:
         """``a rel b``; a chain ``a < x \\le b`` is ``a < x and x \\le b``;
-        ``a \\equiv b`` is the claim ``identity`` (ADR-0018 §2)."""
+        ``a \\equiv b`` is the claim ``identity`` (ADR-0018 §2), and
+        ``x = 0^+`` the claim ``from_right`` (ADR-0019 §3)."""
         if r.rel == "===":
             return Claim("identity", (self.ir(r.lhs), self.ir(r.rhs)), Meta(span=r.span))
+        if r.side is not None:
+            kind = "from_right" if r.side == "+" else "from_left"
+            return Claim(kind, (self.ir(r.lhs), self.ir(r.rhs)), Meta(span=r.span))
         node = _RELATION_NODES[r.rel]
         if isinstance(r.lhs, RRel):
             first = r.lhs

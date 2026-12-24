@@ -221,6 +221,9 @@ def _claim(e: Claim) -> str:
         return f"{lhs} {RELATION_TEXT[e.kind]} {rhs}"
     if phrase.layout == "words":
         return phrase.one
+    if phrase.layout == "side":
+        letter, point = (_p(t, PREC_POW) for t in e.items)
+        return f"{letter} = {point}{phrase.one}"
     if phrase.layout == "expansion":
         return " = ".join(_p(t, PREC_ADD) for t in e.items) + " + ..."
     alone = (len(e.items) == 1 and phrase.layout != "subject") or e.kind == "valid_for"

@@ -249,13 +249,15 @@ class RAbs:
 class RRel:
     """``lhs rel rhs``; ``op`` is the span of the relation sign and ``rel``
     the relation (``=``, ``<``, ``<=``, ``>``, ``>=``, ``!=``). In a chain
-    ``a < x \\le b`` the ``lhs`` is the first relation, ``a < x``."""
+    ``a < x \\le b`` the ``lhs`` is the first relation, ``a < x``. ``side`` is
+    ``+`` or ``-`` for ``x = 0^+``, a point with a side (ADR-0019 §3)."""
 
     lhs: Raw
     rhs: Raw
     op: Span
     span: Span
     rel: str = "="
+    side: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

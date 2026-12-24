@@ -76,6 +76,8 @@ from incal.verify.constants import (
     UnsupportedError,
     exponential,
     number_expr,
+    of,
+    power,
 )
 from incal.verify.convergence import Verdict, constant_value, sequence_limit, verdict
 from incal.verify.evaluate import mp_value
@@ -424,7 +426,30 @@ def zeros_of(e: Expr, x: Sym) -> list[Expr] | None:
     if slope is not None:
         return [normalize(neg(Frac(substitute(e, {x: Int(0)}), slope)), CANCEL)]
     q = read_polynomial(e, x)
-    return [] if q is not None and poly.count_real_roots(q) == 0 else None
+    return None if q is None else real_roots(q)
+
+
+def real_roots(q: poly.Poly) -> list[Expr] | None:
+    """The real zeros, when they are rational numbers and at most two square
+    roots: 1 and -1 for ``x^2 - 1``, ``1 \\pm \\sqrt{2}`` for ``x^2 - 2x - 1``."""
+    q = poly.squarefree(q)
+    count = poly.count_real_roots(q)
+    if not count:
+        return []
+    found = poly.rational_roots(q)
+    if found is None:
+        return None
+    out = [num(r) for r in found]
+    for r in found:
+        q, _ = poly.divide(q, (-r, Fraction(1)))
+    if len(out) + 2 == count and poly.degree(q) == 2:
+        c, b, a = q
+        root = power(of((b * b - 4 * a * c) / (4 * a * a)), Fraction(1, 2))
+        for s in (root, -root):
+            end = number_expr(of(-b / (2 * a)) + s)
+            assert end is not None
+            out.append(end)
+    return out if len(out) == count else None
 
 
 def has_zero(e: Expr, x: Sym) -> bool:

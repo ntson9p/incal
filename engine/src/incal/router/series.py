@@ -5,7 +5,8 @@
 * ``convergence``: one infinite sum or product: kind ``convergence``.
 * ``taylor``: a function, then ``x=a`` (the centre, 0 without it) and
   ``n=4`` (the degree): kind ``taylor``.
-* ``series``: the same, with ``x=\\infty`` too: kind ``expansion``.
+* ``series``: the same, with ``x=\\infty`` and one side (``x=0^+``) too: kind
+  ``expansion``.
 """
 
 from __future__ import annotations
@@ -36,6 +37,7 @@ from incal.ir.nodes import (
     Limit,
     Lt,
     Ne,
+    Neg,
     Or,
     Sym,
     Table,
@@ -49,6 +51,7 @@ EXPANSION_TASKS: Final = ("taylor", "series")
 TASKS: Final = ("convergence", *EXPANSION_TASKS)
 """Every task of ADR-0019 besides ``auto``."""
 
+_SIDES: Final = {"from_right": "+", "from_left": "-"}
 MAX_DEGREE: Final = 20
 """The highest degree of a Taylor polynomial or an expansion."""
 
@@ -150,7 +153,8 @@ def _convergence_problem(expr: Expr) -> Problem:
 # -- expansions ----------------------------------------------------------------------------
 def _expansion_problem(expr: Expr, task: str) -> Problem:
     items = expr.items if isinstance(expr, Tuple) and "bare" in expr.hints() else (expr,)
-    if has_sums(items[0]) or whole_letters(items[0]):
+    whole = whole_letters(items[0])
+    if has_sums(items[0]) or (whole and task == "taylor"):
         raise RouteError(
             "route-taylor-form", "write a function of x, not a sum, a factorial or a binomial"
         )
@@ -158,7 +162,20 @@ def _expansion_problem(expr: Expr, task: str) -> Problem:
     x = _variable(args, body)
     centre: Expr | None = None
     degree: int | None = None
+    side: str | None = None
     for item in items[1:]:
+        if isinstance(item, Claim) and item.kind in _SIDES and task == "taylor":
+            raise RouteError(
+                "route-taylor-side", 'one side of a number, such as x=0^+, needs the task "series"'
+            )
+        if (
+            isinstance(item, Claim)
+            and item.kind in _SIDES
+            and item.items[0] == x
+            and centre is None
+        ):
+            centre, side = _centre(item.items[1], "taylor"), _SIDES[item.kind]
+            continue
         if not (isinstance(item, Eq) and isinstance(item.lhs, Sym)):
             raise RouteError(
                 "route-taylor-form",
@@ -173,10 +190,20 @@ def _expansion_problem(expr: Expr, task: str) -> Problem:
                 "route-taylor-form",
                 f"after the function write its centre, {x.name}=a, and its degree, n=4",
             )
+    if whole and centre is None:
+        centre = Const(ConstKind.INF)
+    if whole and centre != Const(ConstKind.INF):
+        raise RouteError(
+            "route-series-whole",
+            f"{x.name} is a whole number here, so write {x.name}=\\infty after the expression",
+        )
     fn = Function(name, (x,), body)
-    where = Expansion(fn, centre if centre is not None else Int(0), degree)
+    where = Expansion(fn, centre if centre is not None else Int(0), degree, side)
     kind = "taylor" if task == "taylor" else "expansion"
-    parts: tuple[Expr, ...] = (Eq(fn.call, body), Eq(x, where.centre))
+    at: Expr = Eq(x, where.centre)
+    if side is not None:
+        at = Claim("from_right" if side == "+" else "from_left", (x, where.centre))
+    parts: tuple[Expr, ...] = (Eq(fn.call, body), at)
     if degree is not None:
         parts = (*parts, Eq(Sym("n"), Int(degree)))
     return Problem(task, Tuple(parts), x, kind=kind, shown=expr, function=fn, expansion=where)
@@ -198,10 +225,10 @@ def _variable(args: tuple[Sym, ...] | None, body: Expr) -> Sym:
 def _centre(a: Expr, task: str) -> Expr:
     """A number; ``\\infty`` and ``-\\infty`` for ``series`` only."""
     ends = (ConstKind.INF, ConstKind.NEG_INF)
+    if a == Neg(Const(ConstKind.INF)):
+        a = Const(ConstKind.NEG_INF)
     infinite = any(isinstance(n, Const) and n.kind in ends for _, n in a.walk())
-    at_infinity = task == "series" and (
-        isinstance(a, Const) or (len(a.children()) == 1 and isinstance(a.children()[0], Const))
-    )
+    at_infinity = task == "series" and isinstance(a, Const)
     if a.free_symbols() or (infinite and not at_infinity):
         raise RouteError(
             "route-taylor-centre",

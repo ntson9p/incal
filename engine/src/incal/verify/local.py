@@ -113,7 +113,7 @@ NOTHING: Final = Local(_FAR, ())
 
 
 def _made(v: int, c: list[Num]) -> Local:
-    first = next((i for i, x in enumerate(c) if x != ZERO), len(c))
+    first = next((i for i, x in enumerate(c) if not x.is_nothing and x.settled()), len(c))
     return Local(v + first, tuple(c[first:]))
 
 
@@ -129,7 +129,7 @@ class Expansion:
 
     # -- arithmetic --------------------------------------------------------------------------
     def number(self, c: Num) -> Local:
-        return NOTHING if c == ZERO else Local(0, (c, *[ZERO] * (self.size - 1)))
+        return NOTHING if c.is_nothing else Local(0, (c, *[ZERO] * (self.size - 1)))
 
     def add(self, *parts: Local) -> Local:
         real = [p for p in parts if not p.is_nothing]
@@ -414,8 +414,13 @@ class Expansion:
             out = self.integral(turned, arctangent(c))
             if fn == "arctan":
                 return out
-            # \operatorname{arccot} u lies between 0 and \pi
-            return self.add(self.number(PI.scaled(_HALF)), self.negative(out))
+            # \operatorname{arccot} u = \arctan\frac{1}{u}, and \frac{\pi}{2} at 0
+            quarter = PI.scaled(_HALF)
+            if not u.is_nothing:
+                if u.v and (u.v % 2 or u.c[0].sign() < 0):
+                    raise NoSeriesError("not-smooth")
+                quarter = quarter if u.c[0].sign() > 0 else -quarter
+            return self.add(self.number(quarter), self.negative(out))
         if fn in ("arcsin", "arccos"):
             side = (ONE - c * c).sign()
             if side <= 0:

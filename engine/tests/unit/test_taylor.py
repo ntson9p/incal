@@ -152,6 +152,8 @@ LN_SERIES = r"\sum_{n=1}^{\infty} \frac{(-1)^{n+1} x^n}{n}"
 LN_TERMS = r"x-\frac{x^2}{2}+\frac{x^3}{3}-\frac{x^4}{4}"
 EXP_TERMS = r"1+x+\frac{x^2}{2}+\frac{x^3}{6}"
 GEOMETRIC = (r"\frac{1}{1-x}", "0")
+FOLDED = r"-\sum_{n=0}^{\infty} \frac{(n-1)x^n}{n!}"
+ROOTED = r"\sum_{n=0}^{\infty} \frac{(n+1)(x-1)^n}{n!}"
 
 RIGHT = [
     (*LN, LN_SERIES, LN_TERMS, r"-1<x\le 1"),
@@ -170,6 +172,13 @@ RIGHT = [
         r"\sum_{n=0}^{\infty} \binom{\frac{1}{2}}{n}(x-1)^n",
         r"1+\frac{x-1}{2}",
         r"0\le x\le 2",
+    ),
+    (
+        r"\frac{(x-2)e^x}{x-2}",
+        "0",
+        r"\sum_{n=0}^{\infty} \frac{x^n}{n!}",
+        EXP_TERMS,
+        r"x\ne 2",
     ),
 ]
 
@@ -218,6 +227,12 @@ def test_a_right_answer_is_confirmed(f: str, a: str, series: str, terms: str, wh
         ),
         # powers of the wrong centre
         (r"e^x", "1", r"\sum_{n=0}^{\infty} \frac{x^n}{n!}", EXP_TERMS, "all"),
+        # the function is another one on a part of the set, or has no value there
+        (r"e^{|x-1|-1}", "0", r"\sum_{n=0}^{\infty} \frac{(-1)^n x^n}{n!}", r"1-x", "all"),
+        (r"|x-1|e^x", "0", FOLDED, r"1-\frac{x^2}{2}-\frac{x^3}{3}", "all"),
+        (r"|x-1|e^x", "0", FOLDED, r"1-\frac{x^2}{2}-\frac{x^3}{3}", r"x\le \frac{101}{100}"),
+        (r"(\sqrt{x})^2e^{x-1}", "1", ROOTED, r"1+2(x-1)", "all"),
+        (r"\frac{(x-2)e^x}{x-2}", "0", r"\sum_{n=0}^{\infty} \frac{x^n}{n!}", EXP_TERMS, "all"),
         # the first terms
         (*LN, LN_SERIES, r"x-\frac{x^2}{2}+\frac{x^3}{3}+\frac{x^4}{4}", r"-1<x\le 1"),
         (*LN, LN_SERIES, r"x+\frac{x^3}{3}", r"-1<x\le 1"),

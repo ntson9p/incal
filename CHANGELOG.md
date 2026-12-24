@@ -22,8 +22,8 @@ keys are open sets, and the schema does not change.
   a hint: `\sum_{k=1}^{n} k^2 + k` (`parse-sum-scope`), `2^n!`
   (`parse-factorial-scope`).
 - The tasks `convergence`, `taylor` and `series`. What has no solver yet
-  (`series`) answers `unsolved` with `series-not-yet` until its package
-  comes.
+  (now only an infinite product with a letter besides the index) answers
+  `unsolved` with `series-not-yet`.
 - Limits, derivatives, integrals and equations take factorials and
   binomials of numbers, and limits also of the variable
   (`\lim_{n\to\infty} \frac{n!}{n^n} = 0`, `answer_only`). The variable is
@@ -108,6 +108,23 @@ keys are open sets, and the schema does not change.
   rule ids `taylor.*`. The verifier finds the coefficients on its own, without
   a derivative, and encloses the sum of the series at numbers all over the
   interval.
+- Laurent, Puiseux and asymptotic expansions with full steps (P5.6), for the
+  task `series`: at a number, on one side of it (`x=0^+`, `x=0^-`), and at
+  `\infty` and `-\infty`. With a simple general term the answer is the whole
+  series and the numbers for which it is the function (`\frac{e^{x}}{x^{3}}`,
+  `x^{3}e^{1/x}`, `\ln(1+x)` at `\infty`, `x^x` at 0); otherwise, and with a
+  degree, the first terms with `O(\ldots)`: `\frac{1}{\sin x} = \frac{1}{x} +
+  \frac{x}{6} + \frac{7x^{3}}{360} + O(x^{5})`. Where the two sides of the point
+  differ, the answer is for `x > a` and `answer.note` has the other one. Also
+  Stirling's series for `n!` and `\Gamma(x)`, and `\operatorname{erf}`,
+  `\operatorname{Ei}` and `\operatorname{li}` for large arguments. New rule ids
+  `series.*`; note keys `expansion-first-terms`, `expansion-degree`,
+  `expansion-one-side`, `expansion-other-side`, `expansion-other-side-unknown`;
+  error keys `expansion-undefined`, `expansion-zero`, `expansion-oscillates`,
+  `expansion-unknown`, `route-taylor-side` and `route-series-whole`. 484
+  expansions are compared with coefficients that mpmath finds from values of
+  the function. Not solved yet, among others: `\Gamma(x)` at 0
+  ([ADR-0019](docs/adr/0019-sums-and-series.md), Consequences).
 - `f^{(4)}(x)` is read as the fourth derivative of `f` (also for `g`, `h`, `F`
   and `G`), and derivatives of an order above 3 are printed so (P5.5).
 - `lim.continuous`: the limit goes inside a continuous function when what
@@ -149,6 +166,14 @@ keys are open sets, and the schema does not change.
 
 ### Fixed
 
+- `taylor` said `\text{for all } x` for functions that have no value
+  everywhere: `(\sqrt{x})^2` at 1 is now `1 + (x-1)` for `x \ge 0`, and
+  `\frac{x\sin x}{\sin x}` is `x` for `\sin x \ne 0`. The set in an answer is
+  now shown to be right on the whole of it.
+- The check of convergence, of limits of sequences and of expansions could
+  use a leading coefficient that is 0 in a form that hides it
+  (`\frac{1}{1+\pi} + \frac{\pi}{1+\pi} - 1`). No wrong answer is known from it.
+  Such constants are now shown to be 0 exactly, or there is no verdict.
 - `\frac{d}{dx} \sec(\pi x)`, `\csc(\pi x)` and `\frac{1}{\sin(\pi x)}` had no
   answer: at a pole the check computed `10^{107}` where there is no value.
 - `\lim_{x\to\infty} \sin(\pi x)` and similar limits: the numerical check

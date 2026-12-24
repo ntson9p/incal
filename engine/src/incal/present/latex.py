@@ -215,7 +215,7 @@ def precedence(expr: Expr) -> int:
     if isinstance(expr, Tuple) and ("bare" in expr.hints() or "parts" in expr.hints()):
         return 0
     if isinstance(expr, Claim):
-        return PREC_REL if PHRASES[expr.kind].layout == "relation" else 0
+        return PREC_REL if PHRASES[expr.kind].layout in ("relation", "side") else 0
     if isinstance(expr, Derivative) and (
         prime_function(expr) is not None or partial_subscripts(expr) is not None
     ):
@@ -531,6 +531,9 @@ class _Printer:
             return f"{lhs} {phrase.one} {rhs}"
         if phrase.layout == "words":
             return f"\\text{{{phrase.one}}}"
+        if phrase.layout == "side":
+            letter, point = (self.p(t, (*path, i), PREC_POW) for i, t in enumerate(e.items))
+            return f"{letter} = {point}^{{{phrase.one}}}"
         if phrase.layout == "expansion":
             sides = [self.p(t, (*path, i), PREC_ADD) for i, t in enumerate(e.items)]
             return " = ".join(sides) + phrase.one

@@ -14,7 +14,7 @@ show (``\sin^2 1 + \cos^2 1 - 1``), and :class:`UndecidedError` is raised.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from fractions import Fraction
 from functools import lru_cache
@@ -46,14 +46,16 @@ class UnsupportedError(Exception):
 @dataclass(frozen=True, slots=True)
 class Atom:
     """A positive constant with a name; ``log_of`` is the ``(x, s)`` with
-    ``atom = s \\ln x``, ``power_of_e`` the ``u`` with ``atom = e^u``, and
-    ``whole`` the sum that the atom stands for: ``1 + \\sqrt{5}``."""
+    ``atom = s \\ln x``, ``power_of_e`` the ``u`` with ``atom = e^u``,
+    ``whole`` the sum that the atom stands for: ``1 + \\sqrt{5}``, and ``call``
+    is ``(sin, 1, s)`` with ``atom = s \\sin 1``."""
 
     name: str
     value: Any = field(compare=False, repr=False)
     log_of: tuple[Atom, int] | None = field(default=None, compare=False, repr=False)
     power_of_e: Num | None = field(default=None, compare=False, repr=False)
     whole: Num | None = field(default=None, compare=False, repr=False)
+    call: tuple[str, Num, int] | None = field(default=None, compare=False, repr=False)
 
 
 Key = tuple[tuple[Atom, Fraction], ...]
@@ -80,6 +82,10 @@ class Num:
         return self + (-other)
 
     def __mul__(self, other: Num) -> Num:
+        for one, two in ((self, other), (other, self)):
+            q = one.rational
+            if q is not None:
+                return two.scaled(q)
         out: dict[Key, Fraction] = {}
         for k1, q1 in self.parts:
             for k2, q2 in other.parts:
@@ -115,8 +121,30 @@ class Num:
             values = _values(self.parts)
             total = mpmath.fsum(values)
             if abs(total) <= NEAR_ZERO * max(abs(v) for v in values):
+                if _is_zero(self):
+                    return 0
                 raise UndecidedError(f"the constant {self.name()} is nearly 0")
             return 1 if total > 0 else -1
+
+    @property
+    def is_nothing(self) -> bool:
+        """0, also when the form does not show it: ``\\frac{1}{1+\\pi} +
+        \\frac{\\pi}{1+\\pi} - 1``."""
+        if len(self.parts) < 2:
+            return not self.parts
+        if not any(a.whole is not None and k < 0 for key, _ in self.parts for a, k in key):
+            return False  # the form shows it
+        with mpmath.workdps(DIGITS):
+            values = _values(self.parts)
+            if abs(mpmath.fsum(values)) > NEAR_ZERO * max(abs(v) for v in values):
+                return False
+        return _is_zero(self)
+
+    def settled(self) -> Num:
+        """The number itself, which is known not to be 0."""
+        if len(self.parts) != 1 and not self.sign():
+            raise UndecidedError("a number that is 0")
+        return self
 
     def name(self) -> str:
         """A name that is the same for equal forms."""
@@ -135,13 +163,139 @@ def _values(parts: tuple[tuple[Key, Fraction], ...]) -> list[Any]:
     return out
 
 
+def _is_zero(c: Num) -> bool:
+    """Times the sums below the line and multiplied out, nothing is left: a
+    proof that ``c = 0``. ``False``: there is none."""
+    below: dict[Atom, int] = {}
+    for key, _ in c.parts:
+        for atom, k in key:
+            if atom.whole is not None:
+                below[atom] = max(below.get(atom, 0), -(k.numerator // k.denominator))
+    if not below or sum(below.values()) > _MOST_BELOW:
+        return False
+    try:
+        return _multiplied_out(c.parts, list(below.items())) == ZERO
+    except UnsupportedError:
+        return False
+
+
+_MOST_BELOW: Final = 48
+"""The sum of the exponents below the line, up to which this is tried."""
+
+
+def _multiplied_out(parts: Iterable[tuple[Key, Fraction]], below: list[tuple[Atom, int]]) -> Num:
+    """The sum times ``s^n`` for every sum ``s`` with its ``n`` in ``below``,
+    without these: ``((c_2 s + c_1)s + c_0)`` for ``c_2s^2 + c_1s + c_0``."""
+    terms = dict(parts)
+    if not below or not terms:
+        return _num(terms)
+    (atom, n), *others = below
+    assert atom.whole is not None
+    powers: dict[int, dict[Key, Fraction]] = {}
+    for key, q in terms.items():
+        k = dict(key).get(atom, Fraction(0)) + n
+        whole = k.numerator // k.denominator
+        rest = tuple((a, e) for a, e in key if a != atom)
+        if k != whole:
+            rest = tuple(sorted((*rest, (atom, k - whole)), key=lambda p: p[0].name))
+        powers.setdefault(whole, {})[rest] = q
+    out = ZERO
+    for j in range(max(powers), -1, -1):
+        out = out * atom.whole + _multiplied_out(powers.get(j, {}).items(), others)
+    return out
+
+
+class TooLongError(UnsupportedError):
+    """An exact constant that is too long to go on with."""
+
+
 def _num(parts: Mapping[Key, Fraction]) -> Num:
-    kept = [(key, q) for key, q in parts.items() if q]
+    kept = [(key, q) for key, q in _normal(parts).items() if q]
     if len(kept) > MAX_TERMS:
-        raise UnsupportedError("a constant with too many terms")
+        raise TooLongError("a constant with too many terms")
     if any(q.numerator.bit_length() + q.denominator.bit_length() > MAX_BITS for _, q in kept):
-        raise UnsupportedError("a constant that is too long")
+        raise TooLongError("a constant that is too long")
     return Num(tuple(sorted(kept, key=_order)))
+
+
+def _normal(parts: Mapping[Key, Fraction]) -> Mapping[Key, Fraction]:
+    """With ``\\sin^2 1 + \\cos^2 1 = 1`` and ``\\sqrt{1+\\pi}^2 = 1 + \\pi`` used, so
+    that equal constants have the same form."""
+    if not any(_is_open(a, k) for key in parts for a, k in key):
+        return parts
+    out: dict[Key, Fraction] = {}
+    for key, q in parts.items():
+        for made, factor in _expanded(key):
+            out[made] = out.get(made, Fraction(0)) + q * factor
+    return out
+
+
+def _is_open(atom: Atom, k: Fraction) -> bool:
+    if atom.whole is not None:
+        return 1 <= k <= _WRITTEN_OUT
+    return atom.call is not None and atom.call[0] in ("sin", "cos") and not 0 <= k < 2
+
+
+@lru_cache(maxsize=20000)
+def _expanded(key: Key) -> tuple[tuple[Key, Fraction], ...]:
+    """The product as a sum of products in the normal form."""
+    exponents = dict(key)
+    for atom, k in key:
+        if not _is_open(atom, k):
+            continue
+        if atom.whole is not None:
+            whole = k.numerator // k.denominator
+            rest = Num((_times(tuple((a, e) for a, e in key if a != atom), ((atom, k - whole),)),))
+            for _ in range(whole):
+                rest *= atom.whole
+            return rest.parts
+        pair = _circular_pair(atom)
+        if pair is None:
+            continue
+        sine, cosine = pair
+        s, c = (exponents.get(a, Fraction(0)) for a in pair)
+        if s.denominator != 1 or c.denominator != 1:
+            continue
+        if s >= 2:  # s^2 = 1 - c^2
+            made = ((s - 2, c, 1), (s - 2, c + 2, -1))
+        elif s < 0 and c >= 2:  # c^2 = 1 - s^2
+            made = ((s, c - 2, 1), (s + 2, c - 2, -1))
+        elif s < 0 and c < 0:  # 1 = s^2 + c^2
+            made = ((s + 2, c, 1), (s, c + 2, 1))
+        else:
+            continue
+        others = tuple((a, e) for a, e in key if a not in pair)
+        out: dict[Key, Fraction] = {}
+        for one, two, sign in made:
+            new = tuple(p for p in ((sine, one), (cosine, two)) if p[1])
+            joined = tuple(sorted((*others, *new), key=lambda p: p[0].name))
+            for part, q in _expanded(joined):
+                out[part] = out.get(part, Fraction(0)) + sign * q
+        return tuple((part, q) for part, q in out.items() if q)
+    return ((key, Fraction(1)),)
+
+
+@lru_cache(maxsize=1024)
+def _circular_pair(atom: Atom) -> tuple[Atom, Atom] | None:
+    """The sizes of ``\\sin c`` and ``\\cos c``, of which ``atom`` is one."""
+    assert atom.call is not None
+    _, c, _ = atom.call
+    try:
+        found = sine_cosine(c)
+    except (UndecidedError, UnsupportedError):
+        return None
+    if any(len(v.parts) != 1 or len(v.parts[0][0]) != 1 for v in found):
+        return None
+    sine, cosine = (v.parts[0][0][0][0] for v in found)
+    if atom not in (sine, cosine):
+        return None
+    if len(c.parts) == 1 and c.parts[0][0] == ((PI_ATOM, Fraction(1)),):
+        # \\cos\\frac{\\pi}{5} is the sine of an angle too: the larger one comes first
+        return (sine, cosine) if (sine.value > cosine.value) else (cosine, sine)
+    return sine, cosine
+
+
+_WRITTEN_OUT: Final = 6
 
 
 def _order(part: tuple[Key, Fraction]) -> tuple[tuple[str, Fraction], ...]:
@@ -201,7 +355,9 @@ def _single(atom: Atom, q: Fraction = Fraction(1), k: Fraction = Fraction(1)) ->
     return Num(((key, q * factor),))
 
 
-def opaque(name: str, value: Any, log_of: Atom | None = None) -> Num:
+def opaque(
+    name: str, value: Any, log_of: Atom | None = None, call: tuple[str, Num] | None = None
+) -> Num:
     """A constant that is only known by its name and value."""
     if not mpmath.isfinite(value) or mpmath.im(value) != 0:
         raise UnsupportedError(f"{name} has no real value")
@@ -210,7 +366,8 @@ def opaque(name: str, value: Any, log_of: Atom | None = None) -> Num:
         raise UndecidedError(f"the constant {name} is nearly 0")
     s = 1 if value > 0 else -1
     logarithm = None if log_of is None else (log_of, s)
-    return _single(Atom(name, abs(value), logarithm), Fraction(s))
+    made = None if call is None else (*call, s)
+    return _single(Atom(name, abs(value), logarithm, None, None, made), Fraction(s))
 
 
 # -- functions -----------------------------------------------------------------------------------
@@ -235,12 +392,13 @@ def power(c: Num, r: Fraction) -> Num:
             raise UnsupportedError("a root of a negative number")
         out = power(-c, r)
         return -out if r.numerator % 2 else out
+    c = _square_of_a_sine(c)
     if len(c.parts) == 1:
         key, q = c.parts[0]
         out = _rational_power(q, r)
         for atom, k in key:
             out *= _single(atom, k=k * r)
-        return out
+        return _num(dict(out.parts))
     if r.denominator == 1 and 0 < r <= 6:
         out = c
         for _ in range(int(r) - 1):
@@ -253,6 +411,23 @@ def power(c: Num, r: Fraction) -> Num:
     rest = c.scaled(1 / content)
     whole = Atom(f"({rest.name()})", rest.value(), whole=rest)
     return _rational_power(content, r) * _single(whole, k=r)
+
+
+def _square_of_a_sine(c: Num) -> Num:
+    """``q\\sin^2 a`` for ``q - q\\cos^2 a``, the form in which that is kept, to
+    take a power of it."""
+    if len(c.parts) != 2:
+        return c
+    for (key, q), (other, p) in (c.parts, c.parts[::-1]):
+        found = [a for a, k in other if a.call is not None and k >= 2]
+        if p != -q or len(found) != 1:
+            continue
+        pair = _circular_pair(found[0])
+        square = ((found[0], Fraction(2)),)
+        if pair is not None and pair[1] == found[0] and _times(key, square) == (other, Fraction(1)):
+            joined, factor = _times(key, ((pair[0], Fraction(2)),))
+            return Num(((joined, q * factor),))
+    return c
 
 
 def _norm(c: Num) -> Fraction | None:
@@ -389,12 +564,12 @@ def sine_cosine(c: Num) -> tuple[Num, Num]:
         sine, cosine = sine_cosine(-c)
         return -sine, cosine
     with mpmath.workdps(DIGITS):
-        return _sine(c), opaque(f"cos({c.name()})", mpmath.cos(c.value()))
+        return _sine(c), opaque(f"cos({c.name()})", mpmath.cos(c.value()), call=("cos", c))
 
 
 def _sine(c: Num) -> Num:
     with mpmath.workdps(DIGITS):
-        return opaque(f"sin({c.name()})", mpmath.sin(c.value()))
+        return opaque(f"sin({c.name()})", mpmath.sin(c.value()), call=("sin", c))
 
 
 def _surd(q: Fraction, n: int) -> Num:
@@ -417,30 +592,63 @@ def arctangent(c: Num) -> Num:
         if c == -known:
             return PI.scaled(-k)
     with mpmath.workdps(DIGITS):
-        return opaque(f"arctan({c.name()})", mpmath.atan(c.value()))
+        return opaque(f"arctan({c.name()})", mpmath.atan(c.value()), call=("arctan", c))
 
 
 def special(name: str, c: Num, f: Any) -> Num:
     """``f(c)`` for another function, as a constant of its own."""
     with mpmath.workdps(DIGITS):
-        return opaque(f"{name}({c.name()})", f(c.value()))
+        return opaque(f"{name}({c.name()})", f(c.value()), call=(name, c))
 
 
 # -- numbers as expressions ----------------------------------------------------------------------
-def number_expr(c: Num) -> Expr | None:
+def number_expr(c: Num, *, named: bool = False) -> Expr | None:
     """A sum of rational multiples of roots, powers of ``e`` and ``\\pi`` and
-    logarithms of primes as an expression."""
+    logarithms of primes as an expression; with ``named`` also of ``\\sin 1``,
+    ``e^{\\sqrt{2}}`` and other values of functions."""
     terms: list[Expr] = []
     for key, q in c.parts:
         factors: list[Expr] = [] if abs(q) == 1 and key else [num(abs(q))]
-        for atom, k in key:
-            base = _atom(atom.name) if atom.whole is None else number_expr(atom.whole)
+        quotients, left = _tangents(key) if named else ([], key)
+        factors += quotients
+        for atom, k in left:
+            base = _atom(atom.name)
+            if atom.whole is not None:
+                base = number_expr(atom.whole, named=named)
+            elif base is None and named:
+                base = _named(atom)
             if base is None:
                 return None
             factors.append(base if k == 1 else Pow(base, num(k)))
         term = mul(*factors)
         terms.append(neg(term) if q < 0 else term)
     return normalize(add(*terms), CANCEL) if terms else Int(0)
+
+
+def _tangents(key: Key) -> tuple[list[Expr], Key]:
+    """``\\tan 1`` for ``\\frac{\\sin 1}{\\cos 1}``, and the other factors."""
+    out: list[Expr] = []
+    exponents = dict(key)
+    for atom, k in key:
+        if k != 1 or atom.call is None or atom.call[0] not in _OVER:
+            continue
+        fn, c, s = atom.call
+        other = next(
+            (a for a in exponents if a.call is not None and a.call[:2] == (_OVER[fn][0], c)), None
+        )
+        if other is None or other.call is None or exponents[other] > -1:
+            continue
+        arg = number_expr(c, named=True)
+        if arg is None:
+            continue
+        whole = Apply(_OVER[fn][1], (arg,))
+        out.append(whole if s == other.call[2] else neg(whole))
+        del exponents[atom]
+        exponents[other] += 1
+    return out, tuple((a, k) for a, k in exponents.items() if k)
+
+
+_OVER: Final = {"sin": ("cos", "tan"), "cos": ("sin", "cot")}
 
 
 def _atom(name: str) -> Expr | None:
@@ -453,11 +661,31 @@ def _atom(name: str) -> Expr | None:
     return None
 
 
+def _named(atom: Atom) -> Expr | None:
+    """``\\ln\\pi``, ``e^{\\sqrt{2}}``, ``\\cos 1``; ``-\\cos 2`` for its size."""
+    if atom.power_of_e is not None:
+        exponent = number_expr(atom.power_of_e, named=True)
+        return None if exponent is None else Pow(Const(ConstKind.E), exponent)
+    if atom.log_of is not None:
+        of_what, s = atom.log_of
+        fn, inner = "ln", _single(of_what)
+    elif atom.call is not None:
+        fn, inner, s = atom.call
+    else:
+        return None
+    arg = number_expr(inner, named=True)
+    if arg is None:
+        return None
+    whole = Apply({"psi": "digamma"}.get(fn, fn), (arg,))
+    return whole if s > 0 else neg(whole)
+
+
 __all__ = [
     "ONE",
     "PI",
     "ZERO",
     "Num",
+    "TooLongError",
     "UndecidedError",
     "UnsupportedError",
     "arctangent",

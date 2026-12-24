@@ -319,14 +319,14 @@ def _limit_of_waves(x: Expander, e: Expr) -> Value:
     amplitudes = [s for wave in w.swings() for s in wave]
     if any(not s.terms and s.rest is not None and direction(s.rest) >= 0 for s in amplitudes):
         raise MoreTermsError
-    if all(not s.terms or direction(s.terms[0][1]) < 0 for s in amplitudes):
+    if all(not s.terms or direction(s.leading[1]) < 0 for s in amplitudes):
         return limit(w.plain)
     if direction(m) > 0:
         low, high = bounds(x, e)
         ends = limit(low)[0], limit(high)[0]
         if ends[0] > 0 or ends[1] < 0:
             return ends[0], ZERO
-        plain = w.plain.terms[0][1] if w.plain.terms else w.plain.rest
+        plain = w.plain.leading[1] if w.plain.terms else w.plain.rest
         if plain is not None and compare(plain, m) >= 0:
             raise UndecidedError("a sequence without bound that may tend to infinity")
     return None  # without a plain part of the size m the mean is 0: both signs come back

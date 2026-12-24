@@ -13,6 +13,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 from fractions import Fraction
+from functools import lru_cache
 from math import gcd, lcm, sqrt
 from typing import Final
 
@@ -58,7 +59,9 @@ from incal.solvers.taylor.table import (
     terms_of,
     unit_of,
 )
+from incal.verify.constants import ZERO, UndecidedError, UnsupportedError
 from incal.verify.evaluate import mp_value
+from incal.verify.local import Expansion, TooShortError
 from incal.verify.polynomial import read_polynomial
 
 MAX_STEPS: Final = 12
@@ -344,6 +347,7 @@ def _is_exponential(n: Expr, t: Sym) -> bool:
 
 
 # -- rational functions ----------------------------------------------------------------------------
+@lru_cache(maxsize=1024)
 def rational_of(e: Expr, t: Sym) -> tuple[poly.Poly, poly.Poly] | None:
     """``(N, D)`` in lowest terms with ``e = \\frac{N}{D}``."""
     top: poly.Poly = ()
@@ -670,9 +674,13 @@ def names_stage(e: Expr, t: Sym) -> Move | None:
         if not isinstance(n, Apply) or n.free_of(t):
             continue
         after: Expr | None = None
-        if n.fn in ("arccos", "arccot"):
-            other = Apply("arcsin" if n.fn == "arccos" else "arctan", n.args)
-            after = add(Frac(PI, _TWO), Neg(other))
+        if n.fn == "arccos":
+            after = add(Frac(PI, _TWO), Neg(Apply("arcsin", n.args)))
+        elif n.fn == "arccot":  # \arctan\frac{1}{u}, which has the sign of u
+            quarter: Expr = Frac(PI, _TWO)
+            if _is_below_zero(n.args[0], t):
+                quarter = Neg(quarter)
+            after = add(quarter, Neg(Apply("arctan", n.args)))
         elif n.fn == "erfc":
             after = add(ONE, Neg(Apply("erf", n.args)))
         elif n.fn == "log" and n.args[0].free_of(t):
@@ -681,6 +689,15 @@ def names_stage(e: Expr, t: Sym) -> Move | None:
             move = _identity(n, after, "taylor.names", "taylor-names")
             return replace(move, after=e.replace_at(path, after))
     return None
+
+
+def _is_below_zero(u: Expr, t: Sym) -> bool:
+    """``u`` is negative near ``t = 0``."""
+    try:
+        own = Expansion(t, ZERO, 4).of(u)
+        return bool(own.c) and own.c[0].sign() < 0
+    except (TooShortError, UndecidedError, UnsupportedError):
+        return False
 
 
 def logarithm_stage(e: Expr, t: Sym) -> Move | None:

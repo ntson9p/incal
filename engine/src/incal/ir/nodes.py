@@ -741,7 +741,7 @@ class Claim(Expr):
             raise ValueError(f"unknown claim kind {self.kind!r}")
         if phrase.layout == "subject" and len(self.items) != 1:
             raise ValueError(f"a {self.kind!r} claim names one function")
-        if phrase.layout == "relation" and len(self.items) != 2:
+        if phrase.layout in ("relation", "side") and len(self.items) != 2:
             raise ValueError(f"a {self.kind!r} claim has two sides")
         if phrase.layout == "label" and not phrase.none and not self.items:
             raise ValueError(f"a {self.kind!r} claim lists something")

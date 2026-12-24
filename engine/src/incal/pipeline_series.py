@@ -29,8 +29,9 @@ the kinds in :data:`KINDS` to a Solution document.
 **Infinite series with a letter besides the index** (P5.4): where they
 converge (:mod:`incal.pipeline_power`).
 
-The other kinds are answered ``unsolved`` with ``series-not-yet`` until their
-work packages (P5.5, P5.6) add the solvers.
+The tasks ``taylor`` and ``series`` have their own modules
+(:mod:`incal.pipeline_taylor`, :mod:`incal.pipeline_expansion`). What no solver
+takes is answered ``unsolved`` with ``series-not-yet``.
 """
 
 from __future__ import annotations
@@ -71,6 +72,7 @@ from incal.ir.nodes import (
 from incal.ir.normal import canonical_key, rational_value
 from incal.ir.subst import free_letters, substitute
 from incal.pipeline_analysis import unsolved
+from incal.pipeline_expansion import solve_expansion_problem
 from incal.pipeline_power import (
     Function,
     for_which_exponents,
@@ -125,6 +127,8 @@ def solve_series_problem(source: str, problem: Problem, bundle: Bundle) -> Solut
         return _infinite_problem(source, problem, bundle)
     if problem.kind == "taylor":
         return solve_taylor_problem(source, problem, bundle)
+    if problem.kind == "expansion":
+        return solve_expansion_problem(source, problem, bundle)
     if problem.kind != "sum":
         return unsolved(source, problem, bundle, "series-not-yet")
     return _finite(source, problem, bundle)

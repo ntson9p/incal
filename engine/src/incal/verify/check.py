@@ -527,8 +527,10 @@ def _denominators(*exprs: Expr) -> tuple[Expr, ...]:
                 den = n.base
             else:
                 continue
-            if rational_value(den) is None and _rational_function(den):
-                found.setdefault(canonical_key(den), den)
+            for part in den.factors if isinstance(den, Mul) else (den,):
+                inside = part.radicand if isinstance(part, Root) else part
+                if rational_value(inside) is None and _rational_function(inside):
+                    found.setdefault(canonical_key(inside), inside)
     return tuple(found[k] for k in sorted(found))
 
 

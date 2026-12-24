@@ -71,11 +71,13 @@ class Iteration:
 class Expansion:
     """What ``taylor`` and ``series`` expand (ADR-0019 §2): the function,
     the centre (``∞`` or ``-∞`` for ``series`` only) and the degree asked
-    for (``None``: the whole series, or the first terms)."""
+    for (``None``: the whole series, or the first terms). ``side`` is ``+``
+    for ``x=0^+``, ``-`` for ``x=0^-`` (``series`` only)."""
 
     function: Function
     centre: Expr
     degree: int | None = None
+    side: str | None = None
 
 
 class RouteError(ValueError):

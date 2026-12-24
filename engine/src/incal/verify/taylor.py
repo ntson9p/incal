@@ -52,7 +52,9 @@ from incal.ir.normal import rational_value
 from incal.verify.check import equivalent, verify_derivation
 from incal.verify.constants import ZERO, Num, UndecidedError, UnsupportedError
 from incal.verify.convergence import constant_value
+from incal.verify.defined import unproved
 from incal.verify.local import Expansion, Local, NoSeriesError, TooShortError, coefficients
+from incal.verify.pieces import one_in_each, same_on
 from incal.verify.power_series import (
     ends_of,
     is_true,
@@ -62,7 +64,7 @@ from incal.verify.power_series import (
 )
 from incal.verify.real_values import undefined_part
 from incal.verify.relations import same_solutions
-from incal.verify.series_functions import Domain, at_number, check_equal, critical, places
+from incal.verify.series_functions import Domain, at_number, check_at, check_equal, critical, places
 
 ENOUGH: Final = 12
 """So many coefficients of a step are compared."""
@@ -323,6 +325,9 @@ class _Checker:
         out = [v for v in ends_of(said, x) if is_true(said, x, v) is False]
         more = [v for v in out if is_true(whole, x, v)]
         full = Or((said, *(Eq(x, v) for v in more))) if more else said
+        if is_true(whole, x, self.q.a) is False:
+            # \\sum x^{n-1}: |x| < 1 is solved, and 0 is left out in the answer
+            full = And((full, Ne(x, self.q.a)))
         same = same_solutions(whole, full, x, lambda a, b, c: equivalent(a, b, None, c), ())
         if same.status not in _OK:
             return Verification(
@@ -331,7 +336,7 @@ class _Checker:
         for v in more if final else ():
             here: dict[Expr, Expr] = {x: v}
             if undefined_part(at_number(f, here)) is None and (
-                check_equal(f, series, Domain(x, Eq(x, v)), [here]).status is not VStatus.FAILED
+                check_at(f, series, [here]).status is not VStatus.FAILED
             ):
                 return Verification(VStatus.UNKNOWN, "the series may hold at one more end")
         return Verification(same.status, "the growth of the coefficients")
@@ -349,8 +354,11 @@ class _Checker:
         found = self.holes(where, holes)
         if found.status is not VStatus.PASSED:
             return found
+        gap = unproved(self.q.f, self.q.x, where, holes, not_zero(valid, self.q.x))
+        if gap is not None:
+            return gap
         if isinstance(said, Eq):
-            return self.finite(said, holes)
+            return self.finite(said, where, holes)
         if isinstance(said, Claim) and said.kind == "expansion":
             return self.expansion(said, where, holes)
         return Verification(VStatus.UNKNOWN, "not an answer")
@@ -372,12 +380,12 @@ class _Checker:
                 return Verification(VStatus.FAILED, "the numbers without a value are others")
         return Verification(VStatus.PASSED, "the numbers without a value")
 
-    def finite(self, said: Eq, holes: tuple[Expr, ...]) -> Verification:
+    def finite(self, said: Eq, where: Expr, holes: tuple[Expr, ...]) -> Verification:
         q = self.q
         most = degree_bound(said.rhs, q.x)
         if said.lhs not in (q.f, q.call) or most is None:
             return Verification(VStatus.UNKNOWN, "not a polynomial")
-        found = equivalent(q.f, said.rhs, None, tuple(Ne(q.x, v) for v in holes))
+        found = same_on(q.f, said.rhs, q.x, where, holes)
         exact = self.numbers.equal(q.f, said.rhs, max(most, ENOUGH))
         return _worst((found, exact))
 
@@ -390,12 +398,16 @@ class _Checker:
         if not sums:
             return Verification(VStatus.UNKNOWN, "no series")
         exact = self.numbers.equal(q.f, series, min(MOST, IN_ANSWER * max(1, _gap(sums, self))))
-        last = degree_bound(shown, q.x)
+        last = self.last_power(shown)
         if last is None:
-            return Verification(VStatus.UNKNOWN, "the first terms are not a polynomial")
+            return Verification(VStatus.UNKNOWN, "the first terms are not powers")
         first = self.numbers.equal(shown, series, last)
         domain = Domain(q.x, where, holes)
         at = [p for s in sums[:1] for p in places(domain, s)]
+        more = one_in_each(q.f, q.x, where, holes)
+        if more is None:
+            return Verification(VStatus.UNKNOWN, "the numbers where the formula changes")
+        at += [{q.x: v} for v in more if {q.x: v} not in at]
         values = check_equal(q.f, series, domain, at)
         region_ = self.where(q.f, series, where, final=True)
         found = _worst((exact, first, values, region_))
@@ -403,6 +415,18 @@ class _Checker:
             return found
         method = f"{exact.method}; {values.method}; {region_.method}"
         return Verification(found.status, method)
+
+    def last_power(self, shown: Expr) -> int | None:
+        """The highest power in ``\\frac{1}{x^2} + 1 + \\frac{x^2}{2}``, whose
+        terms are single ones."""
+        found = []
+        for t in shown.terms if isinstance(shown, Add) else (shown,):
+            own = self.numbers.of(t, ENOUGH)
+            powers = [k for k in range(own.v, own.v + ENOUGH) if own.at(k) != ZERO]
+            if len(powers) != 1:
+                return None
+            found += powers
+        return max(found)
 
 
 def _gap(sums: Iterable[Sum], c: _Checker) -> int:
@@ -435,6 +459,11 @@ def _is_defined(e: Expr, place: dict[Expr, Expr]) -> bool:
 
 def _worst(found: Iterable[Verification]) -> Verification:
     return min(found, key=lambda v: _RANK.index(v.status))
+
+
+def not_zero(c: Claim, x: Sym) -> tuple[Expr, ...]:
+    """The expressions that are said to be not 0: ``for \\sin x \\ne 0``."""
+    return tuple(i.lhs for i in c.items if isinstance(i, Ne) and i.lhs != x)
 
 
 def read_valid(c: Claim, x: Sym) -> tuple[Expr, tuple[Expr, ...]]:
@@ -496,9 +525,16 @@ def _set_domain(c: _Checker, d: Derivation) -> None:
             said = read_valid(valid, c.q.x)[0]
         sums = [n for _, n in s.before.walk() if isinstance(n, Sum)]
         if sums:
-            c.inner = Domain(c.q.x, said)
+            c.inner = Domain(c.q.x, said, _holes_in(d.result, c.q.x))
             c.at = places(c.inner, sums[0])
         return
+
+
+def _holes_in(answer: Expr, x: Sym) -> tuple[Expr, ...]:
+    """The numbers that the answer leaves out: 0 for a series with
+    ``\\frac{1}{x}``."""
+    valid = answer.items[-1] if isinstance(answer, Tuple) else None
+    return read_valid(valid, x)[1] if isinstance(valid, Claim) else ()
 
 
 def _guarded(step: Step, c: _Checker) -> Step:
