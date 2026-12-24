@@ -37,6 +37,9 @@ CLOSER: Final = 70
 smaller after as many steps again goes to 0, also the one of ``\\sqrt[3]{u}``."""
 SMALLER: Final = mpmath.mpf(1) / 100
 NOTHING: Final = mpmath.mpf(10) ** -15
+HALVES: Final = 30
+"""Steps towards the place where a condition fails. The last one is far larger than
+:data:`NOTHING`: a value right next to a zero would be read as 0."""
 
 
 type Ways = tuple[tuple[Expr, ...], ...]
@@ -269,7 +272,7 @@ def _last_places(hold: Callable[[Mpc], bool], start: Mpc, line: Sequence[Mpc]) -
                 inside = v
                 continue
             outside = v if mpmath.isfinite(v) else inside
-            for _ in range(CLOSER):
+            for _ in range(HALVES):
                 middle = (inside + outside) / 2
                 inside, outside = (middle, outside) if hold(middle) else (inside, middle)
             out.append(inside)

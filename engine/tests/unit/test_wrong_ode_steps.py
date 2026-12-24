@@ -1,0 +1,156 @@
+"""Wrong steps of differential equations: the verifier must refuse every one of them.
+
+Every step of a correct solution is changed on purpose: a term or a factor more in its
+result, another starting value, a condition that is shifted. A change that the verifier
+accepts would be an error that a reader could be shown. The equations are chosen so that
+every rule for equations of the first order occurs."""
+
+import re
+from collections.abc import Iterator
+from dataclasses import replace
+from pathlib import Path
+
+import pytest
+
+from incal import pipeline_ode
+from incal.core.steps import Derivation, Step, VStatus
+from incal.ir.build import add, mul, neg, num
+from incal.ir.nodes import And, Eq, Expr, Frac, Ge, Gt, Le, Lt, Or, Pow, Sym, Tuple
+from incal.pipeline import solve
+from incal.present.schema import StepDoc
+from incal.present.text import to_text
+from incal.verify.ode_steps import verify_ode_steps
+from incal.verify.odes import Ode
+
+GOOD = (VStatus.PASSED, VStatus.NUMERIC)
+VALUES = ("ode.start-put", "ode.start-constant", "ode.letter-put", "ode.letter-value")
+INTERVALS = ("ode.start-interval", "ode.start-side", "ode.start-edge")
+
+EQUATIONS = [
+    r"y'=x^2",
+    r"y'=\frac{x}{y}",
+    r"yy'=y",
+    r"y'=xy+x+y+1",
+    r"xy'+y=\sin x",
+    r"y'+2y=e^x",
+    r"(2x+y)dx+(x+2y)dy=0",
+    r"y'=|y|",
+    r"y'+y=y^2",
+    r"y'=\frac{x+y}{x}",
+    r"y'=(x+y)^2",
+    r"(y')^2-(x+y)y'+xy=0",
+    r"(y')^2=4y",
+    r"y=xy'+\sqrt{1+(y')^2}",
+    r"y'=y^2,\ y(0)=1",
+    r"y'=\frac{y}{x},\ y(-1)=2",
+    r"y'=y\cot x,\ y(\frac{\pi}{2})=2",
+    r"y'=\frac{x}{y},\ y(0)=0",
+    r"y'=\sqrt{x},\ y(0)=1",
+    r"y'=3y^{2/3},\ y(0)=0",
+    r"\frac{du}{dt}=\frac{2t+\sec^2 t}{2u},\ u(0)=-5",
+    r"x^2\frac{dy}{dx}-2xy=3y^4,\ y(1)=\frac{1}{2}",
+    r"xy'=y,\ y(0)=1",
+    r"2xy'=y,\ y(0)=0",
+    r"xy'=ky,\ y(1)=2,\ y(2)=8",
+    r"y'=2y,\ y(0)=1,\ y(1)=3",
+]
+
+Checked = tuple[Derivation, Ode, tuple[Expr, ...]]
+
+
+def _accepted(step: Step) -> bool:
+    return step.verification is not None and step.verification.status in GOOD
+
+
+@pytest.fixture
+def checked(monkeypatch: pytest.MonkeyPatch) -> list[Checked]:
+    """The solutions that the pipeline has found correct."""
+    found: list[Checked] = []
+
+    def record(d: Derivation, ode: Ode, conditions: tuple[Expr, ...] = (), *rest: object) -> object:
+        out = verify_ode_steps(d, ode, conditions, *rest)  # type: ignore[arg-type]
+        if all(map(_accepted, out.steps)):
+            found.append((d, ode, conditions))
+        return out
+
+    monkeypatch.setattr(pipeline_ode, "verify_ode_steps", record)
+    return found
+
+
+def _changed(e: Expr, x: Sym, times: bool, rule: str) -> Expr | None:
+    if isinstance(e, Eq):
+        by = num(1) if rule in VALUES else Pow(x, num(7))
+        return Eq(e.lhs, mul(e.rhs, x) if times else add(e.rhs, by))
+    if isinstance(e, Or | And | Tuple):
+        first = _changed(e.children()[0], x, times, rule)
+        return None if first is None else type(e)((first, *e.children()[1:]))
+    return None
+
+
+def _shifted(c: Expr, by: Expr) -> Iterator[Expr]:
+    """The condition with one of its bounds at another place."""
+    if isinstance(c, And):
+        for i, one in enumerate(c.items):
+            for new in _shifted(one, by):
+                yield And((*c.items[:i], new, *c.items[i + 1 :]))
+    elif isinstance(c, Lt | Le | Gt | Ge):
+        up = isinstance(c, Lt | Le) == isinstance(c.lhs, Sym)
+        move = by if up else neg(by)
+        at_left = not isinstance(c.lhs, Sym)
+        yield type(c)(add(c.lhs, move), c.rhs) if at_left else type(c)(c.lhs, add(c.rhs, move))
+
+
+def _wrong(step: Step, x: Sym) -> Iterator[Step]:
+    for times in (False, True):
+        after = (
+            None
+            if times and step.rule_id in VALUES
+            else _changed(step.after, x, times, step.rule_id)
+        )
+        # 0·x is still 0
+        if after is not None and "0*x" not in to_text(after):
+            yield replace(step, after=after, children=())
+    for i, (name, value) in enumerate(step.bindings):
+        if name in ("at", "value"):
+            other = (name, add(value, num(1)))
+            changed = (*step.bindings[:i], other, *step.bindings[i + 1 :])
+            yield replace(step, bindings=changed, children=())
+    for condition in step.conditions_added:
+        by = num(2) if step.rule_id == "ode.factor" else Frac(num(1), num(10))
+        for move in (by, neg(by)) if step.rule_id in INTERVALS else (by,):
+            for new in _shifted(condition, move):
+                yield replace(step, conditions_added=(new,), children=())
+
+
+@pytest.mark.parametrize("equation", EQUATIONS)
+def test_every_changed_step_is_refused(equation: str, checked: list[Checked]) -> None:
+    document = solve(equation)
+    assert document["status"] != "unsolved"
+    assert checked
+    accepted, tried = [], 0
+    for d, ode, conditions in checked[-3:]:
+        for i, step in enumerate(d.steps):
+            for wrong in _wrong(step, ode.x):
+                tried += 1
+                steps = (*d.steps[:i], wrong)
+                result = verify_ode_steps(replace(d, steps=steps), ode, conditions).steps[i]
+                if _accepted(result):
+                    where = "; ".join(map(to_text, wrong.conditions_added))
+                    accepted.append((wrong.rule_id, to_text(wrong.after), where))
+    assert not accepted
+    assert tried > 0
+
+
+def test_the_equations_have_steps_of_every_rule() -> None:
+    def rules(steps: list[StepDoc]) -> Iterator[str]:
+        for s in steps:
+            yield s["rule_id"]
+            yield from rules(s["children"])
+
+    used = {r for e in EQUATIONS for r in rules(solve(e)["steps"])}
+    source = "".join(
+        p.read_text() for p in sorted(Path(pipeline_ode.__file__).parent.glob("solvers/odes/*.py"))
+    )
+    written = {f"ode.{name}" for name in re.findall(r"q\.fact\(\s*\"([a-z-]+)\"", source)}
+    assert len(written) > 40
+    assert not written - used
