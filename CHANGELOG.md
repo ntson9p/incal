@@ -10,12 +10,27 @@ version is a new `/vN/` and `incal.solution/N`).
 
 ## [Unreleased] — Phase 5, on the branch `phase-5`
 
-Sums and series ([ADR-0019](docs/adr/0019-sums-and-series.md)). These are
+Sums and series ([ADR-0019](docs/adr/0019-sums-and-series.md)) and differential
+equations ([ADR-0020](docs/adr/0020-differential-equations.md)). These are
 additions to `incal.solution/1`: tasks, rule ids, message keys and error
 keys are open sets, and the schema does not change.
 
 ### Added
 
+- Contracts for differential equations (P5.9). The parser reads
+  `y''+4y=\sin x,\ y(0)=1`, `\frac{d^2y}{dx^2}`, `dy/dx`, `\ddot{x}`, `y^{(4)}`,
+  differentials (`x\,dy = y\,dx`), derivatives of an expression
+  (`\frac{d}{dx}(xy) = x`), starting values, conditions and systems of two
+  equations. New assumptions: `differential-form`, `derivative-order` and
+  `value-product`, each with its other reading. Differential equations have no
+  solver yet and are answered `unsolved` with `ode-not-yet` or
+  `ode-system-not-yet`; what will not be supported has a message of its own
+  (`route-ode-…`).
+- A check for answers of differential equations: that they solve the equation, have
+  the given values, and leave no solution out (`y = 0` for `y' = y^2`). It asks no
+  engine.
+- Two answers that differ in one sign print as one, `y = \pm \sqrt{x}` (so far
+  only for differential equations).
 - Contracts for sums, products and series (P5.0). The parser reads
   `\sum_{k=1}^{n} k^2`, `\sum_{n \ge 1} \frac{1}{n^2}`, `\prod`, `n!` and
   `\binom{n}{k}`. An input that could be read in two ways is refused with
@@ -202,6 +217,9 @@ keys are open sets, and the schema does not change.
 
 ### Changed
 
+- A derivative of `y` prints as it was written: `y' = xy` was printed as
+  `\frac{dy}{dx} = xy`.
+- `\dot{x}` is no longer `parse-unsupported`.
 - The limit of a constant has a rule and an explanation of its own
   (`lim.constant`).
 - `\lim_{n\to\infty} \sin(n\pi)` is 0; `n` was read as a real variable, for

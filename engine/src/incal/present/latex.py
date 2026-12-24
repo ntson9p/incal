@@ -48,6 +48,7 @@ from incal.ir.nodes import (
     Le,
     Limit,
     Lt,
+    Meta,
     Mul,
     NamedSet,
     Ne,
@@ -132,6 +133,31 @@ def is_chain(e: Expr) -> bool:
     return False
 
 
+def plus_minus(e: Expr) -> Expr | None:
+    """``y = \\pm\\sqrt{x}`` for ``y = \\sqrt{x} \\text{ or } y = -\\sqrt{x}`` with the
+    hint ``pm``: the second equation, its minus sign marked with ``pm``. The two may
+    differ in that sign only (``\\frac{1 \\pm \\sqrt{x}}{2}``)."""
+    if not (isinstance(e, Or) and "pm" in e.hints() and len(e.items) == 2):
+        return None
+    first, second = e.items
+    if not (isinstance(first, Eq) and isinstance(second, Eq) and first.lhs == second.lhs):
+        return None
+    rhs = _both_signs(first.rhs, second.rhs)
+    return None if rhs is None else Eq(first.lhs, rhs)
+
+
+def _both_signs(a: Expr, b: Expr) -> Expr | None:
+    if b == Neg(a) or (isinstance(a, Int) and isinstance(b, Int) and a.value == -b.value > 0):
+        return Neg(a, Meta(hints=("pm",)))
+    x, y = a.children(), b.children()
+    places = [i for i, (u, v) in enumerate(zip(x, y, strict=False)) if u != v]
+    if len(x) != len(y) or len(places) != 1 or a.rebuild(y) != b:
+        return None  # not the same but for one place
+    (i,) = places
+    found = _both_signs(x[i], y[i])
+    return None if found is None else b.rebuild((*y[:i], found, *y[i + 1 :]))
+
+
 def is_system(e: Expr) -> bool:
     """A system of equations (an ``and`` with the hint ``system``): written
     as ``\\begin{cases} … \\\\ … \\end{cases}``, one item per line."""
@@ -166,10 +192,29 @@ def prime_function(e: Derivative) -> Apply | None:
     return None
 
 
+def _primes(order: int) -> str:
+    return "'" * order if order <= MAX_PRIMES else f"^{{({order})}}"
+
+
 def _primed(f: Apply, order: int, argument: str) -> str:
     """``f'(x)``: the name, ``order`` primes or ``(order)``, the argument."""
-    primes = "'" * order if order <= MAX_PRIMES else f"^{{({order})}}"
-    return f"{_symbol(f.fn)}{primes}{paren(argument)}"
+    return f"{_symbol(f.fn)}{_primes(order)}{paren(argument)}"
+
+
+MAX_DOTS = 2
+
+
+def primed_dependent(e: Expr) -> str | None:
+    """How a derivative of ``y`` is written in a differential equation given with
+    primes or dots: ``y'``, ``y''``, ``\\dot{y}`` (the hints ``prime`` and ``dot``,
+    ADR-0020 §3); None for ``\\frac{dy}{dx}``."""
+    if not (isinstance(e, Derivative) and is_dependent(e.expr)):
+        return None
+    assert isinstance(e.expr, Apply)
+    name = _symbol(e.expr.fn)
+    if "dot" in e.hints() and e.order <= MAX_DOTS:
+        return f"\\{'d' * e.order}ot{{{name}}}"
+    return f"{name}{_primes(e.order)}" if "prime" in e.hints() else None
 
 
 MAX_SUBSCRIPTS = 3
@@ -204,11 +249,14 @@ def partial_subscripts(e: Derivative) -> tuple[Apply, tuple[Sym, ...]] | None:
     return inner, tuple(path)
 
 
-def prime_at(e: At) -> Apply | None:
-    """``f(x)`` when ``e`` is such a derivative at a point: ``f'(-1)``."""
-    if isinstance(e.expr, Derivative) and e.var == e.expr.var:
-        return prime_function(e.expr)
-    return None
+def prime_at(e: At) -> str | None:
+    """``f'`` when ``e`` is such a derivative at a point: ``f'(-1)``."""
+    if not (isinstance(e.expr, Derivative) and e.var == e.expr.var):
+        return None
+    f = prime_function(e.expr)
+    if f is not None:
+        return f"{_symbol(f.fn)}{_primes(e.expr.order)}"
+    return primed_dependent(e.expr)
 
 
 def precedence(expr: Expr) -> int:
@@ -218,7 +266,9 @@ def precedence(expr: Expr) -> int:
     if isinstance(expr, Claim):
         return PREC_REL if PHRASES[expr.kind].layout in ("relation", "side") else 0
     if isinstance(expr, Derivative) and (
-        prime_function(expr) is not None or partial_subscripts(expr) is not None
+        prime_function(expr) is not None
+        or primed_dependent(expr) is not None
+        or partial_subscripts(expr) is not None
     ):
         return PREC_ATOM
     if isinstance(expr, At) and prime_at(expr) is not None:
@@ -226,7 +276,7 @@ def precedence(expr: Expr) -> int:
     if is_system(expr):
         return PREC_ATOM
     if isinstance(expr, (And, Or)):
-        return 0
+        return PREC_REL if plus_minus(expr) is not None else 0
     if isinstance(expr, (Eq, Approx, Ne, Lt, Le, Gt, Ge, In)):
         return PREC_REL
     if isinstance(expr, Union):
@@ -299,7 +349,7 @@ class _Printer:
             return self._mul(e, path)
         if isinstance(e, Neg):
             inner = self.p(e.arg, (*path, 0), PREC_MUL)
-            return f"-{inner}"
+            return f"\\pm {inner}" if "pm" in e.hints() else f"-{inner}"
         if isinstance(e, Frac):
             num = self.p(e.num, (*path, 0), 0)
             den = self.p(e.den, (*path, 1), 0)
@@ -313,6 +363,8 @@ class _Printer:
             return f"\\sqrt[{self.p(e.index, (*path, 1), 0)}]{{{rad}}}"
         if isinstance(e, Apply):
             return self._apply(e, path, force_parens=False)
+        if (written := primed_dependent(e)) is not None:
+            return written
         if isinstance(e, Derivative) and is_dependent(e.expr):
             # dy/dx for a dependent variable y = y(x) (implicit differentiation)
             assert isinstance(e.expr, Apply)
@@ -337,9 +389,8 @@ class _Printer:
             else:
                 op = f"\\frac{{{d.strip()}^{{{e.order}}}}}{{{d}{var}^{{{e.order}}}}}"
             return f"{op}{paren(self.p(e.expr, (*path, 0), 0))}"
-        if isinstance(e, At) and (f := prime_at(e)) is not None:
-            assert isinstance(e.expr, Derivative)
-            return _primed(f, e.expr.order, self.p(e.point, (*path, 2), 0))
+        if isinstance(e, At) and (written := prime_at(e)) is not None:
+            return f"{written}{paren(self.p(e.point, (*path, 2), 0))}"
         if isinstance(e, At):
             body = self.p(e.expr, (*path, 0), 0)
             var = self.p(e.var, (*path, 1), PREC_ATOM)
@@ -408,6 +459,9 @@ class _Printer:
             assert isinstance(e, And)
             lines = [self.p(t, (*path, i), 0) for i, t in enumerate(e.items)]
             return f"\\begin{{cases}} {' \\\\ '.join(lines)} \\end{{cases}}"
+        both = None if self.highlights else plus_minus(e)
+        if both is not None:
+            return self._node(both, path)
         if isinstance(e, (And, Or)):
             items = [self.p(t, (*path, i), PREC_REL) for i, t in enumerate(e.items)]
             return f" {CONNECTIVES[type(e).__name__]} ".join(items)
@@ -443,7 +497,8 @@ class _Printer:
                 s = self.p(t, tp, PREC_ADD)
                 parts.append(paren(s) if isinstance(t, Add) and "group" in t.hints() else s)
             elif isinstance(t, Neg) and tp not in self.highlights:
-                parts.append(f" - {self.p(t.arg, (*tp, 0), PREC_MUL)}")
+                sign = "\\pm" if "pm" in t.hints() else "-"
+                parts.append(f" {sign} {self.p(t.arg, (*tp, 0), PREC_MUL)}")
             elif isinstance(t, Int) and t.value < 0 and tp not in self.highlights:
                 parts.append(f" - {-t.value}")
             else:
@@ -523,6 +578,8 @@ class _Printer:
         if isinstance(e.base, (Frac, Rat)):
             # \left(\frac{a}{b}\right)^{n}: on a bare fraction the exponent
             # would sit on the denominator
+            return f"{paren(self.p(e.base, (*path, 0), 0))}^{{{exp}}}"
+        if primed_dependent(e.base) is not None:  # (y')^{2}
             return f"{paren(self.p(e.base, (*path, 0), 0))}^{{{exp}}}"
         if isinstance(e.base, Root) and not isinstance(e.exp, Int):
             return f"{paren(self.p(e.base, (*path, 0), 0))}^{{{exp}}}"  # (\\sqrt{2})^{n}
@@ -749,6 +806,8 @@ def _needs_cdot(prev: Expr, prev_plain: str, nxt_plain: str) -> bool:
     """Juxtaposition would misread: ``3`` ``2`` → 32, ``2`` ``\\frac12`` →
     a mixed number, an operator followed by a factor (``\\frac{d}{dx}``,
     ``\\lim``), ``f`` ``(x+1)`` → the call ``f(x+1)``."""
+    if primed_dependent(prev) is not None:  # y' \\cdot (x + 1), not the call y'(x + 1)
+        return nxt_plain.startswith(("(", "\\left("))
     if isinstance(prev, (Derivative, Limit)):
         return True
     head = prev.base if isinstance(prev, Pow) else prev

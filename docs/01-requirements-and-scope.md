@@ -99,8 +99,8 @@ Difficulty: ★ easy to give human-like steps, ★★ medium, ★★★ hard.
 | Taylor / Maclaurin series | `taylor` task | own rules (derivatives at a point, known-series composition) | SymPy `series`, Maxima `taylor` | ★★ | 3 |
 | Series convergence tests | `\sum_{n=1}^\infty \frac{1}{n^2}` | own test strategy (divergence, p, ratio, root, comparison, integral, alternating) | SymPy `is_convergent`, numeric | ★★★ | 5 |
 | Finite/infinite sums | `\sum_{k=1}^{n}k^2` | own rules (telescoping, geometric, formulas) | SymPy `summation` | ★★ | 5 |
-| First-order ODEs (separable, linear, exact, Bernoulli, homogeneous) | `\frac{dy}{dx}=xy` | `classify_ode` hint → own templates | SymPy `dsolve`, residual check | ★★ | 5 |
-| Second-order linear ODEs (const. coeff., undetermined coeff., variation of parameters, Cauchy–Euler) | `y''+3y'+2y=0` | same | SymPy `dsolve` | ★★★ | 5 |
+| First-order ODEs (separable, linear, exact, Bernoulli, homogeneous) | `\frac{dy}{dx}=xy` | own rules, one method per form ([ADR-0020](adr/0020-differential-equations.md)) | own check of the equation and of missing solutions; engines | ★★ | 5 |
+| Second-order linear ODEs (const. coeff., undetermined coeff., variation of parameters, Cauchy–Euler) | `y''+3y'+2y=0` | same | same | ★★★ | 5 |
 | Laplace / inverse Laplace transform | `\mathcal{L}\{t e^{t}\}` | table + properties + partial fractions | SymPy | ★★ | 5 |
 | Double / triple integrals (iterated) | `\int_0^1\int_0^x xy\,dy\,dx` | repeated single-integral steps | SymPy | ★★ | 6 |
 | Gradient, divergence, curl, directional derivative | `\nabla f` | own rules | SymPy | ★ | 6 |

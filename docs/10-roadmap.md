@@ -533,8 +533,8 @@ ADR's: the period of `\sin^2 x` (SymPy: `2\pi`), the domain of `x^{2/3}`
 Taylor, Laurent, Puiseux and asymptotic series; convergence tests; finite and
 infinite sums and products (telescoping, known series, Gosper/Zeilberger
 through the portfolio); recurrences and generating functions; first- and
-second-order ODEs via `classify_ode` + templates, initial-value problems,
-numeric ODE methods (Euler, Runge–Kutta); Laplace, Fourier, Mellin and Z
+second-order ODEs, initial-value problems, numeric ODE methods (Euler,
+Runge–Kutta); Laplace, Fourier, Mellin and Z
 transforms and inverses; Fourier series. (Compiled Rubi rules are not part
 of it: the Phase 2 spike did not choose that route,
 [ADR-0016](adr/0016-no-runtime-rubi-provider.md).)
@@ -556,12 +556,14 @@ questions. The work packages, in order:
 | P5.6 | `series`: Laurent, Puiseux and asymptotic expansions, at a number, on one side of it, and at infinity: with the general term and the numbers for which it is the function when there is a simple one, else the first terms with `O(\ldots)`; the other side in a note; Stirling's series for `n!` and `\Gamma`, and `\operatorname{erf}`, `\operatorname{Ei}` and `\operatorname{li}` for large arguments. 484 textbook expansions agree with coefficients that mpmath finds from values of the function, and in more than 600 random problems no answer was wrong. The sets in the answers of `taylor` and `series` are now shown to be right on the whole of them. What is not solved is listed in [ADR-0019](adr/0019-sums-and-series.md) (Consequences) | done (2026-12-24) |
 | P5.7 | Recurrences: linear with constant coefficients (characteristic equation), first order with any coefficients, those that a new sequence makes linear, several sequences, `T(n) = 2T(\frac{n}{2}) + n`, and `a_n` with constants when no first value is given; 116 textbook recurrences agree with their elements. `generating_function`: `G(x)`, where it converges, and `a_n` (65 textbook sequences). Zeilberger's algorithm, which proves sums of binomial coefficients by a recurrence (`\sum_{k=0}^{n} \binom{2k}{k}\binom{2n-2k}{n-k} = 4^n`), and gives the recurrence when there is no formula (`\sum \binom{n}{k}^3`): of 168 sums 151 are answered, 139 of them proven, and in about 1,900 random ones no value was wrong. What is not solved is listed in [ADR-0019](adr/0019-sums-and-series.md) (Consequences) | done (2026-12-24) |
 | P5.8 | Corpora for sums, series, expansions and recurrences: 560 problems written by an agent that had not seen incal ([series_v1.md](../engine/tests/corpora/series_v1.md)), with references by SymPy and mpmath that CI computes again. The engine of P5.7 solved 537 of them with full steps, and no answer was wrong. New methods for what was left: exponents such as `n^2` and `n!`, one bound for every `x`, signs taken out of an angle or a logarithm, two sums in the other order, differences over a row of binomials, second-order recurrences with `n` in the coefficients. Now 555 are solved; the other 5 are known limits, listed there. The CI job `series` checks every answer, every step and that the results do not depend on the hash seed | done (2026-12-24) |
-| P5.9 | ODE contracts (its own ADR and product questions) | |
-| P5.10 | First-order ODEs: separable, linear, exact, Bernoulli, homogeneous; initial values | |
-| P5.11 | Second-order linear ODEs: constant coefficients, undetermined coefficients, variation of parameters, Cauchy–Euler; initial values | |
-| P5.12 | Numerical ODE methods (Euler, Runge–Kutta) with tables; power-series solutions; ODE corpora and gate | |
-| P5.13 | Transform contracts (its own ADR and product questions); Laplace transforms and inverses, ODEs by Laplace | |
-| P5.14 | Fourier series; Fourier, Mellin and Z transforms; corpora and gate; the phase's exit review | |
+| P5.9 | Contracts for differential equations ([ADR-0020](adr/0020-differential-equations.md)), with the product owner's choices of 2026-12-24: a formula for `y` when it is simple, every solution in the answer, the first terms of a series and decimal values when there is no formula, two linear equations now and larger systems in Phase 6. The parser reads derivatives in every usual notation, differentials, starting values and systems; the router names what is not supported. The check of answers is built before the solvers: it finds the solutions that an answer leaves out. On 75 textbook equations SymPy's own answers have every solution for 40 and miss some for 21 | done (2026-12-24) |
+| P5.10 | First-order equations: direct integration, separable, linear, exact, Bernoulli, homogeneous, substitutions, Riccati and Clairaut; the solutions that a method loses; starting values and where the answer holds; `\operatorname{erf}` in the check | |
+| P5.11 | Linear equations of the second and higher order: constant coefficients, undetermined coefficients, variation of parameters, Cauchy–Euler; equations without `y` or without `x`; starting and boundary values | |
+| P5.12 | Two linear equations with constant coefficients (as one of the second order), with their check | |
+| P5.13 | Equations without a formula: checked answers of the engines, power series, decimal values; the tasks `euler` and `runge_kutta` with tables | |
+| P5.14 | Corpora for differential equations, written by an agent that has not seen incal, and the CI gate | |
+| P5.15 | Transform contracts (its own ADR and product questions); Laplace transforms and inverses, differential equations by Laplace | |
+| P5.16 | Fourier series; Fourier, Mellin and Z transforms; corpora and gate; the phase's exit review | |
 
 ## Phase 6 — Linear algebra, multivariable and vector calculus, complex analysis (≈ 10 weeks)
 

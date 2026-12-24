@@ -47,6 +47,8 @@ Phase 5 adds sums and series (ADR-0019, :mod:`incal.router.series`):
   refused in the tasks for real variables, except in a limit.
 * ``auto`` and ``solve``: recurrences such as ``a_{n+1} = 2a_n + 1``, and
   ``generating_function`` (:mod:`incal.router.recurrences`).
+* ``auto`` and ``solve``: differential equations such as ``y' = 2xy,\\ y(0) = 1``
+  (ADR-0020, :mod:`incal.router.odes`).
 """
 
 from __future__ import annotations
@@ -79,7 +81,7 @@ from incal.ir.nodes import (
 )
 from incal.ir.normal import rational_value
 from incal.ir.subst import substitute
-from incal.router import analysis, recurrences, series
+from incal.router import analysis, odes, recurrences, series
 from incal.router.problem import (
     Iteration,
     Problem,
@@ -125,6 +127,8 @@ def route(expr: Expr, task: str = "auto") -> Problem:
     """The problem to solve for ``expr`` and the requested ``task``."""
     if task not in TASKS:
         raise RouteError("route-unknown-task", f"unknown task {task!r}")
+    if task in ("auto", "solve") and odes.is_ode(expr):
+        return odes.ode_problem(expr, task)
     if recurrences.has_elements(expr) or task in recurrences.TASKS:
         return recurrences.recurrence_problem(expr, task)
     if task in series.TASKS:

@@ -1,0 +1,320 @@
+r"""The check of an answer to a differential equation (ADR-0020 §5): it solves the
+equation, it has the given values, and no solution is missing.
+
+The answers are those of SymPy's ``dsolve``; where it leaves out a solution, that is
+the case under test."""
+
+from __future__ import annotations
+
+import pytest
+
+from incal.core.steps import VStatus
+from incal.ir.nodes import Domain, Expr, Or, Sym
+from incal.ir.subst import substitute
+from incal.parse import parse_latex
+from incal.router.odes import ode_problem
+from incal.verify.intervals import UnsupportedError
+from incal.verify.ode_solutions import complete
+from incal.verify.odes import Ode, branches, fits, solves, worst
+
+GOOD = (VStatus.PASSED, VStatus.NUMERIC)
+
+
+def expr(latex: str) -> Expr:
+    return parse_latex(latex).expr
+
+
+def equation(source: str) -> Ode:
+    problem = ode_problem(expr(source), "solve")
+    assert problem.ode is not None
+    return problem.ode
+
+
+def answer(ode: Ode, *parts: str) -> Expr:
+    r"""``y = …`` for each part, joined by "or"; ``y`` is the function."""
+    y = {Sym(name): f for name, f in zip(ode.names, ode.functions, strict=True)}
+    found = tuple(substitute(expr(p), y) for p in parts)
+    return found[0] if len(found) == 1 else Or(found)
+
+
+def verdicts(source: str, *parts: str, given: tuple[str, ...] = ()) -> tuple[VStatus, VStatus]:
+    """Whether every part solves the equation, whether they are all solutions."""
+    ode = equation(source)
+    found = branches(ode, answer(ode, *parts))
+    conditions = tuple(expr(c) for c in given)
+    right = worst([v for b in found for v in (solves(ode, b, conditions), fits(ode, b))])
+    return right.status, complete(ode, found, conditions).status
+
+
+# -- complete answers ------------------------------------------------------------------------------
+@pytest.mark.parametrize(
+    ("source", "parts"),
+    [
+        (r"y' = xy", [r"y = C e^{x^2/2}"]),
+        (r"y' = 3x^2", [r"y = x^3 + C"]),
+        (r"y' = \frac{x}{y}", [r"y = \sqrt{x^2+C}", r"y = -\sqrt{x^2+C}"]),
+        (r"y' = \frac{x}{y}", [r"y^2 - x^2 = C"]),
+        (r"y' = y^2", [r"y = -\frac{1}{x+C}", r"y = 0"]),
+        (r"y' = y(1-y)", [r"y = \frac{1}{1+Ce^{-x}}", r"y = 0"]),
+        (r"y' = y(1-y)", [r"y = \frac{C}{C+e^{-x}}", r"y = 1"]),
+        (r"y' = 1+y^2", [r"y = \tan(x+C)"]),
+        (r"y' = e^{x-y}", [r"y = \ln(e^x+C)"]),
+        (r"y' = \frac{x^2+1}{3y^2+1}", [r"y^3 + y = \frac{x^3}{3} + x + C"]),
+        (r"y' + y = x", [r"y = x - 1 + Ce^{-x}"]),
+        (r"xy' + y = \sin x", [r"y = \frac{C-\cos x}{x}"]),
+        (r"y' - \frac{y}{x} = \ln x", [r"y = \frac{x\ln^2 x}{2} + Cx"]),
+        (r"y' = \frac{x+y}{x}", [r"y = x\ln|x| + Cx"]),
+        (r"y' + y = y^2", [r"y = \frac{1}{1+Ce^x}", r"y = 0"]),
+        (r"(2x+y) + (x+2y)y' = 0", [r"x^2 + xy + y^2 = C"]),
+        (r"y = xy' + (y')^2", [r"y = Cx + C^2", r"y = -\frac{x^2}{4}"]),
+        (r"(y')^2 = 4y", [r"y = (x+C)^2", r"y = 0"]),
+        (r"(y')^2 = y^2", [r"y = Ce^x", r"y = Ce^{-x}"]),
+        (r"y'' + 4y = 0", [r"y = C_1\cos(2x) + C_2\sin(2x)"]),
+        (r"y'' - 6y' + 9y = 0", [r"y = (C_1 + C_2x)e^{3x}"]),
+        (r"y''' - y' = 0", [r"y = C_1 + C_2e^x + C_3e^{-x}"]),
+        (r"x^2y'' + xy' - y = 0", [r"y = C_1x + \frac{C_2}{x}"]),
+        (r"xy'' + y' = 0", [r"y = C_1 + C_2\ln|x|"]),
+    ],
+)
+def test_complete_answers_are_accepted(source: str, parts: list[str]) -> None:
+    right, all_of_them = verdicts(source, *parts)
+    assert right in GOOD
+    assert all_of_them in GOOD
+
+
+# -- answers that leave out solutions --------------------------------------------------------------
+@pytest.mark.parametrize(
+    ("source", "parts"),
+    [
+        (r"y' = y^2", [r"y = -\frac{1}{x+C}"]),
+        (r"y' = y(1-y)", [r"y = \frac{1}{1+Ce^{-x}}"]),
+        (r"y' = \frac{x}{y}", [r"y = \sqrt{x^2+C}"]),
+        (r"y' + y = y^2", [r"y = \frac{1}{1+Ce^x}"]),
+        (r"y' + \frac{y}{x} = xy^2", [r"y = \frac{1}{x(C-x)}"]),
+        (r"y = xy' + (y')^2", [r"y = Cx + C^2"]),
+        (r"(y')^2 = 4y", [r"y = (x+C)^2"]),
+        (r"(y')^2 = y^2", [r"y = Ce^x"]),
+        (r"y' = \sin(x+y)", [r"y = -x - 2\arctan\left(1+\frac{2}{x+C}\right)"]),
+        (r"y' = \frac{y}{x}+\tan\frac{y}{x}", [r"y = x\arcsin(Cx)"]),
+        (r"y' = \frac{x+y}{x}", [r"y = x\ln x + Cx"]),
+        (r"y' + y = x", [r"y = x - 1"]),
+        (r"y'' + 4y = 0", [r"y = C\cos(2x)"]),
+        (r"y'' + 4y = 0", [r"y = C_1\cos(2x) + C_2\cos(2x)"]),
+        (r"y'' - y = 0", [r"y = C_1e^x + C_2\cdot 3e^x"]),
+    ],
+)
+def test_answers_without_all_solutions_are_refused(source: str, parts: list[str]) -> None:
+    right, all_of_them = verdicts(source, *parts)
+    assert right in GOOD
+    assert all_of_them is VStatus.FAILED
+
+
+# -- constant solutions of y' = h(x) k(y) ----------------------------------------------------------
+CONSTANTS = [
+    # the equation, its relation, its constant solutions
+    (
+        r"y' = \frac{4(y-\frac{11}{10})^2}{x^2+1}",
+        r"-\frac{1}{4y-\frac{22}{5}} = \arctan x + C",
+        [r"\frac{11}{10}"],
+    ),
+    (r"y' = y(100-y)", r"\ln|y| - \ln|y-100| = 100x + C", ["0", "100"]),
+    (
+        r"y' = e^x(y-1)(y-\frac{11}{10})",
+        r"10\ln|y-\frac{11}{10}| - 10\ln|y-1| = e^x + C",
+        ["1", r"\frac{11}{10}"],
+    ),
+    (
+        r"y' = (y-\frac{11}{10})(y-\frac{6}{5})",  # both between two places of the grid
+        r"10\ln|y-\frac{6}{5}| - 10\ln|y-\frac{11}{10}| = x + C",
+        [r"\frac{11}{10}", r"\frac{6}{5}"],
+    ),
+    (r"y' = x(y-1000)^2", r"-\frac{1}{y-1000} = \frac{x^2}{2} + C", ["1000"]),
+    (
+        r"y' = (y^2-2)\cos x",
+        r"\frac{\sqrt{2}}{4}\ln|y-\sqrt{2}| - \frac{\sqrt{2}}{4}\ln|y+\sqrt{2}| = \sin x + C",
+        [r"\sqrt{2}", r"-\sqrt{2}"],
+    ),
+    (r"y' = 2x(y-20)", r"\ln|y-20| = x^2 + C", ["20"]),
+]
+
+
+@pytest.mark.parametrize(("source", "relation", "constants"), CONSTANTS)
+def test_every_constant_solution_is_needed(
+    source: str, relation: str, constants: list[str]
+) -> None:
+    lines = [f"y = {c}" for c in constants]
+    right, all_of_them = verdicts(source, relation, *lines)
+    assert right in GOOD
+    assert all_of_them in GOOD
+    for i in range(len(lines)):
+        assert verdicts(source, relation, *lines[:i], *lines[i + 1 :])[1] is VStatus.FAILED
+
+
+def test_whole_numbers_as_constants() -> None:
+    ode = equation(r"y' = \sin y")
+    k = {Sym("k"): Sym("k", Domain.INTEGER)}
+    relation = answer(ode, r"\ln|\tan\frac{y}{2}| = x + C")
+
+    def found(line: str) -> tuple[VStatus, VStatus]:
+        parts = branches(ode, Or((relation, substitute(answer(ode, line), k))))
+        return worst([solves(ode, p) for p in parts]).status, complete(ode, parts).status
+
+    assert all(status in GOOD for status in found(r"y = k\pi"))
+    assert found(r"y = 2k\pi")[1] is VStatus.FAILED
+    assert found(r"y = k")[0] is VStatus.FAILED
+
+
+# -- wrong answers ---------------------------------------------------------------------------------
+@pytest.mark.parametrize(
+    ("source", "part"),
+    [
+        (r"y' = xy", r"y = Ce^{x^2}"),
+        (r"y' = xy", r"y = e^{x^2/2} + C"),
+        (r"y' = \frac{x}{y}", r"y = \sqrt{x^2} + C"),
+        (r"y' = \frac{x}{y}", r"y^2 + x^2 = C"),
+        (r"y' = y^2", r"y = \frac{1}{x+C}"),
+        (r"y' = y^2", r"y = 1"),
+        (r"y' + y = x", r"y = x + 1 + Ce^{-x}"),
+        (r"y'' + 4y = 0", r"y = C_1\cos(4x) + C_2\sin(4x)"),
+        (r"y'' + y = \sin x", r"y = C_1\cos x + C_2\sin x + \frac{x\cos x}{2}"),
+        (r"x^2y'' + xy' - y = 0", r"y = C_1x + \frac{C_2}{x^2}"),
+    ],
+)
+def test_wrong_answers_are_refused(source: str, part: str) -> None:
+    ode = equation(source)
+    (branch,) = branches(ode, answer(ode, part))
+    assert solves(ode, branch).status is VStatus.FAILED
+
+
+def test_an_answer_with_both_signs_has_its_parts() -> None:
+    ode = equation(r"y' = \frac{x}{y}")
+    both = answer(ode, r"y = \sqrt{x^2+C}", r"y = -\sqrt{x^2+C}")
+    parts = branches(ode, Or((both, answer(ode, r"y = 0"))))
+    assert [solves(ode, p).status in GOOD for p in parts] == [True, True, False]
+
+
+def test_rational_answers_are_checked_exactly() -> None:
+    ode = equation(r"y' = y^2")
+    (branch,) = branches(ode, answer(ode, r"y = -\frac{1}{x+C}"))
+    found = solves(ode, branch)
+    assert found.status is VStatus.PASSED
+    assert "exact" in found.method
+
+
+def test_large_numbers_that_cancel_do_not_refuse_an_answer() -> None:
+    # e^{-2x} has some 300 digits at one of the random places.
+    ode = equation(r"y' + 2y = 4")
+    (good, bad) = branches(ode, answer(ode, r"y = 2 + Ce^{-2x}", r"y = 3 + Ce^{-2x}"))
+    assert solves(ode, good).status in GOOD
+    assert solves(ode, bad).status is VStatus.FAILED
+
+
+def test_an_answer_that_holds_on_one_side_needs_its_condition() -> None:
+    ode = equation(r"y' = \sqrt{y}")
+    parts = branches(ode, answer(ode, r"y = \frac{(x+C)^2}{4}"))
+    assert solves(ode, parts[0]).status is VStatus.FAILED
+    assert solves(ode, parts[0], (expr(r"x > -C"),)).status in GOOD
+
+
+def test_a_condition_of_the_input_limits_the_check() -> None:
+    logarithm = r"y = C_1 + C_2\ln x"
+    assert verdicts(r"xy'' + y' = 0", logarithm)[1] is VStatus.FAILED
+    assert verdicts(r"xy'' + y' = 0", logarithm, given=(r"x > 0",))[1] in GOOD
+
+
+# -- starting values -------------------------------------------------------------------------------
+@pytest.mark.parametrize(
+    ("source", "part"),
+    [
+        (r"y' = y^2, y(0) = 1", r"y = \frac{1}{1-x}"),
+        (r"y' = \frac{x}{y}, y(0) = 2", r"y = \sqrt{x^2+4}"),
+        (r"y' = \frac{x}{y}, y(0) = -2", r"y = -\sqrt{x^2+4}"),
+        (r"y'' + y = 0, y(0) = 1, y'(0) = 2", r"y = \cos x + 2\sin x"),
+        (r"y' = \frac{x^2+1}{3y^2+1}, y(0) = 1", r"y^3 + y = \frac{x^3}{3} + x + 2"),
+        (r"y' + 2y = 4, y(0) = 5", r"y = 2 + 3e^{-2x}"),
+    ],
+)
+def test_one_solution_has_the_starting_values(source: str, part: str) -> None:
+    right, alone = verdicts(source, part)
+    assert right in GOOD
+    assert alone is VStatus.PASSED
+
+
+@pytest.mark.parametrize(
+    ("source", "part"),
+    [
+        (r"y' = y^2, y(0) = 1", r"y = -\frac{1}{x+1}"),
+        (r"y' = \frac{x}{y}, y(0) = 2", r"y = -\sqrt{x^2+4}"),
+        (r"y'' + y = 0, y(0) = 1, y'(0) = 2", r"y = \cos x + \sin x"),
+        (r"y' = \frac{x^2+1}{3y^2+1}, y(0) = 1", r"y^3 + y = \frac{x^3}{3} + x"),
+    ],
+)
+def test_an_answer_without_the_starting_values_is_refused(source: str, part: str) -> None:
+    ode = equation(source)
+    (branch,) = branches(ode, answer(ode, part))
+    assert solves(ode, branch).status in GOOD
+    assert fits(ode, branch).status is VStatus.FAILED
+
+
+def test_values_that_fit_several_solutions_are_not_called_one_solution() -> None:
+    # y = 0 and y = x²/4 (x ≥ 0) both start at 0.
+    ode = equation(r"y' = \sqrt{y}, y(0) = 0")
+    found = complete(ode, branches(ode, answer(ode, r"y = 0")))
+    assert found.status is VStatus.UNKNOWN
+    assert "more than one solution" in found.method
+
+
+def test_values_at_two_places_do_not_prove_one_solution() -> None:
+    found = verdicts(r"y'' + y = 0, y(0) = 0, y(\pi) = 0", r"y = 0")
+    assert found == (VStatus.PASSED, VStatus.UNKNOWN)
+
+
+def test_the_check_says_what_it_cannot_do() -> None:
+    ode = equation(r"x' = y, y' = -x")
+    with pytest.raises(UnsupportedError):
+        complete(ode, ())
+    with pytest.raises(UnsupportedError):
+        branches(ode, expr(r"y = \cos t"))
+
+
+def test_the_check_is_the_same_each_time() -> None:
+    ode = equation(r"y' = \frac{x}{y}")
+    parts = branches(ode, answer(ode, r"y = \sqrt{x^2+C}"))
+    assert complete(ode, parts) == complete(ode, parts)
+
+
+# -- conditions of the problem and of the answer ---------------------------------------------------
+@pytest.mark.parametrize(
+    ("source", "parts", "given"),
+    [
+        (r"y' = \sqrt{y}", [r"y = \frac{(x+C)^2}{4}", r"y = 0"], ("x > -C",)),
+        (r"y' = \sqrt{y}", [r"\sqrt{y} = \frac{x+C}{2}", r"y = 0"], ("x > -C",)),
+        (r"y' = y^2,\ x > 0", [r"y = -\frac{1}{x+C}", r"y = 0"], ()),
+        (r"y' = ky^2,\ k > 0", [r"y = -\frac{1}{kx+C}", r"y = 0"], ()),
+        (r"y' = |y|,\ y > 0", [r"y = Ce^x"], ("C > 0",)),
+        (r"y' = |y|,\ y > 0", [r"y = Ce^x"], ()),
+    ],
+)
+def test_a_condition_on_letters_that_a_part_does_not_have(
+    source: str, parts: list[str], given: tuple[str, ...]
+) -> None:
+    r"""``x > -C`` says nothing about ``y = 0``, and ``x > 0`` holds for it."""
+    right, whole = verdicts(source, *parts, given=given)
+    assert right in GOOD
+    assert whole in GOOD
+
+
+@pytest.mark.parametrize(
+    ("source", "parts", "given"),
+    [
+        (r"y' = \sqrt{y}", [r"y = \frac{(x+C)^2}{4}", r"y = 1"], ("x > -C",)),
+        (r"y' = \sqrt{y}", [r"y = \frac{(x+C)^2}{4}", r"y = 0"], ("x < -C",)),
+        (r"y' = \sqrt{y}", [r"y = \frac{(x+C)^2}{4}", r"y = 0"], ()),
+        (r"y' = y^2,\ x > 0", [r"y = -\frac{1}{x+C}", r"y = 1"], ()),
+        (r"y' = |y|", [r"y = Ce^x"], ()),
+    ],
+)
+def test_a_condition_does_not_hide_a_wrong_part(
+    source: str, parts: list[str], given: tuple[str, ...]
+) -> None:
+    assert verdicts(source, *parts, given=given)[0] is VStatus.FAILED

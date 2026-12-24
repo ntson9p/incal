@@ -7,6 +7,7 @@ from fractions import Fraction
 
 from incal.ir.nodes import And, Apply, Eq, Expr, Ge, Gt, Le, Lt, Ne, Sym
 from incal.solvers.derivative.variants import Implicit, Line
+from incal.verify.odes import Ode
 from incal.verify.recurrences import Recurrence
 
 
@@ -103,8 +104,8 @@ class Problem:
     ``integral`` (indefinite), ``definite``, ``limit``, ``equation``,
     ``inequality``, ``system``, ``iteration``, ``analysis``,
     ``optimization``, ``application``, ``identity``, ``sum``,
-    ``convergence``, ``taylor``, ``expansion``, ``recurrence`` or
-    ``generating``."""
+    ``convergence``, ``taylor``, ``expansion``, ``recurrence``,
+    ``generating`` or ``ode``."""
     shown: Expr | None = None
     """The problem as the reader wrote it, when that differs from ``goal``."""
     answer_lhs: Expr | None = None
@@ -129,6 +130,8 @@ class Problem:
     """What ``taylor`` or ``series`` expands (ADR-0019)."""
     recurrence: Recurrence | None = None
     """The recurrences and their first values (ADR-0019, P5.7)."""
+    ode: Ode | None = None
+    """The differential equations with the values given for them (ADR-0020)."""
 
 
 def is_inequality(e: Expr) -> bool:

@@ -22,7 +22,7 @@ Every IR node gets ``Meta(span=…)`` pointing into the original string.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Final
 
@@ -62,6 +62,16 @@ from incal.ir.nodes import (
 )
 from incal.ir.sequences import CALL, SUBSCRIPT
 from incal.parse import vocab
+from incal.parse.differentials import (
+    MAX_DOTS,
+    TIME,
+    form_letters,
+    has_derivative,
+    has_differentials,
+    numbered_order,
+    rows_of,
+    value_call,
+)
 from incal.parse.errors import ParseError, Span
 from incal.parse.raw import (
     RAbs,
@@ -72,6 +82,7 @@ from incal.parse.raw import (
     RBinom,
     RCall,
     RDeriv,
+    RDifferential,
     RFactorial,
     RFrac,
     RGroup,
@@ -212,6 +223,18 @@ SEQUENCE_CALL = AssumptionRule("sequence-call", "assume-sequence-call", "sequenc
 """``T(n) = 2T(n-1) + 1``: ``T(n)`` is an element of the sequence ``T``, not
 ``T`` times ``n`` (ADR-0019 §3)."""
 
+DIFFERENTIAL_FORM = AssumptionRule(
+    "differential-form", "assume-differential-form", "equation", ("product",)
+)
+"""``x\\,dy - y\\,dx = 0`` is a differential equation for ``y(x)``: ``dx`` and
+``dy`` are differentials, not products (ADR-0020 §3)."""
+DERIVATIVE_ORDER = AssumptionRule(
+    "derivative-order", "assume-derivative-order", "derivative", ("power",)
+)
+"""``y^{(4)}`` in an equation is the fourth derivative, not a power."""
+VALUE_PRODUCT = AssumptionRule("value-product", "assume-value-product", "product", ("call",))
+"""``y(x - 1)`` in a differential equation written with a bare ``y``: a product,
+not the value of ``y`` at ``x - 1``."""
 RULES_V1: tuple[AssumptionRule, ...] = (
     FN_CALL,
     FN_POWER,
@@ -223,9 +246,11 @@ RULES_V1: tuple[AssumptionRule, ...] = (
     DIFFERENTIAL,
     SEQUENCE,
     SEQUENCE_CALL,
+    DIFFERENTIAL_FORM,
+    DERIVATIVE_ORDER,
+    VALUE_PRODUCT,
 )
-"""Phase 1 rules; their messages (and the ``.reading`` attributes of every
-rule) are still to be added to ``locales/en/parse.ftl``."""
+"""The rules of later phases."""
 
 ALL_RULES: tuple[AssumptionRule, ...] = RULES + RULES_V1
 RULES_BY_ID: dict[str, AssumptionRule] = {rule.id: rule for rule in ALL_RULES}
@@ -327,6 +352,11 @@ class _Survey:
     calculus: list[str] = field(default_factory=list)  # variables of \\int, d/dx
     indexed: list[str] = field(default_factory=list)  # a in a_{n+1}
     indices: list[str] = field(default_factory=list)  # n in a_{n+1}
+    values: dict[str, list[tuple[str, Span]]] = field(default_factory=dict)  # y'(a) = 1
+    numbered: dict[str, tuple[int, Span]] = field(default_factory=dict)  # y^{(4)}
+    alone: list[str] = field(default_factory=list)  # y' without brackets after it
+    explicit: list[str] = field(default_factory=list)  # y(x), y'(x)
+    bare: list[str] = field(default_factory=list)  # y without brackets after it
 
 
 def _letter_name(raw: Raw) -> str | None:
@@ -339,19 +369,13 @@ def _letter_name(raw: Raw) -> str | None:
     return None
 
 
-def _numbered_prime(raw: Raw) -> RPrime | None:
-    """``f^{(4)}`` before a bracket: four primes, for the function letters."""
-    if not (isinstance(raw, RPow) and _letter_name(raw.base) in vocab.FUNCTION_LETTERS):
+def _numbered_prime(raw: Raw, letters: Collection[str] = vocab.FUNCTION_LETTERS) -> RPrime | None:
+    """``f^{(4)}``: four primes, for the function letters before a bracket and for
+    the unknown functions of a differential equation (``letters``)."""
+    order = numbered_order(raw)
+    if order is None or not isinstance(raw, RPow) or _letter_name(raw.base) not in letters:
         return None
-    braced = raw.exp.inner if isinstance(raw.exp, RGroup) and raw.exp.bracket == "{" else None
-    if not (isinstance(braced, RGroup) and braced.bracket == "("):
-        return None
-    order = braced.inner
-    if not (isinstance(order, RNum) and order.text.isascii() and order.text.isdigit()):
-        return None
-    if len(order.text) > 3 or int(order.text) < 1:
-        return None
-    return RPrime(raw.base, int(order.text), raw.span)
+    return RPrime(raw.base, order, raw.span)
 
 
 def _call_core(raw: Raw) -> tuple[RGroup | RTuple, list[RPow | RPrime]] | None:
@@ -377,6 +401,8 @@ def _survey(root: Raw) -> _Survey:
         if var.name not in s.bound:
             s.bound.append(var.name)
 
+    sides = _value_sides(root)
+    called: set[int] = set()  # the letters and primes before brackets; membership only
     stack: list[tuple[Raw, bool]] = [(root, False)]
     while stack:
         raw, in_partial = stack.pop()
@@ -384,6 +410,8 @@ def _survey(root: Raw) -> _Survey:
             name(raw.name)
             if in_partial and raw.name not in s.partial:
                 s.partial.append(raw.name)
+            if id(raw) not in called:
+                s.bare.append(raw.name)
         elif isinstance(raw, RIndexed):
             s.indexed.append(raw.name)
             s.indices.extend(_letters(raw.index))
@@ -398,18 +426,38 @@ def _survey(root: Raw) -> _Survey:
             letter = _letter_name(raw.base)
             if letter is not None and letter not in s.primed:
                 s.primed[letter] = raw.span
+            if letter is not None and raw.dots:
+                s.declared.setdefault(letter, []).append((TIME, raw.span))
+            if letter is not None and id(raw) not in called:
+                s.alone.append(letter)
+        elif isinstance(raw, RPow) and (order := numbered_order(raw)) is not None:
+            letter = _letter_name(raw.base)
+            if letter is not None and order > s.numbered.get(letter, (0, raw.span))[0]:
+                s.numbered[letter] = (order, raw.span)
         elif isinstance(raw, RProduct):
             for i, (f, g) in enumerate(zip(raw.factors, raw.factors[1:], strict=False)):
                 core = _call_core(g)
-                primes = f if isinstance(f, RPrime) else _numbered_prime(f)
-                letter = _letter_name(primes.base) if primes is not None else None
-                if raw.ops[i] != "juxt" or core is None or letter is None:
+                if raw.ops[i] != "juxt" or core is None:
                     continue
-                s.primed.setdefault(letter, f.span)
                 group = core[0]
                 arg = _letter_name(strip(group.inner)) if isinstance(group, RGroup) else None
-                if arg is not None:  # y'(t): y is a function of t
-                    s.declared.setdefault(letter, []).append((arg, (f.span[0], group.span[1])))
+                called.add(id(f))
+                if arg is not None and (plain := _letter_name(f)) is not None:  # y(t)
+                    s.explicit.append(plain)
+                primes = f if isinstance(f, RPrime) else _numbered_prime(f)
+                letter = _letter_name(primes.base) if primes is not None else None
+                if primes is None or letter is None:
+                    continue
+                s.primed.setdefault(letter, f.span)
+                if arg is None:
+                    continue
+                s.explicit.append(letter)
+                called.add(id(primes.base))
+                where = (arg, (f.span[0], group.span[1]))
+                if id(raw) not in sides:  # y'(t): y is a function of t
+                    s.declared.setdefault(letter, []).append(where)
+                elif "_" not in arg or letter in vocab.FUNCTION_LETTERS:
+                    s.values.setdefault(letter, []).append(where)
         elif isinstance(raw, (RIntegral, RLimit, RAt)):
             bind(raw.var)
             if isinstance(raw, RIntegral):
@@ -430,6 +478,21 @@ def _survey(root: Raw) -> _Survey:
         inside = in_partial or (isinstance(raw, RDeriv) and raw.partial)
         stack.extend((kid, inside) for kid in reversed(children(raw)))
     return s
+
+
+def _value_sides(root: Raw) -> frozenset[int]:
+    """The sides ``y'(a)`` of the equations in a list, such as ``y'(a) = 1``:
+    they need not name the variable of ``y``."""
+    rows = rows_of(root)
+    if len(rows) < 2:
+        return frozenset()
+    out: list[int] = []
+    for row in rows:
+        relation: Raw = row
+        while isinstance(relation, RRel) and relation.rel == "=":
+            out += [id(strip(s)) for s in (relation.lhs, relation.rhs) if value_call(s)]
+            relation = relation.lhs
+    return frozenset(out)
 
 
 def _is_infinity(raw: Raw) -> bool:
@@ -604,7 +667,15 @@ class _Interpreter:
             *(n for names in self.called.values() for n in names),
         }
         self.d_variable = False  # d read as a variable somewhere
+        rows = rows_of(raw)
+        self.listed = len(rows) > 1
+        self.equations = [r for r in rows if isinstance(r, RRel) and r.rel == "="]
+        self.form = form_letters(raw) if has_differentials(raw) else None
+        self.numbered = self._numbered()
         self.deps = self._dependents()
+        self.differential = bool(self.deps) and (
+            bool(self.numbered) or any(has_derivative(r) for r in self.equations)
+        )  # a differential equation
 
     def assume(
         self,
@@ -626,10 +697,18 @@ class _Interpreter:
         """Each letter written as a function (``\\frac{dy}{dx}``, ``y'``,
         ``f'(x)``) and its variable."""
         s = self.survey
+        if self.form is not None:
+            names, var = self.form
+            for name in names:
+                s.declared.setdefault(name, []).append((var, (0, len(self.source))))
+        for letter in self.numbered:
+            s.primed.setdefault(letter, s.numbered[letter][1])
         letters = [n for n in s.names if n in s.declared or n in s.primed]
         deps: dict[str, str] = {}
         for letter in letters:
             declared = s.declared.get(letter, [])
+            if not declared and letter not in s.alone:
+                declared = s.values.get(letter, [])
             if declared:
                 var = declared[0][0]
                 for other, where in declared[1:]:
@@ -670,6 +749,24 @@ class _Interpreter:
                 )
         return deps
 
+    def _numbered(self) -> list[str]:
+        """The letters whose power ``y^{(4)}`` is the fourth derivative: those with
+        another derivative in the input, and ``y`` in an equation from the third
+        order on (assumption ``derivative-order``)."""
+        out = []
+        s = self.survey
+        for letter, (order, span) in s.numbered.items():
+            alone = letter not in s.primed and letter not in s.declared
+            if alone and not (letter == "y" and order >= 3 and self.equations):
+                continue
+            power = self.override(DERIVATIVE_ORDER, "power")
+            if alone or power:
+                chosen = "power" if power else None
+                self.assume(DERIVATIVE_ORDER, (("fn", letter),), span, chosen=chosen)
+            if not power:
+                out.append(letter)
+        return out
+
     def _prime_variable(self, letter: str, dependent: list[str], where: Span) -> str:
         """The variable of ``y'`` when nothing names it: ``x`` if it occurs,
         else ``t`` if it occurs, else ``x`` (``t`` for ``x'``). Records
@@ -677,7 +774,7 @@ class _Interpreter:
         others = [n for n in self.survey.names if n not in dependent and self._is_variable(n)]
         present: list[str] = [c for c in ("x", "t") if c in others]
         if not present:
-            return "t" if letter == "x" else "x"
+            return "t" if "x" in dependent else "x"
         var = present[0]
         if len(present) > 1:
             var = self._chosen_variable(present, where) or var
@@ -756,13 +853,13 @@ class _Interpreter:
             return Claim(kind, (self.ir(r.lhs), self.ir(r.rhs)), Meta(span=r.span))
         node = _RELATION_NODES[r.rel]
         if isinstance(r.lhs, RRel) and r.rel == "=":  # F_1 = F_2 = 1
-            value = self.ir(r.rhs)
+            value = self._side(r.rhs)
             named: list[Expr] = []
             chain: Raw = r.lhs
             while isinstance(chain, RRel):
-                named.append(self.ir(chain.rhs))
+                named.append(self._side(chain.rhs))
                 chain = chain.lhs
-            named.append(self.ir(chain))
+            named.append(self._side(chain))
             equal = tuple(Eq(e, value, Meta(span=r.span)) for e in reversed(named))
             return And(equal, Meta(hints=("system",), span=r.span))
         if isinstance(r.lhs, RRel):
@@ -771,7 +868,23 @@ class _Interpreter:
             left = _RELATION_NODES[first.rel](self.ir(first.lhs), middle, Meta(span=first.span))
             right = node(middle, self.ir(r.rhs), Meta(span=(first.rhs.span[0], r.span[1])))
             return And((left, right), Meta(span=r.span))
+        if r.rel == "=":
+            return Eq(self._side(r.lhs), self._side(r.rhs), Meta(span=r.span))
         return node(self.ir(r.lhs), self.ir(r.rhs), Meta(span=r.span))
+
+    def _side(self, raw: Raw) -> Expr:
+        """One side of an equation: in a list with a differential equation, ``y(0)``
+        is the value of ``y`` at 0, not a product (ADR-0020 §3)."""
+        found = value_call(raw) if self.listed and self.differential else None
+        if found is None:
+            return self.ir(raw)
+        f, group = found
+        name = _letter_name(f)
+        if name not in self.deps or name in vocab.FUNCTION_LETTERS:
+            return self.ir(raw)
+        if any(n == self.deps[name] or n in self.deps for n in _letters(group)):
+            return self.ir(raw)
+        return Apply(name, (self.ir(group.inner),), Meta(span=(f.span[0], group.span[1])))
 
     def _point(self, raw: RTuple) -> Tuple:
         _check_commas(raw)
@@ -840,9 +953,15 @@ class _Interpreter:
         if isinstance(raw, RProduct):
             return self._divide(self._items(raw.factors, raw.ops), raw.span)
         if isinstance(raw, RPow):
+            numbered = _numbered_prime(raw, self.numbered)
+            if numbered is not None:
+                return self._prime(numbered)
             return Pow(self.ir(raw.base), self.ir(raw.exp), meta)
+        if isinstance(raw, RDifferential):
+            return self._differential(raw)
         if isinstance(raw, RFrac):
-            return Frac(self.ir(raw.num), self.ir(raw.den), meta)
+            quotient = self._differential_quotient(raw)
+            return quotient or Frac(self.ir(raw.num), self.ir(raw.den), meta)
         if isinstance(raw, RRoot):
             index = self.ir(raw.index) if raw.index is not None else Int(2)
             return Root(self.ir(raw.radicand), index, meta)
@@ -956,6 +1075,10 @@ class _Interpreter:
         while i < n:
             op = ops[i - 1] if i else "juxt"
             f = factors[i]
+            after = ops[i] if i + 1 < n else "juxt"
+            if n > 1 and self._is_divided(f) and after not in ("slash", "div"):
+                i += 1  # M dx + N dy = 0 is divided by dx
+                continue
             if i + 1 < n and ops[i] == "juxt":
                 g = factors[i + 1]
                 self._factorial_call(f, g)
@@ -1007,7 +1130,8 @@ class _Interpreter:
             if op not in ("slash", "div"):
                 current.append((e, w))
                 continue
-            num = _mul(current)
+            slope = [(d, w1) for d, w1 in current if self.form and isinstance(d, Derivative)]
+            num = _mul([f for f in current if f not in slope] or [(Int(1), current[0][1])])
             den: list[_Factor] = [(e, w)]
             if j < len(items) and items[j][0] == "juxt":
                 k = j
@@ -1023,7 +1147,8 @@ class _Interpreter:
                     j = k
             hints = ("slash",) if op == "slash" else ()
             frac_span = (current[0][1][0], den[-1][1][1])
-            current = [(Frac(num, _mul(den), Meta(hints=hints, span=frac_span)), frac_span)]
+            quotient = Frac(num, _mul(den), Meta(hints=hints, span=frac_span))
+            current = [(quotient, frac_span), *slope]  # x dy/y as (x/y)(dy/dx)
         return _mul(current, span)
 
     def _mixed(self, f: Raw, g: Raw) -> Expr | None:
@@ -1058,7 +1183,7 @@ class _Interpreter:
         group, wraps = found
         args = group.items if isinstance(group, RTuple) else (group.inner,)
         where = (f.span[0], group.span[1])
-        f = _numbered_prime(f) or f
+        f = _numbered_prime(f, (*vocab.FUNCTION_LETTERS, *self.numbered)) or f
         call: Expr
         special = self._element_call(f, args, where) or self._special_letter_call(f, group, where)
         if isinstance(group, RTuple) and not group.commas and special is None:
@@ -1071,7 +1196,7 @@ class _Interpreter:
             name = _letter_name(f.base)
             if name is None or not self._prime_call(name, args):
                 return None
-            call = self._derivative_call(name, f.order, args, where)
+            call = self._derivative_call(name, f, args, where)
         elif isinstance(f, RPow):
             name = _letter_name(f.base)
             if name not in vocab.FUNCTION_LETTERS:
@@ -1099,7 +1224,9 @@ class _Interpreter:
             call = Pow(self._apply(name, args, where), power, Meta(hints=("fn_power",), span=where))
         else:
             name = _letter_name(f)
-            if name is None or not self._is_call(name, args):
+            if name is None:
+                return None
+            if not (self._is_call(name, args) or self._is_other_call(name, args, where)):
                 return None
             if self._as_product(name, args, where):
                 return None
@@ -1154,6 +1281,29 @@ class _Interpreter:
             name in self.deps and len(args) == 1 and _letter_name(strip(args[0])) == self.deps[name]
         )
 
+    def _is_other_call(self, name: str, args: tuple[Raw, ...], where: Span) -> bool:
+        """In a differential equation, ``P(x)`` is a function of the variable, and
+        ``y(x-1)`` a value of ``y`` when ``y`` is written ``y(x)`` everywhere else;
+        beside a bare ``y`` it is a product (assumption ``value-product``)."""
+        if not self.differential or len(args) != 1:
+            return False
+        if name not in self.deps:
+            variables = self.deps.values()
+            return name not in variables and _letter_name(strip(args[0])) in variables
+        used = _letters(args[0])
+        if self.deps[name] not in used or name in used:
+            return False
+        s = self.survey
+        if name in s.explicit and name not in s.alone and name not in s.bare:
+            return True
+        call = self.override(VALUE_PRODUCT, "call")
+        written = (("fn", name), ("argument", self._written(args[0])))
+        self.assume(VALUE_PRODUCT, written, where, chosen="call" if call else None)
+        return call
+
+    def _written(self, raw: Raw) -> str:
+        return self.source[raw.span[0] : raw.span[1]]
+
     def _prime_call(self, name: str, args: tuple[Raw, ...]) -> bool:
         """``y'(…)`` is a value of the derivative: ``f'`` before anything,
         another letter before a variable or a constant (``y'(1+x)`` is a
@@ -1175,10 +1325,12 @@ class _Interpreter:
         return product
 
     def _apply(self, name: str, args: tuple[Raw, ...], where: Span) -> Apply:
-        hints = ("dependent",) if name in self.deps and name not in vocab.FUNCTION_LETTERS else ()
+        own = name in self.deps and name not in vocab.FUNCTION_LETTERS
+        own = own and _letter_name(strip(args[0])) == self.deps[name]  # y(x), not y(x - 1)
+        hints = ("dependent",) if own else ()
         return Apply(name, tuple(self.ir(a) for a in args), Meta(hints=hints, span=where))
 
-    def _derivative_call(self, name: str, order: int, args: tuple[Raw, ...], where: Span) -> Expr:
+    def _derivative_call(self, name: str, f: RPrime, args: tuple[Raw, ...], where: Span) -> Expr:
         """``f'(x)`` → the derivative of ``f(x)``; ``f'(2)`` → that derivative
         at ``x = 2``."""
         if len(args) != 1:
@@ -1190,11 +1342,15 @@ class _Interpreter:
         hints = () if name in vocab.FUNCTION_LETTERS else ("dependent",)
         arg = strip(args[0])
         letter = _letter_name(arg)
+        if self.differential and name in self.deps and letter != self.deps[name]:
+            letter = None  # y'(a) = 1
         var = self._sym(letter if letter is not None else self.deps[name], None)
         function = Apply(name, (var,), Meta(hints=hints, span=where))
-        derivative = Derivative(function, var, order, Meta(span=where))
+        derivative = Derivative(function, var, f.order, self._primed(f, where))
         if letter is not None:
             return derivative
+        if self.differential and "dot" not in derivative.hints():  # y'(0), y a function of t
+            derivative = Derivative(function, var, f.order, Meta(hints=("prime",), span=where))
         return At(derivative, var, self.ir(arg), Meta(span=where))
 
     def _call(self, raw: RCall) -> list[_Factor]:
@@ -1333,10 +1489,51 @@ class _Interpreter:
         name = _letter_name(raw.base)
         if name is not None and name in self.deps:
             var = self._sym(self.deps[name], None)
-            return Derivative(
-                self._dependent(name, raw.base.span), var, raw.order, Meta(span=raw.span)
-            )
+            meta = self._primed(raw, raw.span)
+            return Derivative(self._dependent(name, raw.base.span), var, raw.order, meta)
         return self._expression_prime(self.ir(raw.base), raw.order, raw.span)
+
+    def _primed(self, raw: RPrime, where: Span) -> Meta:
+        """A differential equation written with primes or dots is printed that way
+        (``y'(t) = y(t)`` as ``\\frac{dy}{dt} = y``, to show the variable)."""
+        name = _letter_name(raw.base)
+        shown = raw.dots or name not in self.deps or self.deps[name] == _usual_variable(name)
+        if not self.differential or not shown:
+            return Meta(span=where)
+        hint = "dot" if raw.dots and raw.order <= MAX_DOTS else "prime"
+        return Meta(hints=(hint,), span=where)
+
+    def _is_divided(self, raw: Raw) -> bool:
+        """The differential of the variable, by which an equation such as
+        ``M\\,dx + N\\,dy = 0`` is divided."""
+        if not isinstance(raw, RDifferential) or self.form is None:
+            return False
+        return raw.var.name == self.form[1]
+
+    def _differential(self, raw: RDifferential) -> Expr:
+        """``dy`` as ``\\frac{dy}{dx}``, ``dx`` as 1."""
+        if self._is_divided(raw):
+            return Int(1, Meta(span=raw.span))
+        name = raw.var.name
+        var = self._sym(self.deps[name], None)
+        return Derivative(self._dependent(name, raw.span), var, 1, Meta(span=raw.span))
+
+    def _differential_quotient(self, raw: RFrac) -> Expr | None:
+        """``\\frac{x\\,dy}{y}`` as ``\\frac{x}{y}\\frac{dy}{dx}``."""
+        num = strip(raw.num)
+        factors = num.factors if isinstance(num, RProduct) else (num,)
+        if self.form is None or (isinstance(num, RProduct) and num.ops != ("juxt",) * len(num.ops)):
+            return None
+        found = [i for i, f in enumerate(factors) if isinstance(f, RDifferential)]
+        if not found or self._is_divided(factors[found[0]]):
+            return None
+        i = found[0]
+        rest = (*factors[:i], *factors[i + 1 :])
+        meta = Meta(span=raw.span)
+        top: Expr = Int(1, Meta(span=factors[i].span))
+        if rest:
+            top = self._divide(self._items(rest, ("juxt",) * (len(rest) - 1)), raw.num.span)
+        return Mul((Frac(top, self.ir(raw.den), meta), self.ir(factors[i])), meta)
 
     def _expression_prime(self, expr: Expr, order: int, where: Span) -> Derivative:
         """``(…)'``: the derivative with respect to ``x``, else ``t``, else the
@@ -1365,6 +1562,11 @@ class _Interpreter:
 
 
 # -- helpers -----------------------------------------------------------------------
+def _usual_variable(name: str | None) -> str:
+    """The variable of ``y'`` when nothing names it."""
+    return TIME if name == "x" else "x"
+
+
 _PRODUCT: Expr = Sym("product reading")
 """Marker (compared by identity): the product reading of ``\\psi(x)`` was
 chosen."""

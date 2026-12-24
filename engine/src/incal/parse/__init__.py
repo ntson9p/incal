@@ -21,6 +21,9 @@ brackets, ``|x|``; the elementary functions (``\\sin`` … ``\\ln \\exp \\log``,
 Phase 4 adds the relations ``< \\le > \\ge \\ne`` and chains of two, and
 systems (:mod:`incal.parse.system`): ``\\begin{cases}`` and the like, one
 relation per line.
+Phase 5 adds sums, sequences and differential equations: values such as
+``y(0) = 1``, ``M\\,dx + N\\,dy = 0``, ``dy/dx``, ``\\dot{x}``, ``y^{(4)}``
+(ADR-0020 §3, :mod:`incal.parse.differentials`).
 
 Never uses ``eval``/``sympify``/``parse_expr``; does not import SymPy.
 Any string either parses or raises :class:`ParseError`; input size and
@@ -31,8 +34,15 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
+from incal.parse.differentials import has_differentials, is_form
 from incal.parse.errors import ParseError, Span
-from incal.parse.interpret import ABS_BARS, COMMA_LIST, check_overrides, interpret
+from incal.parse.interpret import (
+    ABS_BARS,
+    COMMA_LIST,
+    DIFFERENTIAL_FORM,
+    check_overrides,
+    interpret,
+)
 from incal.parse.normalize import normalize
 from incal.parse.pratt import MAX_DEPTH, MAX_DIGITS, Parser
 from incal.parse.raw import Raw, RSystem
@@ -65,7 +75,7 @@ def parse_latex(source: str, overrides: Mapping[str, str] | None = None) -> Pars
     try:
         decimal = chosen.get(COMMA_LIST.id) == "decimal"
         tokens = normalize(scan(source, decimal_comma=decimal))
-        raw, extra = _read(tokens, source, chosen)
+        raw, extra = _with_differentials(tokens, source, chosen)
         if decimal:
             numbers = [t for t in tokens if t.kind is Kind.NUM]
             extra.extend(
@@ -79,8 +89,30 @@ def parse_latex(source: str, overrides: Mapping[str, str] | None = None) -> Pars
     return ParseResult(expr, assumptions)
 
 
-def _read(
+def _with_differentials(
     tokens: list[Token], source: str, overrides: Mapping[str, str]
+) -> tuple[Raw, list[Assumption]]:
+    """The raw tree, with ``dx`` and ``dy`` read as differentials when the input
+    is a differential equation such as ``M\\,dx + N\\,dy = 0`` (ADR-0020 §3), else
+    as products."""
+    if all(t.kind is not Kind.LETTER or t.text != "d" for t in tokens):
+        return _read(tokens, source, overrides)
+    try:
+        raw, extra = _read(tokens, source, overrides)
+    except ParseError:
+        return _read(tokens, source, overrides, differentials=False)
+    if not has_differentials(raw):
+        return raw, extra
+    whole = (0, len(source))
+    if is_form(raw) and overrides.get(DIFFERENTIAL_FORM.id) != "product":
+        return raw, [*extra, DIFFERENTIAL_FORM.make((), whole)]
+    stated = [DIFFERENTIAL_FORM.make((), whole, chosen="product")] if is_form(raw) else []
+    raw, extra = _read(tokens, source, overrides, differentials=False)
+    return raw, [*extra, *stated]
+
+
+def _read(
+    tokens: list[Token], source: str, overrides: Mapping[str, str], *, differentials: bool = True
 ) -> tuple[Raw, list[Assumption]]:
     """The raw tree and the assumptions the parser made (``abs-bars``,
     ``comma-list``).
@@ -95,18 +127,22 @@ def _read(
         raws: list[Raw] = []
         found: list[Assumption] = []
         for row in rows:
-            raw_row, extra_row = _read(row, source, overrides)
+            raw_row, extra_row = _read(row, source, overrides, differentials=differentials)
             raws.append(raw_row)
             found.extend(extra_row)
         return RSystem(tuple(raws), span), found
-    parser = Parser(tokens, source)
+
+    def reader(flip_bar: int | None = None) -> Parser:
+        return Parser(tokens, source, flip_bar=flip_bar, differentials=differentials)
+
+    parser = reader()
     try:
         raw = parser.parse()
     except ParseError:
         if not parser.ambiguous_bars:
             raise
         try:  # the only reading that parses
-            return Parser(tokens, source, flip_bar=parser.ambiguous_bars[0]).parse(), []
+            return reader(parser.ambiguous_bars[0]).parse(), []
         except ParseError:
             pass
         raise
@@ -114,7 +150,7 @@ def _read(
     if parser.ambiguous_bars:
         bar = parser.ambiguous_bars[0]
         try:
-            nested = Parser(tokens, source, flip_bar=bar).parse()
+            nested = reader(bar).parse()
         except ParseError:
             return raw, extra
         where = (tokens[bar].start, tokens[bar].end)

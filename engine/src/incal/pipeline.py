@@ -79,6 +79,8 @@ from incal.ir.subst import substitute
 from incal.pipeline_analysis import KINDS as ANALYSIS_KINDS
 from incal.pipeline_analysis import solve_analysis_problem, unsolved
 from incal.pipeline_generating import solve_generating_problem
+from incal.pipeline_ode import KINDS as ODE_KINDS
+from incal.pipeline_ode import solve_ode_problem
 from incal.pipeline_recurrence import KINDS as RECURRENCE_KINDS
 from incal.pipeline_recurrence import solve_recurrence_problem
 from incal.pipeline_series import KINDS as SERIES_KINDS
@@ -256,6 +258,8 @@ def _solve_problem(
         return solve_generating_problem(source, problem, bundle)
     if problem.kind in RECURRENCE_KINDS:
         return solve_recurrence_problem(source, problem, bundle)
+    if problem.kind in ODE_KINDS:
+        return solve_ode_problem(source, problem, bundle)
     if problem.kind in SERIES_KINDS:
         return solve_series_problem(source, problem, bundle)
     outcome = _calculus_outcome(problem, bundle.locale, clock, use_oracle, complete=complete)

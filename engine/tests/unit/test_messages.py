@@ -130,6 +130,7 @@ def test_every_parser_assumption_has_a_message() -> None:
         "var": "t",
         "list": "1,5",
         "decimal": "1.5",
+        "argument": "x-1",
     }
     assert set(RULES) <= set(ALL_RULES)
     for rule in ALL_RULES:

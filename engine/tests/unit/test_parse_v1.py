@@ -116,8 +116,11 @@ def test_phase_0_rules_are_unchanged_and_new_rules_are_separate() -> None:
         "differential",
         "sequence",
         "sequence-call",
+        "differential-form",
+        "derivative-order",
+        "value-product",
     ]
-    assert len(RULES_BY_ID) == len(ALL_RULES) == 15
+    assert len(RULES_BY_ID) == len(ALL_RULES) == 18
 
 
 def test_every_rule_has_message_keys_for_each_reading() -> None:

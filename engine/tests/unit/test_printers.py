@@ -249,3 +249,54 @@ def test_statements_and_sets_print() -> None:
     for expr, latex, text in cases:
         assert to_latex(expr) == latex
         assert to_text(expr) == text
+
+
+def _with_both_signs(first: str, second: str) -> Or:
+    e = [parse_latex(s).expr for s in (first, second)]
+    return Or((e[0], e[1]), Meta(hints=("pm",)))
+
+
+@pytest.mark.parametrize(
+    ("first", "second", "latex", "text"),
+    [
+        (r"y=\sqrt{x}", r"y=-\sqrt{x}", r"y = \pm \sqrt{x}", "y = ±sqrt(x)"),
+        (r"y=x+\sqrt{x}", r"y=x-\sqrt{x}", r"y = x \pm \sqrt{x}", "y = x ± sqrt(x)"),
+        (
+            r"y=\frac{1+\sqrt{x}}{2}",
+            r"y=\frac{1-\sqrt{x}}{2}",
+            r"y = \frac{1 \pm \sqrt{x}}{2}",
+            "y = (1 ± sqrt(x))/2",
+        ),
+        (r"y=e^{\sqrt{x}}", r"y=e^{-\sqrt{x}}", r"y = e^{\pm \sqrt{x}}", "y = e^(±sqrt(x))"),
+        (r"y=3", r"y=-3", r"y = \pm 3", "y = ±3"),
+    ],
+)
+def test_two_equations_with_both_signs_print_as_one(
+    first: str, second: str, latex: str, text: str
+) -> None:
+    both = _with_both_signs(first, second)
+    assert to_latex(both) == latex
+    assert to_text(both) == text
+    assert " or " in to_text(Or(both.items))  # without the hint
+
+
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [
+        (r"y=\sqrt{x}", r"y=-\sqrt{x+1}"),
+        (r"y=\sqrt{x}", r"z=-\sqrt{x}"),
+        (r"y=\sin x", r"y=\cos x"),
+        (r"y=x+\sqrt{x}", r"y=-x-\sqrt{x}"),
+    ],
+)
+def test_equations_that_differ_in_more_than_a_sign_stay_two(first: str, second: str) -> None:
+    both = _with_both_signs(first, second)
+    assert to_latex(both) == to_latex(Or(both.items))
+    assert "\\pm" not in to_latex(both)
+
+
+def test_both_signs_next_to_another_answer() -> None:
+    both = _with_both_signs(r"y=\sqrt{x}", r"y=-\sqrt{x}")
+    whole = Or((both, parse_latex("y=0").expr))
+    assert to_latex(whole) == r"y = \pm \sqrt{x} \text{ or } y = 0"
+    assert to_text(whole) == "y = ±sqrt(x) or y = 0"

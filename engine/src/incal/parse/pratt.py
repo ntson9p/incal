@@ -36,6 +36,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from incal.parse import vocab
+from incal.parse.differentials import differential_places, numbered_order
 from incal.parse.errors import ParseError, Span
 from incal.parse.raw import (
     RAbs,
@@ -46,6 +47,7 @@ from incal.parse.raw import (
     RBinom,
     RCall,
     RDeriv,
+    RDifferential,
     RFactorial,
     RFrac,
     RGroup,
@@ -185,6 +187,8 @@ def _are_elements(chain: Raw) -> bool:
     if not (isinstance(chain, RProduct) and len(chain.factors) == 2):
         return False
     letter, index = chain.factors
+    if isinstance(letter, RPrime) or numbered_order(letter) is not None:  # y(0) = y'(0) = 1
+        letter = letter.base if isinstance(letter, (RPrime, RPow)) else letter
     return isinstance(letter, RLetter) and isinstance(strip(index), RNum)
 
 
@@ -211,10 +215,17 @@ class Parser:
 
     ``flip_bar``: the token index of an ambiguous ``|`` to read as opening a
     nested bar instead of closing (the alternative reading of ``|a|b|c|``).
+    ``differentials``: read ``dx`` and ``dy`` in ``M\\,dx + N\\,dy = 0`` as
+    differentials, not as products (ADR-0020 §3).
     """
 
     def __init__(
-        self, tokens: Sequence[Token], source: str, *, flip_bar: int | None = None
+        self,
+        tokens: Sequence[Token],
+        source: str,
+        *,
+        flip_bar: int | None = None,
+        differentials: bool = True,
     ) -> None:
         self._toks = tokens
         self._src = source
@@ -229,6 +240,9 @@ class Parser:
         self._flip_bar = flip_bar
         self._runs = _differential_runs(tokens)
         self._braces = _brace_pairs(tokens)
+        sizes = {i: _differential_size(tokens, i) for i, run in enumerate(self._runs) if run}
+        found = differential_places(tokens, sizes, self._braces) if differentials else ()
+        self._forms = frozenset(found)
         self.ambiguous_bars: list[int] = []
         self.list_commas: list[Span] = []
 
@@ -379,6 +393,11 @@ class Parser:
                     span,
                     "parse-missing-operand",
                 )
+            if self._pos in self._forms:
+                return RDifferential(*self._differential())
+            slashed = self._slashed_derivative()
+            if slashed is not None:
+                return slashed
             self._advance()
             return RLetter(t.text, t.span)
         if t.kind is Kind.FN:
@@ -407,6 +426,8 @@ class Parser:
                 return self._big_operator()
             if t.text == "binom":
                 return self._binom()
+            if t.text in vocab.DOTS:
+                return self._dots()
         elif t.kind is Kind.CHAR:
             if t.text in _CLOSER:
                 return self._group(self._advance(), tuples=t.text == "(")
@@ -709,6 +730,73 @@ class Parser:
         else:  # the numerator closed the innermost integral of this level
             self._pending, self._pending_level = found, len(self._levels)
         return RFrac(num, den, whole)
+
+    def _slashed_derivative(self) -> RDeriv | None:
+        """``dy/dx``, ``d^2y/dx^2`` written with a slash, outside an integral."""
+        above = self._marked(self._pos, script_first=True)
+        if above is None or self._levels[-1].integrals:
+            return None
+        y, order, i = above
+        if not self._tok(i).is_char("/"):
+            return None
+        below = self._marked(i + 1, script_first=False)
+        if below is None or below[1] != order or order < 1:
+            return None
+        x, _, end = below
+        if x.text == y.text:
+            return None
+        start = self._peek()
+        self._prev = self._tok(end - 1)
+        self._pos = end
+        return RDeriv(_letter_of(x), order, _letter_of(y), _span(start, self._prev), False, True)
+
+    def _marked(self, i: int, *, script_first: bool) -> tuple[Token, int, int] | None:
+        """The letter, the order and the end of ``d^2y`` (``script_first``) or
+        ``dx^2`` at the token ``i``."""
+        d = self._tok(i)
+        if not (d.kind is Kind.LETTER and d.text == "d"):
+            return None
+        order = 1
+        i += 1
+        if script_first:
+            order, i = self._whole_script(i)
+        letter = self._tok(i)
+        if not _is_variable_token(letter) or letter.text == "d":
+            return None
+        i += 1
+        if not script_first:
+            order, i = self._whole_script(i)
+        return letter, order, i
+
+    def _whole_script(self, i: int) -> tuple[int, int]:
+        """The number in ``^2`` or ``^{2}`` at the token ``i`` and where it ends;
+        1 without one."""
+        if not self._tok(i).is_char("^"):
+            return 1, i
+        braced = self._tok(i + 1).is_char("{")
+        n = self._tok(i + 1 + braced)
+        if not (n.kind is Kind.NUM and n.text.isdigit() and 1 <= len(n.text) <= 1 + braced):
+            return 0, i
+        if braced and not self._tok(i + 3).is_char("}"):
+            return 0, i
+        return int(n.text), i + 2 + 2 * braced
+
+    def _dots(self) -> RPrime:
+        """``\\dot{x}``, ``\\ddot{x}``: derivatives with respect to ``t``."""
+        cmd = self._advance()
+        if self._peek().is_char("{"):
+            arg = self._group(self._advance(), self._arg_errors(cmd, ""))
+        else:
+            arg = self._macro_arg(cmd, "")
+        letter = strip(arg)
+        if not isinstance(letter, (RLetter, RAtom)) or _single_variable(letter) is None:
+            raise ParseError(
+                f"Dots stand over one letter, as in `\\{cmd.text}{{x}}`; they are derivatives "
+                "with respect to `t`.",
+                _span(cmd, arg),
+                "parse-derivative-form",
+            )
+        return RPrime(letter, vocab.DOTS[cmd.text], _span(cmd, arg), dots=True)
 
     def _leibniz_ahead(self, i: int) -> bool:
         """The ``{`` at ``i`` opens a numerator whose denominator starts with
@@ -1221,7 +1309,7 @@ class Parser:
         if k is Kind.TEXT:
             raise self._misplaced_phrase(t)
         if k is Kind.LETTER:
-            if self._is_differential(self._pos):
+            if self._is_differential(self._pos) or (fn_arg and self._pos in self._forms):
                 return 0
         elif k is Kind.FN:
             if fn_arg:
@@ -1619,6 +1707,10 @@ def _nest(
         node = RDeriv(var, order, node, span, partial, in_numerator)
     assert isinstance(node, RDeriv)
     return node
+
+
+def _letter_of(t: Token) -> _Var:
+    return RLetter(t.text, t.span) if t.kind is Kind.LETTER else RAtom(t.text, t.span)
 
 
 # -- token scans ---------------------------------------------------------------

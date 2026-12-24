@@ -171,12 +171,23 @@ class RDeriv:
 
 
 @dataclass(frozen=True, slots=True)
+class RDifferential:
+    """``dx`` as a factor in an equation such as ``x\\,dy - y\\,dx = 0``
+    (ADR-0020 §3); the ``dx`` of an integral belongs to its :class:`RIntegral`."""
+
+    var: RLetter | RAtom
+    span: Span
+
+
+@dataclass(frozen=True, slots=True)
 class RPrime:
-    """``base'``, ``base''`` …: ``order`` primes after ``base``."""
+    """``base'``, ``base''`` …: ``order`` primes after ``base``. ``dots``:
+    written ``\\dot{x}``, a derivative with respect to ``t`` (ADR-0020 §3)."""
 
     base: Raw
     order: int
     span: Span
+    dots: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -305,6 +316,7 @@ type Raw = (
     | RRoot
     | RCall
     | RDeriv
+    | RDifferential
     | RPrime
     | RAt
     | RIntegral
@@ -352,6 +364,8 @@ def children(raw: Raw) -> tuple[Raw, ...]:
         return (*scripts, raw.arg)
     if isinstance(raw, RDeriv):
         return (raw.var, raw.operand)
+    if isinstance(raw, RDifferential):
+        return (raw.var,)
     if isinstance(raw, RPrime):
         return (raw.base,)
     if isinstance(raw, RAt):

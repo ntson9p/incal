@@ -1,0 +1,521 @@
+r"""Whether an answer lists *every* solution of a differential equation (ADR-0020
+§5).
+
+**Linear equations** of order ``n``: the solutions form an ``n``-dimensional family
+where ``a_n(x) \ne 0``. An answer that is linear in ``n`` constants has all of them
+when the parts of the constants are independent: their Wronskian is not 0. The answer
+must have real values wherever the equation has (``\ln|x|``, not ``\ln x``).
+
+**First order**, not linear. Where ``y' = g(x, y)`` with a smooth ``g``, exactly one
+solution passes through each point. So the answer is complete when
+
+1. through random points, with every slope that the equation allows there, a listed
+   solution passes; and
+2. no solution runs unlisted along the curves on which this could fail. These are the
+   constants ``y = c``, the curves on which the constant of the answer has no value
+   (``C = -\frac{1}{y} - x`` for ``y = 0``), on which the equation has the root of 0,
+   and on which two slopes meet (envelopes).
+
+``y' = y^2`` with the answer ``y = -\frac{1}{x + C}`` fails on ``y = 0``.
+
+**Higher order**, not linear: only that the answer has a solution for random starting
+values; an answer with fewer solutions than that is refused, and more is not claimed.
+
+**Starting values**: when the equation has one value for ``y^{(n)}`` at the starting
+place and is smooth there, exactly one solution has the values (Picard's theorem).
+"""
+
+from __future__ import annotations
+
+import random
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from fractions import Fraction
+from functools import partial
+from itertools import combinations, pairwise, product
+from typing import Final
+
+import mpmath
+
+from incal.core.steps import Verification, VStatus
+from incal.ir.build import add, mul, sub
+from incal.ir.nodes import And, Domain, Expr, Ge, Gt, Int, Le, Lt, Ne, Sym
+from incal.ir.subst import free_letters, substitute
+from incal.verify.evaluate import Mpc
+from incal.verify.intervals import UnsupportedError, derivative
+from incal.verify.ode_search import (
+    critical,
+    isolate,
+    nearest,
+    polynomial,
+    real_roots,
+    roots,
+    to_mp,
+    zeros,
+)
+from incal.verify.odes import (
+    CLOSE,
+    MORE,
+    Branch,
+    Ode,
+    close,
+    draw,
+    in_letters,
+    jet,
+    real_value,
+    sides,
+)
+
+DIGITS: Final = 50
+POINTS: Final = 6
+PASSES: Final = 16
+"""Random points through which a solution must pass."""
+TRIES: Final = 80
+MAX_DEGREE: Final = 4
+"""The highest power of the highest derivative."""
+STEP: Final = Fraction(1, 64)
+STEADY: Final = mpmath.mpf("0.05")
+"""The part by which a constant may change next to its curve."""
+Env = Mapping[Sym, Mpc]
+
+
+def complete(ode: Ode, parts: Sequence[Branch], conditions: Sequence[Expr] = ()) -> Verification:
+    """Every solution of the one equation is in one of ``parts``, each of which
+    solves it (:func:`incal.verify.odes.solves`) and has the given values
+    (:func:`incal.verify.odes.fits`), as far as the ``conditions`` hold."""
+    if len(ode.names) != 1:
+        raise UnsupportedError("several functions")
+    with mpmath.workdps(DIGITS):
+        look = _Look(ode, tuple(parts), (*ode.conditions, *conditions))
+        if ode.given:
+            return look.given_values()
+        explicit = len(parts) == 1 and parts[0].formula is not None
+        if look.is_linear() and (explicit or ode.order > 1):
+            return look.independent()
+        return look.first_order() if ode.order == 1 else look.starting_values()
+
+
+def _verdict(status: VStatus, method: str) -> Verification:
+    return Verification(status, method)
+
+
+@dataclass(frozen=True)
+class Curve:
+    """A solution near one ``x``, by its values at three places."""
+
+    xs: tuple[Mpc, ...]
+    ys: tuple[Mpc, ...]
+
+    def text(self) -> str:
+        x, y = (mpmath.nstr(v[1], 6) for v in (self.xs, self.ys))
+        return f"the solution through ({x}, {y}) is not in the answer"
+
+
+class _Look:
+    """The search for solutions that the answer does not have."""
+
+    def __init__(self, ode: Ode, parts: tuple[Branch, ...], conditions: tuple[Expr, ...]) -> None:
+        self.ode, self.parts = ode, parts
+        ((lhs, rhs),) = sides(ode)
+        self.f = sub(lhs, rhs)
+        self.name, self.x = ode.names[0], ode.x
+        self.y = jet(self.name, 0)
+        self.rng = random.Random(f"{lhs!r}={rhs!r}")
+        self.letters = {s: draw(self.rng, s) for s in ode.letters}
+        """The unknown numbers of the input, fixed for the whole search."""
+        written = [in_letters(c, ode) for c in conditions]
+        own = {self.y, self.x, *ode.letters}
+        self.places = tuple(c for c in written if free_letters(c) <= own)
+        """Conditions on ``x``, ``y`` and the numbers of the input."""
+        self.of_answer = tuple(c for c in written if c not in self.places)
+        """Conditions with the constants of the answer: ``x > -C``."""
+        self.settle_letters()
+
+    def settle_letters(self) -> None:
+        """Numbers for the letters with which ``k > 0`` holds."""
+        about = [c for c in self.places if free_letters(c) <= set(self.letters)]
+        for _ in range(TRIES):
+            if all(_holds(c, self.numbers()) for c in about):
+                return
+            self.letters = {s: draw(self.rng, s) for s in self.letters}
+        raise UnsupportedError("conditions that no numbers were found for")
+
+    # -- values ----------------------------------------------------------------
+    def numbers(self) -> dict[Sym, Mpc]:
+        return {s: to_mp(q) for s, q in self.letters.items()}
+
+    def env(self, x: Mpc, *jets: Mpc, constants: Env | None = None) -> dict[Sym, Mpc]:
+        out = {**self.numbers(), self.x: x}
+        out |= {jet(self.name, k): v for k, v in enumerate(jets)}
+        return out | dict(constants or {})
+
+    def number(self) -> Mpc:
+        return to_mp(draw(self.rng, self.x, self.rng.choice((1, 1, 2))))
+
+    def residual(self, x: Mpc, *jets: Mpc) -> Mpc | None:
+        return real_value(self.f, self.env(x, *jets))
+
+    def is_inside(self, x: Mpc, *ys: Mpc) -> bool:
+        """The conditions of the problem hold; those on ``y`` where it is given."""
+        env = self.env(x, *ys)
+        return all(_holds(c, env) for c in self.places if free_letters(c) <= set(env))
+
+    def is_defined(self, x: Mpc, y: Mpc) -> bool:
+        """The equation has a value for ``y`` itself, not only next to it."""
+        env = self.env(x, y)
+        found = [d for d in critical(self.f, soft=False) if free_letters(d) <= set(env)]
+        values = [real_value(d, env) for d in found]
+        return all(v is not None and abs(v) > mpmath.mpf(10) ** -9 for v in values)
+
+    def highest(self, x: Mpc, *jets: Mpc) -> list[Mpc]:
+        """The coefficients of ``F(x, y, …, p)`` as a polynomial in the highest
+        derivative ``p``; empty where the equation has no value."""
+        values = [self.residual(x, *jets, mpmath.mpf(k)) for k in range(MAX_DEGREE + 2)]
+        known = [v for v in values if v is not None]
+        if len(known) < len(values):
+            return []
+        found = polynomial(known)
+        if found is None:
+            raise UnsupportedError("an equation that is no polynomial in its highest derivative")
+        return found
+
+    # -- linear equations ------------------------------------------------------
+    def is_linear(self) -> bool:
+        """``F(x, y, y', …)`` is ``a_0 y + a_1 y' + … + b``."""
+        n = self.ode.order + 1
+        seen = 0
+        for _ in range(TRIES):
+            x = self.number()
+            a, b = [self.number() for _ in range(n)], [self.number() for _ in range(n)]
+            line = [
+                self.residual(x, *(u + t * (v - u) for u, v in zip(a, b, strict=True)))
+                for t in (-1, 0, 1, 2)
+            ]
+            known = [v for v in line if v is not None]
+            if len(known) < len(line):
+                continue
+            rises = [v - u for u, v in pairwise(known)]
+            size = max(abs(v) for v in known)
+            if not all(close(r, rises[0], size) for r in rises):
+                return False
+            seen += 1
+            if seen == POINTS:
+                return True
+        return False
+
+    def independent(self) -> Verification:
+        n = self.ode.order
+        if len(self.parts) != 1 or self.parts[0].formula is None:
+            return _verdict(VStatus.UNKNOWN, "a linear equation with several answers")
+        constants = self.parts[0].constants
+        if len(constants) != n:
+            return _verdict(
+                VStatus.FAILED, f"{len(constants)} constants for an equation of order {n}"
+            )
+        rows = self.parts[0].derivatives(n - 1)
+        parts = [[_part(r, c, constants) for c in constants] for r in rows]
+        if not all(self.is_sum(r, line, constants) for r, line in zip(rows, parts, strict=True)):
+            return _verdict(VStatus.UNKNOWN, "the answer is not linear in its constants")
+        rest = substitute(rows[0], dict.fromkeys(constants, Int(0)))
+        seen = 0
+        for _ in range(TRIES):
+            x = self.number()
+            top = self.highest(x, *[mpmath.mpf(0)] * n) if self.is_inside(x) else []
+            if len(top) != 2:
+                continue
+            values = [[real_value(u, self.env(x)) for u in line] for line in parts]
+            known = [abs(v) for line in values for v in line if v is not None]
+            if len(known) < n * n or real_value(rest, self.env(x)) is None:
+                place = mpmath.nstr(x, 6)
+                return _verdict(VStatus.FAILED, f"the answer has no real values at x={place}")
+            if abs(mpmath.det(mpmath.matrix(values))) <= CLOSE * max(1, *known) ** n:
+                return _verdict(VStatus.FAILED, "the parts of the constants are not independent")
+            seen += 1
+            if seen == POINTS:
+                return _verdict(VStatus.PASSED, f"{n} independent solutions of order {n}")
+        return _verdict(VStatus.UNKNOWN, "too few places at which the equation has values")
+
+    def is_sum(self, e: Expr, line: Sequence[Expr], constants: tuple[Sym, ...]) -> bool:
+        """``e`` is ``u_1 C_1 + u_2 C_2 + … + `` the rest, without products of them."""
+        rest = substitute(e, dict.fromkeys(constants, Int(0)))
+        whole = add(rest, *(mul(c, u) for c, u in zip(constants, line, strict=True)))
+        seen = 0
+        for _ in range(TRIES):
+            env = self.env(self.number(), constants={c: self.number() for c in constants})
+            va, vb = real_value(e, env), real_value(whole, env)
+            if va is None or vb is None:
+                continue
+            if not close(va, vb):
+                return False
+            seen += 1
+            if seen == POINTS:
+                return True
+        return False
+
+    # -- first order -----------------------------------------------------------
+    def first_order(self) -> Verification:
+        members = [_Member(p) for p in self.parts]
+        seen = 0
+        for _ in range(TRIES):
+            x, y = self.number(), self.number()
+            if not self.is_inside(x, y) or not real_roots(self.highest(x, y)):
+                continue
+            p = self.slope_not_listed(members, x, y)
+            if p is not None:  # large numbers that cancel cost digits
+                with mpmath.workdps(MORE * DIGITS):
+                    p = self.slope_not_listed(members, x, y)
+            if p is not None:
+                px, py, slope = (mpmath.nstr(v, 6) for v in (x, y, p))
+                return _verdict(
+                    VStatus.FAILED, f"no listed solution through ({px}, {py}) has slope {slope}"
+                )
+            seen += 1
+            if seen == PASSES:
+                break
+        if seen < POINTS:
+            return _verdict(VStatus.UNKNOWN, f"the equation has slopes at {seen} points only")
+        for curve in self.special_curves(members):
+            if not any(m.contains(self, curve) for m in members):
+                return _verdict(VStatus.FAILED, curve.text())
+        return _verdict(VStatus.NUMERIC, f"a listed solution passes through each of {seen} points")
+
+    def slope_not_listed(self, members: Sequence[_Member], x: Mpc, y: Mpc) -> Mpc | None:
+        """A slope that the equation allows at the point, but no listed solution has."""
+        slopes = real_roots(self.highest(x, y))
+        return next((p for p in slopes if not any(m.passes(self, x, y, p) for m in members)), None)
+
+    def special_curves(self, members: Sequence[_Member]) -> list[Curve]:
+        """The solutions along the curves on which uniqueness can fail."""
+        places = [x for x in (self.number() for _ in range(TRIES)) if self.is_inside(x)][:2]
+        sources: dict[Expr | None, None] = dict.fromkeys(critical(self.f))
+        sources |= dict.fromkeys(d for m in members for s in m.solved for d in critical(s))
+        if any(len(self.highest(self.number(), self.number())) > 2 for _ in range(POINTS)):
+            sources[None] = None
+        out = [c for x in places for c in self.constant_solutions(x)]
+        for d in sources:
+            if d is None or not d.free_of(self.y):
+                out += [c for x in places for c in self.along(x, d)]
+        return [c for c in out if self.is_inside(c.xs[1], c.ys[1])]
+
+    def constant_solutions(self, x0: Mpc) -> list[Curve]:
+        """``y = c`` with ``F(x, c, 0) = 0`` for every ``x``."""
+        h, zero = to_mp(STEP), mpmath.mpf(0)
+        xs = (x0 - h, x0, x0 + h)
+        out = []
+        for c in zeros(lambda y: self.residual(x0, y, zero)):
+            values = [self.residual(x, c, zero) for x in (*xs, x0 + to_mp(Fraction(5, 7)))]
+            if all(v is not None and abs(v) < mpmath.mpf(10) ** -12 for v in values):
+                out.append(Curve(xs, (c, c, c)))
+        return out
+
+    def along(self, x0: Mpc, d: Expr | None) -> list[Curve]:
+        """The solutions on ``d(x, y) = 0``; without ``d`` on the curves where two
+        slopes meet."""
+
+        def value(x: Mpc, y: Mpc) -> Mpc | None:
+            if d is not None:
+                return real_value(d, self.env(x, y))
+            found = self.highest(x, y)
+            if len(found) < 3:
+                return None
+            if len(found) == 3:
+                return found[1] ** 2 - 4 * found[0] * found[2]
+            return mpmath.re(mpmath.fprod((a - b) ** 2 for a, b in combinations(roots(found), 2)))
+
+        def near(y0: Mpc, slope: Mpc, h: Mpc) -> tuple[Mpc, Mpc] | None:
+            """The curve a step ``h`` to the left and right, close to its tangent."""
+            reach = min(h, to_mp(STEP) / 64)
+            below, above = (nearest(partial(value, x0 + s), y0 + s * slope, reach) for s in (-h, h))
+            return None if below is None or above is None else (below, above)
+
+        h, out = to_mp(STEP), []
+        for y0 in zeros(partial(value, x0)):
+            slope, ends = mpmath.mpf(0), None
+            for step in (h / 1024, h):
+                ends = near(y0, slope, step)
+                if ends is None:
+                    break
+                slope = slope if step == h else (ends[1] - ends[0]) / (2 * step)
+            if ends is None or not self.is_defined(x0, y0):
+                continue
+            if self.is_solution_near(x0, y0, slope):
+                out.append(Curve((x0 - h, x0, x0 + h), (ends[0], y0, ends[1])))
+        return out
+
+    def is_solution_near(self, x0: Mpc, y0: Mpc, slope: Mpc) -> bool:
+        """``F(x_0, y_0, p) = 0`` for the slope of the curve, which is known to
+        about 8 digits; at the end of the domain from its inside."""
+        for step in (0, 1, -1):
+            v = self.residual(x0, y0 + step * mpmath.mpf(10) ** -18, slope)
+            if v is not None:
+                return bool(abs(v) < mpmath.mpf(10) ** -6)
+        return False
+
+    # -- starting values -------------------------------------------------------
+    def given_values(self) -> Verification:
+        """The values ``y, y', …, y^{(n-1)}`` at one place belong to one solution
+        for each value that the equation allows for ``y^{(n)}`` there."""
+        n = self.ode.order
+        given = {g.order: g for g in self.ode.given}
+        same_place = all(g.at == self.ode.given[0].at for g in self.ode.given)
+        if set(given) != set(range(n)) or len(self.ode.given) != n or not same_place:
+            return _verdict(VStatus.UNKNOWN, "the values are not the starting values at one place")
+        if any(p.constants for p in self.parts):
+            return _verdict(VStatus.FAILED, "the answer has constants beside the starting values")
+        x0 = real_value(given[0].at, self.numbers())
+        start = [real_value(given[k].value, self.numbers()) for k in range(n)]
+        known = [v for v in start if v is not None]
+        tops = real_roots(self.highest(x0, *known)) if x0 is not None and len(known) == n else ()
+        if not tops:
+            return _verdict(VStatus.UNKNOWN, "the equation has no value at the starting place")
+        slopes = [derivative(self.f, s) for s in (self.x, *(jet(self.name, k) for k in range(n)))]
+        last = derivative(self.f, jet(self.name, n))
+        for top in tops:
+            env = self.env(x0, *known, top)
+            size = real_value(last, env)
+            if size is None or abs(size) < CLOSE or any(real_value(s, env) is None for s in slopes):
+                return _verdict(
+                    VStatus.UNKNOWN, "more than one solution can have the starting values"
+                )
+            if not any(self.starts(p, x0, [*known, top]) for p in self.parts):
+                shown = mpmath.nstr(top, 6)
+                return _verdict(
+                    VStatus.FAILED, f"no listed solution starts with the derivative {shown}"
+                )
+        return _verdict(VStatus.PASSED, "one solution has the starting values")
+
+    def starts(self, part: Branch, x0: Mpc, wanted: Sequence[Mpc]) -> bool:
+        env = self.env(x0, wanted[0])
+        found = [real_value(v, env) for v in part.derivatives(len(wanted) - 1)]
+        return all(v is not None and close(v, w) for v, w in zip(found, wanted, strict=True))
+
+    # -- higher order ----------------------------------------------------------
+    def starting_values(self) -> Verification:
+        """The answer has a solution for random ``y, y', …`` at random ``x``."""
+        n = self.ode.order
+        found = 0
+        for _ in range(POINTS):
+            x, start = self.number(), [self.number() for _ in range(n)]
+            found += any(self.reaches(p, x, start) for p in self.parts)
+        method = f"the answer fits {found} of {POINTS} random starting values"
+        return _verdict(VStatus.FAILED if found < POINTS // 2 else VStatus.NUMERIC, method)
+
+    def reaches(self, part: Branch, x: Mpc, start: list[Mpc]) -> bool:
+        """There are constants with which the branch has the values ``start``."""
+        if len(part.constants) != len(start) or part.formula is None:
+            return False
+        rows = part.derivatives(len(start) - 1)
+
+        def gaps(*constants: Mpc) -> list[Mpc]:
+            env = self.env(x, constants=dict(zip(part.constants, constants, strict=True)))
+            out = []
+            for r, wanted in zip(rows, start, strict=True):
+                v = real_value(r, env)
+                if v is None:
+                    raise ZeroDivisionError
+                out.append(v - wanted)
+            return out
+
+        for _ in range(12):
+            guess = [self.number() for _ in start]
+            try:
+                mpmath.findroot(gaps, guess, tol=mpmath.mpf(10) ** -30, maxsteps=40)
+            except (ValueError, ZeroDivisionError, OverflowError):
+                continue
+            return True
+        return False
+
+
+class _Member:
+    """A branch with its constant solved for: ``C = \\Phi(x, y)``."""
+
+    def __init__(self, part: Branch) -> None:
+        self.part = part
+        self.solved: tuple[Expr, ...] = ()
+        if len(part.constants) > 1:
+            raise UnsupportedError("several constants in an equation of the first order")
+        if part.constants:
+            explicit = part.formula is not None
+            left = part.rhs if explicit else sub(part.lhs, part.rhs)
+            right = jet(part.name, 0) if explicit else Int(0)
+            self.solved = isolate(left, part.constants[0], right)
+
+    def gap(self, look: _Look, x: Mpc, y: Mpc, c: Mpc | None) -> Mpc | None:
+        """How far ``(x, y)`` is from the solution with the constant ``c``."""
+        env = look.env(x, y, constants={} if c is None else {self.part.constants[0]: c})
+        if not all(_holds(k, env) for k in look.of_answer if free_letters(k) <= set(env)):
+            return None
+        a, b = real_value(self.part.lhs, env), real_value(self.part.rhs, env)
+        return None if a is None or b is None else (a - b) / max(1, abs(a), abs(b))
+
+    def constants_at(self, look: _Look, x: Mpc, y: Mpc) -> list[Mpc | None]:
+        """The constants with which the branch passes through the point; None for a
+        branch without a constant."""
+        if not self.part.constants:
+            return [None]
+        found = [real_value(s, look.env(x, y)) for s in self.solved]
+        whole = self.part.constants[0].domain is Domain.INTEGER
+        return [mpmath.nint(v) if whole else v for v in found if v is not None]
+
+    def passes(self, look: _Look, x: Mpc, y: Mpc, p: Mpc) -> bool:
+        """A solution of the branch passes through ``(x, y)`` with slope ``p``."""
+        _, slope = self.part.derivatives(1)
+        for c in self.constants_at(look, x, y):
+            gap = self.gap(look, x, y, c)
+            constants = {} if c is None else {self.part.constants[0]: c}
+            v = real_value(slope, look.env(x, y, constants=constants))
+            if gap is not None and abs(gap) <= CLOSE and v is not None and close(v, p):
+                return True
+        return False
+
+    def contains(self, look: _Look, curve: Curve) -> bool:
+        """One solution of the branch is the whole curve. The curve is known to some
+        15 digits; at the end of the domain it is taken from the inside."""
+        loose, tiny = mpmath.mpf(10) ** -10, mpmath.mpf(10) ** -18
+        for aside in (0, tiny, -tiny):
+            ys = [y + aside for y in curve.ys]
+            for c in self.constants_at(look, curve.xs[1], ys[1]):
+                gaps = [self.gap(look, x, y, c) for x, y in zip(curve.xs, ys, strict=True)]
+                if all(v is not None and abs(v) < loose for v in gaps) and (
+                    c is None or self.is_steady(look, curve.xs[1], ys[1])
+                ):
+                    return True
+        return False
+
+    def is_steady(self, look: _Look, x: Mpc, y: Mpc) -> bool:
+        """The constant has a value on the curve itself. Next to ``y = 0`` the constant
+        of ``y = -\\frac{1}{x + C}`` is a huge number that seems to fit."""
+        step = mpmath.mpf(10) ** -8
+        at = self.constants_at(look, x, y)
+        for aside in (step, -step):
+            beside = self.constants_at(look, x, y + aside)
+            for c, d in product(at, beside):
+                if c is None or d is None or abs(c - d) <= STEADY * max(1, abs(c), abs(d)):
+                    return True
+        return False
+
+
+# -- small things ----------------------------------------------------------------------------------
+def _part(e: Expr, c: Sym, constants: tuple[Sym, ...]) -> Expr:
+    """``u`` in ``e = u C + …`` for an ``e`` that is linear in the constants."""
+    others: dict[Expr, Expr] = dict.fromkeys(constants, Int(0))
+    return sub(substitute(e, {**others, c: Int(1)}), substitute(e, others))
+
+
+def _holds(c: Expr, env: Env) -> bool:
+    """A condition ``a < b``, ``a \\ne b`` or a chain of them at a point."""
+    if isinstance(c, And):
+        return all(_holds(i, env) for i in c.items)
+    if not isinstance(c, (Lt, Le, Gt, Ge, Ne)):
+        raise UnsupportedError("a condition of this form")
+    a, b = real_value(c.lhs, env), real_value(c.rhs, env)
+    if a is None or b is None:
+        return False
+    if isinstance(c, Ne):
+        return bool(a != b)
+    if isinstance(c, (Gt, Ge)):
+        a, b = b, a
+    return bool(a < b if isinstance(c, (Lt, Gt)) else a <= b)
+
+
+__all__ = ["Curve", "complete"]

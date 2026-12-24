@@ -25,3 +25,4 @@ Short records of the decisions that shape `incal`. Each has a status:
 | [0017](0017-equations-and-solution-sets.md) | Equations: statements and sets in the IR, the `solve` task, steps as equivalences checked by certificates, real solutions by default | Accepted |
 | [0018](0018-function-analysis-optimization-applications.md) | Function analysis, optimization, applications and identity proofs: a task per property, claims in the IR, facts and claim certificates | Accepted |
 | [0019](0019-sums-and-series.md) | Sums, products and series: value or verdict, convergence proven before any value, `taylor`, `series` and `convergence` tasks | Accepted |
+| [0020](0020-differential-equations.md) | Differential equations: a formula for `y` when it is simple, every solution in the answer, a check for missing solutions that asks no engine | Accepted |

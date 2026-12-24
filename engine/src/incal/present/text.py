@@ -52,6 +52,7 @@ from incal.ir.nodes import (
 )
 from incal.ir.sequences import is_subscript
 from incal.present.latex import (
+    MAX_PRIMES,
     PREC_ADD,
     PREC_ATOM,
     PREC_MUL,
@@ -62,7 +63,9 @@ from incal.present.latex import (
     is_dependent,
     is_parts,
     partial_subscripts,
+    plus_minus,
     precedence,
+    primed_dependent,
 )
 
 _CONSTANTS = {
@@ -113,7 +116,7 @@ def _node(e: Expr) -> str:
         out = _p(e.terms[0], PREC_ADD)
         for t in e.terms[1:]:
             if isinstance(t, Neg):
-                out += f" - {_p(t.arg, PREC_MUL)}"
+                out += f" {'±' if 'pm' in t.hints() else '-'} {_p(t.arg, PREC_MUL)}"
             elif isinstance(t, Int) and t.value < 0:
                 out += f" - {-t.value}"
             else:
@@ -122,7 +125,7 @@ def _node(e: Expr) -> str:
     if isinstance(e, Mul):
         return "*".join(_p(f, PREC_MUL + 1 if i else PREC_MUL) for i, f in enumerate(e.factors))
     if isinstance(e, Neg):
-        return f"-{_p(e.arg, PREC_MUL)}"
+        return f"{'±' if 'pm' in e.hints() else '-'}{_p(e.arg, PREC_MUL)}"
     if isinstance(e, Frac):
         # a*b/c reads left to right as (a*b)/c, so a product needs no brackets
         num = _p(e.num, PREC_MUL + 1) if isinstance(e.num, Frac) else _p(e.num, PREC_MUL)
@@ -142,6 +145,9 @@ def _node(e: Expr) -> str:
             return f"{_p(e.args[0], PREC_ATOM)}!"
         name = _TEXT_NAMES.get(e.fn, e.fn)
         return f"{name}({', '.join(_p(a, 0) for a in e.args)})"
+    if isinstance(e, Derivative) and primed_dependent(e) is not None:
+        assert isinstance(e.expr, Apply)
+        return e.expr.fn + ("'" * e.order if e.order <= MAX_PRIMES else f"^({e.order})")
     if isinstance(e, Derivative) and is_dependent(e.expr):
         order = f"^{e.order}" if e.order > 1 else ""
         assert isinstance(e.expr, Apply)
@@ -156,6 +162,13 @@ def _node(e: Expr) -> str:
         order = f"^{e.order}" if e.order > 1 else ""
         d = "∂" if "partial" in e.hints() else "d"
         return f"{d}{order}/{d}{e.var.name}{order}({_p(e.expr, 0)})"
+    if (
+        isinstance(e, At)
+        and isinstance(e.expr, Derivative)
+        and primed_dependent(e.expr) is not None
+        and e.var == e.expr.var
+    ):
+        return f"{_p(e.expr, PREC_ATOM)}({_p(e.point, 0)})"
     if isinstance(e, At):
         return f"at({_p(e.expr, 0)}, {e.var.name} = {_p(e.point, 0)})"
     if isinstance(e, Bounds):
@@ -195,6 +208,9 @@ def _node(e: Expr) -> str:
             f"{_p(first.lhs, PREC_ADD)} {ops[type(first).__name__]} {_p(first.rhs, PREC_ADD)} "
             f"{ops[type(second).__name__]} {_p(second.rhs, PREC_ADD)}"
         )
+    both = plus_minus(e)
+    if both is not None:
+        return _node(both)
     if isinstance(e, (And, Or)):
         word = " and " if isinstance(e, And) else " or "
         return word.join(_p(t, PREC_REL) for t in e.items)

@@ -70,7 +70,7 @@ flowchart LR
 | `\int\int f\,dy\,dx`, `\iint_D` | iterated integral, innermost differential first; region integrals need region info → error with hint | — |
 | `\frac{d}{dx}`, `\frac{d^n}{dx^n}`, `\frac{dy}{dx}`, `\frac{\partial}{\partial x}` | derivative operators (applied to the following factor, or to `y` for `\frac{dy}{dx}`) | no |
 | `f'(x)`, `y''`, `(x^3+2x)'` | derivative (with respect to the main variable) | `y'` makes `y` a function of `x` (ODE context) |
-| `f^{(4)}(x)` | the fourth derivative, for the function names `f`, `g`, `h`, `F`, `G`; the order is a whole number from 1 to 999 | `x^{(4)}` and `y^{(4)}` are powers |
+| `f^{(4)}(x)` | the fourth derivative, for the function names `f`, `g`, `h`, `F`, `G`; the order is a whole number from 1 to 999. `y^{(4)}` is a derivative in a differential equation (§4.8) | `y^{(4)}` alone and `x^{(4)}` are powers; in an equation: yes (`derivative-order`) / "power" |
 | `\lim_{x\to a^+}`, `x\rightarrow a`, `x\to\infty`, `(x,y)\to(0,0)` | limit with side and point | no |
 | `\|a\|b\|c\|` | bars matched by context: a bar where an operand is expected opens, where an operator is expected closes | yes when two readings parse |
 | `2\frac{1}{2}` | product `2·\frac12` in calculus mode; mixed number `5/2` in arithmetic/K-12 mode | yes / swap |
@@ -120,7 +120,7 @@ The parser yields an IR; the router decides **what to do** with it.
 | `Limit(…)` | limit | — |
 | `Sum` / `Product` | evaluate / convergence test (infinite) | partial sums |
 | Equation with one unknown | solve | numeric roots |
-| Equation containing `y'`, `\frac{dy}{dx}` | solve ODE | classify |
+| Equation containing `y'`, `\frac{dy}{dx}`, `\dot{x}` or differentials (`x\,dy = y\,dx`) | solve the differential equation (§4.8) | — |
 | Inequality | solve | — |
 | Set of equations (`cases`) | solve system | — |
 | Plain expression without relations | simplify | factor, expand, derivative, integral, decimal value, (for polynomials) roots |
@@ -154,7 +154,7 @@ hint.
 
 - `\frac{dy}{dx}`, `y'`, `y''`: `y` becomes a **dependent variable**
   `Apply("y", (x,))` with the `dependent` hint; it prints as `y`, and its
-  derivative prints as `\frac{dy}{dx}`.
+  derivative prints as it was written: `y'` or `\frac{dy}{dx}`.
 - The main variable for prime notation and for `differentiate`: `x`, else
   `t`, else the only free symbol, else an error asking for `\frac{d}{d…}`.
 - `\left. … \right|_{x=a}`, `\Big|_{x=a}`, `\bigg|_{x=a}`, `|_{x=a}` after a
@@ -220,8 +220,8 @@ hint.
   `route-solve-unknown` (several letters and none of them `x`, `y`, `z`,
   `w`, `t`: name the unknown after a comma), `route-solve-unknown-absent`
   (a letter after the comma that the problem does not have),
-  `route-solve-calculus` (a derivative, integral or limit in the equation;
-  differential equations are Phase 5).
+  `route-solve-calculus` (an integral or limit in the equation, or a derivative
+  without an unknown function; differential equations: §4.8).
 - **Unknowns and parameters** (ADR-0017 §8). The unknown is the letter
   after a comma (`A=\pi r^2,\ r`; a system names one letter per unknown,
   `x+y=a,\ x-y=b,\ x,\ y`); else `x`, then `y`, `z`, `w`, `t`; else the
@@ -519,6 +519,49 @@ hint.
   `product-convergence-unknown`; for an expression with several of them
   `series-part-diverges` (with the part, as in `1 + \sum \frac{1}{n}`) and
   `series-value-unknown`.
+
+### 4.8 Differential equations: input conventions (Phase 5, [ADR-0020](adr/0020-differential-equations.md))
+
+Read and checked since P5.9; the solvers follow (P5.10 to P5.13, docs/10). Until
+then a differential equation is answered `unsolved` with `ode-not-yet`.
+
+| Problem | LaTeX (examples) | `task` |
+|---|---|---|
+| one equation | `y'=2xy`, `\frac{dy}{dx}=2xy`, `dy/dx=2xy`, `y'(x)=2x\,y(x)`, `f'(x)=2f(x)` | `auto`, `solve` |
+| higher order | `y''+4y=\sin x`, `\frac{d^2y}{dx^2}=-y`, `y^{(4)}-y=0`, `\ddot{x}+\omega^2x=0` | `auto`, `solve` |
+| with differentials | `x\,dy=y\,dx`, `(2xy+3)dx+(x^2-1)dy=0`, `\frac{dy}{y}=x\,dx` | `auto`, `solve` |
+| a derivative of an expression | `\frac{d}{dx}\left(x\frac{dy}{dx}\right)=0`, `(xy)'=x` | `auto`, `solve` |
+| with values | `y''+y=0,\ y(0)=1,\ y'(0)=2`, `y'=y,\ \left.y\right\|_{x=0}=1`, `y''=-y,\ y(0)=y'(0)=1` | `auto`, `solve` |
+| with conditions | `xy'=y\ln x,\ x>0`, `y'=ky,\ k>0` | `auto`, `solve` |
+| two equations | `x'=y,\ y'=-x`, `\begin{cases}\frac{dx}{dt}=x+y\\\frac{dy}{dt}=x-y\end{cases}` | `auto`, `solve` |
+
+- **The variable** is the one in `\frac{dy}{dx}` or `y'(x)`; `t` for dots
+  (`\dot{x}`, up to `\dddot{x}`). For `y'` it is `x`, or `t` when `x` is itself an
+  unknown function (`x'=y,\ y'=-x`).
+- **Differentials** are read when every term of the equation has exactly one of
+  them above the line, and none stands below it (except in a derivative). The
+  solution lists this as the assumption `differential-form`; its other reading
+  is `product`. With `x` and `y`, `x` is the variable; else the first of `t`, `x`,
+  `\theta`.
+- **`y^{(4)}`** is the fourth derivative next to another derivative of `y`. Without
+  one, `y^{(n)}` in an equation is a derivative for `n \ge 3` (assumption
+  `derivative-order`, other reading `power`); `x^{(4)}` stays a power.
+- **`y(0)`**, a line of its own (`y(0)=1`), is a value of the function. In the equation
+  itself `y(1-y)` and `y(x+1)` are products; for the second the assumption
+  `value-product` says so (other reading `call`). When the function is written `y(x)`
+  somewhere, `y(x-1)` is its value at another point.
+- **`\frac{d}{dx}(xy)=x`**: `y` is taken as a function although no derivative of its
+  own is written; the solution says so (`assume-ode-function`).
+- **Values** are given at numbers or at letters that stand for numbers
+  (`y(x_0)=y_0`), once each, for derivatives up to the highest one of the equation.
+- **Letters** that are no function are numbers: `L\frac{dI}{dt}+RI=E`.
+- Errors: `route-ode-form`, `route-ode-calculus` (integrals, limits or sums in the
+  equation), `route-ode-real` (complex numbers), `route-ode-partial`,
+  `route-ode-variable` (functions of two different variables), `route-ode-unknown`
+  (`P(x)` without its formula), `route-ode-delay` (`y'(x)=y(x-1)`), `route-ode-letter` (a
+  letter that is a function and a number), `route-ode-count` (not one equation for
+  each function), `route-ode-system` (more than two functions), `route-ode-order`
+  (above 10), `route-ode-place`, `route-ode-value-order`, `route-ode-twice`.
 
 ## 5. Errors
 

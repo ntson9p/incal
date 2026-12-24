@@ -110,9 +110,15 @@ FACTOR_COMMANDS: tuple[str, ...] = (
     "sum",
     "prod",
     "binom",
+    "dot",
+    "ddot",
+    "dddot",
 )
 """Commands that start an operand (besides atoms and functions). ``ldot``
 is ``\\left.`` after normalization."""
+
+DOTS: dict[str, int] = {"dot": 1, "ddot": 2, "dddot": 3}
+"""``\\dot{x}``: derivatives with respect to the time ``t`` (ADR-0020 §3)."""
 
 INTEGRALS: dict[str, int] = {"int": 1, "iint": 2, "iiint": 3}
 """Integral signs and how many integrals each stands for."""
@@ -296,8 +302,6 @@ UNSUPPORTED: dict[str, str] = {
     "overline": "",
     "bar": "",
     "hat": "",
-    "dot": "",
-    "ddot": "",
     "circ": "",
     "nabla": "",
     "ell": "",

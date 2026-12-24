@@ -247,7 +247,7 @@ These are `"unsolved"` on purpose. If incal learns to solve one, the gate says s
   equation has no rational root. incal gives formulas for roots that are square roots,
   not for Cardano's formula.
 - `gen028`, `(n+1)a_{n+1}=3a_n+a_{n-1}`: the generating function solves the
-  differential equation `G' = (3+x)G`; this needs P5.9.
+  differential equation `G' = (3+x)G`; this needs P5.10.
 
 Some answers are right but say less than is known. Their rows have no
 `expect_value`:
