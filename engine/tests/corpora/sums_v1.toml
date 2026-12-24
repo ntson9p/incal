@@ -1,0 +1,2183 @@
+# Phase 5 corpus v1 (P5.8): finite sums and products
+# (ADR-0019). The problems were written by an agent that had not seen incal;
+# the exact prompt, the first measurement, the keys and the oracles are in
+# series_v1.md.
+#
+# Keys besides id/latex/task (the loader ignores unknown keys):
+#   category              informational;
+#   letters, oracle_points  the letters and the values of the sum or product
+#                         there, added up term by term by SymPy;
+#   oracle_by             informational: what decided;
+#   expect_status         the gate that `incal corpus run` checks:
+#                         "full_steps", or "unsolved" for a known limit;
+#   expect_value          true: the answer has to be a value, a function or a
+#                         series with its general term, where saying less (a
+#                         verdict, a recurrence, first terms) is right too.
+#
+# The references are written by tools/series_corpus_check.py from SymPy and
+# mpmath. `incal corpus run --check-answers` evaluates the answers at the same
+# numbers (incal.corpus_series). LaTeX is written in TOML literal strings
+# ('...'), so a backslash is a single backslash.
+
+title = "Phase 5 sums v1"
+family = "sum"
+
+[[problem]]
+id = "poly001"
+latex = '\sum_{k=1}^{n} (3k^2-5k+2)'
+expect_status = "full_steps"
+expect_value = true
+category = "polynomial"
+oracle_points = [
+  { n = '1', value = '0' },
+  { n = '2', value = '4' },
+  { n = '3', value = '18' },
+  { n = '4', value = '48' },
+  { n = '5', value = '100' },
+  { n = '6', value = '180' },
+  { n = '7', value = '294' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "poly002"
+latex = '\sum_{i=1}^{n} i(i+1)(i+2)'
+expect_status = "full_steps"
+expect_value = true
+category = "polynomial"
+oracle_points = [
+  { n = '1', value = '6' },
+  { n = '2', value = '30' },
+  { n = '3', value = '90' },
+  { n = '4', value = '210' },
+  { n = '5', value = '420' },
+  { n = '6', value = '756' },
+  { n = '7', value = '1260' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "poly003"
+latex = '\sum_{j=0}^{n} (2j+1)^3'
+expect_status = "full_steps"
+expect_value = true
+category = "polynomial"
+oracle_points = [
+  { n = '0', value = '1' },
+  { n = '1', value = '28' },
+  { n = '2', value = '153' },
+  { n = '3', value = '496' },
+  { n = '4', value = '1225' },
+  { n = '5', value = '2556' },
+  { n = '6', value = '4753' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "poly004"
+latex = '\sum_{k=1}^{n} k^5'
+expect_status = "full_steps"
+expect_value = true
+category = "polynomial"
+oracle_points = [
+  { n = '1', value = '1' },
+  { n = '2', value = '33' },
+  { n = '3', value = '276' },
+  { n = '4', value = '1300' },
+  { n = '5', value = '4425' },
+  { n = '6', value = '12201' },
+  { n = '7', value = '29008' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "poly005"
+latex = '\sum_{i=1}^{n} \left(\frac{i}{n}\right)^2 \cdot \frac{1}{n}'
+expect_status = "full_steps"
+expect_value = true
+category = "polynomial"
+oracle_points = [
+  { n = '1', value = '1' },
+  { n = '2', value = '5/8' },
+  { n = '3', value = '14/27' },
+  { n = '4', value = '15/32' },
+  { n = '5', value = '11/25' },
+  { n = '6', value = '91/216' },
+  { n = '7', value = '20/49' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "poly006"
+latex = '\sum_{k=1}^n \frac{k(k+1)}{2}'
+expect_status = "full_steps"
+expect_value = true
+category = "polynomial"
+oracle_points = [
+  { n = '1', value = '1' },
+  { n = '2', value = '4' },
+  { n = '3', value = '10' },
+  { n = '4', value = '20' },
+  { n = '5', value = '35' },
+  { n = '6', value = '56' },
+  { n = '7', value = '84' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "poly007"
+latex = '\sum_{m=1}^{n} m^2(m-1)^2'
+expect_status = "full_steps"
+expect_value = true
+category = "polynomial"
+oracle_points = [
+  { n = '1', value = '0' },
+  { n = '2', value = '4' },
+  { n = '3', value = '40' },
+  { n = '4', value = '184' },
+  { n = '5', value = '584' },
+  { n = '6', value = '1484' },
+  { n = '7', value = '3248' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "poly008"
+latex = '\sum_{k=1}^{n} k(n-k+1)'
+expect_status = "full_steps"
+expect_value = true
+category = "polynomial"
+oracle_points = [
+  { n = '1', value = '1' },
+  { n = '2', value = '4' },
+  { n = '3', value = '10' },
+  { n = '4', value = '20' },
+  { n = '5', value = '35' },
+  { n = '6', value = '56' },
+  { n = '7', value = '84' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "poly009"
+latex = '\sum_{j=3}^{n} (j-2)(j+5)'
+expect_status = "full_steps"
+expect_value = true
+category = "polynomial"
+oracle_points = [
+  { n = '3', value = '8' },
+  { n = '4', value = '26' },
+  { n = '5', value = '56' },
+  { n = '6', value = '100' },
+  { n = '7', value = '160' },
+  { n = '8', value = '238' },
+  { n = '9', value = '336' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "poly010"
+latex = '\sum_{i=1}^{n} \frac{3}{n}\left(\left(1+\frac{3i}{n}\right)^3-2\left(1+\frac{3i}{n}\right)\right)'
+expect_status = "full_steps"
+expect_value = true
+category = "polynomial"
+oracle_points = [
+  { n = '1', value = '168' },
+  { n = '2', value = '1599/16' },
+  { n = '3', value = '81' },
+  { n = '4', value = '4623/64' },
+  { n = '5', value = '336/5' },
+  { n = '6', value = '1023/16' },
+  { n = '7', value = '3021/49' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "poly011"
+latex = '\sum_{k=0}^{n} (n-k)^4'
+expect_status = "full_steps"
+expect_value = true
+category = "polynomial"
+oracle_points = [
+  { n = '0', value = '0' },
+  { n = '1', value = '1' },
+  { n = '2', value = '17' },
+  { n = '3', value = '98' },
+  { n = '4', value = '354' },
+  { n = '5', value = '979' },
+  { n = '6', value = '2275' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "poly012"
+latex = '\sum_{j=0}^{n-1} (a+jd)'
+expect_status = "full_steps"
+expect_value = true
+category = "polynomial"
+oracle_points = [
+  { a = '7/3', d = '3/2', n = '1', value = '7/3' },
+  { a = '7/3', d = '3/2', n = '2', value = '37/6' },
+  { a = '7/3', d = '3/2', n = '3', value = '23/2' },
+  { a = '7/3', d = '3/2', n = '4', value = '55/3' },
+  { a = '7/3', d = '3/2', n = '5', value = '80/3' },
+  { a = '7/3', d = '3/2', n = '6', value = '73/2' },
+  { a = '7/3', d = '3/2', n = '7', value = '287/6' },
+  { a = '5/2', d = '5', n = '1', value = '5/2' },
+  { a = '5/2', d = '5', n = '2', value = '10' },
+  { a = '5/2', d = '5', n = '3', value = '45/2' },
+  { a = '5/2', d = '5', n = '4', value = '40' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "geom001"
+latex = '\sum_{k=0}^{n} 3^k'
+expect_status = "full_steps"
+expect_value = true
+category = "geometric"
+oracle_points = [
+  { n = '0', value = '1' },
+  { n = '1', value = '4' },
+  { n = '2', value = '13' },
+  { n = '3', value = '40' },
+  { n = '4', value = '121' },
+  { n = '5', value = '364' },
+  { n = '6', value = '1093' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "geom002"
+latex = '\sum_{k=1}^{n} 5\left(\frac{2}{3}\right)^{k-1}'
+expect_status = "full_steps"
+expect_value = true
+category = "geometric"
+oracle_points = [
+  { n = '1', value = '5' },
+  { n = '2', value = '25/3' },
+  { n = '3', value = '95/9' },
+  { n = '4', value = '325/27' },
+  { n = '5', value = '1055/81' },
+  { n = '6', value = '3325/243' },
+  { n = '7', value = '10295/729' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "geom003"
+latex = '\sum_{i=0}^{n-1} a r^i'
+expect_status = "full_steps"
+expect_value = true
+category = "geometric"
+oracle_points = [
+  { a = '7/3', n = '1', r = '5/4', value = '7/3' },
+  { a = '7/3', n = '2', r = '5/4', value = '21/4' },
+  { a = '7/3', n = '3', r = '5/4', value = '427/48' },
+  { a = '7/3', n = '4', r = '5/4', value = '861/64' },
+  { a = '7/3', n = '5', r = '5/4', value = '14707/768' },
+  { a = '7/3', n = '6', r = '5/4', value = '26901/1024' },
+  { a = '7/3', n = '7', r = '5/4', value = '432187/12288' },
+  { a = '5/2', n = '1', r = '-1/3', value = '5/2' },
+  { a = '5/2', n = '2', r = '-1/3', value = '5/3' },
+  { a = '5/2', n = '3', r = '-1/3', value = '35/18' },
+  { a = '5/2', n = '4', r = '-1/3', value = '50/27' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "geom004"
+latex = '\sum_{k=1}^{n} k\cdot 2^k'
+expect_status = "full_steps"
+expect_value = true
+category = "geometric"
+oracle_points = [
+  { n = '1', value = '2' },
+  { n = '2', value = '10' },
+  { n = '3', value = '34' },
+  { n = '4', value = '98' },
+  { n = '5', value = '258' },
+  { n = '6', value = '642' },
+  { n = '7', value = '1538' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "geom005"
+latex = '\sum_{j=2}^{n} (-1)^j 4^{2-j}'
+expect_status = "full_steps"
+expect_value = true
+category = "geometric"
+oracle_points = [
+  { n = '2', value = '1' },
+  { n = '3', value = '3/4' },
+  { n = '4', value = '13/16' },
+  { n = '5', value = '51/64' },
+  { n = '6', value = '205/256' },
+  { n = '7', value = '819/1024' },
+  { n = '8', value = '3277/4096' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "geom006"
+latex = '\sum_{k=0}^{n} k^2\,3^{-k}'
+expect_status = "full_steps"
+expect_value = true
+category = "geometric"
+oracle_points = [
+  { n = '0', value = '0' },
+  { n = '1', value = '1/3' },
+  { n = '2', value = '7/9' },
+  { n = '3', value = '10/9' },
+  { n = '4', value = '106/81' },
+  { n = '5', value = '343/243' },
+  { n = '6', value = '355/243' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "geom007"
+latex = '\sum_{k=1}^{n} k x^{k-1}'
+expect_status = "full_steps"
+expect_value = true
+category = "geometric"
+oracle_points = [
+  { n = '1', x = '3/5', value = '1' },
+  { n = '2', x = '3/5', value = '11/5' },
+  { n = '3', x = '3/5', value = '82/25' },
+  { n = '4', x = '3/5', value = '518/125' },
+  { n = '5', x = '3/5', value = '599/125' },
+  { n = '6', x = '3/5', value = '16433/3125' },
+  { n = '7', x = '3/5', value = '87268/15625' },
+  { n = '1', x = '-7/4', value = '1' },
+  { n = '2', x = '-7/4', value = '-5/2' },
+  { n = '3', x = '-7/4', value = '107/16' },
+  { n = '4', x = '-7/4', value = '-59/4' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "geom008"
+latex = '\sum_{k=0}^n \frac{2^{k+1}+5^k}{10^k}'
+expect_status = "full_steps"
+expect_value = true
+category = "geometric"
+oracle_points = [
+  { n = '0', value = '3' },
+  { n = '1', value = '39/10' },
+  { n = '2', value = '423/100' },
+  { n = '3', value = '4371/1000' },
+  { n = '4', value = '44367/10000' },
+  { n = '5', value = '446859/100000' },
+  { n = '6', value = '4484343/1000000' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "geom009"
+latex = '\sum_{m=0}^{n} (-1)^m x^{2m}'
+expect_status = "full_steps"
+expect_value = true
+category = "geometric"
+oracle_points = [
+  { n = '0', x = '3/5', value = '1' },
+  { n = '1', x = '3/5', value = '16/25' },
+  { n = '2', x = '3/5', value = '481/625' },
+  { n = '3', x = '3/5', value = '11296/15625' },
+  { n = '4', x = '3/5', value = '288961/390625' },
+  { n = '5', x = '3/5', value = '7164976/9765625' },
+  { n = '6', x = '3/5', value = '179655841/244140625' },
+  { n = '0', x = '-7/4', value = '1' },
+  { n = '1', x = '-7/4', value = '-33/16' },
+  { n = '2', x = '-7/4', value = '1873/256' },
+  { n = '3', x = '-7/4', value = '-87681/4096' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "geom010"
+latex = '\sum_{k=1}^{n} (2k-1) r^k'
+expect_status = "full_steps"
+expect_value = true
+category = "geometric"
+oracle_points = [
+  { n = '1', r = '5/4', value = '5/4' },
+  { n = '2', r = '5/4', value = '95/16' },
+  { n = '3', r = '5/4', value = '1005/64' },
+  { n = '4', r = '5/4', value = '8395/256' },
+  { n = '5', r = '5/4', value = '61705/1024' },
+  { n = '6', r = '5/4', value = '418695/4096' },
+  { n = '7', r = '5/4', value = '2690405/16384' },
+  { n = '1', r = '-1/3', value = '-1/3' },
+  { n = '2', r = '-1/3', value = '0' },
+  { n = '3', r = '-1/3', value = '-5/27' },
+  { n = '4', r = '-1/3', value = '-8/81' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "geom011"
+latex = '\sum_{i=1}^{n} \frac{i}{(1+r)^i}'
+expect_status = "full_steps"
+expect_value = true
+category = "geometric"
+oracle_points = [
+  { n = '1', r = '5/4', value = '4/9' },
+  { n = '2', r = '5/4', value = '68/81' },
+  { n = '3', r = '5/4', value = '268/243' },
+  { n = '4', r = '5/4', value = '8260/6561' },
+  { n = '5', r = '5/4', value = '79460/59049' },
+  { n = '6', r = '5/4', value = '246572/177147' },
+  { n = '7', r = '5/4', value = '6772132/4782969' },
+  { n = '1', r = '-1/3', value = '3/2' },
+  { n = '2', r = '-1/3', value = '6' },
+  { n = '3', r = '-1/3', value = '129/8' },
+  { n = '4', r = '-1/3', value = '291/8' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "geom012"
+latex = '\sum_{k=1}^{n} (k^2-3k+1)\cdot 2^{n-k}'
+expect_status = "full_steps"
+expect_value = true
+category = "geometric"
+oracle_points = [
+  { n = '1', value = '-1' },
+  { n = '2', value = '-3' },
+  { n = '3', value = '-5' },
+  { n = '4', value = '-5' },
+  { n = '5', value = '1' },
+  { n = '6', value = '21' },
+  { n = '7', value = '71' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "tele001"
+latex = '\sum_{k=1}^{n} \frac{1}{k(k+1)}'
+expect_status = "full_steps"
+expect_value = true
+category = "telescoping"
+oracle_points = [
+  { n = '1', value = '1/2' },
+  { n = '2', value = '2/3' },
+  { n = '3', value = '3/4' },
+  { n = '4', value = '4/5' },
+  { n = '5', value = '5/6' },
+  { n = '6', value = '6/7' },
+  { n = '7', value = '7/8' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "tele002"
+latex = '\sum_{k=1}^{n} \frac{1}{(2k-1)(2k+1)}'
+expect_status = "full_steps"
+expect_value = true
+category = "telescoping"
+oracle_points = [
+  { n = '1', value = '1/3' },
+  { n = '2', value = '2/5' },
+  { n = '3', value = '3/7' },
+  { n = '4', value = '4/9' },
+  { n = '5', value = '5/11' },
+  { n = '6', value = '6/13' },
+  { n = '7', value = '7/15' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "tele003"
+latex = '\sum_{k=2}^{n} \frac{2}{k^2-1}'
+expect_status = "full_steps"
+expect_value = true
+category = "telescoping"
+oracle_points = [
+  { n = '2', value = '2/3' },
+  { n = '3', value = '11/12' },
+  { n = '4', value = '21/20' },
+  { n = '5', value = '17/15' },
+  { n = '6', value = '25/21' },
+  { n = '7', value = '69/56' },
+  { n = '8', value = '91/72' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "tele004"
+latex = '\sum_{k=1}^{n} \frac{1}{\sqrt{k}+\sqrt{k+1}}'
+expect_status = "full_steps"
+expect_value = true
+category = "telescoping"
+oracle_points = [
+  { n = '1', value = '0.4142135623730950488016887242096980785697' },
+  { n = '2', value = '0.7320508075688772935274463415058723669428' },
+  { n = '3', value = '1.0' },
+  { n = '4', value = '1.236067977499789696409173668731276235441' },
+  { n = '5', value = '1.449489742783178098197284074705891391966' },
+  { n = '6', value = '1.64575131106459059050161575363926042571' },
+  { n = '7', value = '1.828427124746190097603377448419396157139' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "tele005"
+latex = '\sum_{k=1}^{n} \ln\left(1+\frac{1}{k}\right)'
+expect_status = "full_steps"
+expect_value = true
+category = "telescoping"
+oracle_points = [
+  { n = '1', value = '0.6931471805599453094172321214581765680755' },
+  { n = '2', value = '1.098612288668109691395245236922525704647' },
+  { n = '3', value = '1.386294361119890618834464242916353136151' },
+  { n = '4', value = '1.609437912434100374600759333226187639526' },
+  { n = '5', value = '1.791759469228055000812477358380702272723' },
+  { n = '6', value = '1.945910149055313305105352743443179729637' },
+  { n = '7', value = '2.079441541679835928251696364374529704227' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "tele006"
+latex = '\sum_{k=1}^{n} k\cdot k!'
+expect_status = "full_steps"
+expect_value = true
+category = "telescoping"
+oracle_points = [
+  { n = '1', value = '1' },
+  { n = '2', value = '5' },
+  { n = '3', value = '23' },
+  { n = '4', value = '119' },
+  { n = '5', value = '719' },
+  { n = '6', value = '5039' },
+  { n = '7', value = '40319' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "tele007"
+latex = '\sum_{k=1}^{n} \frac{k}{(k+1)!}'
+expect_status = "full_steps"
+expect_value = true
+category = "telescoping"
+oracle_points = [
+  { n = '1', value = '1/2' },
+  { n = '2', value = '5/6' },
+  { n = '3', value = '23/24' },
+  { n = '4', value = '119/120' },
+  { n = '5', value = '719/720' },
+  { n = '6', value = '5039/5040' },
+  { n = '7', value = '40319/40320' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "tele008"
+latex = '\sum_{j=1}^{n} \frac{2j+1}{j^2(j+1)^2}'
+expect_status = "full_steps"
+expect_value = true
+category = "telescoping"
+oracle_points = [
+  { n = '1', value = '3/4' },
+  { n = '2', value = '8/9' },
+  { n = '3', value = '15/16' },
+  { n = '4', value = '24/25' },
+  { n = '5', value = '35/36' },
+  { n = '6', value = '48/49' },
+  { n = '7', value = '63/64' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "tele009"
+latex = '\sum_{k=1}^n \frac{1}{k(k+1)(k+2)}'
+expect_status = "full_steps"
+expect_value = true
+category = "telescoping"
+oracle_points = [
+  { n = '1', value = '1/6' },
+  { n = '2', value = '5/24' },
+  { n = '3', value = '9/40' },
+  { n = '4', value = '7/30' },
+  { n = '5', value = '5/21' },
+  { n = '6', value = '27/112' },
+  { n = '7', value = '35/144' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "tele010"
+latex = '\sum_{i=1}^{n} \frac{2^i}{(2^i+1)(2^{i+1}+1)}'
+expect_status = "full_steps"
+expect_value = true
+category = "telescoping"
+oracle_points = [
+  { n = '1', value = '2/15' },
+  { n = '2', value = '2/9' },
+  { n = '3', value = '14/51' },
+  { n = '4', value = '10/33' },
+  { n = '5', value = '62/195' },
+  { n = '6', value = '14/43' },
+  { n = '7', value = '254/771' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "tele011"
+latex = '\sum_{k=2}^{n} \ln\left(1-\frac{1}{k^2}\right)'
+expect_status = "full_steps"
+expect_value = true
+category = "telescoping"
+oracle_points = [
+  { n = '2', value = '-0.2876820724517809274392190059938274315035' },
+  { n = '3', value = '-0.405465108108164381978013115464349136572' },
+  { n = '4', value = '-0.4700036292457355536509370311483420647009' },
+  { n = '5', value = '-0.5108256237659906832055140963036619348781' },
+  { n = '6', value = '-0.5389965007326870051243567363956991111614' },
+  { n = '7', value = '-0.5596157879354226862708885005268265934861' },
+  { n = '8', value = '-0.575364144903561854878438011987654863007' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "tele012"
+latex = '\sum_{m=1}^{n} \frac{m}{(m+1)(m+2)(m+3)}'
+expect_status = "full_steps"
+expect_value = true
+category = "telescoping"
+oracle_points = [
+  { n = '1', value = '1/24' },
+  { n = '2', value = '3/40' },
+  { n = '3', value = '1/10' },
+  { n = '4', value = '5/42' },
+  { n = '5', value = '15/112' },
+  { n = '6', value = '7/48' },
+  { n = '7', value = '7/45' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "tele013"
+latex = '\sum_{k=1}^{n} \frac{\sqrt{k+1}-\sqrt{k}}{\sqrt{k^2+k}}'
+expect_status = "full_steps"
+expect_value = true
+category = "telescoping"
+oracle_points = [
+  { n = '1', value = '0.2928932188134524755991556378951509607152' },
+  { n = '2', value = '0.4226497308103742354908512194980425443524' },
+  { n = '3', value = '0.5' },
+  { n = '4', value = '0.5527864045000420607181652662537447529119' },
+  { n = '5', value = '0.591751709536136983633785987549018101339' },
+  { n = '6', value = '0.6220355269907727727854834637658199391842' },
+  { n = '7', value = '0.6464466094067262377995778189475754803576' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "tele014"
+latex = '\sum_{k=1}^{n} \frac{k^2+k-1}{(k+2)!}'
+expect_status = "full_steps"
+expect_value = true
+category = "telescoping"
+oracle_points = [
+  { n = '1', value = '1/6' },
+  { n = '2', value = '3/8' },
+  { n = '3', value = '7/15' },
+  { n = '4', value = '71/144' },
+  { n = '5', value = '419/840' },
+  { n = '6', value = '2879/5760' },
+  { n = '7', value = '22679/45360' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "tele015"
+latex = '\sum_{k=1}^{n} \frac{k}{k^4+k^2+1}'
+expect_status = "full_steps"
+expect_value = true
+category = "telescoping"
+oracle_points = [
+  { n = '1', value = '1/3' },
+  { n = '2', value = '3/7' },
+  { n = '3', value = '6/13' },
+  { n = '4', value = '10/21' },
+  { n = '5', value = '15/31' },
+  { n = '6', value = '21/43' },
+  { n = '7', value = '28/57' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "tele016"
+latex = '\sum_{k=1}^{n} \arctan\frac{1}{k^2+k+1}'
+expect_status = "full_steps"
+expect_value = true
+category = "telescoping"
+oracle_points = [
+  { n = '1', value = '0.3217505543966421934014046143586613190208' },
+  { n = '2', value = '0.4636476090008061162142562314612144020285' },
+  { n = '3', value = '0.5404195002705841554435783646085999101351' },
+  { n = '4', value = '0.5880026035475675512456110806250854276017' },
+  { n = '5', value = '0.6202494859828214713365325561759322670509' },
+  { n = '6', value = '0.6435011087932843868028092287173226380415' },
+  { n = '7', value = '0.6610431688506868745843059966560046954761' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "tele017"
+latex = '\sum_{k=1}^{n} (k^2+1)\,k!'
+expect_status = "full_steps"
+expect_value = true
+category = "telescoping"
+oracle_points = [
+  { n = '1', value = '2' },
+  { n = '2', value = '12' },
+  { n = '3', value = '72' },
+  { n = '4', value = '480' },
+  { n = '5', value = '3600' },
+  { n = '6', value = '30240' },
+  { n = '7', value = '282240' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "tele018"
+latex = '\sum_{r=1}^{n} \sqrt{1+\frac{1}{r^2}+\frac{1}{(r+1)^2}}'
+expect_status = "full_steps"
+expect_value = true
+category = "telescoping"
+oracle_points = [
+  { n = '1', value = '3/2' },
+  { n = '2', value = '8/3' },
+  { n = '3', value = '15/4' },
+  { n = '4', value = '24/5' },
+  { n = '5', value = '35/6' },
+  { n = '6', value = '48/7' },
+  { n = '7', value = '63/8' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "tele019"
+latex = '\sum_{k=1}^{n} \frac{k+2}{k(k+1)2^k}'
+expect_status = "full_steps"
+expect_value = true
+category = "telescoping"
+oracle_points = [
+  { n = '1', value = '3/4' },
+  { n = '2', value = '11/12' },
+  { n = '3', value = '31/32' },
+  { n = '4', value = '79/80' },
+  { n = '5', value = '191/192' },
+  { n = '6', value = '447/448' },
+  { n = '7', value = '1023/1024' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "tele020"
+latex = '\sum_{k=1}^{n} \log_{10}\frac{k+2}{k}'
+expect_status = "full_steps"
+expect_value = true
+category = "telescoping"
+oracle_points = [
+  { n = '1', value = '0.4771212547196624372950279032551153092001' },
+  { n = '2', value = '0.7781512503836436325087667979796083359683' },
+  { n = '3', value = '1.0' },
+  { n = '4', value = '1.176091259055681242081289008530622282432' },
+  { n = '5', value = '1.322219294733919268007244161847751502684' },
+  { n = '6', value = '1.44715803134221922113969404804162224702' },
+  { n = '7', value = '1.556302500767287265017533595959216671937' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "bino001"
+latex = '\sum_{k=0}^{n} \binom{n}{k}'
+expect_status = "full_steps"
+expect_value = true
+category = "binomial"
+oracle_points = [
+  { n = '0', value = '1' },
+  { n = '1', value = '2' },
+  { n = '2', value = '4' },
+  { n = '3', value = '8' },
+  { n = '4', value = '16' },
+  { n = '5', value = '32' },
+  { n = '6', value = '64' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "bino002"
+latex = '\sum_{k=1}^{n} (-1)^{k-1}\binom{n}{k}'
+expect_status = "full_steps"
+expect_value = true
+category = "binomial"
+oracle_points = [
+  { n = '1', value = '1' },
+  { n = '2', value = '1' },
+  { n = '3', value = '1' },
+  { n = '4', value = '1' },
+  { n = '5', value = '1' },
+  { n = '6', value = '1' },
+  { n = '7', value = '1' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "bino003"
+latex = '\sum_{k=0}^{n} k\binom{n}{k}'
+expect_status = "full_steps"
+expect_value = true
+category = "binomial"
+oracle_points = [
+  { n = '0', value = '0' },
+  { n = '1', value = '1' },
+  { n = '2', value = '4' },
+  { n = '3', value = '12' },
+  { n = '4', value = '32' },
+  { n = '5', value = '80' },
+  { n = '6', value = '192' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "bino004"
+latex = '\sum_{k=0}^{n} \frac{n!}{k!(n-k)!}\,5^k'
+expect_status = "full_steps"
+expect_value = true
+category = "binomial"
+oracle_points = [
+  { n = '0', value = '1' },
+  { n = '1', value = '6' },
+  { n = '2', value = '36' },
+  { n = '3', value = '216' },
+  { n = '4', value = '1296' },
+  { n = '5', value = '7776' },
+  { n = '6', value = '46656' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "bino005"
+latex = '\sum_{k=1}^{n} k^2\binom{n}{k}'
+expect_status = "full_steps"
+expect_value = true
+category = "binomial"
+oracle_points = [
+  { n = '1', value = '1' },
+  { n = '2', value = '6' },
+  { n = '3', value = '24' },
+  { n = '4', value = '80' },
+  { n = '5', value = '240' },
+  { n = '6', value = '672' },
+  { n = '7', value = '1792' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "bino006"
+latex = '\sum_{k=0}^{n} \binom{n}{k}^2'
+expect_status = "full_steps"
+expect_value = true
+category = "binomial"
+oracle_points = [
+  { n = '0', value = '1' },
+  { n = '1', value = '2' },
+  { n = '2', value = '6' },
+  { n = '3', value = '20' },
+  { n = '4', value = '70' },
+  { n = '5', value = '252' },
+  { n = '6', value = '924' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "bino007"
+latex = '\sum_{k=0}^{n} \frac{1}{k+1}\binom{n}{k}'
+expect_status = "full_steps"
+expect_value = true
+category = "binomial"
+oracle_points = [
+  { n = '0', value = '1' },
+  { n = '1', value = '3/2' },
+  { n = '2', value = '7/3' },
+  { n = '3', value = '15/4' },
+  { n = '4', value = '31/5' },
+  { n = '5', value = '21/2' },
+  { n = '6', value = '127/7' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "bino008"
+latex = '\sum_{j=0}^{m} \binom{n+j}{j}'
+expect_status = "full_steps"
+expect_value = true
+category = "binomial"
+oracle_points = [
+  { m = '2', n = '0', value = '3' },
+  { m = '2', n = '1', value = '6' },
+  { m = '2', n = '2', value = '10' },
+  { m = '2', n = '3', value = '15' },
+  { m = '2', n = '4', value = '21' },
+  { m = '2', n = '5', value = '28' },
+  { m = '2', n = '6', value = '36' },
+  { m = '3', n = '0', value = '4' },
+  { m = '3', n = '1', value = '10' },
+  { m = '3', n = '2', value = '20' },
+  { m = '3', n = '3', value = '35' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "bino009"
+latex = '\sum_{k=m}^{n} \binom{k}{m}'
+expect_status = "full_steps"
+expect_value = true
+category = "binomial"
+oracle_points = [
+  { m = '2', n = '2', value = '1' },
+  { m = '2', n = '3', value = '4' },
+  { m = '2', n = '4', value = '10' },
+  { m = '2', n = '5', value = '20' },
+  { m = '2', n = '6', value = '35' },
+  { m = '2', n = '7', value = '56' },
+  { m = '2', n = '8', value = '84' },
+  { m = '3', n = '3', value = '1' },
+  { m = '3', n = '4', value = '5' },
+  { m = '3', n = '5', value = '15' },
+  { m = '3', n = '6', value = '35' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "bino010"
+latex = '\sum_{k=0}^{n} \frac{(-1)^k}{2k+1}\binom{n}{k}'
+expect_status = "full_steps"
+expect_value = true
+category = "binomial"
+oracle_points = [
+  { n = '0', value = '1' },
+  { n = '1', value = '2/3' },
+  { n = '2', value = '8/15' },
+  { n = '3', value = '16/35' },
+  { n = '4', value = '128/315' },
+  { n = '5', value = '256/693' },
+  { n = '6', value = '1024/3003' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "bino011"
+latex = '\sum_{k=0}^{r} \binom{m}{k}\binom{n}{r-k}'
+expect_status = "full_steps"
+expect_value = true
+category = "binomial"
+oracle_points = [
+  { m = '2', n = '0', r = '4', value = '0' },
+  { m = '2', n = '1', r = '4', value = '0' },
+  { m = '2', n = '2', r = '4', value = '1' },
+  { m = '2', n = '3', r = '4', value = '5' },
+  { m = '2', n = '4', r = '4', value = '15' },
+  { m = '2', n = '5', r = '4', value = '35' },
+  { m = '2', n = '6', r = '4', value = '70' },
+  { m = '3', n = '0', r = '5', value = '0' },
+  { m = '3', n = '1', r = '5', value = '0' },
+  { m = '3', n = '2', r = '5', value = '1' },
+  { m = '3', n = '3', r = '5', value = '6' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "bino012"
+latex = '\sum_{k=0}^{n} (-1)^k \binom{2n}{k}'
+expect_status = "full_steps"
+expect_value = true
+category = "binomial"
+oracle_points = [
+  { n = '0', value = '1' },
+  { n = '1', value = '-1' },
+  { n = '2', value = '3' },
+  { n = '3', value = '-10' },
+  { n = '4', value = '35' },
+  { n = '5', value = '-126' },
+  { n = '6', value = '462' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "bino013"
+latex = '\sum_{k=0}^{2n} (-1)^k \binom{2n}{k}^2'
+expect_status = "full_steps"
+expect_value = true
+category = "binomial"
+oracle_points = [
+  { n = '0', value = '1' },
+  { n = '1', value = '-2' },
+  { n = '2', value = '6' },
+  { n = '3', value = '-20' },
+  { n = '4', value = '70' },
+  { n = '5', value = '-252' },
+  { n = '6', value = '924' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "bino014"
+latex = '\sum_{k=0}^{n} \binom{2n+1}{k}'
+expect_status = "full_steps"
+expect_value = true
+category = "binomial"
+oracle_points = [
+  { n = '0', value = '1' },
+  { n = '1', value = '4' },
+  { n = '2', value = '16' },
+  { n = '3', value = '64' },
+  { n = '4', value = '256' },
+  { n = '5', value = '1024' },
+  { n = '6', value = '4096' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "bino015"
+latex = '\sum_{k=1}^{n} \frac{(-1)^{k+1}}{k}\binom{n}{k}'
+expect_status = "full_steps"
+expect_value = true
+category = "binomial"
+oracle_points = [
+  { n = '1', value = '1' },
+  { n = '2', value = '3/2' },
+  { n = '3', value = '11/6' },
+  { n = '4', value = '25/12' },
+  { n = '5', value = '137/60' },
+  { n = '6', value = '49/20' },
+  { n = '7', value = '363/140' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "bino016"
+latex = '\sum_{k=2}^{n} k(k-1)\binom{n}{k}3^k'
+expect_status = "full_steps"
+expect_value = true
+category = "binomial"
+oracle_points = [
+  { n = '2', value = '18' },
+  { n = '3', value = '216' },
+  { n = '4', value = '1728' },
+  { n = '5', value = '11520' },
+  { n = '6', value = '69120' },
+  { n = '7', value = '387072' },
+  { n = '8', value = '2064384' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "bino017"
+latex = '\sum_{k=0}^{n} k\binom{n}{k}p^k(1-p)^{n-k}'
+expect_status = "full_steps"
+expect_value = true
+category = "binomial"
+oracle_points = [
+  { n = '0', p = '9/7', value = '0' },
+  { n = '1', p = '9/7', value = '9/7' },
+  { n = '2', p = '9/7', value = '18/7' },
+  { n = '3', p = '9/7', value = '27/7' },
+  { n = '4', p = '9/7', value = '36/7' },
+  { n = '5', p = '9/7', value = '45/7' },
+  { n = '6', p = '9/7', value = '54/7' },
+  { n = '0', p = '4/11', value = '0' },
+  { n = '1', p = '4/11', value = '4/11' },
+  { n = '2', p = '4/11', value = '8/11' },
+  { n = '3', p = '4/11', value = '12/11' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "bino018"
+latex = '\sum_{k=0}^{n} \binom{2k}{k}\binom{2n-2k}{n-k}'
+expect_status = "full_steps"
+expect_value = true
+category = "binomial"
+oracle_points = [
+  { n = '0', value = '1' },
+  { n = '1', value = '4' },
+  { n = '2', value = '16' },
+  { n = '3', value = '64' },
+  { n = '4', value = '256' },
+  { n = '5', value = '1024' },
+  { n = '6', value = '4096' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "bino019"
+latex = '\sum_{k=0}^{n} \binom{2k}{k}4^{-k}'
+expect_status = "full_steps"
+expect_value = true
+category = "binomial"
+oracle_points = [
+  { n = '0', value = '1' },
+  { n = '1', value = '3/2' },
+  { n = '2', value = '15/8' },
+  { n = '3', value = '35/16' },
+  { n = '4', value = '315/128' },
+  { n = '5', value = '693/256' },
+  { n = '6', value = '3003/1024' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "bino020"
+latex = '\sum_{k=1}^{n} (-1)^{n-k}\binom{n}{k}k^n'
+expect_status = "unsolved"
+category = "binomial"
+oracle_points = [
+  { n = '1', value = '1' },
+  { n = '2', value = '2' },
+  { n = '3', value = '6' },
+  { n = '4', value = '24' },
+  { n = '5', value = '120' },
+  { n = '6', value = '720' },
+  { n = '7', value = '5040' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "bino021"
+latex = '\sum_{k=2}^{n} \binom{n}{k}\binom{k}{2}'
+expect_status = "full_steps"
+expect_value = true
+category = "binomial"
+oracle_points = [
+  { n = '2', value = '1' },
+  { n = '3', value = '6' },
+  { n = '4', value = '24' },
+  { n = '5', value = '80' },
+  { n = '6', value = '240' },
+  { n = '7', value = '672' },
+  { n = '8', value = '1792' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "bino022"
+latex = '\sum_{k=0}^{n} (2k+1)\binom{n}{k}'
+expect_status = "full_steps"
+expect_value = true
+category = "binomial"
+oracle_points = [
+  { n = '0', value = '1' },
+  { n = '1', value = '4' },
+  { n = '2', value = '12' },
+  { n = '3', value = '32' },
+  { n = '4', value = '80' },
+  { n = '5', value = '192' },
+  { n = '6', value = '448' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "bino023"
+latex = '\sum_{k=0}^{n} \frac{1}{2^k}\binom{n+k}{k}'
+expect_status = "full_steps"
+expect_value = true
+category = "binomial"
+oracle_points = [
+  { n = '0', value = '1' },
+  { n = '1', value = '2' },
+  { n = '2', value = '4' },
+  { n = '3', value = '8' },
+  { n = '4', value = '16' },
+  { n = '5', value = '32' },
+  { n = '6', value = '64' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "bino024"
+latex = '\sum_{k=0}^{n} k\binom{n}{k}^2'
+expect_status = "full_steps"
+expect_value = true
+category = "binomial"
+oracle_points = [
+  { n = '0', value = '0' },
+  { n = '1', value = '1' },
+  { n = '2', value = '6' },
+  { n = '3', value = '30' },
+  { n = '4', value = '140' },
+  { n = '5', value = '630' },
+  { n = '6', value = '2772' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "bino025"
+latex = '\sum_{k=0}^{n} (-1)^k\binom{n}{k}\binom{n+k}{k}'
+expect_status = "full_steps"
+expect_value = true
+category = "binomial"
+oracle_points = [
+  { n = '0', value = '1' },
+  { n = '1', value = '-1' },
+  { n = '2', value = '1' },
+  { n = '3', value = '-1' },
+  { n = '4', value = '1' },
+  { n = '5', value = '-1' },
+  { n = '6', value = '1' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "bino026"
+latex = '\sum_{k=0}^{n} \binom{2n}{2k}'
+expect_status = "full_steps"
+expect_value = true
+category = "binomial"
+oracle_points = [
+  { n = '0', value = '1' },
+  { n = '1', value = '2' },
+  { n = '2', value = '8' },
+  { n = '3', value = '32' },
+  { n = '4', value = '128' },
+  { n = '5', value = '512' },
+  { n = '6', value = '2048' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "bino027"
+latex = '\sum_{k=2}^{n} \frac{1}{\binom{k}{2}}'
+expect_status = "full_steps"
+expect_value = true
+category = "binomial"
+oracle_points = [
+  { n = '2', value = '1' },
+  { n = '3', value = '4/3' },
+  { n = '4', value = '3/2' },
+  { n = '5', value = '8/5' },
+  { n = '6', value = '5/3' },
+  { n = '7', value = '12/7' },
+  { n = '8', value = '7/4' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "bino028"
+latex = '\sum_{k=0}^{n} (n-2k)^2\binom{n}{k}'
+expect_status = "full_steps"
+expect_value = true
+category = "binomial"
+oracle_points = [
+  { n = '0', value = '0' },
+  { n = '1', value = '2' },
+  { n = '2', value = '8' },
+  { n = '3', value = '24' },
+  { n = '4', value = '64' },
+  { n = '5', value = '160' },
+  { n = '6', value = '384' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "trig001"
+latex = '\sum_{k=1}^{n} \sin(kx)'
+expect_status = "full_steps"
+expect_value = true
+category = "trigonometric"
+oracle_points = [
+  { n = '1', x = '3/5', value = '0.5646424733950353572009454456586579071099' },
+  { n = '2', x = '3/5', value = '1.496681559362261706871079881153483902525' },
+  { n = '3', x = '3/5', value = '2.470529190240456893403453059996841509228' },
+  { n = '4', x = '3/5', value = '3.145992370791607819969224585338124883481' },
+  { n = '5', x = '3/5', value = '3.287112378851475042069969388146235163328' },
+  { n = '6', x = '3/5', value = '2.84459193555662265780324204065354125241' },
+  { n = '7', x = '3/5', value = '1.973016163143034597784664942744720017602' },
+  { n = '1', x = '-7/4', value = '-0.9839859468739368987316629369679855935381' },
+  { n = '2', x = '-7/4', value = '-0.6332027191843170506112941369243500084531' },
+  { n = '3', x = '-7/4', value = '0.2257317742422749797194315524983581424012' },
+  { n = '4', x = '-7/4', value = '-0.4312548244765141106775675390952770355357' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "trig002"
+latex = '\sum_{k=1}^{n} \cos((2k-1)\theta)'
+expect_status = "full_steps"
+expect_value = true
+category = "trigonometric"
+oracle_points = [
+  { n = '1', theta = '9/7', value = '0.2812361820280118635662920089992931021573' },
+  { n = '2', theta = '9/7', value = '-0.4734962218772222136314379579004676839701' },
+  { n = '3', theta = '9/7', value = '0.5159538186159055342973665115143733074408' },
+  { n = '4', theta = '9/7', value = '-0.3951764432687714540709281996667920038055' },
+  { n = '5', theta = '9/7', value = '0.1493750573251162487921055945821649817517' },
+  { n = '6', theta = '9/7', value = '0.1436848863285933817639424481291807908079' },
+  { n = '7', theta = '9/7', value = '-0.3912865010335602576255835821587228165266' },
+  { n = '1', theta = '4/11', value = '0.9346096415483818118199895301165340154962' },
+  { n = '2', theta = '4/11', value = '1.396288792957381414408291987523256456182' },
+  { n = '3', theta = '4/11', value = '1.151418906272302425663990700503511062145' },
+  { n = '4', theta = '4/11', value = '0.3239088632145993009847120443927360745557' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "trig003"
+latex = '\sum_{k=1}^{n-1} \sin\frac{k\pi}{n}'
+expect_status = "full_steps"
+expect_value = true
+category = "trigonometric"
+oracle_points = [
+  { n = '2', value = '1' },
+  { n = '3', value = '1.732050807568877293527446341505872366943' },
+  { n = '4', value = '2.41421356237309504880168872420969807857' },
+  { n = '5', value = '3.077683537175253402570290576036909824007' },
+  { n = '6', value = '3.732050807568877293527446341505872366943' },
+  { n = '7', value = '4.38128626753482307240468908503269544415' },
+  { n = '8', value = '5.027339492125848104514975071064072385737' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "trig004"
+latex = '\sum_{k=1}^{n} \cos^2(kx)'
+expect_status = "full_steps"
+expect_value = true
+category = "trigonometric"
+oracle_points = [
+  { n = '1', x = '3/5', value = '0.68117887723833678881918667781153801017' },
+  { n = '2', x = '3/5', value = '0.8124820194677140390147755641441465559535' },
+  { n = '3', x = '3/5', value = '0.8641028113006405360796297015111769409783' },
+  { n = '4', x = '3/5', value = '1.407852303020363820739737330335920757957' },
+  { n = '5', x = '3/5', value = '2.387937446345546831012563479297382960683' },
+  { n = '6', x = '3/5', value = '3.192113103611674166514988718844245418593' },
+  { n = '7', x = '3/5', value = '3.432468776553331516942586298551514380149' },
+  { n = '1', x = '-7/4', value = '0.03177165635460183115067118666411976849002' },
+  { n = '2', x = '-7/4', value = '0.9087227835262541502212699475237107745992' },
+  { n = '3', x = '-7/4', value = '1.17095431952825788245936420244928141156' },
+  { n = '4', x = '-7/4', value = '1.739322928632174679583828640785150531836' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "trig005"
+latex = '\sum_{k=0}^{n} 2^{-k}\cos(kx)'
+expect_status = "full_steps"
+expect_value = true
+category = "trigonometric"
+oracle_points = [
+  { n = '0', x = '3/5', value = '1' },
+  { n = '1', x = '3/5', value = '1.412667807454839148620476249477688019439' },
+  { n = '2', x = '3/5', value = '1.503257246074007543030069588383457024524' },
+  { n = '3', x = '3/5', value = '1.474856984237371661115485300067134432964' },
+  { n = '4', x = '3/5', value = '1.428769877016043817389933910858710501187' },
+  { n = '5', x = '3/5', value = '1.397832611497279896850197261023358585488' },
+  { n = '6', x = '3/5', value = '1.38382076124205884988347395281607828502' },
+  { n = '0', x = '-7/4', value = '1' },
+  { n = '1', x = '-7/4', value = '0.910876972175253954808661528028684320515' },
+  { n = '2', x = '-7/4', value = '0.6767628003525548703839971213607442047601' },
+  { n = '3', x = '-7/4', value = '0.7407734850077849557779741481318814618521' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "trig006"
+latex = '\sum_{k=1}^{n} k\cos(kx)'
+expect_status = "full_steps"
+expect_value = true
+category = "trigonometric"
+oracle_points = [
+  { n = '1', x = '3/5', value = '0.8253356149096782972409524989553760388781' },
+  { n = '2', x = '3/5', value = '1.550051123863025452517699210201528079558' },
+  { n = '3', x = '3/5', value = '0.8684448397837642865676762906097858821271' },
+  { n = '4', x = '3/5', value = '-2.081130022381217711867612618729345751605' },
+  { n = '5', x = '3/5', value = '-7.031092505383444998225476592385652263573' },
+  { n = '6', x = '3/5', value = '-12.41164300338832703344722694398128764328' },
+  { n = '7', x = '3/5', value = '-15.84346875277322407703604111362122317039' },
+  { n = '1', x = '-7/4', value = '-0.1782460556494920903826769439426313589699' },
+  { n = '2', x = '-7/4', value = '-2.05115943023108476577999219728615228501' },
+  { n = '3', x = '-7/4', value = '-0.5149029985055627163245435547788581148004' },
+  { n = '4', x = '-7/4', value = '2.500706018867655836240246532097869934073' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "trig007"
+latex = '\sum_{k=1}^{n} \frac{1}{2^k}\tan\frac{x}{2^k}'
+expect_status = "full_steps"
+expect_value = true
+category = "trigonometric"
+oracle_points = [
+  { n = '1', x = '3/5', value = '0.1546681248048116165176518398491473336289' },
+  { n = '2', x = '3/5', value = '0.1924519293193853843292908440903574705868' },
+  { n = '3', x = '3/5', value = '0.2018445470854210150229828357394901754398' },
+  { n = '4', x = '3/5', value = '0.2041893963365664251694320853130583095401' },
+  { n = '5', x = '3/5', value = '0.2047754025107745331022352694729028562874' },
+  { n = '6', x = '3/5', value = '0.2049218911774598365549571637799930831458' },
+  { n = '7', x = '3/5', value = '0.2049585125394330954754482444028543409113' },
+  { n = '1', x = '-7/4', value = '-0.5987108146171739861696133086383047229879' },
+  { n = '2', x = '-7/4', value = '-0.7156433209802719361499489853788028780913' },
+  { n = '3', x = '-7/4', value = '-0.7434317310494508525089850875773028258703' },
+  { n = '4', x = '-7/4', value = '-0.750295058814496439864386119022947993363' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "trig008"
+latex = '\sum_{k=0}^{n} \cos\frac{k\pi}{2}'
+expect_status = "full_steps"
+expect_value = true
+category = "trigonometric"
+oracle_points = [
+  { n = '0', value = '1' },
+  { n = '1', value = '1' },
+  { n = '2', value = '0' },
+  { n = '3', value = '0' },
+  { n = '4', value = '1' },
+  { n = '5', value = '1' },
+  { n = '6', value = '0' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "num001"
+latex = '\sum_{i=1}^{6} (i^2-2i)'
+expect_status = "full_steps"
+expect_value = true
+category = "numbers"
+oracle_value = '49'
+oracle_by = 'sympy'
+
+[[problem]]
+id = "num002"
+latex = '\sum_{k=0}^{9} 1000(1.05)^k'
+expect_status = "full_steps"
+expect_value = true
+category = "numbers"
+oracle_value = '6439880978201/512000000'
+oracle_by = 'sympy'
+
+[[problem]]
+id = "num003"
+latex = '\sum_{k=1}^{100} (3k-1)'
+expect_status = "full_steps"
+expect_value = true
+category = "numbers"
+oracle_value = '15050'
+oracle_by = 'sympy'
+
+[[problem]]
+id = "num004"
+latex = '\sum_{j=3}^{8} \frac{(-1)^j}{j-2}'
+expect_status = "full_steps"
+expect_value = true
+category = "numbers"
+oracle_value = '-37/60'
+oracle_by = 'sympy'
+
+[[problem]]
+id = "num005"
+latex = '\sum_{n=1}^{800} (-1)^n n^2'
+expect_status = "full_steps"
+expect_value = true
+category = "numbers"
+oracle_value = '320400'
+oracle_by = 'sympy'
+
+[[problem]]
+id = "num006"
+latex = '\sum_{k=1}^{20} \frac{1}{k}'
+expect_status = "full_steps"
+expect_value = true
+category = "numbers"
+oracle_value = '55835135/15519504'
+oracle_by = 'sympy'
+
+[[problem]]
+id = "num007"
+latex = '\sum_{i=11}^{50} i^3'
+expect_status = "full_steps"
+expect_value = true
+category = "numbers"
+oracle_value = '1622600'
+oracle_by = 'sympy'
+
+[[problem]]
+id = "num008"
+latex = '\sum_{k=1}^{4} \frac{k!}{2^k}'
+expect_status = "full_steps"
+expect_value = true
+category = "numbers"
+oracle_value = '13/4'
+oracle_by = 'sympy'
+
+[[problem]]
+id = "num009"
+latex = '\sum_{k=1}^{1000} \frac{k+3}{k(k+1)(k+2)}'
+expect_status = "full_steps"
+expect_value = true
+category = "numbers"
+oracle_value = '626375/501501'
+oracle_by = 'sympy'
+
+[[problem]]
+id = "num010"
+latex = '\sum_{k=0}^{12} \frac{(-1)^k}{k+1}\binom{12}{k}'
+expect_status = "full_steps"
+expect_value = true
+category = "numbers"
+oracle_value = '1/13'
+oracle_by = 'sympy'
+
+[[problem]]
+id = "num011"
+latex = '\sum_{k=1}^{100} \sin\frac{k\pi}{6}'
+expect_status = "full_steps"
+expect_value = true
+category = "numbers"
+oracle_value = '3.232050807568877293527446341505872366943'
+oracle_by = 'sympy'
+
+[[problem]]
+id = "num012"
+latex = '\prod_{k=1}^{7} \frac{2k}{2k+1}'
+expect_status = "full_steps"
+expect_value = true
+category = "numbers"
+oracle_value = '2048/6435'
+oracle_by = 'sympy'
+
+[[problem]]
+id = "num013"
+latex = '\sum_{m=-4}^{3} |2m+1|'
+expect_status = "full_steps"
+expect_value = true
+category = "numbers"
+oracle_value = '32'
+oracle_by = 'sympy'
+
+[[problem]]
+id = "num014"
+latex = '\sum_{k=1}^{40} (-1)^k\frac{2k+1}{k(k+1)}'
+expect_status = "full_steps"
+expect_value = true
+category = "numbers"
+oracle_value = '-40/41'
+oracle_by = 'sympy'
+
+[[problem]]
+id = "num015"
+latex = '\sum_{i=1}^{4}\sum_{j=1}^{i} \frac{i}{j}'
+expect_status = "full_steps"
+category = "numbers"
+oracle_value = '107/6'
+oracle_by = 'sympy'
+
+[[problem]]
+id = "prod001"
+latex = '\prod_{k=2}^{n} \left(1-\frac{1}{k^2}\right)'
+expect_status = "full_steps"
+expect_value = true
+category = "products"
+oracle_points = [
+  { n = '2', value = '3/4' },
+  { n = '3', value = '2/3' },
+  { n = '4', value = '5/8' },
+  { n = '5', value = '3/5' },
+  { n = '6', value = '7/12' },
+  { n = '7', value = '4/7' },
+  { n = '8', value = '9/16' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "prod002"
+latex = '\prod_{i=2}^{n+1} \frac{i+1}{i-1}'
+expect_status = "full_steps"
+expect_value = true
+category = "products"
+oracle_points = [
+  { n = '1', value = '3' },
+  { n = '2', value = '6' },
+  { n = '3', value = '10' },
+  { n = '4', value = '15' },
+  { n = '5', value = '21' },
+  { n = '6', value = '28' },
+  { n = '7', value = '36' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "prod003"
+latex = '\prod_{k=1}^{n} \frac{k^2+5k+6}{k^2+5k+4}'
+expect_status = "full_steps"
+expect_value = true
+category = "products"
+oracle_points = [
+  { n = '1', value = '6/5' },
+  { n = '2', value = '4/3' },
+  { n = '3', value = '10/7' },
+  { n = '4', value = '3/2' },
+  { n = '5', value = '14/9' },
+  { n = '6', value = '8/5' },
+  { n = '7', value = '18/11' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "prod004"
+latex = '\prod_{k=1}^{n} (2k-1)'
+expect_status = "full_steps"
+expect_value = true
+category = "products"
+oracle_points = [
+  { n = '1', value = '1' },
+  { n = '2', value = '3' },
+  { n = '3', value = '15' },
+  { n = '4', value = '105' },
+  { n = '5', value = '945' },
+  { n = '6', value = '10395' },
+  { n = '7', value = '135135' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "prod005"
+latex = '\prod_{k=1}^{n} 3^k'
+expect_status = "full_steps"
+expect_value = true
+category = "products"
+oracle_points = [
+  { n = '1', value = '3' },
+  { n = '2', value = '27' },
+  { n = '3', value = '729' },
+  { n = '4', value = '59049' },
+  { n = '5', value = '14348907' },
+  { n = '6', value = '10460353203' },
+  { n = '7', value = '22876792454961' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "prod006"
+latex = '\prod_{k=1}^{n} \frac{2^k}{k}'
+expect_status = "full_steps"
+expect_value = true
+category = "products"
+oracle_points = [
+  { n = '1', value = '2' },
+  { n = '2', value = '4' },
+  { n = '3', value = '32/3' },
+  { n = '4', value = '128/3' },
+  { n = '5', value = '4096/15' },
+  { n = '6', value = '131072/45' },
+  { n = '7', value = '16777216/315' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "prod007"
+latex = '\prod_{k=3}^{n} \frac{k^2-4}{k^2-1}'
+expect_status = "full_steps"
+expect_value = true
+category = "products"
+oracle_points = [
+  { n = '3', value = '5/8' },
+  { n = '4', value = '1/2' },
+  { n = '5', value = '7/16' },
+  { n = '6', value = '2/5' },
+  { n = '7', value = '3/8' },
+  { n = '8', value = '5/14' },
+  { n = '9', value = '11/32' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "prod008"
+latex = '\prod_{k=0}^{n} \left(1+x^{2^k}\right)'
+expect_status = "full_steps"
+expect_value = true
+category = "products"
+oracle_points = [
+  { n = '0', x = '3/5', value = '8/5' },
+  { n = '1', x = '3/5', value = '272/125' },
+  { n = '2', x = '3/5', value = '192032/78125' },
+  { n = '3', x = '3/5', value = '76272421952/30517578125' },
+  { n = '4', x = '3/5', value = '11641531256183387019392/4656612873077392578125' },
+  { n = '5', x = '3/5', value = '2.499999999999984164928334256680573459428' },
+  { n = '6', x = '3/5', value = '2.499999999999999999999999999899700202136' },
+  { n = '0', x = '-7/4', value = '-3/4' },
+  { n = '1', x = '-7/4', value = '-195/64' },
+  { n = '2', x = '-7/4', value = '-518115/16384' },
+  { n = '3', x = '-7/4', value = '-3020785054755/1073741824' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "prod009"
+latex = '\prod_{k=2}^{n} \frac{k^3-1}{k^3+1}'
+expect_status = "full_steps"
+expect_value = true
+category = "products"
+oracle_points = [
+  { n = '2', value = '7/9' },
+  { n = '3', value = '13/18' },
+  { n = '4', value = '7/10' },
+  { n = '5', value = '31/45' },
+  { n = '6', value = '43/63' },
+  { n = '7', value = '19/28' },
+  { n = '8', value = '73/108' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "prod010"
+latex = '\prod_{i=1}^{n} \frac{i}{i+3}'
+expect_status = "full_steps"
+expect_value = true
+category = "products"
+oracle_points = [
+  { n = '1', value = '1/4' },
+  { n = '2', value = '1/10' },
+  { n = '3', value = '1/20' },
+  { n = '4', value = '1/35' },
+  { n = '5', value = '1/56' },
+  { n = '6', value = '1/84' },
+  { n = '7', value = '1/120' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "prod011"
+latex = '\prod_{k=1}^{n} \cos\frac{x}{2^k}'
+expect_status = "full_steps"
+expect_value = true
+category = "products"
+oracle_points = [
+  { n = '1', x = '3/5', value = '0.9553364891256060196423102275680498982442' },
+  { n = '2', x = '3/5', value = '0.944609090144359604201910805070392698838' },
+  { n = '3', x = '3/5', value = '0.9419536221791015758250500077608338147637' },
+  { n = '4', x = '3/5', value = '0.9412913886494555910722093489940392486171' },
+  { n = '5', x = '3/5', value = '0.9411259321199890243481706780250065735348' },
+  { n = '6', x = '3/5', value = '0.9410845743497148453101878011463896455947' },
+  { n = '7', x = '3/5', value = '0.9410742353047190409868658686644324688467' },
+  { n = '1', x = '-7/4', value = '0.640996858163325130356556622796034131923' },
+  { n = '2', x = '-7/4', value = '0.580623725157374059329294979341653838196' },
+  { n = '3', x = '-7/4', value = '0.5667871563025209277339375836336730996111' },
+  { n = '4', x = '-7/4', value = '0.5634003282981921778079817949980471954471' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "prod012"
+latex = '\prod_{k=1}^{n-1} \sin\frac{k\pi}{n}'
+expect_status = "full_steps"
+expect_value = true
+category = "products"
+oracle_points = [
+  { n = '2', value = '1' },
+  { n = '3', value = '3/4' },
+  { n = '4', value = '1/2' },
+  { n = '5', value = '0.3125' },
+  { n = '6', value = '3/16' },
+  { n = '7', value = '0.109375' },
+  { n = '8', value = '0.0625' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "prod013"
+latex = '\prod_{k=1}^{n} \frac{(2k-1)(2k+3)}{(2k+1)^2}'
+expect_status = "full_steps"
+expect_value = true
+category = "products"
+oracle_points = [
+  { n = '1', value = '5/9' },
+  { n = '2', value = '7/15' },
+  { n = '3', value = '3/7' },
+  { n = '4', value = '11/27' },
+  { n = '5', value = '13/33' },
+  { n = '6', value = '5/13' },
+  { n = '7', value = '17/45' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "prod014"
+latex = '\prod_{k=1}^{n} \frac{4k-2}{k}'
+expect_status = "full_steps"
+expect_value = true
+category = "products"
+oracle_points = [
+  { n = '1', value = '2' },
+  { n = '2', value = '6' },
+  { n = '3', value = '20' },
+  { n = '4', value = '70' },
+  { n = '5', value = '252' },
+  { n = '6', value = '924' },
+  { n = '7', value = '3432' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "prod015"
+latex = '\prod_{k=1}^{n} \frac{n+k}{k}'
+expect_status = "full_steps"
+expect_value = true
+category = "products"
+oracle_points = [
+  { n = '1', value = '2' },
+  { n = '2', value = '6' },
+  { n = '3', value = '20' },
+  { n = '4', value = '70' },
+  { n = '5', value = '252' },
+  { n = '6', value = '924' },
+  { n = '7', value = '3432' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "prod016"
+latex = '\prod_{k=0}^{n-1} (x+2k)'
+expect_status = "unsolved"
+category = "products"
+oracle_points = [
+  { n = '1', x = '3/5', value = '3/5' },
+  { n = '2', x = '3/5', value = '39/25' },
+  { n = '3', x = '3/5', value = '897/125' },
+  { n = '4', x = '3/5', value = '29601/625' },
+  { n = '5', x = '3/5', value = '1272843/3125' },
+  { n = '6', x = '3/5', value = '67460679/15625' },
+  { n = '7', x = '3/5', value = '4250022777/78125' },
+  { n = '1', x = '-7/4', value = '-7/4' },
+  { n = '2', x = '-7/4', value = '-7/16' },
+  { n = '3', x = '-7/4', value = '-63/64' },
+  { n = '4', x = '-7/4', value = '-1071/256' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "prod017"
+latex = '\prod_{k=1}^{n} k^2(k+1)'
+expect_status = "full_steps"
+expect_value = true
+category = "products"
+oracle_points = [
+  { n = '1', value = '2' },
+  { n = '2', value = '24' },
+  { n = '3', value = '864' },
+  { n = '4', value = '69120' },
+  { n = '5', value = '10368000' },
+  { n = '6', value = '2612736000' },
+  { n = '7', value = '1024192512000' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "prod018"
+latex = '\prod_{j=2}^{n} \left(1-\frac{2}{j(j+1)}\right)'
+expect_status = "full_steps"
+expect_value = true
+category = "products"
+oracle_points = [
+  { n = '2', value = '2/3' },
+  { n = '3', value = '5/9' },
+  { n = '4', value = '1/2' },
+  { n = '5', value = '7/15' },
+  { n = '6', value = '4/9' },
+  { n = '7', value = '3/7' },
+  { n = '8', value = '5/12' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "prod019"
+latex = '\prod_{k=0}^{n-1} \frac{n-k}{n}'
+expect_status = "full_steps"
+expect_value = true
+category = "products"
+oracle_points = [
+  { n = '1', value = '1' },
+  { n = '2', value = '1/2' },
+  { n = '3', value = '2/9' },
+  { n = '4', value = '3/32' },
+  { n = '5', value = '24/625' },
+  { n = '6', value = '5/324' },
+  { n = '7', value = '720/117649' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "prod020"
+latex = '\prod_{k=2}^{n} \left(1+\frac{(-1)^k}{k}\right)'
+expect_status = "unsolved"
+category = "products"
+oracle_points = [
+  { n = '2', value = '3/2' },
+  { n = '3', value = '1' },
+  { n = '4', value = '5/4' },
+  { n = '5', value = '1' },
+  { n = '6', value = '7/6' },
+  { n = '7', value = '1' },
+  { n = '8', value = '9/8' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "mix001"
+latex = '\sum_{k=1}^{n} \left(2^k+k^2\right)'
+expect_status = "full_steps"
+expect_value = true
+category = "mixed"
+oracle_points = [
+  { n = '1', value = '3' },
+  { n = '2', value = '11' },
+  { n = '3', value = '28' },
+  { n = '4', value = '60' },
+  { n = '5', value = '117' },
+  { n = '6', value = '217' },
+  { n = '7', value = '394' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "mix002"
+latex = '\sum_{i=1}^{n}\sum_{j=1}^{i} j'
+expect_status = "full_steps"
+expect_value = true
+category = "mixed"
+oracle_points = [
+  { n = '1', value = '1' },
+  { n = '2', value = '4' },
+  { n = '3', value = '10' },
+  { n = '4', value = '20' },
+  { n = '5', value = '35' },
+  { n = '6', value = '56' },
+  { n = '7', value = '84' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "mix003"
+latex = '\sum_{i=1}^{n}\sum_{j=1}^{n} (i+j)^2'
+expect_status = "full_steps"
+expect_value = true
+category = "mixed"
+oracle_points = [
+  { n = '1', value = '4' },
+  { n = '2', value = '38' },
+  { n = '3', value = '156' },
+  { n = '4', value = '440' },
+  { n = '5', value = '1000' },
+  { n = '6', value = '1974' },
+  { n = '7', value = '3528' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "mix004"
+latex = '\sum_{k=n+1}^{2n} (2k-1)'
+expect_status = "full_steps"
+expect_value = true
+category = "mixed"
+oracle_points = [
+  { n = '1', value = '3' },
+  { n = '2', value = '12' },
+  { n = '3', value = '27' },
+  { n = '4', value = '48' },
+  { n = '5', value = '75' },
+  { n = '6', value = '108' },
+  { n = '7', value = '147' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "mix005"
+latex = '\sum_{k=-n}^{n} (k^2+3k)'
+expect_status = "full_steps"
+expect_value = true
+category = "mixed"
+oracle_points = [
+  { n = '0', value = '0' },
+  { n = '1', value = '2' },
+  { n = '2', value = '10' },
+  { n = '3', value = '28' },
+  { n = '4', value = '60' },
+  { n = '5', value = '110' },
+  { n = '6', value = '182' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "mix006"
+latex = 'n^2+\sum_{k=1}^{n-1} (n-k)3^k'
+expect_status = "full_steps"
+expect_value = true
+category = "mixed"
+oracle_points = [
+  { n = '2', value = '7' },
+  { n = '3', value = '24' },
+  { n = '4', value = '70' },
+  { n = '5', value = '199' },
+  { n = '6', value = '573' },
+  { n = '7', value = '1678' },
+  { n = '8', value = '4972' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "mix007"
+latex = '\sum_{i=1}^{n}\sum_{j=i}^{n} \frac{i}{j}'
+expect_status = "unsolved"
+category = "mixed"
+oracle_points = [
+  { n = '1', value = '1' },
+  { n = '2', value = '5/2' },
+  { n = '3', value = '9/2' },
+  { n = '4', value = '7' },
+  { n = '5', value = '10' },
+  { n = '6', value = '27/2' },
+  { n = '7', value = '35/2' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "mix008"
+latex = '\sum_{k=1}^{n}\sum_{j=0}^{k-1} 2^j'
+expect_status = "full_steps"
+expect_value = true
+category = "mixed"
+oracle_points = [
+  { n = '1', value = '1' },
+  { n = '2', value = '4' },
+  { n = '3', value = '11' },
+  { n = '4', value = '26' },
+  { n = '5', value = '57' },
+  { n = '6', value = '120' },
+  { n = '7', value = '247' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "mix009"
+latex = '\sum_{k=0}^{2n} k(-2)^k'
+expect_status = "full_steps"
+expect_value = true
+category = "mixed"
+oracle_points = [
+  { n = '0', value = '0' },
+  { n = '1', value = '6' },
+  { n = '2', value = '46' },
+  { n = '3', value = '270' },
+  { n = '4', value = '1422' },
+  { n = '5', value = '7054' },
+  { n = '6', value = '33678' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "mix010"
+latex = '\sum_{k=1}^{n+1} \left(\frac{1}{3^k}-\frac{1}{(k+1)(k+2)}\right)'
+expect_status = "full_steps"
+expect_value = true
+category = "mixed"
+oracle_points = [
+  { n = '0', value = '1/6' },
+  { n = '1', value = '7/36' },
+  { n = '2', value = '49/270' },
+  { n = '3', value = '13/81' },
+  { n = '4', value = '479/3402' },
+  { n = '5', value = '725/5832' },
+  { n = '6', value = '485/4374' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "mix011"
+latex = '\sum_{j=1}^{n} \frac{1}{j}\sum_{i=1}^{j} i^2'
+expect_status = "full_steps"
+expect_value = true
+category = "mixed"
+oracle_points = [
+  { n = '1', value = '1' },
+  { n = '2', value = '7/2' },
+  { n = '3', value = '49/6' },
+  { n = '4', value = '47/3' },
+  { n = '5', value = '80/3' },
+  { n = '6', value = '251/6' },
+  { n = '7', value = '371/6' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "mix012"
+latex = '\sum_{k=0}^{n}\sum_{j=0}^{k} \binom{k}{j}3^j'
+expect_status = "full_steps"
+expect_value = true
+category = "mixed"
+oracle_points = [
+  { n = '0', value = '1' },
+  { n = '1', value = '5' },
+  { n = '2', value = '21' },
+  { n = '3', value = '85' },
+  { n = '4', value = '341' },
+  { n = '5', value = '1365' },
+  { n = '6', value = '5461' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "mix013"
+latex = '\sum_{k=1}^{2n-1} |k-n|'
+expect_status = "unsolved"
+category = "mixed"
+oracle_points = [
+  { n = '1', value = '0' },
+  { n = '2', value = '2' },
+  { n = '3', value = '6' },
+  { n = '4', value = '12' },
+  { n = '5', value = '20' },
+  { n = '6', value = '30' },
+  { n = '7', value = '42' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "mix014"
+latex = '\frac{1}{n}\sum_{k=1}^{n} k^2-\left(\frac{1}{n}\sum_{k=1}^{n} k\right)^2'
+expect_status = "full_steps"
+expect_value = true
+category = "mixed"
+oracle_points = [
+  { n = '1', value = '0' },
+  { n = '2', value = '1/4' },
+  { n = '3', value = '2/3' },
+  { n = '4', value = '5/4' },
+  { n = '5', value = '2' },
+  { n = '6', value = '35/12' },
+  { n = '7', value = '4' },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "mix015"
+latex = '\sum_{k=1}^{n}\prod_{j=1}^{k} \frac{j}{j+2}'
+expect_status = "full_steps"
+expect_value = true
+category = "mixed"
+oracle_points = [
+  { n = '1', value = '1/3' },
+  { n = '2', value = '1/2' },
+  { n = '3', value = '3/5' },
+  { n = '4', value = '2/3' },
+  { n = '5', value = '5/7' },
+  { n = '6', value = '3/4' },
+  { n = '7', value = '7/9' },
+]
+oracle_by = 'sympy'

@@ -1,0 +1,2093 @@
+# Phase 5 corpus v1 (P5.8): infinite series and products of numbers, and series with a letter
+# (ADR-0019). The problems were written by an agent that had not seen incal;
+# the exact prompt, the first measurement, the keys and the oracles are in
+# series_v1.md.
+#
+# Keys besides id/latex/task (the loader ignores unknown keys):
+#   category              informational;
+#   oracle_answer         whether a series of numbers converges;
+#   oracle_value          its value to 20 digits;
+#   oracle_ends, oracle_converges, oracle_diverges
+#                         for a series with a letter: the ends of the set for
+#                         which it converges, and numbers at which it does and
+#                         does not;
+#   oracle_points         its values there;
+#   size, like, slope, bound, amplitude, wave, polylog, nonzero, look_at,
+#   distrust              what the reference tool needs to know beside the
+#                         problem: a comparison, which it checks
+#                         (series_v1.md);
+#   no_oracle             why there is no reference;
+#   oracle_by             informational: what decided;
+#   expect_status         the gate that `incal corpus run` checks:
+#                         "full_steps", or "unsolved" for a known limit;
+#   expect_value          true: the answer has to be a value, a function or a
+#                         series with its general term, where saying less (a
+#                         verdict, a recurrence, first terms) is right too.
+#
+# The references are written by tools/series_corpus_check.py from SymPy and
+# mpmath. `incal corpus run --check-answers` evaluates the answers at the same
+# numbers (incal.corpus_series). LaTeX is written in TOML literal strings
+# ('...'), so a backslash is a single backslash.
+
+title = "Phase 5 series v1"
+family = "series"
+
+[[problem]]
+id = "conv001"
+latex = '\sum_{n=1}^{\infty} n^{-3/2}'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{converges absolutely}'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "conv002"
+latex = '\sum_{n=1}^{\infty} \frac{n}{n+1}'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{diverges}'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "conv003"
+latex = '\sum_{n=0}^{\infty} \left(\frac{3}{\pi}\right)^n'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{converges absolutely}'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "conv004"
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^{n+1}}{\sqrt{n}}'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{converges conditionally}'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "conv005"
+latex = '\sum_{n=1}^\infty \frac{n^2}{2^n}'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{converges absolutely}'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "conv006"
+latex = '\sum_{n=1}^{\infty} \frac{1}{n^2+n+1}'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{converges absolutely}'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "conv007"
+latex = '\sum_{k=1}^{\infty} \frac{2^k}{k!}'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{converges absolutely}'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "conv008"
+latex = '\sum_{n=1}^{\infty} \cos\frac{1}{n}'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{diverges}'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "conv009"
+latex = '\sum_{n=2}^{\infty} \frac{1}{\sqrt{n}-1}'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{diverges}'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "conv010"
+latex = '\sum_{k=1}^{\infty} \frac{\sin k}{k^2}'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+bound = '\frac{1}{n^2}'
+oracle_answer = '\text{converges absolutely}'
+oracle_by = 'sympy (bound)'
+
+[[problem]]
+id = "conv011"
+latex = '\sum_{n=1}^{\infty} \left(\frac{2n+3}{3n+2}\right)^n'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{converges absolutely}'
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "conv012"
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^n n}{2n-1}'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{diverges}'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "conv013"
+latex = '\sum_{n=0}^{\infty} \frac{1+4^n}{1+3^n}'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{diverges}'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "conv014"
+latex = '\sum_{m=1}^{\infty} \sqrt[m]{2}'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{diverges}'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "conv015"
+latex = '\sum_{n=1}^{\infty} n e^{-n^2}'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{converges absolutely}'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "conv016"
+latex = '\sum_{n=1}^{\infty} \frac{5}{2n+7}'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{diverges}'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "conv017"
+latex = '\sum_{n=1}^{\infty} \frac{n(-3)^{n-1}}{4^n}'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{converges absolutely}'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "conv018"
+latex = '\sum_{n=1}^{\infty} \frac{\cos(n\pi)}{\ln(n+1)}'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{converges conditionally}'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "conv019"
+latex = '\sum_{n=1}^{\infty} \frac{\arctan n}{1+n^2}'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{converges absolutely}'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "conv020"
+latex = '\sum_{n=1}^{\infty} \left(\frac{1}{n}-\frac{1}{n^2}\right)'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{diverges}'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "conv021"
+latex = '\sum_{n=1}^{\infty} \frac{n!}{n^n}'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{converges absolutely}'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "conv022"
+latex = '\sum_{n=1}^{\infty} \ln\frac{n}{2n+5}'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{diverges}'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "conv023"
+latex = '\sum_{j=1}^{\infty} \frac{\sqrt[3]{j}}{\sqrt{j^3+4j+3}}'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{converges absolutely}'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "conv024"
+latex = '\sum_{n=2}^{\infty} \frac{1}{n\ln n}'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{diverges}'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "conv025"
+latex = '\sum_{n=2}^{\infty} \frac{1}{n(\ln n)^2}'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{converges absolutely}'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "conv026"
+latex = '\sum_{n=2}^{\infty} \frac{(-1)^n n}{\ln n}'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{diverges}'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "conv027"
+latex = '\sum_{n=1}^{\infty} \frac{n!\,(n+3)!}{(2n)!}'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{converges absolutely}'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "conv028"
+latex = '\sum_{n=1}^{\infty} \left(1-\frac{1}{n}\right)^{n^2}'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{converges absolutely}'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "conv029"
+latex = '\sum_{n=1}^\infty \sin\frac{1}{n}'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{diverges}'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "conv030"
+latex = '\sum_{n=1}^{\infty} \left(1-\cos\frac{1}{n}\right)'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+size = '1-\cos\frac{1}{n}'
+like = '\frac{1}{n^2}'
+oracle_answer = '\text{converges absolutely}'
+oracle_by = 'sympy (limit)'
+
+[[problem]]
+id = "conv031"
+latex = '\sum_{n=1}^{\infty} \frac{\ln n}{n^2}'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{converges absolutely}'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "conv032"
+latex = '\sum_{n=1}^{\infty} (-1)^n\left(\sqrt{n+1}-\sqrt{n}\right)'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{converges conditionally}'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "conv033"
+latex = '\sum_{n=1}^{\infty} \left(\sqrt[n]{2}-1\right)^n'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{converges absolutely}'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "conv034"
+latex = '\sum_{n=1}^{\infty} \frac{n^n}{3^n\,n!}'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{converges absolutely}'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "conv035"
+latex = '\sum_{n=1}^{\infty} (-1)^{n-1}\frac{n^2}{n^3+4}'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{converges conditionally}'
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "conv036"
+latex = '\sum_{n=1}^{\infty} \frac{1}{n^{1+1/n}}'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{diverges}'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "conv037"
+latex = '\sum_{n=1}^{\infty} \frac{\sqrt{n+2}-\sqrt{n}}{n}'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{converges absolutely}'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "conv038"
+latex = '\sum_{k=1}^{\infty} \frac{k\ln k}{(k+1)^3}'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{converges absolutely}'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "conv039"
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^n e^{1/n}}{n}'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{converges conditionally}'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "conv040"
+latex = '\sum_{n=2}^{\infty} \frac{1}{(\ln n)^{\ln n}}'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{converges absolutely}'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "conv041"
+latex = '\sum_{n=1}^{\infty} \frac{\sin(n\pi/2)}{\sqrt[3]{n}}'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+nonzero = '\sum_{n=1}^{\infty} \frac{(-1)^{n+1}}{\sqrt[3]{2n-1}}'
+oracle_answer = '\text{converges conditionally}'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "conv042"
+latex = '\sum_{n=0}^{\infty} \frac{(-7)^n}{(n^2+1)2^{3n}}'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{converges absolutely}'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "conv043"
+latex = '\sum_{n=1}^{\infty} \frac{2^{n^2}}{n!}'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{diverges}'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "conv044"
+latex = '\sum_{n=1}^{\infty} \frac{1}{\sqrt{n}}\arctan\frac{1}{\sqrt{n}}'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{diverges}'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "conv045"
+latex = '\sum_{n=1}^{\infty} \frac{25^n(n!)^3}{(3n)!}'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{converges absolutely}'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "conv046"
+latex = '\sum_{n=1}^{\infty} \frac{n+\sin n}{n^3-n+2}'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+bound = '\frac{4}{n^2}'
+oracle_answer = '\text{converges absolutely}'
+oracle_by = 'sympy (bound)'
+
+[[problem]]
+id = "conv047"
+latex = '\sum_{n=2}^{\infty} \frac{(-1)^n}{\sqrt{n}+(-1)^n}'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{diverges}'
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "conv048"
+latex = '\sum_{n=1}^{\infty} \frac{\sin n}{n}'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+amplitude = '\frac{1}{n}'
+wave = 'sin'
+oracle_answer = '\text{converges conditionally}'
+oracle_by = 'waves'
+
+[[problem]]
+id = "conv049"
+latex = '\sum_{n=1}^{\infty} \frac{(2n)!}{4^n(n!)^2}'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{diverges}'
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "conv050"
+latex = '\sum_{n=1}^{\infty} \left(\frac{(2n)!}{2^{2n}(n!)^2}\right)^3'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{converges absolutely}'
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "conv051"
+latex = '\sum_{n=3}^{\infty} \frac{1}{n\ln n\,(\ln(\ln n))^2}'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{converges absolutely}'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "conv052"
+latex = '\sum_{n=1}^{\infty} \left(\sqrt[n]{n}-1\right)'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+size = '\sqrt[n]{n}-1'
+like = '\frac{1}{n}'
+oracle_answer = '\text{diverges}'
+oracle_by = 'sympy (limit)'
+
+[[problem]]
+id = "conv053"
+latex = '\sum_{n=1}^{\infty} \left(e-\left(1+\frac{1}{n}\right)^n\right)'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{diverges}'
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "conv054"
+latex = '\sum_{n=1}^{\infty} \left(\frac{1}{n}-\ln\left(1+\frac{1}{n}\right)\right)'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+size = '\frac{1}{n}-\ln\left(1+\frac{1}{n}\right)'
+like = '\frac{1}{n^2}'
+oracle_answer = '\text{converges absolutely}'
+oracle_by = 'sympy (limit)'
+
+[[problem]]
+id = "conv055"
+latex = '\sum_{n=1}^{\infty} \frac{n!\,e^n}{n^n}'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{diverges}'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "conv056"
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^n}{n\sqrt[n]{n}}'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{converges conditionally}'
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "conv057"
+latex = '\sum_{n=2}^{\infty} \frac{\cos n}{\ln n}'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+amplitude = '\frac{1}{\ln n}'
+wave = 'cos'
+oracle_answer = '\text{converges conditionally}'
+oracle_by = 'waves'
+
+[[problem]]
+id = "conv058"
+latex = '\sum_{n=1}^{\infty} \sin\left(\pi\sqrt{n^2+1}\right)'
+task = "convergence"
+expect_status = "unsolved"
+category = "convergence"
+size = '\sin\frac{\pi}{\sqrt{n^2+1}+n}'
+like = '\frac{1}{n}'
+slope = '\frac{1}{n^2}'
+oracle_answer = '\text{converges conditionally}'
+oracle_by = 'sympy (limit)'
+
+[[problem]]
+id = "conv059"
+latex = '\sum_{n=1}^{\infty} \frac{1}{2^{\sqrt{n}}}'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+bound = '\frac{21}{n^2}'
+oracle_answer = '\text{converges absolutely}'
+oracle_by = 'sympy (bound)'
+
+[[problem]]
+id = "conv060"
+latex = '\sum_{n=1}^{\infty} 3^{-\ln n}'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{converges absolutely}'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "conv061"
+latex = '\sum_{n=1}^{\infty} \left(n\sin\frac{1}{n}\right)^{n^3}'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{converges absolutely}'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "conv062"
+latex = '\sum_{n=2}^{\infty} \ln\left(1+\frac{(-1)^n}{\sqrt{n}}\right)'
+task = "convergence"
+expect_status = "unsolved"
+category = "convergence"
+oracle_answer = '\text{diverges}'
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "conv063"
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^n\sin^2 n}{n}'
+task = "convergence"
+expect_status = "unsolved"
+category = "convergence"
+polylog = [["1/2", 1, 0, 1, "cos"], ["-1/4", 1, 2, 1, "cos"], ["-1/4", 1, -2, 1, "cos"]]
+oracle_answer = '\text{converges conditionally}'
+oracle_by = 'waves'
+
+[[problem]]
+id = "conv064"
+latex = '\sum_{n=1}^{\infty} \left(1-\frac{\ln n}{n}\right)^n'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{diverges}'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "conv065"
+latex = '\sum_{n=2}^{\infty} \frac{\ln(n+1)-\ln n}{(\ln n)^2}'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{converges absolutely}'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "conv066"
+latex = '\sum_{n=1}^{\infty} \left(\sqrt[3]{n^3+1}-n\right)'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{converges absolutely}'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "conv067"
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^n(n+1)^n}{n^{n+1}}'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{converges conditionally}'
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "conv068"
+latex = '\sum_{n=1}^{\infty} \frac{n^{\sqrt{n}}}{2^n}'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{converges absolutely}'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "conv069"
+latex = '\sum_{n=1}^{\infty}\prod_{k=1}^{n} \frac{3k-1}{4k+1}'
+task = "convergence"
+expect_status = "full_steps"
+category = "convergence"
+oracle_answer = '\text{converges absolutely}'
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "conv070"
+latex = '\sum_{n=0}^{\infty} \frac{(2+(-1)^n)^n}{4^n}'
+task = "convergence"
+expect_status = "unsolved"
+category = "convergence"
+oracle_answer = '\text{converges absolutely}'
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "val001"
+latex = '\sum_{n=0}^{\infty} \frac{3}{4^n}'
+expect_status = "full_steps"
+expect_value = true
+category = "value"
+oracle_answer = '\text{converges absolutely}'
+oracle_value = '4.0'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "val002"
+latex = '\sum_{n=1}^{\infty} \frac{2^n+(-3)^n}{6^n}'
+expect_status = "full_steps"
+expect_value = true
+category = "value"
+oracle_answer = '\text{converges absolutely}'
+oracle_value = '0.16666666666666666667'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "val003"
+latex = '\sum_{n=1}^{\infty} \frac{3}{n(n+3)}'
+expect_status = "full_steps"
+expect_value = true
+category = "value"
+oracle_answer = '\text{converges absolutely}'
+oracle_value = '1.8333333333333333333'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "val004"
+latex = '\sum_{n=1}^{\infty} \frac{1}{(2n-1)^2}'
+expect_status = "full_steps"
+expect_value = true
+category = "value"
+oracle_answer = '\text{converges absolutely}'
+oracle_value = '1.2337005501361698274'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "val005"
+latex = '\sum_{n=1}^\infty \frac{n}{3^n}'
+expect_status = "full_steps"
+expect_value = true
+category = "value"
+oracle_answer = '\text{converges absolutely}'
+oracle_value = '0.75'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "val006"
+latex = '\sum_{n=0}^{\infty} \frac{(-1)^n}{2n+1}'
+expect_status = "full_steps"
+expect_value = true
+category = "value"
+oracle_answer = '\text{converges conditionally}'
+oracle_value = '0.78539816339744830962'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "val007"
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^{n+1}}{n}'
+expect_status = "full_steps"
+expect_value = true
+category = "value"
+oracle_answer = '\text{converges conditionally}'
+oracle_value = '0.69314718055994530942'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "val008"
+latex = '\sum_{n=0}^{\infty} \frac{2^n}{n!}'
+expect_status = "full_steps"
+expect_value = true
+category = "value"
+oracle_answer = '\text{converges absolutely}'
+oracle_value = '7.3890560989306502272'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "val009"
+latex = '\sum_{n=0}^{\infty} \frac{(-1)^n\pi^{2n}}{6^{2n}(2n)!}'
+expect_status = "full_steps"
+expect_value = true
+category = "value"
+oracle_answer = '\text{converges absolutely}'
+oracle_value = '0.86602540378443864676'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "val010"
+latex = '\sum_{k=1}^{\infty} \frac{k^2+k}{4^k}'
+expect_status = "full_steps"
+expect_value = true
+category = "value"
+oracle_answer = '\text{converges absolutely}'
+oracle_value = '1.1851851851851851852'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "val011"
+latex = '\sum_{n=1}^{\infty} \frac{1}{n\cdot 2^n}'
+expect_status = "full_steps"
+expect_value = true
+category = "value"
+oracle_answer = '\text{converges absolutely}'
+oracle_value = '0.69314718055994530942'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "val012"
+latex = '\sum_{n=1}^{\infty} \left(\arctan(n+1)-\arctan n\right)'
+expect_status = "full_steps"
+expect_value = true
+category = "value"
+size = '\arctan(n+1)-\arctan n'
+like = '\frac{1}{n^2}'
+oracle_answer = '\text{converges absolutely}'
+oracle_value = '0.78539816339744830962'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "val013"
+latex = '\sum_{n=1}^{\infty} \arctan\frac{2}{n^2}'
+expect_status = "full_steps"
+expect_value = true
+category = "value"
+oracle_answer = '\text{converges absolutely}'
+oracle_value = '2.3561944901923449288'
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "val014"
+latex = '\sum_{n=0}^{\infty} \frac{n+1}{n!}'
+expect_status = "full_steps"
+expect_value = true
+category = "value"
+oracle_answer = '\text{converges absolutely}'
+oracle_value = '5.4365636569180904707'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "val015"
+latex = '\sum_{n=1}^{\infty} \frac{n^3}{n!}'
+expect_status = "full_steps"
+expect_value = true
+category = "value"
+oracle_answer = '\text{converges absolutely}'
+oracle_value = '13.591409142295226177'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "val016"
+latex = '\sum_{n=1}^{\infty} \frac{1}{n^2+1}'
+expect_status = "full_steps"
+expect_value = true
+category = "value"
+oracle_answer = '\text{converges absolutely}'
+oracle_value = '1.0766740474685811741'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "val017"
+latex = '\sum_{n=1}^{\infty} \frac{2n}{(2n+1)!}'
+expect_status = "full_steps"
+expect_value = true
+category = "value"
+oracle_answer = '\text{converges absolutely}'
+oracle_value = '0.3678794411714423216'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "val018"
+latex = '\sum_{n=1}^{\infty} \frac{1}{n(2n+1)}'
+expect_status = "full_steps"
+expect_value = true
+category = "value"
+oracle_answer = '\text{converges absolutely}'
+oracle_value = '0.61370563888010938117'
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "val019"
+latex = '\sum_{n=1}^{\infty} (-1)^{n-1}n^{-2}'
+expect_status = "full_steps"
+expect_value = true
+category = "value"
+oracle_answer = '\text{converges absolutely}'
+oracle_value = '0.82246703342411321824'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "val020"
+latex = '\sum_{n=1}^{\infty} \frac{1}{n^2(n+1)^2}'
+expect_status = "full_steps"
+expect_value = true
+category = "value"
+oracle_answer = '\text{converges absolutely}'
+oracle_value = '0.28986813369645287294'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "val021"
+latex = '\sum_{n=0}^{\infty} \frac{1}{\binom{2n}{n}}'
+expect_status = "full_steps"
+expect_value = true
+category = "value"
+oracle_answer = '\text{converges absolutely}'
+oracle_value = '1.7363998587187150779'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "val022"
+latex = '\sum_{n=1}^{\infty} \frac{1}{n^2\binom{2n}{n}}'
+expect_status = "full_steps"
+expect_value = true
+category = "value"
+oracle_answer = '\text{converges absolutely}'
+oracle_value = '0.54831135561607547882'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "val023"
+latex = '\sum_{n=0}^{\infty} \binom{2n}{n}\frac{1}{8^n}'
+expect_status = "full_steps"
+expect_value = true
+category = "value"
+oracle_answer = '\text{converges absolutely}'
+oracle_value = '1.4142135623730950488'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "val024"
+latex = '\sum_{n=0}^{\infty} \frac{(-1)^n}{(3n+1)(3n+2)}'
+expect_status = "full_steps"
+expect_value = true
+category = "value"
+oracle_answer = '\text{converges absolutely}'
+oracle_value = '0.46209812037329687294'
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "val025"
+latex = '\sum_{n=1}^{\infty} \frac{\cos n}{n^2}'
+expect_status = "full_steps"
+expect_value = true
+category = "value"
+polylog = [["1", 2, 1, 0, "cos"]]
+oracle_answer = '\text{converges absolutely}'
+oracle_value = '0.32413774005332981724'
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "val026"
+latex = '\sum_{n=1}^{\infty} \frac{\sin n}{2^n}'
+expect_status = "full_steps"
+expect_value = true
+category = "value"
+oracle_answer = '\text{converges absolutely}'
+oracle_value = '0.59283762069794257656'
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "val027"
+latex = '\sum_{n=1}^{\infty} \frac{1}{n^3}'
+expect_status = "full_steps"
+category = "value"
+oracle_answer = '\text{converges absolutely}'
+oracle_value = '1.2020569031595942854'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "val028"
+latex = '\sum_{n=0}^{\infty} \frac{(-1)^n}{(2n+1)^2}'
+expect_status = "full_steps"
+category = "value"
+oracle_answer = '\text{converges absolutely}'
+oracle_value = '0.91596559417721901505'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "val029"
+latex = '\sum_{n=0}^{\infty} \frac{(-1)^n(n+1)}{(2n+1)^3}'
+expect_status = "full_steps"
+category = "value"
+oracle_answer = '\text{converges absolutely}'
+oracle_value = '0.94245587021829419777'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "val030"
+latex = '\sum_{n=2}^{\infty} \frac{1}{n^3-n}'
+expect_status = "full_steps"
+expect_value = true
+category = "value"
+oracle_answer = '\text{converges absolutely}'
+oracle_value = '0.25'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "val031"
+latex = '\sum_{n=1}^{\infty} \frac{1}{(n+1)\sqrt{n}+n\sqrt{n+1}}'
+expect_status = "full_steps"
+expect_value = true
+category = "value"
+oracle_answer = '\text{converges absolutely}'
+oracle_value = '1.0'
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "val032"
+latex = '\sum_{n=1}^{\infty} \frac{1}{n^n}'
+expect_status = "full_steps"
+category = "value"
+oracle_answer = '\text{converges absolutely}'
+oracle_value = '1.2912859970626635404'
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "val033"
+latex = '\sum_{n=1}^{\infty} \frac{1}{2^n-1}'
+expect_status = "full_steps"
+category = "value"
+oracle_answer = '\text{converges absolutely}'
+oracle_value = '1.6066951524152917638'
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "val034"
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^n n}{(n+1)!}'
+expect_status = "full_steps"
+expect_value = true
+category = "value"
+oracle_answer = '\text{converges absolutely}'
+oracle_value = '-0.26424111765711535681'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "val035"
+latex = '\sum_{n=0}^{\infty} \frac{(-1)^n}{3^n(2n+1)}'
+expect_status = "full_steps"
+expect_value = true
+category = "value"
+oracle_answer = '\text{converges absolutely}'
+oracle_value = '0.9068996821171089253'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "val036"
+latex = '\sum_{n=1}^{\infty} \frac{1}{\sum_{k=1}^{n} k^2}'
+expect_status = "full_steps"
+expect_value = true
+category = "value"
+oracle_answer = '\text{converges absolutely}'
+oracle_value = '1.364467666561312574'
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "val037"
+latex = '\sum_{n=1}^{\infty} \left(e^{1/n}-e^{1/(n+1)}\right)'
+expect_status = "full_steps"
+expect_value = true
+category = "value"
+size = 'e^{1/n}-e^{1/(n+1)}'
+like = '\frac{1}{n^2}'
+oracle_answer = '\text{converges absolutely}'
+oracle_value = '1.7182818284590452354'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "val038"
+latex = '\sum_{n=2}^{\infty} \frac{(-1)^n}{n^2-1}'
+expect_status = "full_steps"
+expect_value = true
+category = "value"
+oracle_answer = '\text{converges absolutely}'
+oracle_value = '0.25'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "val039"
+latex = '\sum_{n=1}^{\infty} \left(\frac{5}{2^n}-\frac{2}{n^2}\right)'
+expect_status = "full_steps"
+expect_value = true
+category = "value"
+oracle_answer = '\text{converges absolutely}'
+oracle_value = '1.7101318663035471271'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "val040"
+latex = '\sum_{n=0}^{\infty} \frac{1}{(2n+1)(2n+2)(2n+3)}'
+expect_status = "full_steps"
+expect_value = true
+category = "value"
+oracle_answer = '\text{converges absolutely}'
+oracle_value = '0.19314718055994530942'
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "val041"
+latex = '\sum_{n=0}^{\infty} \frac{(-3)^n}{(2n+1)!}'
+expect_status = "full_steps"
+expect_value = true
+category = "value"
+oracle_answer = '\text{converges absolutely}'
+oracle_value = '0.56986009918251394174'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "val042"
+latex = '\sum_{n=1}^{\infty} \frac{1}{2^n}\sum_{k=1}^{n} \frac{1}{k}'
+expect_status = "full_steps"
+category = "value"
+oracle_answer = '\text{converges absolutely}'
+oracle_value = '1.3862943611198906188'
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "val043"
+latex = '\sum_{n=2}^{\infty} \frac{\ln(n+1)-\ln n}{\ln n\cdot\ln(n+1)}'
+expect_status = "full_steps"
+expect_value = true
+category = "value"
+oracle_answer = '\text{converges absolutely}'
+oracle_value = '1.4426950408889634074'
+oracle_by = 'sympy'
+
+[[problem]]
+id = "val044"
+latex = '\sum_{n=1}^{\infty} \left(\frac{1}{4n-3}+\frac{1}{4n-1}-\frac{1}{2n}\right)'
+expect_status = "full_steps"
+expect_value = true
+category = "value"
+distrust = 'sympy'
+oracle_answer = '\text{converges absolutely}'
+oracle_value = '1.0397207708399179641'
+oracle_by = 'mpmath (fit), mpmath'
+
+[[problem]]
+id = "val045"
+latex = '\sum_{n=0}^{\infty} \frac{1}{(4n)!}'
+expect_status = "full_steps"
+expect_value = true
+category = "value"
+oracle_answer = '\text{converges absolutely}'
+oracle_value = '1.0416914703416917479'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "val046"
+latex = '\sum_{n=1}^{\infty} \frac{1}{n^2+3n+1}'
+expect_status = "full_steps"
+expect_value = true
+category = "value"
+oracle_answer = '\text{converges absolutely}'
+oracle_value = '0.54625062411063574458'
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "val047"
+latex = '\sum_{n=1}^{\infty} \frac{1}{16n^2-1}'
+expect_status = "full_steps"
+expect_value = true
+category = "value"
+oracle_answer = '\text{converges absolutely}'
+oracle_value = '0.10730091830127584519'
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "val048"
+latex = '\sum_{n=0}^{\infty} \frac{2^{n+1}(n!)^2}{(2n+1)!}'
+expect_status = "full_steps"
+expect_value = true
+category = "value"
+oracle_answer = '\text{converges absolutely}'
+oracle_value = '3.1415926535897932385'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "val049"
+latex = '\sum_{k=3}^{\infty} \frac{1}{\binom{k}{3}}'
+expect_status = "full_steps"
+expect_value = true
+category = "value"
+oracle_answer = '\text{converges absolutely}'
+oracle_value = '1.5'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "val050"
+latex = '\sum_{n=1}^{\infty} \frac{n^2}{n^4+4}'
+expect_status = "full_steps"
+expect_value = true
+category = "value"
+oracle_answer = '\text{converges absolutely}'
+oracle_value = '0.78833702373429058707'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "val051"
+latex = '\prod_{n=1}^{\infty} \frac{4n^2}{4n^2-1}'
+expect_status = "full_steps"
+expect_value = true
+category = "value"
+oracle_value = '1.5707963267948966192'
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "val052"
+latex = '\prod_{n=1}^{\infty} e^{(-1)^{n+1}/n}'
+expect_status = "full_steps"
+expect_value = true
+category = "value"
+oracle_value = '2.0'
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "val053"
+latex = '\prod_{n=1}^{\infty} \left(1+\frac{1}{n^2}\right)'
+expect_status = "full_steps"
+expect_value = true
+category = "value"
+oracle_value = '3.6760779103749777207'
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "val054"
+latex = '\prod_{n=1}^{\infty} 3^{n/2^n}'
+expect_status = "full_steps"
+expect_value = true
+category = "value"
+oracle_value = '9.0'
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "val055"
+latex = '\prod_{n=1}^{\infty} \frac{\left(1+\frac{1}{n}\right)^{1/2}}{1+\frac{1}{2n}}'
+expect_status = "full_steps"
+category = "value"
+oracle_value = '0.88622692545275801365'
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "val056"
+latex = '\prod_{n=1}^{\infty} \left(1-\frac{1}{n+1}\right)'
+expect_status = "full_steps"
+expect_value = true
+category = "value"
+oracle_value = '5.2669324658954313767e-64'
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "val057"
+latex = '\prod_{n=1}^{\infty} \left(1+\frac{2}{n(n+3)}\right)'
+expect_status = "full_steps"
+expect_value = true
+category = "value"
+oracle_value = '3.0'
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "val058"
+latex = '\prod_{n=0}^{\infty} \left(1-\frac{1}{9(2n+1)^2}\right)'
+expect_status = "full_steps"
+expect_value = true
+category = "value"
+oracle_value = '0.86602540378443864676'
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "val059"
+latex = '\prod_{n=2}^{\infty} \left(1-\frac{1}{n^3}\right)'
+expect_status = "full_steps"
+expect_value = true
+category = "value"
+oracle_value = '0.80939659736629010958'
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "val060"
+latex = '\prod_{n=1}^{\infty} \left(1-2^{-n}\right)'
+expect_status = "full_steps"
+category = "value"
+oracle_value = '0.28878809508660242128'
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "pow001"
+latex = '\sum_{n=1}^{\infty} \frac{x^n}{n}'
+task = "convergence"
+expect_status = "full_steps"
+category = "power"
+oracle_ends = ['-1', '1']
+oracle_converges = ['-1', '-15/16', '-1/2', '-1/4', '1/4', '1/2', '15/16']
+oracle_diverges = ['1', '-11', '-2', '-17/16', '17/16', '2', '11']
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow002"
+latex = '\sum_{n=0}^{\infty} \frac{x^n}{n!}'
+task = "convergence"
+expect_status = "full_steps"
+category = "power"
+oracle_ends = []
+oracle_converges = ['-60/7', '-9/7', '-4/7', '0', '3/7', '10/7', '50/7']
+oracle_diverges = []
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow003"
+latex = '\sum_{n=1}^{\infty} n!(2x-1)^n'
+task = "convergence"
+expect_status = "full_steps"
+category = "power"
+oracle_ends = ['\frac{1}{2}']
+oracle_converges = ['\frac{1}{2}']
+oracle_diverges = ['-9/2', '0', '15/32', '17/32', '1', '11/2']
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow004"
+latex = '\sum_{n=1}^{\infty} \frac{(x-2)^n}{n^2\,3^n}'
+task = "convergence"
+expect_status = "full_steps"
+category = "power"
+oracle_ends = ['-1', '5']
+oracle_converges = ['-1', '5', '-13/16', '1/2', '5/4', '11/4', '7/2', '77/16']
+oracle_diverges = ['-31', '-4', '-19/16', '83/16', '8', '35']
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow005"
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^n x^n}{\sqrt[3]{n}}'
+task = "convergence"
+expect_status = "full_steps"
+category = "power"
+oracle_ends = ['-1', '1']
+oracle_converges = ['1', '-15/16', '-1/2', '-1/4', '1/4', '1/2', '15/16']
+oracle_diverges = ['-1', '-11', '-2', '-17/16', '17/16', '2', '11']
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow006"
+latex = '\sum_{n=0}^{\infty} \frac{(-1)^n x^{2n}}{2^{2n}(n!)^2}'
+task = "convergence"
+expect_status = "full_steps"
+category = "power"
+oracle_ends = []
+oracle_converges = ['-60/7', '-9/7', '-4/7', '0', '3/7', '10/7', '50/7']
+oracle_diverges = []
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow007"
+latex = '\sum_{n=1}^{\infty} \frac{(x+3)^n}{n\cdot 4^n}'
+task = "convergence"
+expect_status = "full_steps"
+category = "power"
+oracle_ends = ['-7', '1']
+oracle_converges = ['-7', '-27/4', '-5', '-4', '-2', '-1', '3/4']
+oracle_diverges = ['1', '-47', '-11', '-29/4', '5/4', '5', '41']
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow008"
+latex = '\sum_{n=0}^{\infty} \sqrt{n}\,x^n'
+task = "convergence"
+expect_status = "full_steps"
+category = "power"
+oracle_ends = ['-1', '1']
+oracle_converges = ['-15/16', '-1/2', '-1/4', '1/4', '1/2', '15/16']
+oracle_diverges = ['-1', '1', '-11', '-2', '-17/16', '17/16', '2', '11']
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow009"
+latex = '\sum_{n=2}^{\infty} \frac{(-1)^n x^n}{4^n\ln n}'
+task = "convergence"
+expect_status = "full_steps"
+category = "power"
+oracle_ends = ['-4', '4']
+oracle_converges = ['4', '-15/4', '-2', '-1', '1', '2', '15/4']
+oracle_diverges = ['-4', '-44', '-8', '-17/4', '17/4', '8', '44']
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow010"
+latex = '\sum_{n=1}^{\infty} \frac{n(x-4)^n}{n^3+1}'
+task = "convergence"
+expect_status = "full_steps"
+category = "power"
+oracle_ends = ['3', '5']
+oracle_converges = ['3', '5', '49/16', '7/2', '15/4', '17/4', '9/2', '79/16']
+oracle_diverges = ['-7', '2', '47/16', '81/16', '6', '15']
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow011"
+latex = '\sum_{n=1}^{\infty} \frac{n^2(5x-4)^n}{\ln(n+1)}'
+task = "convergence"
+expect_status = "full_steps"
+category = "power"
+oracle_ends = ['\frac{3}{5}', '1']
+oracle_converges = ['30/49', '7/10', '3/4', '17/20', '9/10', '63/64']
+oracle_diverges = ['\frac{3}{5}', '1', '-22/5', '1/10', '29/51', '33/32', '3/2', '6']
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow012"
+latex = '\sum_{n=2}^{\infty} \frac{x^{2n}}{n(\ln n)^2}'
+task = "convergence"
+expect_status = "full_steps"
+category = "power"
+oracle_ends = ['-1', '1']
+oracle_converges = ['-1', '1', '-15/16', '-1/2', '-1/4', '1/4', '1/2', '15/16']
+oracle_diverges = ['-11', '-2', '-17/16', '17/16', '2', '11']
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow013"
+latex = '\sum_{n=0}^{\infty} \frac{(n!)^2}{(2n)!}x^n'
+task = "convergence"
+expect_status = "full_steps"
+category = "power"
+oracle_ends = ['-4', '4']
+oracle_converges = ['-15/4', '-2', '-1', '1', '2', '15/4']
+oracle_diverges = ['-4', '4', '-44', '-8', '-17/4', '17/4', '8', '44']
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow014"
+latex = '\sum_{n=1}^{\infty} \frac{n^n}{n!}x^n'
+task = "convergence"
+expect_status = "full_steps"
+category = "power"
+oracle_ends = ['- \frac{1}{e}', 'e^{-1}']
+oracle_converges = ['- \frac{1}{e}', '-10/29', '-9/49', '-5/54', '5/54', '9/49', '10/29']
+oracle_diverges = ['e^{-1}', '-263/49', '-46/53', '-2/5', '2/5', '46/53', '263/49']
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow015"
+latex = '\sum_{n=1}^{\infty} \frac{t^{3n}}{8^n\sqrt{n}}'
+task = "convergence"
+expect_status = "full_steps"
+category = "power"
+oracle_ends = ['-2', '2']
+oracle_converges = ['-2', '-15/8', '-1', '-1/2', '1/2', '1', '15/8']
+oracle_diverges = ['2', '-22', '-4', '-17/8', '17/8', '4', '22']
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow016"
+latex = '\sum_{n=0}^{\infty} \frac{(y-1)^{2n+1}}{(-4)^n(2n+1)}'
+task = "convergence"
+expect_status = "full_steps"
+category = "power"
+oracle_ends = ['-1', '3']
+oracle_converges = ['-1', '3', '-7/8', '0', '1/2', '3/2', '2', '23/8']
+oracle_diverges = ['-21', '-3', '-9/8', '25/8', '5', '23']
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow017"
+latex = '\sum_{n=1}^{\infty} \left(1+\frac{1}{n}\right)^{n^2}x^n'
+task = "convergence"
+expect_status = "full_steps"
+category = "power"
+oracle_ends = ['- \frac{1}{e}', 'e^{-1}']
+oracle_converges = ['-10/29', '-9/49', '-5/54', '5/54', '9/49', '10/29']
+oracle_diverges = ['- \frac{1}{e}', 'e^{-1}', '-263/49', '-46/53', '-2/5', '2/5', '46/53', '263/49']
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow018"
+latex = '\sum_{n=1}^{\infty} \frac{x^{n^2}}{n}'
+task = "convergence"
+expect_status = "unsolved"
+category = "power"
+oracle_ends = ['-1', '1']
+oracle_converges = ['-1', '-15/16', '-1/2', '-1/4', '1/4', '1/2', '15/16']
+oracle_diverges = ['1', '-11', '-2', '-17/16', '17/16', '2', '11']
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow019"
+latex = '\sum_{n=1}^{\infty} x^{n!}'
+task = "convergence"
+expect_status = "unsolved"
+category = "power"
+no_oracle = 'the exponents grow too fast for both oracles'
+
+[[problem]]
+id = "pow020"
+latex = '\sum_{n=1}^{\infty} \frac{3^n+(-2)^n}{n}(x+1)^n'
+task = "convergence"
+expect_status = "unsolved"
+category = "power"
+oracle_ends = ['- \frac{4}{3}', '- \frac{2}{3}']
+oracle_converges = ['- \frac{4}{3}', '-21/16', '-7/6', '-13/12', '-11/12', '-5/6', '-11/16']
+oracle_diverges = ['- \frac{2}{3}', '-19/3', '-11/6', '-86/63', '-40/63', '-1/6', '13/3']
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow021"
+latex = '\sum_{n=0}^{\infty} (3+2(-1)^n)^n x^n'
+task = "convergence"
+expect_status = "unsolved"
+category = "power"
+oracle_ends = ['- \frac{1}{5}', '\frac{1}{5}']
+oracle_converges = ['-3/16', '-1/10', '-1/20', '1/20', '1/10', '3/16']
+oracle_diverges = ['- \frac{1}{5}', '\frac{1}{5}', '-26/5', '-7/10', '-3/13', '3/13', '7/10', '26/5']
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow022"
+latex = '\sum_{n=1}^{\infty} \frac{\ln n}{n}x^n'
+task = "convergence"
+expect_status = "full_steps"
+category = "power"
+oracle_ends = ['-1', '1']
+oracle_converges = ['-1', '-15/16', '-1/2', '-1/4', '1/4', '1/2', '15/16']
+oracle_diverges = ['1', '-11', '-2', '-17/16', '17/16', '2', '11']
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow023"
+latex = '\sum_{n=1}^{\infty} \frac{(x+2)^n}{n^n}'
+task = "convergence"
+expect_status = "full_steps"
+category = "power"
+oracle_ends = []
+oracle_converges = ['-60/7', '-9/7', '-4/7', '0', '3/7', '10/7', '50/7']
+oracle_diverges = []
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow024"
+latex = '\sum_{n=1}^{\infty} \frac{(2x+3)^{2n}}{9^n n}'
+task = "convergence"
+expect_status = "full_steps"
+category = "power"
+oracle_ends = ['-3', '0']
+oracle_converges = ['-93/32', '-9/4', '-15/8', '-9/8', '-3/4', '-3/32']
+oracle_diverges = ['-3', '0', '-18', '-9/2', '-99/32', '3/32', '3/2', '15']
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow025"
+latex = '\sum_{n=1}^{\infty} \frac{1}{n x^n}'
+task = "convergence"
+expect_status = "full_steps"
+category = "power"
+oracle_ends = ['-1', '1']
+oracle_converges = ['-1', '-11', '-2', '-17/16', '17/16', '2', '11']
+oracle_diverges = ['1', '-15/16', '-1/2', '-1/4', '1/4', '1/2', '15/16']
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow026"
+latex = '\sum_{n=0}^{\infty} \left(\frac{x-1}{x+1}\right)^n'
+task = "convergence"
+expect_status = "full_steps"
+category = "power"
+oracle_ends = ['0']
+oracle_converges = ['1/32', '1/2', '5']
+oracle_diverges = ['0', '-5', '-1/2', '-1/32']
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow027"
+latex = '\sum_{n=1}^{\infty} \frac{1}{n^x}'
+task = "convergence"
+expect_status = "full_steps"
+category = "power"
+look_at = ["1"]
+oracle_ends = ['1']
+oracle_converges = ['33/32', '3/2', '6']
+oracle_diverges = ['1', '-4', '1/2', '31/32']
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow028"
+latex = '\sum_{n=0}^{\infty} \frac{(2n)!}{(n!)^2}x^n'
+task = "convergence"
+expect_status = "full_steps"
+category = "power"
+oracle_ends = ['- \frac{1}{4}', '\frac{1}{4}']
+oracle_converges = ['- \frac{1}{4}', '-15/64', '-1/8', '-1/16', '1/16', '1/8', '15/64']
+oracle_diverges = ['\frac{1}{4}', '-21/4', '-3/4', '-9/32', '9/32', '3/4', '21/4']
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow029"
+latex = '\sum_{n=1}^{\infty} \frac{n^2 x^n}{2^n n!}'
+task = "convergence"
+expect_status = "full_steps"
+category = "power"
+oracle_ends = []
+oracle_converges = ['-60/7', '-9/7', '-4/7', '0', '3/7', '10/7', '50/7']
+oracle_diverges = []
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow030"
+latex = '\sum_{n=0}^{\infty} \frac{(-3)^n}{\sqrt{n+1}}\left(x+\frac12\right)^n'
+task = "convergence"
+expect_status = "full_steps"
+category = "power"
+oracle_ends = ['- \frac{5}{6}', '- \frac{1}{6}']
+oracle_converges = ['- \frac{1}{6}', '-13/16', '-2/3', '-7/12', '-5/12', '-1/3', '-3/16']
+oracle_diverges = ['- \frac{5}{6}', '-35/6', '-4/3', '-51/59', '-8/59', '1/3', '29/6']
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow031"
+latex = '\sum_{n=1}^{\infty} \left(\sqrt{n+1}-\sqrt{n}\right)(x-3)^n'
+task = "convergence"
+expect_status = "full_steps"
+category = "power"
+oracle_ends = ['2', '4']
+oracle_converges = ['2', '33/16', '5/2', '11/4', '13/4', '7/2', '63/16']
+oracle_diverges = ['4', '-8', '1', '31/16', '65/16', '5', '14']
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow032"
+latex = '\sum_{n=1}^{\infty} 2^n\left(1-\cos\frac{1}{n}\right)x^n'
+task = "convergence"
+expect_status = "full_steps"
+category = "power"
+distrust = 'sympy'
+oracle_ends = ['- \frac{1}{2}', '\frac{1}{2}']
+oracle_converges = ['- \frac{1}{2}', '\frac{1}{2}', '-15/32', '-1/4', '-1/8', '1/8', '1/4', '15/32']
+oracle_diverges = ['-11/2', '-1', '-17/32', '17/32', '1', '11/2']
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow033"
+latex = '\sum_{n=0}^{\infty} \frac{(3n)!}{(n!)^3}z^n'
+task = "convergence"
+expect_status = "full_steps"
+category = "power"
+oracle_ends = ['- \frac{1}{27}', '\frac{1}{27}']
+oracle_converges = ['- \frac{1}{27}', '-1/29', '-1/54', '-1/64', '1/64', '1/54', '1/29']
+oracle_diverges = ['\frac{1}{27}', '-136/27', '-29/54', '-3/44', '3/44', '29/54', '136/27']
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow034"
+latex = '\sum_{n=1}^{\infty} \frac{x^n}{1+x^{2n}}'
+task = "convergence"
+expect_status = "unsolved"
+category = "power"
+oracle_ends = []
+oracle_converges = ['-60/7', '-9/7', '-4/7', '0', '3/7', '10/7', '50/7']
+oracle_diverges = []
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow035"
+latex = '\sum_{n=1}^{\infty} (-1)^n n\,2^n x^{2n}'
+task = "convergence"
+expect_status = "full_steps"
+category = "power"
+oracle_ends = ['- \frac{\sqrt{2}}{2}', '\frac{\sqrt{2}}{2}']
+oracle_converges = ['-41/62', '-6/17', '-3/17', '3/17', '6/17', '41/62']
+oracle_diverges = ['- \frac{\sqrt{2}}{2}', '\frac{\sqrt{2}}{2}', '-70/9', '-41/29', '-3/4', '3/4', '41/29', '70/9']
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow036"
+latex = '\sum_{n=0}^{\infty} \frac{(4-x)^n}{2^n+3^n}'
+task = "convergence"
+expect_status = "full_steps"
+category = "power"
+oracle_ends = ['1', '7']
+oracle_converges = ['19/16', '5/2', '13/4', '19/4', '11/2', '109/16']
+oracle_diverges = ['1', '7', '-29', '-2', '13/16', '115/16', '10', '37']
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow037"
+latex = '\sum_{n=1}^{\infty} n e^{-nx}'
+task = "convergence"
+expect_status = "full_steps"
+category = "power"
+oracle_ends = ['0']
+oracle_converges = ['1/32', '1/2', '5']
+oracle_diverges = ['0', '-5', '-1/2', '-1/32']
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow038"
+latex = '\sum_{n=1}^{\infty} \frac{u^{2n+1}}{n(n+1)(n+2)}'
+task = "convergence"
+expect_status = "full_steps"
+category = "power"
+oracle_ends = ['-1', '1']
+oracle_converges = ['-1', '1', '-15/16', '-1/2', '-1/4', '1/4', '1/2', '15/16']
+oracle_diverges = ['-11', '-2', '-17/16', '17/16', '2', '11']
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow039"
+latex = '\sum_{n=1}^{\infty} \left(\sum_{k=1}^{n} \frac{1}{k}\right)x^n'
+task = "convergence"
+expect_status = "full_steps"
+category = "power"
+oracle_ends = ['-1', '1']
+oracle_converges = ['-15/16', '-1/2', '-1/4', '1/4', '1/2', '15/16']
+oracle_diverges = ['-1', '1', '-11', '-2', '-17/16', '17/16', '2', '11']
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow040"
+latex = '\sum_{n=1}^{\infty} \frac{2^n\sin^n x}{n}'
+task = "convergence"
+expect_status = "full_steps"
+category = "power"
+look_at = ["-\\frac{7\\pi}{6}", "-\\frac{5\\pi}{6}", "-\\frac{\\pi}{6}", "\\frac{\\pi}{6}", "\\frac{5\\pi}{6}", "\\frac{7\\pi}{6}"]
+oracle_ends = ['- \frac{7 \pi}{6}', '- \frac{5 \pi}{6}', '- \frac{\pi}{6}', '\frac{\pi}{6}', '\frac{5 \pi}{6}', '\frac{7 \pi}{6}']
+oracle_converges = ['- \frac{5 \pi}{6}', '- \frac{\pi}{6}', '\frac{7 \pi}{6}', '-178/49', '-194/57', '-36/11', '-193/64', '-72/25', '-167/63', '-27/55', '-11/42', '-8/61', '8/61', '11/42', '27/55', '167/63', '72/25', '193/64', '36/11', '194/57', '178/49']
+oracle_diverges = ['- \frac{7 \pi}{6}', '\frac{\pi}{6}', '\frac{5 \pi}{6}', '-1653/41', '-469/64', '-74/19', '-97/38', '-111/53', '-11/6', '-72/55', '-67/64', '-33/56', '33/56', '67/64', '72/55', '11/6', '111/53', '97/38', '74/19', '469/64', '1653/41']
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow041"
+latex = '\sum_{n=0}^{\infty} \frac{(x-3)^n}{2^n}'
+expect_status = "full_steps"
+expect_value = true
+category = "power"
+oracle_ends = ['1', '5']
+oracle_converges = ['9/8', '2', '5/2', '7/2', '4', '39/8']
+oracle_diverges = ['1', '5', '-19', '-1', '7/8', '41/8', '7', '25']
+oracle_points = [
+  { x = '2', value = '0.666666666666666667' },
+  { x = '5/2', value = '0.8' },
+  { x = '7/2', value = '1.33333333333333333' },
+  { x = '4', value = '2.0' },
+]
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow042"
+latex = '\sum_{n=1}^{\infty} n(n+1)x^n'
+expect_status = "full_steps"
+expect_value = true
+category = "power"
+oracle_ends = ['-1', '1']
+oracle_converges = ['-15/16', '-1/2', '-1/4', '1/4', '1/2', '15/16']
+oracle_diverges = ['-1', '1', '-11', '-2', '-17/16', '17/16', '2', '11']
+oracle_points = [
+  { x = '-1/2', value = '-0.296296296296296296' },
+  { x = '-1/4', value = '-0.256' },
+  { x = '1/4', value = '1.18518518518518519' },
+  { x = '1/2', value = '8.0' },
+]
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow043"
+latex = '\sum_{n=0}^{\infty} \frac{x^{2n+1}}{2n+1}'
+expect_status = "full_steps"
+expect_value = true
+category = "power"
+oracle_ends = ['-1', '1']
+oracle_converges = ['-15/16', '-1/2', '-1/4', '1/4', '1/2', '15/16']
+oracle_diverges = ['-1', '1', '-11', '-2', '-17/16', '17/16', '2', '11']
+oracle_points = [
+  { x = '-15/16', value = '-1.71699360224257312' },
+  { x = '-1/2', value = '-0.549306144334054846' },
+  { x = '-1/4', value = '-0.255412811882995342' },
+  { x = '1/4', value = '0.255412811882995342' },
+  { x = '1/2', value = '0.549306144334054846' },
+  { x = '15/16', value = '1.71699360224257312' },
+]
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow044"
+latex = '\sum_{n=1}^{\infty} \frac{x^n}{n(n+1)}'
+expect_status = "full_steps"
+expect_value = true
+category = "power"
+oracle_ends = ['-1', '1']
+oracle_converges = ['-1', '1', '-15/16', '-1/2', '-1/4', '1/4', '1/2', '15/16']
+oracle_diverges = ['-11', '-2', '-17/16', '17/16', '2', '11']
+oracle_points = [
+  { x = '-1', value = '-0.386294361119890619' },
+  { x = '1', value = '1.0' },
+  { x = '-15/16', value = '-0.366890196640421017' },
+  { x = '-1/2', value = '-0.216395324324493146' },
+  { x = '-1/4', value = '-0.115717756571048779' },
+  { x = '1/4', value = '0.136953782644657218' },
+  { x = '1/2', value = '0.306852819440054691' },
+  { x = '15/16', value = '0.815160751850681251' },
+]
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow045"
+latex = '\sum_{n=0}^{\infty} \frac{(-1)^n x^{4n+2}}{(2n+1)!}'
+expect_status = "full_steps"
+expect_value = true
+category = "power"
+oracle_ends = []
+oracle_converges = ['-60/7', '-9/7', '-4/7', '0', '3/7', '10/7', '50/7']
+oracle_diverges = []
+oracle_points = [
+  { x = '-9/7', value = '0.996618151174757394' },
+  { x = '-4/7', value = '0.320758897062315091' },
+  { x = '0', value = '0.0' },
+  { x = '3/7', value = '0.182642477040289001' },
+  { x = '10/7', value = '0.891559230411003782' },
+]
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow046"
+latex = '\sum_{n=2}^{\infty} \frac{(-2x)^n}{n!}'
+expect_status = "full_steps"
+expect_value = true
+category = "power"
+oracle_ends = []
+oracle_converges = ['-60/7', '-9/7', '-4/7', '0', '3/7', '10/7', '50/7']
+oracle_diverges = []
+oracle_points = [
+  { x = '-60/7', value = '27864289.807012515' },
+  { x = '-9/7', value = '9.51307467181802094' },
+  { x = '-4/7', value = '0.99285762071267983' },
+  { x = '0', value = '0.0' },
+  { x = '3/7', value = '0.281515702819807098' },
+  { x = '10/7', value = '1.91457547641047449' },
+  { x = '50/7', value = '13.2857149105892367' },
+]
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow047"
+latex = '\sum_{n=0}^{\infty} \frac{n^2+1}{n!}x^n'
+expect_status = "full_steps"
+expect_value = true
+category = "power"
+oracle_ends = []
+oracle_converges = ['-60/7', '-9/7', '-4/7', '0', '3/7', '10/7', '50/7']
+oracle_diverges = []
+oracle_points = [
+  { x = '-60/7', value = '0.0124838296668778654' },
+  { x = '-9/7', value = '0.37800722702409823' },
+  { x = '-4/7', value = '0.42641980641402226' },
+  { x = '0', value = '1.0' },
+  { x = '3/7', value = '2.4748975047175833' },
+  { x = '10/7', value = '18.6495657246527158' },
+  { x = '50/7', value = '74843.7565593623429' },
+]
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow048"
+latex = '\sum_{n=0}^{\infty} \binom{2n}{n}x^n'
+expect_status = "full_steps"
+expect_value = true
+category = "power"
+oracle_ends = ['- \frac{1}{4}', '\frac{1}{4}']
+oracle_converges = ['- \frac{1}{4}', '-15/64', '-1/8', '-1/16', '1/16', '1/8', '15/64']
+oracle_diverges = ['\frac{1}{4}', '-21/4', '-3/4', '-9/32', '9/32', '3/4', '21/4']
+oracle_points = [
+  { x = '- \frac{1}{4}', value = '0.707106781186547524' },
+  { x = '-15/64', value = '0.718421208107099603' },
+  { x = '-1/8', value = '0.816496580927726033' },
+  { x = '-1/16', value = '0.894427190999915879' },
+  { x = '1/16', value = '1.15470053837925153' },
+  { x = '1/8', value = '1.41421356237309505' },
+  { x = '15/64', value = '4.0' },
+]
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow049"
+latex = '\sum_{n=0}^{\infty} \frac{1}{n+1}\binom{2n}{n}x^n'
+expect_status = "full_steps"
+expect_value = true
+category = "power"
+oracle_ends = ['- \frac{1}{4}', '\frac{1}{4}']
+oracle_converges = ['- \frac{1}{4}', '\frac{1}{4}', '-15/64', '-1/8', '-1/16', '1/16', '1/8', '15/64']
+oracle_diverges = ['-21/4', '-3/4', '-9/32', '9/32', '3/4', '21/4']
+oracle_points = [
+  { x = '- \frac{1}{4}', value = '0.828427124746190098' },
+  { x = '\frac{1}{4}', value = '2.0' },
+  { x = '-15/64', value = '0.836140993509345025' },
+  { x = '-1/8', value = '0.898979485566356196' },
+  { x = '-1/16', value = '0.944271909999158786' },
+  { x = '1/16', value = '1.07179676972449083' },
+  { x = '1/8', value = '1.1715728752538099' },
+  { x = '15/64', value = '1.6' },
+]
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow050"
+latex = '\sum_{n=1}^{\infty} \frac{(-1)^{n-1}}{n}(x-1)^n'
+expect_status = "full_steps"
+expect_value = true
+category = "power"
+oracle_ends = ['0', '2']
+oracle_converges = ['2', '1/16', '1/2', '3/4', '5/4', '3/2', '31/16']
+oracle_diverges = ['0', '-10', '-1', '-1/16', '33/16', '3', '12']
+oracle_points = [
+  { x = '2', value = '0.693147180559945309' },
+  { x = '1/16', value = '-2.77258872223978124' },
+  { x = '1/2', value = '-0.693147180559945309' },
+  { x = '3/4', value = '-0.287682072451780927' },
+  { x = '5/4', value = '0.223143551314209756' },
+  { x = '3/2', value = '0.405465108108164382' },
+  { x = '31/16', value = '0.661398482245365008' },
+]
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow051"
+latex = '\sum_{n=0}^{\infty} \binom{n+3}{3}t^n'
+expect_status = "full_steps"
+category = "power"
+oracle_ends = ['-1', '1']
+oracle_converges = ['-15/16', '-1/2', '-1/4', '1/4', '1/2', '15/16']
+oracle_diverges = ['-1', '1', '-11', '-2', '-17/16', '17/16', '2', '11']
+oracle_points = [
+  { t = '-1/2', value = '0.197530864197530864' },
+  { t = '-1/4', value = '0.4096' },
+  { t = '1/4', value = '3.16049382716049383' },
+  { t = '1/2', value = '16.0' },
+]
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow052"
+latex = '\sum_{n=0}^{\infty} \frac{x^{3n}}{(3n)!}'
+expect_status = "full_steps"
+category = "power"
+oracle_ends = []
+oracle_converges = ['-60/7', '-9/7', '-4/7', '0', '3/7', '10/7', '50/7']
+oracle_diverges = []
+oracle_points = [
+  { x = '-60/7', value = '20.231648085462682' },
+  { x = '-9/7', value = '0.65202003325665142' },
+  { x = '-4/7', value = '0.968950183311388769' },
+  { x = '0', value = '1.0' },
+  { x = '3/7', value = '1.01312814097992049' },
+  { x = '10/7', value = '1.49778245053781389' },
+  { x = '50/7', value = '421.697863070550964' },
+]
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow053"
+latex = '\sum_{n=0}^{\infty} \frac{x^n}{(2n)!}'
+expect_status = "full_steps"
+expect_value = true
+category = "power"
+oracle_ends = []
+oracle_converges = ['-60/7', '-9/7', '-4/7', '0', '3/7', '10/7', '50/7']
+oracle_diverges = []
+oracle_points = [
+  { x = '-60/7', value = '-0.977212091128754263' },
+  { x = '-9/7', value = '0.423135327397007432' },
+  { x = '-4/7', value = '0.727634632866446653' },
+  { x = '0', value = '1.0' },
+  { x = '3/7', value = '1.22204894565848843' },
+  { x = '10/7', value = '1.80347392105949372' },
+  { x = '50/7', value = '7.27340665373208148' },
+]
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow054"
+latex = '\sum_{n=0}^{\infty} \frac{(-1)^n x^{3n+1}}{3n+1}'
+expect_status = "full_steps"
+category = "power"
+oracle_ends = ['-1', '1']
+oracle_converges = ['1', '-15/16', '-1/2', '-1/4', '1/4', '1/2', '15/16']
+oracle_diverges = ['-1', '-11', '-2', '-17/16', '17/16', '2', '11']
+oracle_points = [
+  { x = '1', value = '0.835648848264721053' },
+  { x = '-15/16', value = '-1.38832163838487607' },
+  { x = '-1/2', value = '-0.516849183942999264' },
+  { x = '-1/4', value = '-0.250985378336456531' },
+  { x = '1/4', value = '0.249032062572484251' },
+  { x = '1/2', value = '0.485401942150387924' },
+  { x = '15/16', value = '0.802904807260147289' },
+]
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow055"
+latex = '\sum_{n=1}^{\infty} \frac{\sin(nx)}{n!}'
+expect_status = "unsolved"
+category = "power"
+oracle_ends = []
+oracle_converges = ['-60/7', '-9/7', '-4/7', '0', '3/7', '10/7', '50/7']
+oracle_diverges = []
+oracle_points = [
+  { x = '-60/7', value = '-0.35452058653890503' },
+  { x = '-9/7', value = '-1.08496283995995582' },
+  { x = '-4/7', value = '-1.19393204968694279' },
+  { x = '0', value = '0.0' },
+  { x = '3/7', value = '1.0025128957794255' },
+  { x = '10/7', value = '0.963277918123786633' },
+  { x = '50/7', value = '1.3199012831842666' },
+]
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow056"
+latex = '\sum_{n=1}^{\infty} \frac{x^{2n}}{n(2n-1)}'
+expect_status = "full_steps"
+expect_value = true
+category = "power"
+oracle_ends = ['-1', '1']
+oracle_converges = ['-1', '1', '-15/16', '-1/2', '-1/4', '1/4', '1/2', '15/16']
+oracle_diverges = ['-11', '-2', '-17/16', '17/16', '2', '11']
+oracle_points = [
+  { x = '-1', value = '1.38629436111989062' },
+  { x = '1', value = '1.38629436111989062' },
+  { x = '-15/16', value = '1.10817276421040838' },
+  { x = '-1/2', value = '0.261624071882273918' },
+  { x = '-1/4', value = '0.0631678848039264991' },
+  { x = '1/4', value = '0.0631678848039264991' },
+  { x = '1/2', value = '0.261624071882273918' },
+  { x = '15/16', value = '1.10817276421040838' },
+]
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow057"
+latex = '\sum_{n=0}^{\infty} \frac{(-1)^n(2n+1)}{(2n)!}x^{2n}'
+expect_status = "full_steps"
+expect_value = true
+category = "power"
+oracle_ends = []
+oracle_converges = ['-60/7', '-9/7', '-4/7', '0', '3/7', '10/7', '50/7']
+oracle_diverges = []
+oracle_points = [
+  { x = '-60/7', value = '-7.11592078180027997' },
+  { x = '-9/7', value = '-0.952584853214868721' },
+  { x = '-4/7', value = '0.53208109149590387' },
+  { x = '0', value = '1.0' },
+  { x = '3/7', value = '0.731458128105715813' },
+  { x = '10/7', value = '-1.27240135470383651' },
+  { x = '50/7', value = '-4.75894540859975861' },
+]
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow058"
+latex = '\sum_{n=0}^{\infty} (3^n-2^n)x^n'
+expect_status = "full_steps"
+expect_value = true
+category = "power"
+oracle_ends = ['- \frac{1}{3}', '\frac{1}{3}']
+oracle_converges = ['-5/16', '-1/6', '-1/12', '1/12', '1/6', '5/16']
+oracle_diverges = ['- \frac{1}{3}', '\frac{1}{3}', '-16/3', '-5/6', '-23/63', '23/63', '5/6', '16/3']
+oracle_points = [
+  { x = '-1/6', value = '-0.0833333333333333333' },
+  { x = '-1/12', value = '-0.0571428571428571429' },
+  { x = '1/12', value = '0.133333333333333333' },
+  { x = '1/6', value = '0.5' },
+]
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow059"
+latex = '\sum_{n=1}^{\infty} \frac{s^{n+2}}{n+1}'
+expect_status = "full_steps"
+expect_value = true
+category = "power"
+oracle_ends = ['-1', '1']
+oracle_converges = ['-1', '-15/16', '-1/2', '-1/4', '1/4', '1/2', '15/16']
+oracle_diverges = ['1', '-11', '-2', '-17/16', '17/16', '2', '11']
+oracle_points = [
+  { s = '-1', value = '-0.306852819440054691' },
+  { s = '-15/16', value = '-0.258845172894970305' },
+  { s = '-1/2', value = '-0.047267445945917809' },
+  { s = '-1/4', value = '-0.00671411217144756106' },
+  { s = '1/4', value = '0.00942051811294523186' },
+  { s = '1/2', value = '0.0965735902799726547' },
+  { s = '15/16', value = '1.72039567709979491' },
+]
+oracle_by = 'sympy, mpmath'
+
+[[problem]]
+id = "pow060"
+latex = '\sum_{n=0}^{\infty} \frac{x^2}{(1+x^2)^n}'
+expect_status = "full_steps"
+expect_value = true
+category = "power"
+oracle_ends = []
+oracle_converges = ['-60/7', '-9/7', '-4/7', '0', '3/7', '10/7', '50/7']
+oracle_diverges = []
+oracle_points = [
+  { x = '-60/7', value = '74.4693877551020408' },
+  { x = '-9/7', value = '2.65306122448979592' },
+  { x = '-4/7', value = '1.32653061224489796' },
+  { x = '0', value = '0.0' },
+  { x = '3/7', value = '1.1836734693877551' },
+  { x = '10/7', value = '3.04081632653061224' },
+  { x = '50/7', value = '52.0204081632653061' },
+]
+oracle_by = 'sympy, mpmath'

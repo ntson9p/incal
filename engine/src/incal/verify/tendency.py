@@ -23,6 +23,7 @@ from functools import lru_cache
 from math import lcm
 from typing import Final
 
+import mpmath
 from mpmath import iv
 
 from incal.algebra import poly
@@ -35,6 +36,7 @@ from incal.ir.normal import rational_value
 from incal.ir.subst import substitute
 from incal.verify.constants import UndecidedError
 from incal.verify.convergence import UnsupportedError, sequence_limit
+from incal.verify.evaluate import mp_value
 from incal.verify.growth import OscillationError, answered, limit
 from incal.verify.intervals import UnsupportedError as NoIntervalError
 from incal.verify.intervals import derivative, enclose, precision
@@ -53,6 +55,8 @@ COMPARE_WORK: Final = 3000
 """The most work on ``a_n \\le b_n`` by signs."""
 FALL_WORK: Final = 300
 """The most work on ``b_{n+1} \\le b_n``."""
+LARGE: Final = (mpmath.mpf(10**4), mpmath.mpf(10**6))
+"""Numbers at which the sizes of terms are compared to guess the largest."""
 TRIES: Final = 2
 """From how many places on a proof that a quotient falls is looked for. Each
 one already tries the later starts, so more places seldom help."""
@@ -104,6 +108,7 @@ def _worked(e: Expr) -> Expr:
     return e if new == kids else e.rebuild(new)
 
 
+@lru_cache(maxsize=4096)
 def _quotient_of_powers(a: Expr, b: Expr) -> Expr:
     """``\\frac{a}{b}``, with ``\\frac{2^n}{3^n}`` as ``(\\frac{2}{3})^n``."""
     if isinstance(a, Neg):
@@ -167,17 +172,22 @@ class Tendency:
     def _sign_by_largest(self, e: Add) -> int | None:
         """``3^n - 2^n = 3^n (1 - (\\frac{2}{3})^n)``: the largest power in
         front, when it grows faster than all other terms."""
-        for t in e.terms:
-            if not any(isinstance(p, Pow) and not p.exp.free_of(self.n) for _, p in t.walk()):
-                continue
-            s = self.sign(t)
-            if not s:
-                continue
-            others = [_quotient_of_powers(o, t) for o in e.terms if o is not t]
-            if all(self._vanishes(o) for o in others):
-                rest = self.sign(add(Int(1), *others))
-                return None if rest is None else s * rest
-        return None
+        t = _largest(e, self.n)
+        if t is None or not any(
+            isinstance(p, Pow) and not p.exp.free_of(self.n) for _, p in t.walk()
+        ):
+            return None
+        s = self.sign(t)
+        if not s:
+            return None
+        others = []
+        for o in e.terms:
+            if o is not t:
+                others.append(_quotient_of_powers(o, t))
+                if not self._vanishes(others[-1]):
+                    return None
+        rest = self.sign(add(Int(1), *others))
+        return None if rest is None else s * rest
 
     def _vanishes(self, e: Expr) -> bool:
         try:
@@ -462,6 +472,23 @@ def _common(ways: list[int | None]) -> int | None:
 
 
 @lru_cache(maxsize=2048)
+def _largest(e: Add, n: Sym) -> Expr | None:
+    """The only term that can grow faster than all the others: by its values
+    far out, so this proves nothing."""
+    with mpmath.workdps(15):
+        rows = [[v for k in LARGE if (v := mp_value(t, {n: k})) is not None] for t in e.terms]
+        if any(len(row) < len(LARGE) for row in rows):
+            return None
+        near, far = ([abs(row[i]) for row in rows] for i in (0, 1))
+        top = max(range(len(rows)), key=lambda i: far[i])
+        if not far[top] or any(
+            far[i] * near[top] > near[i] * far[top] for i in range(len(rows)) if i != top
+        ):
+            return None
+    return e.terms[top]
+
+
+@lru_cache(maxsize=2048)
 def _together(e: Add, n: Sym) -> Expr | None:
     """``2\\ln n - \\pi\\ln n + 1`` as ``(2 - \\pi)\\ln n + 1``; ``None`` when no
     two terms differ only by a number."""
@@ -493,8 +520,9 @@ def _number_first(e: Expr, n: Sym) -> tuple[Expr, Expr]:
     return Int(1), e
 
 
+@lru_cache(maxsize=4096)
 def _slope(e: Expr, n: Sym) -> Expr | None:
-    """The derivative, simplified."""
+    """The derivative, simplified. (Every start asks for the same ones.)"""
     try:
         slope = normalize(plain(derivative(e, n)), CANCEL)
     except NoIntervalError:

@@ -1,0 +1,1316 @@
+# Phase 5 corpus v1 (P5.8): recurrences, and generating functions (task generating_function)
+# (ADR-0019). The problems were written by an agent that had not seen incal;
+# the exact prompt, the first measurement, the keys and the oracles are in
+# series_v1.md.
+#
+# Keys besides id/latex/task (the loader ignores unknown keys):
+#   category              informational;
+#   letters, oracle_elements  the first elements of each sequence, for each
+#                         choice of the first values that are left open;
+#   oracle_points         sums of the power series of the generating function;
+#   oracle_by             informational: what decided;
+#   expect_status         the gate that `incal corpus run` checks:
+#                         "full_steps", or "unsolved" for a known limit;
+#   expect_value          true: the answer has to be a value, a function or a
+#                         series with its general term, where saying less (a
+#                         verdict, a recurrence, first terms) is right too.
+#
+# The references are written by tools/series_corpus_check.py from SymPy and
+# mpmath. `incal corpus run --check-answers` evaluates the answers at the same
+# numbers (incal.corpus_series). LaTeX is written in TOML literal strings
+# ('...'), so a backslash is a single backslash.
+
+title = "Phase 5 recurrences v1"
+family = "recurrence"
+
+[[problem]]
+id = "rec001"
+latex = 'a_{n+1} = 3a_n,\ a_0 = 4'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { a = { 0 = '4', 1 = '12', 2 = '36', 3 = '108', 4 = '324', 5 = '972', 6 = '2916', 7 = '8748', 8 = '26244' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec002"
+latex = 'a_n = 5a_{n-1} - 8,\ a_0 = 3'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { a = { 0 = '3', 1 = '7', 2 = '27', 3 = '127', 4 = '627', 5 = '3127', 6 = '15627', 7 = '78127', 8 = '390627' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec003"
+latex = 'a_n = a_{n-1} + n^2,\ a_0 = 1'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { a = { 0 = '1', 1 = '2', 2 = '6', 3 = '15', 4 = '31', 5 = '56', 6 = '92', 7 = '141', 8 = '205' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec004"
+latex = 'a_{n+1} = 2a_n + 3^n,\ a_0 = 0'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { a = { 0 = '0', 1 = '1', 2 = '5', 3 = '19', 4 = '65', 5 = '211', 6 = '665', 7 = '2059', 8 = '6305' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec005"
+latex = 'a_n = 2a_{n-1} + (n+1)2^n,\ a_0 = 1'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { a = { 0 = '1', 1 = '6', 2 = '24', 3 = '80', 4 = '240', 5 = '672', 6 = '1792', 7 = '4608', 8 = '11520' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec006"
+latex = 'a_n = n a_{n-1} + n!,\ a_0 = 2'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { a = { 0 = '2', 1 = '3', 2 = '8', 3 = '30', 4 = '144', 5 = '840', 6 = '5760', 7 = '45360', 8 = '403200' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec007"
+latex = 'a_{n+1} = \frac{n+1}{n+3}a_n,\ a_0 = 1'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { a = { 0 = '1', 1 = '1/3', 2 = '1/6', 3 = '1/10', 4 = '1/15', 5 = '1/21', 6 = '1/28', 7 = '1/36', 8 = '1/45' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec008"
+latex = 'n a_n = (n+1)a_{n-1} + 2n,\ a_0 = 0'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { a = { 0 = '0', 1 = '2', 2 = '5', 3 = '26/3', 4 = '77/6', 5 = '87/5', 6 = '223/10', 7 = '962/35', 8 = '4609/140' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec009"
+latex = 'x_{n+1} = r x_n + s,\ x_0 = 0'
+expect_status = "full_steps"
+category = "recurrence"
+letters = { r = '5/4', s = '16/7' }
+oracle_elements = [
+  { x = { 0 = '0', 1 = '16/7', 2 = '36/7', 3 = '61/7', 4 = '369/28', 5 = '2101/112', 6 = '1647/64', 7 = '61741/1792', 8 = '325089/7168' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec010"
+latex = 'a_n = -a_{n-1} + 2n - 1,\ a_0 = 0'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { a = { 0 = '0', 1 = '1', 2 = '2', 3 = '3', 4 = '4', 5 = '5', 6 = '6', 7 = '7', 8 = '8' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec011"
+latex = 'a_n = \frac{n-1}{n}a_{n-1} + 1,\ a_1 = 1'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { a = { 1 = '1', 2 = '3/2', 3 = '2', 4 = '5/2', 5 = '3', 6 = '7/2', 7 = '4', 8 = '9/2', 9 = '5' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec012"
+latex = 'b_n = 1.01b_{n-1} - 500,\ b_0 = 20000'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { b = { 0 = '20000', 1 = '19700', 2 = '19397', 3 = '1909097/100', 4 = '187818797/10000', 5 = '18469698497/1000000', 6 = '1815439548197/100000000', 7 = '178359394367897/10000000000', 8 = '17514298831157597/1000000000000' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec013"
+latex = 'a_{n+1} = 3a_n + n - 2,\ a_1 = 5'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { a = { 1 = '5', 2 = '14', 3 = '42', 4 = '127', 5 = '383', 6 = '1152', 7 = '3460', 8 = '10385', 9 = '31161' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec014"
+latex = 'a_n = 2^n a_{n-1},\ a_0 = 1'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { a = { 0 = '1', 1 = '2', 2 = '8', 3 = '64', 4 = '1024', 5 = '32768', 6 = '2097152', 7 = '268435456', 8 = '68719476736' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec015"
+latex = 'a_n = n a_{n-1} + (-1)^n,\ a_0 = 1'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { a = { 0 = '1', 1 = '0', 2 = '1', 3 = '2', 4 = '9', 5 = '44', 6 = '265', 7 = '1854', 8 = '14833' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec016"
+latex = 'a_n = 5a_{n-1} - 6a_{n-2},\ a_0 = 1,\ a_1 = 0'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { a = { 0 = '1', 1 = '0', 2 = '-6', 3 = '-30', 4 = '-114', 5 = '-390', 6 = '-1266', 7 = '-3990', 8 = '-12354' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec017"
+latex = 'F_{n+2} = F_{n+1} + F_n,\ F_0 = 2,\ F_1 = 1'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { F = { 0 = '2', 1 = '1', 2 = '3', 3 = '4', 4 = '7', 5 = '11', 6 = '18', 7 = '29', 8 = '47' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec018"
+latex = '9a_{n+2} + 6a_{n+1} + a_n = 0,\ a_0 = 1,\ a_1 = 6'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { a = { 0 = '1', 1 = '6', 2 = '-37/9', 3 = '56/27', 4 = '-25/27', 5 = '94/243', 6 = '-113/729', 7 = '44/729', 8 = '-151/6561' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec019"
+latex = 'a_{n+2} = -4a_n,\ a_0 = 0,\ a_1 = 2'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { a = { 0 = '0', 1 = '2', 2 = '0', 3 = '-8', 4 = '0', 5 = '32', 6 = '0', 7 = '-128', 8 = '0' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec020"
+latex = 'a_{n+2} = 2a_{n+1} - 2a_n,\ a_0 = 1,\ a_1 = 1'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { a = { 0 = '1', 1 = '1', 2 = '0', 3 = '-2', 4 = '-4', 5 = '-4', 6 = '0', 7 = '8', 8 = '16' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec021"
+latex = 'a_{n+2} - 2a_{n+1} - 3a_n = 4,\ a_0 = 1,\ a_1 = 2'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { a = { 0 = '1', 1 = '2', 2 = '11', 3 = '32', 4 = '101', 5 = '302', 6 = '911', 7 = '2732', 8 = '8201' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec022"
+latex = 'a_n = 4a_{n-1} - 4a_{n-2} + 2^n,\ a_0 = 0,\ a_1 = 1'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { a = { 0 = '0', 1 = '1', 2 = '8', 3 = '36', 4 = '128', 5 = '400', 6 = '1152', 7 = '3136', 8 = '8192' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec023"
+latex = 'a_{n+2} - 4a_{n+1} + a_n = 2,\ a_0 = 0,\ a_1 = 1'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { a = { 0 = '0', 1 = '1', 2 = '6', 3 = '25', 4 = '96', 5 = '361', 6 = '1350', 7 = '5041', 8 = '18816' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec024"
+latex = 'a_{n+2} - a_{n+1} - 2a_n = n,\ a_0 = 0,\ a_1 = 0'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { a = { 0 = '0', 1 = '0', 2 = '0', 3 = '1', 4 = '3', 5 = '8', 6 = '18', 7 = '39', 8 = '81' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec025"
+latex = 'a_n = 3a_{n-1} - 2a_{n-2} + 2n,\ a_0 = 1,\ a_1 = 3'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { a = { 0 = '1', 1 = '3', 2 = '11', 3 = '33', 4 = '85', 5 = '199', 6 = '439', 7 = '933', 8 = '1937' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec026"
+latex = 'a_{n+2} + a_n = \cos\frac{n\pi}{2},\ a_0 = 0,\ a_1 = 0'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { a = { 0 = '0', 1 = '0', 2 = '1', 3 = '0', 4 = '-2', 5 = '0', 6 = '3', 7 = '0', 8 = '-4' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec027"
+latex = 'a_{n+2} + a_{n+1} + a_n = 0,\ a_0 = 1,\ a_1 = 1'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { a = { 0 = '1', 1 = '1', 2 = '-2', 3 = '1', 4 = '1', 5 = '-2', 6 = '1', 7 = '1', 8 = '-2' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec028"
+latex = 'a_{n+2} - 3a_{n+1} + 2a_n = 5\cdot(-1)^n,\ a_0 = 1,\ a_1 = -1'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { a = { 0 = '1', 1 = '-1', 2 = '0', 3 = '-3', 4 = '-4', 5 = '-11', 6 = '-20', 7 = '-43', 8 = '-84' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec029"
+latex = 'p_n = \frac{p_{n-1}+p_{n-2}}{2},\ p_0 = 0,\ p_1 = 1'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { p = { 0 = '0', 1 = '1', 2 = '1/2', 3 = '3/4', 4 = '5/8', 5 = '11/16', 6 = '21/32', 7 = '43/64', 8 = '85/128' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec030"
+latex = 'a_n = 2a_{n-1} + 5a_{n-2} - 6a_{n-3},\ a_0 = 0,\ a_1 = 1,\ a_2 = 7'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { a = { 0 = '0', 1 = '1', 2 = '7', 3 = '19', 4 = '67', 5 = '187', 6 = '595', 7 = '1723', 8 = '5299' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec031"
+latex = 'a_{n+3} = 3a_{n+2} - 3a_{n+1} + a_n,\ a_0 = 1,\ a_1 = 4,\ a_2 = 11'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { a = { 0 = '1', 1 = '4', 2 = '11', 3 = '22', 4 = '37', 5 = '56', 6 = '79', 7 = '106', 8 = '137' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec032"
+latex = 'a_{n+4} = a_n,\ a_0 = 0,\ a_1 = 1,\ a_2 = 2,\ a_3 = 3'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { a = { 0 = '0', 1 = '1', 2 = '2', 3 = '3', 4 = '0', 5 = '1', 6 = '2', 7 = '3', 8 = '0' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec033"
+latex = 'a_{n+4} - 8a_{n+2} + 16a_n = 0,\ a_0 = 1,\ a_1 = 0,\ a_2 = 4,\ a_3 = 16'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { a = { 0 = '1', 1 = '0', 2 = '4', 3 = '16', 4 = '16', 5 = '128', 6 = '64', 7 = '768', 8 = '256' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec034"
+latex = 'a_{n+3} = a_{n+2} + a_{n+1} + a_n,\ a_0 = 0,\ a_1 = 0,\ a_2 = 1'
+expect_status = "unsolved"
+category = "recurrence"
+oracle_elements = [
+  { a = { 0 = '0', 1 = '0', 2 = '1', 3 = '1', 4 = '2', 5 = '4', 6 = '7', 7 = '13', 8 = '24' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec035"
+latex = 'a_{n+3} + a_{n+2} - a_{n+1} - a_n = n,\ a_0 = 0,\ a_1 = 0,\ a_2 = 0'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { a = { 0 = '0', 1 = '0', 2 = '0', 3 = '0', 4 = '1', 5 = '1', 6 = '3', 7 = '3', 8 = '6' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec036"
+latex = '6a_{n+2} - a_{n+1} - a_n = 0'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { a = { 0 = '3', 1 = '2', 2 = '5/6', 3 = '17/36', 4 = '47/216', 5 = '149/1296', 6 = '431/7776', 7 = '1325/46656', 8 = '3911/279936' } },
+  { a = { 0 = '1/2', 1 = '5/3', 2 = '13/36', 3 = '73/216', 4 = '151/1296', 5 = '589/7776', 6 = '1495/46656', 7 = '5029/279936', 8 = '13999/1679616' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec037"
+latex = 'a_{n+1} = 4a_n + 3n^2 - n'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { a = { 0 = '3', 1 = '12', 2 = '50', 3 = '210', 4 = '864', 5 = '3500', 6 = '14070', 7 = '56382', 8 = '225668' } },
+  { a = { 0 = '1/2', 1 = '2', 2 = '10', 3 = '50', 4 = '224', 5 = '940', 6 = '3830', 7 = '15422', 8 = '61828' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec038"
+latex = 'a_{n+2} - 4a_{n+1} + 4a_n = 3n'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { a = { 0 = '3', 1 = '2', 2 = '-4', 3 = '-21', 4 = '-62', 5 = '-155', 6 = '-360', 7 = '-805', 8 = '-1762' } },
+  { a = { 0 = '1/2', 1 = '5/3', 2 = '14/3', 3 = '15', 4 = '142/3', 5 = '415/3', 6 = '376', 7 = '2897/3', 8 = '7130/3' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec039"
+latex = 'a_{n+1} = \frac{n+2}{n+1}a_n'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { a = { 0 = '3', 1 = '6', 2 = '9', 3 = '12', 4 = '15', 5 = '18', 6 = '21', 7 = '24', 8 = '27' } },
+  { a = { 0 = '1/2', 1 = '1', 2 = '3/2', 3 = '2', 4 = '5/2', 5 = '3', 6 = '7/2', 7 = '4', 8 = '9/2' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec040"
+latex = '4y_{n+2} - 4y_{n+1} + y_n = n^2'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { y = { 0 = '3', 1 = '2', 2 = '5/4', 3 = '1', 4 = '27/16', 5 = '59/16', 6 = '465/64', 7 = '403/32', 8 = '5063/256' } },
+  { y = { 0 = '1/2', 1 = '5/3', 2 = '37/24', 3 = '11/8', 4 = '191/96', 5 = '187/48', 6 = '947/128', 7 = '4867/384', 8 = '30451/1536' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec041"
+latex = 'a_n = 3a_{n-2} + 2a_{n-3}'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { a = { 0 = '3', 1 = '2', 2 = '7', 3 = '12', 4 = '25', 5 = '50', 6 = '99', 7 = '200', 8 = '397' } },
+  { a = { 0 = '1/2', 1 = '5/3', 2 = '4', 3 = '6', 4 = '46/3', 5 = '26', 6 = '58', 7 = '326/3', 8 = '226' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec042"
+latex = 'a_{n+1} = a_n + \frac{1}{(n+1)(n+2)}'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { a = { 0 = '3', 1 = '7/2', 2 = '11/3', 3 = '15/4', 4 = '19/5', 5 = '23/6', 6 = '27/7', 7 = '31/8', 8 = '35/9' } },
+  { a = { 0 = '1/2', 1 = '1', 2 = '7/6', 3 = '5/4', 4 = '13/10', 5 = '4/3', 6 = '19/14', 7 = '11/8', 8 = '25/18' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec043"
+latex = 'a_{n+2} - 5a_{n+1} + 6a_n = 3^n + n'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { a = { 0 = '3', 1 = '2', 2 = '-7', 3 = '-43', 4 = '-162', 5 = '-522', 6 = '-1553', 7 = '-4385', 8 = '-11872' } },
+  { a = { 0 = '1/2', 1 = '5/3', 2 = '19/3', 3 = '77/3', 4 = '304/3', 5 = '1148/3', 6 = '4171/3', 7 = '14711/3', 8 = '50734/3' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec044"
+latex = 'a_{n+1} = a_n^2'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { a = { 0 = '3', 1 = '9', 2 = '81', 3 = '6561', 4 = '43046721', 5 = '1853020188851841', 6 = '3433683820292512484657849089281', 7 = '1.179018457773858317152087286141251866568e+61', 8 = '1.390084523771447327649397867896613031142e+122' } },
+  { a = { 0 = '1/2', 1 = '1/4', 2 = '1/16', 3 = '1/256', 4 = '1/65536', 5 = '1/4294967296', 6 = '1/18446744073709551616', 7 = '1/340282366920938463463374607431768211456', 8 = '8.636168555094444625386351862800399571116e-78' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec045"
+latex = 'T(n) = 2T(\frac{n}{2}) + n\ln n'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { T = { 1 = '3', 2 = '7.386294361119890618834464242916353136151', 4 = '20.31776616671934371300678545749811881691', 8 = '57.27106466687737485202714182999247526762', 16 = '158.9035488895912495067571394333082508921', 32 = '428.7106466687737485202714182999247526762', 64 = '1123.589810672566495856759971239789307493', 128 = '2868.239495126843988951359923306104819983', 256 = '7156.044416040455971589211231358555251384' } },
+  { T = { 1 = '1/2', 2 = '2.386294361119890618834464242916353136151', 4 = '10.31776616671934371300678545749811881691', 8 = '37.27106466687737485202714182999247526762', 16 = '118.9035488895912495067571394333082508921', 32 = '348.7106466687737485202714182999247526762', 64 = '963.5898106725664958567599712397893074935', 128 = '2548.239495126843988951359923306104819983', 256 = '6516.044416040455971589211231358555251384' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec046"
+latex = 'a_{n+2} = a_{n+1} + a_n + 1'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { a = { 0 = '3', 1 = '2', 2 = '6', 3 = '9', 4 = '16', 5 = '26', 6 = '43', 7 = '70', 8 = '114' } },
+  { a = { 0 = '1/2', 1 = '5/3', 2 = '19/6', 3 = '35/6', 4 = '10', 5 = '101/6', 6 = '167/6', 7 = '137/3', 8 = '149/2' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec047"
+latex = 'u_{n+1} = -\frac{2}{3}u_n + 5\cos(n\pi)'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { u = { 0 = '3', 1 = '3', 2 = '-7', 3 = '29/3', 4 = '-103/9', 5 = '341/27', 6 = '-1087/81', 7 = '3389/243', 8 = '-10423/729' } },
+  { u = { 0 = '1/2', 1 = '14/3', 2 = '-73/9', 3 = '281/27', 4 = '-967/81', 5 = '3149/243', 6 = '-9943/729', 7 = '30821/2187', 8 = '-94447/6561' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec048"
+latex = 'a_{n+2} = \frac{a_n}{(n+1)(n+2)},\ a_0 = 1,\ a_1 = 3'
+expect_status = "unsolved"
+category = "recurrence"
+oracle_elements = [
+  { a = { 0 = '1', 1 = '3', 2 = '1/2', 3 = '1/2', 4 = '1/24', 5 = '1/40', 6 = '1/720', 7 = '1/1680', 8 = '1/40320' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec049"
+latex = 'a_n = (n-1)(a_{n-1} + a_{n-2}),\ a_1 = 0,\ a_2 = 1'
+expect_status = "unsolved"
+category = "recurrence"
+oracle_elements = [
+  { a = { 1 = '0', 2 = '1', 3 = '2', 4 = '9', 5 = '44', 6 = '265', 7 = '1854', 8 = '14833', 9 = '133496' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec050"
+latex = 'n a_n = (4n-2)a_{n-1},\ a_0 = 1'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { a = { 0 = '1', 1 = '2', 2 = '6', 3 = '20', 4 = '70', 5 = '252', 6 = '924', 7 = '3432', 8 = '12870' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec051"
+latex = '(n+1)a_{n+1} - n a_n = 2^n,\ a_1 = 1'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { a = { 1 = '1', 2 = '3/2', 3 = '7/3', 4 = '15/4', 5 = '31/5', 6 = '21/2', 7 = '127/7', 8 = '255/8', 9 = '511/9' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec052"
+latex = 'a_{n+1} = (n+2)a_n - (n+1)a_{n-1},\ a_0 = 0,\ a_1 = 1'
+expect_status = "unsolved"
+category = "recurrence"
+oracle_elements = [
+  { a = { 0 = '0', 1 = '1', 2 = '3', 3 = '9', 4 = '33', 5 = '153', 6 = '873', 7 = '5913', 8 = '46233' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec053"
+latex = 'a_{n+1} = \frac{a_n}{1+2a_n},\ a_0 = 1'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { a = { 0 = '1', 1 = '1/3', 2 = '1/5', 3 = '1/7', 4 = '1/9', 5 = '1/11', 6 = '1/13', 7 = '1/15', 8 = '1/17' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec054"
+latex = 'a_{n+1} = a_n^2 + 2a_n,\ a_0 = 1'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { a = { 0 = '1', 1 = '3', 2 = '15', 3 = '255', 4 = '65535', 5 = '4294967295', 6 = '18446744073709551615', 7 = '340282366920938463463374607431768211455', 8 = '1.157920892373161954235709850086879078533e+77' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec055"
+latex = 'a_{n+2} = \sqrt{a_{n+1}a_n},\ a_0 = 1,\ a_1 = 8'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { a = { 0 = '1', 1 = '8', 2 = '2.828427124746190097603377448419396157139', 3 = '4.756828460010884266869999882241903661172', 4 = '3.668016172818684926974166379176577712155', 5 = '4.177095129709655361287865914959716035138', 6 = '3.91428824835080053803664450325374298238', 7 = '4.043557144206801840081639162247442097553', 8 = '3.978397693934532702609910744888665257833' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec056"
+latex = 'a_{n+1} = 2a_n^2 - 1,\ a_0 = 3'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { a = { 0 = '3', 1 = '17', 2 = '577', 3 = '665857', 4 = '886731088897', 5 = '1572584048032918633353217', 6 = '4946041176255201878775086487573351061418968498177', 7 = '4.892664663442388195458680883985669455849e+97', 8 = '4.787633501779563550338751478164352626394e+195' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec057"
+latex = 'a_{n+1} = \frac{3a_n+2}{a_n+2},\ a_0 = 0'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { a = { 0 = '0', 1 = '1', 2 = '5/3', 3 = '21/11', 4 = '85/43', 5 = '341/171', 6 = '1365/683', 7 = '5461/2731', 8 = '21845/10923' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec058"
+latex = 'a_n = \frac{a_{n-1}^3}{a_{n-2}^2},\ a_0 = 1,\ a_1 = 2'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { a = { 0 = '1', 1 = '2', 2 = '8', 3 = '128', 4 = '32768', 5 = '2147483648', 6 = '9223372036854775808', 7 = '170141183460469231731687303715884105728', 8 = '5.789604461865809771178549250434395392663e+76' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec059"
+latex = 'x_{n+1} = \frac{1}{2}\left(x_n+\frac{2}{x_n}\right),\ x_0 = 2'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { x = { 0 = '2', 1 = '3/2', 2 = '17/12', 3 = '577/408', 4 = '665857/470832', 5 = '886731088897/627013566048', 6 = '1572584048032918633353217/1111984844349868137938112', 7 = '1.41421356237309504880168872420969807857', 8 = '1.41421356237309504880168872420969807857' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec060"
+latex = 'a_{n+1} = \sqrt{a_n^2+2n+1},\ a_0 = 2'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { a = { 0 = '2', 1 = '2.236067977499789696409173668731276235441', 2 = '2.828427124746190097603377448419396157139', 3 = '3.605551275463989293119221267470495946251', 4 = '4.472135954999579392818347337462552470881', 5 = '5.385164807134504031250710491540329556295', 6 = '6.324555320336758663997787088865437067439', 7 = '7.280109889280518271097302491527032793778', 8 = '8.246211251235321099642819711948154050294' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec061"
+latex = 'a_{n+1} = 4a_n(1-a_n),\ a_0 = \frac{1}{3}'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { a = { 0 = '1/3', 1 = '8/9', 2 = '32/81', 3 = '6272/6561', 4 = '7250432/43046721', 5 = '1038154236987392/1853020188851841', 6 = '0.9854798342297872497492980589469207608029', 7 = '0.05723732222487316887994517321802843045652', 8 = '0.2158448446775968355067745147690717967525' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec062"
+latex = 'a_{n+1} = 2a_n + b_n,\ b_{n+1} = a_n + 2b_n,\ a_0 = 1,\ b_0 = 0'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { a = { 0 = '1', 1 = '2', 2 = '5', 3 = '14', 4 = '41', 5 = '122', 6 = '365', 7 = '1094', 8 = '3281' }, b = { 0 = '0', 1 = '1', 2 = '4', 3 = '13', 4 = '40', 5 = '121', 6 = '364', 7 = '1093', 8 = '3280' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec063"
+latex = 'a_{n+1} = 3a_n - b_n,\ b_{n+1} = a_n + b_n,\ a_0 = 2,\ b_0 = 1'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { a = { 0 = '2', 1 = '5', 2 = '12', 3 = '28', 4 = '64', 5 = '144', 6 = '320', 7 = '704', 8 = '1536' }, b = { 0 = '1', 1 = '3', 2 = '8', 3 = '20', 4 = '48', 5 = '112', 6 = '256', 7 = '576', 8 = '1280' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec064"
+latex = 'x_{n+1} = x_n - y_n,\ y_{n+1} = x_n + y_n,\ x_0 = 1,\ y_0 = 0'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { x = { 0 = '1', 1 = '1', 2 = '0', 3 = '-2', 4 = '-4', 5 = '-4', 6 = '0', 7 = '8', 8 = '16' }, y = { 0 = '0', 1 = '1', 2 = '2', 3 = '2', 4 = '0', 5 = '-4', 6 = '-8', 7 = '-8', 8 = '0' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec065"
+latex = 'p_{n+1} = 0.9p_n + 0.2q_n,\ q_{n+1} = 0.1p_n + 0.8q_n,\ p_0 = 100,\ q_0 = 50'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { p = { 0 = '100', 1 = '100', 2 = '100', 3 = '100', 4 = '100', 5 = '100', 6 = '100', 7 = '100', 8 = '100' }, q = { 0 = '50', 1 = '50', 2 = '50', 3 = '50', 4 = '50', 5 = '50', 6 = '50', 7 = '50', 8 = '50' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec066"
+latex = 'a_{n+1} = a_n + 2b_n + 1,\ b_{n+1} = 2a_n + b_n + n,\ a_0 = 0,\ b_0 = 0'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { a = { 0 = '0', 1 = '1', 2 = '2', 3 = '9', 4 = '28', 5 = '89', 6 = '270', 7 = '817', 8 = '2456' }, b = { 0 = '0', 1 = '0', 2 = '3', 3 = '9', 4 = '30', 5 = '90', 6 = '273', 7 = '819', 8 = '2460' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec067"
+latex = 'u_{n+1} = 4u_n - 2v_n,\ v_{n+1} = u_n + v_n'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { u = { 0 = '3', 1 = '8', 2 = '22', 3 = '62', 4 = '178', 5 = '518', 6 = '1522', 7 = '4502', 8 = '13378' }, v = { 0 = '2', 1 = '5', 2 = '13', 3 = '35', 4 = '97', 5 = '275', 6 = '793', 7 = '2315', 8 = '6817' } },
+  { u = { 0 = '1/2', 1 = '-4/3', 2 = '-29/3', 3 = '-121/3', 4 = '-431/3', 5 = '-1429/3', 6 = '-4559/3', 7 = '-14221/3', 8 = '-43751/3' }, v = { 0 = '5/3', 1 = '13/6', 2 = '5/6', 3 = '-53/6', 4 = '-295/6', 5 = '-1157/6', 6 = '-4015/6', 7 = '-13133/6', 8 = '-41575/6' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec068"
+latex = 'T(n) = T(\frac{n}{2}) + 1,\ T(1) = 1'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { T = { 1 = '1', 2 = '2', 4 = '3', 8 = '4', 16 = '5', 32 = '6', 64 = '7', 128 = '8', 256 = '9' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec069"
+latex = 'T(n) = 3T(\frac{n}{2}) + n,\ T(1) = 1'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { T = { 1 = '1', 2 = '5', 4 = '19', 8 = '65', 16 = '211', 32 = '665', 64 = '2059', 128 = '6305', 256 = '19171' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec070"
+latex = 'T(n) = 2T(\frac{n}{2}) + \frac{n}{\ln n},\ T(2) = 2'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { T = { 2 = '2', 4 = '6.885390081777926814719849362003784274853', 8 = '17.61796693925975604906616454001261424951', 16 = '41.00671404207536572757202780403279704873', 32 = '91.24667634584009726224757356647770377699', 64 = '197.8820997944958042030010103969755903532', 128 = '422.1449089081040821405835006751286369336', 256 = '890.4560591246549933166845911423178222649', 512 = '1862.985436130993238252067119692743286126' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec071"
+latex = 'T(n) = 9T(\frac{n}{3}) + n^2,\ T(1) = 1'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { T = { 1 = '1', 3 = '18', 9 = '243', 27 = '2916', 81 = '32805', 243 = '354294', 729 = '3720087', 2187 = '38263752', 6561 = '387420489' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec072"
+latex = 'T(n) = 2T(n/2) + 3n^2 + 5,\ T(1) = 0'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { T = { 1 = '0', 2 = '17', 4 = '87', 8 = '371', 16 = '1515', 32 = '6107', 64 = '24507', 128 = '98171', 256 = '392955' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec073"
+latex = 'T(n) = 4T(\frac{n}{4}) + \sqrt{n},\ T(1) = 2'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { T = { 1 = '2', 4 = '10', 16 = '44', 64 = '184', 256 = '752', 1024 = '3040', 4096 = '12224', 16384 = '49024', 65536 = '196352' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec074"
+latex = 'T(n) = T(n-1) + \ln n,\ T(1) = 0'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { T = { 1 = '0', 2 = '0.6931471805599453094172321214581765680755', 3 = '1.791759469228055000812477358380702272723', 4 = '3.178053830347945619646941601297055408874', 5 = '4.7874917427820459942477009345232430484', 6 = '6.579251212010100995060178292903945321123', 7 = '8.52516136106541430016553103634712505076', 8 = '10.60460290274525022841722740072165475499', 9 = '12.80182748008146961120771787456670616428' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "rec075"
+latex = 'T(n) = T(n-2) + 3n,\ T(0) = 0,\ T(1) = 1'
+expect_status = "full_steps"
+category = "recurrence"
+oracle_elements = [
+  { T = { 0 = '0', 1 = '1', 2 = '6', 3 = '10', 4 = '18', 5 = '25', 6 = '36', 7 = '46', 8 = '60' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "gen001"
+latex = 'a_n = 5\cdot 3^n'
+task = "generating_function"
+expect_status = "full_steps"
+category = "generating"
+oracle_points = [
+  { x = '1/50', value = '5.319148936170212765957446808510638297872' },
+  { x = '-1/60', value = '4.761904761904761904761904761904761904762' },
+]
+oracle_elements = [
+  { a = { 0 = '5', 1 = '15', 2 = '45', 3 = '135', 4 = '405', 5 = '1215', 6 = '3645', 7 = '10935', 8 = '32805' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "gen002"
+latex = 'a_n = 2n+3'
+task = "generating_function"
+expect_status = "full_steps"
+category = "generating"
+oracle_points = [
+  { x = '1/50', value = '3.102873802582257392753019575177009579342' },
+  { x = '-1/60', value = '2.918570276807309862940069873689868314969' },
+]
+oracle_elements = [
+  { a = { 0 = '3', 1 = '5', 2 = '7', 3 = '9', 4 = '11', 5 = '13', 6 = '15', 7 = '17', 8 = '19' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "gen003"
+latex = 'a_n = (-1)^n n'
+task = "generating_function"
+expect_status = "full_steps"
+category = "generating"
+oracle_points = [
+  { x = '1/50', value = '-0.01922337562475970780469050365244136870434' },
+  { x = '-1/60', value = '0.01723642631427750646365986785406492387245' },
+]
+oracle_elements = [
+  { a = { 0 = '0', 1 = '-1', 2 = '2', 3 = '-3', 4 = '4', 5 = '-5', 6 = '6', 7 = '-7', 8 = '8' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "gen004"
+latex = 'a_n = n^3'
+task = "generating_function"
+expect_status = "full_steps"
+category = "generating"
+oracle_points = [
+  { x = '1/50', value = '0.02342665427653096785127535191587706149787' },
+  { x = '-1/60', value = '-0.01456466241378909377913555413499259452712' },
+]
+oracle_elements = [
+  { a = { 0 = '0', 1 = '1', 2 = '8', 3 = '27', 4 = '64', 5 = '125', 6 = '216', 7 = '343', 8 = '512' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "gen005"
+latex = 'a_n = \frac{1}{n!}'
+task = "generating_function"
+expect_status = "full_steps"
+category = "generating"
+oracle_points = [
+  { x = '1/50', value = '1.020201340026755810160143920483151435304' },
+  { x = '-1/60', value = '0.9834714538216174894737477501202482110675' },
+]
+oracle_elements = [
+  { a = { 0 = '1', 1 = '1', 2 = '1/2', 3 = '1/6', 4 = '1/24', 5 = '1/120', 6 = '1/720', 7 = '1/5040', 8 = '1/40320' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "gen006"
+latex = 'a_n = \binom{8}{n}'
+task = "generating_function"
+expect_status = "full_steps"
+category = "generating"
+oracle_points = [
+  { x = '1/50', value = '1.1716593810022656' },
+  { x = '-1/60', value = '0.874190515000577512955342173449169333943' },
+]
+oracle_elements = [
+  { a = { 0 = '1', 1 = '8', 2 = '28', 3 = '56', 4 = '70', 5 = '56', 6 = '28', 7 = '8', 8 = '1' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "gen007"
+latex = 'b_n = 2^n + (-5)^n'
+task = "generating_function"
+expect_status = "full_steps"
+category = "generating"
+oracle_points = [
+  { x = '1/50', value = '1.950757575757575757575757575757575757576' },
+  { x = '-1/60', value = '2.058651026392961876832844574780058651026' },
+]
+oracle_elements = [
+  { b = { 0 = '2', 1 = '-3', 2 = '29', 3 = '-117', 4 = '641', 5 = '-3093', 6 = '15689', 7 = '-77997', 8 = '390881' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "gen008"
+latex = 'a_n = \frac{1}{n+1}'
+task = "generating_function"
+expect_status = "full_steps"
+category = "generating"
+oracle_points = [
+  { x = '1/50', value = '1.010135365875972420402265051209619392627' },
+  { x = '-1/60', value = '0.9917581170726338352552174216328959594954' },
+]
+oracle_elements = [
+  { a = { 0 = '1', 1 = '1/2', 2 = '1/3', 3 = '1/4', 4 = '1/5', 5 = '1/6', 6 = '1/7', 7 = '1/8', 8 = '1/9' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "gen009"
+latex = 'a_n = \binom{2n+1}{n}'
+task = "generating_function"
+expect_status = "unsolved"
+category = "generating"
+oracle_points = [
+  { x = '1/50', value = '1.064301757134345334768685131318988695634' },
+  { x = '-1/60', value = '0.9526249034443733611555095016320029187531' },
+]
+oracle_elements = [
+  { a = { 0 = '1', 1 = '3', 2 = '10', 3 = '35', 4 = '126', 5 = '462', 6 = '1716', 7 = '6435', 8 = '24310' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "gen010"
+latex = 'a_n = \frac{n\,2^n}{n!}'
+task = "generating_function"
+expect_status = "full_steps"
+category = "generating"
+oracle_points = [
+  { x = '1/50', value = '0.04163243096769552907028179031667418976332' },
+  { x = '-1/60', value = '-0.03224053668273353006803243697805422868964' },
+]
+oracle_elements = [
+  { a = { 0 = '0', 1 = '2', 2 = '4', 3 = '4', 4 = '8/3', 5 = '4/3', 6 = '8/15', 7 = '8/45', 8 = '16/315' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "gen011"
+latex = 'a_n = n(n-1)3^n'
+task = "generating_function"
+expect_status = "full_steps"
+category = "generating"
+oracle_points = [
+  { x = '1/50', value = '0.008668599443283280198029338393226934301648' },
+  { x = '-1/60', value = '0.004319187992657380412482453298779829392074' },
+]
+oracle_elements = [
+  { a = { 0 = '0', 1 = '0', 2 = '18', 3 = '162', 4 = '972', 5 = '4860', 6 = '21870', 7 = '91854', 8 = '367416' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "gen012"
+latex = 'a_n = \cos\frac{n\pi}{2}'
+task = "generating_function"
+expect_status = "full_steps"
+category = "generating"
+oracle_points = [
+  { x = '1/50', value = '0.9996001599360255897640943622550979608157' },
+  { x = '-1/60', value = '0.9997222993612885309636212163287975562344' },
+]
+oracle_elements = [
+  { a = { 0 = '1', 1 = '0', 2 = '-1', 3 = '0', 4 = '1', 5 = '0', 6 = '-1', 7 = '0', 8 = '1' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "gen013"
+latex = 'a_n = 2^n\sin\frac{n\pi}{3}'
+task = "generating_function"
+expect_status = "full_steps"
+category = "generating"
+oracle_points = [
+  { x = '1/50', value = '0.03602435123895335469067068097973944190813' },
+  { x = '-1/60', value = '-0.0279062965773718146110759346107283410356' },
+]
+oracle_elements = [
+  { a = { 0 = '0', 1 = '1.732050807568877293527446341505872366943', 2 = '3.464101615137754587054892683011744733886', 3 = '0', 4 = '-13.85640646055101834821957073204697893554', 5 = '-27.71281292110203669643914146409395787108', 6 = '0', 7 = '110.8512516844081467857565658563758314843', 8 = '221.7025033688162935715131317127516629687' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "gen014"
+latex = 'a_n = \sum_{k=0}^{n} k^2'
+task = "generating_function"
+expect_status = "full_steps"
+category = "generating"
+letters = { k = '9/7' }
+oracle_points = [
+  { x = '1/50', value = '0.02211698200857236875999709270103165746745' },
+  { x = '-1/60', value = '-0.01534034660660916155255574580121207516394' },
+]
+oracle_elements = [
+  { a = { 0 = '0', 1 = '1', 2 = '5', 3 = '14', 4 = '30', 5 = '55', 6 = '91', 7 = '140', 8 = '204' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "gen015"
+latex = 'a_n = \frac{1+(-1)^n}{2}'
+task = "generating_function"
+expect_status = "full_steps"
+category = "generating"
+oracle_points = [
+  { x = '1/50', value = '1.0004001600640256102440976390556222489' },
+  { x = '-1/60', value = '1.000277854959711030841900527924423450959' },
+]
+oracle_elements = [
+  { a = { 0 = '1', 1 = '0', 2 = '1', 3 = '0', 4 = '1', 5 = '0', 6 = '1', 7 = '0', 8 = '1' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "gen016"
+latex = 'a_n = \frac{1}{(n+1)(n+2)}'
+task = "generating_function"
+expect_status = "full_steps"
+category = "generating"
+oracle_points = [
+  { x = '1/50', value = '0.5033670720773514002890124907286497612932' },
+  { x = '-1/60', value = '0.4972451414306639505682627196066535292178' },
+]
+oracle_elements = [
+  { a = { 0 = '1/2', 1 = '1/6', 2 = '1/12', 3 = '1/20', 4 = '1/30', 5 = '1/42', 6 = '1/56', 7 = '1/72', 8 = '1/90' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "gen017"
+latex = 'a_n = \sum_{k=0}^{n} \frac{1}{k+1}'
+task = "generating_function"
+expect_status = "full_steps"
+category = "generating"
+letters = { k = '9/7' }
+oracle_points = [
+  { x = '1/50', value = '1.030750373342829000410474542050632033293' },
+  { x = '-1/60', value = '0.9754997872845578707428368081635042224545' },
+]
+oracle_elements = [
+  { a = { 0 = '1', 1 = '3/2', 2 = '11/6', 3 = '25/12', 4 = '137/60', 5 = '49/20', 6 = '363/140', 7 = '761/280', 8 = '7129/2520' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "gen018"
+latex = 'c_n = \sum_{k=0}^{n} 2^k 3^{n-k}'
+task = "generating_function"
+expect_status = "unsolved"
+category = "generating"
+letters = { k = '9/7' }
+oracle_points = [
+  { x = '1/50', value = '1.10815602836879432624113475177304964539' },
+  { x = '-1/60', value = '0.9216589861751152073732718894009216589862' },
+]
+oracle_elements = [
+  { c = { 0 = '1', 1 = '5', 2 = '19', 3 = '65', 4 = '211', 5 = '665', 6 = '2059', 7 = '6305', 8 = '19171' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "gen019"
+latex = 'a_n = \frac{(-1)^n}{2n+1}'
+task = "generating_function"
+expect_status = "full_steps"
+category = "generating"
+oracle_points = [
+  { x = '1/50', value = '0.9934122079678983860627667302083858260227' },
+  { x = '-1/60', value = '1.00561178117874342791284887775558785188' },
+]
+oracle_elements = [
+  { a = { 0 = '1', 1 = '-1/3', 2 = '1/5', 3 = '-1/7', 4 = '1/9', 5 = '-1/11', 6 = '1/13', 7 = '-1/15', 8 = '1/17' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "gen020"
+latex = 'a_n = |n-3|'
+task = "generating_function"
+expect_status = "unsolved"
+category = "generating"
+oracle_points = [
+  { x = '1/50', value = '3.040400166597251145356101624323198667222' },
+  { x = '-1/60', value = '2.966944519095822508883513989668249275882' },
+]
+oracle_elements = [
+  { a = { 0 = '3', 1 = '2', 2 = '1', 3 = '0', 4 = '1', 5 = '2', 6 = '3', 7 = '4', 8 = '5' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "gen021"
+latex = 'a_{n+1} = 2a_n + 5,\ a_0 = 1'
+task = "generating_function"
+expect_status = "full_steps"
+category = "generating"
+oracle_points = [
+  { x = '1/50', value = '1.147959183673469387755102040816326530612' },
+  { x = '-1/60', value = '0.8884188260179799048122686409307244843998' },
+]
+oracle_elements = [
+  { a = { 0 = '1', 1 = '7', 2 = '19', 3 = '43', 4 = '91', 5 = '187', 6 = '379', 7 = '763', 8 = '1531' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "gen022"
+latex = 'a_{n+2} = a_{n+1} + a_n,\ a_0 = 0,\ a_1 = 1'
+task = "generating_function"
+expect_status = "full_steps"
+category = "generating"
+oracle_points = [
+  { x = '1/50', value = '0.02041649652919559003674969375255206206615' },
+  { x = '-1/60', value = '-0.01639792292976223011751844766329598250888' },
+]
+oracle_elements = [
+  { a = { 0 = '0', 1 = '1', 2 = '1', 3 = '2', 4 = '3', 5 = '5', 6 = '8', 7 = '13', 8 = '21' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "gen023"
+latex = 'a_n = 3a_{n-1} - 4a_{n-3},\ a_0 = 1,\ a_1 = 0,\ a_2 = 2'
+task = "generating_function"
+expect_status = "full_steps"
+category = "generating"
+oracle_points = [
+  { x = '1/50', value = '1.00081699346405228758169934640522875817' },
+  { x = '-1/60', value = '1.000546746856205576817933296883542919628' },
+]
+oracle_elements = [
+  { a = { 0 = '1', 1 = '0', 2 = '2', 3 = '2', 4 = '6', 5 = '10', 6 = '22', 7 = '42', 8 = '86' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "gen024"
+latex = 'a_n = 3a_{n-1} + 4^{n-1},\ a_0 = 1'
+task = "generating_function"
+expect_status = "full_steps"
+category = "generating"
+oracle_points = [
+  { x = '1/50', value = '1.086956521739130434782608695652173913043' },
+  { x = '-1/60', value = '0.9375' },
+]
+oracle_elements = [
+  { a = { 0 = '1', 1 = '4', 2 = '16', 3 = '64', 4 = '256', 5 = '1024', 6 = '4096', 7 = '16384', 8 = '65536' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "gen025"
+latex = 'a_n = 2a_{n-1} - a_{n-2} + n^2,\ a_0 = 2,\ a_1 = 3'
+task = "generating_function"
+expect_status = "full_steps"
+category = "generating"
+oracle_points = [
+  { x = '1/50', value = '2.063384675518951396693874584388807813742' },
+  { x = '-1/60', value = '1.952124249239400824702404184457824188363' },
+]
+oracle_elements = [
+  { a = { 0 = '2', 1 = '3', 2 = '8', 3 = '22', 4 = '52', 5 = '107', 6 = '198', 7 = '338', 8 = '542' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "gen026"
+latex = 'a_{n+3} = 2a_{n+2} + a_{n+1} - a_n,\ a_0 = 1,\ a_1 = 0,\ a_2 = 2'
+task = "generating_function"
+expect_status = "full_steps"
+category = "generating"
+oracle_points = [
+  { x = '1/50', value = '1.000825337012613483839234354027894723679' },
+  { x = '-1/60', value = '1.000542262894429033024258421880531865788' },
+]
+oracle_elements = [
+  { a = { 0 = '1', 1 = '0', 2 = '2', 3 = '3', 4 = '8', 5 = '17', 6 = '39', 7 = '87', 8 = '196' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "gen027"
+latex = 'a_n = a_{n-1} + n,\ a_0 = 1'
+task = "generating_function"
+expect_status = "full_steps"
+category = "generating"
+oracle_points = [
+  { x = '1/50', value = '1.041657812646091339492898367176941580464' },
+  { x = '-1/60', value = '0.9677461990210634370277688440882717055613' },
+]
+oracle_elements = [
+  { a = { 0 = '1', 1 = '2', 2 = '4', 3 = '7', 4 = '11', 5 = '16', 6 = '22', 7 = '29', 8 = '37' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "gen028"
+latex = '(n+1)a_{n+1} = 3a_n + a_{n-1},\ a_0 = 1,\ a_1 = 3'
+task = "generating_function"
+expect_status = "unsolved"
+category = "generating"
+oracle_points = [
+  { x = '1/50', value = '1.062048935092815477910317499670066499258' },
+  { x = '-1/60', value = '0.9513615488736526154849527943789726336403' },
+]
+oracle_elements = [
+  { a = { 0 = '1', 1 = '3', 2 = '5', 3 = '6', 4 = '23/4', 5 = '93/20', 6 = '197/60', 7 = '29/14', 8 = '3989/3360' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "gen029"
+latex = 'a_n = a_{n-2} + 2,\ a_0 = 1,\ a_1 = 0'
+task = "generating_function"
+expect_status = "full_steps"
+category = "generating"
+oracle_points = [
+  { x = '1/50', value = '1.001216813255914610742256086107912552776' },
+  { x = '-1/60', value = '1.000824454880454042334163861546240075795' },
+]
+oracle_elements = [
+  { a = { 0 = '1', 1 = '0', 2 = '3', 3 = '2', 4 = '5', 5 = '4', 6 = '7', 7 = '6', 8 = '9' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "gen030"
+latex = 'a_n - a_{n-1} - 6a_{n-2} = 2^n + 1,\ a_0 = 1,\ a_1 = 2'
+task = "generating_function"
+expect_status = "full_steps"
+category = "generating"
+oracle_points = [
+  { x = '1/50', value = '1.045493893138270037966086598305443290246' },
+  { x = '-1/60', value = '0.9701298780238950555695937632150911021788' },
+]
+oracle_elements = [
+  { a = { 0 = '1', 1 = '2', 2 = '13', 3 = '34', 4 = '129', 5 = '366', 6 = '1205', 7 = '3530', 8 = '11017' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "gen031"
+latex = 'a_{n+1} = -a_n + \frac{1}{n!},\ a_0 = 0'
+task = "generating_function"
+expect_status = "full_steps"
+category = "generating"
+oracle_points = [
+  { x = '1/50', value = '0.02000394784366187863059105726437551833928' },
+  { x = '-1/60', value = '-0.01666900769189182185548725000203810527233' },
+]
+oracle_elements = [
+  { a = { 0 = '0', 1 = '1', 2 = '0', 3 = '1/2', 4 = '-1/3', 5 = '3/8', 6 = '-11/30', 7 = '53/144', 8 = '-103/280' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "gen032"
+latex = 's_n = s_{n-1} + \binom{n}{2},\ s_0 = 3'
+task = "generating_function"
+expect_status = "full_steps"
+category = "generating"
+oracle_points = [
+  { x = '1/50', value = '3.061658156109811943204977934190616467073' },
+  { x = '-1/60', value = '2.951079678005835831857378688661815486687' },
+]
+oracle_elements = [
+  { s = { 0 = '3', 1 = '3', 2 = '4', 3 = '7', 4 = '13', 5 = '23', 6 = '38', 7 = '59', 8 = '87' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "gen033"
+latex = '(n+2)a_{n+1} = (4n+2)a_n,\ a_0 = 1'
+task = "generating_function"
+expect_status = "full_steps"
+category = "generating"
+oracle_points = [
+  { x = '1/50', value = '1.020842383436402292012809679186530400016' },
+  { x = '-1/60', value = '0.9838667696593350814341231982591968866634' },
+]
+oracle_elements = [
+  { a = { 0 = '1', 1 = '1', 2 = '2', 3 = '5', 4 = '14', 5 = '42', 6 = '132', 7 = '429', 8 = '1430' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "gen034"
+latex = 'a_{n+2} - 6a_{n+1} + 9a_n = 3^n,\ a_0 = 0,\ a_1 = 1'
+task = "generating_function"
+expect_status = "full_steps"
+category = "generating"
+oracle_points = [
+  { x = '1/50', value = '0.02311626518208874719474490238193849147106' },
+  { x = '-1/60', value = '-0.0148772030858198658652173391402416345727' },
+]
+oracle_elements = [
+  { a = { 0 = '0', 1 = '1', 2 = '7', 3 = '36', 4 = '162', 5 = '675', 6 = '2673', 7 = '10206', 8 = '37908' } },
+]
+oracle_by = 'sympy'
+
+[[problem]]
+id = "gen035"
+latex = 'a_n = \frac{n^2+n+1}{2^n}'
+task = "generating_function"
+expect_status = "full_steps"
+category = "generating"
+oracle_points = [
+  { x = '1/50', value = '1.030713213143577392123458851343761046853' },
+  { x = '-1/60', value = '0.9754786880045338546061919403283319061551' },
+]
+oracle_elements = [
+  { a = { 0 = '1', 1 = '3/2', 2 = '7/4', 3 = '13/8', 4 = '21/16', 5 = '31/32', 6 = '43/64', 7 = '57/128', 8 = '73/256' } },
+]
+oracle_by = 'sympy'

@@ -148,41 +148,83 @@ def _rate(term: Any, n: Any, logs: list[Any]) -> Any:
 
 def _numeric(term: Any, n: Any, logs: list[Any]) -> bool | None:
     """The size ``C n^{-p}`` and the signs of the terms."""
-    ones = [lambda _: mpmath.mpf(1), mpmath.ln, lambda x: 1 / x]
-    more = [lambda x: 1 / x**2, lambda x: 1 / x**3, lambda x: 1 / x**4]
-    first, second = (-_fit(logs, [*ones, *more[:k]])[1] for k in (2, 3))
-    if abs(first - second) > CLEAR:
+    p = _power(logs, 1)
+    if p is None:
         return None
-    p = second
     if p > 1 + CLEAR:
         return True
-    signs = [1 if sympy.re(_far(term, n, 600 + k)) > 0 else -1 for k in range(12)]
+    signs = _signs(term, n)
     if len(set(signs)) == 1:
         return False
-    if all(a != b for a, b in pairwise(signs)):
-        return bool(p > CLEAR)
-    return None
+    if any(a == b for a, b in pairwise(signs)):
+        return None
+    if p <= CLEAR:
+        return False
+    # (-1)^n / (\sqrt{n} + (-1)^n) alternates, and still diverges
+    both = _pairs(term, n)
+    logs = _logs(both, n)
+    if logs is None:
+        return None
+    p = _power(logs, 2)
+    if p is None:
+        return None
+    return True if p > 1 + CLEAR else False if len(set(_signs(both, n, 2))) == 1 else None
+
+
+def _power(logs: list[Any], steps: int) -> Any | None:
+    """``p`` for terms of the size ``n^{-p}(C + n^{-1} + …)``; with ``steps =
+    2`` the exponents go up by a half."""
+    ones = [lambda _: mpmath.mpf(1), mpmath.ln, lambda x: x ** (-mpmath.mpf(1) / steps)]
+    more = [lambda x, k=k: x ** (-mpmath.mpf(k) / steps) for k in (2, 3, 4)]
+    first, second = (-_fit(logs, [*ones, *more[:k]])[1] for k in (2, 3))
+    room = CLEAR if steps == 1 else 100 * CLEAR
+    if abs(first - second) > room:
+        return None
+    if steps == 1:
+        return second
+    near = mpmath.nint(12 * second) / 12
+    return near if abs(near - second) < room / 4 else second
+
+
+def _pairs(term: Any, n: Any) -> Any:
+    """``a_n + a_{n+1}``."""
+    return term + term.subs(n, n + 1)
+
+
+def _signs(term: Any, n: Any, step: int = 1) -> list[int]:
+    return [1 if sympy.re(_far(term, n, 600 + step * k)) > 0 else -1 for k in range(12)]
 
 
 def _condensed(term: Any, n: Any) -> bool | None:
     """The same for a term with logarithms, by its values at ``n = 2^k``. With
-    alternating signs the series converges when the sizes tend to 0 (from some
-    ``n`` on they are monotone)."""
+    alternating signs the sizes have to tend to 0, and two terms are taken
+    together."""
     if term.has(sympy.Sum, sympy.Product, sympy.harmonic, sympy.factorial):
         return None
-    signs = [1 if sympy.re(_far(term, n, 600 + k)) > 0 else -1 for k in range(12)]
+    signs = _signs(term, n)
     alternating = all(a != b for a, b in pairwise(signs))
     if not alternating and len(set(signs)) > 1:
         return None
-    logs = [
-        mpmath.ln(mpmath.mpf(str(abs(_far(term, n, 2**k, 800))))) + (0 if alternating else k * LN2)
-        for k in FAR
-    ]
-    basis = [lambda x: x, mpmath.ln, lambda _: mpmath.mpf(1), lambda x: 1 / x]
-    rate, power = _fit(logs, basis)[:2]
+    if alternating:
+        rate, power = _sizes(term, n, 0)
+        if rate > CLEAR or (abs(rate) <= CLEAR and power > -CLEAR):
+            return False
+        term = _pairs(term, n)
+        if len(set(_signs(term, n, 2))) > 1:
+            return None
+    rate, power = _sizes(term, n, 1)
     if abs(rate) > CLEAR:
         return bool(rate < 0)
-    return bool(power < (0 if alternating else -1) - CLEAR)
+    return bool(power < -1 - CLEAR)
+
+
+def _sizes(term: Any, n: Any, more: int) -> tuple[Any, Any]:
+    """``r`` and ``p`` of ``|a_{2^k}| \\cdot 2^{mk} \\approx C e^{rk} k^p``, ``m`` being
+    ``more``."""
+    logs = [mpmath.ln(mpmath.mpf(str(abs(_far(term, n, 2**k, 800))))) + more * k * LN2 for k in FAR]
+    basis = [lambda x: x, mpmath.ln, lambda _: mpmath.mpf(1), lambda x: 1 / x]
+    rate, power = _fit(logs, basis)[:2]
+    return rate, power
 
 
 def _converges(series: Any, logarithms: bool) -> bool:

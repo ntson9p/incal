@@ -69,8 +69,7 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument(
         "--check-answers",
         action="store_true",
-        help="fail if an answer is not shown equal to the corpus reference "
-        "(limit and equation corpora)",
+        help="fail if an answer is not shown equal to the corpus reference",
     )
     run.add_argument(
         "--no-unknown-steps",
