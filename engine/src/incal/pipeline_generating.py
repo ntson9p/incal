@@ -14,12 +14,29 @@ Every step is checked by :mod:`incal.verify.generating`.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+from fractions import Fraction
+from math import ceil
 from typing import Final
 
 from incal.algebra.factorials import shifted
 from incal.core.rules import Context
 from incal.core.steps import Derivation, Step, Verification, VStatus
-from incal.ir.nodes import REALS, Apply, Const, ConstKind, Eq, Expr, In, Int, Pow, Sum, Sym
+from incal.ir.build import add, num
+from incal.ir.nodes import (
+    REALS,
+    Apply,
+    BigOperator,
+    Const,
+    ConstKind,
+    Eq,
+    Expr,
+    In,
+    Int,
+    Neg,
+    Pow,
+    Sum,
+    Sym,
+)
 from incal.ir.normal import rational_value
 from incal.ir.sequences import elements
 from incal.ir.subst import substitute
@@ -66,10 +83,14 @@ from incal.solvers.recurrences.generating import (
     with_power,
 )
 from incal.solvers.recurrences.solver import solve_recurrence
+from incal.solvers.sums.solver import solve_sums
+from incal.verify import verify_derivation
 from incal.verify.check import worst_status
+from incal.verify.evaluate import exact_value
 from incal.verify.generating import Answer, Question, verify_generating
 from incal.verify.power_series import claims_of
 from incal.verify.recurrences import Initial, Recurrence, element_value, same_value, shift, worst
+from incal.verify.sum_ranges import slope_of
 
 _SHOWN: Final = (VStatus.PASSED, VStatus.NUMERIC)
 _INF: Final = Const(ConstKind.INF)
@@ -241,8 +262,80 @@ def _by_solution(rec: Recurrence, ctx: Context) -> _Found | Note:
     )
 
 
+def _worked_out(rec: Recurrence, f: Expr, ctx: Context) -> tuple[Step, Expr] | None:
+    r"""``a_n = \sum_{k=0}^{n} 2^k 3^{n-k}`` as ``a_n = 3^{n+1} - 2^{n+1}``."""
+    if not any(isinstance(e, BigOperator) and not e.is_infinite for _, e in f.walk()):
+        return None
+    solved = solve_sums(f, ctx)
+    if solved is None or any(isinstance(e, BigOperator) for _, e in solved.result.walk()):
+        return None
+    d = verify_derivation(solved)
+    if worst_status(d.steps) not in _SHOWN:
+        return None
+    name = _element(rec)
+    after = Eq(name, d.result)
+    return fact("gen.worked-out", "gen-worked-out", Eq(name, f), after, children=d.steps), d.result
+
+
+def _first_terms(f: Expr, n: Sym, start: int) -> tuple[int, Expr] | None:
+    r"""``|n-3|`` is ``n - 3`` from ``n = 3`` on: the place, and the formula from there
+    on."""
+    known: dict[Expr, Expr] = {}
+    first = start
+    for _, e in f.walk():
+        if not (isinstance(e, Apply) and e.fn == "abs") or e.free_of(n):
+            continue
+        u = e.args[0]
+        slope, at = slope_of(u, n), rational_value(worked(substitute(u, {n: Int(0)})))
+        if not slope or at is None:
+            return None
+        known[e] = worked(u if slope > 0 else Neg(u))
+        first = max(first, ceil(-at / slope))
+    if not known or first > MAX_LOWER:
+        return None
+    return first, worked(substitute(f, known))
+
+
+def _by_first_terms(
+    call: Apply, f: Expr, n: Sym, start: int, series: Sum
+) -> tuple[tuple[Step, ...], Generated] | None:
+    """The terms with another sign one by one, and the rest by known series."""
+    apart = _first_terms(f, n, start)
+    if apart is None:
+        return None
+    first, later = apart
+    known = by_known_series(call, later, n, first)
+    if known is None or known.where is None:
+        return None
+    (x,) = call.args
+    sizes = [e for _, e in f.walk() if isinstance(e, Apply) and e.fn == "abs"]
+    ones: list[Expr] = []
+    for i in range(start, first):
+        known_here: dict[Expr, Expr] = {
+            e: num(v) for e in sizes if (v := exact_value(e, {n: Fraction(i)})) is not None
+        }
+        value = worked(substitute(substitute(f, known_here), {n: Int(i)}))
+        if value != Int(0):
+            ones.append(value if i == 0 else with_power(value, Pow(x, Int(i)) if i > 1 else x))
+
+    def whole(e: Expr) -> Expr:
+        assert isinstance(e, Eq)
+        return Eq(call, add(*ones, e.rhs))
+
+    rest = Sum(with_power(later, Pow(x, n)), n, Int(first), _INF)
+    said: dict[str, Expr | str | int] = {"size": sizes[0], "first": first, "n": n}
+    key = "gen-first-terms" if first > start else "gen-known-sign"
+    cut = fact("gen.first-terms", key, Eq(call, series), Eq(call, add(*ones, rest)), said)
+    steps = [replace(s, before=whole(s.before), after=whole(s.after)) for s in known.steps]
+    value = add(*ones, known.function)
+    return (cut,), replace(known, function=value, steps=tuple(steps))
+
+
 def _by_formula(rec: Recurrence, f: Expr, ctx: Context, first: Step | None = None) -> _Found | Note:
     """``\\sum f(n) x^n`` as a function."""
+    work = None if first is not None else _worked_out(rec, f, ctx)
+    if work is not None:
+        first, f = work
     names = Names.of(rec)
     call = new_call(names)
     (x,) = call.args
@@ -258,6 +351,10 @@ def _by_formula(rec: Recurrence, f: Expr, ctx: Context, first: Step | None = Non
     known = by_binomial(call, f, n, rec.start)
     if known is None:
         known = by_waves(call, f, n, rec.start)
+    cut = _by_first_terms(call, f, n, rec.start, series) if known is None else None
+    if cut is not None:
+        steps += cut[0]
+        known = cut[1]
     if known is None and is_geometric(f, n):
         known = by_known_series(call, f, n, rec.start)
     found = None if known is not None else _function(series, x, ctx)
@@ -285,6 +382,8 @@ def _by_formula(rec: Recurrence, f: Expr, ctx: Context, first: Step | None = Non
     if status is None:
         return "generating-no-function", {"series": _math(series)}
     held = () if where in (None, In(x, REALS)) else (where,)
+    if work is not None:  # a_n without the sum is part of the answer
+        d = replace(d, result=listed([d.result, work[0].after]))
     return _Found(d, status, (*held, *without), notes)
 
 

@@ -105,6 +105,11 @@ ONLY_THE_FUNCTION: list[tuple[str, int, Callable[[int], Any]]] = [
     (r"a_n=\frac{2^n}{n}", 1, lambda n: F(2**n, n)),
     (r"a_n=\cos\frac{n\pi}{3}", 0, lambda n: mpmath.cos(n * mpmath.pi / 3)),
     (r"a_n=\cos n", 0, mpmath.cos),
+    (r"a_n=\binom{2n+1}{n}", 0, lambda n: sympy.binomial(2 * n + 1, n)),
+    (r"a_n=|n-3|", 0, lambda n: abs(n - 3)),
+    (r"a_n=|5-2n|", 0, lambda n: abs(5 - 2 * n)),
+    (r"a_n=2^n|n-2|", 0, lambda n: 2**n * abs(n - 2)),
+    (r"a_n=|n+2|", 0, lambda n: n + 2),
     (r"a_n=\sum_{k=1}^n \frac{1}{k}", 0, lambda n: sum((F(1, k) for k in range(1, n + 1)), F(0))),
     (
         r"a_n=\sum_{k=0}^n \frac{1}{k!}",
@@ -294,6 +299,28 @@ def test_refusals_have_a_reason(latex: str, key: str) -> None:
 
 def rules(steps: list[dict[str, Any]]) -> list[str]:
     return [s["rule_id"] for s in steps]
+
+
+@pytest.mark.parametrize(
+    ("latex", "f"),
+    [
+        (
+            r"a_n=\sum_{k=0}^n 2^k 3^{n-k}",
+            lambda n: sum(2**k * 3 ** (n - k) for k in range(n + 1)),
+        ),
+        (r"a_n=\sum_{k=1}^n k^2", lambda n: sum(k * k for k in range(1, n + 1))),
+        (r"a_n=\sum_{k=0}^n (n-k)k", lambda n: sum((n - k) * k for k in range(n + 1))),
+    ],
+)
+def test_the_answer_for_a_sum_has_its_formula(latex: str, f: Callable[[int], Any]) -> None:
+    function, formula, _ = answers(latex)
+    assert formula is not None
+    with mpmath.workdps(DIGITS):
+        row = [f(n) for n in range(140)]
+        for x in POINTS:
+            assert abs(number(function, {"x": x}) - sum_of(row, 0, x)) < SMALL
+        for n, v in enumerate(row[:9]):
+            assert abs(number(formula, {"n": n}) - v) < SMALL
 
 
 def test_the_steps_of_a_linear_recurrence() -> None:

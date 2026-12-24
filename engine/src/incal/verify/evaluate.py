@@ -52,7 +52,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from fractions import Fraction
 from itertools import pairwise
-from math import factorial
+from math import comb, factorial
 from typing import Any
 
 import mpmath
@@ -283,6 +283,9 @@ def _combinatorial(fn: str, args: list[Fraction | None]) -> Fraction | None:
     (a,) = tops
     if _bits(a) * k > MAX_EXACT_BITS:
         return None
+    if a.denominator == 1:
+        top, m = int(a), int(k)
+        return Fraction(comb(top, m) if top >= 0 else (-1) ** m * comb(m - top - 1, m))
     row = _binomials(a)
     while len(row) <= k:
         i = len(row) - 1

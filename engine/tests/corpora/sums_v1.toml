@@ -1136,7 +1136,8 @@ oracle_by = 'sympy'
 [[problem]]
 id = "bino020"
 latex = '\sum_{k=1}^{n} (-1)^{n-k}\binom{n}{k}k^n'
-expect_status = "unsolved"
+expect_status = "full_steps"
+expect_value = true
 category = "binomial"
 oracle_points = [
   { n = '1', value = '1' },
@@ -1575,6 +1576,7 @@ oracle_by = 'sympy'
 id = "num015"
 latex = '\sum_{i=1}^{4}\sum_{j=1}^{i} \frac{i}{j}'
 expect_status = "full_steps"
+expect_value = true
 category = "numbers"
 oracle_value = '107/6'
 oracle_by = 'sympy'
@@ -2034,7 +2036,8 @@ oracle_by = 'sympy'
 [[problem]]
 id = "mix007"
 latex = '\sum_{i=1}^{n}\sum_{j=i}^{n} \frac{i}{j}'
-expect_status = "unsolved"
+expect_status = "full_steps"
+expect_value = true
 category = "mixed"
 oracle_points = [
   { n = '1', value = '1' },
@@ -2135,7 +2138,8 @@ oracle_by = 'sympy'
 [[problem]]
 id = "mix013"
 latex = '\sum_{k=1}^{2n-1} |k-n|'
-expect_status = "unsolved"
+expect_status = "full_steps"
+expect_value = true
 category = "mixed"
 oracle_points = [
   { n = '1', value = '0' },

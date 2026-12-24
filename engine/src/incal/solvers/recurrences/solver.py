@@ -27,6 +27,7 @@ from incal.solvers.recurrences.halving import solve_halving
 from incal.solvers.recurrences.linear import solve_constant
 from incal.solvers.recurrences.nonlinear import solve_nonlinear
 from incal.solvers.recurrences.several import solve_several
+from incal.solvers.recurrences.variable import solve_second
 from incal.verify.constants import UnsupportedError
 from incal.verify.recurrences import Recurrence, one_fraction
 
@@ -54,6 +55,8 @@ def solve_recurrence(rec: Recurrence, names: Names, ctx: Context) -> Solution | 
     found = solve_constant(rec, lin.whole(), names, ctx)
     if found is None and lin.order == 1:
         found = solve_first(rec, lin, names, ctx)
+    if found is None and lin.order == 2:
+        found = solve_second(rec, lin, names, ctx, solve_recurrence)
     return found
 
 

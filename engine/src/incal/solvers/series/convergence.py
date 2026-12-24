@@ -21,7 +21,7 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
 from fractions import Fraction
 from itertools import pairwise
-from math import factorial
+from math import factorial, floor
 from typing import Final
 
 import mpmath
@@ -399,6 +399,46 @@ def _without_bars(a: Expr, n: Sym) -> Expr:
     return a if new == kids else a.rebuild(new)
 
 
+def _half_turns(p: _Problem) -> Steps | None:
+    """``\\sin(\\pi\\sqrt{n^2+1})``: the whole turns say what the signs are."""
+    written = _without_half_turns(p.a, p.n)
+    rest = None if written == p.a else p.inner(p.series(written))
+    if rest is None:
+        return None
+    return [_rewrite("conv.half_turns", "conv-half-turns", p.a, written, {"n": p.n}), *rest]
+
+
+def _without_half_turns(a: Expr, n: Sym) -> Expr:
+    """``\\sin(\\pi\\sqrt{n^2+1}) = (-1)^n \\sin\\frac{\\pi}{\\sqrt{n^2+1}+n}``: the
+    whole number of half turns that is closest below is taken out of the
+    angle."""
+    if isinstance(a, Apply) and a.fn in {"sin", "cos"} and not a.free_of(n):
+        turns = tidy_term(Frac(a.args[0], Const(ConstKind.PI)))
+        whole = _whole_part(turns, n) if isinstance(turns, Root) else None
+        if whole is None:
+            return a
+        top = tidy_term(add(Pow(turns, Int(2)), neg(Pow(whole, Int(2)))))
+        rest = Frac(tidy_term(mul(top, Const(ConstKind.PI))), add(turns, whole))
+        return mul(Pow(Int(-1), whole), Apply(a.fn, (rest,)))
+    kids = a.children()
+    new = tuple(_without_half_turns(c, n) for c in kids)
+    return a if new == kids else a.rebuild(new)
+
+
+def _whole_part(e: Expr, n: Sym) -> Expr | None:
+    """``kn + m`` with whole numbers and ``0 \\le \\lim (e - kn - m) < 1``."""
+    try:
+        slope = sequence_limit(Frac(e, n), n)
+        k = None if slope is None or slope[0] else slope[1].rational
+        if not k or k.denominator != 1:
+            return None
+        rest = sequence_limit(add(e, neg(mul(num(k), n))), n)
+        m = None if rest is None or rest[0] else rest[1].rational
+    except _UNDECIDED:
+        return None
+    return None if m is None else tidy_term(add(mul(num(k), n), num(Fraction(floor(m)))))
+
+
 _REWRITES: Final = (
     ("conv.sizes", _without_bars),
     ("conv.natural_logs", _natural_logs),
@@ -471,9 +511,10 @@ def _positive_power(form: PowerForm | None) -> bool:
     return v is None or v > 0
 
 
-def _parts_of(a: Expr, n: Sym) -> list[Expr] | None:
+def _parts_of(a: Expr, n: Sym, *, named: bool = True) -> list[Expr] | None:
     """The terms of a sum, or a quotient with a sum in the numerator (a
-    product with a sum) as geometric series and ``p``-series."""
+    product with a sum) as geometric series and ``p``-series; without
+    ``named`` as any series."""
     if isinstance(a, Add):
         return list(a.terms) if len(a.terms) <= MAX_PARTS else None
     top, below = (a.num, a.den) if isinstance(a, Frac) else (a, Int(1))
@@ -488,7 +529,8 @@ def _parts_of(a: Expr, n: Sym) -> list[Expr] | None:
     parts: list[Expr] = []
     for t in whole.terms:
         piece = mul(*factors[:at], t.arg if isinstance(t, Neg) else t, *factors[at + 1 :])
-        found = _named(piece if below == Int(1) else Frac(piece, below), n)
+        term = piece if below == Int(1) else Frac(piece, below)
+        found = _named(term, n) or (None if named else tidy_term(term))
         if found is None:
             return None
         parts.append(neg(found) if isinstance(t, Neg) else found)
@@ -507,8 +549,20 @@ def _named(a: Expr, n: Sym) -> Expr | None:
 def _split(p: _Problem) -> Steps | None:
     """``\\frac{1+2^n}{3^n}`` as two series."""
     parts = _parts_of(p.a, p.n)
-    if parts is None:
+    return None if parts is None else _by_parts(p, parts)
+
+
+def _split_signs(p: _Problem) -> Steps | None:
+    """``\\frac{(-1)^n (3^n + (-2)^n)}{n 3^n}``: the sizes of the terms do not
+    fall, but those of ``\\frac{(-1)^n}{n}`` do, and the rest converges
+    absolutely."""
+    if p.own is not Verdict.CONDITIONAL:
         return None
+    parts = _parts_of(p.a, p.n, named=False)
+    return None if parts is None or parts == _parts_of(p.a, p.n) else _by_parts(p, parts)
+
+
+def _by_parts(p: _Problem, parts: list[Expr]) -> Steps | None:
     verdicts = [verdict(e, p.n) for e in parts]
     if verdicts.count(Verdict.DIVERGENT) > 1 or all(
         sequence_limit(e, p.n) not in ((0, ZERO),) for e in parts
@@ -876,23 +930,115 @@ def _step_of(u: Expr, n: Sym) -> Expr | None:
     return e if e.free_of(n) else None
 
 
+def _signed_wave(p: _Problem) -> Steps | None:
+    """``(-1)^n \\cos 2n = \\cos((\\pi + 2) n)``: another half turn at each
+    step."""
+    if p.own is not Verdict.CONDITIONAL:
+        return None
+    written = _one_wave(p.a, p.n)
+    inner = None if written is None else p.inner(p.series(written))
+    if written is None or inner is None:
+        return None
+    return [_rewrite("conv.turned_wave", "conv-turned-wave", p.a, written, {"n": p.n}), *inner]
+
+
+def _one_wave(a: Expr, n: Sym) -> Expr | None:
+    """The sign ``(-1)^k`` beside a sine or a cosine, taken into the angle."""
+    if isinstance(a, Neg):
+        inside = _one_wave(a.arg, n)
+        return None if inside is None else neg(inside)
+    top, below = (a.num, a.den) if isinstance(a, Frac) else (a, Int(1))
+    factors = list(top.factors) if isinstance(top, Mul) else [top]
+    signs = [f for f in factors if isinstance(f, Pow) and _sign_parts(f)[0]]
+    waves = [f for f in factors if _wave_times(f, n) is not None]
+    if len(signs) != 1 or len(waves) != 1 or signs[0] in waves:
+        return None
+    (sign,), (w,) = signs, waves
+    assert isinstance(sign, Pow)
+    if not isinstance(w, Apply) or _step_of(sign.exp, n) is None:
+        return None
+    turned = Apply(w.fn, (tidy_term(add(w.args[0], mul(sign.exp, Const(ConstKind.PI)))),))
+    rest = [turned if f is w else f for f in factors if f is not sign]
+    return mul(*rest) if below == Int(1) else Frac(mul(*rest), below)
+
+
+def _logarithm_of_signs(p: _Problem) -> Steps | None:
+    """``\\ln(1 + v_n)`` with ``v_n = \\frac{(-1)^n}{\\sqrt n}``: ``v_n`` and
+    ``v_n - \\ln(1 + v_n)``, which is positive and about ``\\frac{v_n^2}{2}``."""
+    n = p.n
+    if not isinstance(p.a, Apply) or p.a.fn != "ln":
+        return None
+    v = tidy_term(add(p.a.args[0], Int(-1)))
+    if not _alternating(v, n) or sequence_limit(v, n) != (0, ZERO):
+        return None
+    square = tidy_term(Pow(size_of(v, n), Int(2)))
+    rest = add(v, neg(p.a))
+    inner = p.inner(p.series(v))
+    larger = p.inner(p.beside(square))
+    found = p.limit_steps(Frac(rest, square))
+    if inner is None or larger is None or found is None:
+        return None
+    value, steps = found
+    decided = verdict(square, n)
+    named = {"b_n": square, "L": value}
+    message = "conv-limit-comparison"
+    message += "-converges" if decided is Verdict.ABSOLUTE else "-diverges"
+    rule = "conv.limit_comparison"
+    compared = p.conclude(rule, message, decided, named, series=p.series(rest))
+    written = add(v, neg(rest))
+    parts = {"part1": v, "part2": neg(rest)}
+    ending = {
+        Verdict.DIVERGENT: "diverges",
+        Verdict.CONDITIONAL: "conditional",
+        Verdict.ABSOLUTE: "converges",
+    }[p.own]
+    return [
+        _rewrite("conv.log_of_signs", "conv-log-of-signs", p.a, written, {"v": v}),
+        *inner,
+        *steps,
+        *larger,
+        compared,
+        p.conclude("conv.split", f"conv-split-{ending}", p.own, parts),
+    ]
+
+
 def _squares(p: _Problem) -> Steps | None:
     """``\\sin^2 n = \\frac{1 - \\cos 2n}{2}``, when bounds do not decide."""
     written = _without_squares(p.a, p.n)
-    if written is None or p.own is not Verdict.DIVERGENT:
+    if written is None or p.own is Verdict.ABSOLUTE:
         return None
     b, moving = written.terms
     wave = moving.arg if isinstance(moving, Neg) else moving
+    before: Steps = []
+    if p.own is Verdict.CONDITIONAL:  # the sizes diverge, the two parts converge
+        size = size_of(p.a, p.n)
+        sizes = p.inner(p.beside(size))
+        if sizes is None:
+            return None
+        before = [*_size_step(p, size), *sizes]
+    turned = _one_wave(wave, p.n)
     first = p.inner(p.beside(b))
-    small = _dirichlet_test(_Problem(p.solver, p.beside(wave), p.depth, Verdict.CONDITIONAL))
+    small = _dirichlet_test(
+        _Problem(p.solver, p.beside(turned or wave), p.depth, Verdict.CONDITIONAL)
+    )
     if first is None or small is None:
         return None
+    if turned is not None:
+        params = {"n": p.n}
+        small = [_rewrite("conv.turned_wave", "conv-turned-wave", wave, turned, params), *small]
     named = {"part1": b, "part2": moving}
-    return [
+    steps = [
+        *before,
         _rewrite("conv.power_reduction", "conv-power-reduction", p.a, written),
         *first,
         *small,
-        p.conclude("conv.split", "conv-split-diverges", p.own, named),
+    ]
+    if p.own is Verdict.DIVERGENT:
+        return [*steps, p.conclude("conv.split", "conv-split-diverges", p.own, named)]
+    return [
+        *steps,
+        p.conclude("conv.split", "conv-split-both", "converges", named),
+        p.conclude("conv.conditional", "conv-conditional", p.own),
     ]
 
 
@@ -1583,13 +1729,17 @@ _ORDER: Final[tuple[Callable[[_Problem], Steps | None], ...]] = (
     _telescoping,
     _term_test,
     _tail,
+    _half_turns,
     _waves_of_one_sign,
     _sign_below,
     _signs,
     _waves,
     _dirichlet,
     _size_of_wave,
+    _signed_wave,
     _squares,
+    _split_signs,
+    _logarithm_of_signs,
     _nth_power,
     _term_growth,
     _conjugate,

@@ -232,13 +232,15 @@ def _is_whole(u: Expr, n: Sym) -> bool:
 
 
 def _reduced(t: Num) -> Num:
-    """A rational multiple of ``\\pi`` between ``-\\pi`` and ``\\pi``; other
-    angles stay."""
+    """The angle without whole turns, between ``-\\pi`` and ``\\pi``: ``\\pi + 2``
+    and ``2 - \\pi`` are one angle for whole ``n``."""
     if t == ZERO:
         return t
     q = (t * inverse(PI)).rational
     if q is None:
-        return t
+        with mpmath.workdps(DIGITS):
+            turns = int(mpmath.nint(t.value() / (2 * mpmath.pi)))
+        return t - PI.scaled(Fraction(2 * turns)) if turns else t
     q %= 2
     return PI.scaled(q if q <= 1 else q - 2)
 

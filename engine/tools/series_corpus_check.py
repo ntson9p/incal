@@ -24,7 +24,9 @@ What is stored for a problem, by its family:
 ``series`` with a letter
     ``oracle_ends``: the numbers at which the growth of the terms changes from
     falling to rising; ``oracle_converges`` and ``oracle_diverges``: whether
-    the series converges there, close to them, between and far beyond them;
+    the series converges there, close to them, between and far beyond them
+    (a row with ``leaping`` has terms that change faster and faster; its ends are
+    named in ``look_at``, and the verdicts come from the first terms);
     ``oracle_points``: its values at those numbers.
 ``expansion``
     ``oracle_near``: the value of the function at numbers very close to the
@@ -493,6 +495,26 @@ def _good(series: Any, logarithms: bool, alone: bool) -> bool:
     return found
 
 
+def _leaping(series: Any) -> bool:
+    """Whether a series converges whose terms change faster and faster, such as
+    ``\\sum x^{n!}``: far out they are too large or too small for the fits. When the
+    logarithms of the sizes keep their sign and at least double from one term to the
+    next, the terms fall below those of a geometric series, or grow without bound.
+    Terms that all have the size 1 do not tend to 0."""
+    ((n, low, _high),) = series.limits
+    logs = []
+    for k in range(int(low) + 2, int(low) + 12):
+        size = mpmath.mpf(str(abs(powers._far(series.function, n, k))))
+        if size == 0:
+            raise NoReferenceError(f"a_{k} is 0")
+        logs.append(mpmath.ln(size))
+    if all(abs(v) < mpmath.mpf(10) ** -30 for v in logs):
+        return False
+    if any(b / a < 2 for a, b in pairwise(logs)):
+        raise NoReferenceError("the logarithms of the sizes do not double")
+    return bool(logs[0] < 0)
+
+
 def letter_reference(row: Row) -> Reference:
     mpmath.mp.dps = 60
     series = verdicts._worked_out(to_sympy(parse_latex(row["latex"]).expr))
@@ -516,7 +538,8 @@ def letter_reference(row: Row) -> Reference:
         name = sympy.latex(v) if v in ends else str(v)
         here = series.func(series.function.subs(x, v).doit(), *series.limits)
         try:
-            good = _good(here, logarithms, row.get("distrust") == "sympy")
+            alone = row.get("distrust") == "sympy"
+            good = _leaping(here) if "leaping" in row else _good(here, logarithms, alone)
         except ValueError as error:
             raise NoReferenceError(f"at {name}: {error}") from error
         if v in ends:
@@ -530,7 +553,7 @@ def letter_reference(row: Row) -> Reference:
         out["oracle_points"] = points
     if given:
         out["letters"] = {k: str(v) for k, v in given.items()}
-    return {**out, "oracle_by": "sympy, mpmath"}
+    return {**out, "oracle_by": "mpmath" if "leaping" in row else "sympy, mpmath"}
 
 
 # -- expansions -----------------------------------------------------------------------------------
@@ -1005,11 +1028,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     ensure_hash_seed()
     only = {s for s in args.only.split(",") if s}
     rows = {r["id"]: r for r in load(args.corpus) if not only or r["id"] in only}
-    settled = {name: r for name, r in rows.items() if "no_oracle" not in r}
     found: dict[str, Reference] = {}
     bad = 0
     with ProcessPoolExecutor(args.jobs) as pool:
-        for name, new, why, took in pool.map(work, settled.values(), chunksize=1):
+        for name, new, why, took in pool.map(work, rows.values(), chunksize=1):
             if new is None:
                 bad += 1
                 print(
@@ -1024,7 +1046,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             if not args.quiet:
                 print(f"{name}: {new} ({took:.1f} s)", flush=True)
     if args.check:
-        print(f"checked {len(settled)} problems: {bad} with differences or no reference")
+        print(f"checked {len(rows)} problems: {bad} with differences or no reference")
     else:
         write_back(args.corpus, found)
         print(f"wrote references for {len(found)} problems; {bad} without")

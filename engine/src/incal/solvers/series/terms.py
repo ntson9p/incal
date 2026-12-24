@@ -14,7 +14,12 @@ from fractions import Fraction
 from math import gcd, lcm
 from typing import Final
 
-from incal.algebra.factorials import cancel_factorials, difference, has_combinatorial
+from incal.algebra.factorials import (
+    cancel_factorials,
+    difference,
+    has_combinatorial,
+    polynomial_binomial,
+)
 from incal.algebra.simplify import CANCEL
 from incal.algebra.terms import Term, expand, normalize, read_sum, write_sum
 from incal.ir.build import add, mul, neg, num
@@ -377,6 +382,18 @@ MAX_NEW: Final = 4
 """The most new factors of a product from one term to the next."""
 
 
+def without_binomials(e: Expr, n: Sym) -> Expr:
+    """``\\frac{(n+1)(n+2)}{2}`` for ``\\binom{n+2}{2}`` and ``\\binom{n+2}{n}``."""
+    if isinstance(e, Apply) and e.fn == "binomial" and not e.free_of(n):
+        top, low = e.args
+        other = tidy_term(add(top, neg(low)))
+        found = polynomial_binomial(Apply("binomial", (top, other)) if other.free_of(n) else e)
+        return e if found is None else found
+    kids = e.children()
+    new = tuple(without_binomials(c, n) for c in kids)
+    return e if new == kids else e.rebuild(new)
+
+
 def nth_root(a: Expr, n: Sym) -> Expr | None:
     """``\\sqrt[n]{a_n}`` for a product of powers whose exponents are
     multiples of ``n``, with roots of what is left."""
@@ -442,4 +459,5 @@ __all__ = [
     "size_of",
     "tidy_term",
     "with_signs",
+    "without_binomials",
 ]

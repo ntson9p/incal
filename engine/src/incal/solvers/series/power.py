@@ -24,6 +24,7 @@ from dataclasses import replace
 from typing import Final
 
 from incal.algebra import poly
+from incal.algebra.terms import Options, normalize
 from incal.core.rules import Context
 from incal.core.steps import Derivation, Level, Param, Step
 from incal.ir.build import add, mul, neg, num, sub
@@ -72,18 +73,22 @@ from incal.solvers.series.terms import (
     size_of,
     tidy_term,
     with_signs,
+    without_binomials,
 )
 from incal.solvers.sums import solve_sums
-from incal.verify.constants import UndecidedError, UnsupportedError
+from incal.verify.constants import ZERO, Num, UndecidedError, UnsupportedError, number_expr
+from incal.verify.convergence import Verdict, sequence_limit, verdict
+from incal.verify.growth import on_class, period
 from incal.verify.polynomial import read_polynomial
 from incal.verify.power_series import (
     Powers,
     Reach,
     as_power,
+    bound_for_all,
     conditions_on_letters,
     linear_in,
-    reach,
-    read_powers,
+    reach_of,
+    read_form,
     region,
 )
 from incal.verify.signs import number_sign
@@ -93,6 +98,9 @@ _ONE: Final = Int(1)
 _ZERO: Final = Int(0)
 _BOUNDED: Final = {"sin": _ONE, "cos": _ONE, "tanh": _ONE}
 """Functions whose values lie between -1 and 1."""
+MAX_CLASSES: Final = 4
+"""The most limits, for ``n = 4m, 4m + 1, \\dots``, that are written out."""
+_EXPANDED: Final = Options(expand=True, combine=True)
 
 
 def solve_region(goal: Sum, x: Sym, ctx: Context, integrate: Integrate) -> Derivation | None:
@@ -147,6 +155,7 @@ class _Solver:
         self.n = goal.var
         self.ctx = ctx
         self.integrate = integrate
+        self.exponent: Expr = self.n
         self.steps: list[Step] = []
         self.limits: Limits = {}
 
@@ -171,14 +180,19 @@ class _Solver:
     # -- the solution ---------------------------------------------------------------------------
     def solve(self) -> Expr | None:
         self._prepare()
-        p = read_powers(self.series.expr, self.n)
+        p = read_form(self.series)
         if p is None:
-            return None
-        found = reach(p.c, self.n)
+            return self._bounded()
+        found = reach_of(p, self.n)
         u, k = as_power(p.base)
         slope = linear_in(u, self.x)
-        if p.c.free_of(self.n):
-            limit: Expr = _size(p.main, self.x)
+        if p.exponent is not None:
+            grown = self._gaps(p, p.exponent)
+            if grown is None:
+                return None
+            limit: Expr = grown
+        elif p.c.free_of(self.n):
+            limit = _size(p.main, self.x)
             self._geometric(p, limit)
         else:
             tested = self._test(p)
@@ -199,10 +213,14 @@ class _Solver:
             if inner is not None and inner.result != a:
                 self._rewrite("conv.inner", inner.result, inner.steps)
         self._rewrite("conv.signs", with_signs(self.series.expr, self.n))
+        written = without_binomials(self.series.expr, self.n)
+        self._rewrite("sum.binomial_polynomial", written, name="function-binomial-polynomial")
 
-    def _rewrite(self, rule: str, after: Expr, children: tuple[Step, ...] = ()) -> None:
+    def _rewrite(
+        self, rule: str, after: Expr, children: tuple[Step, ...] = (), *, name: str | None = None
+    ) -> None:
         if after != self.series.expr:
-            self.go(rule, self.series.expr, after, children=children)
+            self.go(rule, self.series.expr, after, message=name, children=children)
             self.series = replace(self.series, expr=after)
 
     def _geometric(self, p: Powers, limit: Expr) -> None:
@@ -236,7 +254,8 @@ class _Solver:
         else:
             known = steps_to_limit(part, n, self.ctx, self.integrate)
             if known is None:
-                return None
+                self.steps.pop()
+                return self._largest(p, w)
             value, steps = known
             limit = INF if value == INF else tidy_term(mul(value, w))
             if value == _ZERO:
@@ -247,6 +266,99 @@ class _Solver:
             self.go("pow.limit", goal, limit, params, message=message, children=tuple(steps))
         self.limit_text = {"limit": limit}
         return limit
+
+    def _largest(self, p: Powers, w: Expr) -> Expr | None:
+        """``(3 + 2(-1)^n)^n x^n``: the root has one limit for the even ``n`` and
+        another one for the odd ones; the largest limit decides."""
+        n = self.n
+        size = period(p.c, n)
+        if p.front != _ONE or not 1 < size <= MAX_CLASSES:
+            return None
+        rest = size_of(p.c, n)
+        root = nth_root(rest, n) or Root(rest, n)
+        self.test = "root"
+        a = self.series.expr
+        self.go("pow.root", Root(Apply("abs", (a,)), n), _beside(root, w), {"a": a})
+        found: list[Num] = []
+        for j in range(size):
+            part = on_class(root, n, size, j)
+            limit = sequence_limit(part, n)
+            value = None if limit is None or limit[0] else number_expr(limit[1])
+            if limit is None or value is None:
+                return None
+            found.append(limit[1])
+            plain = _with_known_signs(part, n)
+            known = None if plain.free_of(n) else steps_to_limit(plain, n, self.ctx, self.integrate)
+            place = on_class(n, n, size, j)
+            goal = Limit(_beside(part, w), n, INF)
+            after = _ZERO if value == _ZERO else tidy_term(mul(value, w))
+            kids = () if known is None else tuple(known[1])
+            shown: dict[str, Param] = {"place": place, "value": after}
+            self.go("pow.limit", goal, after, shown, message="pow-limit-class", children=kids)
+        best = found[0]
+        for v in found[1:]:
+            if (v - best).sign() > 0:
+                best = v
+        if any((v - best).sign() for v in found):
+            self.test = "largest"
+        most = number_expr(best)
+        assert most is not None
+        limit_there = tidy_term(mul(most, w))
+        self.limit_text = {"limit": limit_there}
+        return limit_there
+
+    def _gaps(self, p: Powers, e: Expr) -> Expr | None:
+        """``\\sum c_n w^{e(n)}`` with exponents such as ``n^2``: the quotient of
+        neighbouring terms has a power of ``|w|`` whose exponent grows."""
+        n = self.n
+        a = self.series.expr
+        w = _size(p.main, self.x)
+        part = neighbour_quotient(size_of(p.c, n), n)
+        more = _difference(e, n)
+        shown: dict[str, Param] = {"exponent": more, "part": part, "size": w}
+        message = "pow-limit-exponent"
+        before = Apply("abs", (Frac(next_term(a, n), a),))
+        self.test = "gaps"
+        self.go("pow.ratio", before, _beside(part, Pow(w, more)), {"a": a})
+        if not part.free_of(n):
+            known = steps_to_limit(part, n, self.ctx, self.integrate)
+            if known is None:
+                return None
+            value, steps = known
+            if value in (_ZERO, INF):
+                if sequence_limit(Frac(Apply("ln", (part,)), more), n) != (0, ZERO):
+                    return None
+                message = "pow-limit-exponent-first"
+            else:
+                goal, kids = Limit(part, n, INF), tuple(steps)
+                params: dict[str, Param] = {"value": value}
+                self.go("pow.limit", goal, value, params, message="pow-limit-factor", children=kids)
+        grows = steps_to_limit(more, n, self.ctx, self.integrate)
+        kids = () if grows is None else tuple(grows[1])
+        self.go("pow.limit", Limit(more, n, INF), INF, shown, message=message, children=kids)
+        self.exponent = e
+        self.limit_text = {"limit": w}
+        return w
+
+    def _bounded(self) -> Expr | None:
+        """``\\frac{\\cos nx}{n^2}``: at most ``\\frac{1}{n^2}`` in size, whatever
+        ``x`` is."""
+        above = bound_for_all(self.series, self.x)
+        if above is None or verdict(above, self.n) is not Verdict.ABSOLUTE:
+            return None
+        larger = replace(self.series, expr=above)
+        d = solve_convergence(larger, self.ctx, self.integrate, self.limits)
+        if d is None:
+            return None
+        a = self.series.expr
+        waves = any(isinstance(e, Apply) and e.fn in ("sin", "cos") for _, e in a.walk())
+        said = Le(Apply("abs", (a,)), above)
+        message = "pow-bound-waves" if waves else "pow-bound"
+        self.go("pow.bound", self.series, said, {"b": above}, message=message)
+        self.steps += d.steps
+        answer = answer_for(In(self.x, REALS), self.x, None)
+        self.go("pow.all", self.goal, answer, {"b": above}, message="pow-all-compared")
+        return answer
 
     # -- every number, or one -----------------------------------------------------------------
     def _whole(self, p: Powers, found: Reach, limit: Expr) -> Expr:
@@ -318,8 +430,9 @@ class _Solver:
             return False  # the ratio is 1 or -1 there
         here = replace(self.series, expr=substitute(self.series.expr, at))
         w = tidy_term(substitute(p.main, at))
-        term = _numbers(tidy_term(substitute(p.front, at)), w, p.c, self.n)
-        return self._decide(here, term, {"end": Eq(self.x, v)}, "pow-end")
+        term = _numbers(tidy_term(substitute(p.front, at)), w, p.c, self.n, self.exponent)
+        message = "pow-end-gaps" if self.test == "gaps" else "pow-end"
+        return self._decide(here, term, {"end": Eq(self.x, v)}, message)
 
     def _decide(self, here: Sum, term: Expr, params: dict[str, Param], message: str) -> bool | None:
         """Whether a series of numbers converges, with its steps."""
@@ -393,9 +506,11 @@ class _Solver:
                 closed.append(False)
                 continue
             w = tidy_term(mul(p.ratio, v))
-            term = _numbers(_ONE, w, p.c, n)
-            here = replace(self.series, expr=mul(Pow(w, n), p.c) if w != _ONE else p.c)
-            good = self._decide(here, term, {"end": Eq(g, v)}, "pow-end-value")
+            term = _numbers(_ONE, w, p.c, n, self.exponent)
+            shown = mul(Pow(w, self.exponent), p.c) if w != _ONE else p.c
+            here = replace(self.series, expr=shown)
+            message = "pow-end-value-gaps" if self.test == "gaps" else "pow-end-value"
+            good = self._decide(here, term, {"end": Eq(g, v)}, message)
             if good is None:
                 return None
             closed.append(good)
@@ -481,16 +596,16 @@ def _parts(e: Expr) -> list[Expr]:
     return [e]
 
 
-def _numbers(front: Expr, w: Expr, c: Expr, n: Sym) -> Expr:
-    """``front \\cdot w^n c_n``, as a fraction when ``c_n`` is one."""
-    term = tidy_term(mul(front, _nth(w, n), c))
+def _numbers(front: Expr, w: Expr, c: Expr, n: Sym, exponent: Expr) -> Expr:
+    """``front \\cdot w^{e(n)} c_n``, as a fraction when ``c_n`` is one."""
+    term = tidy_term(mul(front, _nth(w, exponent), c))
     below = any(
         isinstance(e, Pow) and isinstance(e.exp, Neg) and not e.exp.free_of(n)
         for _, e in term.walk()
     )
     if not (below and isinstance(c, Frac)):
         return term
-    return Frac(tidy_term(mul(front, c.num, _nth(w, n))), c.den)
+    return Frac(tidy_term(mul(front, c.num, _nth(w, exponent))), c.den)
 
 
 def _holds_for(statement: Expr, x: Sym, v: Expr) -> bool:
@@ -505,8 +620,32 @@ def _holds_for(statement: Expr, x: Sym, v: Expr) -> bool:
     return isinstance(statement, And) and all(found)
 
 
-def _nth(w: Expr, n: Sym) -> Expr:
-    return _ONE if w == _ONE else Pow(w, n)
+def _with_known_signs(e: Expr, n: Sym) -> Expr:
+    """``3 + 2(-1)^{2n}`` as 5."""
+
+    def written(a: Expr) -> Expr:
+        if isinstance(a, Pow) and rational_value(a.base) == -1:
+            p = read_polynomial(a.exp, n)
+            if p and all(c.denominator == 1 for c in p) and all(c % 2 == 0 for c in p[1:]):
+                return Int(-1 if p[0] % 2 else 1)
+        kids = a.children()
+        new = tuple(written(c) for c in kids)
+        return a if new == kids else a.rebuild(new)
+
+    return tidy_term(written(e))
+
+
+def _nth(w: Expr, k: Expr) -> Expr:
+    return _ONE if w == _ONE else Pow(w, k)
+
+
+def _difference(e: Expr, n: Sym) -> Expr:
+    """``e(n+1) - e(n)``: ``2n + 1`` for ``n^2``, and ``n \\cdot n!`` for
+    ``n!``."""
+    after = next_term(e, n)
+    if read_polynomial(e, n) is not None:
+        return normalize(add(after, neg(e)), _EXPANDED)
+    return tidy_term(mul(tidy_term(Frac(add(after, neg(e)), e)), e))
 
 
 def _is_nth_power(c: Expr, n: Sym) -> bool:

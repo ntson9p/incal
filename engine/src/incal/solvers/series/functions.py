@@ -56,7 +56,7 @@ from incal.ir.subst import free_letters, substitute
 from incal.solvers.series import known
 from incal.solvers.series.general import compared, power, sampled, sign, size
 from incal.solvers.series.numbers import surd, surd_expr
-from incal.solvers.series.terms import INF, tidy_term
+from incal.solvers.series.terms import INF, tidy_term, without_binomials
 from incal.solvers.series.values import (
     Integrate,
     Method,
@@ -94,10 +94,15 @@ def solve_function(
     method finds one. Without ``positive`` the formula is the one for a
     negative base ``w`` of the powers: ``\\cos\\sqrt{-x}`` for ``\\sum
     \\frac{x^n}{(2n)!}`` and ``x < 0``."""
+    chain = Chain(goal)
+    polynomial = without_binomials(goal.expr, goal.var)
+    if polynomial != goal.expr:
+        goal = replace(goal, expr=polynomial)
+        name = "function-binomial-polynomial"
+        chain.go(goal, "sum.binomial_polynomial", name, {"n": goal.var})
     found = read_powers(goal.expr, goal.var)
     if found is None:
         return None
-    chain = Chain(goal)
     inner = Context(variable=x, locale=ctx.locale)
     try:
         names = _names(goal, found)

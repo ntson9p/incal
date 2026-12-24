@@ -33,6 +33,8 @@ function-derivatives = We write \({ $identity }\). These are the factors that a 
     .title = Write the terms as derivatives of powers
 function-derivatives-moved = We write { $n } in place of \({ $old }\), so the series starts at \({ $n } = { $start }\). Then \({ $identity }\) has the factors that a power gets when we differentiate it. So we split the series into derivatives of powers.
     .title = Write the terms as derivatives of powers
+function-binomial-polynomial = A binomial coefficient with a fixed number below is a polynomial in \({ $n }\): \(\binom{ "{" }u{ "}" }{ "{" }2{ "}" } = \frac{ "{" }u(u-1){ "}" }{ "{" }2{ "}" }\), and so on. And \(\binom{ "{" }u{ "}" }{ "{" }v{ "}" } = \binom{ "{" }u{ "}" }{ "{" }u-v{ "}" }\).
+    .title = Write the binomial coefficient as a polynomial
 function-derivative-known = We may differentiate a power series term by term inside its interval of convergence. From the geometric series \(\frac{ "{" }1{ "}" }{ "{" }1 - { $t }{ "}" } = \sum_{ "{" }n=0{ "}" }^{ "{" }\infty{ "}" } { $t }^n\) we get \({ $formula }\). Here \({ $t } = { $x }\).
     .title = Differentiate the geometric series
 function-derivatives-known = We may differentiate a power series term by term inside its interval of convergence. From the geometric series \(\frac{ "{" }1{ "}" }{ "{" }1 - { $t }{ "}" } = \sum_{ "{" }n=0{ "}" }^{ "{" }\infty{ "}" } { $t }^n\) we get \({ $others }\) and \({ $formula }\). Here \({ $t } = { $x }\).

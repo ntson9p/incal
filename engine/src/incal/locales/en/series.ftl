@@ -184,6 +184,14 @@ conv-bound-square = The size of a sine or a cosine is at most 1, so its square i
     .title = Compare with the square
 conv-power-reduction = We use the double-angle formula, \(\sin^2 x = \frac{ "{" }1-\cos 2x{ "}{" }2{ "}" }\) or \(\cos^2 x = \frac{ "{" }1+\cos 2x{ "}{" }2{ "}" }\), to get rid of the square.
     .title = Use the double-angle formula
+conv-turned-wave = Adding { $n } half turns to an angle multiplies its sine and its cosine by \((-1)^{ "{" }{ $n }{ "}" }\). So we can take the sign into the angle, and get one wave.
+    .title = Take the sign into the angle
+conv-log-of-signs = For a small number \(v\) the logarithm \(\ln(1+v)\) is about \(v\), and \(v-\ln(1+v)\) is positive and about \(\frac{ "{" }v^2{ "}" }{ "{" }2{ "}" }\). Here \(v\) is { $v }. The first part has signs that alternate; the second part keeps its sign, so we look at both on their own.
+    .title = Split off the part that alternates
+conv-half-turns = The root is close to a whole number for large \({ $n }\). We take this number of half turns out of the angle, which gives the sign in front, and write the small rest with the difference of two squares.
+    .title = Take whole half turns out of the angle
+conv-split-both = Both series converge, so their sum converges.
+    .title = Add the convergent series
 conv-sign-conjugate = The denominator has a sign that alternates. We multiply the numerator and the denominator by { $c }, and use that the square of the sign is 1. The term becomes a sum of two simpler ones.
     .title = Take the sign out of the denominator
 conv-split-conditional = One of these series converges only conditionally, the others converge absolutely. The sum of convergent series converges. If it converged absolutely, we could subtract the absolutely convergent ones, and the conditional one would converge absolutely too. So the whole series converges conditionally.

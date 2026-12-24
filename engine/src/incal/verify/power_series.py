@@ -18,6 +18,11 @@ absolutely for ``|w| < \rho`` and diverges for ``|w| > \rho``, so the numbers
 at every end of the claimed set, between and beyond them, the verdict for the
 series of numbers has to agree. This second check does not use the form of the
 term.
+
+Two other forms are read as well (:mod:`incal.verify.letter_terms`): powers
+whose exponents grow faster than ``n``, as in ``\sum x^{n^2}``, and terms that
+one series of numbers bounds for every ``x``, as in ``\sum
+\frac{\cos nx}{n^2}``.
 """
 
 from __future__ import annotations
@@ -32,7 +37,7 @@ import mpmath
 
 from incal.algebra import poly
 from incal.algebra.simplify import CANCEL
-from incal.algebra.terms import Options, expand, normalize, read_sum, write_sum
+from incal.algebra.terms import Options, normalize
 from incal.core.steps import Derivation, Step, Verification, VStatus
 from incal.ir.build import add, mul, neg, num
 from incal.ir.nodes import (
@@ -91,11 +96,21 @@ from incal.verify.growth import (
     compare,
     period,
 )
+from incal.verify.letter_terms import (
+    Powers,
+    bound_everywhere,
+    line_in,
+    powers_of,
+    read_gaps,
+    read_powers,
+    to_power,
+)
 from incal.verify.polynomial import read_polynomial
 from incal.verify.relations import domain_conditions, same_solutions
 from incal.verify.series_tests import check_claim, verified_step
 from incal.verify.signs import number_sign
 from incal.verify.sum_terms import undefined_term
+from incal.verify.tendency import at_most, sign_from
 from incal.verify.waves import bounds
 
 _UNDECIDED: Final = (UndecidedError, UnsupportedError)
@@ -110,95 +125,6 @@ _BEYOND: Final = (Fraction(1, 7), Fraction(3, 2), Fraction(11))
 _ANYWHERE: Final = tuple(Fraction(p, 7) for p in (-90, -11, -4, -1, 0, 1, 4, 11, 90))
 PLACES: Final = 5
 """Values of the other letters of a term at which a claim is looked at."""
-
-
-# -- the form of the term ---------------------------------------------------------------------
-@dataclass(frozen=True, slots=True)
-class Powers:
-    """``a_n = front \\cdot c \\cdot (ratio \\cdot base)^n``: ``front`` and
-    ``base`` have the letters, ``c`` has ``n``, and ``ratio`` is a number."""
-
-    front: Expr
-    c: Expr
-    ratio: Expr
-    base: Expr
-
-    @property
-    def main(self) -> Expr:
-        """``w = ratio \\cdot base``."""
-        return normalize(mul(self.ratio, self.base), CANCEL)
-
-
-def read_powers(a: Expr, n: Sym) -> Powers | None:
-    """``a`` in this form; ``None`` when it does not have it or has no letter
-    besides ``n`` in the base."""
-    front: list[Expr] = []
-    numbers: list[Expr] = []
-    ratio: list[Expr] = []
-    base: list[Expr] = []
-    for b, k in powers_of(a, n):
-        plain = not any(s != n for e in (b, k) for s in free_letters(e))
-        line = line_in(k, n) if b.free_of(n) else None
-        if line is None:
-            if not plain:
-                return None
-            numbers.append(_power(b, k))
-            continue
-        slope, rest = line
-        if rational_value(slope) != 0:
-            (ratio if plain else base).append(_power(b, slope))
-        (numbers if plain else front).append(_power(b, rest))
-    if not base:
-        return None
-    parts = (normalize(mul(*p), CANCEL) if p else Int(1) for p in (front, numbers, ratio, base))
-    return Powers(*parts)
-
-
-def powers_of(e: Expr, n: Sym) -> list[tuple[Expr, Expr]]:
-    """``e`` as a product of powers. ``(uv)^k = u^k v^k`` is used for whole
-    exponents only, so it holds for negative numbers too."""
-    if isinstance(e, Neg):
-        return [(Int(-1), Int(1)), *powers_of(e.arg, n)]
-    if isinstance(e, Mul):
-        return [f for x in e.factors for f in powers_of(x, n)]
-    if isinstance(e, Frac):
-        below = [(b, neg(k)) for b, k in powers_of(e.den, n)]
-        return [*powers_of(e.num, n), *below]
-    if isinstance(e, Pow) and _is_whole(e.exp, n):
-        return [(b, mul(k, e.exp)) for b, k in powers_of(e.base, n)]
-    if isinstance(e, Pow):
-        return [(e.base, e.exp)]
-    return [(e, Int(1))]
-
-
-def _is_whole(k: Expr, n: Sym) -> bool:
-    p = read_polynomial(k, n)
-    return p is not None and all(c.denominator == 1 for c in p)
-
-
-def _power(b: Expr, k: Expr) -> Expr:
-    k = normalize(k, CANCEL)
-    v = rational_value(k)
-    if v == 1:
-        return b
-    if v == 0:
-        return Int(1)
-    if v is not None and v < 0:
-        return Frac(Int(1), b if v == -1 else Pow(b, num(-v)))
-    return Pow(b, k)
-
-
-def line_in(k: Expr, n: Sym) -> tuple[Expr, Expr] | None:
-    """``(s, t)`` with ``k = sn + t``, both without ``n``."""
-    slope: list[Expr] = []
-    rest: list[Expr] = []
-    for t in read_sum(expand(k), _EXPANDED):
-        moving = [f for f in t.factors if f[0] == n]
-        whole = write_sum([replace(t, factors=tuple(f for f in t.factors if f[0] != n))])
-        if not whole.free_of(n) or (moving and moving[0][1] != 1):
-            return None
-        (slope if moving else rest).append(whole)
-    return add(*slope) if slope else Int(0), add(*rest) if rest else Int(0)
 
 
 # -- the numbers w for which \\sum c_n w^n converges -------------------------------------------
@@ -246,6 +172,19 @@ def reach(c: Expr, n: Sym) -> Reach:
     if not exact and not _is_least(c, n, rho):
         raise UndecidedError("the radius is only known from below")
     return Reach(rho, ends[0], ends[1])
+
+
+def reach_of(p: Powers, n: Sym) -> Reach:
+    """The same for ``\\sum c_n w^{e(n)}`` when the exponent ``e(n)`` grows
+    faster than ``n`` and than ``\\ln|c_n|``: then ``|c_n w^{e(n)}| =
+    e^{e(n)(\\ln|w| + o(1))}``, so ``\\rho = 1``."""
+    if p.exponent is None:
+        return reach(p.c, n)
+    size = Apply("ln", (Apply("abs", (p.c,)),))
+    if sequence_limit(Frac(size, p.exponent), n) != (0, ZERO):
+        raise UndecidedError("the size of the coefficients beside the exponents")
+    ends = [verdict(mul(p.c, Pow(Int(-1), p.exponent)), n), verdict(p.c, n)]
+    return Reach(Int(1), ends[0], ends[1])
 
 
 def _at_end(c: Expr, n: Sym, rho: Expr, sign: int) -> Expr:
@@ -347,10 +286,10 @@ def region(series: Sum, x: Sym) -> Expr:
     """The numbers ``x`` for which the series converges, as a statement; ``x
     \\in \\mathbb{R}`` for all of them. Raises :class:`UndecidedError` or
     :class:`UnsupportedError`."""
-    p = read_powers(series.expr, series.var)
+    p = read_form(series)
     if p is None:
-        raise UnsupportedError("not a power series")
-    found = reach(p.c, series.var).statement(p.main)
+        return _everywhere(series, x)
+    found = reach_of(p, series.var).statement(p.main)
     kept: list[Expr] = [] if found is None else [found]
     limits = domain_conditions(mul(p.front, p.base), x)
     if limits is None:
@@ -379,10 +318,41 @@ def region(series: Sum, x: Sym) -> Expr:
     return out
 
 
+def read_form(series: Sum) -> Powers | None:
+    """The term with ``n``-th powers, or with powers whose exponents grow
+    faster than ``n`` and are never negative."""
+    a, n = series.expr, series.var
+    p = read_powers(a, n)
+    if p is not None:
+        return p
+    p = read_gaps(a, n)
+    first = rational_value(series.lower)
+    if p is None or p.exponent is None or first is None or first.denominator != 1:
+        return None
+    return p if sign_from(p.exponent, n, int(first), weak=True) in (0, 1) else None
+
+
+def bound_for_all(series: Sum, x: Sym) -> Expr | None:
+    """``M_n`` with ``|a_n(x)| \\le M_n`` for every ``x`` and every term."""
+    first = rational_value(series.lower)
+    if first is None or first.denominator != 1:
+        return None
+    return bound_everywhere(series.expr, series.var, x, int(first))
+
+
+def _everywhere(series: Sum, x: Sym) -> Expr:
+    """All numbers, by one convergent series that is larger for every ``x``
+    (the test of Weierstrass)."""
+    above = bound_for_all(series, x)
+    if above is None or verdict(above, series.var) is not Verdict.ABSOLUTE:
+        raise UnsupportedError("not a power series")
+    return In(x, REALS)
+
+
 def conditions_on_letters(series: Sum, x: Sym) -> tuple[Expr, ...]:
     """Where the terms have a value, for the letters other than ``x``: ``a >
     0`` for ``\\frac{(x \\ln a)^n}{n!}``."""
-    p = read_powers(series.expr, series.var)
+    p = read_form(series)
     if p is None:
         return ()
     e = mul(p.front, p.base)
@@ -504,7 +474,7 @@ def _without_letters(a: Expr, n: Sym) -> Expr:
     change whether the series converges (when it is not 0)."""
     if not free_letters(a) - {n}:
         return a
-    kept = [_power(b, k) for b, k in powers_of(a, n) if not (b.free_of(n) and k.free_of(n))]
+    kept = [to_power(b, k) for b, k in powers_of(a, n) if not (b.free_of(n) and k.free_of(n))]
     return mul(*kept) if kept else Int(1)
 
 
@@ -575,11 +545,12 @@ def _check_radius(
     + \\beta)^k``."""
     if claim is None:
         return Verification(VStatus.PASSED, "no radius is named")
-    p = read_powers(series.expr, series.var)
-    assert p is not None
+    p = read_form(series)
+    if p is None:
+        return Verification(VStatus.FAILED, "the series has no finite radius of convergence")
     u, k = as_power(p.base)
     slope = linear_in(u, x)
-    rho = reach(p.c, series.var).rho
+    rho = reach_of(p, series.var).rho
     if slope is None or rho is None or len(claim.items) != 1:
         return Verification(VStatus.FAILED, "the series has no finite radius of convergence")
     (r,) = claim.items
@@ -776,6 +747,8 @@ def _verified(step: Step, x: Sym, where: tuple[Expr, ...]) -> Step:
         children = tuple(verified_step(c) for c in step.children)
         found = check_claim(step.before, step.after)
         return replace(step, children=children, verification=found)
+    if step.rule_id == "pow.bound":
+        return replace(step, verification=_check_bound(step, x))
     if step.before.free_of(x) and step.after.free_of(x):
         return verified_step(step)
     if step.rule_id in _ABOUT_TERMS and step.verification is not None:
@@ -791,12 +764,26 @@ def _verified(step: Step, x: Sym, where: tuple[Expr, ...]) -> Step:
     return replace(checked, children=children, verification=general)
 
 
+def _check_bound(step: Step, x: Sym) -> Verification:
+    """``|a_n(x)| \\le M_n`` for every number ``x`` and every ``n`` from the
+    first index on."""
+    said, goal = step.after, step.before
+    if isinstance(said, Le) and isinstance(goal, Sum) and said.rhs.free_of(x):
+        first = rational_value(goal.lower)
+        least = bound_for_all(goal, x)
+        if said.lhs != Apply("abs", (goal.expr,)) or least is None or first is None:
+            return Verification(VStatus.UNKNOWN, "no bound for every x is known")
+        if at_most(least, said.rhs, goal.var, int(first)):
+            return Verification(VStatus.PASSED, "bounds of the parts for every x")
+    return Verification(VStatus.UNKNOWN, "the bound is not confirmed")
+
+
 def _with_real_terms(d: Derivation, x: Sym, where: tuple[Expr, ...]) -> Derivation:
     """The steps about ``|\\frac{a_{n+1}}{a_n}|`` for ``\\frac{\\sqrt{x}^n}{n}``
     are verified for ``x \\ge 0``, where the terms have a value. No claim about
     ``x`` may use this."""
     assert isinstance(d.start, Sum)
-    p = read_powers(d.start.expr, d.start.var)
+    p = read_form(d.start)
     limits = None if p is None else domain_conditions(mul(p.front, p.base), x)
     if not limits:
         return d
@@ -886,6 +873,7 @@ __all__ = [
     "Reach",
     "as_power",
     "at_points",
+    "bound_for_all",
     "check_region",
     "claims_of",
     "conditions_on_letters",
@@ -898,6 +886,8 @@ __all__ = [
     "main_letter",
     "powers_of",
     "reach",
+    "reach_of",
+    "read_form",
     "read_powers",
     "region",
     "values_of_letters",

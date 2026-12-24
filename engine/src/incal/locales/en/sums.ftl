@@ -29,6 +29,14 @@ sum-skip-zero = The term for \({ $index } = 0\) is 0, so the sum can start at 1.
     .title = Leave out the zero
 sum-first-terms = The formulas are for sums that start at 1, so we write out the terms from { $first } to 0 first.
     .title = Write out the first terms
+sum-known-signs = The number inside the absolute value keeps its sign for every { $index } in the sum: \({ $identity }\).
+    .title = Leave out the absolute value
+sum-cut = The number inside the absolute value is 0 at \({ $index } = { $zero }\) and changes its sign there. So we cut the sum behind \({ $index } = { $zero }\).
+    .title = Cut the sum where the sign changes
+sum-both-signs = In the first sum \({ $first }\), and in the second one \({ $second }\).
+    .title = Leave out the absolute values
+sum-exchange = Both orders go through the same pairs of indices, so we may exchange the two sums. For a fixed { $outer }, the index { $inner } goes from { $first } to { $last }. In this order we know the inner sum.
+    .title = Exchange the two sums
 
 ## Sums of powers
 
@@ -272,6 +280,10 @@ sum-from-zero = From { $index } = 0 on the sum is simpler. So we add the terms b
     .title = Start the sum at 0
 sum-whole-row = We take the whole row of Pascal's triangle, from 0 to { $top }, and subtract the terms that we do not want.
     .title = Complete the sum
+sum-row-difference = We start with the powers and take the differences of neighbours, then the differences of these, and so on. After { $top } times this gives our sum, apart from the sign. Each time the degree in { $index } gets smaller by one, so at the end only the highest power counts: its coefficient { $leading } times \({ $top }!\).
+    .title = Take differences again and again
+sum-row-difference-lower = We start with the powers and take the differences of neighbours, then the differences of these, and so on. After { $top } times this gives our sum, apart from the sign. Each time the degree in { $index } gets smaller by one. The degree is less than { $top }, so nothing is left.
+    .title = Take differences again and again
 sum-falling-powers = We write the polynomial in a form that fits binomial coefficients: \({ $identity }\).
     .title = Rewrite the polynomial
 sum-binomial-absorb = We use \({ $identity }\), so the index leaves the factor in front. The terms where the right side has no meaning are 0. What stays is the binomial theorem for a shorter row, whose sum is a power of { $total }.

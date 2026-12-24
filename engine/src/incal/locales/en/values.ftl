@@ -16,6 +16,8 @@ value-split = Each of these series converges, so we may add them one by one. Con
     .title = Split the series
 value-partial-fractions = We split the fraction into simpler ones: \({ $identity }\).
     .title = Partial fractions
+value-binomial-parts = We know the series with the coefficients \(\binom{ "{" }2n{ "}" }{ "{" }n{ "}" }\), also divided by a number such as \(n + 1\). So we write the term with them: \({ $identity }\).
+    .title = Use the numbers in the middle of Pascal's triangle
 
 ## Partial sums
 

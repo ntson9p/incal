@@ -532,6 +532,7 @@ class _Checker:
     def _stated(self, s: Step) -> Step:
         return replace(s, children=self.steps(s.children), verification=self.statement(s.after))
 
+    _first_terms = _stated
     _add = _with_g = _collect = _divide = _expand = _apart = _known_series = _binomial = (
         _together
     ) = _stated
@@ -563,6 +564,19 @@ class _Checker:
         if found.status is VStatus.UNKNOWN and linked:
             found = Verification(VStatus.PASSED, "the steps from the series to the function")
         return self._with_own(s, found)
+
+    def _worked_out(self, s: Step) -> Step:
+        """``a_n`` without the sum in its formula."""
+        q = self.q
+        assert isinstance(s.before, Eq) and isinstance(s.after, Eq) and q.formula is not None
+        name = q.rec.element(q.name, q.rec.n)
+        (own,) = q.rec.equations
+        if s.before.lhs != name or s.after != Eq(name, q.formula) or s.before not in _both(own):
+            return s.with_verification(Verification(VStatus.UNKNOWN, "another formula"))
+        same = identical(
+            s.before.rhs, q.formula, q.rec.n, q.rec.start, self.conditions, self.symbolic
+        )
+        return self._with_own(s, same)
 
     def _formula(self, s: Step) -> Step:
         """The recurrence solved, with steps that have been verified before."""
@@ -757,6 +771,11 @@ class _Checker:
             fine = most * r.value() <= 1 + mpmath.mpf(10) ** -30
         status = VStatus.NUMERIC if fine else VStatus.FAILED
         return Verification(status, "the zeros of the denominator to 50 digits")
+
+
+def _both(e: Expr) -> tuple[Expr, ...]:
+    """An equation, read from both sides."""
+    return (e, Eq(e.rhs, e.lhs)) if isinstance(e, Eq) else (e,)
 
 
 def constant_part(c: Expr, n: Sym) -> Num:

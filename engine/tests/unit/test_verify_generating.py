@@ -173,3 +173,30 @@ def test_a_step_without_a_series_is_not_a_definition(monkeypatch: pytest.MonkeyP
     case = solved(FIBONACCI, monkeypatch)
     _, q, a, _ = case
     assert checked(case, "gen.define", Eq(q.call, a.function)) not in GOOD
+
+
+SUM_INSIDE = r"a_n=\sum_{k=0}^n 2^k 3^{n-k}"
+SIGNED = r"a_n=|n-3|"
+
+
+def test_a_sum_that_is_worked_out_first(monkeypatch: pytest.MonkeyPatch) -> None:
+    case = solved(SUM_INSIDE, monkeypatch)
+    _, step = step_of(case[0], "gen.worked-out")
+    assert checked(case, "gen.worked-out", step.after) is VStatus.PASSED
+    assert isinstance(step.after, Eq)
+    for old, new, which in ((3, 4, 0), (2, 3, 0), (1, 2, 0)):
+        wrong = Eq(step.after.lhs, change(step.after.rhs, old, new, which))
+        assert checked(case, "gen.worked-out", wrong) not in GOOD
+
+
+def test_first_terms_that_are_written_out(monkeypatch: pytest.MonkeyPatch) -> None:
+    r"""``3 + 2x + x^2 + \sum_{n=3}^{\infty} (n-3)x^n``"""
+    case = solved(SIGNED, monkeypatch)
+    _, step = step_of(case[0], "gen.first-terms")
+    assert checked(case, "gen.first-terms", step.after) in GOOD
+    assert isinstance(step.after, Eq)
+    twos = sum(x == Int(2) for _, x in step.after.rhs.walk())
+    assert twos >= 2
+    for which in range(twos):
+        wrong = Eq(step.after.lhs, change(step.after.rhs, 2, 5, which))
+        assert checked(case, "gen.first-terms", wrong) not in GOOD

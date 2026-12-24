@@ -22,6 +22,7 @@ from incal.algebra import poly
 from incal.core.steps import Param
 from incal.ir.build import add, mul, neg, num
 from incal.ir.nodes import (
+    Add,
     Apply,
     Const,
     ConstKind,
@@ -639,6 +640,39 @@ def _binomials(op: Sum, g: General, first: int) -> Chain | None:
     return through(op, mul(c, front), 0, standard)
 
 
+def _binomial_parts(op: Sum, g: General, first: int) -> Chain | None:
+    r"""``\binom{2n+1}{n} = \frac{2n+1}{n+1} \binom{2n}{n}``, which is ``2
+    \binom{2n}{n} - \frac{1}{n+1} \binom{2n}{n}``: one known series for each part."""
+    if g.waves or not g.factorials or first < 0:
+        return None
+    found = central(g)
+    if found is None or not found.below or (len(found.top) == 1 and len(found.below) == 1):
+        return None
+    below: poly.Poly = (Fraction(1),)
+    for p, k in found.below:
+        below = poly.mul(below, poly.power(p, k))
+    whole, rest = poly.divide(found.top, below)
+    if len(whole) > 1 or not rest:
+        return None
+    n = op.var
+    fraction = Frac(polynomial(rest, n), polynomial(below, n))
+    parts = decompose(rest, below, n) if poly.degree(below) > 1 else fraction
+    if parts is None:
+        return None
+    shown = _central(n)
+    pieces = [mul(num(c), shown) for c in whole if c]
+    for part in parts.terms if isinstance(parts, Add) else (parts,):
+        minus = isinstance(part, Neg)
+        t = part.arg if isinstance(part, Neg) else part
+        if not isinstance(t, Frac):
+            return None
+        piece = Frac(mul(t.num, shown) if t.num != _ONE else shown, t.den)
+        pieces.append(neg(piece) if minus else piece)
+    ratio = _ONE if g.r == _ONE else Pow(g.r, n)
+    terms = [tidy_term(mul(g.c, ratio, p)) for p in pieces]
+    return _apart(op, terms, "value-binomial-parts") if len(terms) > 1 else None
+
+
 _CENTRAL: Final = "binomial"
 
 
@@ -928,6 +962,13 @@ def _fractions(op: Sum, g: General, first: int) -> Chain | None:
         return None
     ratio = _ONE if g.r == _ONE else Pow(g.r, n)
     terms = [tidy_term(mul(g.c, ratio, p)) for p in pieces]
+    return _apart(op, terms, "value-partial-fractions")
+
+
+def _apart(op: Sum, terms: list[Expr], message: str) -> Chain | None:
+    """The term written as a sum, and one series for each part that converges
+    on its own."""
+    n = op.var
     written = add(*positive_first(terms))
     chain = Chain(op)
     from incal.solvers.series.values import (  # noqa: PLC0415 - cycle
@@ -938,7 +979,7 @@ def _fractions(op: Sum, g: General, first: int) -> Chain | None:
     )
 
     params: dict[str, Param] = {"identity": Eq(op.expr, written)}
-    chain.go(again(op, written), "sum.partial_fractions", "value-partial-fractions", params)
+    chain.go(again(op, written), "sum.partial_fractions", message, params)
     alone = [t for t in terms if converges(op, t)]
     together = [t for t in terms if t not in alone]
     if not alone:
@@ -981,6 +1022,7 @@ _METHODS: Final = (
     _powers,
     _quadratic,
     _binomials,
+    _binomial_parts,
     _fourier,
     _fractions,
 )

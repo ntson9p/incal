@@ -187,7 +187,7 @@ def top_of(op: Sum) -> Expr | None:
 def _theorem(chain: Chain, op: Sum, row: _Row) -> Chain | None:
     """Terms missing at the two ends are added and taken away."""
     k = op.var
-    missing = _missing(op, row.top)
+    missing = missing_places(op, row.top)
     if missing is None:
         return None
     total = combined(add(row.a, row.b))
@@ -230,7 +230,7 @@ def simple_term(op: Sum, i: Expr) -> Expr:
     return tidy(normal(_simple(substitute(op.expr, {op.var: i}))))
 
 
-def _missing(op: Sum, top: Expr) -> list[Expr] | None:
+def missing_places(op: Sum, top: Expr) -> list[Expr] | None:
     """The places of the row that the sum leaves out, at most
     :data:`MAX_MISSING` at an end."""
     low, short = whole_number(op.lower), difference(top, op.upper)
@@ -269,7 +269,7 @@ def _polynomial(chain: Chain, op: Sum, row: _Row, p: tuple[Fraction, ...]) -> Ch
     r"""``k^2 = k(k-1) + k``, and ``k(k-1) \binom{n}{k} = n(n-1)
     \binom{n-2}{k-2}``."""
     k, n = op.var, row.top
-    missing = _missing(op, n)
+    missing = missing_places(op, n)
     if missing is None:
         return None
     ends = [tidy(normal(_simple(substitute(op.expr, {k: i})))) for i in missing]

@@ -112,6 +112,10 @@ def _decided(term: Expr, n: Sym) -> Verdict:
         return _together([answered(n, lambda x, p=p: _by_waves(x, p)) for p in parts])  # type: ignore[misc]
     except OscillationError as error:
         swinging = error
+    except UndecidedError:
+        # \\frac{(-1)^n \\sin^2 n}{n}: the sum diverges over the even numbers and
+        # over the odd ones, and the signs belong to the waves
+        return answered(n, lambda x: _by_waves(x, turning(term, n)))
     found = [answered(n, lambda x, p=p: _by_bounds(x, p)) for p in parts]  # type: ignore[misc]
     if all(v is Verdict.ABSOLUTE for v in found):
         return Verdict.ABSOLUTE

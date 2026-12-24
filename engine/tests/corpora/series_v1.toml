@@ -13,10 +13,9 @@
 #                         does not;
 #   oracle_points         its values there;
 #   size, like, slope, bound, amplitude, wave, polylog, nonzero, look_at,
-#   distrust              what the reference tool needs to know beside the
+#   leaping, distrust     what the reference tool needs to know beside the
 #                         problem: a comparison, which it checks
 #                         (series_v1.md);
-#   no_oracle             why there is no reference;
 #   oracle_by             informational: what decided;
 #   expect_status         the gate that `incal corpus run` checks:
 #                         "full_steps", or "unsolved" for a known limit;
@@ -562,7 +561,7 @@ oracle_by = 'waves'
 id = "conv058"
 latex = '\sum_{n=1}^{\infty} \sin\left(\pi\sqrt{n^2+1}\right)'
 task = "convergence"
-expect_status = "unsolved"
+expect_status = "full_steps"
 category = "convergence"
 size = '\sin\frac{\pi}{\sqrt{n^2+1}+n}'
 like = '\frac{1}{n}'
@@ -602,7 +601,7 @@ oracle_by = 'sympy, mpmath'
 id = "conv062"
 latex = '\sum_{n=2}^{\infty} \ln\left(1+\frac{(-1)^n}{\sqrt{n}}\right)'
 task = "convergence"
-expect_status = "unsolved"
+expect_status = "full_steps"
 category = "convergence"
 oracle_answer = '\text{diverges}'
 oracle_by = 'mpmath'
@@ -611,7 +610,7 @@ oracle_by = 'mpmath'
 id = "conv063"
 latex = '\sum_{n=1}^{\infty} \frac{(-1)^n\sin^2 n}{n}'
 task = "convergence"
-expect_status = "unsolved"
+expect_status = "full_steps"
 category = "convergence"
 polylog = [["1/2", 1, 0, 1, "cos"], ["-1/4", 1, 2, 1, "cos"], ["-1/4", 1, -2, 1, "cos"]]
 oracle_answer = '\text{converges conditionally}'
@@ -675,7 +674,7 @@ oracle_by = 'mpmath'
 id = "conv070"
 latex = '\sum_{n=0}^{\infty} \frac{(2+(-1)^n)^n}{4^n}'
 task = "convergence"
-expect_status = "unsolved"
+expect_status = "full_steps"
 category = "convergence"
 oracle_answer = '\text{converges absolutely}'
 oracle_by = 'mpmath'
@@ -1459,7 +1458,7 @@ oracle_by = 'sympy, mpmath'
 id = "pow018"
 latex = '\sum_{n=1}^{\infty} \frac{x^{n^2}}{n}'
 task = "convergence"
-expect_status = "unsolved"
+expect_status = "full_steps"
 category = "power"
 oracle_ends = ['-1', '1']
 oracle_converges = ['-1', '-15/16', '-1/2', '-1/4', '1/4', '1/2', '15/16']
@@ -1470,15 +1469,20 @@ oracle_by = 'sympy, mpmath'
 id = "pow019"
 latex = '\sum_{n=1}^{\infty} x^{n!}'
 task = "convergence"
-expect_status = "unsolved"
+expect_status = "full_steps"
 category = "power"
-no_oracle = 'the exponents grow too fast for both oracles'
+look_at = ['-1', '1']
+leaping = true
+oracle_ends = ['-1', '1']
+oracle_converges = ['-15/16', '-1/2', '-1/4', '1/4', '1/2', '15/16']
+oracle_diverges = ['-1', '1', '-11', '-2', '-17/16', '17/16', '2', '11']
+oracle_by = 'mpmath'
 
 [[problem]]
 id = "pow020"
 latex = '\sum_{n=1}^{\infty} \frac{3^n+(-2)^n}{n}(x+1)^n'
 task = "convergence"
-expect_status = "unsolved"
+expect_status = "full_steps"
 category = "power"
 oracle_ends = ['- \frac{4}{3}', '- \frac{2}{3}']
 oracle_converges = ['- \frac{4}{3}', '-21/16', '-7/6', '-13/12', '-11/12', '-5/6', '-11/16']
@@ -1489,7 +1493,7 @@ oracle_by = 'sympy, mpmath'
 id = "pow021"
 latex = '\sum_{n=0}^{\infty} (3+2(-1)^n)^n x^n'
 task = "convergence"
-expect_status = "unsolved"
+expect_status = "full_steps"
 category = "power"
 oracle_ends = ['- \frac{1}{5}', '\frac{1}{5}']
 oracle_converges = ['-3/16', '-1/10', '-1/20', '1/20', '1/10', '3/16']
@@ -1905,6 +1909,7 @@ oracle_by = 'sympy, mpmath'
 id = "pow051"
 latex = '\sum_{n=0}^{\infty} \binom{n+3}{3}t^n'
 expect_status = "full_steps"
+expect_value = true
 category = "power"
 oracle_ends = ['-1', '1']
 oracle_converges = ['-15/16', '-1/2', '-1/4', '1/4', '1/2', '15/16']
@@ -1978,7 +1983,7 @@ oracle_by = 'sympy, mpmath'
 [[problem]]
 id = "pow055"
 latex = '\sum_{n=1}^{\infty} \frac{\sin(nx)}{n!}'
-expect_status = "unsolved"
+expect_status = "full_steps"
 category = "power"
 oracle_ends = []
 oracle_converges = ['-60/7', '-9/7', '-4/7', '0', '3/7', '10/7', '50/7']

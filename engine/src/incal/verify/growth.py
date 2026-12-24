@@ -33,7 +33,7 @@ reads some of them.
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from fractions import Fraction
 from functools import cmp_to_key, lru_cache
 from math import lcm
@@ -42,7 +42,7 @@ from typing import Any, Final
 import mpmath
 
 from incal.algebra import poly
-from incal.ir.build import add, mul, num
+from incal.ir.build import add, mul, neg, num
 from incal.ir.nodes import (
     Add,
     Apply,
@@ -105,6 +105,15 @@ class Mono:
     log: tuple[tuple[Mono, Num], ...]
     depth: int = 0
     """Not 0 for ``\\ln\\ln\\ln\\ln n``, whose own logarithm is not used."""
+    code: int = field(init=False, compare=False, repr=False)
+    """The hash, worked out once: a monomial is looked up very often, and each
+    has others inside."""
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "code", hash((self.log, self.depth)))
+
+    def __hash__(self) -> int:
+        return self.code
 
 
 UNIT: Final = Mono(())
@@ -985,11 +994,68 @@ def _summable(m: Mono) -> bool:
 def classes(e: Expr, n: Sym) -> list[Expr]:
     """``e`` at ``n = Pm + j`` for ``j = 0, \\dots, P-1`` with the least
     ``P`` for which ``(-1)^n`` and ``\\cos\\frac{n\\pi}{3}`` have a fixed
-    sign or value on each; the letter for ``m`` is ``n`` again."""
+    sign or value on each; the letter for ``m`` is ``n`` again. This is about
+    large ``n`` only: ``(-1)^{n!}`` is 1 from ``n = 2`` on."""
+    e = _with_late_signs(e, n)
     size = period(e, n)
     if size == 1:
         return [e]
     return [on_class(e, n, size, j) for j in range(size)]
+
+
+def _with_late_signs(e: Expr, n: Sym) -> Expr:
+    """``(-2)^{n!}`` as ``2^{n!}``, and ``(-1)^{3^n}`` as ``-1``."""
+    kids = e.children()
+    new = tuple(_with_late_signs(c, n) for c in kids)
+    e = e if new == kids else e.rebuild(new)
+    base = rational_value(e.base) if isinstance(e, Pow) else None
+    if not isinstance(e, Pow) or base is None or base >= 0:
+        return e
+    odd = _late_parity(e.exp, n) if read_polynomial(e.exp, n) is None else None
+    if odd is None:
+        return e
+    size: Expr = Int(1) if base == -1 else Pow(num(-base), e.exp)
+    return neg(size) if odd else size
+
+
+def _late_parity(u: Expr, n: Sym) -> int | None:
+    """Whether ``u`` is an even (0) or an odd (1) whole number for all large
+    ``n``: ``n!`` and ``2^n`` are even, ``3^n`` is odd."""
+    q = rational_value(u)
+    if q is not None:
+        return int(q % 2) if q.denominator == 1 else None
+    if isinstance(u, Neg):
+        return _late_parity(u.arg, n)
+    if isinstance(u, Add):
+        parts = [_late_parity(t, n) for t in u.terms]
+        return None if None in parts else sum(p or 0 for p in parts) % 2
+    if isinstance(u, Mul):
+        parts = [_late_parity(f, n) for f in u.factors]
+        unknown = [f for f, p in zip(u.factors, parts, strict=True) if p is None]
+        if not all(_is_whole(f, n) for f in unknown):
+            return None
+        return 0 if 0 in parts else None if unknown else 1
+    line = _whole_line(u.children()[-1], n) if isinstance(u, (Apply, Pow)) else None
+    if line is None:
+        return None
+    if isinstance(u, Apply):
+        return 0 if u.fn == "factorial" else None
+    assert isinstance(u, Pow)
+    base = rational_value(u.base)
+    return int(base % 2) if base is not None and base > 0 and base.denominator == 1 else None
+
+
+def _is_whole(u: Expr, n: Sym) -> bool:
+    p = read_polynomial(u, n)
+    return p is not None and all(c.denominator == 1 for c in p)
+
+
+def _whole_line(u: Expr, n: Sym) -> tuple[Fraction, Fraction] | None:
+    """``(j, k)`` for ``kn + j`` with whole numbers and ``k > 0``."""
+    p = read_polynomial(u, n)
+    if p is None or len(p) != 2 or p[1] <= 0 or any(c.denominator != 1 for c in p):
+        return None
+    return p[0], p[1]
 
 
 def on_class(e: Expr, n: Sym, size: int, j: int) -> Expr:

@@ -53,7 +53,9 @@ from incal.ir.nodes import (
     Domain,
     Expr,
     Frac,
+    Ge,
     Int,
+    Le,
     Ne,
     Product,
     Sum,
@@ -62,7 +64,9 @@ from incal.ir.nodes import (
 from incal.ir.normal import rational_value
 from incal.ir.subst import free_letters, substitute
 from incal.verify.evaluate import MAX_TERMS, exact_value, mp_value
+from incal.verify.row_differences import over_a_row
 from incal.verify.same_terms import same_terms
+from incal.verify.sum_ranges import same_places
 from incal.verify.sum_terms import undefined_term
 from incal.verify.telescoping import by_recurrence, least_value_of
 
@@ -156,7 +160,9 @@ def _proof(a: Expr, b: Expr, compare: Compare, conditions: tuple[Expr, ...]) -> 
     if found is not None and found.status is VStatus.PASSED:
         return found
     return (
-        _moved_index(a, b, compare)
+        same_places(a, b, compare, conditions)
+        or _moved_index(a, b, compare)
+        or over_a_row(a, b, compare, conditions)
         or same_terms(a, b, conditions)
         or by_recurrence(a, b, conditions)
         or found
@@ -166,6 +172,8 @@ def _proof(a: Expr, b: Expr, compare: Compare, conditions: tuple[Expr, ...]) -> 
 FARTHEST: Final = 200
 """Places of constants are looked at up to here."""
 MOST_PLACES: Final = 16
+NESTED_PLACES: Final = 5
+"""First values at which a sum inside another one may lack a value."""
 
 
 def _differs_at(a: Expr, b: Expr, conditions: tuple[Expr, ...]) -> str | None:
@@ -192,6 +200,13 @@ def _differs_at(a: Expr, b: Expr, conditions: tuple[Expr, ...]) -> str | None:
     constants = {abs(v) for x in nodes if isinstance(x, Int) and (v := x.value)}
     slopes = {c for c in constants if c <= MAX_SLOPE} | {1}
     places = {c // s for c in constants for s in slopes if c % s == 0 and c // s <= FARTHEST}
+    if any(
+        isinstance(y, BigOperator)
+        for x in nodes
+        if isinstance(x, BigOperator)
+        for _, y in x.expr.walk()
+    ):
+        places |= set(range(first, first + NESTED_PLACES))
     for e in (a, b):
         for d in denominators(e, n, first):
             if d.n == n and set(d.e.free_symbols()) <= {n}:
@@ -220,8 +235,11 @@ def _part_by_part(
     ka, kb = a.children(), b.children()
     if a.head() != b.head() or len(ka) != len(kb) or not ka:
         return None
-    if isinstance(a, BigOperator) and (ka[1:] != kb[1:] or _lacks_a_term(a, b)):
-        return None
+    if isinstance(a, BigOperator):
+        if ka[1:] != kb[1:] or _lacks_a_term(a, b):
+            return None
+        if not a.is_infinite:
+            conditions = (*conditions, Ge(a.var, a.lower), Le(a.var, a.upper))
     found: list[Verification] = []
     for x, y in zip(ka, kb, strict=True):
         if x != y:
@@ -817,10 +835,26 @@ def _no_value(a: Expr, b: Expr, env: Mapping[Sym, Fraction]) -> bool | None:
         closed = not any(isinstance(z, BigOperator) for z in nodes) or any(
             isinstance(z, Frac) and exact_value(z.den, env) == 0 for z in nodes
         )
+        closed = closed or _ends_too_early(y, env)
         here = [mode.value(y, env) for mode in (_EXACT, _NUMERIC)]
         if closed and here == [None, None] and _EXACT.value(x, env) is not None:
             return False
     return None
+
+
+def _ends_too_early(e: Expr, env: Mapping[Sym, Fraction], *, inside: bool = False) -> bool:
+    r"""A sum inside another one has no value because it ends before it starts:
+    ``\sum_{i=1}^{2n} \sum_{j=i+1}^{n} j``, for the last ``i``. The outer sum tells
+    for which ``n`` the equality is meant, so it does not count."""
+    if not isinstance(e, BigOperator):
+        return any(_ends_too_early(c, env, inside=inside) for c in e.children())
+    low, high = exact_value(e.lower, env), exact_value(e.upper, env)
+    if low is None or high is None:
+        return False
+    if high < low - 1:
+        return inside
+    ends = (low, high) if high >= low else ()
+    return any(_ends_too_early(e.expr, {**env, e.var: i}, inside=True) for i in ends)
 
 
 def _agree(a: Expr, b: Expr, env: Mapping[Sym, Fraction]) -> bool | None:

@@ -17,6 +17,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from dataclasses import replace
 from fractions import Fraction
+from functools import lru_cache
 from itertools import accumulate
 from typing import Final
 
@@ -190,6 +191,7 @@ def _root_test(a: Expr, n: Sym, named: Named) -> Verdict:
     return _by_limit(Pow(_size(a, n), Frac(Int(1), n)), n, named)
 
 
+@lru_cache(maxsize=256)
 def _at_most(a: Expr, b: Expr, n: Sym) -> bool:
     """``a_n \\le b_n`` from some ``n`` on: by their growth, or by a proof."""
     try:

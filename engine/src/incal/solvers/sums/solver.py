@@ -37,7 +37,7 @@ from incal.algebra.values import exact_values
 from incal.core.rules import Context
 from incal.core.steps import Derivation, Level, Param
 from incal.core.strategy import attempt, rule
-from incal.ir.build import add, mul, num
+from incal.ir.build import add, mul, num, sub
 from incal.ir.nodes import (
     Add,
     Apply,
@@ -48,7 +48,9 @@ from incal.ir.nodes import (
     Eq,
     Expr,
     Frac,
+    Ge,
     Int,
+    Le,
     Mul,
     Neg,
     Path,
@@ -87,7 +89,9 @@ from incal.solvers.sums.gosper import has_no_formula
 from incal.solvers.sums.pascal import parts_of_rows
 from incal.solvers.sums.powers import MAX_POWER, power_sum
 from incal.solvers.sums.products import product_value
+from incal.solvers.sums.ranges import cut_at_a_zero, exchanged, written_out
 from incal.solvers.sums.readable import with_binomials
+from incal.solvers.sums.row_powers import difference_of_powers
 from incal.solvers.sums.telescope import (
     Rewriting,
     collapse,
@@ -99,6 +103,7 @@ from incal.solvers.sums.telescope import (
 from incal.solvers.sums.terms_apart import fractions_apart, last_change, simpler_terms
 from incal.solvers.sums.waves import as_waves, trigonometric
 from incal.verify.evaluate import exact_value
+from incal.verify.sum_ranges import not_negative
 from incal.verify.sum_terms import undefined_term
 
 MAX_OPERATORS: Final = 12
@@ -119,22 +124,49 @@ def solve_sums(goal: Expr, ctx: Context) -> Derivation | None:
     kept: set[Expr] = set()
     """``x(x+1)\\cdots(x+n)`` and ``\\sum_{k=1}^{n} \\frac{1}{k}`` in the value of a sum
     have no shorter form."""
+    turned: set[Expr] = set()
+    parts = False
     for _ in range(MAX_OPERATORS):
         place = _innermost(chain.current, kept)
         if place is None:
             break
         path, op = place
         d = _operator(op, ctx, MAX_DEPTH)
-        if d is None:
-            return None
+        if d is None or not _for_every_index(d, chain.current, path, op):
+            if not _around(chain, path, turned):
+                return None
+            parts = True
+            continue
         if op == goal and d.steps[-1].rule_id == "sum.recurrence":
             kept = {n for _, n in d.result.walk() if isinstance(n, BigOperator)}
         chain.inside(path, _without_bound(d, chain.current, path))
     if _innermost(chain.current, kept) is not None:
         return None
-    if not isinstance(goal, BigOperator):
-        finish(chain)  # the value of the operator is in its final form already
+    if not isinstance(goal, BigOperator) or parts:
+        finish(chain)  # otherwise the value of the operator is in its final form already
     return chain.derivation()
+
+
+def _around(chain: Chain, path: Path, turned: set[Expr]) -> bool:
+    r"""The sum around one without a formula, written out or with both sums
+    exchanged: ``\sum_{i=1}^{4} \sum_{j=1}^{i} \frac{i}{j}``."""
+    around = [
+        p for p in (path[:i] for i in range(len(path))) if isinstance(chain.current.at(p), Sum)
+    ]
+    if not around:
+        return False
+    outer = chain.current.at(around[-1])
+    assert isinstance(outer, Sum)
+    found = written_out(outer)
+    if found is None and outer not in turned:
+        found = exchanged(outer)
+        if found is not None:
+            turned.add(found.current)
+    d = _added_up(outer) if found is None else found.derivation()
+    if d is None:
+        return False
+    chain.inside(around[-1], d)
+    return True
 
 
 def _without_operators(chain: Chain, ctx: Context) -> Derivation | None:
@@ -186,6 +218,20 @@ def _without_bound(d: Derivation, root: Expr, path: Path) -> Derivation:
         for s in d.steps
     )
     return replace(d, steps=steps)
+
+
+def _for_every_index(d: Derivation, root: Expr, path: Path, op: BigOperator) -> bool:
+    r"""The conditions of ``d`` on an index of a sum around it hold for all its
+    values: ``n \ge i`` in ``\sum_{i=1}^{n}``, not in ``\sum_{i=1}^{2n}``."""
+    around = [e for i in range(len(path)) if isinstance(e := root.at(path[:i]), BigOperator)]
+    bound = {e.var for e in around}
+    known = [c for e in around for c in (*conditions(e), Ge(e.var, e.lower), Le(e.var, e.upper))]
+    stated = {c for s in d.steps for c in s.conditions_added} - set(conditions(op))
+    return all(
+        not_negative(sub(*((c.lhs, c.rhs) if isinstance(c, Ge) else (c.rhs, c.lhs))), tuple(known))
+        for c in stated
+        if isinstance(c, (Ge, Le)) and bound & set(c.free_symbols())
+    )
 
 
 def _operator(op: BigOperator, ctx: Context, depth: int) -> Derivation | None:
@@ -290,6 +336,7 @@ def _harder(op: Sum, ctx: Context, depth: int, *, last: bool) -> Derivation | No
     if depth <= 0 or key in _WITHOUT_VALUE:
         return None
     methods = (
+        _by_signs,
         _cancelling,
         _products,
         _binomials,
@@ -315,6 +362,15 @@ def _harder(op: Sum, ctx: Context, depth: int, *, last: bool) -> Derivation | No
     if d is None:
         _WITHOUT_VALUE.add(key)
     return d
+
+
+def _by_signs(op: Sum, ctx: Context, depth: int, *, last: bool) -> Derivation | None:
+    """Absolute values whose signs the bounds tell, cut where they change."""
+    chain = cut_at_a_zero(op)
+    if chain is None or not _rest(chain, ctx, depth):
+        return None
+    _close(chain, last=last)
+    return chain.derivation()
 
 
 def _from_zero(op: Sum, ctx: Context, depth: int, *, last: bool) -> Derivation | None:
@@ -413,6 +469,10 @@ def _binomials(op: Sum, ctx: Context, depth: int, *, last: bool) -> Derivation |
             _close(chain, last=last)
             return chain.derivation()
     known = binomial_sum(op)
+    if known is not None:
+        _close(known, last=last)
+        return known.derivation()
+    known = difference_of_powers(op)
     if known is not None:
         _close(known, last=last)
         return known.derivation()

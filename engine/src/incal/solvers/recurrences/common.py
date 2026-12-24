@@ -187,6 +187,8 @@ def times(c: Expr, e: Expr) -> Expr:
     """``c \\cdot e``, with the sign of a number in front."""
     q = rational_value(c)
     if q is not None:
+        if not q:
+            return Int(0)
         if abs(q) == 1:
             return e if q > 0 else neg(e)
         top, below = (e.num, e.den) if isinstance(e, Frac) and q.denominator != 1 else (e, Int(1))

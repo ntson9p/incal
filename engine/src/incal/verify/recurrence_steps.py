@@ -556,6 +556,17 @@ class _Checker:
             self.known[eq.lhs.fn] = eq.rhs
         return replace(s, children=children, verification=found)
 
+    def _lower(self, s: Step) -> Verification:
+        """``a_{n+1} = (n+1)a_n + b_n`` with the formula for ``b_n``, which is
+        what ``b_n`` means."""
+        ((name, meaning),) = s.bindings
+        new = problem_in(s.after, self.rec)
+        said = Eq(meaning, self.known[name])
+        given = {(i.name, i.place): i.value for i in self.rec.initial}
+        if any(given.get((i.name, i.place)) != i.value for i in new.initial):
+            return Verification(VStatus.FAILED, "another first element")
+        return same_relation(self.rec, [said], new.equations, self.conditions, self.symbolic)
+
     def _eliminate(self, s: Step) -> Verification:
         new = problem_in(s.after, self.rec)
         checks = [follows(self.rec, eq, {}, self.conditions, self.symbolic) for eq in new.equations]

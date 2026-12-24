@@ -248,6 +248,8 @@ class Tendency:
                 return abs(s) if s is not None else None
             if e.fn in _ODD and self.defined(e):
                 return s
+            if e.fn == "sin" and s and self.sign(add(_PI, mul(Int(-s), e.args[0]))) == 1:
+                return s  # an angle between 0 and \\pi
         return None
 
     def _sign_of_power(self, e: Pow) -> int | None:
@@ -714,6 +716,14 @@ def bound(e: Expr, n: Sym, first: int, *, up: bool) -> Expr | None:
             return None
         inner = bound(e.exp, n, first, up=up == (grows > 0))
         return None if inner is None else Pow(e.base, inner)
+    if isinstance(e, Pow) and not oscillates(e.exp, n) and not e.exp.free_of(n):
+        # 0 < u \\le h and k \\ge 0: u^k \\le h^k
+        low, high = (bound(e.base, n, first, up=way) for way in (False, True))
+        if low is None or high is None or sign_from(low, n, first) != 1:
+            return None
+        if sign_from(e.exp, n, first, weak=True) not in (0, 1):
+            return None
+        return Pow(high if up else low, e.exp)
     if isinstance(e, Pow) and not oscillates(e.exp, n):
         r = rational_value(e.exp)
         size = _size(e.base, n, first)
@@ -760,6 +770,10 @@ def _size(e: Expr, n: Sym, first: int) -> Expr | None:
         return Apply("abs", (e,)) if s is None else (neg(e) if s < 0 else e)
     if isinstance(e, Neg) or (isinstance(e, Apply) and e.fn == "abs"):
         return _size(e.children()[0], n, first)
+    if isinstance(e, Pow) and (k := rational_value(e.exp)) is not None and k > 0:
+        inside = _size(e.base, n, first) if k.denominator == 1 else None
+        if inside is not None:
+            return inside if inside == Int(1) else Pow(inside, e.exp)
     below_is_known = not isinstance(e, Frac) or not _swings_in_size(e.den, n)
     if isinstance(e, (Mul, Frac)) and below_is_known:
         parts = [_size(c, n, first) for c in e.children()]
