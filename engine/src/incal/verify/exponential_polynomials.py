@@ -55,6 +55,8 @@ from incal.verify.constants import (
 )
 
 MAX_TERMS: Final = 400
+MAX_LOWER: Final = 8
+"""The largest lower number of a binomial coefficient that is multiplied out."""
 MAX_POWER: Final = 60
 
 
@@ -297,6 +299,8 @@ def _apply(e: Apply, n: Sym) -> ExpPoly:
         return _power(Const(ConstKind.E), e.args[0], n)
     if e.fn == "log":
         return read(Frac(Apply("ln", (e.args[1],)), Apply("ln", (e.args[0],))), n)
+    if e.fn == "binomial":
+        return _binomial(read(e.args[0], n), rational_value(e.args[1]))
     value = read(e.args[0], n).number if len(e.args) == 1 else None
     if value is None or value.im != ZERO:
         raise UnsupportedError(f"{e.fn} in a sum of powers")
@@ -307,6 +311,16 @@ def _apply(e: Apply, n: Sym) -> ExpPoly:
     if e.fn == "abs":
         return real(value.re if value.re.sign() >= 0 else -value.re)
     raise UnsupportedError(f"{e.fn} in a sum of powers")
+
+
+def _binomial(upper: ExpPoly, m: Fraction | None) -> ExpPoly:
+    """``\\binom{u}{m} = \\frac{u(u-1)…(u-m+1)}{m!}`` for a small number ``m``."""
+    if m is None or m.denominator != 1 or not 0 <= m <= MAX_LOWER:
+        raise UnsupportedError("a binomial coefficient that is not a polynomial")
+    out = real(ONE)
+    for i in range(int(m)):
+        out = out * (upper + real(of(-i))) * real(of(Fraction(1, i + 1)))
+    return out
 
 
 def _wave(fn: str, angle: ExpPoly, n: Sym) -> ExpPoly:

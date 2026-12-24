@@ -26,7 +26,7 @@ from typing import Final
 from incal.algebra import poly
 from incal.core.rules import Context
 from incal.core.steps import Derivation, Level, Param, Step
-from incal.ir.build import add, mul, neg, num
+from incal.ir.build import add, mul, neg, num, sub
 from incal.ir.nodes import (
     REALS,
     And,
@@ -346,6 +346,8 @@ class _Solver:
         singles = [s for s in _parts(own) if isinstance(s, (Eq, Ne)) and s.lhs == self.x]
         out = inside
         for s in singles:
+            if isinstance(s, Eq) and _holds_for(out, self.x, s.rhs):
+                continue
             wider = Or((out, s)) if isinstance(s, Eq) else And((out, s))
             before, after = statement_set(out, self.x), statement_set(wider, self.x)
             if after is None or before is None:
@@ -489,6 +491,18 @@ def _numbers(front: Expr, w: Expr, c: Expr, n: Sym) -> Expr:
     if not (below and isinstance(c, Frac)):
         return term
     return Frac(tidy_term(mul(front, c.num, _nth(w, n))), c.den)
+
+
+def _holds_for(statement: Expr, x: Sym, v: Expr) -> bool:
+    """``-1 < sx < 1`` holds for ``x = 0``, whatever ``s`` is."""
+    found = []
+    for e in _parts(statement):
+        at = substitute(e, {x: v})
+        if not isinstance(at, (Lt, Le)):
+            return False
+        gap = number_sign(tidy_term(sub(at.rhs, at.lhs)))
+        found.append(gap is not None and (gap[0] > 0 or (isinstance(at, Le) and gap == (0, False))))
+    return isinstance(statement, And) and all(found)
 
 
 def _nth(w: Expr, n: Sym) -> Expr:

@@ -465,10 +465,28 @@ def converges_at(series: Sum, x: Sym, v: Expr) -> bool | None:
     try:
         if undefined_term(here) is not None:
             return False
+        if free_letters(here.expr) - {here.var} and _is_nothing(here):
+            return True
         term = _without_letters(here.expr, here.var)
         return verdict(term, here.var) is not Verdict.DIVERGENT
     except _UNDECIDED:
         return None
+
+
+def _is_nothing(series: Sum) -> bool:
+    """Every term has a factor ``0^k`` with ``k \\ge 1``: ``s^n \\cdot
+    0^{n+1}``."""
+    first = rational_value(series.lower)
+    if first is None:
+        return False
+    for base, k in powers_of(series.expr, series.var):
+        line = read_polynomial(k, series.var) if rational_value(base) == 0 else None
+        if line is None or len(line) > 2:
+            continue
+        a, b = (*line, Fraction(0), Fraction(0))[:2]
+        if b >= 0 and a + b * first >= 1:
+            return True
+    return False
 
 
 def _without_zeros(e: Expr) -> Expr:

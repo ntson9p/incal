@@ -59,6 +59,7 @@ their work starts. The work packages are in docs/10.
 | `taylor` | a function, optionally a centre and a degree | the series, or the polynomial of that degree |
 | `series` | a function and a point (also `\infty`, `-\infty`, and one side: `0^+`) | its expansion there: Taylor, Laurent (at a pole), Puiseux (at a branch point) or asymptotic (at `\infty`), with a general term when there is a simple one, otherwise the first terms and `O(\ldots)` |
 | `auto`, `solve` | one or more recurrences, with or without first values | the closed form of each sequence |
+| `generating_function` (confirmed 2026-12-24) | a recurrence for one sequence, a formula `a_n = n^2`, or partial sums `a_n = \sum_{k=1}^{n} \frac{1}{k}` | its generating function `G(x) = \sum a_n x^n`, and the closed form of a recurrence |
 
 ### 3. Inputs (docs/04 §4.7)
 - **Sums and products:** `\sum_{k=1}^{n} k^2`, `\sum_{n=1}^{\infty} \frac{1}{n^2}`,
@@ -147,6 +148,7 @@ their work starts. The work packages are in docs/10.
 | recurrence without a first value | `a_{n} = C \cdot 2^{n} - 1`, `a_{n} = C_{1} \cdot 2^{n} + C_{2} \cdot 3^{n}` |
 | several sequences | `a_{n} = 2^{n},\ b_{n} = 2^{n} - 1` |
 | a sequence that repeats | `a_{n+3} = a_{n},\ a_{0} = 2,\ a_{1} = -1,\ a_{2} = \frac{1}{2}` |
+| `generating_function` | `G(x) = \frac{x}{1-x-x^{2}},\ F_{n} = \ldots`, with `\left|x\right| < \ldots` as an interval in `conditions` |
 
 A function without a simple general term (`\tan x`) gets the polynomial of
 degree 5 when no degree is given, with a note that says so. A function that
@@ -208,6 +210,13 @@ never without a proof of convergence.
   -\frac{1}{100}` ends before `a_{100}`), `recurrence-sign` asks for `a_n > 0`, and
   `recurrence-no-formula-elements` gives the first elements (`a_{n+1} = a_n^2 +
   1`). It does not claim that there is no formula.
+- **A generating function** (`generating_function`) begins at the first index
+  `s \ge 0` of the sequence: `G(x) = \sum_{n \ge s} a_n x^n`. When first values are
+  missing, they stay in the answer as letters `a_0`, `a_1`. A formula gets its
+  function only, since the elements are known. The interval where the series
+  converges stands in `conditions`; with letters in the denominator it is the
+  note `generating-near`. A series that converges only for `x = 0` (`a_n = n!`)
+  has no such function, which the answer says (`generating-diverges`).
 
 **Series with a letter** (P5.4). The variable is the letter in the base of
 the `n`-th power: the only one, or `x`, `y`, `z`, `w` or `t` among several
@@ -482,6 +491,16 @@ SymPy, and never taken from the step's own reasoning.
   one number changed at a time in all steps of 146 textbook recurrences (5,281
   wrong steps), the only ones that pass still say something true, such as
   `(r-3)^3 = 0` for `(r-3)^2 = 0`, which has the same solutions.
+- **Generating functions** (`incal.verify.generating`): the coefficients of `G`
+  follow exactly from the recurrence, one after the other, and every step is an
+  equation between power series. Two quotients of polynomials are equal when
+  their series agree up to a power that follows from their degrees, so the
+  first coefficients are a proof (`passed`); the degree of `G` is known from the
+  recurrence when its coefficients are constant and its right side is a sum of
+  `c\,n^k\rho^n`. For other functions, such as `-\ln(1-x)`, the first
+  coefficients agree (`numeric`). The interval is checked against the nearest
+  zero of the denominator, or against the growth of the coefficients. The
+  formula of the elements is checked like that of a recurrence.
 
 ### 7. Reference answers and engines
 In a first probe, SymPy (`summation`, `rsolve`, `series`) answered all 12
@@ -730,6 +749,13 @@ is asked at run time.
   `a_{n+1} = a_n^2 - 2` and what a linear change makes of it (`4a_n(1 - a_n)`,
   `2a_n^2 - 1`, Newton's method for `\sqrt{2}`). When the elements repeat after six
   steps or fewer, they are the answer instead of a formula.
+- A generating function: the recurrence times `x^n`, added up over all `n`; each
+  sum written with `G(x)`; solved for `G(x)`; partial fractions; and the
+  coefficients read from the geometric series and what follows from it
+  (`\frac{1}{(1-rx)^k}`, and fractions with `\cos\theta` for complex zeros). A formula
+  for `a_n` is taken apart into known series, and else its power series is
+  summed as in P5.4. When `G(x)` has no simple series (`\frac{1 - \ln(1-x)}{1-2x}`),
+  the elements come from the recurrence itself.
 - Several sequences: first the one that stands alone, then those that need only
   known ones; two that need each other by putting one into the other. For
   `T(\frac{n}{b})` the sequence `t_m = T(b^m)` is solved.
@@ -745,7 +771,7 @@ is asked at run time.
   series; `expansions`, `expansion_check` and `full_expansion` for expansions,
   `defined` and `pieces` for the sets in answers; `recurrences`,
   `recurrence_steps`, `exponential_polynomials`, `towers` and `denominators` for
-  recurrences. None of them uses SymPy.
+  recurrences; `generating` for generating functions. None of them uses SymPy.
 - Not decided (P5.2), and answered `series-convergence-unknown`:
   `\sum \frac{(-1)^n}{n + \sin n}` and its relatives (a wave below the
   fraction bar whose series converges only by its signs), `\sum \sin(n^2)`,
@@ -754,7 +780,8 @@ is asked at run time.
   whose convergence is an open problem.
 - Rule families `sum.*` (values), `conv.*` (tests), `pow.*` (where a series
   with a letter converges), `exp.*` (the same for a letter in an exponent),
-  `function.*` (its sum), `taylor.*`, `series.*` (expansions) and `rec.*`;
+  `function.*` (its sum), `taylor.*`, `series.*` (expansions), `rec.*` and
+  `gen.*` (generating functions);
   messages in `sums.ftl`, `series.ftl`, `values.ftl`, `power.ftl`,
   `exponents.ftl`, `functions.ftl`, `taylor.ftl`, `expansions.ftl` and
   `recurrences.ftl`.
@@ -799,6 +826,11 @@ is asked at run time.
   each other, right sides with a factorial or a fraction in second order,
   `T(n) = T(\frac{n}{2}) + T(\frac{n}{4}) + n`, and most that are not linear.
   Complex numbers in a recurrence are refused (`route-recurrence-real`).
+- Generating functions (P5.7) that are not found (`generating-no-function`,
+  `generating-no-recurrence`): `a_n = \frac{1}{n^2}` and `a_n = H_n^2` (new functions),
+  recurrences with `n` in a coefficient when no formula for the elements is found
+  (`a_{n+1} = na_n + 1`), those that are not linear (Catalan's convolution),
+  several sequences and `T(\frac{n}{2})`.
 - Not in these packages: double sums whose inner sum has no closed form,
   sums over other sets (`\sum_{d \mid n}`), upper and lower limits, series
   of matrices, uniform convergence, and lists with dots.

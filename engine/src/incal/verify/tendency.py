@@ -226,6 +226,8 @@ class Tendency:
             return s if s >= 0 or k % 2 else None
         if isinstance(e, Pow):
             return self._sign_of_power(e)
+        if isinstance(e, Apply) and e.fn == "binomial":
+            return 1 if self._is_choice(e) else None
         if isinstance(e, Apply) and len(e.args) == 1:
             s = self.sign(e.args[0])
             if e.fn == "exp":
@@ -403,7 +405,14 @@ class Tendency:
             return False
         return all(self.defined(c) for c in e.children())
 
+    def _is_choice(self, e: Apply) -> bool:
+        """``\\binom{u}{v}`` with ``0 \\le v \\le u``, a positive number."""
+        u, v = e.args
+        return self.sign(v) in (0, 1) and self.sign(add(u, Neg(v))) in (0, 1)
+
     def _function_defined(self, e: Apply) -> bool:
+        if e.fn == "binomial":
+            return self._is_choice(e)
         if len(e.args) != 1:
             return False
         u = e.args[0]

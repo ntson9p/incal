@@ -14,6 +14,7 @@ A sum without a formula stays in the answer: ``a_n = \sum_{k=1}^{n} \frac{1}{k}`
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass, replace
 
 from incal.algebra.factorials import shifted
@@ -29,6 +30,7 @@ from incal.ir.nodes import (
     Int,
     Mul,
     Ne,
+    Neg,
     Pow,
     Product,
     Sum,
@@ -58,6 +60,8 @@ from incal.solvers.recurrences.common import (
 from incal.solvers.sums import solve_sums
 from incal.verify.check import equivalent
 from incal.verify.recurrences import Initial, Recurrence
+
+_SURE = (VStatus.PASSED, VStatus.NUMERIC)
 
 
 @dataclass(frozen=True)
@@ -395,7 +399,7 @@ def _by_a_factor(f: _First) -> Solution | None:
         steps.append(fact("rec.factor", "rec-factor", plain, solution, params, children=made))
     after = moved(value, f.n, 1)
     change = cancelled(Frac(f.q, after))
-    if equivalent(mul(change, after), f.q).status not in (VStatus.PASSED, VStatus.NUMERIC):
+    if equivalent(mul(change, after), f.q).status not in _SURE:
         return None
     name = f.names.new("b c d u v")
     old = f.rec.element(f.name, f.n)
@@ -405,10 +409,15 @@ def _by_a_factor(f: _First) -> Solution | None:
     solved = solve_first_order(inner, f)
     if solved is None:
         return None
-    back = _multiplied(value, solved.formulas[name], constants=bool(solved.constants))
+    inside = solved.formulas[name]
+    letters = f.p.free_of(f.n) and (f.p.free_symbols() or _has_letters(inside, f.n))
+    back = _powers_apart(f.p, inside, f.n) if letters else None
+    if back is None or equivalent(back, mul(value, inside)).status not in _SURE:
+        back = _multiplied(value, inside, constants=bool(solved.constants))
     new = (name, Frac(old, value))
     whole = substituted(f.rec, "over-factor", new, inner, solved, back, {"factor": value})
-    return whole.after(steps)
+    needed = (Ne(f.p, Int(0)),) if f.p.free_of(f.n) and f.p.free_symbols() else ()
+    return replace(whole, conditions=(*needed, *whole.conditions)).after(steps)
 
 
 def _multiplied(value: Expr, inner: Expr, *, constants: bool) -> Expr:
@@ -419,3 +428,114 @@ def _multiplied(value: Expr, inner: Expr, *, constants: bool) -> Expr:
 
 
 __all__ = ["solve_first"]
+
+
+def _powers_apart(p: Expr, inside: Expr, n: Sym) -> Expr | None:
+    """``p^n`` times ``inside`` for a letter in a base, with the powers
+    cancelled: ``r^n(1 + \\frac{1}{r - s}) - \\frac{s^n}{r - s}`` for
+    ``r^n(\\frac{1 - (s/r)^n}{r - s} + 1)``."""
+    if any(isinstance(e, Sum) for _, e in inside.walk()):
+        return None
+    taken: dict[Expr, list[Expr]] = {}
+    rest: dict[Expr, list[Expr]] = {}
+    for negative, top, below in _monomials(inside, p, n):
+        count, above = 1, []
+        for e in (*top, *([] if below == Int(1) else [Frac(Int(1), below)])):
+            k, left = _as_power(e, p, n)
+            count += k
+            above += left
+        if count not in (0, 1):
+            return None
+        under = [e.den for e in above if isinstance(e, Frac) and e.num == Int(1)]
+        over = [e for e in above if not (isinstance(e, Frac) and e.num == Int(1))]
+        value = worked(_one(over))
+        (taken if count else rest).setdefault(worked(_one(under)), []).append(
+            neg(value) if negative else value
+        )
+    parts = [worked(_over(add(*tops), below)) for below, tops in rest.items()]
+    if taken:
+        front = positive_first(
+            flat(*(worked(_over(add(*tops), below)) for below, tops in taken.items()))
+        )
+        parts.insert(0, _front_power(front, Pow(p, n)))
+    return positive_first(flat(*parts))
+
+
+def _one(factors: list[Expr]) -> Expr:
+    return mul(*factors) if factors else Int(1)
+
+
+def _front_power(front: Expr, power: Expr) -> Expr:
+    """``\\frac{r^n}{r - 2}``, ``r^n(1 + c)``"""
+    if isinstance(front, Neg):
+        return neg(_front_power(front.arg, power))
+    if isinstance(front, Frac):
+        return Frac(_front_power(front.num, power), front.den)
+    if front == Int(1):
+        return power
+    return mul(power, front) if isinstance(front, Add) else times(front, power)
+
+
+def _monomials(e: Expr, p: Expr, n: Sym) -> Iterator[tuple[bool, list[Expr], Expr]]:
+    """The terms of ``e`` as sign, factors and denominator; sums with powers
+    of ``p`` in the numerators are multiplied out."""
+    if isinstance(e, Add):
+        for t in e.terms:
+            yield from _monomials(t, p, n)
+    elif isinstance(e, Neg):
+        yield from ((not s, top, below) for s, top, below in _monomials(e.arg, p, n))
+    elif isinstance(e, Frac):
+        for s, top, below in _monomials(e.num, p, n):
+            yield s, top, _under(below, e.den)
+    elif isinstance(e, Mul):
+        whole: list[tuple[bool, list[Expr], Expr]] = [(False, [], Int(1))]
+        for x in e.factors:
+            has_power = any(isinstance(y, Pow) and not y.exp.free_of(n) for _, y in x.walk())
+            parts = list(_monomials(x, p, n)) if has_power else [(False, [x], Int(1))]
+            whole = [(s != t, [*a, *b], _under(c, d)) for s, a, c in whole for t, b, d in parts]
+        yield from whole
+    else:
+        yield False, [e], Int(1)
+
+
+def _under(a: Expr, b: Expr) -> Expr:
+    """The product of two denominators."""
+    if Int(1) in (a, b):
+        return b if a == Int(1) else a
+    return mul(*(x for e in (a, b) for x in (e.factors if isinstance(e, Mul) else (e,))))
+
+
+def _as_power(e: Expr, p: Expr, n: Sym) -> tuple[int, list[Expr]]:
+    """``e`` as ``p^{kn}`` times other factors: ``(p^{n+1})`` is ``p^n``
+    times ``p``."""
+    if isinstance(e, Frac) and e.num == Int(1):
+        k = 0
+        kept: list[Expr] = []
+        for x in e.den.factors if isinstance(e.den, Mul) else (e.den,):
+            j, left = _as_power(x, p, n)
+            k -= j
+            kept += [Frac(Int(1), y) for y in left]
+        return k, kept
+    if not isinstance(e, Pow):
+        return 0, [e]
+    if isinstance(e.base, Frac) and e.base.den == p and e.exp == n:
+        return -1, [] if e.base.num == Int(1) else [Pow(e.base.num, n)]
+    terms = e.exp.terms if isinstance(e.exp, Add) else (e.exp,)
+    k = terms.count(n) - terms.count(Neg(n))
+    more = [t for t in terms if t not in (n, Neg(n))]
+    if e.base != p or abs(k) != 1 or len(more) != len(terms) - 1:
+        return 0, [e]
+    if not more:
+        return k, []
+    by = rational_value(add(*more))
+    if by is None or by.denominator != 1:
+        return 0, [e]
+    size = p if abs(by) == 1 else Pow(p, Int(abs(int(by))))
+    return k, [size if by > 0 else Frac(Int(1), size)]
+
+
+def _has_letters(e: Expr, n: Sym) -> bool:
+    """A power such as ``s^n`` with a letter in its base."""
+    return any(
+        isinstance(x, Pow) and not x.exp.free_of(n) and x.base.free_symbols() for _, x in e.walk()
+    )

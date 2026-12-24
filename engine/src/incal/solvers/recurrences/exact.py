@@ -14,16 +14,16 @@ here.
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from fractions import Fraction
 from itertools import product
-from math import isqrt, lcm
+from math import gcd, isqrt, lcm
 from typing import Final
 
 from incal.algebra import poly
 from incal.ir.build import add, mul, neg, num, sub
-from incal.ir.nodes import Apply, Const, ConstKind, Expr, Frac, Int, Neg, Root, Sym
+from incal.ir.nodes import Apply, Const, ConstKind, Expr, Frac, Int, Mul, Neg, Pow, Root, Sym
 from incal.verify.constants import (
     ONE,
     ZERO,
@@ -35,7 +35,7 @@ from incal.verify.constants import (
     of,
     power,
 )
-from incal.verify.exponential_polynomials import UNIT, Complex, on_circle, read
+from incal.verify.exponential_polynomials import UNIT, Complex, Letters, on_circle, read
 
 HALF: Final = Fraction(1, 2)
 PI: Final = Const(ConstKind.PI)
@@ -235,18 +235,31 @@ _ANGLES: Final = tuple(Fraction(k, 12) for k in range(1, 12))
 
 def angle(r: Radical) -> Expr:
     """``\\theta`` between 0 and ``\\pi`` with ``\\rho = R(\\cos\\theta +
-    i\\sin\\theta)``: a multiple of ``\\pi`` when it is one, else with an
-    arctangent."""
+    i\\sin\\theta)``: a multiple of ``\\pi`` when it is one, ``1`` for ``\\cos 1 +
+    i\\sin 1``, else with an arctangent."""
     size = inverse(r.size)
     re, im = r.value.re * size, r.value.im * size
     for turns in _ANGLES:
         at = on_circle(_pi(turns))
         if (at.re - re).is_nothing and (at.im - im).is_nothing:
             return mul(num(turns), PI)
+    for theta in _arguments(re):
+        at = on_circle(theta)
+        if (at.re - re).is_nothing and (at.im - im).is_nothing:
+            return expression(theta)
     t = r.value.im * inverse(r.value.re)
     slope = expression(t if t.sign() > 0 else -t)
     arc = Apply("arctan", (slope,))
     return arc if t.sign() > 0 else sub(PI, arc)
+
+
+def _arguments(c: Num) -> Iterator[Num]:
+    """``\\pm 1`` for ``\\cos 1``."""
+    for key, _ in c.parts:
+        for atom, _ in key:
+            if atom.call is not None and atom.call[0] == "cos":
+                yield atom.call[1]
+                yield -atom.call[1]
 
 
 # -- numbers as a textbook writes them -------------------------------------------------------------
@@ -264,7 +277,9 @@ def expression(c: Num) -> Expr:
         return _one_root(c)
     below = lcm(*(q.denominator for _, q in c.parts))
     parts = sorted(c.scaled(Fraction(below)).parts, key=lambda p: (len(p[0]) > 0, p[1] < 0))
-    top = add(*(_one_root(Num((p,))) for p in parts))
+    terms = [_one_root(Num((p,))) for p in parts]
+    first = next((i for i, t in enumerate(terms) if not isinstance(t, Neg)), 0)
+    top = add(terms[first], *terms[:first], *terms[first + 1 :])
     return top if below == 1 else mul_frac(top, Int(below))
 
 
@@ -299,6 +314,53 @@ def _one_root(c: Num) -> Expr:
 
 def _times(k: int, root: Expr) -> Expr:
     return root if k == 1 else mul(Int(k), root)
+
+
+def with_letters(parts: Mapping[Letters, Num]) -> Expr:
+    """A sum of numbers times letters: ``a_1 - 5a_0``, ``\\frac{a_0 + a_1}{2}``. The
+    number without letters comes last."""
+    items = sorted(parts.items(), key=lambda p: (not p[0], [(s.name, q) for s, q in p[0]]))
+    if not items:
+        return Int(0)
+    keys = {key for _, c in items for key, _ in c.parts}
+    if len(items) > 1 and len(keys) == 1 and all(len(c.parts) == 1 for _, c in items):
+        (key,) = keys
+        sizes = [c.parts[0][1] for _, c in items]
+        common = Fraction(gcd(*(q.numerator for q in sizes)), lcm(*(q.denominator for q in sizes)))
+        if common != 1 or key:
+            front = expression(Num(((key, common),)))
+            inside = _sum_of([(k, of(q / common)) for (k, _), q in zip(items, sizes, strict=True)])
+            top, below = (front.num, front.den) if isinstance(front, Frac) else (front, Int(1))
+            if top != Int(1):
+                inside = mul(*(top.factors if isinstance(top, Mul) else (top,)), inside)
+            return inside if below == Int(1) else Frac(inside, below)
+    return _sum_of(items)
+
+
+def _sum_of(items: Iterable[tuple[Letters, Num]]) -> Expr:
+    """The terms, a positive one first."""
+    terms = []
+    for letters, c in items:
+        powers = [s if q == 1 else Pow(s, Int(q)) for s, q in letters]
+        value = expression(c)
+        minus = isinstance(value, Neg)
+        front = value.arg if isinstance(value, Neg) else value
+        factors = [] if front == Int(1) and powers else [front]
+        if powers and isinstance(front, Mul):
+            factors = list(front.factors)
+        if powers and isinstance(front, Frac):
+            top = [] if front.num == Int(1) else [front.num]
+            whole: Expr = Frac(mul(*top, *powers), front.den)
+        else:
+            whole = mul(*factors, *powers)
+        terms.append(neg(whole) if minus else whole)
+    first = next((i for i, t in enumerate(terms) if not isinstance(t, Neg)), 0)
+    return add(terms[first], *terms[:first], *terms[first + 1 :])
+
+
+def is_plain(c: Num) -> bool:
+    """Only numbers and square roots, no ``\\cos 1``."""
+    return not set(_atoms(c)) - {"root"}
 
 
 # -- linear equations ------------------------------------------------------------------------------
@@ -370,5 +432,7 @@ __all__ = [
     "expression",
     "factors",
     "inverse_matrix",
+    "is_plain",
     "roots",
+    "with_letters",
 ]

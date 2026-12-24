@@ -196,10 +196,10 @@ def times(c: Expr, e: Expr) -> Expr:
         size_ = top if below == Int(1) else Frac(top, below)
         return size_ if q > 0 else neg(size_)
     if isinstance(c, Neg):
-        return neg(mul(c.arg, e))
+        return neg(times(c.arg, e))
     if isinstance(c, Add) and all(isinstance(t, Neg) for t in c.terms):
         return neg(mul(add(*(t.arg for t in c.terms if isinstance(t, Neg))), e))
-    return mul(c, e)
+    return mul(*(c.factors if isinstance(c, Mul) else (c,)), e)
 
 
 def read_linear(rec: Recurrence, eq: Eq) -> Linear | None:

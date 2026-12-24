@@ -66,6 +66,7 @@ from incal.solvers.recurrences.exact import (
     expression,
     inverse_matrix,
     roots,
+    with_letters,
 )
 from incal.solvers.system.common import items_of
 from incal.solvers.system.solver import solve_system
@@ -78,7 +79,7 @@ from incal.verify.constants import (
     UnsupportedError,
     inverse,
 )
-from incal.verify.exponential_polynomials import Complex, ExpPoly, read
+from incal.verify.exponential_polynomials import Complex, ExpPoly, Letters, read
 from incal.verify.recurrences import Initial, Recurrence
 
 IMAGINARY: Final = Const(ConstKind.I)
@@ -207,7 +208,7 @@ def _homogeneous(  # noqa: PLR0917 - the parts of the method
                     polar,
                     {
                         "size": expression(x.size),
-                        "angle": _angle_times(angle(x), Int(1)),
+                        "angle": angle_times(angle(x), Int(1)),
                         "r": r,
                         "n": rec.n,
                     },
@@ -279,13 +280,13 @@ def _roots_said(found: Sequence[Radical], r: Sym) -> Expr:
 
 def _polar(x: Radical) -> Expr:
     """``\\sqrt{2}(\\cos\\frac{\\pi}{4} + i\\sin\\frac{\\pi}{4})``"""
-    at = _angle_times(angle(x), Int(1))
+    at = angle_times(angle(x), Int(1))
     turned = add(Apply("cos", (at,)), mul(IMAGINARY, Apply("sin", (at,))))
     size = expression(x.size)
     return turned if size == Int(1) else mul(size, turned)
 
 
-def _angle_times(at: Expr, n: Expr) -> Expr:
+def angle_times(at: Expr, n: Expr) -> Expr:
     """``\\frac{3n\\pi}{4}``, ``n\\arctan 2``."""
     if isinstance(at, Mul) and isinstance(at.factors[0], Frac):
         front, pi = at.factors[0], at.factors[-1]
@@ -293,7 +294,7 @@ def _angle_times(at: Expr, n: Expr) -> Expr:
         if front.num != Int(1):
             top = mul(front.num, *(top.factors if isinstance(top, Mul) else (top,)))
         return Frac(top, front.den)
-    return at if n == Int(1) else mul(n, at)
+    return at if n == Int(1) else n if at == Int(1) else mul(n, at)
 
 
 def _general_key(found: Sequence[Radical]) -> str:
@@ -322,7 +323,7 @@ def _group(x: Radical, parts: list[Part], n: Sym) -> Expr:
     for wave in ("cos", "sin"):
         front = _in_powers([p for p in parts if p.of.wave == wave], n)
         if front != Int(0):
-            at = _angle_times(angle(x), n)
+            at = angle_times(angle(x), n)
             waves.append(_product(front, Apply(wave, (at,))))
     inner = add(*waves)
     size = expression(x.size)
@@ -388,15 +389,13 @@ def collected(e: Expr, n: Sym) -> Expr | None:
     coefficients, or ``None`` for another kind of expression."""
     try:
         value = read(e, n)
-        found: dict[Basis, list[Expr]] = {}
+        found: dict[Basis, dict[Letters, Num]] = {}
         for (rho, letters), c in value.parts.items():
             sign = rho.im.sign()
-            powers = dict(letters)
-            k = powers.pop(n, Fraction(0))
             if sign < 0:
                 continue
-            if k.denominator != 1 or any(j.denominator != 1 for j in powers.values()):
-                return None
+            k = dict(letters).get(n, 0)
+            rest = tuple((s, j) for s, j in letters if s != n)
             waves = (
                 {"": c.re}
                 if not sign
@@ -405,13 +404,11 @@ def collected(e: Expr, n: Sym) -> Expr | None:
                     "sin": c.im.scaled(Fraction(-2)),
                 }
             )
-            more = [s if j == 1 else Pow(s, Int(int(j))) for s, j in powers.items()]
             for wave, size in waves.items():
                 if not size.is_nothing:
-                    front = expression(size)
-                    whole = times(front, mul(*more) if more[1:] else more[0]) if more else front
-                    found.setdefault(Basis(Radical(rho, 1), int(k), wave), []).append(whole)
-        parts = [Part(flat(*terms), b) for b, terms in found.items()]
+                    known = found.setdefault(Basis(Radical(rho, 1), k, wave), {})
+                    known[rest] = known.get(rest, ZERO) + size
+        parts = [Part(with_letters(c), b) for b, c in found.items()]
         if any(p.coefficient.free_symbols() for p in parts):
             return write(parts, n)
         return _final(parts, Int(0), n)
@@ -456,7 +453,7 @@ def _particular(  # noqa: PLR0917 - the parts of the method
     equations = _compared(put, unknowns, n)
     if equations is None:
         return None
-    solved = _solved_for(equations, unknowns, ctx)
+    solved = solved_for(equations, unknowns, ctx)
     if solved is None:
         return None
     values, more = solved
@@ -516,7 +513,7 @@ def _guessed(x: Radical, parts: list[Part], raised: int, n: Sym) -> Expr:
         back = Int(1) if x.value.re == ONE else Pow(expression(x.value.re), n)
         out = [front]
     else:
-        at = _angle_times(angle(x), n)
+        at = angle_times(angle(x), n)
         waves = [
             _product(_falling([p for p in parts if p.of.wave == w], n), Apply(w, (at,)))
             for w in ("cos", "sin")
@@ -604,7 +601,7 @@ def _equation(
     return Eq(lhs, expression(value) if not value.is_nothing else Int(0))
 
 
-def _solved_for(
+def solved_for(
     equations: list[Expr], letters: Sequence[Sym], ctx: Context
 ) -> tuple[dict[Expr, Expr], Step | None] | None:
     """The values of the letters, and a step for finding them."""
@@ -788,4 +785,13 @@ def _is_small(x: Radical) -> bool:
     return q is not None and q < 0 and q.denominator != 1
 
 
-__all__ = ["Part", "collected", "solve_constant", "values_of", "write"]
+__all__ = [
+    "UNKNOWNS",
+    "Part",
+    "angle_times",
+    "collected",
+    "solve_constant",
+    "solved_for",
+    "values_of",
+    "write",
+]

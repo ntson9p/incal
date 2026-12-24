@@ -471,6 +471,14 @@ hint.
   `\frac{n}{2}`. The assumption `sequence-call` says so; its other reading is
   the product (`product`). `T(n) = 2n` alone stays a product. The
   indices `n` and `\frac{n}{b}` go together in one recurrence for one sequence.
+- **Generating functions** (P5.7), task `generating_function`: the same recurrences
+  for one sequence, and also a formula (`a_n = n^2`, `a_n = \frac{1}{n!}`, `a_n =
+  \binom{m}{n}`) or partial sums (`a_n = \sum_{k=1}^{n} \frac{1}{k}`), which are
+  `route-recurrence-explicit` or an equation in the other tasks. The answer's
+  function has the name `G` and the letter `x`, or others when these are taken.
+  Without an answer: `generating-no-recurrence`, `generating-no-function`,
+  `generating-diverges`, `generating-start` (an index below 0) and
+  `generating-does-not-fit`; notes: `generating-near`.
 - Errors of the router for recurrences: `route-recurrence-form`,
   `route-recurrence-explicit` (every element has the same index),
   `route-recurrence-index` (two letters in the indices),

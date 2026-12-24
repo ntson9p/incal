@@ -32,6 +32,7 @@ from incal.ir.nodes import (
     Le,
     Limit,
     Lt,
+    Sum,
     Sym,
     Tuple,
 )
@@ -64,7 +65,10 @@ def recurrence_problem(expr: Expr, task: str) -> Problem:
             "route-recurrence-task",
             "a sequence takes the task auto or solve (its closed form) or generating_function",
         )
-    if any(isinstance(n, _CALCULUS) for _, n in expr.walk()):
+    sums = [e for _, e in expr.walk() if isinstance(e, _CALCULUS)]
+    if task in TASKS:  # a_n = \sum_{k=1}^{n} \frac{1}{k} is a formula
+        sums = [e for e in sums if not isinstance(e, Sum) or e.is_infinite or elements(e)]
+    if sums:
         raise RouteError(
             "route-recurrence-calculus",
             "a_n inside a sum, a limit, a derivative or an integral is not supported yet",

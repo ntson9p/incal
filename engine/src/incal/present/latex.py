@@ -453,7 +453,7 @@ class _Printer:
                 parts.append(f" + {s}")
         return "".join(parts)
 
-    def _mul(self, e: Mul, path: Path) -> str:
+    def _mul(self, e: Mul, path: Path, *, followed: bool = False) -> str:
         # Operator choices are made on the *plain* rendering, so highlight
         # markup can never hide a digit that needs a \cdot.
         plain = _Printer({}, color=False) if self.highlights else self
@@ -466,7 +466,8 @@ class _Printer:
             # A bare function argument runs on over the factors after it
             # (\sin x y is \sin(xy)) up to the next function name: close it
             # with brackets unless a function follows (\sin x\cos x).
-            closed = i < n - 1 and not _leads_with_function(e.factors[i + 1])
+            # The same after a product inside a product: 2\cos(1) \cdot x.
+            closed = followed if i == n - 1 else not _leads_with_function(e.factors[i + 1])
             if isinstance(f, (Integral, BigOperator)):
                 # 3\int f\,dx: the integral runs to its dx (a sum over every
                 # factor after it), so only the last factor goes without brackets
@@ -493,6 +494,8 @@ class _Printer:
             return self._wrap(fp, self._apply(f, fp, force_parens=True))
         if isinstance(f, Pow) and _is_fn_power(f) and closed:  # \sin^{2}(x)y
             return self._wrap(fp, self._pow(f, fp, force_parens=True))
+        if isinstance(f, Mul) and i == 0 and closed:
+            return self._wrap(fp, self._mul(f, fp, followed=True))
         return self.p(f, fp, PREC_MUL + 1 if i > 0 else PREC_MUL)
 
     def _wrap(self, path: Path, s: str) -> str:

@@ -137,6 +137,14 @@ keys are open sets, and the schema does not change.
   for every `n`. New rule ids `rec.*`, note keys `recurrence-one-constant`,
   `recurrence-constants` and `recurrence-powers-only`, and error keys
   `recurrence-…` and `route-recurrence-…` (docs/04 §4.7).
+- Task `generating_function` with full steps (P5.7): `F_{n+2} = F_{n+1} + F_n,\ F_0 = 0,\
+  F_1 = 1` is answered `G(x) = \frac{x}{1-x-x^2}` with the formula of `F_n` and the
+  interval where the series converges. Also for formulas (`a_n = n^2`, `a_n =
+  \binom{2n}{n}`, `a_n = \sin(n\theta)`) and partial sums. New rule ids `gen.*`, and note
+  and error keys `generating-…`.
+- Power series with a binomial coefficient below a polynomial (`\sum
+  \frac{1}{n+1}\binom{2n}{n}x^n`) and with a power of a letter (`\sum s^n x^{n+1}`) now
+  have their sums (P5.7).
 - `f^{(4)}(x)` is read as the fourth derivative of `f` (also for `g`, `h`, `F`
   and `G`), and derivatives of an order above 3 are printed so (P5.5).
 - `lim.continuous`: the limit goes inside a continuous function when what

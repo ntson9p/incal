@@ -18,10 +18,11 @@ from dataclasses import replace
 from fractions import Fraction
 from typing import Final
 
+from incal.algebra.closed_form import closed_form
 from incal.core.rules import Context
 from incal.core.steps import Derivation, Step, Verification, VStatus
-from incal.ir.build import num
-from incal.ir.nodes import Expr, Ge, Int, Ne, Pow
+from incal.ir.build import neg, num
+from incal.ir.nodes import Add, Expr, Frac, Ge, Int, Mul, Ne, Neg, Pow, Sym
 from incal.pipeline_analysis import unsolved
 from incal.present.document import math_doc
 from incal.present.latex import to_latex
@@ -56,7 +57,7 @@ from incal.verify.recurrences import (
     verify_formulas,
 )
 
-KINDS: Final = ("recurrence", "generating")
+KINDS: Final = ("recurrence",)
 _SHOWN: Final = (VStatus.PASSED, VStatus.NUMERIC)
 FIRST: Final = 6
 """How many elements are shown when there is no formula."""
@@ -70,9 +71,7 @@ def solve_recurrence_problem(source: str, problem: Problem, bundle: Bundle) -> S
     """The formula of a sequence, or the reason why there is none."""
     rec = problem.recurrence
     assert rec is not None
-    if problem.kind == "generating":
-        return unsolved(source, problem, bundle, "series-not-yet")
-    reason = _first_values(rec)
+    reason = first_values(rec)
     if reason is not None:
         return unsolved(source, problem, bundle, *reason)
     ctx = Context(variable=rec.n, locale=bundle.locale)
@@ -81,18 +80,18 @@ def solve_recurrence_problem(source: str, problem: Problem, bundle: Bundle) -> S
         found = (
             None
             if repeats is not None
-            else solve_recurrence(_without_extra(rec), Names.of(rec), ctx)
+            else solve_recurrence(without_extra(rec), Names.of(rec), ctx)
         )
     except RecurrenceError as gone:
         params = {k: _math(v) if isinstance(v, Expr) else v for k, v in gone.params.items()}
         return unsolved(source, problem, bundle, gone.key, params)
     if found is not None:
-        wrong = _wrong_values(rec, found)
+        wrong = wrong_values(rec, found)
         if wrong is not None:
             return unsolved(source, problem, bundle, *wrong)
-    shown = None if found is None else _confirmed(rec, found)
+    shown = None if found is None else confirmed(rec, found)
     notes = [] if found is None else _notes(rec, found)
-    conditions: Sequence[Expr] = () if found is None else _conditions(rec, found)
+    conditions: Sequence[Expr] = () if found is None else conditions_of(rec, found)
     if shown is None:
         shown, conditions = repeats or _repeating(rec, MAX_PERIOD), ()
         notes = []
@@ -111,13 +110,13 @@ def solve_recurrence_problem(source: str, problem: Problem, bundle: Bundle) -> S
     return doc
 
 
-def _wrong_values(rec: Recurrence, found: Solution) -> Note | None:
+def wrong_values(rec: Recurrence, found: Solution) -> Note | None:
     """The sequence ends (``a_n = \\frac{1}{n - 100}``), or a value that is given on
     top of the others is not the one that follows from them."""
     last = ends_at(rec, found.formulas)
     if last is not None:
         return "recurrence-stops", {"element": _math(rec.element(last[0], Int(last[1])))}
-    kept = _without_extra(rec).initial
+    kept = without_extra(rec).initial
     for i in rec.initial:
         if i not in kept:
             at = element_value(rec, found.formulas[i.name], i.place)
@@ -127,35 +126,59 @@ def _wrong_values(rec: Recurrence, found: Solution) -> Note | None:
     return None
 
 
-def _conditions(rec: Recurrence, found: Solution) -> tuple[Expr, ...]:
+def conditions_of(rec: Recurrence, found: Solution) -> tuple[Expr, ...]:
     """The conditions of the solution, and that denominators with letters
     are not 0: ``Cn + 1 \\neq 0``."""
-    out = list(found.conditions)
-    stated = {s for c in out if isinstance(c, Ne) for s in c.free_symbols()}
+    out = [
+        c
+        for e in found.conditions
+        for c in (_not_zero(e.lhs) if isinstance(e, Ne) and e.rhs == Int(0) else [e])
+    ]
     for f in found.formulas.values():
         for d in denominators(f, rec.n, rec.start):
             letters = {s for s in d.e.free_symbols() if s != d.n}
-            if letters and d.n == rec.n and not letters <= stated and _can_be_zero(d.e):
-                out.append(Ne(d.e, Int(0)))
+            if letters and d.n == rec.n and _can_be_zero(d.e):
+                out.extend(_not_zero(d.e))
     return tuple(dict.fromkeys(out))
+
+
+def _not_zero(e: Expr) -> list[Expr]:
+    """``r \\neq 1`` for ``(r - 1)^2 \\neq 0``"""
+    e = closed_form(e)
+    if isinstance(e, Neg):
+        return _not_zero(e.arg)
+    if isinstance(e, Pow) and isinstance(e.exp, Int) and e.exp.value > 0:
+        return _not_zero(e.base)
+    if isinstance(e, Mul | Frac):
+        parts = e.factors if isinstance(e, Mul) else (e.num, e.den)
+        return [c for f in parts if f.free_symbols() for c in _not_zero(f)]
+    if isinstance(e, Add) and len(e.terms) == 2:
+        for t, other in (e.terms, e.terms[::-1]):
+            if isinstance(t, Sym):
+                return [Ne(t, closed_form(neg(other)))]
+            if isinstance(t, Neg) and isinstance(t.arg, Sym):
+                return [Ne(t.arg, other)]
+            if isinstance(t, Mul) and isinstance(t.factors[0], Int) and len(t.factors) == 2:
+                return [Ne(t.factors[1], closed_form(Frac(neg(other), t.factors[0])))]
+    return [Ne(e, Int(0))]
 
 
 def _can_be_zero(e: Expr) -> bool:
     return not (isinstance(e, Pow) and not e.base.free_symbols())
 
 
-def _confirmed(rec: Recurrence, found: Solution) -> tuple[Derivation, Verification] | None:
+def confirmed(rec: Recurrence, found: Solution) -> tuple[Derivation, Verification] | None:
     """The solution with its checks, when every step and the answer pass."""
-    symbolic = _symbolic_check()
+    symbolic = symbolic_check()
     answer = verify_formulas(rec, found.formulas, found.constants, found.conditions, symbolic)
     if answer.status not in _SHOWN:
         return None
     d = Derivation(problem_of(rec), whole_answer(rec, found.formulas), found.steps, 0.0)
-    d = verify_recurrence(d, _without_extra(rec), found.conditions, symbolic)
+    d = verify_recurrence(d, without_extra(rec), found.conditions, symbolic)
     return _together(d, answer)
 
 
-def _symbolic_check() -> SymbolicCheck:
+def symbolic_check() -> SymbolicCheck:
     from incal import oracle  # noqa: PLC0415 - SymPy loads lazily
 
     return oracle.symbolic_equal
@@ -184,7 +207,7 @@ def _own(step: Step) -> Verification:
 
 
 # -- the first values ------------------------------------------------------------------------------
-def _without_extra(rec: Recurrence) -> Recurrence:
+def without_extra(rec: Recurrence) -> Recurrence:
     """Only the first values that the others follow from, when all of these
     are given."""
     needed = set(places(rec))
@@ -194,7 +217,7 @@ def _without_extra(rec: Recurrence) -> Recurrence:
     return replace(rec, initial=kept)
 
 
-def _first_values(rec: Recurrence) -> Note | None:
+def first_values(rec: Recurrence) -> Note | None:
     """The reason why these first values have no sequence."""
     orbit = None if rec.base > 1 else orbit_of(rec)
     if orbit is None:
@@ -273,4 +296,14 @@ def _math(e: Expr) -> MathValue:
     return MathValue(to_latex(e), to_text(e))
 
 
-__all__ = ["KINDS", "solve_recurrence_problem"]
+__all__ = [
+    "KINDS",
+    "Note",
+    "conditions_of",
+    "confirmed",
+    "first_values",
+    "solve_recurrence_problem",
+    "symbolic_check",
+    "without_extra",
+    "wrong_values",
+]
