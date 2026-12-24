@@ -37,6 +37,10 @@ GENERAL = [
     (r"y'=\frac{x+y}{x}", r"y = x(\ln \left|x\right| + C)"),
     (r"y'=(x+y)^2", r"y = \tan(x + C) - x"),
     (r"y'=\frac{1}{x+y}", r"x = Ce^{y} - y - 1"),
+    # letters; the constant solutions need a/b < 0, where this form does not hold
+    (r"y'=a+by^2", r"y = \sqrt{\frac{a}{b}}\tan\left(bx\sqrt{\frac{a}{b}} + C\right)"),
+    # y = a is the solution with C = 0
+    (r"y'=a^2-y^2", r"y = \frac{a(1 + Ce^{-2ax})}{1 - Ce^{-2ax}} \text{ or } y = -a"),
     # the solutions that a division has lost
     (r"y'=y^2", r"y = -\frac{1}{x + C} \text{ or } y = 0"),
     (r"y'+y=y^2", r"y = \frac{1}{1 + Ce^{x}} \text{ or } y = 0"),
@@ -68,6 +72,13 @@ STARTING: list[tuple[str, str, list[str], str | None]] = [
         SEVERAL,
     ),
     (r"y'=3y^{2/3},\ y(0)=0", r"y = x^{3} \text{ or } y = 0", [r"x \ge 0"], SEVERAL),
+    # one condition says it: x > -2 follows from x >= -1
+    (
+        r"y'=\frac{1}{x+2}\sqrt{y+1},\ y(-1)=-1",
+        r"y = \frac{\ln^{2}(x + 2)}{4} - 1 \text{ or } y = -1",
+        [r"x \ge -1"],
+        SEVERAL,
+    ),
     (
         r"y=xy'-(y')^2,\ y(2)=1",
         r"y = x - 1 \text{ or } y = \frac{x^{2}}{4}",
@@ -78,6 +89,13 @@ STARTING: list[tuple[str, str, list[str], str | None]] = [
     (r"xy'=2y,\ y(0)=0", r"y = Cx^{2}", [], ANY),
     # the equation has no value at the start
     (r"y'=\frac{1}{2\sqrt{x}},\ y(0)=1", r"y = \sqrt{x} + 1", ["x > 0"], EDGE),
+    # a function that has no value at 0
+    (
+        r"y'=\frac{e^x}{x},\ y(1)=0",
+        r"y = \operatorname{Ei}(x) - \operatorname{Ei}(1)",
+        ["x > 0"],
+        None,
+    ),
     # letters
     (r"y'=ky,\ y(0)=y_0", r"y = y_{0}e^{kx}", [], None),
     (r"y'=\frac{y}{x},\ y(x_0)=y_0", r"y = \frac{xy_{0}}{x_{0}}", [r"x_{0} \neq 0"], None),
@@ -149,7 +167,7 @@ def test_general_solutions(equation: str, answer: str) -> None:
     assert document["status"] == "full_steps"
     assert _answer(document) == (answer, ONE)
     assert _verified(document["steps"])
-    _check_with_sympy(equation, answer, [])
+    _check_with_sympy(equation, answer, _relations([c["latex"] for c in document["conditions"]]))
 
 
 @pytest.mark.parametrize(("equation", "answer", "where", "note"), STARTING)
@@ -195,6 +213,11 @@ NOT_USED = "But we do not find the one with"
         (r"y'=ay+b,\ y(0)=1,\ y(1)=2", NOT_USED),
         (r"y'=\frac{1}{x},\ y(0)=1", "does not say which solution starts there"),
         (r"y'=\frac{1}{x},\ y(-1)=0,\ y(1)=0", "the other value is given outside of this interval"),
+        # numbers such as \sqrt{-1} may not come into an answer
+        (r"y'=\sqrt{y},\ y(0)=-1", r"a part of the equation has no value: \(\sqrt{-1}\)"),
+        (r"y'=\ln y,\ y(0)=-1", r"a part of the equation has no value: \(\ln(-1)\)"),
+        (r"y'=xy^{3/2},\ y(1)=-1", "a part of the equation has no value"),
+        (r"y'=\sqrt{-1-y^2}", NO_FORMULA),
     ],
 )
 def test_refusals_say_why(equation: str, reason: str) -> None:

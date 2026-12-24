@@ -57,6 +57,7 @@ def test_arity_is_checked(fn: str, count: int) -> None:
 # -- values: mpmath's conventions (parameter m = k^2, principal branches) ----------------
 T = mpmath.mpf(3) / 10  # x = 3/10 below
 VALUES: list[tuple[Expr, object]] = [
+    (ap("li", Int(0)), lambda: mpmath.li(0)),  # 0, the end of its domain
     (ap("EllipticF", x, HALF), lambda: mpmath.ellipf(T, 0.5)),
     (ap("EllipticE", x, HALF), lambda: mpmath.ellipe(T, 0.5)),
     (ap("EllipticE", x), lambda: mpmath.ellipe(T)),

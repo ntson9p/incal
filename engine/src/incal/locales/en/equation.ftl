@@ -111,6 +111,9 @@ eq-no-real-root-square = This is a quadratic in { $u } with \(a = { $a }\), \(b 
 eq-quadratic-formula-square = This is a quadratic in { $u } that does not factor over the rational numbers. The quadratic formula with \(a = { $a }\), \(b = { $b }\) and \(c = { $c }\) gives its two values; the discriminant is \(b^2 - 4ac = { $d }\).
     .title = Use the quadratic formula for { $u }
 
+eq-reduce-roots = We collect like terms and reduce the fractions.
+    .title = Simplify the solutions
+
 eq-simplify-roots = We take the perfect squares out of the square root and reduce the fractions.
     .title = Simplify the solutions
 

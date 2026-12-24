@@ -5,6 +5,7 @@
   x^{5/2}``, ``\\frac{\\sin x}{\\cos x} = \\tan x``, cancelling);
 * ``int.expand``: multiply out (``(x + 1)^2 = x^2 + 2x + 1``) and split a
   fraction over a monomial (``\\frac{x^2 + 1}{x} = x + \\frac{1}{x}``);
+* ``int.minus_in_front``: ``\\frac{1}{-x^2 - 1} = -\\frac{1}{x^2 + 1}``
 * ``int.complete_square``: ``x^2 + 2x + 5 = (x + 1)^2 + 4`` in a denominator
   or under a square root, for the arctangent, arcsine and logarithm entries;
   the linear coefficient may be a surd (``x^2 + \\sqrt{2}x + 1``), and a
@@ -278,6 +279,30 @@ def _replace_node(e: Expr, old: Expr, new: Expr) -> Expr:
     return replace(e)
 
 
+# -- a denominator that is always negative ----------------------------------------------------
+def _minus_in_front(node: Integral, search: Search) -> Iterator[Derivation]:
+    """``\\frac{N}{-x^2 + x - 2} = -\\frac{N}{x^2 - x + 2}``: a quadratic that is never 0 is
+    a sum of squares when its leading coefficient is positive."""
+    x, f = node.var, node.expr
+    if not isinstance(f, Frac):
+        return
+    p = as_poly(f.den, x)
+    if p is None or poly.degree(p) != 2 or p[2] > 0 or p[1] * p[1] >= 4 * p[0] * p[2]:
+        return
+    g = Neg(Frac(f.num, _turned(f.den)))
+    params: dict[str, Param] = {"q": f.den, "f": f, "g": g}
+    found = rewritten(node, g, "int.minus_in_front", "int-minus-in-front", params, search, 0.3)
+    if found is not None:
+        yield found
+
+
+def _turned(q: Expr) -> Expr:
+    """``x^2 - x + 2`` for ``-x^2 + x - 2``"""
+    if not isinstance(q, Add):
+        return tidy(Neg(q))
+    return Add(tuple(tidy(t.arg if isinstance(t, Neg) else Neg(t)) for t in q.terms))
+
+
 # -- multiplying by the conjugate ------------------------------------------------------------
 def _conjugate(node: Integral, search: Search) -> Iterator[Derivation]:
     """``\\frac{N}{t_1 + t_2} = \\frac{N(t_1 - t_2)}{t_1^2 - t_2^2}`` where each
@@ -329,6 +354,7 @@ METHODS = [
     Method("int.exp_log", 0.4, _exp_logs),
     Method("int.rewrite_simplify", 0.4, _simplify),
     Method("int.expand", 0.6, _expand),
+    Method("int.minus_in_front", 0.3, _minus_in_front),
     Method("int.complete_square", 0.8, _complete_square),
     Method("int.conjugate", 0.5, _conjugate),
 ]

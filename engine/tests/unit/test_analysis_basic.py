@@ -8,6 +8,7 @@ values; never from the engine itself. Where SymPy is known to be wrong
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 import mpmath
@@ -165,6 +166,32 @@ def test_points_left_out_are_where_sympy_says_f_is_undefined(source: str) -> Non
     for i in items:
         if isinstance(i, In):
             assert _sympy_set(i.set).is_superset(expected)
+
+
+@pytest.mark.parametrize(
+    ("source", "f"),
+    [
+        (r"\operatorname{Ei}(x-1)", lambda x: mpmath.ei(x - 1)),
+        (r"\operatorname{li}(x)", mpmath.li),
+        (r"\operatorname{Ci}(2-x)", lambda x: mpmath.ci(2 - x)),
+        (r"\operatorname{Chi}(x+3)", lambda x: mpmath.chi(x + 3)),
+    ],
+)
+def test_the_domain_of_special_functions_is_where_mpmath_has_real_values(
+    source: str, f: Callable[[Any], Any]
+) -> None:
+    doc = solve(source, "domain")
+    assert doc["status"] == "full_steps", doc.get("error_key")
+    result = _verified(_definition(source), solve_domain).result
+    assert isinstance(result, In)
+    found = _sympy_set(result.set)
+    for k in range(-20, 21):
+        try:
+            v = f(mpmath.mpf(k) / 4)
+        except (ValueError, ZeroDivisionError):  # a logarithm of 0
+            v = mpmath.inf
+        real = bool(mpmath.isfinite(v)) and mpmath.im(v) == 0
+        assert (sympy.Rational(k, 4) in found) == real, (source, k)
 
 
 def test_a_part_whose_domain_is_not_known_is_refused() -> None:

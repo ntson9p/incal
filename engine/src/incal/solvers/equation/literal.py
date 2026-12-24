@@ -35,6 +35,7 @@ from dataclasses import replace
 from fractions import Fraction
 
 from incal.algebra.terms import Options, Term, expand, normalize, read_sum, write_sum
+from incal.algebra.values import square_part
 from incal.core.rules import Context
 from incal.core.steps import Derivation, Level, Param
 from incal.ir.build import add, mul, neg, num, power, sub
@@ -747,20 +748,42 @@ def _root(s: Steps, x: Sym, n: int) -> bool:
     if _is_zero(k):
         s.go(Eq(x, Int(0)), "eq.root", "eq-root-zero", {"x": x, "power": current.lhs, "k": k})
         return True
-    r = Root(k) if n == 2 else Root(k, Int(n))
+    square = _square_base(k) if n == 2 else None
+    r = square or (Root(k) if n == 2 else Root(k, Int(n)))
     params: dict[str, Param] = {"x": x, "power": current.lhs, "k": k, "n": n, "root": r}
     if n % 2 == 1:
         key = "eq-cube-root" if n == 3 else "eq-odd-root"
         s.go(Eq(x, r), "eq.root", key, params)
         return True
     both = Or((Eq(x, r), Eq(x, Neg(r))))
-    if Facts().nonnegative(k):
+    if square is not None or Facts().nonnegative(k):
         s.go(both, "eq.root", "eq-square-root" if n == 2 else "eq-even-root", params)
         return True
     condition = nonnegative_condition(k)
     key = "eq-square-root-parameter" if n == 2 else "eq-even-root-parameter"
     _go(s, both, "eq.root", key, {**params, **_stated((condition,))}, (condition,))
     return True
+
+
+def _square_base(k: Expr) -> Expr | None:
+    """``2a`` for ``4a^2``, ``\\sqrt 2\\,a`` for ``2a^2``: the solutions of ``x^2 = 4a^2`` are
+    ``\\pm 2a``, whatever the sign of ``a`` is."""
+    if isinstance(k, Frac):
+        above, below = _square_base(k.num), _square_base(k.den)
+        return None if above is None or below is None else Frac(above, below)
+    if isinstance(k, Mul):
+        bases = [_square_base(f) for f in k.factors]
+        found = [b for b in bases if b is not None]
+        return mul(*found) if len(found) == len(bases) else None
+    if isinstance(k, Int):
+        if k.value <= 0:
+            return None
+        whole, rest = square_part(k.value)
+        parts = [Int(whole)] * (whole != 1) + [Root(Int(rest))] * (rest != 1)
+        return mul(*parts) if parts else Int(1)
+    if isinstance(k, Pow) and isinstance(k.exp, Int) and k.exp.value > 0 and k.exp.value % 2 == 0:
+        return k.base if k.exp.value == 2 else Pow(k.base, Int(k.exp.value // 2))
+    return None
 
 
 # -- degree 2 -------------------------------------------------------------------------------------
@@ -786,22 +809,31 @@ def _quadratic(s: Steps, left: list[Expr], right: list[Expr], x: Sym, ctx: Conte
     d = expand(sub(power(b, 2), mul(Int(4), a, c)))
     plain = Facts()
     conditions: list[Condition] = list(nonzero_conditions(a))
-    if not plain.nonnegative(d):
+    if _square_base(d) is None and not plain.nonnegative(d):
         conditions.append(nonnegative_condition(d))
-    root = Root(d)
+    root = _square_base(d) or Root(d)
     top_plus = _top(b, root, 1)
     top_minus = _top(b, root, -1)
     bottom = expand(mul(Int(2), a))
     v1, v2 = _over(top_plus, bottom), _over(top_minus, bottom)
     params: dict[str, Param] = {"x": x, "a": a, "b": b, "c": c, "d": d}
     values = Or((Eq(x, v1), Eq(x, v2)))
-    if not conditions:
+    if conditions:
+        stated = tuple(conditions)
+        params.update(_stated(stated))
+        _go(s, values, "eq.quadratic_formula", "eq-quadratic-formula-parameter", params, stated)
+    else:
         s.go(values, "eq.quadratic_formula", "eq-quadratic-formula-parameter-real", params)
-        return True
-    stated = tuple(conditions)
-    params.update(_stated(stated))
-    _go(s, values, "eq.quadratic_formula", "eq-quadratic-formula-parameter", params, stated)
+    if not isinstance(root, Root):
+        shorter = Or((Eq(x, _reduced(v1)), Eq(x, _reduced(v2))))
+        if shorter != values:
+            s.go(shorter, "eq.simplify_roots", "eq-reduce-roots", level=Level.MINOR)
     return True
+
+
+def _reduced(e: Expr) -> Expr:
+    """``3a + b`` for ``\\frac{6a + 2b}{2}``"""
+    return min((e, normalize(e, CANCEL), expand(e)), key=_size)
 
 
 def _factor_out_unknown(s: Steps, a: Expr, b: Expr, x: Sym, ctx: Context) -> bool:

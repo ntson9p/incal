@@ -9,16 +9,19 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field, replace
+from fractions import Fraction
 from functools import cached_property
 from itertools import islice
+from math import gcd, lcm, prod
 from typing import Final
 
 from incal.algebra.closed_form import closed_form
 from incal.algebra.simplify import simplified, tidy
 from incal.algebra.terms import expand, is_positive
-from incal.algebra.values import exact_values
+from incal.algebra.values import Surd, exact_values, surd_expr, surd_of, times_sqrt
 from incal.core.rules import Context
 from incal.core.steps import Derivation, Level, Step, VStatus
+from incal.ir.build import num, power
 from incal.ir.nodes import (
     Add,
     And,
@@ -38,16 +41,21 @@ from incal.ir.nodes import (
 )
 from incal.ir.normal import rational_value
 from incal.ir.subst import free_letters, substitute
+from incal.present.latex import to_latex
 from incal.solvers.analysis import common as analysis
 from incal.solvers.integral import integrate
-from incal.solvers.integral.common import subproblem
+from incal.solvers.integral.common import constant_coefficients, subproblem
 from incal.verify.check import equivalent
 from incal.verify.odes import Ode, in_letters, jet
+from incal.verify.real_values import is_complex, undefined_part
 
 ZERO: Final = Int(0)
 ONE: Final = Int(1)
 SURE: Final = (VStatus.PASSED, VStatus.NUMERIC)
 PM: Final = Meta(hints=("pm",))
+
+type Found = tuple[Expr, tuple[Step, ...]] | None
+type Integrals = dict[tuple[str, Sym, bool], Found]
 
 
 class OdeError(Exception):
@@ -129,6 +137,11 @@ class Question:
     edge: bool = False
     """The equation has no value at the starting place, ``y' = \\frac{1}{2\\sqrt x}`` with
     ``y(0) = 1``: a solution next to it can still have the given value there."""
+    integrals: Integrals = field(default_factory=dict, compare=False, repr=False)
+    """The integrals looked for: several methods, and the question with and without its
+    starting values, need the same ones."""
+    missing: list[tuple[Expr, Sym]] = field(default_factory=list, compare=False, repr=False)
+    """The integrals that were not found, which takes the longest."""
 
     @property
     def x(self) -> Sym:
@@ -189,22 +202,48 @@ class Question:
         )
         return replace(step, conditions_added=conditions) if conditions else step
 
-    def antiderivative(self, f: Expr, v: Sym) -> tuple[Expr, tuple[Step, ...]] | None:
+    def antiderivative(self, f: Expr, v: Sym) -> Found:
         """``\\int f\\,dv`` without its constants, and the steps to it."""
         if f == ZERO:
             return ZERO, ()
+        key = (to_latex(f), v, self.positive)  # as it is written: the steps show it
+        if key not in self.integrals:
+            found = None if self._is_missing(f, v) else self._antiderivative(f, v)
+            self.integrals[key] = found
+            if found is None:
+                self.missing.append((f, v))
+        return self.integrals[key]
+
+    def _is_missing(self, f: Expr, v: Sym) -> bool:
+        """An integral that was not found before, up to its sign: ``\\int (y g - f)\\,dx``
+        needs ``\\int f\\,dx``, because it is ``-\\int f\\,dx`` for ``y = 0``."""
+        if self.ctx.fallback is None:
+            return False  # for the rules the form matters, for the engines it does not
+        left = f if v == self.y else neat(substitute(f, {self.y: ZERO}))
+        return any(
+            v == known and (same(left, e) or same(minus(left), e)) for e, known in self.missing
+        )
+
+    def _antiderivative(self, f: Expr, v: Sym) -> Found:
         goal = Integral(f, v)
         ctx = replace(self.ctx, variable=v)
         found = integrate(goal, ctx)
         if found is None and self.ctx.fallback is not None:
             found = self.ctx.fallback(goal, ctx)
+            if found is not None and _is_not_real(found.result):
+                return None
         if found is None:
             return None
         value = _plain_logs(found.result)
         if self.positive and v == self.x:
             value = substitute(value, {Apply("abs", (v,)): v})
-        value = shortest(value, expand(value))
+        value = short_roots(short_insides(shortest(value, expand(value)), v))
         return without_constants(value, v), (subproblem(goal, found),)
+
+
+def _is_not_real(e: Expr) -> bool:
+    """An engine found ``\\operatorname{erf}(\\sqrt{-1}\\,x)``."""
+    return is_complex(e) or undefined_part(e) is not None
 
 
 def _needs_positive(n: Expr, x: Sym) -> bool:
@@ -218,13 +257,127 @@ def _needs_positive(n: Expr, x: Sym) -> bool:
 
 
 def _plain_logs(e: Expr) -> Expr:
-    """``\\ln(1 + x^2)`` for ``\\ln|1 + x^2|``"""
+    """``\\ln(1 + x^2)`` for ``\\ln|1 + x^2|``, and ``|\\frac{u}{v}|`` for ``\\frac{|u|}{|v|}``"""
+    bars: dict[Expr, Expr] = {
+        n: Apply("abs", (Frac(n.num.args[0], n.den.args[0]),))
+        for _, n in e.walk()
+        if isinstance(n, Frac)
+        and isinstance(n.num, Apply)
+        and isinstance(n.den, Apply)
+        and n.num.fn == n.den.fn == "abs"
+    }
+    e = substitute(e, bars)
     new: dict[Expr, Expr] = {
         n: n.args[0]
         for _, n in e.walk()
         if isinstance(n, Apply) and n.fn == "abs" and is_positive(n.args[0])
     }
     return substitute(e, new)
+
+
+def short_roots(e: Expr) -> Expr:
+    """``\\frac{7\\arctan u}{\\sqrt{31}}`` for ``\\frac{35\\arctan u}{\\sqrt 5\\sqrt{155}}``"""
+    kids = e.children()
+    new = tuple(short_roots(k) for k in kids)
+    e = e if new == kids else e.rebuild(new)
+    if not isinstance(e, (Mul, Frac)):
+        return e
+    top, below = (factors_of(e.num), factors_of(e.den)) if isinstance(e, Frac) else (e.factors, ())
+    roots = sum(isinstance(f, Root) and isinstance(f.radicand, Int) for f in (*top, *below))
+    wholes = [[f.value for f in side if isinstance(f, Int)] for side in (top, below)]
+    if roots < 2 and not (roots and gcd(prod(wholes[0]), prod(wholes[1])) > 1):
+        return e
+    value: Surd = (Fraction(1), 1)
+    rest: list[list[Expr]] = [[], []]
+    for side, factors in enumerate((top, below)):
+        for f in factors:
+            number = surd_of(f)
+            if number is None or number[0] == 0:
+                rest[side].append(f)
+                continue
+            c, n = number if side == 0 else (1 / (number[0] * number[1]), number[1])
+            value = times_sqrt(value[0] * c, value[1], n)
+    return _with_number(value, *(product(*side) for side in rest))
+
+
+def _with_number(value: Surd, above: Expr, below: Expr) -> Expr:
+    """``\\frac{a}{2\\sqrt{89}\\,b}`` for ``\\frac{\\sqrt{89}}{178}\\cdot\\frac{a}{b}``"""
+    c, n = value
+    root = [Root(Int(n), Int(2))] if n > 1 else []
+    if c.denominator % n == 0:
+        return quotient(
+            product(num(c.numerator), above), product(num(c.denominator // n), *root, below)
+        )
+    return quotient(product(num(c.numerator), *root, above), product(num(c.denominator), below))
+
+
+def short_insides(e: Expr, v: Sym) -> Expr:
+    """``\\ln|5v^2 + 7v - 2|`` for ``\\ln|\\frac{89}{20} - 5(v + \\frac{7}{10})^2|``: what comes off
+    as a factor only changes the constant ``C``. And ``\\arctan\\frac{10v - 3}{\\sqrt{31}}`` for
+    ``\\arctan\\frac{10(v - \\frac{3}{10})}{\\sqrt{31}}``."""
+    new: dict[Expr, Expr] = {}
+    for n in dict.fromkeys(n for _, n in e.walk() if isinstance(n, Apply)):
+        assert isinstance(n, Apply)
+        inside = n.args[-1]
+        if n.fn == "ln" and _is_term(e, n):
+            bars = isinstance(inside, Apply) and inside.fn == "abs"
+            u = inside.args[0] if bars and isinstance(inside, Apply) else inside
+            (c, _), short = _factored(u, v)
+            if c < 0 and not bars:
+                continue
+            whole = Apply("abs", (short,)) if bars and not is_positive(short) else short
+        elif n.fn == "arctan" and not isinstance(inside, Frac):
+            continue
+        elif n.fn == "arctan":
+            value, short = _factored(inside, v)
+            whole = _with_number(value, short, ONE)
+        else:
+            continue
+        if size(whole) < size(inside):
+            new[n] = Apply(n.fn, (whole,))
+    return substitute(e, new)
+
+
+def _is_term(e: Expr, n: Expr) -> bool:
+    """``n`` stands in ``e`` as a term, with a number in front: ``2\\ln|v| + v``."""
+    for t in terms_of(e):
+        bare = t.arg if isinstance(t, Neg) else t
+        above = factors_of(bare.num) if isinstance(bare, Frac) else factors_of(bare)
+        if n in above:
+            others = [f for f in above if f != n]
+            below = [bare.den] if isinstance(bare, Frac) else []
+            return all(not f.free_symbols() for f in (*others, *below))
+    return False
+
+
+def _factored(u: Expr, v: Sym) -> tuple[Surd, Expr]:
+    """``u`` as a number times ``5v^2 + 7v - 2``, or times a quotient of such. The number is
+    1 when ``u`` is something else."""
+    none: Surd = (Fraction(1), 1)
+    if isinstance(u, Frac) and not u.den.free_of(v):
+        (a, m), above = _factored(u.num, v)
+        (b, n), below = _factored(u.den, v)
+        return times_sqrt(a / (b * n), m, n), quotient(above, below)
+    found = constant_coefficients(u, v)
+    top = surd_of(found[-1]) if found and len(found) > 1 else None
+    if found is None or top is None or top[0] == 0:
+        return none, u
+    parts: list[tuple[Surd, int]] = []
+    for degree, coefficient in enumerate(found):
+        for t in terms_of(expand(coefficient)):
+            s = surd_of(t)
+            if s is None:
+                return none, u
+            if s[0] != 0:
+                parts.append((times_sqrt(s[0] / (top[0] * top[1]), s[1], top[1]), degree))
+    common = lcm(*(s[0].denominator for s, _ in parts))
+    terms = [
+        product(
+            surd_expr((s[0] * common, s[1])), (ONE, v)[degree] if degree < 2 else power(v, degree)
+        )
+        for s, degree in sorted(parts, key=lambda p: (-p[1], p[0][1]))
+    ]
+    return (top[0] / common, top[1]), total(*terms)
 
 
 def without_constants(e: Expr, v: Sym) -> Expr:

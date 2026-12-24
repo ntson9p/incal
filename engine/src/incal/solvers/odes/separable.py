@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator, Sequence
 from dataclasses import replace
+from typing import Final
 
 from incal.algebra.simplify import simplified
 from incal.algebra.terms import is_positive
@@ -30,7 +31,12 @@ from incal.solvers.odes.common import (
 from incal.solvers.odes.reading import Slope, slope_of
 from incal.solvers.odes.relation import Right, Stage, solve_relation
 from incal.solvers.odes.separate import is_product, mixed_root, separate
+from incal.verify.check import conditions_hold
+from incal.verify.odes import draws
 from incal.verify.real_values import undefined_part
+
+MANY: Final = 5
+"""Values of the letters that must meet the conditions of an integral."""
 
 
 def direct(q: Question) -> Iterator[Solution]:
@@ -86,11 +92,13 @@ def separable(q: Question) -> Iterator[Solution]:
     if constant is None:
         return
     lost, found = constant
-    steps += found
     f, left = _reciprocal(q, k)
     right = q.antiderivative(h, q.x)
     if left is None or right is None:
         return
+    if lost and _never_together(_conditions(found), _conditions((*left[1], *right[1])), q):
+        lost, found = (), ()
+    steps += found
     apart = q.eq(product(f, q.slope), h)
     steps.append(q.fact("separate", last, apart))
     open_ = Eq(Integral(f, q.y), Integral(h, q.x))
@@ -112,7 +120,7 @@ def _reciprocal(q: Question, k: Expr) -> tuple[Expr, tuple[Expr, tuple[Step, ...
     ``\\frac{1}{\\tan y}``."""
     f = one_fraction(neat(quotient(ONE, k)), q.y)
     ways = dict.fromkeys((f, simplified(f), neat(_sines(f)), *_square_in_front(k, q.y)))
-    native = replace(q, ctx=replace(q.ctx, fallback=None))
+    native = replace(q, ctx=replace(q.ctx, fallback=None), integrals={}, missing=[])
     for way in ways:
         found = native.antiderivative(way, q.y)
         if found is not None:
@@ -192,6 +200,20 @@ def constant_solutions(
     many = len(lost) > 1 or any(s.domain is Domain.INTEGER for s in free_letters(said))
     key = "constants" if many else "constant"
     return lost, (q.fact("constant", last, said, params, children, key=key),)
+
+
+def _conditions(steps: Sequence[Step]) -> tuple[Expr, ...]:
+    return tuple(dict.fromkeys(c for top in steps for s in top.walk() for c in s.conditions_added))
+
+
+def _never_together(a: tuple[Expr, ...], b: tuple[Expr, ...], q: Question) -> bool:
+    """``y^2 = -a`` needs ``a \\le 0`` and ``\\int\\frac{dy}{a + y^2}`` needs ``a > 0``: then there
+    are no constant solutions."""
+    a, b = (tuple(c for c in few if c.free_of(q.x) and c.free_of(q.y)) for few in (a, b))
+    if not a or not b:
+        return False
+    places = [p for p in draws(ZERO, ZERO, 0, *a, *b) if conditions_hold(b, p)]
+    return len(places) > MANY and not any(conditions_hold(a, p) for p in places)
 
 
 def _has_no_zero(k: Expr, y: Sym) -> bool:

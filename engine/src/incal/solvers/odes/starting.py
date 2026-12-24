@@ -216,7 +216,44 @@ def _all_of(q: Question, general: Solution, found: list[Solution]) -> Solution:
     last = q.fact("start-several", either(general.parts), either(parts))
     where = tuple(dict.fromkeys(c for s in found for c in s.conditions))
     constants = tuple(dict.fromkeys(c for s in found for c in s.constants))
-    return Solution(parts, (*steps, last), constants, where)
+    return Solution(parts, (*steps, last), constants, _not_implied(q, where))
+
+
+def _not_implied(q: Question, where: tuple[Expr, ...]) -> tuple[Expr, ...]:
+    """Without ``x > -2`` when ``x \\ge -1`` is there too."""
+    kept = list(where)
+    for c in where:
+        rest = [d for d in kept if d != c]
+        span = _span(q, c)
+        if span is not None and any(_is_inside(_span(q, d), span) for d in rest):
+            kept = rest
+    return tuple(kept)
+
+
+type _End = tuple[Mpc, int]
+"""An end of an interval, and how far it is inside: 1 for ``x > a``, 0 for ``x \\ge a``."""
+
+
+def _span(q: Question, c: Expr) -> tuple[_End, _End] | None:
+    """The ends of ``x \\ge a`` and of ``a < x < b``, the second with its sign changed."""
+    items = c.items if isinstance(c, And) else (c,)
+    lo = hi = (mpmath.mpf("-inf"), 0)
+    for item in items:
+        if not isinstance(item, (Lt, Le, Gt, Ge)) or q.x not in (item.lhs, item.rhs):
+            return None
+        end = _value(q, item.rhs if item.lhs == q.x else item.lhs)
+        if end is None:
+            return None
+        found = 1 if isinstance(item, (Lt, Gt)) else 0
+        if isinstance(item, (Gt, Ge)) == (item.lhs == q.x):
+            lo = max(lo, (end, found))
+        else:
+            hi = max(hi, (-end, found))
+    return lo, hi
+
+
+def _is_inside(a: tuple[_End, _End] | None, b: tuple[_End, _End]) -> bool:
+    return a is not None and a[0] >= b[0] and a[1] >= b[1]
 
 
 def _same_part(a: Expr, b: Expr) -> bool:
@@ -329,7 +366,7 @@ def _values(q: Question, at: Eq, c: Sym) -> Iterator[tuple[Expr, tuple[Step, ...
         return
     real = Sym(c.name)
     goal = Eq(substitute(at.rhs, {c: real}), substitute(at.lhs, {c: real}))
-    by_hand = any(isinstance(n, (Apply, Root)) and n.free_of(c) for n in _with_letters(at))
+    by_hand = any(_is_unchecked(n, c) for _, n in at.walk())
     found = None if by_hand else solve_equation(goal, real, replace(q.ctx, variable=real))
     if found is not None and not isinstance(found.result, In):
         result = found.result
@@ -349,10 +386,12 @@ def _values(q: Question, at: Eq, c: Sym) -> Iterator[tuple[Expr, tuple[Step, ...
                 yield out, ()
 
 
-def _with_letters(e: Expr) -> Iterator[Expr]:
-    """The parts of ``a\\ln|b| + C`` that have letters. The methods for equations do not check
-    a letter inside of a logarithm or a root."""
-    return (n for _, n in e.walk() if free_letters(n))
+def _is_unchecked(n: Expr, c: Sym) -> bool:
+    """The methods for equations do not check a letter inside of a logarithm or a root, and
+    not ``\\frac{a(1 + C)}{1 - C}`` with a letter and ``C`` below the line."""
+    if isinstance(n, (Apply, Root)):
+        return n.free_of(c) and bool(free_letters(n))
+    return isinstance(n, Frac) and not n.den.free_of(c) and bool(free_letters(n) - {c})
 
 
 def _members(e: Expr) -> Iterator[Expr]:

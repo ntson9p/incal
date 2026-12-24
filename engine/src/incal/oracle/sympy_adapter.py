@@ -825,6 +825,27 @@ def symbolic_equal(a: Expr, b: Expr) -> bool | None:
     return _symbolic_equal(a, b)
 
 
+def _is_log_slope(e: sympy.Basic) -> bool:
+    """A product with ``sign(u)`` and ``1/|u|`` for a real ``u``."""
+    return isinstance(e, sympy.Mul) and bool(_with_sign_and_bars(e))
+
+
+def _log_slope(e: sympy.Mul) -> sympy.Expr:
+    """``u'/u`` for ``sign(u) u'/|u|``, which SymPy gives as the derivative of ``ln|u|`` and
+    does not simplify when ``u`` is a quotient."""
+    put = {f: 1 for u in _with_sign_and_bars(e) for f in (sympy.sign(u), 1 / sympy.Abs(u))}
+    return sympy.Mul(*(1 / u for u in _with_sign_and_bars(e)), *(put.get(f, f) for f in e.args))
+
+
+def _with_sign_and_bars(e: sympy.Mul) -> list[sympy.Expr]:
+    signs = [f.args[0] for f in e.args if isinstance(f, sympy.sign)]
+    return [
+        u
+        for u in signs
+        if 1 / sympy.Abs(u) in e.args and all(p.is_real for p in u.as_numer_denom())
+    ]
+
+
 _TRIG = (sympy.sin, sympy.cos, sympy.tan, sympy.cot, sympy.sec, sympy.csc)
 
 
@@ -835,6 +856,7 @@ def _symbolic_equal(a: Expr, b: Expr) -> bool | None:
     try:
         with time_limit(SYMBOLIC_SECONDS):
             diff = to_sympy(a).doit() - to_sympy(b).doit()
+            diff = diff.replace(_is_log_slope, _log_slope)
             if sympy.expand(diff) == 0:  # fast path: polynomial-like identities
                 return True
             trig = diff.has(*_TRIG) and not diff.has(sympy.Abs, sympy.Derivative)

@@ -170,6 +170,14 @@ def test_brackets_after_the_function() -> None:
     assert readings("y'=y(1-y)") == []
 
 
+def test_the_function_after_a_function_name() -> None:
+    """``\\cos x\\,y'`` is a product, as ``\\cos x\\,dx``: nobody means the cosine of ``xy'``."""
+    slope, cosine = Derivative(Y, X), Apply("cos", (X,))
+    assert expr(r"\cos x y'=1") == Eq(Mul((cosine, slope)), Int(1))
+    assert expr(r"\cos x\frac{dy}{dx}=1") == Eq(Mul((cosine, slope)), Int(1))
+    assert expr(r"y'=\cos xy") == Eq(slope, Apply("cos", (Mul((X, Y)),)))
+
+
 # -- values ----------------------------------------------------------------------------------------
 def test_values_next_to_an_equation() -> None:
     e = expr(r"y''+y=0,y(0)=1,y'(\pi)=2,y(x_0)=y_0")

@@ -66,6 +66,7 @@ from incal.verify.odes import (
     sides,
     solves,
     total_derivative,
+    without_real_value,
     worst,
 )
 from incal.verify.real_values import undefined_at
@@ -112,7 +113,7 @@ class _Checker:
     def verified(self, step: Step) -> Step:
         name = step.rule_id.removeprefix("ode.").replace("-", "_")
         check: Callable[[Step], Verification] = getattr(self, f"_{name}", self._says)
-        found = check(step)
+        found = without_real_value(step.after) or check(step)
         inner = self.inside(step)
         return replace(step, children=inner, verification=found)
 

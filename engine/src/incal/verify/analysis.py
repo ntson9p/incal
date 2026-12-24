@@ -232,6 +232,12 @@ def part_conditions(n: Expr, x: Sym) -> tuple[Expr, ...] | None:
             return (Gt(u, num(-1)), Lt(u, Int(1)))
         if n.fn == "arcosh":
             return (Ge(u, Int(1)),)
+        if n.fn == "Ei":
+            return (Ne(u, Int(0)),)
+        if n.fn == "li":
+            return (Ge(u, Int(0)), Ne(u, Int(1)))
+        if n.fn in ("Ci", "Chi"):
+            return (Gt(u, Int(0)),)
     if isinstance(n, Pow) and not n.exp.free_of(x) and not n.base.free_of(x):
         return (Gt(n.base, Int(0)),)
     return _condition_of(n, x)

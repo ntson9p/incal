@@ -53,6 +53,7 @@ from incal.ir.subst import free_letters, substitute
 from incal.verify.check import SymbolicCheck, conditions_hold, equivalent, seed_for
 from incal.verify.evaluate import Mpc, exact_value, mp_value
 from incal.verify.intervals import UnsupportedError, derivative
+from incal.verify.real_values import undefined_part
 
 DIGITS: Final = 40
 MORE: Final = 4
@@ -244,6 +245,10 @@ def solves(
 ) -> Verification:
     """The branch solves the equation at every point where it has real values
     and the ``conditions`` hold."""
+    for side in (branch.lhs, branch.rhs):
+        nothing = without_real_value(side)
+        if nothing is not None:
+            return nothing
     found = _holds_everywhere(ode, branch, conditions, symbolic)
     if found.status is not VStatus.FAILED or not _is_curve(branch):
         return found
@@ -257,6 +262,14 @@ def _holds_everywhere(
     ways = _constant_at_point(branch, values) if branch.formula is None else ({},)
     found = [_solves_with(ode, branch, values, own, conditions, symbolic) for own in ways]
     return _any_real(found)
+
+
+def without_real_value(e: Expr) -> Verification | None:
+    """The verdict on ``2\\sqrt{y} = x + 2\\sqrt{-1}``: numbers without a real value can cancel
+    in every check, and say nothing to a reader."""
+    if undefined_part(e, in_complex=False) is None:
+        return None
+    return Verification(VStatus.FAILED, "a part without a real value")
 
 
 def _any_real(found: Sequence[Verification]) -> Verification:
@@ -540,7 +553,8 @@ def fits(ode: Ode, branch: Branch, symbolic: SymbolicCheck | None = None) -> Ver
         elif g.order == 0:
             put: dict[Expr, Expr] = {ode.x: g.at, jet(branch.name, 0): g.value}
             a, b = substitute(branch.lhs, put), substitute(branch.rhs, put)
-            found.append(equivalent(a, b, symbolic, ode.conditions))
+            nothing = without_real_value(a) or without_real_value(b)
+            found.append(nothing or equivalent(a, b, symbolic, ode.conditions))
             continue
         else:
             first = next((h for h in ode.given if h.order == 0 and h.at == g.at), None)
@@ -568,5 +582,6 @@ __all__ = [
     "sides",
     "solves",
     "total_derivative",
+    "without_real_value",
     "worst",
 ]

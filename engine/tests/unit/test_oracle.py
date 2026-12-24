@@ -4,7 +4,7 @@ import pytest
 
 from incal import oracle
 from incal.ir.build import add, apply, deriv, frac, mul, power, sin, sqrt, sym
-from incal.ir.nodes import Dec, Expr, Int, Neg
+from incal.ir.nodes import Apply, Dec, Expr, Int, Neg, Sym
 from incal.present.latex import to_latex
 
 x = sym("x")
@@ -40,6 +40,16 @@ def test_decimals_are_exact() -> None:
 def test_symbolic_equal_never_says_different() -> None:
     assert oracle.symbolic_equal(x, add(x, Int(1))) is None
     assert oracle.symbolic_equal(deriv(power(x, 2), x), mul(Int(2), x)) is True
+
+
+def test_the_slope_of_a_logarithm_with_bars() -> None:
+    """SymPy writes ``sign(u) u'/|u|`` for it and does not find ``u'/u``."""
+    y = Sym("y")
+    u = frac(add(mul(Int(2), y), Int(-3)), add(mul(Int(2), y), Int(3)))
+    bars = Apply("ln", (Apply("abs", (u,)),))
+    slope = frac(Int(12), add(mul(Int(4), power(y, 2)), Int(-9)))
+    assert oracle.symbolic_equal(deriv(bars, y), slope) is True
+    assert oracle.symbolic_equal(deriv(bars, y), mul(Int(-1), slope)) is None
 
 
 def test_a_two_sided_limit_with_different_sides_is_an_oracle_error() -> None:

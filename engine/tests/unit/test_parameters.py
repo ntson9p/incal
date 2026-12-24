@@ -161,6 +161,14 @@ EQUATIONS = [
     r"a(x-1)=b",
     r"x^2+bx=0",
     r"ax^2=bx",
+    # perfect squares: no condition, and no \sqrt{a^2}
+    r"x^2=a^2",
+    r"4x^2=b^2c^4",
+    r"x^2=2a^2",
+    r"x^2=\frac{a^2}{b^2}",
+    r"x^2-6ax+9a^2=b^2",
+    r"x^2+2ax-3a^2=0",
+    r"3x^2+5ax-2a^2=0",
 ]
 
 
@@ -223,6 +231,22 @@ def test_steps_state_their_conditions() -> None:
     rules = [s["rule_id"] for s in doc["steps"]]
     assert rules == ["eq.root"]
     assert r"a \ge 0" in doc["steps"][0]["explanation"]
+
+
+@pytest.mark.parametrize(
+    ("source", "answer"),
+    [
+        (r"x^2=a^2", r"x = a \text{ or } x = -a"),
+        (r"x^2=12a^2", r"x = 2\sqrt{3}a \text{ or } x = -2\sqrt{3}a"),
+        (r"x^2-6ax+9a^2=b^2", r"x = 3a + b \text{ or } x = 3a - b"),
+        (r"x^2+2ax-3a^2=0", r"x = a \text{ or } x = -3a"),
+    ],
+)
+def test_the_root_of_a_square_is_written_out(source: str, answer: str) -> None:
+    doc = solve(source, "solve")
+    assert doc["answer"] is not None
+    assert doc["answer"]["latex"] == answer
+    assert doc["conditions"] == []
 
 
 def test_an_unknown_that_cancels_is_not_split_into_cases() -> None:

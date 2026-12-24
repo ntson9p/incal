@@ -510,6 +510,8 @@ def _apply_derivative(e: Apply, x: Sym) -> Expr:
         case "exp":
             return times(e)
         case "ln":
+            if isinstance(u, Apply) and u.fn == "abs":  # ln|v| has the slope v'/v
+                return Frac(derivative(u.args[0], x), u.args[0])
             return Frac(du, u)
         case "sin":
             return times(Apply("cos", (u,)))

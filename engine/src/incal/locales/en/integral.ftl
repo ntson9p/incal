@@ -220,6 +220,9 @@ int-reduction-quadratic = We use the reduction formula { $formula } with { $u } 
 int-expand = We multiply out the integrand, so that each term can be integrated on its own: { $f } = { $g }.
     .title = Expand the integrand
 
+int-minus-in-front = The denominator { $q } is negative for every value of the variable. We write the minus sign in front: { $f } = { $g }.
+    .title = Write the minus sign in front
+
 int-complete-square = We complete the square, { $q } = { $square }, to get a form from the table of integrals.
     .title = Complete the square
 

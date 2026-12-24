@@ -538,9 +538,6 @@ def _take_root(way: _Way, s: Stage, u: Expr, n: int) -> Stage:
     r = s.right
     root = Right(r.c, whole=_root(r.expr, n))
     index: dict[str, Expr | str | int] = {"n": Int(n)}
-    if r.is_product and (n % 2 or is_positive(r.e)):
-        inner = tidy(Pow(r.e, frac(ONE, Int(n))) if is_positive(r.e) else Root(r.e, Int(n)))
-        return way.go(s, u, replace(r, e=inner), "solve-root-constant", index)
     if n % 2:
         return way.go(s, u, root, "solve-root", index, around=1)
     key = "solve-square-root" if n == 2 else "solve-even-root"

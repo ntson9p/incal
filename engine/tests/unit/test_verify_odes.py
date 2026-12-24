@@ -186,6 +186,21 @@ def test_wrong_answers_are_refused(source: str, part: str) -> None:
     assert solves(ode, branch).status is VStatus.FAILED
 
 
+@pytest.mark.parametrize(
+    ("source", "part"),
+    [
+        (r"y' = \sqrt{y}", r"2\sqrt{y} - 2\sqrt{-1} = x"),
+        (r"y' = \sqrt{y}", r"2\sqrt{y} + \ln(-1) = x + \ln(-1)"),
+        (r"y' = y", r"y = \sqrt{-1}\sqrt{-1}e^x"),
+    ],
+)
+def test_numbers_without_a_real_value_are_refused(source: str, part: str) -> None:
+    ode = equation(source)
+    (branch,) = branches(ode, answer(ode, part))
+    found = solves(ode, branch)
+    assert (found.status, found.method) == (VStatus.FAILED, "a part without a real value")
+
+
 def test_an_answer_with_both_signs_has_its_parts() -> None:
     ode = equation(r"y' = \frac{x}{y}")
     both = answer(ode, r"y = \sqrt{x^2+C}", r"y = -\sqrt{x^2+C}")

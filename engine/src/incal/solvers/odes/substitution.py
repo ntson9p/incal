@@ -383,9 +383,14 @@ def _in_x_and_y(
                 continue
         else:
             continue
-        if size(left) + size(right) < size(eq.lhs) + size(eq.rhs):
+        if _weight(Eq(left, right), q.x) < _weight(eq, q.x):
             return (*parts[:i], q.eq(left, right), *parts[i + 1 :]), key
     return None
+
+
+def _weight(e: Expr, x: Sym) -> int:
+    """How hard ``e`` is to read: ``\\frac{y}{x}`` in the middle of it counts more."""
+    return size(e) + 2 * sum(isinstance(n, Frac) and not n.den.free_of(x) for _, n in e.walk())
 
 
 def _joined_logarithms(left: Expr, more: Expr, q: Question, x: Expr) -> Expr | None:
@@ -400,6 +405,8 @@ def _joined_logarithms(left: Expr, more: Expr, q: Question, x: Expr) -> Expr | N
     if n.denominator != 1:
         return None
     joined = neat(product(inside, power(x, int(n))))
+    if isinstance(joined, Neg):
+        joined = joined.arg  # it stands between bars
     if any(isinstance(e, Frac) for _, e in joined.walk()):
         return None
     inner = joined if is_positive(joined) or _is_even(joined) else Apply("abs", (joined,))

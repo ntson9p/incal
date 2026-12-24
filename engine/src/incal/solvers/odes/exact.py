@@ -28,7 +28,7 @@ from incal.solvers.odes.common import (
     total,
 )
 from incal.solvers.odes.reading import constants_where, slope_of
-from incal.solvers.odes.relation import Right, Stage, exponential, solve_relation
+from incal.solvers.odes.relation import Right, exponential
 from incal.solvers.odes.separable import finished
 from incal.solvers.odes.separate import separate
 
@@ -271,16 +271,6 @@ def _answers(
             formula = q.eq(q.x, way)
             last = q.fact("solve", relation, formula, {"c": c}, key="solve-x")
             yield finished(q, [*steps, last], (formula,), _not_in(q, value, lost), (), (c,))
-    apart = _apart(q, value)
-    if apart is not None:
-        g, rest = apart
-        start = Stage(g, Right(c, neat(minus(rest))))
-        moved = q.eq(g, start.right.expr)
-        step = q.fact("solve", relation, moved, {"c": c}, key="solve-move")
-        for out in solve_relation(q, start, lost):
-            if out.steps:
-                all_steps = (*steps, step, *out.steps)
-                yield finished(q, all_steps, out.parts, out.lost, out.conditions, (c,))
     yield finished(q, steps, (relation,), _not_in(q, value, lost), (), (c,))
 
 
@@ -290,15 +280,6 @@ def spread_over(c: Sym, b: Expr, a: Expr) -> Expr:
     if isinstance(one, Neg):  # C takes the sign up
         one, b = one.arg, minus(b)
     return Right(c, total(*(neat(product(one, minus(t))) for t in terms_of(b))), one).expr
-
-
-def _apart(q: Question, value: Expr) -> tuple[Expr, Expr] | None:
-    """``F = g(y) + h(x)``"""
-    terms = terms_of(value)
-    with_y = [t for t in terms if not t.free_of(q.y)]
-    if any(not t.free_of(q.x) for t in with_y):
-        return None
-    return total(*with_y), total(*(t for t in terms if t.free_of(q.y)))
 
 
 def _not_in(q: Question, value: Expr, lost: tuple[Eq, ...]) -> tuple[Eq, ...]:

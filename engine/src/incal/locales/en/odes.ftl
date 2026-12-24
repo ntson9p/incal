@@ -93,8 +93,6 @@ ode-solve-even-root = We take the root of degree { $n } of both sides. Both sign
     .title = Take the root
 ode-solve-root = We take the root of degree { $n } of both sides. { $n } is odd, so there is only one.
     .title = Take the root
-ode-solve-root-constant = We take the root of degree { $n } of both sides. The root of { $c } can again be any number, so we keep the name { $c }.
-    .title = Take the root
 ode-solve-raise = We raise both sides to the power { $n }.
     .title = Undo the root
 ode-solve-raise-where = We raise both sides to the power { $n }. The left side was not negative, so the right side was not either: { $where }.
@@ -153,8 +151,6 @@ ode-exact-function = We put { $g } in.
     .title = Write down { $f }
 ode-exact-relation = Along a solution, the derivative of { $f } is 0, so { $f } is constant there.
     .title = Write down the solutions
-ode-solve-move = We bring everything without { $y } to the right side.
-    .title = Separate the part with { $y }
 ode-solve-x = The other letter, { $x }, is easy to free, so we solve for it.
     .title = Solve for { $x }
 

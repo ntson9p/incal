@@ -776,8 +776,8 @@ def _apply(e: Apply, env: Mapping[Sym, Mpc], fns: Functions) -> Mpc | None:
     fn = _FUNCTIONS.get(e.fn) or fns.get(e.fn)
     if fn is None or len(args) != 1:
         return None  # an unknown function without a test function: no value
-    if e.fn in ("ln", "Ci", "Chi", "li", "Ei") and args[0] == 0:
-        return None  # logarithmic singularities at 0 (li at 1 is caught by mpmath)
+    if e.fn in ("ln", "Ci", "Chi", "Ei") and args[0] == 0:
+        return None  # logarithmic singularities at 0 (li(0) = 0; li at 1 is caught by mpmath)
     value = fn(args[0])
     if e.fn in _WAVES and mpmath.im(args[0]) == 0:
         return _without_noise(args[0], value)

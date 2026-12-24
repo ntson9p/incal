@@ -90,6 +90,8 @@ SOLVED = [
     r"\frac{1}{(x-1)(x+2)}",
     r"\frac{x^3}{x^2+1}",
     r"\frac{2x+3}{x^2+2x+5}",
+    r"\frac{1}{-x^2-1}",
+    r"\frac{x}{-x^2+x-2}",
     r"\frac{1}{x(x^2+1)}",
     r"\frac{1}{(x-1)^2(x+1)}",
     r"\frac{1}{x^4-1}",
