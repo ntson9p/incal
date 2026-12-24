@@ -156,6 +156,29 @@ keys are open sets, and the schema does not change.
 - Power series with a binomial coefficient below a polynomial (`\sum
   \frac{1}{n+1}\binom{2n}{n}x^n`) and with a power of a letter (`\sum s^n x^{n+1}`) now
   have their sums (P5.7).
+- Four corpora with 560 problems on sums, series, expansions and recurrences, written
+  by an agent that had not seen incal, and a CI job that checks every answer against
+  references by SymPy and mpmath (P5.8). At first 537 had full steps and no answer was
+  wrong; with the methods below it is 555
+  ([series_v1.md](engine/tests/corpora/series_v1.md)).
+- More series with full steps (P5.8): exponents that grow faster than `n`
+  (`\sum \frac{x^{n^2}}{2^n}`, `\sum x^{n!}`), a root with several limits
+  (`\sum (3+(-1)^n)^n x^n`), one bound for every `x` (`\sum \frac{\cos(nx)}{n^2}`
+  `\text{converges for all } x`), and signs in a logarithm or an angle
+  (`\sum \ln(1+\frac{(-1)^n}{\sqrt{n}})`, `\sum \sin(\pi\sqrt{n^2+1})`). New rule ids
+  `conv.half_turns`, `conv.log_of_signs`, `conv.turned_wave` and `pow.bound`.
+- More finite sums with full steps (P5.8): `\sum_{k=0}^{n} (-1)^{n-k}\binom{n}{k}k^n =
+  n!`, two sums in the other order (`\sum_{i=1}^{n}\sum_{j=i}^{n} \frac{i}{j} =
+  \frac{n(n+3)}{4}`), and absolute values that change their sign at an index with a letter
+  (`\sum_{k=1}^{2n-1} |k-n|`). A short sum of short sums is written out. New rule ids
+  `sum.known_signs`, `sum.cut`, `sum.exchange`, `sum.row_difference` and
+  `sum.binomial_polynomial`.
+- Second-order recurrences whose coefficients have `n` in them (P5.8), when a new
+  sequence makes them simpler: `a_{n+2} = (n+1)(a_{n+1}+a_n)` (derangements) and `a_{n+2} =
+  \frac{a_n}{(n+1)(n+2)}`. New rule id `rec.lower`.
+- `generating_function` works out a sum in the formula first and also states the formula
+  it finds, and takes an absolute value (`a_n = |n-3|`) (P5.8). New rule ids
+  `gen.worked-out` and `gen.first-terms`.
 - `f^{(4)}(x)` is read as the fourth derivative of `f` (also for `g`, `h`, `F`
   and `G`), and derivatives of an order above 3 are printed so (P5.5).
 - `lim.continuous`: the limit goes inside a continuous function when what

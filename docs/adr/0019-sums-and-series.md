@@ -299,6 +299,18 @@ SymPy, and never taken from the step's own reasoning.
   - A written recurrence is accepted only when no denominator in it can be 0, and no
     factorial in it negative, for any allowed value of any whole letter
     (`denominators`).
+- **Finite sums, listed in another order** (P5.8, `incal.verify.sum_ranges`). Two sums may
+  change places when the bounds say that both orders go through the same pairs:
+  `\sum_{i=1}^{n}\sum_{j=i}^{n} = \sum_{j=1}^{n}\sum_{i=1}^{j}`. A sum may be cut at an index
+  between its bounds, and `|k-n|` is `n-k` in a sum up to `k = n`: a linear expression
+  that is not positive at the first and at the last index is not positive between them.
+  The inequalities between the bounds have to follow from the conditions of the problem.
+- **Differences over a row** (P5.8, `incal.verify.row_differences`). `\sum_{k=0}^{n}
+  (-1)^{n-k}\binom{n}{k}q(k)` is the difference of `q` taken `n` times. Each time the
+  degree of a polynomial falls by one, so for `q = (\alpha k+\beta)^n` the sum is
+  `n!\,\alpha^n`, and 0 for a smaller degree. There is no recurrence of a fixed order for
+  such a sum, because the exponent grows with `n`. The first values, where the exponent
+  is not positive, are added up one by one.
 - **Sums with the same terms** (P5.7, `incal.verify.same_terms`): `\sum_{k=0}^{n}
   \frac{1}{k!(n-k)!} = \frac{1}{n!}\sum_{k=0}^{n} \binom{n}{k}` holds because the terms are
   the same, and a different first or last index because of the terms in between. No
@@ -414,6 +426,14 @@ SymPy, and never taken from the step's own reasoning.
   `|r g(a \pm R)| = \rho`. In addition the series of numbers at each end,
   between the ends and beyond them is decided on its own and has to agree.
   Conditions on the other letters (`b \ne 0`, `a > 0` for `\ln a`) are stated.
+- **Exponents that grow faster than `n`** (P5.8, `incal.verify.letter_terms`):
+  `\sum \frac{x^{n^2}}{2^n}` and `\sum x^{n!}`. When `\ln|c_n|` is small beside the exponent
+  `e(n)`, `|c_n w^{e(n)}| = e^{e(n)(\ln|w| + o(1))}`, so `\rho = 1`. The ends are decided as
+  before; signs such as `(-1)^{n!}` are the same from some `n` on, or alternate.
+- **One bound for every `x`** (P5.8, `incal.verify.letter_terms`): `\sum
+  \frac{\cos(nx)}{n^2}` and `\sum \frac{1}{n^2+x^2}` are not power series. When a number
+  `M_n` is at least `|a_n(x)|` for every `x`, and `\sum M_n` converges, the series converges
+  for all `x` (the test of Weierstrass).
 - **A letter in an exponent** (P5.4, `incal.verify.exponents`), as in
   `\sum \frac{\ln n}{n^p}`. The term is read as a product of powers `b(n)^{u +
   vp}` with a base that is positive from some `n` on, and signs `(-1)^n`. The
@@ -633,12 +653,23 @@ grow closer to the point, which it would do if a larger one were missing in the
 list. So the references do not rest on any program's expansion. No engine
 is asked at run time.
 
+**The corpora** (P5.8). 560 problems written by an agent that had not seen incal
+measure how it does on problems that nobody chose for it
+([series_v1.md](../../engine/tests/corpora/series_v1.md)). Their references are
+computed by SymPy and mpmath from the problem alone: finite sums added up term by
+term, elements of sequences one after the other, values of a function very close to
+the point of its expansion. CI computes them again on every push.
+
 ### 8. Defaults (technical, following Stewart's *Calculus*)
 - The order in which the tests are tried: the form first (geometric,
   `p`-series, a sum of such series, telescoping), then the term test when
   the limit is not 0. A term that changes its sign: the series of the
   absolute values, then the alternating test, or Dirichlet's test for
   `\frac{\sin n}{n}`; `\lvert\sin n\rvert \le 1` where that is enough.
+  `\ln(1+v)` with alternating `v` is `v` minus terms that keep their sign, which are
+  looked at on their own (`\sum \ln(1+\frac{(-1)^n}{\sqrt{n}})` diverges). From an angle
+  that is close to a whole number of half turns these are taken out
+  (`\sin(\pi\sqrt{n^2+1})`).
   Then the root test for `(\cdot)^n`, comparison and limit comparison for
   algebraic terms, the ratio test with factorials or powers, comparison
   for logarithms, and the integral test last. A test is used only when
@@ -664,6 +695,9 @@ is asked at run time.
   as a difference, or the difference that Gosper's algorithm finds. When
   none applies the answer is `sum-no-formula`; it does not claim that there
   is no formula.
+- Before these methods an absolute value whose content is 0 inside the sum cuts the
+  sum there (`\sum_{k=1}^{2n-1} |k-n|`), and two sums whose inner one has no formula
+  change places when the other order has one (`\sum_{i=1}^{n}\sum_{j=i}^{n} \frac{i}{j}`).
 - The methods for finite products, in this order: at most 6 factors with
   numbers as bounds are written out; a factor 0 makes the product 0;
   doubling (`\prod (1 + x^{2^k})`, `\prod \cos(2^k x)`: multiply by the
@@ -691,6 +725,9 @@ is asked at run time.
   written with binomial coefficients where nothing else is left of the factorials
   (`\frac{(2n)!}{(n!)^2} = \binom{2n}{n}`). An answer whose sum did not get simpler is not
   given.
+- Powers with the exponent `n`, `n-1`, … over a row with alternating signs (`\sum_{k=0}^{n}
+  (-1)^{n-k}\binom{n}{k}k^n = n!`) come before the recurrence: the sum is a difference
+  taken `n` times.
 - **Gosper's algorithm also says no.** When the term's quotient is known exactly and no
   polynomial up to the degree bound (at most 30) solves the equation, no formula
   with factorials exists, and the methods that would look for one are skipped.
@@ -746,7 +783,9 @@ is asked at run time.
   a| < R`; each end is a series of numbers with its own steps; then the zeros
   of the factor in front and the numbers without a value. When the base is
   another function (`\ln x`, `\frac{1}{x}`, `x^2 - 1`) the ends are values of
-  this function, and the inequality is solved last.
+  this function, and the inequality is solved last. When the root has several limits
+  (`(3+(-1)^n)^n x^n`) the largest one counts. A series that is not one in powers of a
+  function of `x` is compared with one bound for every `x`.
 - The sum as a function: the methods for values of series, with `x` as a
   number between 0 and the end; a polynomial times `x^n` by derivatives of the
   geometric series (`\sum n x^{n-1} = \frac{1}{(1-x)^2}`); known series, also
@@ -811,6 +850,11 @@ is asked at run time.
   is a solution of the equation without a right side); else, for first order, the
   change of the constant, `a_n = P_n c_n` with the product `P_n` of the
   coefficients. `\frac{a_{n+1}}{a_n} = 2` is first solved for the next element.
+- Second order with `n` in the coefficients (P5.8), in this order: `a_n` times a product
+  such as `n!` gives coefficients that are numbers (`a_{n+2} = \frac{a_n}{(n+1)(n+2)}`);
+  else `b_n = a_{n+1} - r(n)a_n` gives two recurrences of the first order, where `r(n)` is
+  a product of factors of the coefficient of `a_n` (the number of derangements,
+  `a_{n+2} = (n+1)(a_{n+1}+a_n)`). Both need two first values.
 - A recurrence that is not linear is made linear by a new sequence: `\frac{1}{a_n}`,
   `\frac{a_n - x_1}{a_n - x_2}` with the solutions `x_1`, `x_2` of `x = f(x)` (or
   `\frac{1}{a_n - x_1}` when there is one), `\log_b a_n` for products and powers,
@@ -841,14 +885,14 @@ is asked at run time.
   `defined` and `pieces` for the sets in answers; `recurrences`,
   `recurrence_steps`, `exponential_polynomials`, `towers` and `denominators` for
   recurrences; `generating` for generating functions; `telescoping`,
-  `telescoping_steps` and `same_terms` for sums by a recurrence. None of them uses
-  SymPy.
+  `telescoping_steps` and `same_terms` for sums by a recurrence; `sum_ranges` and
+  `row_differences` for sums in another order and differences over a row, and
+  `letter_terms` for the terms of a series with a letter (P5.8). None of them uses SymPy.
 - Not decided (P5.2), and answered `series-convergence-unknown`:
   `\sum \frac{(-1)^n}{n + \sin n}` and its relatives (a wave below the
-  fraction bar whose series converges only by its signs), `\sum \sin(n^2)`,
-  `\sum \sin(\pi\sqrt{n^2+1})`, signs with a period such as
-  `(-1)^{n(n+1)(n+2)/6}`, and series such as `\sum \frac{1}{n^3 \sin^2 n}`,
-  whose convergence is an open problem.
+  fraction bar whose series converges only by its signs), `\sum \sin(n^2)`, signs with
+  a period such as `(-1)^{n(n+1)(n+2)/6}`, and series such as `\sum \frac{1}{n^3
+  \sin^2 n}`, whose convergence is an open problem.
 - Rule families `sum.*` (values), `conv.*` (tests), `pow.*` (where a series
   with a letter converges), `exp.*` (the same for a letter in an exponent),
   `function.*` (its sum), `taylor.*`, `series.*` (expansions), `rec.*`,
@@ -877,8 +921,9 @@ is asked at run time.
   (P5.5): `\sec\frac{3\pi}{2}` was `10^{50}`, so that the derivative of `\sec(\pi x)`
   could not be confirmed.
 - Series with a letter that are not solved (P5.4), and answered
-  `series-letters-unknown`: a letter inside a sine or in a sum (`\sum
-  \frac{\cos(nx)}{n}`, `\sum \frac{1}{1+x^n}`, `\sum \frac{1}{n^k - 1}`), an
+  `series-letters-unknown`: a letter inside a sine or in a sum when no bound for every `x`
+  has a convergent series (`\sum \frac{\cos(nx)}{n}`, `\sum \frac{1}{1+x^n}`, `\sum
+  \frac{x^n}{1+x^{2n}}`, `\sum \frac{1}{n^k - 1}`), an
   exponent that is not linear in the letter (`\sum \frac{1}{n^{p^2}}`), letters
   both in a base and in an exponent (`\sum \frac{x^n}{n^p}`), and a first term
   that has a value only for some exponents (`\sum_{n \ge 1} \frac{(\ln
@@ -892,14 +937,17 @@ is asked at run time.
   `\prod (1 - \frac{1}{2^n})` have the verdict with a decimal, or
   `series-value-unknown`.
 - Recurrences without a formula here (P5.7), and answered with the first
-  elements: linear ones of second or higher order whose coefficients have `n` in
-  them (`a_{n+2} = (n+1)a_{n+1} + a_n`), three or more sequences that all need
+  elements: linear ones of second order whose coefficients have `n` in them and that
+  neither substitution of P5.8 makes simpler (`a_{n+2} = (n+1)a_{n+1} + a_n`), such ones of
+  higher order, characteristic equations that need the formula of Cardano or Ferrari
+  (tribonacci numbers), three or more sequences that all need
   each other, right sides with a factorial or a fraction in second order,
   `T(n) = T(\frac{n}{2}) + T(\frac{n}{4}) + n`, and most that are not linear.
   Complex numbers in a recurrence are refused (`route-recurrence-real`).
 - Finite sums of binomial coefficients that are not solved (P5.7), and answered
   `sum-no-formula`: `\sum \binom{n}{k}^6` and `\sum (-1)^k\binom{n}{k}^4` (the search is too
-  long), `n` in both base and exponent (`\sum \binom{n}{k}k^n`), `\sum
+  long), `n` in the exponent of the index without alternating signs (`\sum
+  \binom{n}{k}k^n`), `\sum
   \binom{n-2k}{k}` and roots in the terms, sums whose terms do not depend on `n` and
   have no formula (`\sum_{k=0}^{n} \binom{2k}{k}`), and a sum with only a recurrence
   inside a larger expression (`1 + \sum \binom{n}{k}^3`).
