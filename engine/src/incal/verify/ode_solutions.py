@@ -90,6 +90,9 @@ SEVERAL: Final = Verification(
     VStatus.UNKNOWN, "more than one solution can have the starting values"
 )
 """The theorem on the one solution with given values does not hold at this place."""
+EDGE: Final = Verification(VStatus.UNKNOWN, "the equation has no value at the starting place")
+"""Solutions next to this place can have the given value there."""
+NO_SLOPE: Final = Verification(VStatus.UNKNOWN, "no slope at the starting place")
 
 
 def complete(ode: Ode, parts: Sequence[Branch], conditions: Sequence[Expr] = ()) -> Verification:
@@ -466,7 +469,8 @@ class _Look:
     # -- starting values -------------------------------------------------------
     def given_values(self) -> Verification:
         """The values ``y, y', …, y^{(n-1)}`` at one place belong to one solution
-        for each value that the equation allows for ``y^{(n)}`` there."""
+        for each value that the equation allows for ``y^{(n)}`` there, when it changes
+        smoothly with them (Picard and Lindel\u00f6f). For ``x`` that is not needed."""
         n = self.ode.order
         given = {g.order: g for g in self.ode.given}
         same_place = all(g.at == self.ode.given[0].at for g in self.ode.given)
@@ -482,8 +486,8 @@ class _Look:
             return SEVERAL
         tops = self.tops(x0, *known)
         if not tops:
-            return _verdict(VStatus.UNKNOWN, "the equation has no value at the starting place")
-        slopes = [derivative(self.f, s) for s in (self.x, *(jet(self.name, k) for k in range(n)))]
+            return EDGE if all(v is None for v in shape) else NO_SLOPE
+        slopes = [derivative(self.f, jet(self.name, k)) for k in range(n)]
         last = derivative(self.f, jet(self.name, n))
         for top in tops:
             env = self.env(x0, *known, top)
@@ -500,9 +504,23 @@ class _Look:
         return _verdict(VStatus.PASSED, "one solution has the starting values")
 
     def starts(self, part: Branch, x0: Mpc, wanted: Sequence[Mpc]) -> bool:
+        rows = part.derivatives(len(wanted) - 1)
         env = self.env(x0, wanted[0])
-        found = [real_value(v, env) for v in part.derivatives(len(wanted) - 1)]
+        found = [real_value(v, env) for v in rows]
+        if part.formula is not None and found[-1] is None:
+            found[-1] = self.beside(rows[-1], x0, wanted[0], wanted[-1])
         return all(v is not None and close(v, w) for v, w in zip(found, wanted, strict=True))
+
+    def beside(self, e: Expr, x0: Mpc, y: Mpc, wanted: Mpc) -> Mpc | None:
+        """The value that ``e`` goes to, when the rule for it has none at ``x_0`` itself:
+        ``\\sqrt[3]{x}`` as ``\\frac{x}{\\sqrt[3]{x^2}}``."""
+        for side in (1, -1):
+            at = [x0 + side * mpmath.mpf(10) ** -k for k in (6, 12, 18)]
+            values = [real_value(e, self.env(x, y)) for x in at]
+            gaps = [abs(v - wanted) for v in values if v is not None]
+            if len(gaps) == len(at) and gaps[2] < mpmath.mpf(10) ** -5 and gaps[2] <= gaps[0] / 10:
+                return wanted
+        return None
 
     # -- higher order ----------------------------------------------------------
     def starting_values(self) -> Verification:

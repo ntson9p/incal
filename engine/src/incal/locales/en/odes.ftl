@@ -23,6 +23,7 @@ assume-ode-function = We read y as a function, because the equation has a deriva
 ode-order-not-yet = This is a differential equation of order { $order }. We can solve only equations of the first order yet.
 ode-system-not-yet = This is a system of differential equations. We cannot solve systems of differential equations yet.
 ode-no-formula = We do not find a formula for the solutions of this differential equation. Many differential equations do not have one.
+ode-values-not-used = The solutions are { $solutions }. But we do not find the one with { $given }.
 ode-any-constant = { $constant } is any number.
 ode-values-apart = The solution with { $first } holds only for { $where }, and the other value is given outside of this interval.
 ode-one-constant = { $constant } is any number. A starting value would fix it.
@@ -228,8 +229,18 @@ ode-start-contradiction = This gives { $false }, which is false. The solution wi
     .title = Compare the two values
 ode-start-interval = The formula, its derivative and the equation have values for { $where }. This is the largest such interval with \({ $x } = { $at }\) in it.
     .title = Find where the solution holds
+ode-start-needs = The formula holds from \({ $x } = { $at }\) on to both sides as long as { $where }.
+    .title = Find where the solution holds
+ode-start-bars = For { $where } the sign of \({ $u }\) does not change. So we can write the formula without \({ $bars }\).
+    .title = Leave out the absolute value
+ode-start-edge = At \({ $x } = { $at }\) the equation has no value. The formula solves it for { $where }, and it goes to the given value at \({ $x } = { $at }\).
+    .title = Find where the solution holds
+ode-start-side = This formula solves the equation only for { $where }. On the other side of \({ $x } = { $at }\) it does not.
+    .title = Find where the solution holds
 ode-start-none = We put \({ $x } = { $at }\) and \({ $y } = { $value }\) into the equation. This gives { $false }, which is false for every slope. So no solution has the value { $given }.
     .title = Try the starting value
 ode-start-no-value = At { $given } a part of the equation has no value: { $part }. So no solution can start there.
     .title = Try the starting value
+ode-start-at-edge = The equation has no value at the starting place. The solution has the given value there, and it solves the equation next to this place.
+ode-start-singular = At { $given } a part of the equation has no value: { $part }. So the equation does not say which solution starts there, and we do not find one.
 ode-several-solutions = More than one solution can have the starting value here: the theorem that there is only one needs a slope that changes smoothly with { $y }, and at this point it does not. Solutions can also be joined at this point.

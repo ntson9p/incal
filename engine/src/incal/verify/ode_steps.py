@@ -46,7 +46,13 @@ from incal.ir.nodes import (
 from incal.ir.subst import substitute
 from incal.verify.check import SymbolicCheck, equivalent, verify_derivation
 from incal.verify.intervals import UnsupportedError, derivative
-from incal.verify.ode_intervals import largest_interval
+from incal.verify.ode_intervals import (
+    from_edge,
+    largest_interval,
+    needed,
+    on_one_interval,
+    one_side,
+)
 from incal.verify.odes import (
     CLOSE,
     Ode,
@@ -327,13 +333,31 @@ class _Checker:
         derivative and the equation have values."""
         (where,) = step.conditions_added
         (branch,) = branches(self.ode, step.after)
-        if branch.formula is None:
-            raise UnsupportedError("a relation on an interval")
-        slope = derivative(branch.formula, self.ode.x)
-        ((lhs, rhs),) = sides(self.ode)
-        put: dict[Expr, Expr] = {self.y: branch.formula, self.p: slope}
-        parts = [branch.formula, slope, substitute(lhs, put), substitute(rhs, put)]
-        return largest_interval(parts, self.ode.x, dict(step.bindings)["at"], where)
+        at = dict(step.bindings)["at"]
+        return largest_interval(needed(self.ode, branch), self.ode.x, at, where)
+
+    def _start_needs(self, step: Step) -> Verification:
+        """The formula solves the equation where the conditions hold."""
+        (branch,) = branches(self.ode, step.after)
+        return on_one_interval(self.ode, branch, step.conditions_added)
+
+    def _start_bars(self, step: Step) -> Verification:
+        """The same formula on the interval."""
+        before, after = _equation(step.before), _equation(step.after)
+        assert before.lhs == after.lhs
+        return self.says_same(before.rhs, after.rhs)
+
+    def _start_edge(self, step: Step) -> Verification:
+        """The formula holds next to the starting place, where the equation has no value."""
+        (where,) = step.conditions_added
+        (branch,) = branches(self.ode, step.after)
+        return from_edge(self.ode, branch, dict(step.bindings)["at"], where)
+
+    def _start_side(self, step: Step) -> Verification:
+        """The formula holds only on one side of the starting place."""
+        (where,) = step.conditions_added
+        (branch,) = branches(self.ode, step.after)
+        return one_side(self.ode, branch, dict(step.bindings)["at"], where)
 
     def _start_contradiction(self, step: Step) -> Verification:
         """The statement for the second value is false."""

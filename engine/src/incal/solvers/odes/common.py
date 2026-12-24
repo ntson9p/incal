@@ -126,6 +126,9 @@ class Question:
     ode: Ode
     names: Names
     ctx: Context
+    edge: bool = False
+    """The equation has no value at the starting place, ``y' = \\frac{1}{2\\sqrt x}`` with
+    ``y(0) = 1``: a solution next to it can still have the given value there."""
 
     @property
     def x(self) -> Sym:

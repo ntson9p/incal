@@ -30,10 +30,17 @@ from incal.router.problem import Problem
 from incal.solvers.odes.common import Names, OdeError, Question, Solution, either
 from incal.solvers.odes.letters import with_letters
 from incal.solvers.odes.solver import solutions
-from incal.solvers.odes.starting import impossible, with_values
+from incal.solvers.odes.starting import (
+    given_statement,
+    impossible,
+    misses,
+    with_values,
+    without_value,
+)
 from incal.verify.check import worst_status
 from incal.verify.intervals import UnsupportedError
-from incal.verify.ode_solutions import SEVERAL, complete
+from incal.verify.ode_intervals import on_one_interval, only_one
+from incal.verify.ode_solutions import EDGE, SEVERAL, complete
 from incal.verify.ode_steps import verify_ode_steps
 from incal.verify.odes import Ode, branches, fits, solves, worst
 
@@ -64,7 +71,7 @@ def solve_ode_problem(
         why = {k: _math(v) if isinstance(v, Expr) else v for k, v in gone.params.items()}
         return unsolved(source, problem, bundle, gone.key, why)
     if found is None:
-        return unsolved(source, problem, bundle, "ode-no-formula")
+        return _without_values(source, problem, bundle, q)
     solution, d, status = found
     from incal.pipeline_series import _document  # noqa: PLC0415 - imports this module
 
@@ -80,12 +87,32 @@ def solve_ode_problem(
     return doc
 
 
+def _without_values(source: str, problem: Problem, bundle: Bundle, q: Question) -> SolutionDoc:
+    """No answer: there is no formula, or only the given values are not met by it."""
+    given = q.ode.given
+    ode = replace(q.ode, given=())
+    general = next(confirmed_answers(replace(q, ode=ode)), None) if given else None
+    if general is None:
+        return unsolved(source, problem, bundle, "ode-no-formula")
+    said = [given_statement(q, g) for g in given]
+    values = MathValue(r",\ ".join(map(to_latex, said)), ", ".join(map(to_text, said)))
+    why = {"solutions": _math(either(general[0].parts)), "given": values}
+    return unsolved(source, problem, bundle, "ode-values-not-used", why)
+
+
 def confirmed_answers(q: Question) -> Iterator[tuple[Solution, Derivation, Verification]]:
-    """The answers that pass every check."""
+    """The answers that pass every check. A starting value at which the equation has no value
+    comes first: the solution holds only on one side of it."""
     general = replace(q, ode=replace(q.ode, given=()))
     if q.ode.given:
+        given = tuple(sorted(q.ode.given, key=lambda g: without_value(q, g) is None))
+        q = replace(q, ode=replace(q.ode, given=given))
         none = impossible(q)
         if none is not None:
+            part = without_value(q, q.ode.given[0])
+            if part is not None:
+                yield from _at_edge(q, none, part)
+                return
             checked = _nothing(q.ode, none)
             if checked is not None:
                 yield none, *checked
@@ -103,6 +130,26 @@ def confirmed_answers(q: Question) -> Iterator[tuple[Solution, Derivation, Verif
         kept = kept or shown  # another method can do without the engine
     if kept is not None:
         yield kept
+
+
+def _at_edge(
+    q: Question, none: Solution, part: Expr
+) -> Iterator[tuple[Solution, Derivation, Verification]]:
+    """The equation has no value at the starting place. A solution next to it can have the
+    given value there; or all solutions have another one, as ``y = Cx`` with ``y(0) = 1``."""
+    general = replace(q, ode=replace(q.ode, given=()))
+    for found in solutions(general):
+        shown = _first(replace(q, edge=True), found)
+        if shown is not None:
+            yield shown
+            return
+    known = next(confirmed_answers(general), None)
+    checked = _nothing(q.ode, none) if known is not None and misses(q, known[0]) else None
+    if checked is None and known is not None and len(q.ode.given) > 1:
+        return  # the solutions are known, and none of them is seen to have all values
+    if checked is None:
+        raise OdeError("ode-start-singular", given=given_statement(q, q.ode.given[0]), part=part)
+    yield none, *checked
 
 
 def _first(q: Question, found: Solution) -> tuple[Solution, Derivation, Verification] | None:
@@ -143,7 +190,11 @@ def _no_solution(
     parts = branches(before.ode, either(before.parts))
     checks = [solves(before.ode, p, before.where) for p in parts]
     checks += [fits(before.ode, p) for p in parts]
-    whole = complete(before.ode, parts, before.where)
+    try:
+        checks += [only_one(replace(before.ode, given=asked.given), p) for p in parts]
+        whole = complete(before.ode, parts, before.where)
+    except UnsupportedError:
+        return None
     d = Derivation(problem_of(asked), found.parts[0], found.steps, 0.0)
     d = verify_ode_steps(d, asked, before.where)
     if worst([*checks, whole]).status not in _SHOWN or worst_status(d.steps) not in _SHOWN:
@@ -182,13 +233,15 @@ def confirmed(asked: Ode, found: Solution) -> tuple[Derivation, Verification] | 
         checks = [solves(ode, p, found.where, symbolic) for p in parts]
         if worst(checks).status not in _SHOWN:
             return None
-        checks += [fits(replace(ode, given=asked.given), p, symbolic) for p in parts]
+        with_given = replace(ode, given=asked.given)
+        checks += [fits(with_given, p, symbolic) for p in parts]
+        checks += [on_one_interval(with_given, p, found.where) for p in parts]
         if worst(checks).status not in _SHOWN:
             return None
         whole = complete(ode, parts, found.where)
     except UnsupportedError:
         return None
-    if whole.status not in _SHOWN and whole != SEVERAL:
+    if whole.status not in _SHOWN and whole not in (SEVERAL, EDGE):
         return None
     d = Derivation(problem_of(asked), answer, found.steps, 0.0)
     d = verify_ode_steps(d, replace(ode, given=asked.given), found.where, symbolic)
@@ -196,7 +249,7 @@ def confirmed(asked: Ode, found: Solution) -> tuple[Derivation, Verification] | 
     every = worst_status(d.steps)
     if every not in _SHOWN:
         return None
-    last = whole if whole != SEVERAL else worst(checks)
+    last = whole if whole not in (SEVERAL, EDGE) else worst(checks)
     status = VStatus.NUMERIC if VStatus.NUMERIC in {every, worst(checks).status} else last.status
     return d, Verification(status, f"every step; {last.method}")
 
@@ -216,8 +269,11 @@ def _notes(ode: Ode, found: Solution) -> list[Note]:
     if ode.given and not isinstance(found.parts[0], In):
         own = found.ode or ode
         parts = branches(own, either(found.parts))
-        if complete(own, parts, found.where) == SEVERAL:
+        sure = complete(own, parts, found.where)
+        if sure == SEVERAL:
             notes.append(("ode-several-solutions", {"y": _math(Sym(ode.names[0]))}))
+        if sure == EDGE:
+            notes.append(("ode-start-at-edge", {}))
     return notes
 
 

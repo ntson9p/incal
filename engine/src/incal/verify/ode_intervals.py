@@ -5,23 +5,29 @@ the starting place is inside, everything that the formula, its derivative and th
 equation need (``1 - x \ne 0``) is met on the whole interval, and at each end one of these
 needs fails, so the interval is the largest one.
 
+Several given values belong to one solution only when it holds between their places: ``y =
+\frac{1}{1 - x}`` has the value ``-1`` at 2, but the solution with ``y(0) = 1`` ends at 1.
+
 What is needed is known from the parts (:func:`incal.verify.analysis.function_domain`).
 That it is met is looked at in many places, and between them where a need comes closest to
 failing."""
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
-from typing import Final
+from collections.abc import Callable, Iterable, Sequence
+from typing import Final, TypeGuard
 
 import mpmath
 
 from incal.core.steps import Verification, VStatus
 from incal.ir.build import sub
 from incal.ir.nodes import And, Expr, Ge, Gt, Le, Lt, Ne, Sym
+from incal.ir.subst import substitute
 from incal.verify.analysis import function_domain
 from incal.verify.evaluate import Mpc, mp_value
-from incal.verify.intervals import UnsupportedError
+from incal.verify.intervals import UnsupportedError, derivative
+from incal.verify.odes import Branch, Ode, affine_root, jet, sides
+from incal.verify.real_values import undefined_at
 
 DIGITS: Final = 40
 PLACES: Final = 160
@@ -31,22 +37,230 @@ CLOSER: Final = 80
 NOTHING: Final = mpmath.mpf(10) ** -15
 
 
-def largest_interval(parts: Iterable[Expr], x: Sym, at: Expr, where: Expr) -> Verification:
-    """``where`` is the largest open interval around ``at`` on which ``parts`` have
-    values."""
+type Ways = tuple[tuple[Expr, ...], ...]
+
+
+def needed(ode: Ode, branch: Branch) -> Ways:
+    """What must have a value for the formula to be a solution, in one of two ways: the
+    formula ``f``, its derivative, and the sides of the equation with these; or ``f``, the
+    slope ``g(x, f)`` that the equation gives, and the sides with this one. The second is
+    enough because a continuous function whose derivative is continuous next to a place has
+    it there too: ``y = \\frac{3}{4}x\\sqrt[3]{x}`` at 0, where the rule for the derivative
+    of ``\\sqrt[3]{x}`` divides by 0."""
+    f = branch.formula
+    if f is None:
+        raise UnsupportedError("a solution that is no formula")
+    y, p = jet(branch.name, 0), jet(branch.name, 1)
+    ((lhs, rhs),) = sides(ode)
+    out = []
+    for rate in (derivative(f, ode.x), slope_from(lhs, rhs, p)):
+        if rate is not None:
+            slope = substitute(rate, {y: f})
+            put: dict[Expr, Expr] = {y: f, p: slope}
+            out.append((f, slope, substitute(lhs, put), substitute(rhs, put)))
+    return tuple(out)
+
+
+def slope_from(lhs: Expr, rhs: Expr, p: Sym) -> Expr | None:
+    """``g(x, y)`` when the equation says ``y' = g(x, y)``."""
+    if lhs == p and rhs.free_of(p):
+        return rhs
+    return affine_root(sub(lhs, rhs), p)
+
+
+def largest_interval(ways: Ways, x: Sym, at: Expr, where: Expr) -> Verification:
+    """``where`` is the largest open interval around ``at`` on which the parts have
+    values; ``x \\ge a`` starts at ``at``."""
     with mpmath.workdps(DIGITS):
-        lo, hi = _ends(where, x)
+        lo, hi = _ends((where,), x)
         start = _number(at)
-        if not lo < start < hi:
+        from_start = _from_start(where, at, x)
+        if from_start is not None:
+            if start != (lo if isinstance(from_start, Ge) else hi):
+                return _failed("the interval does not start at the starting place")
+        elif not lo < start < hi:
             return _failed("the starting place is outside the interval")
-        needs = [_need(c, x) for c in _conditions(parts, x)]
-        for need in needs:
-            if not _is_met(need, lo, hi):
-                return _failed("the formula has no value in a place of the interval")
-        for end in (lo, hi):
-            if mpmath.isfinite(end) and not any(_fails_at(need, end) for need in needs):
+        return largest_from(ways, x, start, (lo, hi))
+
+
+def largest_from(ways: Ways, x: Sym, start: Mpc, ends: tuple[Mpc, Mpc]) -> Verification:
+    """The parts have values between the ends, and the interval cannot be larger. Nothing is
+    said about an end that is the starting place."""
+    lo, hi = ends
+    with mpmath.workdps(DIGITS):
+        needs = _needs(ways, x)
+        if not any(all(_is_met(need, lo, hi) for need in way) for way in needs):
+            return _failed("the formula has no value in a place of the interval")
+        for end, out in ((lo, -1), (hi, 1)):
+            if end == start or not mpmath.isfinite(end) or _all_fail_at(needs, end):
+                continue
+            if _works_beside(ways, needs, x, end, out):
                 return _failed("the interval can be larger")
+    return Verification(VStatus.NUMERIC, f"{len(needs[0])} conditions at {PLACES} places")
+
+
+def one_side(ode: Ode, branch: Branch, at: Expr, where: Expr) -> Verification:
+    """The formula solves the equation from the starting place on, and not on the other
+    side of it: ``y = \\frac{x^2}{4}`` for ``y' = \\sqrt y`` with ``y(0) = 0``."""
+    from_start = _from_start(where, at, ode.x)
+    if from_start is None:
+        raise UnsupportedError("a condition of another form")
+    ways = needed(ode, branch)
+    out = -1 if isinstance(from_start, Ge) else 1
+    with mpmath.workdps(DIGITS):
+        if _works_beside(ways, _needs(ways, ode.x), ode.x, _number(at), out):
+            return _failed("the formula holds on the other side too")
+    return largest_interval(ways, ode.x, at, where)
+
+
+def from_edge(ode: Ode, branch: Branch, at: Expr, where: Expr) -> Verification:
+    """The equation has no value at the starting place, an end of the interval, and the
+    formula has one: ``y = \\sqrt x + 1`` for ``y' = \\frac{1}{2\\sqrt x}`` with ``y(0) = 1``."""
+    if branch.formula is None or not _is_edge(ode, at):
+        raise UnsupportedError("an equation with a value at the starting place")
+    with mpmath.workdps(DIGITS):
+        start = _number(at)
+        both = [Gt(ode.x, at), Lt(ode.x, at)] if where == Ne(ode.x, at) else [where]
+        if mp_value(branch.formula, {ode.x: start}) is None:
+            return _failed("the formula has no value at the starting place")
+        checks = []
+        for one in both:
+            lo, hi = _ends((one,), ode.x)
+            if start not in {lo, hi}:
+                return _failed("the starting place is no end of the interval")
+            inside = start + (1 if start == lo else -1) * mpmath.mpf(10) ** -9
+            checks.append(largest_from(needed(ode, branch), ode.x, inside, (lo, hi)))
+        return next((c for c in checks if c.status is VStatus.FAILED), checks[0])
+
+
+def _is_edge(ode: Ode, at: Expr) -> bool:
+    """The equation has no value at the starting place."""
+    ((lhs, rhs),) = sides(ode)
+    given = [g.value for g in ode.given if g.at == at and not g.order]
+    return (
+        bool(given)
+        and undefined_at(substitute(sub(lhs, rhs), {ode.x: at, jet(ode.names[0], 0): given[0]}), {})
+        is not None
+    )
+
+
+def _from_start(where: Expr, at: Expr, x: Sym) -> Ge | Le | None:
+    """``x \\ge a`` with the starting place ``a``, also in ``a \\le x < b``."""
+    for c in where.items if isinstance(where, And) else (where,):
+        if isinstance(c, (Ge, Le)) and {c.lhs, c.rhs} == {x, at}:
+            return Ge(x, at) if isinstance(c, Ge) == (c.lhs == x) else Le(x, at)
+    return None
+
+
+def on_one_interval(ode: Ode, branch: Branch, conditions: Sequence[Expr]) -> Verification:
+    """The places of the given values are in one interval on which the solution holds. With
+    no condition on ``x``, it holds everywhere."""
+    places = tuple(dict.fromkeys(g.at for g in ode.given))
+    if not places:
+        return Verification(VStatus.PASSED, "no values are given")
+    if branch.formula is None:
+        if len(places) > 1:
+            raise UnsupportedError("a relation with several places")
+        return Verification(VStatus.PASSED, "one place on a relation")
+    where = [c for c in conditions if not c.free_of(ode.x)]
+    known = {ode.x}
+    if any({*e.free_symbols()} - known for e in (branch.formula, *places, *where)):
+        several = len(places) > 1
+        if several and (where or not any(_always(way, ode.x) for way in needed(ode, branch))):
+            raise UnsupportedError("an interval with letters")
+        return Verification(VStatus.PASSED, "one place, or a formula that always has a value")
+    with mpmath.workdps(DIGITS):
+        if where == [Ne(ode.x, places[0])]:
+            return from_edge(ode, branch, places[0], where[0])
+        bounds = [c for c in where if _is_bound(c, ode.x)]
+        lo, hi = _ends(bounds, ode.x)
+        if len(bounds) < len(where):
+            others = [_need(c, ode.x) for c in where if c not in bounds]
+            if len(places) > 1:
+                raise UnsupportedError("a condition that is no interval")
+            return _where_met(_needs(needed(ode, branch), ode.x), others, places[0], (lo, hi))
+        strict = {
+            _number(c.rhs if c.lhs == ode.x else c.lhs)
+            for w in where
+            for c in (w.items if isinstance(w, And) else (w,))
+            if _is_strict(c)
+        }
+        for at in places:
+            place = _number(at)
+            if not lo <= place <= hi or (place in strict and not _is_edge(ode, at)):
+                return _failed("a given place is outside the interval")
+        needs = _needs(needed(ode, branch), ode.x)
+        if not any(all(_is_met(need, lo, hi) for need in way) for way in needs):
+            return _failed("the formula has no value in a place of the interval")
+    return Verification(VStatus.NUMERIC, f"{len(needs[0])} conditions at {PLACES} places")
+
+
+def _always(parts: Iterable[Expr], x: Sym) -> bool:
+    """Every part has a value for every ``x``."""
+    return not any(_own(e, x) for e in parts)
+
+
+def _is_strict(c: Expr) -> TypeGuard[Lt | Gt]:
+    return isinstance(c, (Lt, Gt))
+
+
+def only_one(ode: Ode, branch: Branch) -> Verification:
+    """No other solution leaves this one between the given places: there the slope changes
+    smoothly with ``y`` (Picard and Lindel\u00f6f)."""
+    ((lhs, rhs),) = sides(ode)
+    y, p = jet(branch.name, 0), jet(branch.name, 1)
+    slope = slope_from(lhs, rhs, p)
+    if slope is None:
+        raise UnsupportedError("an equation that is not linear in the derivative")
+    if slope.free_of(y):
+        return Verification(VStatus.PASSED, "a slope that does not change with the function")
+    if branch.formula is None:
+        raise UnsupportedError("a relation with several places")
+    change = substitute(derivative(slope, y), {y: branch.formula})
+    needs = _conditions((substitute(slope, {y: branch.formula}), change), ode.x)
+    with mpmath.workdps(DIGITS):
+        places = [_number(g.at) for g in ode.given]
+        lo, hi = min(places), max(places)
+        if not all(_is_met(_need(c, ode.x), lo, hi) for c in needs):
+            return Verification(VStatus.UNKNOWN, "solutions can be joined between the places")
     return Verification(VStatus.NUMERIC, f"{len(needs)} conditions at {PLACES} places")
+
+
+def _is_bound(c: Expr, x: Sym) -> bool:
+    """``x < 1``, or ``-1 < x < 1``"""
+    if isinstance(c, And):
+        return all(_is_bound(p, x) for p in c.items)
+    if not isinstance(c, (Lt, Gt, Le, Ge)):
+        return False
+    return (c.lhs == x and c.rhs.free_of(x)) or (c.rhs == x and c.lhs.free_of(x))
+
+
+def _where_met(
+    needs: list[list[_Need]], others: Sequence[_Need], at: Expr, ends: tuple[Mpc, Mpc]
+) -> Verification:
+    """Conditions such as ``x^2 + \\tan x + 25 > 0`` hold at the starting place, and wherever
+    they hold, the formula solves the equation."""
+    lo, hi = ends
+    start = _number(at)
+
+    def hold(v: Mpc) -> bool:
+        return lo < v < hi and not any(_fails_at(c, v) for c in others)
+
+    if not hold(start):
+        return _failed("a condition does not hold at the starting place")
+    near = [start + s * mpmath.mpf(2) ** k for k in range(-20, 8) for s in (1, -1)]
+    far = [_place(mpmath.mpf(2 * i + 1) / (2 * PLACES), lo, hi) for i in range(PLACES)]
+    places = [v for v in (start, *near, *far) if hold(v)]
+    if not any(all(not _fails_at(need, v) for need in way for v in places) for way in needs):
+        return _failed("the conditions hold in a place where the formula has no value")
+    return Verification(VStatus.NUMERIC, f"the conditions at {len(places)} places")
+
+
+def _own(e: Expr, x: Sym) -> tuple[Expr, ...]:
+    found = function_domain(e, x)
+    if found is None:
+        raise UnsupportedError("a formula with a part whose domain is not known")
+    return found
 
 
 def _failed(reason: str) -> Verification:
@@ -56,21 +270,49 @@ def _failed(reason: str) -> Verification:
 def _conditions(parts: Iterable[Expr], x: Sym) -> list[Expr]:
     found: dict[Expr, None] = {}
     for e in dict.fromkeys(parts):
-        own = function_domain(e, x)
-        if own is None:
-            raise UnsupportedError("a formula with a part whose domain is not known")
-        found |= dict.fromkeys(own)
+        found |= dict.fromkeys(_own(e, x))
     if any(c.free_symbols() != (x,) for c in found):
         raise UnsupportedError("a formula with letters on an interval")
     return list(found)
 
 
-def _ends(where: Expr, x: Sym) -> tuple[Mpc, Mpc]:
+def _needs(ways: Ways, x: Sym) -> list[list[_Need]]:
+    """The needs of each way whose parts are known."""
+    out, unknown = [], None
+    for parts in ways:
+        try:
+            out.append([_need(c, x) for c in _conditions(parts, x)])
+        except UnsupportedError as e:
+            unknown = e
+    if not out:
+        raise unknown or UnsupportedError("a solution without a slope")
+    return out
+
+
+def _works_beside(ways: Ways, needs: list[list[_Need]], x: Sym, end: Mpc, out: int) -> bool:
+    """The formula solves the equation also a little further out than the end."""
+    lhs, rhs = ways[0][-2:]
+    for k in (4, 6, 8):
+        at = end + out * mpmath.mpf(10) ** -k
+        a, b = mp_value(lhs, {x: at}), mp_value(rhs, {x: at})
+        if a is None or b is None or any(_fails_at(need, at) for need in needs[0]):
+            return False
+        if abs(a - b) > NOTHING * (abs(a) + abs(b)):
+            return False
+    return True
+
+
+def _all_fail_at(needs: list[list[_Need]], at: Mpc) -> bool:
+    """No way works at this place."""
+    return all(any(_fails_at(need, at) for need in way) for way in needs)
+
+
+def _ends(where: Iterable[Expr], x: Sym) -> tuple[Mpc, Mpc]:
     lo, hi = -mpmath.inf, mpmath.inf
-    for c in where.items if isinstance(where, And) else (where,):
-        if not isinstance(c, (Lt, Gt)) or x not in {c.lhs, c.rhs}:
+    for c in (p for w in where for p in (w.items if isinstance(w, And) else (w,))):
+        if not isinstance(c, (Lt, Gt, Le, Ge)) or x not in {c.lhs, c.rhs}:
             raise UnsupportedError("a condition that is no interval")
-        small, large = (c.lhs, c.rhs) if isinstance(c, Lt) else (c.rhs, c.lhs)
+        small, large = (c.lhs, c.rhs) if isinstance(c, (Lt, Le)) else (c.rhs, c.lhs)
         if large == x:
             lo = max(lo, _number(small))
         else:
@@ -86,20 +328,22 @@ def _number(e: Expr) -> Mpc:
 
 
 type _Need = Callable[[Mpc], Mpc | None]
-"""A number that has to be positive."""
+"""A number that has to be positive. For ``u \\ge 0`` this is ``u + 1`` where ``u`` is not
+negative."""
 
 
 def _need(c: Expr, x: Sym) -> _Need:
     if not isinstance(c, (Ne, Gt, Ge, Lt, Le)):
         raise UnsupportedError("a condition of another form")
     gap = sub(c.rhs, c.lhs) if isinstance(c, (Lt, Le)) else sub(c.lhs, c.rhs)
-    either_sign = isinstance(c, Ne)
+    either_sign, may_be_zero = isinstance(c, Ne), isinstance(c, (Ge, Le))
 
     def value(at: Mpc) -> Mpc | None:
         v = mp_value(gap, {x: at})
         if v is None or not mpmath.isfinite(v) or abs(mpmath.im(v)) > NOTHING:
             return None
-        return abs(v) if either_sign else mpmath.re(v)
+        u = abs(v) if either_sign else mpmath.re(v)
+        return u + 1 if may_be_zero and u >= -NOTHING else u
 
     return value
 
@@ -153,4 +397,12 @@ def _fails_at(need: _Need, end: Mpc) -> bool:
     return v is None or v < NOTHING
 
 
-__all__ = ["largest_interval"]
+__all__ = [
+    "from_edge",
+    "largest_interval",
+    "needed",
+    "on_one_interval",
+    "one_side",
+    "only_one",
+    "slope_from",
+]

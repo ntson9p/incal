@@ -12,7 +12,7 @@ import mpmath
 from incal.algebra.simplify import simplified
 from incal.algebra.terms import expand, is_nonnegative, is_positive
 from incal.core.rules import Context
-from incal.core.steps import Step
+from incal.core.steps import Step, VStatus
 from incal.ir.build import num
 from incal.ir.nodes import (
     EMPTY_SET,
@@ -20,6 +20,7 @@ from incal.ir.nodes import (
     Add,
     And,
     Apply,
+    At,
     Const,
     ConstKind,
     Domain,
@@ -31,11 +32,14 @@ from incal.ir.nodes import (
     In,
     Int,
     Interval,
+    Le,
     Lt,
+    Mul,
     Ne,
     Neg,
     Or,
     Pow,
+    Root,
     Sym,
     Union,
 )
@@ -48,6 +52,7 @@ from incal.solvers.inequality.solver import solve_inequality
 from incal.solvers.integral.common import constant_coefficients, derivative
 from incal.solvers.odes.common import (
     SURE,
+    ZERO,
     OdeError,
     Question,
     Solution,
@@ -57,15 +62,18 @@ from incal.solvers.odes.common import (
     minus,
     neat,
     plain_logarithms,
+    quotient,
     same,
     shortest,
     terms_of,
     total,
     without_inner,
 )
-from incal.verify.analysis import Definition
+from incal.verify.analysis import Definition, function_domain
 from incal.verify.evaluate import Mpc, mp_value
 from incal.verify.intervals import UnsupportedError
+from incal.verify.intervals import derivative as rate_of
+from incal.verify.ode_intervals import needed, on_one_interval, slope_from
 from incal.verify.ode_search import isolate
 from incal.verify.odes import Given, Ode, branches, solves
 from incal.verify.real_values import undefined_at
@@ -111,6 +119,8 @@ def _with_more(q: Question, found: Solution, more: Sequence[Given]) -> Iterator[
         if len(last.parts) != 1 or not isinstance(last.parts[0], Eq) or g.order:
             return
         eq = last.parts[0]
+        if eq.lhs != q.said(q.y) and not same(g.at, q.ode.given[0].at):
+            return  # the places can be on different curves of \ln|y| = ax
         outside = [c for c in last.where if not c.free_of(q.x) and not _holds_at(q, g, c)]
         if outside:
             first = given_statement(q, q.ode.given[0])
@@ -136,12 +146,17 @@ def _with_more(q: Question, found: Solution, more: Sequence[Given]) -> Iterator[
             new = _fixed(last.ode or q.ode, chosen)
             own = replace(q, ode=new)
             tail = next(_finished(own, new.given[0], done, (put, solve, end), ()), None)
-            if tail is not None and _is_right(own, tail):
+            if tail is not None and _is_right(own, tail) and _has_places(own, tail):
                 last = replace(tail, general=last, ode=new, fixed=(*last.fixed, chosen))
                 break
         else:
             return
     yield last
+
+
+def _has_places(q: Question, found: Solution) -> bool:
+    """The places of all given values are in the interval."""
+    return all(_holds_at(q, g, c) for g in q.ode.given for c in found.where if not c.free_of(q.x))
 
 
 def _contradiction(q: Question, last: Solution, g: Given, at: Eq) -> Solution:
@@ -186,7 +201,9 @@ def _first_step(q: Question, g: Given, general: Solution, eq: Eq, key: str) -> t
 
 
 def given_statement(q: Question, g: Given) -> Eq:
-    """``y(0) = 1``"""
+    """``y(0) = 1``, or ``y'(0) = 1``"""
+    if g.order:
+        return Eq(At(q.ode.derivative(g.name, g.order), q.x, g.at), g.value)
     return Eq(Apply(g.name, (g.at,)), g.value)
 
 
@@ -231,6 +248,8 @@ def _of_part(
         return
     put = _bound(g, q.fact("start-put", eq, at, _said(q, g)))
     for value, steps in _values(q, at, c):
+        if not same(*(substitute(e, {c: value}) for e in at.children())):
+            continue  # 1 = -\frac{1}{\sqrt C} has no solution
         chosen = Eq(c, value)
         put_in = [_side(substitute(e, {c: value})) for e in general.conditions]
         where = [e for e in put_in if not _always(e)]
@@ -266,7 +285,7 @@ def _is_not_negative(e: Expr) -> bool:
 
 def _side(c: Expr) -> Expr:
     """``x > 2`` for ``x > --2``"""
-    return replace(c, rhs=_valued(c.rhs)) if isinstance(c, (Lt, Gt, Ge)) else c
+    return replace(c, rhs=_valued(c.rhs)) if isinstance(c, (Lt, Le, Gt, Ge)) else c
 
 
 def _said(q: Question, g: Given) -> dict[str, Expr | str | int]:
@@ -343,13 +362,32 @@ def _with_constant(q: Question, eq: Eq, c: Sym, value: Expr) -> Eq:
     """The solution with the value put in, in a short form."""
     lhs, rhs = (substitute(e, {c: value}) for e in (eq.lhs, eq.rhs))
     if eq.lhs == q.said(q.y) or eq.lhs == q.x:
-        flat = _valued(rhs)
+        flat = quarter_turns(_valued(rhs))
         line = constant_coefficients(flat, q.x)
         if line is not None and len(line) <= 2:
             return Eq(lhs, expand(flat))
         flat = without_inner(shortest(flat, simplified(flat), expand(flat)))
         return Eq(lhs, _positive_front(flat))
     return Eq(lhs, _valued(rhs))
+
+
+def quarter_turns(e: Expr) -> Expr:
+    """``\\cos x`` for ``\\sin(x + \\frac{\\pi}{2})``"""
+    put: dict[Expr, Expr] = {}
+    for _, n in e.walk():
+        if not isinstance(n, Apply) or n.fn not in {"sin", "cos"} or n in put:
+            continue
+        for t in terms_of(n.args[0]) if n.free_symbols() else ():
+            v = None if t.free_symbols() else mp_value(t, {})
+            turns = None if v is None else mpmath.re(v) * 2 / mpmath.pi
+            if turns is None or abs(turns - mpmath.nint(turns)) > mpmath.mpf(10) ** -12:
+                continue
+            rest = Apply("cos", (total(n.args[0], minus(t)),))
+            other = Apply("sin", rest.args)
+            quarter = (int(mpmath.nint(turns)) - (n.fn == "sin")) % 4
+            put[n] = (rest, minus(other), minus(rest), other)[quarter]
+            break
+    return neat(substitute(e, put)) if put else e
 
 
 def _positive_front(e: Expr) -> Expr:
@@ -370,8 +408,12 @@ class _Range:
 
     lo: Expr | None = None
     hi: Expr | None = None
+    out: Expr | None = None
+    """The one place that is left out of the whole line."""
 
     def conditions(self, x: Sym) -> tuple[Expr, ...]:
+        if self.out is not None:
+            return (Ne(x, self.out),)
         if self.lo is not None and self.hi is not None:
             return (And((Lt(self.lo, x), Lt(x, self.hi))),)
         if self.lo is not None:
@@ -383,64 +425,305 @@ def _finished(
     q: Question, g: Given, eq: Eq, steps: tuple[Step, ...], where: Iterable[Expr]
 ) -> Iterator[Solution]:
     """The solution with the interval on which it holds. ``y = \\frac{x^2}{4}`` with
-    ``y(0) = 0`` holds only on one side of the starting place: this is no interval around
-    it, and the condition ``x > 0`` stays."""
+    ``y(0) = 0`` holds only on one side of the starting place, for ``x \\ge 0``."""
     kept = tuple(where)
     read = q.read(eq)
     assert isinstance(read, Eq)
     if read.lhs != q.y or not read.rhs.free_of(q.y):
         yield Solution((eq,), steps, (), kept)
         return
-    found = _largest(q, g, read.rhs, kept)
+    found, key = _around(q, g, read.rhs, kept)
     if found is None:
         yield Solution((eq,), steps, (), kept)
         return
     inside = found.conditions(q.x)
-    if inside and not _is_inside(q, found, g.at):
-        yield Solution((eq,), steps, (), inside)
+    side = _from_start(q, found, g.at) if key == "start-interval" else None
+    if side is not None:
+        inside, key = (side,), "start-side"
+    open_needs = () if side is not None or q.edge else _open_needs(q, eq, inside)
+    if open_needs:
+        yield from _where_needed(q, g, eq, steps, (*inside, *open_needs))
         return
     if inside:
         params = {"where": inside[0], "at": g.at}
-        found_there = q.fact("start-interval", eq, eq, params, conditions=inside)
+        found_there = q.fact(key, eq, eq, params, conditions=inside)
         steps = (*steps, _bound(g, found_there))
+    short = _without_signs(q, read.rhs, inside)
+    if short is not None:
+        plain, bars = short
+        done = Eq(eq.lhs, plain)
+        params = {"where": inside[0], "bars": bars, "u": _in_bars(bars) or bars}
+        steps = (*steps, q.fact("start-bars", eq, done, params))
+        eq = done
     yield Solution((eq,), steps, (), inside)
 
 
-def _largest(q: Question, g: Given, f: Expr, where: tuple[Expr, ...]) -> _Range | None:
-    """The largest interval around the starting place on which ``f``, its derivative and
-    the equation have values and the conditions hold."""
+def _open_needs(q: Question, eq: Eq, inside: tuple[Expr, ...]) -> tuple[Expr, ...]:
+    """``t^2 + \\tan t + 25 > 0``, when no formula says where this ends."""
+    try:
+        (branch,) = branches(q.ode, eq)
+        if on_one_interval(q.ode, branch, inside).status is not VStatus.FAILED:
+            return ()
+        for parts in needed(q.ode, branch):
+            needs = [c for e in parts for c in function_domain(e, q.x) or ()]
+            for c in dict.fromkeys(needs):
+                if isinstance(c, (Gt, Ge)):
+                    strict = Gt(c.lhs, c.rhs)
+                    if on_one_interval(q.ode, branch, (*inside, strict)).status in SURE:
+                        return (strict,)
+    except UnsupportedError:
+        pass
+    return ()
+
+
+def _where_needed(
+    q: Question, g: Given, eq: Eq, steps: tuple[Step, ...], where: tuple[Expr, ...]
+) -> Iterator[Solution]:
+    params = {"where": where[-1], "at": g.at}
+    last = q.fact("start-needs", eq, eq, params, conditions=where)
+    yield Solution((eq,), (*steps, _bound(g, last)), (), where)
+
+
+def _short_root(e: Expr) -> Expr:
+    """``\\sqrt{\\frac{2\\pi}{3}}``, not ``\\frac{\\sqrt 2\\sqrt\\pi}{\\sqrt 3}``"""
+    if isinstance(e, Neg):
+        return minus(_short_root(e.arg))
+    whole = _valued(e)
+    return shortest(whole, Root(_valued(e.radicand), e.index)) if isinstance(e, Root) else whole
+
+
+def _without_signs(q: Question, f: Expr, inside: tuple[Expr, ...]) -> tuple[Expr, Expr] | None:
+    """``\\ln(-x)`` for ``\\ln|x|`` with ``x < 0``, and the ``|x|``."""
+    put: dict[Expr, Expr] = {}
+    for n in dict.fromkeys(n for _, n in f.walk()):
+        u = _in_bars(n)
+        if u is None or n.free_of(q.x) or free_letters(n) != {q.x}:
+            continue
+        signs = {_sign(u, q.x, v) for v in _inside(q, inside)}
+        if signs in ({1}, {-1}):
+            put[n] = u if signs == {1} else _turned(u)
+    return (neat(substitute(f, put)), next(iter(put))) if put else None
+
+
+def _in_bars(n: Expr) -> Expr | None:
+    """``u`` for ``|u|`` and for ``\\sqrt{u^2}``"""
+    if isinstance(n, Apply) and n.fn == "abs":
+        return n.args[0]
+    if isinstance(n, Root) and n.index == num(2) and isinstance(n.radicand, Pow):
+        return n.radicand.base if n.radicand.exp == num(2) else None
+    return None
+
+
+def _turned(u: Expr) -> Expr:
+    """``x - 1`` for ``-(1 - x)``, and ``\\frac{1 - x}{x + 1}`` for ``-\\frac{x - 1}{x + 1}``"""
+    if isinstance(u, Frac) and isinstance(u.num, Add):
+        return Frac(_turned(u.num), u.den)
+    if not isinstance(u, Add):
+        return neat(minus(u))
+    terms = [minus(t) for t in u.terms]
+    return Add(tuple(sorted(terms, key=lambda t: isinstance(t, Neg))))
+
+
+def _sign(u: Expr, x: Sym, at: Mpc) -> int:
+    v = mp_value(u, {x: at})
+    return 0 if v is None or mpmath.im(v) else int(mpmath.sign(v))
+
+
+def _inside(q: Question, where: tuple[Expr, ...]) -> list[Mpc]:
+    """Some places at which the conditions hold."""
+    places = [mpmath.mpf(k) / 7 for k in range(-70, 71)]
+    ends = [_value(q, e) for c in where for _, e in c.walk() if not e.free_symbols()]
+    for e in ends:
+        places += [e + s * mpmath.mpf(k) / 90 for k in (1, 7, 30) for s in (1, -1)] if e else []
+    return [v for v in places if all(_holds_there(c, q.x, v) for c in where)]
+
+
+def _holds_there(c: Expr, x: Sym, at: Mpc) -> bool:
+    if isinstance(c, And):
+        return all(_holds_there(item, x, at) for item in c.items)
+    if not isinstance(c, (Lt, Le, Gt, Ge)):
+        return False
+    a, b = mp_value(c.lhs, {x: at}), mp_value(c.rhs, {x: at})
+    if a is None or b is None or mpmath.im(a) or mpmath.im(b):
+        return False
+    return bool({Lt: a < b, Le: a <= b, Gt: a > b, Ge: a >= b}[type(c)])
+
+
+def _around(q: Question, g: Given, f: Expr, where: tuple[Expr, ...]) -> tuple[_Range | None, str]:
+    """The interval, and the rule that says it. When the equation has no value at the starting
+    place, it is the one after it, or else before it, or both for ``y = \\operatorname{Si}(x)``."""
     x0 = _value(q, g.at)
-    slope = derivative(f, q.x)
-    if x0 is None or slope is None:
-        return None
-    put: dict[Expr, Expr] = {q.y: f, q.slope: slope.result}
-    pieces = [f, slope.result, *(substitute(e, put) for e in q.equation.children())]
+    if x0 is None or not q.edge:
+        return (None if x0 is None else _largest(q, x0, f, where)), "start-interval"
+    beside = []
+    for side in (1, -1):
+        found = _largest(q, x0 + side * mpmath.mpf(10) ** -9, f, where)
+        end = None if found is None else (found.lo if side > 0 else found.hi)
+        if found is not None and end is not None and _value(q, end) == x0:
+            beside.append(found)
+    whole = beside == [_Range(lo=g.at), _Range(hi=g.at)]
+    if whole and _without_signs(q, f, beside[0].conditions(q.x)) is None:
+        return _Range(out=g.at), "start-edge"
+    return (beside[0] if beside else None), "start-edge"
+
+
+def _largest(q: Question, x0: Mpc, f: Expr, where: tuple[Expr, ...]) -> _Range | None:
+    """The largest interval around the starting place on which ``f``, its derivative and
+    the equation have values and the conditions hold. The derivative is the one of the
+    formula, or the slope that the equation gives (:func:`incal.verify.ode_intervals.needed`)."""
+    lhs, rhs = q.equation.children()
+    try:
+        rates = [rate_of(f, q.x)]
+    except UnsupportedError:
+        rates = []
+    given = slope_from(lhs, rhs, q.slope)
+    if given is not None:
+        rates.append(given if given == rhs else neat(given))
+    best: _Range | None = None
+    for rate in rates:
+        slope = substitute(rate, {q.y: f})
+        put: dict[Expr, Expr] = {q.y: f, q.slope: slope}
+        found = _where_all(q, (f, slope, substitute(lhs, put), substitute(rhs, put)), x0)
+        if found is not None and (best is None or _is_larger(q, found, best)):
+            best = found
+    for c in where if best is not None else ():
+        for part in _without_bars(c):
+            kept = _of_need(q, part, x0)
+            if kept is None or best is None:
+                return None
+            best = _common(q, best, kept)
+    return best
+
+
+def _where_all(q: Question, pieces: Iterable[Expr], x0: Mpc) -> _Range | None:
+    """The interval around ``x_0`` on which all the pieces have values; None when one has no
+    value at ``x_0``."""
     out = _Range()
     for e in dict.fromkeys(pieces):
-        if e.free_of(q.x):
-            continue
-        try:
-            domain = solve_domain(Definition("f", (q.x,), e), _own(q.ctx)).result
-        except AnalysisError:
-            return None
-        found = _component(q, domain, x0)
-        if found is None:
-            return None
-        out = _common(q, out, found)
-    for c in where:
-        for part in _without_bars(c):
-            solved = solve_inequality(part, q.x, _own(q.ctx))
-            found = None if solved is None else _component(q, solved.result, x0)
-            if found is None:
+        if e.free_symbols() == (q.x,):
+            v = mp_value(e, {q.x: x0})
+            if v is None or not mpmath.isfinite(v) or abs(mpmath.im(v)) > 0:
                 return None
-            out = _common(q, out, found)
+        needs = () if e.free_of(q.x) else function_domain(e, q.x)
+        if needs is None:
+            return None
+        for c in dict.fromkeys(p for need in needs for p in _plain_needs(need, q.x)):
+            if isinstance(c, Ne) and _is_zero_at(q, total(c.lhs, minus(c.rhs)), x0):
+                return None
+            found = _of_need(q, c, x0)
+            if found is not None:  # else the verifier sees whether it matters
+                out = _common(q, out, found)
     return out
 
 
-def _is_inside(q: Question, found: _Range, at: Expr) -> bool:
-    """The starting place is no end of the interval."""
-    ends = {_value(q, e) for e in (found.lo, found.hi) if e is not None}
-    return _value(q, at) not in ends
+def _is_zero_at(q: Question, e: Expr, x0: Mpc) -> bool:
+    v = mp_value(e, {q.x: x0})
+    return v is not None and abs(v) < mpmath.mpf(10) ** -12
+
+
+def _is_larger(q: Question, a: _Range, b: _Range) -> bool:
+    """``a`` is ``b`` and more."""
+    return a != b and _common(q, a, b) == b
+
+
+def _plain_needs(c: Expr, x: Sym) -> Iterator[Expr]:
+    """``u \\ne 0`` for ``\\sqrt{u} \\ne 0``, ``|u| > 0``, ``u^2 \\ne 0`` or ``3u \\ne 0``"""
+    if c.free_of(x):
+        return
+    if not isinstance(c, (Ne, Gt)) or c.rhs != ZERO:
+        yield c
+        return
+    u = c.lhs
+    if isinstance(u, Apply) and u.fn == "abs":
+        yield from _plain_needs(Ne(u.args[0], ZERO), x)
+    elif isinstance(c, Gt):
+        yield c
+    elif isinstance(u, Root):
+        yield from _plain_needs(Ne(u.radicand, ZERO), x)
+    elif isinstance(u, Pow) and (rational_value(u.exp) or 0) > 0:
+        yield from _plain_needs(Ne(u.base, ZERO), x)
+    elif isinstance(u, Neg):
+        yield from _plain_needs(Ne(u.arg, ZERO), x)
+    elif isinstance(u, Frac):
+        yield from _plain_needs(Ne(u.num, ZERO), x)
+    elif isinstance(u, Mul):
+        for f in u.factors:
+            yield from _plain_needs(Ne(f, ZERO), x)
+    else:
+        yield c
+
+
+def _of_need(q: Question, c: Expr, x0: Mpc) -> _Range | None:
+    """The interval around ``x_0`` on which a need is met."""
+    if not isinstance(c, (Ne, Lt, Le, Gt, Ge)):
+        return None
+    gap = total(c.lhs, minus(c.rhs))
+    if not isinstance(c, Ne):
+        return _half_line(q, c) or _solved(q, c, x0) or _between_zeros(q, gap, x0)
+    end = _zero_of(q, gap)
+    if end is not None:
+        return _next_to(q, end, x0)
+    try:
+        domain = solve_domain(Definition("f", (q.x,), Frac(num(1), gap)), _own(q.ctx)).result
+    except AnalysisError:
+        return _between_zeros(q, gap, x0)
+    return _component(q, domain, x0)
+
+
+def _between_zeros(q: Question, gap: Expr, x0: Mpc) -> _Range | None:
+    """The interval between the zeros next to ``x_0``: ``0 < x < e`` is one for
+    ``1 - \\ln|x|``. The verifier sees whether one is missing."""
+    try:
+        zeros = isolate(gap, q.x, ZERO)
+    except UnsupportedError:
+        return None
+    out = _Range()
+    for z in map(_short_root, zeros):
+        v = _value(q, z)
+        left = None if v is None else mp_value(gap, {q.x: v})
+        if v is None or left is None or abs(left) > mpmath.mpf(10) ** -12:
+            continue
+        if v == x0:
+            return None
+        out = _common(q, out, _Range(z, None) if v < x0 else _Range(None, z))
+    return out
+
+
+def _zero_of(q: Question, e: Expr) -> Expr | None:
+    """``-\\frac{b}{a}`` for ``ax + b``, when it is a number."""
+    line = constant_coefficients(e, q.x)
+    if line is None or len(line) != 2:
+        return None
+    end = _valued(minus(quotient(line[0], line[1])))
+    return None if _value(q, end) is None else end
+
+
+def _solved(q: Question, c: Expr, x0: Mpc) -> _Range | None:
+    found = solve_inequality(c, q.x, _own(q.ctx))
+    return None if found is None else _component(q, found.result, x0)
+
+
+def _half_line(q: Question, c: Expr) -> _Range | None:
+    """``x < \\frac{\\pi}{3}`` for ``x + \\frac{\\pi}{6} < \\frac{\\pi}{2}``"""
+    if not isinstance(c, (Lt, Le, Gt, Ge)):
+        return None
+    gap = total(c.lhs, minus(c.rhs))
+    end = _zero_of(q, gap)
+    line = constant_coefficients(gap, q.x)
+    rise = None if end is None or line is None else _value(q, line[1])
+    if not rise:
+        return None
+    return _Range(None, end) if isinstance(c, (Lt, Le)) == (rise > 0) else _Range(end, None)
+
+
+def _from_start(q: Question, found: _Range, at: Expr) -> Expr | None:
+    """``x \\ge 0`` when the starting place 0 is an end of the interval."""
+    lo, hi = (None if e is None else _value(q, e) for e in (found.lo, found.hi))
+    if _value(q, at) not in {lo, hi} - {None}:
+        return None
+    if _value(q, at) == lo:
+        return Ge(q.x, at) if found.hi is None else And((Le(at, q.x), Lt(q.x, found.hi)))
+    return Le(q.x, at) if found.lo is None else And((Lt(found.lo, q.x), Le(q.x, at)))
 
 
 def _own(ctx: Context) -> Context:
@@ -529,19 +812,33 @@ def _holds_at(q: Question, g: Given, c: Expr) -> bool:
     """A condition holds at the starting place, or next to it. With letters it is
     kept."""
     at = _value(q, g.at)
-    if at is None or not isinstance(c, (Lt, Gt, Ge)) or free_letters(c) - {q.x}:
+    if isinstance(c, And):
+        return all(_holds_at(q, g, item) for item in c.items)
+    if at is None or not isinstance(c, (Lt, Le, Gt, Ge)) or free_letters(c) - {q.x}:
         return True
-    for aside in (0, 1, -1):
-        env = {q.x: at + aside * mpmath.mpf(10) ** -12}
-        a, b = mp_value(c.lhs, env), mp_value(c.rhs, env)
-        if a is None or b is None or mpmath.im(a) or mpmath.im(b):
-            continue
-        if {Lt: a < b, Gt: a > b, Ge: a >= b}[type(c)]:
-            return True
-    return False
+    near = mpmath.mpf(10) ** -12
+    return any(_holds_there(c, q.x, at + aside * near) for aside in (0, 1, -1))
 
 
 # -- no solution -----------------------------------------------------------------------------------
+def misses(q: Question, general: Solution) -> bool:
+    """No solution goes to the given value: ``y = Cx`` is 0 at 0 for every ``C``."""
+    for eq in (e for part in general.parts for e in equations(part)):
+        at = _at_start(q, q.ode.given[0], eq)
+        if at is None or any(_value(q, e) is None for e in at.children()) or same(*at.children()):
+            return False
+    return True
+
+
+def without_value(q: Question, g: Given) -> Expr | None:
+    """The part of the equation that has no value at the starting place."""
+    if g.order:
+        return None
+    found = (undefined_at(e, {q.x: g.at, q.y: g.value}) for e in q.equation.children())
+    parts = (u.part for u in found if u is not None)
+    return next((p for p in parts if not p.free_symbols()), None)
+
+
 def impossible(q: Question) -> Solution | None:
     """The equation is false at the starting place, whatever ``y'`` is: ``xy' = 2y`` with
     ``y(0) = 1``."""
@@ -550,12 +847,11 @@ def impossible(q: Question) -> Solution | None:
         return None
     put: dict[Expr, Expr] = {q.x: g.at, q.y: g.value}
     none = In(q.said(q.y), EMPTY_SET)
-    for e in q.equation.children():
-        missing = undefined_at(e, {q.x: g.at, q.y: g.value})
-        if missing is not None and not missing.part.free_symbols():
-            params = {**_said(q, g), "part": missing.part}
-            step = q.fact("start-none", q.ode.equations[0], none, params, key="start-no-value")
-            return Solution((none,), (_bound(g, step),))
+    missing = without_value(q, g)
+    if missing is not None:
+        params = {**_said(q, g), "part": missing}
+        step = q.fact("start-none", q.ode.equations[0], none, params, key="start-no-value")
+        return Solution((none,), (_bound(g, step),))
     lhs, rhs = (_valued(substitute(e, put)) for e in q.equation.children())
     if not (lhs.free_of(q.slope) and rhs.free_of(q.slope)) or same(lhs, rhs):
         return None
@@ -566,4 +862,4 @@ def impossible(q: Question) -> Solution | None:
     return Solution((none,), (_bound(g, step),))
 
 
-__all__ = ["given_statement", "impossible", "with_values"]
+__all__ = ["given_statement", "impossible", "misses", "with_values", "without_value"]
