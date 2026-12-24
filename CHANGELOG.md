@@ -22,10 +22,19 @@ keys are open sets, and the schema does not change.
   differentials (`x\,dy = y\,dx`), derivatives of an expression
   (`\frac{d}{dx}(xy) = x`), starting values, conditions and systems of two
   equations. New assumptions: `differential-form`, `derivative-order` and
-  `value-product`, each with its other reading. Differential equations have no
-  solver yet and are answered `unsolved` with `ode-not-yet` or
+  `value-product`, each with its other reading. Equations of a higher order and
+  systems have no solver yet and are answered `unsolved` with `ode-order-not-yet` or
   `ode-system-not-yet`; what will not be supported has a message of its own
   (`route-ode-…`).
+- Differential equations of the first order with full steps (P5.10): direct
+  integration, separable, linear, exact (also with an integrating factor), Bernoulli,
+  homogeneous, `u = ax+by+c`, Riccati, Clairaut, and equations of degree 2 in `y'`. The
+  answer is `y = …` when that is simple, else a relation, and lists the solutions that a
+  division loses: `y' = y^2` gives `y = -\frac{1}{x+C}` or `y = 0`. With a starting value it
+  has the largest interval on which it holds as a condition; when more than one solution
+  has the value, a note says so. New error keys: `ode-no-formula`,
+  `ode-values-not-used`, `ode-values-apart`, `ode-start-singular`. New note keys:
+  `ode-one-constant`, `ode-any-constant`, `ode-several-solutions`, `ode-start-at-edge`.
 - A check for answers of differential equations: that they solve the equation, have
   the given values, and leave no solution out (`y = 0` for `y' = y^2`). It asks no
   engine.
@@ -217,6 +226,12 @@ keys are open sets, and the schema does not change.
 
 ### Changed
 
+- `x^2 = a^2` with letters gives `x = a` or `x = -a`, and `x^2-6ax+9a^2 = b^2` gives
+  `x = 3a + b` or `x = 3a - b`. Both had `\sqrt{a^2}` in them.
+- `\int \frac{dx}{-x^2+x-2}` and others with a quadratic that is always negative have full
+  steps (`int.minus_in_front`).
+- `domain` knows `\operatorname{Ei}`, `\operatorname{li}`, `\operatorname{Ci}` and
+  `\operatorname{Chi}`.
 - A derivative of `y` prints as it was written: `y' = xy` was printed as
   `\frac{dy}{dx} = xy`.
 - `\dot{x}` is no longer `parse-unsupported`.

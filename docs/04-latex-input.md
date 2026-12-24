@@ -59,6 +59,7 @@ flowchart LR
 | `\sin x\cos x` | a new function name ends the argument: `\sin(x)\cos(x)` | no |
 | `\sin x + 1` | `+`/`-`/relation ends the argument: `\sin(x)+1` | no |
 | `\sin x y` | `\sin(xy)` (Symbolab/Wolfram convention) | yes / `y\sin x` |
+| `\cos x y'`, `\cos x\frac{dy}{dx}`, `\cos x\,dx` | a derivative or a differential ends the argument: `\cos(x)\cdot y'` | no |
 | `\sin^2 x`, `\sin^{n} x` | `(\sin x)^2` | no |
 | `\sin^{-1} x` | `\arcsin x` | yes / `\frac{1}{\sin x}` |
 | `f^2(x)`, `f^{-1}(x)` | `(f(x))^2`; `f^{-1}` = inverse function | yes |
@@ -522,8 +523,9 @@ hint.
 
 ### 4.8 Differential equations: input conventions (Phase 5, [ADR-0020](adr/0020-differential-equations.md))
 
-Read and checked since P5.9; the solvers follow (P5.10 to P5.13, docs/10). Until
-then a differential equation is answered `unsolved` with `ode-not-yet`.
+Read and checked since P5.9; equations of the first order are solved since P5.10.
+Higher orders and systems follow (P5.11 and P5.12, docs/10) and are answered `unsolved`
+until then, with `ode-order-not-yet` and `ode-system-not-yet`.
 
 | Problem | LaTeX (examples) | `task` |
 |---|---|---|
@@ -555,6 +557,11 @@ then a differential equation is answered `unsolved` with `ode-not-yet`.
 - **Values** are given at numbers or at letters that stand for numbers
   (`y(x_0)=y_0`), once each, for derivatives up to the highest one of the equation.
 - **Letters** that are no function are numbers: `L\frac{dI}{dt}+RI=E`.
+- **Products after a function name:** `\cos x\,y'` is `\cos(x)\cdot y'`, but `y' = \cos xy` is
+  `y' = \cos(xy)`, and `y' + \sin x(y^2-4) = 0` has `\sin(x(y^2-4))`. Write
+  `(y^2-4)\sin x` for the product.
+- Answers without a formula or a value: `ode-no-formula`, `ode-values-not-used`,
+  `ode-values-apart`, `ode-start-singular` (ADR-0020, Consequences).
 - Errors: `route-ode-form`, `route-ode-calculus` (integrals, limits or sums in the
   equation), `route-ode-real` (complex numbers), `route-ode-partial`,
   `route-ode-variable` (functions of two different variables), `route-ode-unknown`

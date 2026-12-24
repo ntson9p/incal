@@ -3,8 +3,9 @@
 **Status:** Accepted (2026-12-24). The product owner chose the form of the
 answer, what happens to solutions that a method loses, what is answered when no
 formula exists, and which systems belong to Phase 5 (§4), each the recommended
-option. §2, §3 and §5 (without the systems) are built (P5.9); the methods of §6
-are the work packages P5.10 to P5.13.
+option. §2, §3 and §5 (without the systems) are built (P5.9), and the equations of
+the first order with their steps (P5.10); the other methods of §6 are the work
+packages P5.11 to P5.13.
 
 ## Context
 A differential equation asks for functions, not for numbers. Three things are
@@ -123,9 +124,24 @@ twice or for a derivative higher than the highest one in the equation.
 - **Where an answer holds:** with starting values, the largest interval around the
   starting place on which the answer is a solution, as a condition. Without them,
   the conditions on the constant when it has any (`x > -C` for
-  `y = \frac{(x+C)^2}{4}`).
+  `y = \frac{(x+C)^2}{4}`). An end that cannot be written down is given by what
+  fails there: `u = -\sqrt{t^2+\tan t+25}` with `-\frac{\pi}{2} < t < \frac{\pi}{2}` and
+  `t^2+\tan t+25 > 0`. With letters in the equation no interval is claimed.
+- **One side of the starting place:** `y' = \sqrt{y},\ y(0) = 0` has
+  `y = \frac{x^2}{4}` for `x \ge 0`. When the equation itself has no value at the
+  starting place (`y' = \frac{1}{2\sqrt{x}},\ y(0) = 1`), the solution next to it
+  that goes to the given value is the answer, with `x > 0`, and a note says so.
+- **Bars:** where the interval fixes the sign, the formula has none:
+  `y' = \frac{1}{x},\ y(-1) = 0` gives `y = \ln(-x)` for `x < 0`.
 - **Letters** in the equation give the main case with its conditions (ADR-0017 §8):
   `y'' + ky = 0` is answered for `k > 0`.
+- **A second value** gives a letter of the equation (`y' = ky,\ y(0) = 1,\ y(1) = 2`
+  gives `k = \ln 2`), or is checked: it belongs to the same solution only when that
+  solution holds between the two places. `y' = y^2` with `y(0) = 1` ends at
+  `x = 1`, so a value at 2 says nothing about it, and the answer says this.
+- **No numbers without a real value.** `y' = \sqrt{y},\ y(0) = -1` is refused with the
+  part that has no value, `\sqrt{-1}`. The formula `2\sqrt{y} = x + 2\sqrt{-1}` would
+  pass every check that works with complex numbers.
 - **Values that do not fix the solution:** `y' = \sqrt{y},\ y(0) = 0` has the solution
   `y = 0` and others. The answer lists what was found, and its note says that there
   are more. Values that no solution has are answered "no solution".
@@ -183,34 +199,98 @@ coefficients of 40 digits were refused although they are right.
 than two lie between two of these places, some can be missed. An equation must be a
 polynomial of degree 4 at most in its highest derivative.
 
+**Clairaut's equation** `y = xy' + f(y')`: when `C` has no formula, the check uses that the
+derivative of the equation is `(x + f'(y'))y'' = 0`. The answer needs the lines
+`y = Cx + f(C)`, and at random `x` a curve for each number `p` with `x + f'(p) = 0`.
+
+**The interval** (`incal.verify.ode_intervals`). The claim has three parts: the
+starting place is inside, everything that the formula, its derivative and the
+equation need is met on the whole interval, and at each end one of these needs
+fails. An end at which nothing fails is refused, because the interval would be too
+small.
+
 **Systems** (P5.12): each equation as above; for two linear equations the two parts of the
 constants are independent at a point.
 
-**Steps** are checked like those of ADR-0017 and ADR-0019: a separated equation
-follows from the one before it (multiplied by a factor that is not 0, with the lost
-solutions written down), an integrated one by differentiating both sides, a
-substitution by putting it back.
+**Steps** (`incal.verify.ode_steps`). A step says something about the solutions, and
+that is checked, not the way it was found:
+
+- another form of the equation must give the same slope `y'` at every point;
+- an equation of integrals, `\int \frac{dy}{y} = \int 2x\,dx`, is differentiated and must
+  give this slope again;
+- an integrating factor must make the left side a derivative, or the equation
+  exact; the function of an exact equation is checked by its two derivatives;
+- a substitution must turn solutions into solutions of the equation for the new
+  function, whose steps are checked in the same way;
+- a relation or a formula must solve the equation, as the answer does;
+- a starting value must be put in correctly, the constant must solve what comes
+  out, and the interval must be the largest one.
+
+*Measured (P5.10).* A test changes every step in the solutions of 26 equations on purpose
+(one more in a result, twice the result, another starting value, a shifted
+condition), chosen so that every rule occurs; none of the changed steps is accepted.
+Before that test, three kinds were: a formula after a starting value was put in was
+not checked again, a separated `h(y)` could have `x` in it, and the conditions of a step
+were not looked at.
 
 ### 6. Methods, in the order they are tried
-1. `y^{(n)} = f(x)`: integrate `n` times.
+First order (`incal.solvers.odes`, built in P5.10):
+
+1. `y' = f(x)`: integrate. (`y^{(n)} = f(x)`, `n` times: P5.11.)
 2. Separable: `\frac{dy}{k(y)} = h(x)\,dx`, after the constant solutions `k(y) = 0`.
-3. Linear, first order: the integrating factor `e^{\int p\,dx}`.
-4. Exact; with an integrating factor in `x` or in `y`.
+3. Linear: the integrating factor `e^{\int p\,dx}`, or none when the left side is
+   already a derivative, as in `xy' + y = \sin x`.
+4. Exact.
 5. Bernoulli: `u = y^{1-n}`.
-6. Homogeneous: `y = ux`; `y' = g(ax+by+c)`: `u = ax+by+c`.
-7. Riccati, when one solution is easy to find; Clairaut, and equations of a higher
-   degree in `y'`, with their envelopes.
-8. Linear, constant coefficients: characteristic equation, undetermined coefficients,
+6. Exact with an integrating factor in `x` or in `y`; this also solves
+   `y' = \frac{1}{x+y}`, with the answer `x = Ce^y - y - 1`.
+7. Homogeneous: `y = ux`; `y' = g(ax+by+c)`: `u = ax+by+c`; a quotient of two lines:
+   measured from the point where they meet.
+8. Riccati, when a simple function is one solution.
+
+An equation written with differentials that is exact as it stands is solved as such
+before 3. An equation in which `y'` is not alone is Clairaut's equation, or of
+degree 2 in `y'`: then it is two equations, one for each slope, whose answers are
+put together, with their envelope.
+
+Higher order, and what is left:
+
+9. Linear, constant coefficients: characteristic equation, undetermined coefficients,
    else variation of parameters.
-9. Cauchy–Euler: `y = x^r`.
-10. `y''` without `y` (`v = y'`) or without `x` (`v(y) = y'`).
-11. The answer engines (ADR-0012): their answer is shown only after the checks of
+10. Cauchy–Euler: `y = x^r`.
+11. `y''` without `y` (`v = y'`) or without `x` (`v(y) = y'`).
+12. The answer engines (ADR-0012): their answer is shown only after the checks of
     §5, completed with the solutions that the check finds missing.
-12. A power series and decimal values.
+13. A power series and decimal values.
 
 Separable comes before linear because its steps are the shorter ones when both
 apply. The order inside a class follows Boyce and DiPrima, *Elementary Differential
 Equations*.
+
+**How an answer is chosen** (`incal.pipeline_ode`). The methods propose answers, and
+the first one that passes every check of §5 is shown. A method that needs an engine
+for an integral is kept back while another method can do without it; its answer
+has the status `partial_steps`. An answer that is refused is tried once more for
+`x > 0` only, or for `x < 0` when the starting place is there.
+
+**Integrals** come from the solver for integrals (docs/06), with their steps
+inside the step. An integral that was looked for in vain is not looked
+for again in the same solution. Where an engine closes one, two right forms of the
+answer can appear in different runs: in the normal mode the first engine that
+answers is taken ([ADR-0012](0012-oracle-portfolio.md)). With `complete=True`, as in
+the tests and corpora, the answer is always the same.
+
+**Letters:** what the integrals and the formula need (`a \ne 0`, `ab > 0`) becomes a condition
+(`incal.solvers.odes.letters`). A constant solution that needs the opposite is left
+out: `y' = a + by^2` is answered for `\frac{a}{b} > 0`, where `y^2 = -\frac{a}{b}` has no
+solution.
+
+*Measured (P5.10).* 317 textbook equations have full steps, and in their answers is every
+solution that was followed by numbers without the engine (Runge–Kutta, 11 digits).
+For 57 of them, with a starting value and without letters, the numbers also find where
+the solution ends, and the answers hold up to these ends (`tests/data/first_order_odes.toml`,
+`tools/ode_references.py --check`). Of 430 random equations 381 were answered and 49
+were not; no answer was wrong.
 
 ## Alternatives considered
 - **`classify_ode` picks the method** (docs/06 until now): SymPy's hints name the method, but
@@ -227,12 +307,27 @@ Equations*.
 - New modules: `incal.parse.differentials`, `incal.router.odes`, `incal.pipeline_ode`,
   `incal.verify.odes`, `ode_solutions` and `ode_search`; messages in `odes.ftl`. No
   schema change: new assumptions, error keys and message keys are open sets.
-- Until their solvers are built, differential equations are answered `unsolved` with
-  `ode-not-yet` or `ode-system-not-yet`. Before, `y' = 2xy` was refused by the
-  router with a message about equations.
+- Until their solvers are built, equations of a higher order are answered `unsolved`
+  with `ode-order-not-yet` and systems with `ode-system-not-yet`. An equation of the first
+  order without an answer says why: `ode-no-formula`, `ode-values-not-used` (with the
+  solutions, when only the given values cannot be put in), `ode-values-apart`,
+  `ode-start-singular`.
+- **What the first-order solver does not do (P5.10):**
+  - A linear equation whose integral has no closed form (`y' + y\cos x = \sqrt{x}`) is
+    answered "no formula". SymPy leaves the integral in its answer. Whether incal should
+    say `y = e^{-\sin x}\left(\int \sqrt{x}\,e^{\sin x}\,dx + C\right)` is a question for the
+    product owner before P5.13.
+  - Two values for two letters (`y' = ay + b,\ y(0) = 1,\ y(1) = 2`), a value of the slope
+    (`y'(0) = 2`), two values in an answer that stays a relation, and a value at a
+    place where only the limit of the formula exists (`xy' + y = e^x,\ y(0) = 1`).
+  - Absolute values other than `\lvert y\rvert`: `y' = \sqrt{\lvert x\rvert}` has steps
+    with a gap.
 - `y' = xy` is now printed as it was written, not as `\frac{dy}{dx} = xy`.
 - The check needs derivatives of the functions in an answer. `\operatorname{erf}`,
-  Bessel and Airy functions have none in the verifier yet; `\operatorname{erf}` comes with
-  P5.10.
+  `\operatorname{Ei}`, `\operatorname{li}` and the like have them; Bessel and Airy functions do not
+  yet.
+- Two changes outside of this chapter: `x^2 = a^2` gives `x = a` or `x = -a` (before
+  `\pm\sqrt{a^2}`), also inside the quadratic formula with letters; and
+  `\int \frac{dx}{-x^2+x-2}` has full steps (the rule `int.minus_in_front`).
 - A generating function that solves a differential equation (`gen028` in
   series_v1.md) can use the first-order solver after P5.10.

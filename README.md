@@ -21,9 +21,10 @@ is in progress on the branch `phase-5`. The engine in
 - equations, inequalities, systems, and function analysis with optimization,
   areas, volumes and arc lengths, and proofs of trigonometric identities;
 - sums, products and series: values, convergence, power series, Taylor and
-  other expansions, recurrences and generating functions.
+  other expansions, recurrences and generating functions;
+- differential equations of the first order, with starting values.
 
-Next are differential equations and transforms. The
+Next are differential equations of higher order, systems and transforms. The
 [changelog](CHANGELOG.md) has the details, and [`service/`](service/README.md)
 serves the engine over HTTP.
 
