@@ -3,7 +3,8 @@
 **Status:** Accepted (2026-12-24). The product owner chose the form of the
 answer, what happens to solutions that a method loses, what is answered when no
 formula exists, and which systems belong to Phase 5 (§4), each the recommended
-option. §2, §3 and §5 are built (P5.9), and the equations of the first order (P5.10),
+option. What an answer without a simple formula looks like was chosen on 2026-12-25 (§4),
+again the recommended options. §2, §3 and §5 are built (P5.9), and the equations of the first order (P5.10),
 of a higher order (P5.11) and systems of two linear equations (P5.12) with their steps;
 equations without a formula are the work package P5.13.
 
@@ -58,7 +59,7 @@ solution. So an engine's answer cannot be the measure of a right answer, and
 | Task | Input | Answer |
 |---|---|---|
 | `auto`, `solve` | one differential equation, or two, with or without values | the functions that solve it |
-| `euler`, `runge_kutta` (P5.13) | an equation of the first order with a starting value, a place and a step | the table of the steps and the approximate value |
+| `euler`, `improved_euler`, `runge_kutta` (P5.13) | an equation of the first order with a starting value, a place and a step | the table of the steps and the approximate value |
 
 An equation with derivatives of an unknown function is a differential equation
 under `auto` and `solve`. Everything else that reads derivatives keeps its
@@ -107,6 +108,8 @@ twice or for a derivative higher than the highest one in the equation.
 | starting values | `y' = y^2,\ y(0) = 1`: `y = \frac{1}{1-x}` with the condition `x < 1` |
 | two functions | `x = C_1\cos t + C_2\sin t \text{ and } y = C_2\cos t - C_1\sin t` |
 | **no formula** | the first terms of the power series, `y = 1 + \frac{x^2}{2} + \frac{x^4}{12} + O(x^6)`, and with starting values some decimal values, `y(1) \approx 1.5341` |
+| **a formula with an integral that has no closed form** | `y' + y\cos x = \sqrt{x},\ y(0) = 1`: `y = e^{-\sin x}\left(1 + \int_0^x \sqrt{t}\,e^{\sin t}\,dt\right)`, `y(1) \approx 0.9388` |
+| **a linear equation whose solutions are series** | `y'' = xy`: `y = C_1\sum_{k=0}^{\infty} \ldots + C_2\sum_{k=0}^{\infty} \ldots`, and a note with their names, `\operatorname{Ai}(x)` and `\operatorname{Bi}(x)` |
 
 - **When a formula for `y` is simple:** `y` occurs once in the relation, and
   taking away what is around it leaves at most one root, logarithm, exponential
@@ -159,6 +162,18 @@ twice or for a derivative higher than the highest one in the equation.
 - **No numbers without a real value.** `y' = \sqrt{y},\ y(0) = -1` is refused with the
   part that has no value, `\sqrt{-1}`. The formula `2\sqrt{y} = x + 2\sqrt{-1}` would
   pass every check that works with complex numbers.
+- **When there is no simple formula** (confirmed 2026-12-25), in this order:
+  1. A formula with a definite integral, as a last resort: only when no closed form is
+     found, and a note says so. The integral starts at the starting place.
+  2. A power series. All its terms when they follow a simple rule, else the first ones with
+     `O(\ldots)`, about the starting place, or about 0. Solutions that have names (Airy and
+     Bessel functions) get them in a note: the steps can be followed by hand, and the
+     name can be looked up.
+  3. Decimal values at some places next to it, when the starting values fix the solution.
+     They are in the field `values` of the answer, which is new and optional
+     ([docs/09](../09-api-cli-and-report.md) §1.3).
+- **Systems that are not linear** (`x' = x - xy,\ y' = xy - y`) get first terms and decimal
+  values when starting values are given (confirmed 2026-12-25), and no answer without them.
 - **Values that do not fix the solution:** `y' = \sqrt{y},\ y(0) = 0` has the solution
   `y = 0` and others. The answer lists what was found, and its note says that there
   are more. Values that no solution has are answered "no solution".
