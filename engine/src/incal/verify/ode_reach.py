@@ -1,18 +1,20 @@
 r"""Constants with which a family of solutions has given values (P5.11): ``C_1`` and ``C_2``
 for which ``y = C_1\tan(C_1x + C_2)`` has ``y(2) = 1`` and ``y'(2) = 3``.
 
-They are looked for in four ways, from the fastest to the slowest: with formulas for both
+They are looked for in five ways, from the fastest to the slowest: with formulas for both
 of them (for more than two constants: one after the other, as long as a derivative has only
-one new constant in it); with a formula for one of them, and the equation that is left for
-the other one by the secant method; by Newton's method for both, from random places; and
-with the formula for one of them and all zeros of the equation that is left. Then more
-random places follow.
+one new constant in it); with a formula for one of them, when the square of what is left is
+a polynomial in the other one, as ``(y')^2 = y^2(2y + C_1^2)`` is; with a formula for one
+of them, and the equation that is left for the other one by the secant method; by Newton's
+method for both, from random places; and with the formula for one of them and all zeros of
+the equation that is left. Then more random places follow.
 What is found has to be put into the solution by the caller; when nothing is found, there
 can still be such constants, though a search that fails is rare."""
 
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from fractions import Fraction
 from functools import partial
 from itertools import product
 from typing import Final
@@ -25,7 +27,7 @@ from incal.ir.normal import rational_value
 from incal.ir.subst import substitute
 from incal.verify.evaluate import Mpc
 from incal.verify.intervals import UnsupportedError
-from incal.verify.ode_search import isolate, zeros
+from incal.verify.ode_search import isolate, polynomial, real_roots, to_mp, zeros
 from incal.verify.odes import Branch, real_value
 
 FEW: Final = 2
@@ -35,6 +37,16 @@ SEARCHES: Final = 5
 ROUGH: Final = 20
 """Digits of the first search."""
 PAIR: Final = 2
+PLACES: Final = 5
+SCALES: Final = (
+    Fraction(1, 4),
+    Fraction(4),
+    Fraction(64),
+    *(Fraction(1, 16**k) for k in range(1, 6)),
+)
+"""The first number for a constant. The next ones are a sixteenth of it apart."""
+EDGE: Final = mpmath.mpf(10) ** -45
+"""A little next to the edge of the numbers for which a constant has a value"""
 LONG: Final = 45
 """Parts of an expression that is too long to be solved for a constant."""
 
@@ -106,6 +118,34 @@ class Family:
                     if w is not None and v is not None:
                         yield {c: v, d: w}
         self.open = open_
+        yield from self.by_square(goals, own)
+
+    def by_square(self, goals: Sequence[Mpc], own: Env) -> Iterator[Found]:
+        """``C_1`` from ``(y')^2 = y^2(2y + C_1^2)``, however ``y'`` is written: a polynomial of
+        degree 2 through its values at a few numbers for which it has values"""
+        for c, s, d, rest, i in self.open or ():
+            for scale in SCALES:
+                start, step = to_mp(scale), to_mp(scale) / 16
+                squares: list[Mpc] = []
+                for k in range(PLACES):
+                    v = real_value(rest, {**own, d: start + k * step})
+                    if v is None:
+                        break
+                    squares.append(v * v)
+                if len(squares) < PLACES:
+                    continue
+                size = max(squares) or mpmath.mpf(1)
+                line = polynomial([v / size for v in squares])
+                if line is None or not PAIR <= len(line) <= PAIR + 1:
+                    break
+                for t in real_roots([*line[:-1], line[-1] - goals[i] ** 2 / size]):
+                    for near in (0, -EDGE, EDGE):  # \arccos 1, where y' = 0
+                        w = (start + t * step) * (1 + near)
+                        v = real_value(s, {**own, d: w})
+                        if v is not None:
+                            yield {c: v, d: w}
+                            break
+                break
 
     def in_turn(self, goals: Sequence[Mpc], env: Env, found: Found) -> Iterator[Found]:
         """``C_1`` from ``y'' = -\\frac{1}{x + C_1}``, then ``C_2`` from ``y'``, then ``C_3``"""
@@ -174,8 +214,8 @@ class Family:
                 with mpmath.workdps(ROUGH):
                     near = mpmath.findroot(gaps, guess, tol=mpmath.mpf(10) ** -16, maxsteps=16)
                 found = mpmath.findroot(gaps, [*near], tol=mpmath.mpf(10) ** -60, maxsteps=10)
-            except (ValueError, ZeroDivisionError, OverflowError):
-                continue
+            except (ValueError, ZeroDivisionError, OverflowError, TypeError):
+                continue  # TypeError: a matrix with nan in it has no pivot
             yield dict(zip(self.constants, found, strict=True))
 
     def with_the_other(self, value: Expr, d: Sym, env: Env, y: Mpc, near: Mpc) -> Mpc | None:
@@ -189,7 +229,7 @@ class Family:
         ends = (near, near * (1 + mpmath.mpf(2) ** -20) + mpmath.mpf(2) ** -40)
         try:
             return mpmath.findroot(partial(_gap, value, d, own, y), ends, maxsteps=30)
-        except (ValueError, ZeroDivisionError, OverflowError):
+        except (ValueError, ZeroDivisionError, OverflowError, TypeError):
             return None
 
     def isolated(self, e: Expr, c: Sym, target: Sym) -> tuple[Expr, ...]:

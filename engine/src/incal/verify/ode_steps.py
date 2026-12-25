@@ -67,6 +67,7 @@ from incal.verify.odes import (
     fits,
     in_letters,
     jet,
+    not_zero,
     real_value,
     sides,
     solves,
@@ -476,15 +477,22 @@ class EquationChecks(DecimalChecks):
         inner = self.within(step)
         return worst([inner.holds(step.after), _has_values(inner, step.after, step)])
 
+    def _both_signs(self, step: Step) -> Verification:
+        """``k > 0`` for ``y'' = -ke^y`` is said with the answer too, and that is where it holds."""
+        assert all(c in self.conditions for c in conditions_of(step.conditions_added))
+        return self._says(step)
+
     def _constant_cases(self, step: Step) -> Verification:
         """``C, 0`` or ``C^2, 0, -C^2`` for ``C``: together these are all numbers."""
         ((name, c),) = [(n, e) for n, e in step.bindings if isinstance(e, Sym)]
         assert name == "c"
+        assert all(c in self.conditions for c in conditions_of(step.conditions_added))
         c = symbol(c)
         square = power(c, num(2))
         before = equations_of(step.before)
         after = equations_of(step.after)
-        found = []
+        found, nonzero = [], not_zero(self.ode)
+        conditions = (*self.ode.conditions, *step.conditions_added)
         for values in ((c, num(0)), (square, num(0), neg(square))):
             wanted = [
                 Eq(eq.lhs, e)
@@ -492,7 +500,7 @@ class EquationChecks(DecimalChecks):
                 for eq in before
                 if not eq.free_of(c)
                 and undefined_part(e := substitute(eq.rhs, {c: v})) is None
-                and not never_real(e)
+                and not never_real(self.flat(e), nonzero, conditions)
             ]
             wanted += [eq for eq in before if eq.free_of(c)]
             if len(wanted) != len(after) or any(

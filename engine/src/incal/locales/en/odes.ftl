@@ -109,6 +109,8 @@ ode-solve-inverse-where = We take { $g } of both sides, which undoes { $f }. The
     .title = Undo the inverse function
 ode-together = The answer has every solution, also the one that we had set aside: { $others }.
     .title = Write down all solutions
+ode-together-flat = On { $others } the factor of { $rate } is 0. So we have to look at this case on its own. It solves the equation too.
+    .title = Add the constant solution
 
 # -- linear equations
 ode-standard = We bring the terms with { $y } to the left side and divide by the factor of { $slope }.
@@ -213,6 +215,10 @@ ode-both-signs-cosh = We put \({ $put }\). Because \(\cosh^2 u - 1 = \sinh^2 u\)
     .title = Solve for both signs at once
 ode-both-signs-cos = We put \({ $put }\). Because \(\frac{ "{" }1{ "}" }{ "{" }\cos^2 u{ "}" } - 1 = \tan^2 u\), the root disappears, and the equation becomes \(u' = \pm { $rate }\). The sign of \(u\) does not matter, because \(\cos^2 u\) is even. So one of the two is enough.
     .title = Solve for both signs at once
+ode-both-signs-two = We put \({ $put }\), and \({ $other }\) for the other sign. Because \(1 + \sinh^2 u = \cosh^2 u\), the root disappears in both cases, and the equation becomes \(u' = \pm { $rate }\). The sign of \(u\) does not matter, because \(\sinh^2 u\) and \(\cosh^2 u\) are even. So one of the two signs is enough.
+    .title = Solve for both signs at once
+ode-both-signs-none = The expression under the root is negative for every \(y \ne 0\). So only \(y = 0\) is left.
+    .title = Only y = 0 is possible
 ode-both-signs-power = We put \({ $put }\). Then the equation becomes \(u' = \pm 1\), so \(u = C \pm x\). The sign of \(u\) does not matter, because \(u^2\) is even. So one of the two is enough.
     .title = Solve for both signs at once
 ode-case = We solve { $slope } on its own.

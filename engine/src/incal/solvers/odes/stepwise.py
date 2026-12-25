@@ -14,6 +14,7 @@ from incal.core.steps import Step
 from incal.ir.nodes import Eq, Expr, Or
 from incal.ir.normal import rational_value
 from incal.ir.subst import substitute
+from incal.solvers.odes.both_signs import is_power
 from incal.solvers.odes.common import (
     PM,
     ZERO,
@@ -150,6 +151,8 @@ def _turning(q: Question, one: Lowered, inner: Question) -> Iterator[Solution]:
         back = q.fact("back", shown, either(slopes), {"u": v, "psi": one.named(q)})
         whole = [first, solve, back]
         if len(rows) == 1:
+            if is_power(q, slopes[0].rhs):
+                return
             pair = [slopes[0], Eq(slopes[0].lhs, minus(slopes[0].rhs))]
             whole.append(q.fact("turn", slopes[0], Or(tuple(pair), PM), {"slope": slopes[0].lhs}))
             slopes, ways = pair, BOTH[1:]  # \cosh: from the general solution

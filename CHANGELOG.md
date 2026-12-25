@@ -124,7 +124,10 @@ keys are open sets. The schema gets one optional field, `answer.values`.
   `\frac{1}{x^2+y^2}`, and a combination of `x` and `y` as the new unknown, such as `u = e^y`,
   `u = xy` and `u = x^2+y^2`. New rule id `ode.own-root`.
 - More equations of a higher order with a formula (P5.14): `(y'')^2 = 1 + (y')^2`,
-  `y''' = (y'')^2`, `yy'' - (y')^2 = y^2\ln y` by `u = \ln y`, and values with letters at two places
+  `y''' = (y'')^2`, `yy'' - (y')^2 = y^2\ln y` by `u = \ln y`, `yy'' - (y')^2 = ky^m` with all the
+  forms of its solutions (message keys `ode-both-signs-two`, `ode-both-signs-none` and
+  `ode-together-flat`), `y'' + \lambda e^y = 0` with a letter (for `\lambda > 0`), and values with
+  letters at two places
   (`\frac{d}{dr}\left(r\frac{dT}{dr}\right) = 0,\ T(a) = T_1,\ T(b) = T_2`). New rule id `ode.turn`.
 - New rules for integrals: `int.one_root` (`\int\sqrt{\frac{1-x}{1+x}}\,dx`), `int.fourth_powers`, and
   powers of `\lvert x\rvert` (P5.14).
@@ -369,7 +372,8 @@ keys are open sets. The schema gets one optional field, `answer.values`.
 
 - Differential equations with a wrong or an incomplete answer (P5.14).
   `\frac{dh}{dt} = -k\sqrt{h},\ h(0) = h_0` had a second solution that does not start at `h_0`;
-  `y'' = e^y` and `yy'' - (y')^2 = y^2\ln y` had no solutions that turn round;
+  `y'' = e^y`, `yy'' - (y')^2 = y^2\ln y` and `yy'' - (y')^2 = y^3` had no solutions that turn
+  round, and `yy'' = 2(y')^2 + y^3` had no `y = 0`;
   `y'' = -\frac{2}{y^3}` had no `y^2 = \pm 2\sqrt{2}\,x + C`; and a formula with an open integral did
   not say on which side of a singular place it holds. `y' = \sqrt{\frac{y}{x+1}}` was answered for
   `x > 0`, not for `x > -1`.

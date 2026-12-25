@@ -456,6 +456,8 @@ def _alone(c: Gt | Ne) -> Expr:
     """``C > 1`` for ``C - 1 > 0``, and ``C < 1`` for ``1 - C > 0``"""
     if isinstance(c.lhs, Pow) and signs(c.lhs) <= {0, 1}:  # C^2 > 0
         return Ne(c.lhs.base, ZERO)
+    if isinstance(c, Ne) and isinstance(c.lhs, Pow) and isinstance(c.lhs.exp, Int):  # C^3 is not 0
+        return _alone(Ne(c.lhs.base, ZERO))
     if isinstance(c.lhs, Frac) and rational_value(c.lhs.num):  # 1/C > 0
         return _alone(type(c)(product(c.lhs.num, c.lhs.den), ZERO))
     if isinstance(c.lhs, Root):

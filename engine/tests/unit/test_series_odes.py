@@ -168,3 +168,13 @@ def test_the_decimal_values_are_right_to_the_last_digit(row: dict[str, Any]) -> 
         name, at, number = one.groups()
         last = Fraction(1, 10 ** len(number.partition(".")[2]))
         assert abs(Fraction(number) - wanted[name, Fraction(at)]) <= last / 2 * Fraction(1001, 1000)
+
+
+@pytest.mark.parametrize(
+    "equation", [r"y''=\frac{1}{y^3}+x", r"yy''-\frac{3}{2}(y')^2=-\frac{3}{y^3}"]
+)
+def test_a_condition_on_a_constant_is_said_once(equation: str) -> None:
+    """``C_1 \\neq 0`` also says that ``C_1^3`` is not 0."""
+    document = solve(equation)
+    assert "O(" in document["answer"]["latex"]
+    assert [c["latex"] for c in document["conditions"]] == [r"C_{1} \neq 0"]

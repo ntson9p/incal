@@ -9,14 +9,24 @@ from fractions import Fraction
 
 from incal.algebra.terms import Term, expand, is_positive, read_sum, write_sum
 from incal.ir.build import num, sub
-from incal.ir.nodes import Add, Apply, Expr, Frac, Gt, Int, Lt, Pow, Root, Sym
+from incal.ir.nodes import Add, Apply, Expr, Frac, Gt, Int, Lt, Neg, Pow, Root, Sym
 from incal.ir.subst import free_letters, substitute
 
 
-def never_real(e: Expr) -> bool:
-    r"""``\sqrt{-C^2y^2 - 1}``: a square root of something that is always negative."""
+def never_real(e: Expr, nonzero: Sym | None = None, conditions: Iterable[Expr] = ()) -> bool:
+    r"""``\sqrt{-C^2y^2 - 1}``: a square root of something that is always negative, where the
+    conditions hold. ``nonzero`` is a letter that is not 0: ``\sqrt{-y^4}`` is real for ``y = 0``
+    only."""
+    if nonzero is None:
+        return _is_never_real(e, tuple(conditions))
+    size = Sym(f"{nonzero.name}#size")
+    where = (*conditions, Gt(size, Int(0)))
+    return all(_is_never_real(substitute(e, {nonzero: v}), where) for v in (size, Neg(size)))
+
+
+def _is_never_real(e: Expr, where: tuple[Expr, ...]) -> bool:
     return any(
-        isinstance(n, Root) and n.index == Int(2) and sign_where(n.radicand, ()) < 0
+        isinstance(n, Root) and n.index == Int(2) and sign_where(n.radicand, where) < 0
         for _, n in e.walk()
     )
 

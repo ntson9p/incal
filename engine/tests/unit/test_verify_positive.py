@@ -10,6 +10,7 @@ import random
 import pytest
 import sympy
 
+from incal.ir.nodes import Sym
 from incal.oracle import to_sympy
 from incal.parse import parse_latex
 from incal.verify.positive import never_real, sign_where
@@ -68,6 +69,31 @@ def test_roots_that_are_never_real(source: str, expected: bool) -> None:
         for _ in range(20):
             at = {s: sympy.Rational(rng.randint(-30, 30), 7) for s in real}
             assert value.subs(at).is_real is not True
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        (r"\sqrt{-y^4}", True),  # 0 for y = 0 only
+        (r"\sqrt{-C^2y^2-y^4}", True),
+        (r"\sqrt{-y^3}", False),  # y = -1
+        (r"\sqrt{C^2y^2-y^4}", False),
+        (r"\sqrt{-C^2}", False),
+    ],
+)
+def test_roots_that_are_never_real_without_0(source: str, expected: bool) -> None:
+    e = parse_latex(source).expr
+    assert never_real(e, Sym("y")) is expected
+    assert not never_real(e)
+
+
+def test_roots_that_are_never_real_where_a_letter_is_positive() -> None:
+    root = parse_latex(r"\sqrt{-2ke^y - c^2}").expr
+    assert not never_real(root)
+    assert never_real(root, None, [parse_latex("k > 0").expr])
+    assert not never_real(
+        parse_latex(r"\sqrt{-2ke^y + c^2}").expr, None, [parse_latex("k > 0").expr]
+    )
 
 
 def test_a_claimed_sign_is_right_where_the_conditions_hold() -> None:

@@ -123,6 +123,19 @@ STEADY: Final = mpmath.mpf("0.05")
 more, but in step with the distance, is one of large numbers: ``y = 2 + Ce^{-94}``."""
 SAME_SLOPE: Final = mpmath.mpf(10) ** -8
 """How close the slopes of two members through one place are when both are next to a limit"""
+TURN: Final = Fraction(1, 1024)
+"""How far from a place with ``y' = 0`` a solution is looked at"""
+LITTLE: Final = 4
+"""Steps on this way"""
+TURNS: Final = 4
+"""Places with ``y' = 0``"""
+SOME: Final = mpmath.mpf(1) / 64
+"""``y''`` at such a place, so that the two sides are different"""
+AS_FOLLOWED: Final = mpmath.mpf(10) ** -10
+"""How close a listed solution is to one that was followed"""
+SURE: Final = AS_FOLLOWED / 100
+HUGE: Final = 10**12
+"""No constant of a constant solution ``y = c`` is that large."""
 ENDS: Final = ((1, -1), (-1, -1), (1, 1), (-1, 1))
 """A sign and a power of ten: a constant next to 0 or a very large one."""
 STEEP: Final = 10**6
@@ -165,7 +178,11 @@ def is_listed(
     with mpmath.workdps(DIGITS):
         look = _Look(ode, tuple(parts), (*ode.conditions, *conditions))
         families = [Family(p, ode.order) for p in parts if len(p.constants) <= ode.order]
-        rows, seen = look.rows(curve, ode.order - 1), 0
+        rows, seen = look.rows(curve, ode.order - bool(curve.constants)), 0
+        if not curve.constants and curve.formula is not None:
+            y = real_value(curve.formula, look.env(look.number(), look.number()))
+            if y is not None and look.is_for_0(y):
+                return True
         for _ in range(TRIES):
             x, y = look.number(), look.number()
             env = look.env(x, y, constants={c: look.number() for c in curve.constants})
@@ -693,7 +710,10 @@ class _Look:
             ((x, [_rounded(v) for v in start], True) for x, start in self.special_starts()),
         )
         for x, start, exact in tries:
-            for top in self.tops_or_none(x, start):
+            tops = self.tops_or_none(x, start)
+            if exact and not tops and self.stays(x, start) and not self.is_for_0(start[0]):
+                tops = [mpmath.mpf(0)]
+            for top in tops:
                 wanted = [*start] if top is None else [*start, top]
                 if self.reaches(families, x, wanted, exact=exact):
                     continue
@@ -702,7 +722,111 @@ class _Look:
             seen += 1
         if seen < POINTS:
             return _verdict(VStatus.UNKNOWN, f"the equation has values at {seen} places only")
-        return _verdict(VStatus.NUMERIC, f"the answer fits {seen} random starting values")
+        lost = self.through_turns(families) if n == PAIR else None
+        return lost or _verdict(VStatus.NUMERIC, f"the answer fits {seen} random starting values")
+
+    def through_turns(self, families: Sequence[Family]) -> Verification | None:
+        """A solution of ``y'' = e^y`` falls, and then it rises. A relation for each of the two
+        directions has every value of ``y`` and ``y'``, but no solution as a whole: next to a
+        place with ``y' = 0``, the same constants have to fit on both sides."""
+        seen, zero = 0, mpmath.mpf(0)
+        for _ in range(TRIES):
+            x, y = self.place(), self.number()
+            if not self.is_inside(x, y, zero):
+                continue
+            for top in self.tops_or_none(x, [y, zero]):
+                if top is None or abs(top) < SOME or not self.has_one(x, [y, zero], top):
+                    continue
+                far = to_mp(TURN) / max(1, mpmath.sqrt(abs(top)))
+                before, after = (self.followed(x, [y, zero, top], s * far) for s in (-1, 1))
+                if before is None or after is None:
+                    continue
+                if not self.has_both(families, (x - far, before), (x + far, after)):
+                    shown = ", ".join(mpmath.nstr(v, 6) for v in (x, y))
+                    return _verdict(VStatus.FAILED, f"no listed solution turns round at ({shown})")
+                seen += 1
+            if seen >= TURNS:
+                break
+        return None
+
+    def followed(self, x: Mpc, start: Sequence[Mpc], far: Mpc) -> list[Mpc] | None:
+        """``y, y'`` at ``x + far`` on the solution with these ``y, y', y''``; None when
+        twice as many steps give another result"""
+        one, two = (self.in_steps(x, start, far, n) for n in (LITTLE, 2 * LITTLE))
+        if one is None or two is None:
+            return None
+        return two if all(abs(a - b) < SURE for a, b in zip(one, two, strict=True)) else None
+
+    def in_steps(self, x: Mpc, start: Sequence[Mpc], far: Mpc, steps: int) -> list[Mpc] | None:
+        """The classical method of Runge and Kutta"""
+        (y, p, near), h = start, far / steps
+
+        def rate(x: Mpc, y: Mpc, p: Mpc) -> tuple[Mpc, Mpc] | None:
+            found = [v for v in self.tops_or_none(x, [y, p]) if v is not None]
+            return (p, min(found, key=lambda v: abs(v - near))) if found else None
+
+        for k in range(steps):
+            at, moves = x + k * h, [(zero := mpmath.mpf(0), zero)]
+            for part in (0, h / 2, h / 2, h):
+                a, b = moves[-1]
+                found = rate(at + part, y + part * a, p + part * b)
+                if found is None:
+                    return None
+                moves.append(found)
+            _, *ks = moves
+            y, p = (
+                v + h / 6 * (a + 2 * b + 2 * c + d)
+                for v, (a, b, c, d) in zip((y, p), zip(*ks, strict=True), strict=True)
+            )
+        return [y, p]
+
+    def has_both(
+        self,
+        families: Sequence[Family],
+        first: tuple[Mpc, Sequence[Mpc]],
+        second: tuple[Mpc, Sequence[Mpc]],
+    ) -> bool:
+        """A solution of one family has ``y, y'`` at the first place and ``y`` at the second."""
+        (x, start), (other, (y, _)) = first, second
+        env, there = self.env(x, start[0]), self.env(other, y)
+        searches = [
+            (f, goals, f.ways(goals, env, self.number))
+            for f in families
+            for goals in [f.goals(start)]
+        ]
+        for way in range(SEARCHES):
+            for f, goals, ways in searches:
+                for found in ways[way] if way < len(ways) else ():
+                    values = [real_value(r, {**env, **found}) for r in f.rows[:PAIR]]
+                    if not all(
+                        v is not None and abs(v - w) < AS_FOLLOWED
+                        for v, w in zip(values, goals, strict=False)
+                    ):
+                        continue
+                    v = real_value(f.rows[0], {**there, **found})
+                    if v is not None and abs(v - (0 if f.is_relation else y)) < AS_FOLLOWED:
+                        return True
+        return False
+
+    def stays(self, x: Mpc, start: Sequence[Mpc]) -> bool:
+        """``y = 0`` solves ``yy'' = (y')^2 + y^3``, though it allows every ``y''`` there."""
+        return not any(start[1:]) and self.residual(x, *start, mpmath.mpf(0)) == 0
+
+    def is_for_0(self, y: Mpc) -> bool:
+        """A formula is ``y``, whatever ``x`` is, when all its constants are 0: ``\\sqrt{C_1x +
+        C_2}`` has the solution ``y = 0``, but no value for its slope there."""
+        zero = mpmath.mpf(0)
+        for part in self.parts:
+            if part.formula is None or not part.constants:
+                continue
+            envs = [
+                self.env(self.number(), y, constants=dict.fromkeys(part.constants, zero))
+                for _ in range(POINTS)
+            ]
+            values = [real_value(part.formula, env) for env in envs]
+            if all(v is not None and close(v, y) for v in values):
+                return True
+        return False
 
     def random_starts(self) -> Iterator[tuple[Mpc, list[Mpc]]]:
         """Random starting values of each kind"""
@@ -853,6 +977,12 @@ class _Look:
         if family.is_relation or len(found) != PAIR or len(goals) < PAIR:
             return False
         value, slope = family.rows[:PAIR]
+        largest = max(abs(v) for v in found.values())
+        if largest > HUGE and not any(goals[1:]):  # y = 0 is \frac{1}{C_1x + C_2} for no numbers
+            env = self.env(x, goals[0], constants={c: v / largest for c, v in found.items()})
+            at_1 = real_value(value, env)
+            if at_1 is None or not close(at_1, goals[0]):
+                return True
         for c, d in permutations(found):
             env = self.env(x, goals[0], constants={**found, c: mpmath.mpf(0)})
             at_0 = [real_value(r, env) for r in (value, slope)]

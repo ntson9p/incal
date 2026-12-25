@@ -66,6 +66,9 @@ FIRST_ORDER = [
     r"(y')^3-x^2y'=0",
     r"(y'-3)(y'+e^x)=0",
     r"y''=e^y",
+    r"yy''-(y')^2=y^3",
+    r"yy''-(y')^2=-y^4",
+    r"yy''=2(y')^2+y^3",
     r"y''+e^y=0,\ y(0)=0,\ y'(0)=0",
     r"x(y')^2-2yy'+x=0",
     r"x=(y')^3+2y'",
@@ -175,7 +178,7 @@ BY_SERIES = [
 @pytest.mark.parametrize(
     ("file", "equations", "messages"),
     [
-        ("odes.ftl", FIRST_ORDER, 125),
+        ("odes.ftl", FIRST_ORDER, 128),
         ("odes_higher.ftl", HIGHER_ORDER, 92),
         ("odes_systems.ftl", SYSTEMS, 34),
         ("odes_open.ftl", WITHOUT_FORMULA, 4),

@@ -17,7 +17,7 @@ from incal.router.odes import ode_problem
 from incal.verify.intervals import UnsupportedError
 from incal.verify.ode_search import discriminant, zeros
 from incal.verify.ode_solutions import complete, is_listed
-from incal.verify.odes import Ode, branches, fits, solves, worst
+from incal.verify.odes import Ode, branches, fits, not_zero, solves, worst
 
 GOOD = (VStatus.PASSED, VStatus.NUMERIC)
 
@@ -284,6 +284,60 @@ def test_every_slope_needs_its_family(source: str, parts: list[str]) -> None:
 def test_a_slope_that_counts_twice() -> None:
     assert all(v in GOOD for v in verdicts("(y'-x)^2 = 0", r"y = \frac{x^2}{2} + C"))
     assert verdicts("(y'-x)^2 = 0", r"y = \frac{x^2}{2}")[1] is VStatus.FAILED
+
+
+TURNING = r"yy'' - (y')^2 = y^3"
+POSITIVE = [
+    r"y = \frac{C_1^2}{2\sinh^2(\frac{C_1x}{2} + C_2)}",
+    r"y = -\frac{C_1^2}{2\cosh^2(\frac{C_1x}{2} + C_2)}",
+    r"y = \frac{2}{(x + C_1)^2}",
+]
+WHOLE = r"y = \frac{C_1^2}{2\cos^2(\frac{C_1x}{2} + C_2)}"
+HALVES = [
+    r"\arctan\frac{\sqrt{2y - C_1^2}}{C_1} = \frac{C_1x}{2} + C_2",
+    r"\arctan\frac{\sqrt{2y - C_1^2}}{C_1} = -\frac{C_1x}{2} + C_2",
+]
+
+
+def test_a_solution_that_turns_round_is_one_solution() -> None:
+    """Of ``\\frac{C^2}{2\\cos^2 u}``, one relation has the part that falls, and the other one
+    the part that rises. Together they have every ``y`` and ``y'``."""
+    assert all(v in GOOD for v in verdicts(TURNING, *POSITIVE, WHOLE))
+    right, all_of_them = verdicts(TURNING, *POSITIVE, *HALVES)
+    assert right in GOOD
+    assert all_of_them is VStatus.FAILED
+
+
+@pytest.mark.parametrize("i", range(4))
+def test_every_form_of_a_power_is_needed(i: int) -> None:
+    parts = [*POSITIVE, WHOLE]
+    assert verdicts(TURNING, *parts[:i], *parts[i + 1 :])[1] is VStatus.FAILED
+
+
+def test_a_constant_on_which_every_second_derivative_is_allowed() -> None:
+    source = r"yy'' = 2(y')^2 + y^3"  # it says nothing about y'' for y = 0
+    formulas = [r"y = \frac{2}{C_1 - (x + C_2)^2}"]
+    assert verdicts(source, *formulas)[1] is VStatus.FAILED
+    assert all(v in GOOD for v in verdicts(source, *formulas, "y = 0"))
+    inside = r"y = \frac{C_1}{\cosh(C_1x + C_2)}"  # it is y = 0 for C_1 = 0
+    assert all(v in GOOD for v in verdicts(r"yy'' - (y')^2 = -y^4", inside))
+
+
+def test_a_constant_that_huge_numbers_only_come_near_to() -> None:
+    source, formula = r"yy'' = 2(y')^2 + y^2", r"y = \frac{1}{C_1\cos x + C_2\sin x}"
+    assert verdicts(source, formula)[1] is VStatus.FAILED
+    assert all(v in GOOD for v in verdicts(source, formula, "y = 0"))
+
+
+def test_a_constant_that_a_root_has_without_a_slope() -> None:
+    """``y = 0`` is ``\\sqrt{C_1x + C_2}`` for ``C_1 = C_2 = 0``."""
+    parts = [r"y = \sqrt{C_1x + C_2}", r"y = -\sqrt{C_1x + C_2}"]
+    assert all(v in GOOD for v in verdicts(r"yy'' + (y')^2 = 0", *parts))
+
+
+def test_equations_without_a_value_for_0() -> None:
+    assert not_zero(equation(r"y'' = \frac{(y')^2}{y} - y^3")) == Sym("y#0")
+    assert not_zero(equation(r"yy'' = (y')^2 - y^4")) is None
 
 
 def test_the_discriminant() -> None:

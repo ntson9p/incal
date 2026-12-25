@@ -30,6 +30,7 @@ from incal.ir.nodes import (
     Eq,
     Expr,
     Frac,
+    Gt,
     Int,
     Meta,
     Mul,
@@ -42,7 +43,7 @@ from incal.ir.nodes import (
 from incal.ir.normal import rational_value
 from incal.ir.subst import free_letters, substitute
 from incal.solvers.integral.common import constant_coefficients, split_constant
-from incal.solvers.odes.both_signs import by_cosh, by_exponential
+from incal.solvers.odes.both_signs import by_cosh, by_exponential, by_power
 from incal.solvers.odes.common import (
     ONE,
     PM,
@@ -68,15 +69,15 @@ from incal.solvers.odes.common import (
     total,
 )
 from incal.solvers.odes.higher_form import linear_form
-from incal.solvers.odes.reading import is_whole
+from incal.solvers.odes.reading import constants_where, is_whole
 from incal.verify.intervals import UnsupportedError
 from incal.verify.ode_solutions import is_listed
-from incal.verify.odes import branches, solves
-from incal.verify.positive import never_real
+from incal.verify.odes import branches, not_zero, solves
+from incal.verify.positive import never_real, sign_where
 from incal.verify.real_values import undefined_part
 
 type Pair = Callable[[Question, Sequence[Eq], Sequence[Sym]], Solution | None]
-BOTH: tuple[Pair, ...] = (by_cosh, by_exponential)
+BOTH: tuple[Pair, ...] = (by_cosh, by_exponential, by_power)
 """Forms of ``y' = \\pm g(y)`` that are solved for both signs at once."""
 WAYS: Final = 2
 """Answers of the equations on the way that are tried."""
@@ -352,11 +353,12 @@ def _finished(
 ) -> Iterator[Solution]:
     goals = [eq for part in back for eq in equations(part)]
     if len(found.constants) == 1 and len(goals) == 2:
-        signs = _in_cases(q, found, goals, _by_sign)
-        if signs is not None and len(signs[0]) == 2:
-            yield from _both_signs(q, found, signs[0], (*steps, signs[1]))
-        elif signs is not None:
-            yield from _all_pairs(q, found, signs[0], (*steps, signs[1]))
+        signs = _in_cases(q, found, goals, _by_sign, main=True)
+        if signs is not None:
+            pairs = _both_signs if len(signs[0]) == 2 else _all_pairs
+            for one in pairs(q, found, signs[0], (*steps, signs[1])):
+                where = dict.fromkeys((*signs[1].conditions_added, *one.conditions))
+                yield replace(one, conditions=tuple(where))
     yield from _both_signs(q, found, goals, steps)
     ways = [collected(q, solve, found, goals, steps)]
     first = next(ways[0], None)
@@ -392,10 +394,12 @@ def _all_pairs(
         if way is None:
             return
         ways.append(way)
-    parts = tuple(p for way in ways for p in way.parts)
+    every = [p for way in ways for p in way.parts]
+    parts = tuple(dict.fromkeys(every[::-1]))[::-1]  # y = 0 of each of them: once, at the end
     constants = tuple(dict.fromkeys((*found.constants, *(c for w in ways for c in w.constants))))
     last = q.fact("collect", either(goals), either(parts))
-    yield Solution(parts, (*steps, *(s for way in ways for s in way.steps), last), constants)
+    where = tuple(dict.fromkeys(c for way in ways for c in way.conditions))
+    yield Solution(parts, (*steps, *(s for way in ways for s in way.steps), last), constants, where)
 
 
 def one_pair(
@@ -485,9 +489,33 @@ def collected(
             whole = grouped
         every = tuple(c for c in constants if any(not p.free_of(c) for p in whole))
         solution = Solution(whole, (*steps, *more), every)
+        solution = _with_flat(q, solution)
         if conditions:  # the two signs of a root can have the same formula on both sides
             yield solution
         yield replace(solution, conditions=tuple(conditions))
+
+
+def _with_flat(q: Question, found: Solution) -> Solution:
+    """With ``y = 0`` for ``yy'' = 2(y')^2 + y^3``. The equation for ``v = y'`` has ``y`` in front
+    of ``\\frac{dv}{dy}``, so it says nothing about this constant."""
+    top = q.letter(q.order)
+    line = linear_in(total(q.equation.lhs, minus(q.equation.rhs)), top)
+    if line is None or line[0].free_of(q.y) or free_letters(line[0]) - {q.y}:
+        return found
+    flat = [eq for eq in constants_where(q, line[0]) if eq not in found.parts]
+    try:
+        known = [b for p in found.parts for b in branches(q.ode, p)]
+        lost = tuple(
+            eq for eq in flat for b in branches(q.ode, eq) if not is_listed(q.ode, known, b)
+        )
+    except UnsupportedError:
+        return found
+    if not lost:
+        return found
+    whole = (*found.parts, *lost)
+    said = {"others": either(lost), "rate": q.said(top)}
+    step = q.fact("together", either(found.parts), either(whole), said, key="together-flat")
+    return replace(found, parts=whole, steps=(*found.steps, step))
 
 
 def _without_covered(
@@ -544,26 +572,53 @@ def _by_sign(c: Sym) -> tuple[Expr, ...]:
 
 
 def _in_cases(
-    q: Question, found: Solution, goals: Sequence[Eq], values: Callable[[Sym], tuple[Expr, ...]]
+    q: Question,
+    found: Solution,
+    goals: Sequence[Eq],
+    values: Callable[[Sym], tuple[Expr, ...]],
+    *,
+    main: bool = False,
 ) -> tuple[list[Eq], Step] | None:
-    """``y' = y^2 + C_1^2``, ``y' = y^2`` and ``y' = y^2 - C_1^2`` for ``y' = y^2 + C_1``"""
+    """``y' = y^2 + C_1^2``, ``y' = y^2`` and ``y' = y^2 - C_1^2`` for ``y' = y^2 + C_1``.
+    ``main``: the step can say that a letter is positive."""
     if len(found.constants) != 1 or found.conditions:
         return None
     (c,) = found.constants
-    new = []
-    for value in values(c):
-        for eq in goals:
-            rhs = evaluated(neat(substitute(eq.rhs, {c: value})))
-            if undefined_part(rhs) is None and not never_real(rhs) and not eq.free_of(c):
-                new.append(Eq(eq.lhs, rhs))
+    every = [
+        Eq(eq.lhs, rhs)
+        for value in values(c)
+        for eq in goals
+        if not eq.free_of(c)
+        and undefined_part(rhs := evaluated(neat(substitute(eq.rhs, {c: value})))) is None
+    ]
+    new, where = _real_ones(q, every, c, main)
     if not new:
         return None
     new += [eq for eq in goals if eq.free_of(c)]
     key = "constant-zero" if len(values(c)) == 2 else "constant-sign"
     if key == "constant-sign" and len(new) == len(goals):
         key = "constant-positive"
-    step = q.fact("constant-cases", either(goals), either(new), {"c": c}, key=key)
+    step = q.fact("constant-cases", either(goals), either(new), {"c": c}, key=key, conditions=where)
     return new, replace(step, bindings=(("c", c),))
+
+
+def _real_ones(
+    q: Question, goals: Sequence[Eq], c: Sym, main: bool
+) -> tuple[list[Eq], tuple[Expr, ...]]:
+    """Without ``y' = \\sqrt{-2ke^y - C_1^2}``, which has no real value for ``k > 0``: the main
+    case, when nothing says which sign ``k`` has."""
+    nonzero = None if not_zero(q.ode) is None else q.y
+    known = tuple(q.ode.conditions)
+    kept = [eq for eq in goals if not never_real(q.read(eq.rhs), nonzero, known)]
+    letters = {s for eq in kept for s in free_letters(q.read(eq.rhs)) - {q.x, q.y, c}}
+    more = tuple(
+        Gt(s, ZERO) for s in sorted(letters, key=lambda s: s.name) if not sign_where(s, known)
+    )
+    if main and more:
+        real = [eq for eq in kept if not never_real(q.read(eq.rhs), nonzero, (*known, *more))]
+        if 0 < len(real) < len(kept):
+            return real, more
+    return kept, ()
 
 
 # -- the constants in a short form -----------------------------------------------------------------

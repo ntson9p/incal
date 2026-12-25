@@ -618,6 +618,14 @@ def real_value(e: Expr, env: Mapping[Sym, Mpc]) -> Mpc | None:
     return mpmath.re(v)
 
 
+def not_zero(ode: Ode) -> Sym | None:
+    """The letter for ``y`` when the equation has no value for ``y = 0``, as ``y'' =
+    \\frac{(y')^2}{y}``"""
+    y = jet(ode.names[0], 0)
+    values = [undefined_part(substitute(e, {y: Int(0)})) for pair in sides(ode) for e in pair]
+    return y if any(v is not None for v in values) else None
+
+
 def close(a: Mpc, b: Mpc, size: Mpc = 1) -> bool:
     return bool(abs(a - b) <= CLOSE * max(1, abs(a), abs(b), size))
 
@@ -662,6 +670,7 @@ __all__ = [
     "fits",
     "in_letters",
     "jet",
+    "not_zero",
     "real_value",
     "sides",
     "solves",
