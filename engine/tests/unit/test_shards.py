@@ -24,7 +24,7 @@ def _tool() -> ModuleType:
 tool = _tool()
 
 
-@pytest.mark.parametrize("count", [1, 2, 7, 8])
+@pytest.mark.parametrize("count", [1, 2, 7, 10])
 def test_every_file_is_in_exactly_one_shard(count: int) -> None:
     files = tool.test_files()
     groups = tool.shards(files, count)
@@ -51,7 +51,7 @@ def test_the_weights_name_real_files_and_balance() -> None:
     assert set(tool.SECONDS) <= stems
     times = [
         sum(tool.SECONDS.get(f.stem, tool.OTHER_SECONDS) for f in g)
-        for g in tool.shards(tool.test_files(), 8)
+        for g in tool.shards(tool.test_files(), 10)
     ]
     assert max(times) <= 1.1 * min(times)
 
@@ -64,6 +64,6 @@ def test_a_wrong_shard_is_refused(which: str, capsys: pytest.CaptureFixture[str]
 
 def test_the_workflow_runs_every_shard() -> None:
     workflow = (ENGINE.parent / ".github/workflows/ci.yml").read_text(encoding="utf-8")
-    assert "shard: [1, 2, 3, 4, 5, 6, 7, 8]" in workflow
-    assert "shard_tests.py ${{ matrix.shard }}/8" in workflow
-    assert "-eq 8" in workflow  # the coverage gate waits for every part
+    assert "shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]" in workflow
+    assert "shard_tests.py ${{ matrix.shard }}/10" in workflow
+    assert "-eq 10" in workflow  # the coverage gate waits for every part
