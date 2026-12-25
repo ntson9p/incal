@@ -305,6 +305,13 @@
             "type": "array",
             "title": "Alt Forms"
           },
+          "values": {
+            "items": {
+              "$ref": "#/components/schemas/MathDoc"
+            },
+            "type": "array",
+            "title": "Values"
+          },
           "complete": {
             "type": "boolean",
             "title": "Complete"

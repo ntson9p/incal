@@ -17,8 +17,9 @@ from typing import Any, Final
 
 from incal.core.rules import Context, Solver
 from incal.core.steps import Derivation, Step, StepKind, Verification, VStatus
-from incal.ir.nodes import Apply, Expr, Gt, In, Int, Lt, Sym, Tuple
+from incal.ir.nodes import Apply, Approx, Expr, Gt, In, Int, Lt, Sym, Tuple
 from incal.ir.normal import rational_value
+from incal.ir.subst import substitute
 from incal.pipeline_analysis import unsolved
 from incal.pipeline_ode_systems import confirmed_system
 from incal.pipeline_recurrence import symbolic_check
@@ -29,12 +30,14 @@ from incal.present.schema import SolutionDoc
 from incal.present.text import to_text
 from incal.router.problem import Problem
 from incal.solvers.odes.common import Names, OdeError, Question, Solution, either, equations
+from incal.solvers.odes.decimals import decimal_values, values_step
 from incal.solvers.odes.letters import with_letters
 from incal.solvers.odes.places import has_places, on_an_interval
 from incal.solvers.odes.solver import solutions
 from incal.solvers.odes.starting import (
     given_statement,
     impossible,
+    interval_for,
     misses,
     with_values,
     without_value,
@@ -48,10 +51,14 @@ from incal.verify.ode_solutions import EDGE, ELSEWHERE, SEVERAL, complete
 from incal.verify.ode_steps import verify_ode_steps
 from incal.verify.ode_values import complete_with_values
 from incal.verify.odes import Branch, Ode, branches, fits, solves, worst
+from incal.verify.open_integrals import open_integrals
 
 KINDS: Final = ("ode",)
+STARTS: Final = tuple(Int(k) for k in (0, 1, -1, 2))
+"""Where an integral without a closed form starts when no values are given."""
 _SHOWN: Final = (VStatus.PASSED, VStatus.NUMERIC)
 
+Values = tuple[Approx, ...]
 Note = tuple[str, dict[str, MathValue | str | int]]
 
 
@@ -65,13 +72,14 @@ def solve_ode_problem(
     ctx = Context(variable=ode.x, locale=bundle.locale, fallback=fallback)
     q = Question(ode, Names.of(ode), ctx)
     try:
-        found = next(_answers(q), None)
+        found = next(_answers(q), None) or next(_with_open_integrals(q), None)
     except OdeError as gone:
         why = {k: _math(v) if isinstance(v, Expr) else v for k, v in gone.params.items()}
         return unsolved(source, problem, bundle, gone.key, why)
     if found is None:
         return _without_values(source, problem, bundle, q)
     solution, d, status = found
+    d, values = _with_decimals(q, solution, d)
     from incal.pipeline_series import _document  # noqa: PLC0415 - imports this module
 
     doc = _document(source, problem, bundle, d, status, None)
@@ -83,7 +91,23 @@ def solve_ode_problem(
     if notes and doc["answer"] is not None:
         doc["answer"]["note"] = " ".join(bundle.format(key, params) for key, params in notes)
         doc["answer"]["note_key"] = notes[0][0]
+    if values and doc["answer"] is not None:
+        doc["answer"]["values"] = [math_doc(v) for v in values]
     return doc
+
+
+def _with_decimals(q: Question, found: Solution, d: Derivation) -> tuple[Derivation, Values]:
+    """Decimal values next to a formula with an integral that has no closed form."""
+    if not open_integrals(found.parts, q.x) or len(found.parts) > 1:
+        return d, ()
+    values = decimal_values(q)
+    if not values:
+        return d, ()
+    last = Derivation(d.result, d.result, (values_step(q, d.result, values),), 0.0)
+    done = verify_ode_steps(last, q.ode)
+    if worst_status(done.steps) not in _SHOWN:
+        return d, ()
+    return replace(d, steps=(*d.steps, *done.steps)), values
 
 
 def _without_values(source: str, problem: Problem, bundle: Bundle, q: Question) -> SolutionDoc:
@@ -97,6 +121,14 @@ def _without_values(source: str, problem: Problem, bundle: Bundle, q: Question) 
     values = MathValue(r",\ ".join(map(to_latex, said)), ", ".join(map(to_text, said)))
     why = {"solutions": _math(either(general[0].parts)), "given": values}
     return unsolved(source, problem, bundle, "ode-values-not-used", why)
+
+
+def _with_open_integrals(q: Question) -> Iterator[tuple[Solution, Derivation, Verification]]:
+    """The last resort for a formula: an integral that was not found stays in it."""
+    if q.x not in q.in_the_way:
+        return
+    places = tuple(dict.fromkeys(g.at for g in q.ode.given)) or STARTS
+    yield from _answers(replace(q, opens=places, checked={}))
 
 
 def _answers(q: Question) -> Iterator[tuple[Solution, Derivation, Verification]]:
@@ -197,7 +229,7 @@ def _at_edge(
 
 def _first(q: Question, found: Solution) -> tuple[Solution, Derivation, Verification] | None:
     """This answer, or the one for ``x > 0`` only, with the given values."""
-    for solution in (found, *_on_one_side(q, found)):
+    for solution in (found, *_around_integrals(q, found), *_on_one_side(q, found)):
         general = replace(with_letters(q.ode, solution), ode=replace(q.ode, given=()))
         way = with_values if q.order == 1 else with_all_values
         for one in way(q, general) if q.ode.given else (general,):
@@ -211,6 +243,20 @@ def _first(q: Question, found: Solution) -> tuple[Solution, Derivation, Verifica
 def has_gap(steps: Iterable[Step]) -> bool:
     """A step has no steps of its own: an engine did it."""
     return any(s.kind is StepKind.GAP for top in steps for s in top.walk())
+
+
+def _around_integrals(q: Question, found: Solution) -> Iterator[Solution]:
+    """The answer for the interval around the lower limit of an integral that stays in it: for
+    ``\\int_0^x \\ln(\\sec t + \\tan t)\\,dt`` between ``-\\frac{\\pi}{2}`` and
+    ``\\frac{\\pi}{2}``."""
+    integrals = open_integrals(found.parts, q.x)
+    starts = {n.lower for n in integrals if n.lower is not None}
+    if len(starts) != 1:
+        return
+    inside = [substitute(n.expr, {n.var: q.x}) for n in integrals]
+    where = interval_for(q, inside, found.conditions, starts.pop())
+    if where:
+        yield replace(found, conditions=where)
 
 
 def _on_one_side(q: Question, found: Solution) -> Iterator[Solution]:
@@ -359,6 +405,10 @@ def _notes(ode: Ode, found: Solution) -> list[Note]:
     elif found.constants:
         listed = Tuple(found.constants)
         notes.append(("ode-several-constants", {"constants": _math(listed)}))
+    opens = len(open_integrals(found.parts, ode.x))
+    if opens:
+        key = "ode-open-integral" if opens == 1 else "ode-open-integrals"
+        notes.append((key, {"x": _math(ode.x)}))
     if ode.given and len(ode.names) == 1 and not isinstance(found.parts[0], In):
         own = found.ode or ode
         parts = branches(own, either(found.parts))

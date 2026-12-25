@@ -61,6 +61,7 @@ from incal.ir.nodes import (
     Ge,
     Gt,
     Int,
+    Integral,
     Limit,
     Mul,
     Ne,
@@ -466,7 +467,23 @@ def derivative(e: Expr, x: Sym) -> Expr:
         return Frac(Mul((e, derivative(e.radicand, x))), Mul((Int(int(index)), e.radicand)))
     if isinstance(e, Apply):
         return _apply_derivative(e, x)
+    if isinstance(e, Integral) and e.upper is not None and e.lower is not None:
+        return _integral_derivative(e, e.lower, e.upper, x)
     raise UnsupportedError(type(e).__name__)
+
+
+def _integral_derivative(e: Integral, lower: Expr, upper: Expr, x: Sym) -> Expr:
+    """``\\frac{d}{dx} \\int_a^x f(t)\\,dt = f(x)``, for a continuous ``f``."""
+    if e.var == x or not e.expr.free_of(x):
+        raise UnsupportedError("an integral with the variable inside")
+    parts: list[Expr] = []
+    for end, sign in ((upper, 1), (lower, -1)):
+        if not end.free_of(x):
+            rate = derivative(end, x)
+            value = substitute(e.expr, {e.var: end})
+            whole = value if rate == Int(1) else Mul((value, rate))
+            parts.append(whole if sign > 0 else Neg(whole))
+    return _sum(parts)
 
 
 def _sum(parts: list[Expr]) -> Expr:

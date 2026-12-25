@@ -103,6 +103,7 @@ MAX_FACTORIAL = 2000
 Mpc = Any  # mpmath numbers are untyped
 Functions = Mapping[str, Callable[[Mpc], Mpc]]
 _NO_FUNCTIONS: Functions = {}
+_NO_LETTERS: Mapping[Sym, Mpc] = {}
 
 
 def exact_value(expr: Expr, env: Mapping[Sym, Fraction]) -> Fraction | None:
@@ -597,6 +598,19 @@ def _definite(e: Integral, env: Mapping[Sym, Mpc], fns: Functions) -> Mpc | None
     a, b = _bound(e.lower, env, fns), _bound(e.upper, env, fns)
     if a is None or b is None:
         return None
+    if a == b and mpmath.isfinite(a):
+        return mpmath.mpf(0)
+    return definite(e, a, b, env, fns)
+
+
+def definite(
+    e: Integral,
+    a: Mpc,
+    b: Mpc,
+    env: Mapping[Sym, Mpc] = _NO_LETTERS,
+    fns: Functions = _NO_FUNCTIONS,
+) -> Mpc | None:
+    """``\\int_a^b`` of the integrand of ``e``, by quadrature."""
 
     def f(t: Mpc) -> Mpc:
         v = _mp(e.expr, {**env, e.var: t}, fns)

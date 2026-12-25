@@ -38,6 +38,7 @@ SECONDS = {
     "test_taylor": 83,
     "test_optimize": 73,
     "test_analysis_asymptotes": 56,
+    "test_open_integral_odes": 53,
     "test_recurrence_list": 53,
     "test_solve_odes": 53,
     "test_integrals_pieces": 48,
@@ -88,6 +89,7 @@ SECONDS = {
     "test_system_cases": 9,
     "test_verify_integrals": 9,
     "test_condition_certificates": 8,
+    "test_ode_numbers": 8,
 }
 """Measured seconds of the slow files (2026-12-25, with coverage as in CI). Only
 the balance depends on them, never which files run."""

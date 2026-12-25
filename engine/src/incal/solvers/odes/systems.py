@@ -57,6 +57,7 @@ from incal.solvers.odes.common import (
     neat,
     product,
     quotient,
+    rate,
     same,
     shortest,
     terms_of,
@@ -104,7 +105,7 @@ def said(q: Question, e: Expr) -> Expr:
 def rate_of(e: Expr, x: Sym) -> Expr | None:
     found = derivative(e, x)
     if found is None:
-        return None
+        return rate(e, x)
     raw = substitute(raw_derivative(e, x), {Apply("ln", (EULER,)): ONE})
     return shortest(_short(found.result, x), _short(raw, x))
 
@@ -579,7 +580,7 @@ def _alone(
     ode = q.ode.about(name, row.eq)
     if before is not None:
         ode = replace(ode, conditions=(*ode.conditions, *before.conditions))
-    inner = Question(ode, names, q.ctx)
+    inner = q.about(ode, names)
     for found in w.solve(inner):
         (part, *more) = found.parts
         if more or not isinstance(part, Eq) or part.lhs != f or part.rhs.contains(f):

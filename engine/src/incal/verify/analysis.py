@@ -110,6 +110,7 @@ from incal.verify.check import (
 from incal.verify.evaluate import exact_value, mp_value
 from incal.verify.intervals import UnsupportedError, box, derivative, enclose, precision
 from incal.verify.limits import is_no_limit
+from incal.verify.open_integrals import opened
 from incal.verify.relations import (
     _condition_of,
     finite_values,
@@ -247,7 +248,7 @@ def function_domain(e: Expr, x: Sym) -> tuple[Expr, ...] | None:
     """The conditions on ``x`` under which ``e`` is defined, each once, in
     the order of the parts that need them (``None``: not modelled)."""
     found: dict[Expr, None] = {}
-    for _, n in e.walk():
+    for _, n in opened(e, x).walk():
         conditions = part_conditions(n, x)
         if conditions is None:
             return None

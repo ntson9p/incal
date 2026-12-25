@@ -189,7 +189,7 @@ def _through(q: Question, solve: Method, one: Lowered) -> Iterator[Solution]:
     first, v, m = one.step, one.v, one.m
     lower = first.after
     assert isinstance(lower, Eq)
-    inner = Question(q.ode.about(v.name, lower), q.names, q.ctx, plain=q.plain)
+    inner = q.about(q.ode.about(v.name, lower), q.names, q.plain)
     own = inner.ode.function(v.name)
     for found in islice(solve(inner), WAYS):
         if any(eq.lhs != own for part in found.parts for eq in equations(part)):

@@ -44,6 +44,7 @@ from incal.verify.odes import (
     without_real_value,
     worst,
 )
+from incal.verify.open_integrals import as_letters
 
 FINE: Final = (VStatus.PASSED, VStatus.NUMERIC)
 INNER: Final = ("ode.inner", "ode.case", "ode.again")
@@ -80,7 +81,8 @@ class Checker:
         return replace(step, children=inner, verification=found)
 
     def says_same(self, a: Expr, b: Expr) -> Verification:
-        return equivalent(a, b, self.symbolic, self.conditions)
+        a, b, *where = as_letters((a, b, *self.conditions), self.ode.x)
+        return equivalent(a, b, self.symbolic, tuple(where))
 
     def inside(self, step: Step) -> tuple[Step, ...]:
         """The steps of an integral, or of an equation for the letter ``y`` or for a constant."""
@@ -119,7 +121,7 @@ class Checker:
         if isinstance(e, (Or, And, Tuple)):
             return worst([self.holds(item) for item in e.children()])
         assert isinstance(e, Eq)
-        if any(isinstance(n, Integral) for _, n in e.walk()):
+        if any(isinstance(n, Integral) and n.lower is None for _, n in e.walk()):
             return self.differentiated(e)
         if any(isinstance(n, Derivative) for _, n in e.walk()):
             return self.other_form(in_letters(e.lhs, self.ode), in_letters(e.rhs, self.ode))
@@ -230,10 +232,8 @@ class Checker:
         letters: dict[Expr, Expr] = {}
         rates: list[tuple[Sym, Expr]] = []
         for _, n in e.walk():
-            if not isinstance(n, Integral) or n in letters:
+            if not isinstance(n, Integral) or n in letters or n.lower is not None:
                 continue
-            if n.lower is not None:
-                raise UnsupportedError("a definite integral")
             j = Sym(f"J#int{len(letters)}")
             letters[n] = j
             y = Sym(self.ode.names[0])

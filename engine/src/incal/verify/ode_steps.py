@@ -27,7 +27,7 @@ from typing import Final
 
 from incal.core.steps import Derivation, Step, Verification, VStatus
 from incal.ir.build import add, frac, mul, neg, num, power
-from incal.ir.nodes import Apply, Derivative, Eq, Expr, Gt, Lt, Sym
+from incal.ir.nodes import And, Apply, Derivative, Eq, Expr, Gt, Lt, Sym
 from incal.ir.subst import free_letters, substitute
 from incal.verify.check import SymbolicCheck, conditions_hold, equivalent, seed_for
 from incal.verify.intervals import UnsupportedError, derivative
@@ -39,6 +39,7 @@ from incal.verify.ode_intervals import (
     one_side,
 )
 from incal.verify.ode_linear_steps import LinearChecks
+from incal.verify.ode_numbers import check_values
 from incal.verify.ode_step_base import (
     FINE,
     Checker,
@@ -125,6 +126,11 @@ class EquationChecks(LinearChecks):
                 seen += 1
         found = VStatus.PASSED if seen >= SIGNS else VStatus.UNKNOWN
         return Verification(found, f"the sign at {seen} places")
+
+    def _values(self, step: Step) -> Verification:
+        """``y(1) \\approx 1.5341`` for the solution with the starting values"""
+        said = step.after
+        return check_values(self.ode, said.items if isinstance(said, And) else (said,))
 
     # -- linear equations --------------------------------------------------------------
     def _factor_of_integration(self, step: Step) -> Verification:

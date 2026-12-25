@@ -54,6 +54,7 @@ from incal.verify.both_sides import BothSides, insides
 from incal.verify.check import SymbolicCheck, conditions_hold, equivalent, seed_for
 from incal.verify.evaluate import Mpc, exact_value, mp_value
 from incal.verify.intervals import UnsupportedError, derivative
+from incal.verify.open_integrals import as_letters, have_values, open_integrals
 from incal.verify.real_values import undefined_part
 
 DIGITS: Final = 40
@@ -273,6 +274,9 @@ def _holds_everywhere(
     values = branch.derivatives(ode.order)
     ways = _constant_at_point(branch, values) if branch.formula is None else ({},)
     found = [_solves_with(ode, branch, values, own, conditions, symbolic) for own in ways]
+    if open_integrals((branch.lhs, branch.rhs), ode.x):
+        found.append(have_values((branch.lhs, branch.rhs), ode.x, (*ode.conditions, *conditions)))
+        return worst(found)
     return _any_real(found)
 
 
@@ -329,7 +333,11 @@ def _solves_with(  # noqa: PLR0917 - the parts of the check
     found = []
     for lhs, rhs in sides(ode):
         a, b = substitute(lhs, put), substitute(rhs, put)
-        found.append(agreement(a, b, ode.x, values, known, symbolic, gap))
+        zero = gap or Int(0)
+        a, b, zero, *rest = as_letters((a, b, zero, *known, *values), ode.x)
+        at = tuple(rest[: len(known)])
+        own_gap = None if gap is None else zero
+        found.append(agreement(a, b, ode.x, rest[len(known) :], at, symbolic, own_gap))
     return worst(found)
 
 

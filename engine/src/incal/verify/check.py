@@ -610,7 +610,7 @@ def derivative_view(e: Expr, x: Sym) -> Expr | None:
     cannot see through (inside a function, times another factor that
     depends on ``x``)."""
     if not has_indefinite_integral(e):
-        return Int(0) if e.free_of(x) else Derivative(e, x)
+        return Int(0) if e.free_of(x) else _without_open_integrals(e, x) or Derivative(e, x)
     if isinstance(e, Integral):
         return e.expr if e.lower is None and e.var == x else None
     if isinstance(e, Add):
@@ -642,6 +642,28 @@ def derivative_view(e: Expr, x: Sym) -> Expr | None:
     return None
 
 
+def _opened(e: Expr, x: Sym) -> Expr:
+    from incal.verify.open_integrals import opened  # noqa: PLC0415 - imports this module
+
+    return opened(e, x)
+
+
+def _without_open_integrals(e: Expr, x: Sym) -> Expr | None:
+    """The derivative of ``\\int_a^x f(t)\\,dt`` is ``f(x)``; numbers would need the value
+    of the integral at many places."""
+    if any(isinstance(n, Integral) and n.upper == x for _, n in e.walk()):
+        from incal.verify.intervals import (  # noqa: PLC0415 - not needed for most answers
+            UnsupportedError,
+            derivative,
+        )
+
+        try:
+            return derivative(e, x)
+        except UnsupportedError:
+            return None
+    return None
+
+
 def _depends(e: Expr, x: Sym) -> bool:
     return not e.free_of(x) or has_indefinite_integral(e)
 
@@ -662,7 +684,7 @@ def equivalent_up_to_constant(
     da, db = derivative_view(a, x), derivative_view(b, x)
     if da is None or db is None:
         return Verification(VStatus.UNKNOWN, "cannot differentiate an indefinite integral here")
-    sides = tuple(e for e in (a, b) if not has_indefinite_integral(e))
+    sides = tuple(_opened(e, x) for e in (a, b) if not has_indefinite_integral(e))
     syms = tuple(
         sorted(
             {*_symbols(da, db), *(s for e in sides for s in e.free_symbols())},

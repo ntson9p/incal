@@ -73,7 +73,7 @@ def _through(q: Question, one: Lowered, given: dict[int, Given]) -> Iterator[Sol
         return  # y' = \pm\sqrt{f(y)} is 0 there: the sign is not known
     else:
         values = (Given(v.name, 0, given[0].value, given[1].value),)
-    inner = Question(replace(ode, given=values), q.names.copy(), q.ctx)
+    inner = q.about(replace(ode, given=values), q.names.copy())
     for found, steps in _solved(inner):
         (part, *more) = found.parts
         if more or not isinstance(part, Eq) or part.lhs != inner.ode.function(v.name):

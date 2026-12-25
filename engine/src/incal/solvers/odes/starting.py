@@ -50,7 +50,7 @@ from incal.solvers.analysis.common import AnalysisError
 from incal.solvers.analysis.domain import solve_domain
 from incal.solvers.equation.solver import solve_equation
 from incal.solvers.inequality.solver import solve_inequality
-from incal.solvers.integral.common import constant_coefficients, derivative
+from incal.solvers.integral.common import constant_coefficients
 from incal.solvers.odes.common import (
     SURE,
     ZERO,
@@ -66,6 +66,7 @@ from incal.solvers.odes.common import (
     plain_logarithms,
     product,
     quotient,
+    rate,
     same,
     shortest,
     size,
@@ -353,10 +354,10 @@ def _at_start(q: Question, g: Given, eq: Eq) -> Eq | None:
         put: dict[Expr, Expr] = {q.x: g.at, q.y: g.value}
         lhs, rhs = substitute(read.lhs, put), substitute(read.rhs, put)
     elif read.lhs == q.y and read.rhs.free_of(q.y):
-        slope = derivative(read.rhs, q.x)
+        slope = rate(read.rhs, q.x)
         if slope is None:
             return None
-        lhs, rhs = g.value, substitute(slope.result, {q.x: g.at})
+        lhs, rhs = g.value, substitute(slope, {q.x: g.at})
     else:
         return None
     return Eq(_valued(lhs), _valued(rhs))
@@ -706,8 +707,8 @@ def _largest(q: Question, x0: Mpc, f: Expr, where: tuple[Expr, ...]) -> _Range |
         tops.append(given if given == rhs else neat(given))
     lower: dict[Expr, Expr] = {q.letter(k): e for k, e in enumerate(rows)}
     best: _Range | None = None
-    for rate in tops:
-        top = substitute(rate, lower)
+    for highest in tops:
+        top = substitute(highest, lower)
         put = {**lower, last: top}
         found = _where_all(q, (*rows, top, substitute(lhs, put), substitute(rhs, put)), x0)
         if found is not None and (best is None or _is_larger(q, found, best)):

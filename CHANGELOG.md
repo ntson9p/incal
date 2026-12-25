@@ -13,7 +13,7 @@ version is a new `/vN/` and `incal.solution/N`).
 Sums and series ([ADR-0019](docs/adr/0019-sums-and-series.md)) and differential
 equations ([ADR-0020](docs/adr/0020-differential-equations.md)). These are
 additions to `incal.solution/1`: tasks, rule ids, message keys and error
-keys are open sets, and the schema does not change.
+keys are open sets. The schema gets one optional field, `answer.values`.
 
 ### Added
 
@@ -50,6 +50,13 @@ keys are open sets, and the schema does not change.
   `(x, y) \in \varnothing`. New rule ids `ode.system-*` and `ode.start-bars`; new error keys
   `ode-system-nonlinear`, `ode-system-dependent` and `ode-system-free`;
   `ode-system-not-yet` is gone.
+- Differential equations whose solution has an integral without a closed form (P5.13):
+  `y' + y\cos x = \sqrt{x},\ y(0) = 1` gives
+  `y = e^{-\sin x}\left(1 + \int_0^x \sqrt{t}\,e^{\sin t}\,dt\right)`. This is the last resort,
+  when there is no simpler formula; a note says it (`ode-open-integral`,
+  `ode-open-integrals`). Next to such an answer the new optional field `answer.values` lists
+  decimal values of the solution with the given starting values (`y(1) \approx 0.9388`),
+  each one confirmed by a second computation. New rule ids `ode.open` and `ode.values`.
 - `x_1' = x_2` is a derivative in `t`, like `x'`; `x'(t) = y(t),\ y'(t) = -x(t)` is printed with
   primes for both functions (P5.12).
 - A root of a root in the answers of differential equations and recurrences is written in its

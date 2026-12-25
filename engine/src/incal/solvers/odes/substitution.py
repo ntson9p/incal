@@ -84,7 +84,7 @@ def _new(  # noqa: PLR0917 - the parts of a substitution
     params: dict[str, Expr | str | int],
 ) -> _New:
     u = q.names.new("u v w z")
-    fresh = Question(q.ode.about(u.name, q.ode.equations[0]), q.names, q.ctx)
+    fresh = q.about(q.ode.about(u.name, q.ode.equations[0]), q.names)
     eq = equation(fresh)
     inner = replace(fresh, ode=replace(fresh.ode, equations=(eq,)))
     params = {"u": u, "psi": q.said(psi), "du": inner.said(inner.slope), **params}

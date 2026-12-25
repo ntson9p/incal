@@ -28,6 +28,7 @@ from incal.verify.analysis import function_domain
 from incal.verify.evaluate import Mpc, mp_value
 from incal.verify.intervals import UnsupportedError, derivative
 from incal.verify.odes import Branch, Ode, affine_root, jet, sides
+from incal.verify.open_integrals import as_letters
 from incal.verify.real_values import undefined_at
 
 DIGITS: Final = 60
@@ -74,7 +75,8 @@ def needed(ode: Ode, branch: Branch) -> Ways:
             top = substitute(rate, lower)
             put = {**lower, jet(branch.name, n): top}
             pair = (substitute(lhs, put), substitute(rhs, put))
-            out.append(Way((*rows[:-1], top, *pair), (pair,)))
+            a, b = as_letters(pair, ode.x)
+            out.append(Way((*rows[:-1], top, *pair), ((a, b),)))
     return tuple(out)
 
 
@@ -178,7 +180,9 @@ def on_one_interval(ode: Ode, branch: Branch, conditions: Sequence[Expr]) -> Ver
         return Verification(VStatus.PASSED, "one place on a relation")
     where = [c for c in conditions if not c.free_of(ode.x)]
     known = {ode.x}
-    if any({*e.free_symbols()} - known for e in (branch.formula, *places, *where)):
+    (formula,) = as_letters((branch.formula,), ode.x)
+    known |= {*formula.free_symbols()} - {*branch.formula.free_symbols()}
+    if any({*e.free_symbols()} - known for e in (formula, *places, *where)):
         several = len(places) > 1
         if several and (where or not always(needed(ode, branch), ode.x)):
             raise UnsupportedError("an interval with letters")

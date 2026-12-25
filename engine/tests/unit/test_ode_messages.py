@@ -2,7 +2,7 @@ r"""Every message about differential equations can be printed.
 
 A message whose parameter is not passed stops the whole solution, and no test of the steps
 sees that before the message is needed: ``y''' + y' = \tan x`` had no answer for this reason.
-So the equations here need every message of the three files."""
+So the equations here need every message of the files."""
 
 from __future__ import annotations
 
@@ -102,14 +102,21 @@ SYSTEMS = [
 ]
 
 
+WITHOUT_FORMULA = [
+    r"y'=\sin(x^3),\ y(0)=0",
+    r"y''+y=e^{x^2}",
+]
+
+
 @pytest.mark.parametrize(
     ("file", "equations", "messages"),
     [
         ("odes.ftl", FIRST_ORDER, 100),
         ("odes_higher.ftl", HIGHER_ORDER, 70),
         ("odes_systems.ftl", SYSTEMS, 30),
+        ("odes_open.ftl", WITHOUT_FORMULA, 4),
     ],
-    ids=["odes.ftl", "odes_higher.ftl", "odes_systems.ftl"],
+    ids=["odes.ftl", "odes_higher.ftl", "odes_systems.ftl", "odes_open.ftl"],
 )
 def test_every_message_is_needed_and_has_its_parameters(
     file: str, equations: list[str], messages: int, monkeypatch: pytest.MonkeyPatch

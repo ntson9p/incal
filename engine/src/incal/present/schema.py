@@ -90,6 +90,10 @@ class AnswerDoc(TypedDict):
     latex: str
     text: str
     alt_forms: list[MathDoc]
+    values: NotRequired[list[MathDoc]]
+    """Decimal values of the solution of a differential equation with starting values
+    (``y(1) \\approx 1.5341``), when the answer is no formula from which they can be read:
+    a series, or an integral without a closed form (ADR-0020 §4)."""
     complete: NotRequired[bool]
     """``false`` when the answer may miss solutions outside ``searched``
     (numerical roots, ADR-0017 §7); absent when the answer is complete."""

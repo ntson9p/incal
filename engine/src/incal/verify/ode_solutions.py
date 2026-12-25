@@ -74,6 +74,7 @@ from incal.verify.odes import (
     real_value,
     sides,
 )
+from incal.verify.open_integrals import letters_for, open_integrals
 
 DIGITS: Final = 50
 POINTS: Final = 6
@@ -162,6 +163,9 @@ class _Look:
         self.rng = random.Random(f"{lhs!r}={rhs!r}")
         self.letters = {s: draw(self.rng, s) for s in ode.letters}
         """The unknown numbers of the input, fixed for the whole search."""
+        whole = [e for p in parts for e in (p.lhs, p.rhs)]
+        self.integrals = letters_for(open_integrals(whole, self.x))
+        """A letter for each integral that stays in the answer: any number will do."""
         written = [in_letters(c, ode) for c in conditions]
         own = {self.y, self.x, *ode.letters}
         self.places = tuple(c for c in written if free_letters(c) <= own)
@@ -169,6 +173,7 @@ class _Look:
         self.of_answer = tuple(c for c in written if c not in self.places)
         """Conditions with the constants of the answer: ``x > -C``."""
         self.settle_letters()
+        self.letters |= {s: draw(self.rng, s) for s in self.integrals.values()}
 
     def settle_letters(self) -> None:
         """Numbers for the letters with which ``k > 0`` holds, the given values are real
@@ -203,6 +208,10 @@ class _Look:
     # -- values ----------------------------------------------------------------
     def numbers(self) -> dict[Sym, Mpc]:
         return {s: to_mp(q) for s, q in self.letters.items()}
+
+    def rows(self, part: Branch, order: int) -> list[Expr]:
+        """``y, y', …`` with letters for the integrals."""
+        return [substitute(e, self.integrals) for e in part.derivatives(order)]
 
     def env(self, x: Mpc, *jets: Mpc, constants: Env | None = None) -> dict[Sym, Mpc]:
         out = {**self.numbers(), self.x: x}
@@ -282,7 +291,7 @@ class _Look:
             return _verdict(
                 VStatus.FAILED, f"{len(constants)} constants for an equation of order {n}"
             )
-        rows = self.parts[0].derivatives(n - 1)
+        rows = self.rows(self.parts[0], n - 1)
         parts = [[_part(r, c, constants) for c in constants] for r in rows]
         if not all(self.is_sum(r, line, constants) for r, line in zip(rows, parts, strict=True)):
             return _verdict(VStatus.UNKNOWN, "the answer is not linear in its constants")
@@ -369,14 +378,14 @@ class _Look:
             return None
         (c,) = lines[0].constants
         whole = add(mul(a, sub(self.y, mul(self.x, p))), rest)
-        slope = lines[0].derivatives(1)[1]
+        slope = self.rows(lines[0], 1)[1]
         letters = (self.x, self.y, p, c)
         if not self.is_same(self.f, whole, letters) or not self.is_same(slope, c, letters):
             return None
         if not self.is_same(a, substitute(a, {p: Int(1)}), letters):
             return None
         steep = derivative(rest, p)
-        members = [_Member(m) for m in self.parts if not m.constants]
+        members = [_Member(m, self.integrals) for m in self.parts if not m.constants]
         for x in (*map(to_mp, NEAR), *(self.number() for _ in range(POINTS))):
             for q in zeros(partial(self.touching, a, steep, x)):
                 at = self.env(x, mpmath.mpf(0), q)
@@ -409,7 +418,7 @@ class _Look:
         return False
 
     def through_points(self) -> Verification:
-        members = [_Member(p) for p in self.parts]
+        members = [_Member(p, self.integrals) for p in self.parts]
         seen = 0
         for _ in range(TRIES):
             x, y = self.number(), self.number()
@@ -632,7 +641,7 @@ class _Look:
         for part in self.parts if self.ode.order == PAIR else ():
             if part.formula is not None:
                 continue
-            slope = part.derivatives(1)[1]
+            slope = self.rows(part, 1)[1]
             below = [
                 n.den for e in (part.lhs, part.rhs) for _, n in e.walk() if isinstance(n, Frac)
             ]
@@ -690,14 +699,15 @@ class _Look:
 class _Member:
     """A branch with its constant solved for: ``C = \\Phi(x, y)``."""
 
-    def __init__(self, part: Branch) -> None:
+    def __init__(self, part: Branch, integrals: Mapping[Expr, Sym]) -> None:
         self.part = part
+        self.lhs, self.rhs = (substitute(e, integrals) for e in (part.lhs, part.rhs))
         self.solved: tuple[Expr, ...] = ()
         if len(part.constants) > 1:
             raise UnsupportedError("several constants in an equation of the first order")
         if part.constants:
             explicit = part.formula is not None
-            left = part.rhs if explicit else sub(part.lhs, part.rhs)
+            left = self.rhs if explicit else sub(self.lhs, self.rhs)
             right = jet(part.name, 0) if explicit else Int(0)
             self.solved = isolate(left, part.constants[0], right)
 
@@ -706,7 +716,7 @@ class _Member:
         env = look.env(x, y, constants={} if c is None else {self.part.constants[0]: c})
         if not all(_holds(k, env) for k in look.of_answer if free_letters(k) <= set(env)):
             return None
-        a, b = real_value(self.part.lhs, env), real_value(self.part.rhs, env)
+        a, b = real_value(self.lhs, env), real_value(self.rhs, env)
         return None if a is None or b is None else (a - b) / max(1, abs(a), abs(b))
 
     def constants_at(self, look: _Look, x: Mpc, y: Mpc) -> list[Mpc | None]:
@@ -720,7 +730,7 @@ class _Member:
 
     def passes(self, look: _Look, x: Mpc, y: Mpc, p: Mpc) -> bool:
         """A solution of the branch passes through ``(x, y)`` with slope ``p``."""
-        _, slope = self.part.derivatives(1)
+        _, slope = look.rows(self.part, 1)
         for c in self.constants_at(look, x, y):
             gap = self.gap(look, x, y, c)
             constants = {} if c is None else {self.part.constants[0]: c}

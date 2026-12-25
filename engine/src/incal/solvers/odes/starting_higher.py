@@ -21,7 +21,7 @@ from incal.ir.nodes import EMPTY_SET, Add, Eq, Expr, Frac, In, Neg, Pow, Sym
 from incal.ir.normal import rational_value
 from incal.ir.subst import free_letters, substitute
 from incal.solvers.equation.solver import solve_equation
-from incal.solvers.integral.common import constant_coefficients, derivative
+from incal.solvers.integral.common import constant_coefficients
 from incal.solvers.odes.common import (
     E,
     Question,
@@ -33,6 +33,7 @@ from incal.solvers.odes.common import (
     minus,
     neat,
     quotient,
+    rate,
     same,
     shortest,
     total,
@@ -119,10 +120,10 @@ def _conditions(q: Question, eq: Eq) -> tuple[tuple[Step, ...], list[Eq]] | None
     top = max(g.order for g in q.ode.given)
     rows, shown = [eq.rhs], []
     for k in range(1, top + 1):
-        found = derivative(rows[-1], q.x)
+        found = rate(rows[-1], q.x)
         if found is None:
             return None
-        rows.append(_plain(found.result))
+        rows.append(_plain(found))
         shown.append(Eq(q.ode.derivative(q.ode.names[0], k), rows[-1]))
     steps: list[Step] = []
     if shown:

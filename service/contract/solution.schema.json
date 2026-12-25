@@ -20,6 +20,13 @@
           "title": "Alt Forms",
           "type": "array"
         },
+        "values": {
+          "items": {
+            "$ref": "#/$defs/MathDoc"
+          },
+          "title": "Values",
+          "type": "array"
+        },
         "complete": {
           "title": "Complete",
           "type": "boolean"

@@ -46,19 +46,30 @@ from incal.ir.subst import free_letters, substitute
 from incal.present.latex import to_latex
 from incal.solvers.analysis import common as analysis
 from incal.solvers.integral import integrate
-from incal.solvers.integral.common import constant_coefficients, subproblem
+from incal.solvers.integral.common import (
+    constant_coefficients,
+    derivative,
+    split_constant,
+    subproblem,
+)
 from incal.verify.check import equivalent
+from incal.verify.intervals import UnsupportedError
+from incal.verify.intervals import derivative as rate_of
 from incal.verify.odes import Ode, in_letters, jet
-from incal.verify.real_values import is_complex, undefined_part
+from incal.verify.open_integrals import open_integrals
+from incal.verify.real_values import is_complex, undefined_at, undefined_part
 
 ZERO: Final = Int(0)
 ONE: Final = Int(1)
 E: Final = Const(ConstKind.E)
 SURE: Final = (VStatus.PASSED, VStatus.NUMERIC)
 PM: Final = Meta(hints=("pm",))
+MAX_OPEN: Final = 60
+"""Longer functions do not stay in an answer as an integral."""
 
 type Found = tuple[Expr, tuple[Step, ...]] | None
 type Integrals = dict[tuple[str, Sym, bool], Found]
+type Plain = Callable[[Expr], Expr]
 
 
 class OdeError(Exception):
@@ -148,7 +159,7 @@ class Question:
     edge: bool = False
     """The equation has no value at the starting place, ``y' = \\frac{1}{2\\sqrt x}`` with
     ``y(0) = 1``: a solution next to it can still have the given value there."""
-    plain: Callable[[Expr], Expr] | None = field(default=None, compare=False, repr=False)
+    plain: Plain | None = field(default=None, compare=False, repr=False)
     """Leaves out bars, on an interval where the sign of ``1 - x^2`` is known."""
     integrals: Integrals = field(default_factory=dict, compare=False, repr=False)
     """The integrals looked for: several methods, and the question with and without its
@@ -157,6 +168,17 @@ class Question:
     """The integrals that were not found, which takes the longest."""
     checked: dict[object, Any] = field(default_factory=dict, compare=False, repr=False)
     """What was found about answers: several methods lead to the same ones."""
+    opens: tuple[Expr, ...] = ()
+    """Where an integral without a closed form can start: then it stays in the answer as
+    ``\\int_0^x f(t)\\,dt``. Without places it is not used at all."""
+    in_the_way: set[Sym] = field(default_factory=set, compare=False, repr=False)
+    """The variables of the integrals that were not found, also in equations on the way."""
+
+    def about(self, ode: Ode, names: Names, plain: Plain | None = None) -> Question:
+        """The question about an equation on the way to the answer."""
+        return Question(
+            ode, names, self.ctx, plain=plain, opens=self.opens, in_the_way=self.in_the_way
+        )
 
     @property
     def x(self) -> Sym:
@@ -233,7 +255,23 @@ class Question:
             self.integrals[key] = found
             if found is None:
                 self.missing.append((f, v))
-        return self.integrals[key]
+                self.in_the_way.add(v)
+        found = self.integrals[key]
+        return self._open(f, v) if found is None and v == self.x else found
+
+    def _open(self, f: Expr, x: Sym) -> Found:
+        """``\\int_0^x f(t)\\,dt``, from the first place at which ``f`` has a value."""
+        if any(isinstance(n, Integral) for _, n in f.walk()) or size(f) > MAX_OPEN:
+            return None
+        front, inside = _without_front(f, x)
+        for at in self.opens:
+            if undefined_at(inside, {x: at}) is None:
+                t = self.names.copy().new("t s w")
+                goal = Integral(f, x)
+                value = product(front, Integral(substitute(inside, {x: t}), t, at, x))
+                said = {"integral": Integral(inside, x), "start": at, "f": inside}
+                return value, (self.fact("open", goal, value, said, level=Level.MINOR),)
+        return None
 
     def _is_missing(self, f: Expr, v: Sym) -> bool:
         """An integral that was not found before, up to its sign: ``\\int (y g - f)\\,dx``
@@ -263,6 +301,18 @@ class Question:
         if self.plain is not None and v == self.x:
             value = self.plain(value)
         return without_constants(value, v), (subproblem(goal, found),)
+
+
+def _without_front(f: Expr, x: Sym) -> tuple[Expr, Expr]:
+    """``-\\frac{1}{2}`` and ``e^{2x}`` for ``-\\frac{e^{2x}}{2}``"""
+    if isinstance(f, Neg):
+        front, inside = _without_front(f.arg, x)
+        return minus(front), inside
+    found = split_constant(f, x)
+    if found is None:
+        return ONE, f
+    front, inside = _without_front(found[1], x)
+    return neat(product(found[0], front)), inside
 
 
 def _is_not_real(e: Expr) -> bool:
@@ -620,9 +670,24 @@ def _unchanged(e: Expr) -> Expr:
 
 
 def evaluated(e: Expr) -> Expr:
-    """``e`` with values like ``\\cos 0 = 1`` put in."""
+    """``e`` with values like ``\\cos 0 = 1`` put in; ``\\int_0^0 f(t)\\,dt`` is 0."""
+    none = [n for _, n in e.walk() if isinstance(n, Integral) and n.lower == n.upper is not None]
+    e = substitute(e, dict.fromkeys(none, ZERO)) if none else e
     found = [d.result for d in islice(exact_values.run(e, Context()), 1)]
     return found[0] if found else e
+
+
+def rate(e: Expr, x: Sym) -> Expr | None:
+    """The derivative, also of ``\\int_0^x f(t)\\,dt``, which is ``f(x)``, and of functions
+    that are defined by integrals (``\\operatorname{Ei}``)."""
+    found = None if open_integrals((e,), x) else derivative(e, x)
+    if found is not None:
+        return found.result
+    try:
+        raw = substitute(rate_of(e, x), {Apply("ln", (E,)): ONE})
+    except UnsupportedError:
+        return None
+    return shortest(neat(raw), neat(expand(raw)))
 
 
 def same(a: Expr, b: Expr) -> bool:

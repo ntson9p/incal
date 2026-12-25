@@ -32,7 +32,7 @@ from typing import Final
 import mpmath
 
 from incal.core.steps import Verification, VStatus
-from incal.ir.build import add, frac, mul, sub
+from incal.ir.build import add, frac, mul, num, sub
 from incal.ir.nodes import And, Apply, Eq, Expr, Int, Sym
 from incal.ir.subst import free_letters, substitute
 from incal.verify.affine_rows import DIGITS, Row, echelon, is_impossible, row
@@ -55,6 +55,7 @@ from incal.verify.odes import (
     without_real_value,
     worst,
 )
+from incal.verify.open_integrals import as_letters, have_values, letters_for, open_integrals
 
 FINE: Final = (VStatus.PASSED, VStatus.NUMERIC)
 SAMPLES: Final = 3
@@ -92,6 +93,14 @@ class Family:
         while len(found) <= order:
             found.append(derivative(found[-1], self.ode.x))
         return found[order]
+
+    def number(self, e: Expr) -> Expr:
+        """``e`` with some number for each integral that stays in a formula. Another number is
+        another choice of the constants."""
+        found = letters_for(open_integrals(self.formulas, self.ode.x))
+        rng = random.Random(repr(self.formulas))
+        put: dict[Expr, Expr] = {n: num(draw(rng, s)) for n, s in found.items()}
+        return substitute(e, put) if put else e
 
     def rows(self, orders: Sequence[int]) -> dict[Expr, Expr]:
         """The letters for ``x, x', …, y, y', …`` and what stands for them."""
@@ -149,7 +158,8 @@ def true_for(
     found = [family.put(in_letters(c, ode))[0] for c in (*ode.conditions, *conditions)]
     letters = {ode.x, *ode.letters, *family.constants} | free_letters(a) | free_letters(b)
     known = tuple(c for c in found if free_letters(c) <= letters)
-    return agreement(a, b, ode.x, values, known, symbolic)
+    a, b, *rest = as_letters((a, b, *values, *known), ode.x)
+    return agreement(a, b, ode.x, rest[: len(values)], tuple(rest[len(values) :]), symbolic)
 
 
 def solves_all(
@@ -160,7 +170,11 @@ def solves_all(
         nothing = without_real_value(f)
         if nothing is not None:
             return nothing
-    return worst([true_for(family, eq, conditions, symbolic) for eq in family.ode.equations])
+    found = [true_for(family, eq, conditions, symbolic) for eq in family.ode.equations]
+    if open_integrals(family.formulas, family.ode.x):
+        where = (*family.ode.conditions, *conditions)
+        found.append(have_values(family.formulas, family.ode.x, where))
+    return worst(found)
 
 
 def fits_all(
@@ -293,7 +307,7 @@ def _is_missing(family: Family, places: Sequence[Env]) -> Verification | None:
         rows = []
         for name, top in zip(family.ode.names, family.ode.orders, strict=True):
             for k in range(max(top, d)):
-                found = row(family.rate(name, k), family.constants, env)
+                found = row(family.number(family.rate(name, k)), family.constants, env)
                 if found is None:
                     at = mpmath.nstr(env[family.ode.x], 6)
                     return _verdict(False, f"the answer has no real values at {at}")
@@ -409,7 +423,7 @@ def _free(family: Family, env: Env) -> int:
     first = family.formulas[0]
     for point in draws(first, Int(0), seed_for(first, Int(0)), family.ode.x):
         at = {**env, **_numbers({family.ode.x: point[family.ode.x]})}
-        found = [row(f, family.constants, at) for f in family.formulas]
+        found = [row(family.number(f), family.constants, at) for f in family.formulas]
         rows += [r[:-1] for r in found if r is not None]
         if len(rows) >= len(family.formulas) * (len(family.constants) + PLACES):
             return _rank(rows)
@@ -431,7 +445,9 @@ def needed_by_all(family: Family) -> Ways:
     equations with these."""
     rows = family.rows(family.ode.orders)
     pairs = tuple((substitute(a, rows), substitute(b, rows)) for a, b in sides(family.ode))
-    return (Way((*rows.values(), *(e for pair in pairs for e in pair)), pairs),)
+    shown = [as_letters(pair, family.ode.x) for pair in pairs]
+    every = (*rows.values(), *(e for pair in pairs for e in pair))
+    return (Way(every, tuple((a, b) for a, b in shown)),)
 
 
 def holds_where(family: Family, given: Sequence[Given], conditions: Sequence[Expr]) -> Verification:
@@ -442,7 +458,8 @@ def holds_where(family: Family, given: Sequence[Given], conditions: Sequence[Exp
         return Verification(VStatus.PASSED, "no values are given")
     where = [c for c in conditions if not c.free_of(x)]
     ways = needed_by_all(family)
-    if any({*e.free_symbols()} - {x} for e in (*family.formulas, *places, *where)):
+    formulas = [family.number(f) for f in family.formulas]
+    if any({*e.free_symbols()} - {x} for e in (*formulas, *places, *where)):
         if len(places) > 1 and (where or not always(ways, x)):
             raise UnsupportedError("an interval with letters")
         return Verification(VStatus.PASSED, "one place, or formulas that always have a value")
