@@ -595,7 +595,7 @@ had shown this. With what is described above all 480 are answered, 371 with a fo
 every answer has the solutions that were followed by numbers; the CI job `odes` checks it.
 The lists with formulas have 397 equations of the first order, 13 with the slope as a
 parameter and 394 of a higher order now, and the test with changed steps has 104 equations.
-470 random equations of these kinds were compared with solutions followed by numbers. No formula
+720 random equations of these kinds were compared with solutions followed by numbers. No formula
 or number was wrong, but `yy'' - (y')^2 = y^3` had an answer without the solutions that turn round,
 and the check of the completeness had not seen it. Both now know these solutions. Two simple
 equations had no answer at first: `(y')^2 = 4 - x^2`, because the same check looked at `x = 2`,

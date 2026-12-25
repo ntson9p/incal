@@ -5,7 +5,10 @@ The references are solutions that were followed by numbers, without the engine
 (``tools/higher_ode_references.py``, stored in ``tests/data/higher_order_odes.toml``).
 Everything is read from the printed answer: for each of these solutions some constants put
 a part of the answer through all its places, which are two more than there can be
-constants, and a contradiction between given values is said."""
+constants, and a contradiction between given values is said.
+
+Every second equation of the list is in ``test_higher_order_odes_more.py``: CI splits the
+tests by files, and one file for all of them took too long."""
 
 from __future__ import annotations
 
@@ -29,7 +32,8 @@ from incal.router import route
 
 DATA = Path(__file__).parent.parent / "data" / "higher_order_odes.toml"
 ROWS = tomllib.loads(DATA.read_text())["ode"]
-GUESSES = 80
+GUESSES = (8, 80)
+"""A few for every part first: only the right part has the solution, and it can be the last one."""
 CLOSE = mpmath.mpf(10) ** -7
 
 type Part = tuple[Expr, Expr]
@@ -48,12 +52,17 @@ class Family(Answer):
         own = free_letters(part[0]) | free_letters(part[1])
         return sorted(own - {self.x, self.y} - {*self.numbers}, key=lambda s: s.name)
 
-    def goes_through(self, part: Part, places: Places) -> bool:
+    def has(self, places: Places) -> bool:
+        """Some part goes through all the places."""
+        return any(self.goes_through(p, places, n) for n in GUESSES for p in self.parts)
+
+    def goes_through(self, part: Part, places: Places, guesses: int = GUESSES[-1]) -> bool:
         """Some constants put the part through all the places."""
         constants = self.constants_of(part)
         assert len(constants) <= len(places) - 2
         # the first places can be given ones, y(0) = 1, which say nothing about a constant
-        for found in self.found(part, constants, places[len(places) - len(constants) :]):
+        first = places[len(places) - len(constants) :]
+        for found in self.found(part, constants, first, guesses):
             own = dict(zip(constants, found, strict=True))
             if all(self.is_near(part, {**own, self.x: x, self.y: y}) for x, y in places):
                 return True
@@ -67,7 +76,7 @@ class Family(Answer):
         return beside is None or abs(beside) > 10 * abs(gap)
 
     def found(
-        self, part: Part, constants: list[Sym], places: Places
+        self, part: Part, constants: list[Sym], places: Places, guesses: int
     ) -> Iterator[Sequence[mpmath.mpf]]:
         """Constants with which the part goes through as many places as there are constants."""
 
@@ -94,7 +103,7 @@ class Family(Answer):
             pass
         rng = random.Random(20261224)
         single = len(constants) == 1
-        for _ in range(GUESSES):
+        for _ in range(guesses):
             wide = rng.choice((1, 4, 12, 40))
             guess = [mpmath.mpf(rng.uniform(-wide, wide)) for _ in constants]
             if rng.random() < 0.5:  # y = \ln(C_1e^{2x} + C_2e^{-2x}) with 0.01 and 40
@@ -107,8 +116,7 @@ class Family(Answer):
             yield [near] if single else list(near)
 
 
-@pytest.mark.parametrize("row", ROWS, ids=[r["equation"] for r in ROWS])
-def test_the_answer_has_the_solutions_found_by_numbers(row: dict[str, Any]) -> None:
+def has_the_solutions(row: dict[str, Any]) -> None:
     document = solve(row["equation"])
     assert document["status"] == row.get("status", "full_steps")
     assert document["verification"]["status"] in {"passed", "numeric"}
@@ -125,9 +133,14 @@ def test_the_answer_has_the_solutions_found_by_numbers(row: dict[str, Any]) -> N
             if not all(answer.holds({answer.x: x}) for x, _ in places):
                 wanted = 1  # the answer says that it is for x > 0
                 continue
-            assert any(answer.goes_through(p, places) for p in answer.parts), run
+            assert answer.has(places), run
             checked += 1
         assert checked >= wanted
+
+
+@pytest.mark.parametrize("row", ROWS[::2], ids=[r["equation"] for r in ROWS[::2]])
+def test_the_answer_has_the_solutions_found_by_numbers(row: dict[str, Any]) -> None:
+    has_the_solutions(row)
 
 
 ENDS = [r for r in ROWS if "ends" in r]
