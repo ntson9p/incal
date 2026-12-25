@@ -10,16 +10,33 @@ order."""
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Sequence
-from dataclasses import replace
-from itertools import islice
+import math
+from collections.abc import Callable, Iterator, Sequence
+from dataclasses import dataclass, replace
+from fractions import Fraction
+from itertools import chain, islice
 from itertools import product as choices
 from typing import Final
 
 from incal.algebra.terms import expand
-from incal.core.steps import Step
+from incal.core.steps import Step, VStatus
 from incal.ir.build import num
-from incal.ir.nodes import Apply, Derivative, Eq, Expr, Int, Meta, Or, Pow, Sym
+from incal.ir.nodes import (
+    Apply,
+    Derivative,
+    Eq,
+    Expr,
+    Frac,
+    Int,
+    Meta,
+    Mul,
+    Neg,
+    Or,
+    Pow,
+    Root,
+    Sym,
+)
+from incal.ir.normal import rational_value
 from incal.ir.subst import free_letters, substitute
 from incal.solvers.integral.common import constant_coefficients
 from incal.solvers.odes.common import (
@@ -32,6 +49,8 @@ from incal.solvers.odes.common import (
     Solution,
     either,
     equations,
+    evaluated,
+    joined_roots,
     minus,
     neat,
     product,
@@ -39,6 +58,9 @@ from incal.solvers.odes.common import (
     total,
 )
 from incal.solvers.odes.higher_form import linear_form
+from incal.verify.intervals import UnsupportedError
+from incal.verify.odes import branches, solves
+from incal.verify.real_values import undefined_part
 
 WAYS: Final = 2
 """Answers of the equations on the way that are tried."""
@@ -93,61 +115,81 @@ def _of_constants(constants: Sequence[Sym], x: Sym, *, plain: bool = False) -> E
 
 
 # -- without y, without x --------------------------------------------------------------------------
-def without_function(solve: Method) -> Method:
+@dataclass(frozen=True)
+class Lowered:
+    """The equation of a lower order for ``v = y^{(m)}``, after the step."""
+
+    step: Step
+    v: Sym
+    m: int
+
+
+def lowered(q: Question) -> Iterator[Lowered]:
+    """The equation for a derivative of ``y``, when there is one of a lower order."""
+    for way in (_without_function, _without_variable):
+        found = way(q)
+        if found is not None:
+            yield found
+
+
+def by_lower_order(solve: Method) -> Method:
+    """The equations without ``y`` or without ``x``."""
+
+    def method(q: Question) -> Iterator[Solution]:
+        for one in lowered(q):
+            yield from _through(q, solve, one)
+
+    return method
+
+
+def _without_function(q: Question) -> Lowered | None:
     """``v = y'`` for an equation without ``y``; ``v = y''`` when ``y'`` is missing too."""
-
-    def method(q: Question) -> Iterator[Solution]:
-        eq = q.equation
-        gap = total(eq.lhs, minus(eq.rhs))
-        there = [k for k in range(q.order + 1) if not gap.free_of(q.letter(k))]
-        m = there[0]
-        if m in {0, q.order}:
-            return
-        v = q.names.new("v w z")
-        name = q.ode.names[0]
-        fresh = replace(q.ode, names=(v.name,), given=())
-        put: dict[Expr, Expr] = {
-            q.ode.derivative(name, k): fresh.derivative(v.name, k - m) for k in there
-        }
-        given = q.ode.equations[0]
-        lower = Eq(substitute(given.lhs, put), substitute(given.rhs, put))
-        if lower.contains(q.ode.function(name)):
-            return
-        said = {"v": v, "slope": q.said(q.letter(m)), "next": q.said(q.letter(m + 1))}
-        said["dv"] = fresh.derivative(v.name, 1)
-        step = q.fact("lower", given, lower, said)
-        named = Eq(fresh.function(v.name), q.said(q.letter(m)))
-        yield from _through(q, solve, replace(step, bindings=(("v", named),)), v, m)
-
-    return method
+    eq = q.equation
+    gap = total(eq.lhs, minus(eq.rhs))
+    there = [k for k in range(q.order + 1) if not gap.free_of(q.letter(k))]
+    m = there[0]
+    if m in {0, q.order}:
+        return None
+    v = q.names.new("v w z")
+    name = q.ode.names[0]
+    fresh = replace(q.ode, names=(v.name,), given=())
+    put: dict[Expr, Expr] = {
+        q.ode.derivative(name, k): fresh.derivative(v.name, k - m) for k in there
+    }
+    given = q.ode.equations[0]
+    lower = Eq(substitute(given.lhs, put), substitute(given.rhs, put))
+    if lower.contains(q.ode.function(name)):
+        return None
+    said = {"v": v, "slope": q.said(q.letter(m)), "next": q.said(q.letter(m + 1))}
+    said["dv"] = fresh.derivative(v.name, 1)
+    step = q.fact("lower", given, lower, said)
+    named = Eq(fresh.function(v.name), q.said(q.letter(m)))
+    return Lowered(replace(step, bindings=(("v", named),)), v, m)
 
 
-def without_variable(solve: Method) -> Method:
+def _without_variable(q: Question) -> Lowered | None:
     """``y' = v(y)`` for an equation of order 2 without ``x``."""
-
-    def method(q: Question) -> Iterator[Solution]:
-        eq = q.equation
-        gap = total(eq.lhs, minus(eq.rhs))
-        if q.order != 2 or not gap.free_of(q.x) or gap.free_of(q.y):
-            return
-        v = q.names.new("v w z")
-        function = Apply(v.name, (q.y,), Meta(hints=("dependent",)))
-        rate = Derivative(function, q.y, 1)
-        put: dict[Expr, Expr] = {q.slope: function, q.letter(2): product(function, rate)}
-        lower = Eq(substitute(eq.lhs, put), substitute(eq.rhs, put))
-        said = {"v": v, "slope": q.said(q.slope), "rate": rate, "second": q.said(q.letter(2))}
-        step = q.fact("lower", q.ode.equations[0], lower, said, key="lower-in-function")
-        named = Eq(function, q.said(q.slope))
-        yield from _through(q, solve, replace(step, bindings=(("v", named),)), v, 1)
-
-    return method
+    eq = q.equation
+    gap = total(eq.lhs, minus(eq.rhs))
+    if q.order != 2 or not gap.free_of(q.x) or gap.free_of(q.y):
+        return None
+    v = q.names.new("v w z")
+    function = Apply(v.name, (q.y,), Meta(hints=("dependent",)))
+    rate = Derivative(function, q.y, 1)
+    put: dict[Expr, Expr] = {q.slope: function, q.letter(2): product(function, rate)}
+    lower = Eq(substitute(eq.lhs, put), substitute(eq.rhs, put))
+    said = {"v": v, "slope": q.said(q.slope), "rate": rate, "second": q.said(q.letter(2))}
+    step = q.fact("lower", q.ode.equations[0], lower, said, key="lower-in-function")
+    named = Eq(function, q.said(q.slope))
+    return Lowered(replace(step, bindings=(("v", named),)), v, 1)
 
 
-def _through(q: Question, solve: Method, first: Step, v: Sym, m: int) -> Iterator[Solution]:
+def _through(q: Question, solve: Method, one: Lowered) -> Iterator[Solution]:
     """The solutions ``v``, then the ones of ``y^{(m)} = v``."""
+    first, v, m = one.step, one.v, one.m
     lower = first.after
     assert isinstance(lower, Eq)
-    inner = Question(q.ode.about(v.name, lower), q.names, q.ctx)
+    inner = Question(q.ode.about(v.name, lower), q.names, q.ctx, plain=q.plain)
     own = inner.ode.function(v.name)
     for found in islice(solve(inner), WAYS):
         if any(eq.lhs != own for part in found.parts for eq in equations(part)):
@@ -164,7 +206,7 @@ def _through(q: Question, solve: Method, first: Step, v: Sym, m: int) -> Iterato
 def _put_back(q: Question, part: Expr, m: int) -> Expr:
     """``y' = \\pm\\sqrt{y^2 + C_1}``"""
     top = q.said(q.letter(m))
-    found = tuple(Eq(top, q.said(eq.rhs)) for eq in equations(part))
+    found = tuple(Eq(top, q.said(joined_roots(eq.rhs))) for eq in equations(part))
     return found[0] if len(found) == 1 else Or(found, PM)
 
 
@@ -172,29 +214,189 @@ def _finished(
     q: Question, solve: Method, found: Solution, back: Sequence[Expr], steps: tuple[Step, ...]
 ) -> Iterator[Solution]:
     goals = [eq for part in back for eq in equations(part)]
+    ways = [collected(q, solve, found, goals, steps)]
+    first = next(ways[0], None)
+    if first is not None:
+        yield first
+    if first is None or any(_is_delicate(q, p, found.constants) for p in first.parts):
+        for values in (_same_and_zero, _by_sign):
+            cases = _in_cases(q, found, goals, values)
+            if cases is not None:
+                new, step = cases
+                ways.append(collected(q, solve, found, new, (*steps, step)))
+                yield from islice(ways[-1], 1)
+    yield from chain(*ways)
+
+
+def collected(
+    q: Question,
+    solve: Method,
+    found: Solution,
+    goals: Sequence[Eq],
+    steps: tuple[Step, ...],
+) -> Iterator[Solution]:
+    """The solutions of all the equations of the first order, put together."""
     ways = []
     for eq in goals:
         own = replace(q.ode, equations=(eq,), orders=(_order_of(q, eq),), given=())
         fresh = replace(q, ode=own, names=_names_for(q, eq, found.constants))
         ways.append(tuple(islice(solve(fresh), WAYS)))
     for chosen in choices(*ways):
-        parts: list[Expr] = []
+        parts: dict[Expr, None] = {}
         constants: dict[Sym, None] = {}
         conditions: dict[Expr, None] = dict.fromkeys(found.conditions)
         more: list[Step] = []
         for eq, one in zip(goals, chosen, strict=True):
-            more.append(q.fact("again", eq, either(one.parts), {}, one.steps))
-            parts += one.parts
+            again = q.fact("again", eq, either(one.parts), {}, one.steps, conditions=one.conditions)
+            more.append(again)
+            parts |= dict.fromkeys(one.parts)
             constants |= dict.fromkeys((*_constants_in(eq, found.constants), *one.constants))
             conditions |= dict.fromkeys(one.conditions)
-        whole = tuple(dict.fromkeys(parts))
-        if len(goals) > 1:
-            more.append(q.fact("collect", either(goals), either(whole)))
-        yield Solution(whole, (*steps, *more), tuple(constants), tuple(conditions))
+        right = [p for p in parts if _is_solution(q, p, tuple(conditions))]
+        if not right:
+            continue
+        kept = _without_covered(q, right, tuple(constants))
+        before = more[-1].after if len(goals) == 1 else either(goals)
+        if len(right) < len(parts):
+            out = either([p for p in parts if p not in right])
+            more.append(
+                q.fact(
+                    "collect",
+                    before,
+                    either(kept),
+                    {"wrong": out, "slope": q.said(q.slope)},
+                    key="collect-only",
+                )
+            )
+        elif len(goals) > 1:
+            more.append(q.fact("collect", before, either(kept)))
+        whole, last = kept, more[-1].after
+        if not conditions:
+            whole = tuple(_tidied(p, tuple(constants)) for p in kept)
+            if whole != kept:
+                more.append(q.fact("rename", last, either(whole), key="rename-all"))
+        every = tuple(c for c in constants if any(not p.free_of(c) for p in whole))
+        solution = Solution(whole, (*steps, *more), every)
+        if conditions:  # the two signs of a root can have the same formula on both sides
+            yield solution
+        yield replace(solution, conditions=tuple(conditions))
+
+
+def _without_covered(
+    q: Question, parts: Sequence[Expr], constants: tuple[Sym, ...]
+) -> tuple[Expr, ...]:
+    """Without ``y = 0`` when ``y = C_1`` is there too."""
+    every = [p for p in parts if isinstance(p, Eq) and p.lhs == q.said(q.y) and p.rhs in constants]
+    if not every:
+        return tuple(parts)
+    flat = [
+        p
+        for p in parts
+        if p != every[0]
+        and all(eq.lhs == every[0].lhs and eq.rhs.free_of(q.x) for eq in equations(p))
+    ]
+    return tuple(p for p in parts if p not in flat)
+
+
+def _is_solution(q: Question, part: Expr, conditions: tuple[Expr, ...]) -> bool:
+    """Not for ``y = \\frac{1}{C_1}``, on which ``v = 0``, in ``2yy'' = 1 + (y')^2``."""
+    key = (q.ode.equations, part, conditions)
+    if key not in q.checked:
+        try:
+            found = [solves(q.ode, b, conditions).status for b in branches(q.ode, part)]
+        except UnsupportedError:
+            found = []
+        q.checked[key] = VStatus.FAILED not in found
+    return bool(q.checked[key])
+
+
+# -- cases for a constant --------------------------------------------------------------------------
+def _is_delicate(q: Question, part: Expr, constants: Sequence[Sym]) -> bool:
+    """A constant in a denominator or under a root on its own: ``\\frac{x}{C_1}`` does not say
+    what happens for ``C_1 = 0``, and ``\\sqrt{C_1}`` nothing for ``C_1 < 0``."""
+    for _, n in part.walk():
+        inside = n.den if isinstance(n, Frac) else n.radicand if isinstance(n, Root) else None
+        if isinstance(n, Pow) and (rational_value(n.exp) or 1).denominator > 1:
+            inside = n.base
+        if inside is None or not inside.free_of(q.x) or not inside.free_of(q.y):
+            continue
+        if any(not inside.free_of(c) for c in constants):
+            return True
+    return False
+
+
+def _same_and_zero(c: Sym) -> tuple[Expr, ...]:
+    return c, ZERO
+
+
+def _by_sign(c: Sym) -> tuple[Expr, ...]:
+    square = Pow(c, Int(2))
+    return square, ZERO, minus(square)
+
+
+def _in_cases(
+    q: Question, found: Solution, goals: Sequence[Eq], values: Callable[[Sym], tuple[Expr, ...]]
+) -> tuple[list[Eq], Step] | None:
+    """``y' = y^2 + C_1^2``, ``y' = y^2`` and ``y' = y^2 - C_1^2`` for ``y' = y^2 + C_1``"""
+    if len(found.constants) != 1 or found.conditions:
+        return None
+    (c,) = found.constants
+    new = []
+    for value in values(c):
+        for eq in goals:
+            rhs = evaluated(neat(substitute(eq.rhs, {c: value})))
+            if undefined_part(rhs) is None and not eq.free_of(c):
+                new.append(Eq(eq.lhs, rhs))
+    if not new:
+        return None
+    new += [eq for eq in goals if eq.free_of(c)]
+    key = "constant-zero" if len(values(c)) == 2 else "constant-sign"
+    step = q.fact("constant-cases", either(goals), either(new), {"c": c}, key=key)
+    return new, replace(step, bindings=(("c", c),))
+
+
+# -- the constants in a short form -----------------------------------------------------------------
+def _tidied(part: Expr, constants: Sequence[Sym]) -> Expr:
+    """``\\sqrt{C_1x + C_2}`` for ``\\sqrt{2C_1x + C_2}``: ``2C_1`` is any number too."""
+    for c in constants:
+        seen: list[Fraction] = []
+        new = _without_factor(part, c, seen)
+        if seen and seen[0] != 1 and len(set(seen)) == 1:
+            part = new
+    return part
+
+
+def _without_factor(e: Expr, c: Sym, seen: list[Fraction]) -> Expr:
+    """``e`` with ``C`` for every ``kC``; the factors ``k`` go to ``seen``."""
+    if e.free_of(c):
+        return e
+    term = _factor_of(e, c)
+    if term is not None:
+        seen.append(term[0])
+        return term[1]
+    return e.rebuild(tuple(_without_factor(k, c, seen) for k in e.children()))
+
+
+def _factor_of(e: Expr, c: Sym) -> tuple[Fraction, Expr] | None:
+    """``(-2, Cx)`` for ``-2Cx``"""
+    if e == c:
+        return Fraction(1), c
+    if isinstance(e, Neg):
+        inner = _factor_of(e.arg, c)
+        return None if inner is None else (-inner[0], inner[1])
+    if isinstance(e, Mul) and c in e.factors:
+        numbers = [rational_value(f) for f in e.factors]
+        k = math.prod((v for v in numbers if v is not None), start=Fraction(1))
+        return k, product(*(f for f, v in zip(e.factors, numbers, strict=True) if v is None))
+    if isinstance(e, Frac) and (below := rational_value(e.den)):
+        inner = _factor_of(e.num, c)
+        return None if inner is None else (inner[0] / below, inner[1])
+    return None
 
 
 def _order_of(q: Question, eq: Eq) -> int:
-    return next(k for k in range(1, q.order + 1) if eq.lhs == q.said(q.letter(k)))
+    read = q.read(eq)
+    return next(k for k in range(q.order, 0, -1) if read.contains(q.letter(k)))
 
 
 def _constants_in(eq: Eq, constants: Sequence[Sym]) -> tuple[Sym, ...]:
@@ -208,4 +410,4 @@ def _names_for(q: Question, eq: Eq, constants: Sequence[Sym]) -> Names:
     return names
 
 
-__all__ = ["integrated", "without_function", "without_variable"]
+__all__ = ["Lowered", "by_lower_order", "collected", "integrated", "lowered"]

@@ -14,10 +14,12 @@ from __future__ import annotations
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from fractions import Fraction
+from math import gcd, lcm
 from typing import Final
 
 from incal.algebra import poly
-from incal.algebra.terms import expand
+from incal.algebra.terms import Term, expand, read_sum, write_sum
+from incal.algebra.values import times_sqrt
 from incal.core.steps import Step
 from incal.ir.build import num, power
 from incal.ir.nodes import (
@@ -29,7 +31,6 @@ from incal.ir.nodes import (
     Frac,
     Gt,
     Int,
-    Mul,
     Ne,
     Neg,
     Or,
@@ -72,6 +73,7 @@ from incal.verify.check import conditions_hold
 from incal.verify.constants import UndecidedError, UnsupportedError
 from incal.verify.evaluate import exact_value, mp_value
 from incal.verify.odes import draws
+from incal.verify.positive import sign_where
 
 IMAGINARY: Final = Const(ConstKind.I)
 MANY: Final = 12
@@ -171,6 +173,9 @@ def _by_formula(c: Sequence[Expr], q: Question) -> Zeros | None:
 
 def _quadratic(c: Sequence[Expr], q: Question) -> Zeros:
     c0, b, a = c
+    if b == ZERO:  # r^2 = -c/a
+        square = Zeros((Zero(worked(minus(quotient(c0, a))), ZERO, 1),))
+        return _square_roots(square, q) or Zeros(())
     d = worked(expand(total(product(b, b), minus(product(Int(4), a, c0)))))
     middle = worked(minus(quotient(b, product(Int(2), a))))
     if d == ZERO or same(d, ZERO):
@@ -183,7 +188,7 @@ def _quadratic(c: Sequence[Expr], q: Question) -> Zeros:
     base = base or (None if sign > 0 else root_of_square(worked(minus(d))))
     if sign < 0 and base is not None:
         where = _not_zero(base)
-    root = base or Root(d if sign > 0 else worked(minus(d)), Int(2))
+    root = base or square_root(d if sign > 0 else minus(d))
     if sign < 0:
         size = worked(quotient(root, product(Int(2), a)))
         size = worked(minus(size)) if is_negative(size) else size
@@ -217,13 +222,18 @@ def _square_roots(inner: Zeros, q: Question) -> Zeros | None:
         if base is None and sign < 0:
             base = root_of_square(worked(minus(z.a)))
             more = _not_zero(base) if base is not None else more
-        root = base or worked(Root(z.a if sign > 0 else worked(minus(z.a)), Int(2)))
-        where += more
+        root = base or square_root(z.a if sign > 0 else minus(z.a))
+        where += [c for c in more if not _is_said(c, where)]
         if sign > 0:
             out += [Zero(root, ZERO, z.times), Zero(worked(minus(root)), ZERO, z.times)]
         else:
             out.append(Zero(ZERO, root, z.times))
     return Zeros(tuple(out), tuple(dict.fromkeys(where)))
+
+
+def _is_said(c: Expr, where: Iterable[Expr]) -> bool:
+    """``\\sqrt k > 0`` next to ``k > 0``"""
+    return isinstance(c, Gt) and isinstance(c.lhs, Root) and Gt(c.lhs.radicand, ZERO) in where
 
 
 def root_of_square(e: Expr) -> Expr | None:
@@ -254,6 +264,9 @@ def sign_of(e: Expr, q: Question) -> tuple[int, tuple[Expr, ...]]:
         v = mp_value(e, {})
         return (1 if v is None or v > 0 else -1), ()
     own = tuple(c for c in q.ode.conditions if free_letters(c) <= free_letters(e))
+    proven = sign_where(e, q.ode.conditions)
+    if proven:
+        return proven, ()
     if own:
         signs = set()
         places = (p for p in draws(e, ZERO, 0, *own) if conditions_hold(own, p))
@@ -261,7 +274,8 @@ def sign_of(e: Expr, q: Question) -> tuple[int, tuple[Expr, ...]]:
             v = exact_value(e, place)
             signs.add(0 if v is None else 1 if v > 0 else -1)
         if len(signs) == 1 and signs != {0}:
-            return signs.pop(), ()
+            sign = signs.pop()
+            return sign, (_positive(e if sign > 0 else worked(minus(e))),)
     negatives = [is_negative(t) for t in terms_of(e)]
     sign = -1 if all(negatives) else 1
     return sign, (_positive(e if sign > 0 else worked(minus(e))),)
@@ -269,12 +283,34 @@ def sign_of(e: Expr, q: Question) -> tuple[int, tuple[Expr, ...]]:
 
 def _positive(e: Expr) -> Expr:
     """``k > 0`` for ``4k > 0``"""
-    if isinstance(e, Mul):
-        kept = [f for f in e.factors if rational_value(f) is None]
-        e = product(*kept) if kept else e
-    if isinstance(e, Frac) and rational_value(e.den) is not None:
-        return _positive(e.num)
-    return Gt(e, ZERO)
+    number, rest = _without_number(e)
+    return Gt(rest if number else e, ZERO)
+
+
+def _without_number(e: Expr) -> tuple[Fraction, Expr]:
+    """The number in all the terms, and ``e`` without it: ``4`` and ``\\omega^2 - \\gamma^2`` for
+    ``-4(\\gamma^2 - \\omega^2)``, with a positive term in front."""
+    terms = read_sum(e)
+    if len(terms) == 1 and terms[0].coef < 0:
+        terms = read_sum(expand(e))
+    parts = [t.coef for t in terms if t.coef]
+    if not parts:
+        return Fraction(0), e
+    number = Fraction(gcd(*(c.numerator for c in parts)), lcm(*(c.denominator for c in parts)))
+    ordered = sorted(terms, key=lambda t: t.coef < 0) if terms[0].coef < 0 else terms
+    return number, write_sum([Term(t.coef / number, t.factors) for t in ordered])
+
+
+def square_root(e: Expr) -> Expr:
+    """``2\\sqrt k`` for ``\\sqrt{4k}``, and ``2\\sqrt{\\omega^2 - \\gamma^2}``"""
+    if not free_letters(e):
+        return worked(Root(worked(e), Int(2)))
+    number, rest = _without_number(e)
+    if not number:
+        return Root(e, Int(2))
+    front, under = times_sqrt(Fraction(1), number.numerator, number.denominator)
+    inside = rest if under == 1 else product(num(under), rest)
+    return product(num(front), Root(inside, Int(2)))
 
 
 # -- the equation ----------------------------------------------------------------------------------

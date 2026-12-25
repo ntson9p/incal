@@ -65,6 +65,16 @@ SYMPY_AGREES = [
     r"\frac{1}{\sqrt{x(4-x)}}",
     # clearing negative powers of e^x
     r"\frac{1}{e^x-e^{-x}}",
+    # fractions and negative powers of e^x inside of a denominator
+    r"\frac{1}{1+\frac{1}{x}}",
+    r"\frac{1}{x-\frac{1}{x}}",
+    r"\frac{2}{\frac{1}{x}+\frac{1}{x+1}}",
+    r"\frac{1}{1+3e^{-x}}",
+    r"\frac{1}{1+ae^{-x}}",
+    r"\frac{1}{e^x+1}",
+    r"\frac{e^x-1}{e^x+1}",
+    r"\frac{2}{3-e^{2x}}",
+    r"\frac{1}{a+e^x}",
     # multiplying by the conjugate
     r"\frac{1}{\sqrt{x+1}+\sqrt{x}}",
     r"\frac{1}{\sqrt{x+2}-\sqrt{x-1}}",
@@ -155,6 +165,31 @@ def test_the_conjugate_when_it_turns_the_denominator_into_a_number(
         assert d.steps[0].rule_id == "int.conjugate"
         after = d.steps[0].after.walk()
         assert not any(isinstance(n, Frac) and not n.den.free_of(x) for _, n in after)
+
+
+@pytest.mark.parametrize(
+    ("integrand", "rule", "conditions"),
+    [
+        (r"\frac{1}{1+\frac{1}{x}}", "int.clear_fractions", ()),
+        (r"\frac{1}{1+3e^{-x}}", "int.clear_exponential", ()),
+        (r"\frac{1}{e^x+1}", "int.divide_exponential", ()),
+        (r"\frac{e^x-1}{e^x+1}", "int.divide_exponential", ()),
+        # 1 divided by a, but not when the quotient is a number
+        (r"\frac{1}{a+e^x}", "int.divide_exponential", (Ne(a, Int(0)),)),
+        (r"\frac{e^x-a}{e^x+a}", "int.divide_exponential", ()),
+    ],
+)
+def test_a_denominator_is_cleared_first(
+    integrand: str, rule: str, conditions: tuple[Expr, ...]
+) -> None:
+    _, d = _solved(integrand)
+    assert d.steps[0].rule_id == rule
+    assert derivation_conditions(d.steps) == conditions
+    # x, not \ln|e^x|
+    assert not any(n == Apply("ln", (Apply("abs", (_EXP,)),)) for _, n in d.result.walk())
+
+
+_EXP = parse_latex("e^x").expr
 
 
 def test_weierstrass_states_its_interval() -> None:
@@ -265,3 +300,10 @@ def test_pipeline_full_steps(problem: str) -> None:
     assert doc["status"] == "full_steps"
     assert doc["verification"]["status"] in ("passed", "numeric")
     assert doc["conditions"]
+
+
+def test_an_integrand_whose_values_begin_far_from_0() -> None:
+    r"""``\sqrt{2u-9}`` has values for ``u > 9/2`` only, where few of the usual places are."""
+    doc = solve(r"\int \frac{1}{u\sqrt{2u-9}}\,du")
+    assert doc["status"] == "full_steps"
+    assert doc["verification"]["status"] in ("passed", "numeric")

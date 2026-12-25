@@ -22,9 +22,10 @@ is in progress on the branch `phase-5`. The engine in
   areas, volumes and arc lengths, and proofs of trigonometric identities;
 - sums, products and series: values, convergence, power series, Taylor and
   other expansions, recurrences and generating functions;
-- differential equations of the first order, with starting values.
+- differential equations of the first and of a higher order, with starting and
+  boundary values.
 
-Next are differential equations of higher order, systems and transforms. The
+Next are systems of differential equations, power series solutions and transforms. The
 [changelog](CHANGELOG.md) has the details, and [`service/`](service/README.md)
 serves the engine over HTTP.
 

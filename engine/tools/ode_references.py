@@ -5,7 +5,10 @@ A development tool, not engine code. For every row of
 some, and numbers for its ``letters``) it writes back
 
 * ``runs``: solutions followed by numbers. ``[x0, y0, x1, y1, x2, y2]`` are three places
-  on one solution. With starting values there is one run, which starts there.
+  on one solution. With a starting value they start there; for a value of the slope,
+  ``y'(0) = 2``, the values of ``y`` that have this slope are looked for first. A row can
+  say ``within``: the interval in which the places are, for an equation whose factor of
+  ``y'`` is 0 at its ends.
 * ``constant``: the numbers ``c`` for which ``y = c`` is a solution.
 * ``ends``: for ``y' = g(x, y)`` with a starting value and without letters, the places at
   which this solution ends, ``inf`` where it goes on. It is followed in steps through all
@@ -39,6 +42,7 @@ import tomllib
 from collections.abc import Callable, Iterable, Iterator
 from concurrent.futures import ProcessPoolExecutor
 from fractions import Fraction
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
@@ -137,6 +141,10 @@ class Equation:
             for g in ode.given
             if not g.order
         ]
+        for g in ode.given:
+            if g.order:
+                x, slope = (self.number(to_sympy(e)) for e in (g.at, g.value))
+                self.starts += [(x, y) for y in self.with_slope(x, slope)]
 
     def number(self, e: Any) -> float:
         return value(_plain(e), self.numbers)
@@ -162,6 +170,23 @@ class Equation:
                 if root is not None and u - 1e-9 <= root <= v + 1e-9:
                     found.append(root)
         return found
+
+    def with_slope(self, x: float, p: float) -> Iterator[float]:
+        """The values of ``y`` between -20 and 20 at which the slope at ``x`` is ``p``."""
+        places = [k / 16 + 1e-4 for k in range(-320, 321)]
+        for low, high in pairwise(places):
+            a, b = self._or_none(x, low, p), self._or_none(x, high, p)
+            if a is None or b is None or a * b >= 0:
+                continue
+            u, v = low, high
+            for _ in range(60):
+                middle = (u + v) / 2
+                c = self._or_none(x, middle, p)
+                if c is None:
+                    break
+                u, v, a = (middle, v, c) if a * c > 0 else (u, middle, a)
+            else:
+                yield (u + v) / 2
 
     def _or_none(self, x: float, y: float, p: float) -> float | None:
         try:
@@ -312,20 +337,20 @@ def reference(row: dict[str, Any]) -> dict[str, Any] | str:
         return f"not read: {e}"
     far = float(FAR)
     if eq.starts:
-        x, y = eq.starts[0]
         runs = [
             r
+            for x, y in eq.starts
             for p in eq.slopes(x, y)
             for side in (far, -far)
             if (r := eq.solution(x, y, p, side)) is not None
         ]
         out = {"names": eq.names, "runs": [_shown(r) for r in runs]}
-        ends = eq.ends(x, y)
+        ends = eq.ends(*eq.starts[0]) if len(eq.starts) == 1 else None
         if ends is not None:
             out["ends"] = ends
         return out if runs else "no run from the starting values"
     rng = random.Random(f"{SEED}{row['equation']}")
-    places = [(x, y) for x in STARTS for y in STARTS]
+    places = [(x, y) for x in _starts(row) for y in STARTS]
     rng.shuffle(places)
     places.sort(key=lambda xy: xy[0] < 0)
     runs = []
@@ -335,6 +360,14 @@ def reference(row: dict[str, Any]) -> dict[str, Any] | str:
         return f"{len(runs)} runs only"
     constant = [str(c) for c in eq.constants()]
     return {"names": eq.names, "runs": [_shown(r) for r in runs], "constant": constant}
+
+
+def _starts(row: dict[str, Any]) -> list[Fraction]:
+    if "within" not in row:
+        return STARTS
+    low, high = map(Fraction, row["within"])
+    places = [low + (high - low) * Fraction(n, 33) for n in range(1, 33, 4)]
+    return [x for x in places if x + FAR < high]
 
 
 def _followed(
@@ -376,6 +409,8 @@ def _written(row: dict[str, Any], found: dict[str, Any]) -> Iterator[str]:
     if "letters" in row:
         inner = ", ".join(f"{k} = '{v}'" for k, v in row["letters"].items())
         yield f"letters = {{ {inner} }}"
+    if "within" in row:
+        yield f"within = ['{row['within'][0]}', '{row['within'][1]}']"
     yield f"names = ['{found['names'][0]}', '{found['names'][1]}']"
     yield "runs = ["
     for r in found["runs"]:

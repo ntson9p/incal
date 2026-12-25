@@ -1,0 +1,169 @@
+r"""Constants with which a family of solutions has given values (P5.11): ``C_1`` and ``C_2``
+for which ``y = C_1\tan(C_1x + C_2)`` has ``y(2) = 1`` and ``y'(2) = 3``.
+
+They are looked for in four ways, from the fastest to the slowest: with formulas for both
+of them; with a formula for one of them, and the equation that is left for the other one by
+the secant method; by Newton's method for both, from random places; and with the formula
+for one of them and all zeros of the equation that is left. Then more random places follow.
+What is found has to be put into the solution by the caller; when nothing is found, there
+can still be such constants, though a search that fails is rare."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from functools import partial
+from itertools import product
+from typing import Final
+
+import mpmath
+
+from incal.ir.build import sub
+from incal.ir.nodes import Expr, Sym
+from incal.ir.subst import substitute
+from incal.verify.evaluate import Mpc
+from incal.verify.intervals import UnsupportedError
+from incal.verify.ode_search import isolate, zeros
+from incal.verify.odes import Branch, real_value
+
+FEW: Final = 2
+GUESSES: Final = 10
+"""Places from which Newton's method starts, first and when the others found nothing."""
+SEARCHES: Final = 5
+ROUGH: Final = 20
+"""Digits of the first search."""
+PAIR: Final = 2
+LONG: Final = 45
+"""Parts of an expression that is too long to be solved for a constant."""
+
+type Env = Mapping[Sym, Mpc]
+type Found = dict[Sym, Mpc]
+
+
+class Family:
+    """One part of an answer with its derivatives and its constants."""
+
+    def __init__(self, part: Branch, order: int) -> None:
+        self.constants = part.constants
+        self.rows = [*part.derivatives(order)]
+        self.is_relation = part.formula is None
+        if self.is_relation:
+            self.rows[0] = sub(part.lhs, part.rhs)
+        self.letters = [Sym(f"w#{i}") for i in range(order + 1)]
+        self.solved: dict[tuple[Expr, Sym, Sym], tuple[Expr, ...]] = {}
+        self.open: list[tuple[Sym, Expr, Sym, Expr, int]] | None = None
+        """A formula for one constant, and what is left for the other one."""
+
+    def goals(self, wanted: Sequence[Mpc]) -> list[Mpc]:
+        """What the rows have to be; for a relation, the first one is 0."""
+        return [mpmath.mpf(0), *wanted[1:]] if self.is_relation else [*wanted]
+
+    def ways(
+        self, goals: Sequence[Mpc], env: Env, number: Callable[[], Mpc]
+    ) -> tuple[Iterator[Found], ...]:
+        """The searches, one after the other; an answer without constants needs none."""
+        if not self.constants:
+            return (iter(({},)),)
+        few, more = (self.by_newton(goals, env, number, n) for n in (FEW, GUESSES))
+        if len(self.constants) > PAIR:
+            return few, more
+        one = self.by_secant(goals, env, number)
+        return self.by_formula(goals, env), one, few, self.by_zeros(goals, env), more
+
+    def by_formula(self, goals: Sequence[Mpc], env: Env) -> Iterator[Found]:
+        own = {**env, **dict(zip(self.letters, goals, strict=False))}
+        open_ = []
+        for i, c in product((1, 0), self.constants):
+            others = [d for d in self.constants if d != c]
+            for s in self.isolated(self.rows[i], c, self.letters[i]):
+                if not others:
+                    v = real_value(s, own)
+                    if v is not None:
+                        yield {c: v}
+                    continue
+                (d,) = others
+                rest = substitute(self.rows[1 - i], {c: s})
+                solved = self.isolated(rest, d, self.letters[1 - i])
+                if not solved:
+                    open_.append((c, s, d, rest, 1 - i))
+                for t in solved:
+                    w = real_value(t, own)
+                    v = None if w is None else real_value(s, {**own, d: w})
+                    if w is not None and v is not None:
+                        yield {c: v, d: w}
+        self.open = open_
+
+    def by_secant(
+        self, goals: Sequence[Mpc], env: Env, number: Callable[[], Mpc]
+    ) -> Iterator[Found]:
+        own = {**env, **dict(zip(self.letters, goals, strict=False))}
+        for _ in range(FEW):
+            for c, s, d, rest, i in self.open or ():
+                start = number()
+                ends = (start, start + mpmath.mpf(1) / 64)
+                gap = partial(_gap, rest, d, own, goals[i])
+                try:
+                    w = mpmath.findroot(gap, ends, tol=mpmath.mpf(10) ** -60, maxsteps=40)
+                except (ValueError, ZeroDivisionError, OverflowError):
+                    continue
+                v = real_value(s, {**own, d: w})
+                if v is not None:
+                    yield {c: v, d: w}
+
+    def by_zeros(self, goals: Sequence[Mpc], env: Env) -> Iterator[Found]:
+        own = {**env, **dict(zip(self.letters, goals, strict=False))}
+        for c, s, d, rest, i in self.open or ():
+            for w in zeros(partial(_distance, rest, d, own, goals[i])):
+                v = real_value(s, {**own, d: w})
+                if v is not None:
+                    yield {c: v, d: w}
+
+    def by_newton(
+        self, goals: Sequence[Mpc], env: Env, number: Callable[[], Mpc], guesses: int
+    ) -> Iterator[Found]:
+        many = len(self.constants)
+
+        def gaps(*found: Mpc) -> list[Mpc]:
+            own = {**env, **dict(zip(self.constants, found, strict=True))}
+            out = []
+            for r, wanted in zip(self.rows[:many], goals, strict=False):
+                v = real_value(r, own)
+                if v is None:
+                    raise ZeroDivisionError
+                out.append(v - wanted)
+            return out
+
+        for _ in range(guesses):
+            guess = [number() for _ in self.constants]
+            try:
+                with mpmath.workdps(ROUGH):
+                    near = mpmath.findroot(gaps, guess, tol=mpmath.mpf(10) ** -16, maxsteps=16)
+                found = mpmath.findroot(gaps, [*near], tol=mpmath.mpf(10) ** -60, maxsteps=10)
+            except (ValueError, ZeroDivisionError, OverflowError):
+                continue
+            yield dict(zip(self.constants, found, strict=True))
+
+    def isolated(self, e: Expr, c: Sym, target: Sym) -> tuple[Expr, ...]:
+        """The formulas for a constant, which are the same for all starting values."""
+        key = (e, c, target)
+        if key not in self.solved:
+            long = sum(1 for _ in e.walk()) > LONG
+            try:
+                self.solved[key] = () if long or e.free_of(c) else isolate(e, c, target)
+            except UnsupportedError:
+                self.solved[key] = ()
+        return self.solved[key]
+
+
+def _distance(e: Expr, d: Sym, env: Env, wanted: Mpc, w: Mpc) -> Mpc | None:
+    v = real_value(e, {**env, d: w})
+    return None if v is None else v - wanted
+
+
+__all__ = ["SEARCHES", "Family"]
+
+
+def _gap(e: Expr, d: Sym, env: Env, wanted: Mpc, w: Mpc) -> Mpc:
+    v = _distance(e, d, env, wanted, w)
+    if v is None:
+        raise ZeroDivisionError
+    return v

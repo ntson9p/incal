@@ -24,15 +24,16 @@ from typing import Final
 import mpmath
 
 from incal.core.steps import Derivation, Step, Verification, VStatus
-from incal.ir.build import add, mul, sub
-from incal.ir.nodes import And, Apply, Derivative, Eq, Expr, Int, Sym, Tuple
+from incal.ir.build import add, frac, mul, neg, num, sub
+from incal.ir.nodes import And, Apply, Derivative, Eq, Expr, Int, Or, Pow, Root, Sym, Tuple
+from incal.ir.normal import rational_value
 from incal.ir.subst import free_letters, substitute
 from incal.verify.affine_rows import DIGITS, Row, is_impossible, row, same_rows, without
 from incal.verify.check import conditions_hold, seed_for, verify_derivation
 from incal.verify.evaluate import Mpc, mp_value
 from incal.verify.intervals import UnsupportedError, derivative
 from incal.verify.ode_solutions import complete
-from incal.verify.ode_step_base import Checker, conditions_of, equation, items
+from incal.verify.ode_step_base import Checker, conditions_of, equation, items, symbol
 from incal.verify.odes import (
     Ode,
     branches,
@@ -40,6 +41,7 @@ from incal.verify.odes import (
     in_letters,
     jet,
     solves,
+    total_derivative,
     worst,
 )
 
@@ -85,16 +87,24 @@ class LinearChecks(Checker):
     """``y_1, …, y_n`` for the variation of parameters."""
     rates: tuple[Expr, ...] = ()
     """``u_1', …, u_n'``"""
+    known_part: Ode | None = None
+    """The equation with 0 on the right side of which one solution is known."""
 
     def inside(self, step: Step) -> tuple[Step, ...]:
         if step.rule_id in SAME_CHECKER:
             return self.steps(step.children)
+        if step.children and step.rule_id == "ode.roots":
+            inner = Derivation(step.children[0].before, step.children[-1].after, step.children, 0.0)
+            r = symbol(items(step.after)[0].children()[0])
+            if any(s.rule_id.startswith("ode.") for s in step.children):
+                return self.steps(step.children)
+            return verify_derivation(inner, self.symbolic, unknown=r, given=self.on_letters()).steps
         if step.children and step.rule_id in SYSTEMS:
             inner = Derivation(step.children[0].before, step.children[-1].after, step.children, 0.0)
-            letters = self.unknowns(step.before)
-            if len(letters) == 1:
-                return verify_derivation(inner, self.symbolic, unknown=letters[0]).steps
-            return verify_derivation(inner, self.symbolic, unknowns=tuple(letters)).steps
+            letters, where = self.unknowns(step.before), self.on_letters()
+            one = letters[0] if len(letters) == 1 else None
+            several = () if one is not None else tuple(letters)
+            return verify_derivation(inner, self.symbolic, one, several, where).steps
         return super().inside(step)
 
     # -- about which function ----------------------------------------------------------
@@ -172,13 +182,46 @@ class LinearChecks(Checker):
 
     def _roots(self, step: Step) -> Verification:
         """The roots count together as often as the degree says."""
+        return self.counted(step, self.order)
+
+    def _char_formula(self, step: Step) -> Verification:
+        """The two roots of a quadratic equation."""
+        eq, r = equation(step.before), symbol(items(step.after)[0].children()[0])
+        cubic = derivatives_of(sub(eq.lhs, eq.rhs), r, 3)[3]
+        return worst([self.says_same(cubic, num(0)), self.counted(step, 2)])
+
+    def _char_factor(self, step: Step) -> Verification:
+        """The same polynomial."""
+        before, after = equation(step.before), equation(step.after)
+        return self.says_same(sub(before.lhs, before.rhs), sub(after.lhs, after.rhs))
+
+    def _char_square(self, step: Step) -> Verification:
+        """``r^2 = -\\frac{k}{m}`` for ``mr^2 + k = 0``: one is a multiple of the other."""
+        before, after = equation(step.before), equation(step.after)
+        assert isinstance(after.lhs, Pow)
+        r, s = symbol(after.lhs.base), Sym("r#other")
+        assert after.lhs == Pow(r, num(2))
+        assert after.rhs.free_of(r)
+        a, b = sub(before.lhs, before.rhs), sub(after.lhs, after.rhs)
+        put: dict[Expr, Expr] = {r: s}
+        same = self.says_same(mul(a, substitute(b, put)), mul(substitute(a, put), b))
+        # 0 = 0 would be a multiple too
+        return worst([same, self.counted(replace(step, after=self._both(after)), 2)])
+
+    @staticmethod
+    def _both(e: Eq) -> Expr:
+        r = e.lhs.children()[0]
+        root = Root(e.rhs, num(2))
+        return Or((Eq(r, root), Eq(r, neg(root))))
+
+    def counted(self, step: Step, degree: int) -> Verification:
         eq = equation(step.before)
         found = [equation(i) for i in items(step.after)]
         r = found[0].lhs
         assert isinstance(r, Sym)
         assert all(i.lhs == r for i in found)
         conditions = (*self.conditions, *conditions_of(step.conditions_added))
-        rows = derivatives_of(sub(eq.lhs, eq.rhs), r, self.order)
+        rows = derivatives_of(sub(eq.lhs, eq.rhs), r, degree)
         with mpmath.workdps(DIGITS):
             for env in self.numbers([rows[0], *(i.rhs for i in found)], {r}, conditions):
                 values = [mp_value(i.rhs, env) for i in found]
@@ -187,9 +230,9 @@ class LinearChecks(Checker):
                     return _verdict(False, "a root without a value")
                 times = [self.times(rows, r, v, env) for v in known]
                 apart = all(abs(u - v) > CLOSE for i, u in enumerate(known) for v in known[i + 1 :])
-                if not apart or 0 in times or sum(times) != self.order:
+                if not apart or 0 in times or sum(times) != degree:
                     return _verdict(False, "not every root of the equation")
-        return _verdict(True, f"{self.order} roots, each counted as often as it occurs")
+        return _verdict(True, f"{degree} roots, each counted as often as it occurs")
 
     def times(self, rows: Sequence[Expr], r: Sym, root: Mpc, env: Mapping[Sym, Mpc]) -> int:
         """How often a root counts: so many derivatives are 0 there, the first one is the
@@ -223,6 +266,70 @@ class LinearChecks(Checker):
 
     def _general_part(self, step: Step) -> Verification:
         return self.every(step.after, self.homogeneous_in(equation(step.before)))
+
+    # -- integrated as it stands -------------------------------------------------------
+    def _first_integral(self, step: Step) -> Verification:
+        """The derivative of the new equation is the equation before, and there is one new
+        letter, a number that is added."""
+        before, after = equation(step.before), equation(step.after)
+        name, x = self.ode.names[0], self.ode.x
+        whole = self.gap_of(after, name)
+        (c,) = free_letters(after) - free_letters(before) - {x, *self.ode.letters}
+        added = rational_value(derivative(whole, c))
+        if not added:
+            return _verdict(False, "no constant is added")
+        rate = total_derivative(whole, x)
+        said = equation(dict(step.bindings)["whole"])
+        assert isinstance(said.lhs, Derivative)
+        inside = in_letters(said.lhs.expr, self.ode)
+        return worst(
+            [
+                self.says_same(rate, self.gap_of(before, name)),
+                self.says_same(
+                    total_derivative(inside, x), add(rate, in_letters(said.rhs, self.ode))
+                ),
+            ]
+        )
+
+    # -- one known solution ------------------------------------------------------------
+    def _known_solution(self, step: Step) -> Verification:
+        """``y_1`` solves the equation with 0 on the right side."""
+        eq = equation(step.before)
+        self.known_part = self.homogeneous_in(eq)
+        return self.solves_part(equation(step.after).rhs)
+
+    def solves_part(self, e: Expr) -> Verification:
+        ode = self.known_part
+        assert ode is not None
+        rows = derivatives_of(e, ode.x, self.order)
+        gap = self.gap_of(ode.equations[0], ode.names[0])
+        return self.says_same(self.put(gap, ode.names[0], rows), Int(0))
+
+    def _reduce(self, step: Step) -> Verification:
+        """``y = uy_1`` is a solution for this ``u'``, whatever ``u`` is."""
+        rate, seen = equation(step.after), equation(dict(step.bindings)["y1"]).rhs
+        assert isinstance(rate.lhs, Derivative)
+        x, u = self.ode.x, Sym("u#free")
+        y, dy, ddy = derivatives_of(seen, x, 2)
+        r, dr = derivatives_of(rate.rhs, x, 1)
+        assert self.order == 2
+        rows = [mul(u, y), add(mul(r, y), mul(u, dy))]
+        rows.append(add(mul(dr, y), mul(num(2), r, dy), mul(u, ddy)))
+        ode = self.known_part
+        assert ode is not None
+        self.rates = (rate.rhs, seen)
+        gap = self.gap_of(ode.equations[0], ode.names[0])
+        return self.says_same(self.put(gap, ode.names[0], rows), Int(0))
+
+    def _second_solution(self, step: Step) -> Verification:
+        """``y_2`` solves the equation, and it is ``uy_1`` up to a number: the derivative of
+        ``\\frac{y_2}{y_1}`` is a number times ``u'``."""
+        other = equation(step.after).rhs
+        rate, seen = self.rates
+        ratio = frac(derivative(frac(other, seen), self.ode.x), rate)
+        return worst(
+            [self.solves_part(other), self.says_same(derivative(ratio, self.ode.x), Int(0))]
+        )
 
     # -- unknown coefficients ----------------------------------------------------------
     def unknowns(self, *es: Expr) -> list[Sym]:

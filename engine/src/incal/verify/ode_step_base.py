@@ -92,7 +92,13 @@ class Checker:
         if step.rule_id in {"ode.start-constant", "ode.letter-value"}:
             unknown = symbol(equation(step.after).lhs)
         inner = Derivation(step.children[0].before, step.children[-1].after, step.children, 0.0)
-        return verify_derivation(inner, self.symbolic, unknown=unknown).steps
+        where = self.on_letters()
+        return verify_derivation(inner, self.symbolic, unknown=unknown, given=where).steps
+
+    def on_letters(self) -> tuple[Expr, ...]:
+        """The conditions on the letters of the equation, ``k > 0``."""
+        known = {*self.ode.letters}
+        return tuple(c for c in self.conditions if known and free_letters(c) <= known)
 
     def within(self, step: Step) -> Checker:
         """The checks of the steps about another equation."""

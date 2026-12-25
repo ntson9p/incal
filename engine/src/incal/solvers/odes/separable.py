@@ -17,10 +17,12 @@ from incal.solvers.integral.common import constant_coefficients
 from incal.solvers.odes.common import (
     ONE,
     ZERO,
+    E,
     Question,
     Solution,
     either,
     factors_of,
+    joined_roots,
     minus,
     neat,
     one_fraction,
@@ -32,6 +34,8 @@ from incal.solvers.odes.reading import Slope, slope_of
 from incal.solvers.odes.relation import Right, Stage, solve_relation
 from incal.solvers.odes.separate import is_product, mixed_root, separate
 from incal.verify.check import conditions_hold
+from incal.verify.intervals import UnsupportedError
+from incal.verify.ode_search import isolate
 from incal.verify.odes import draws
 from incal.verify.real_values import undefined_part
 
@@ -75,6 +79,10 @@ def separable(q: Question) -> Iterator[Solution]:
     if pair is None:
         return
     h, k = pair
+    joined = joined_roots(s.g)
+    if joined != s.g:
+        yield from _with_joined_roots(q, s, joined)
+        return
     steps: list[Step] = []
     where: tuple[Expr, ...] = ()
     root = mixed_root(s.g, q.x, q.y)
@@ -168,6 +176,15 @@ def _is_ready(q: Question) -> bool:
     return False
 
 
+def _with_joined_roots(q: Question, s: Slope, g: Expr) -> Iterator[Solution]:
+    """``y' = \\sqrt[4]{y}`` for ``y' = \\sqrt{\\sqrt y}``"""
+    new = q.eq(q.slope, g)
+    last = s.steps[-1].after if s.steps else q.ode.equations[0]
+    step = q.fact("rewrite", last, new, key="rewrite-roots")
+    for found in separable(replace(q, ode=replace(q.ode, equations=(new,)))):
+        yield found.after((*s.steps, step))
+
+
 def constant_solutions(
     q: Question, k: Expr, last: Expr
 ) -> tuple[tuple[Eq, ...], tuple[Step, ...]] | None:
@@ -183,7 +200,12 @@ def constant_solutions(
     for e in goals:
         found = solve_equation(Eq(e, ZERO), q.y, q.ctx)
         if found is None:
-            return None
+            at = _by_inverses(e, q.y) if others else ()
+            if not at:
+                return None
+            children = ()
+            values += at
+            continue
         children = found.steps if len(goals) == 1 else ()
         if isinstance(found.result, In):
             continue
@@ -200,6 +222,17 @@ def constant_solutions(
     many = len(lost) > 1 or any(s.domain is Domain.INTEGER for s in free_letters(said))
     key = "constants" if many else "constant"
     return lost, (q.fact("constant", last, said, params, children, key=key),)
+
+
+def _by_inverses(k: Expr, y: Sym) -> tuple[Expr, ...]:
+    """``y = \\ln(\\frac{a}{2})`` for ``2e^y - a``, with ``y`` at one place only."""
+    if sum(1 for _, n in k.walk() if n == y) != 1:
+        return ()
+    try:
+        found = isolate(k, y, ZERO)
+    except UnsupportedError:
+        return ()
+    return tuple(neat(substitute(v, {Apply("ln", (E,)): ONE})) for v in found)
 
 
 def _conditions(steps: Sequence[Step]) -> tuple[Expr, ...]:

@@ -245,7 +245,7 @@ hint.
 | fixed-point iteration | `x=\cos x,\ x_0=1`, `x=\sqrt{x+2}` | `fixed_point` |
 | bisection | `x^3-2x-5=0,\ 2 \le x \le 3`, `x^3+x-1=0` (no interval) | `bisection` |
 
-- A letter with a number index is one letter: `x_0`, `x_{12}` (a longer
+- A letter with a number index is one letter: `x_0`, `\omega_0`, `x_{12}` (a longer
   index needs braces: `x_12` is refused with `parse-script-needs-braces`).
   Indexed letters also work as unknowns: `x_1+x_2=3,\ x_1-x_2=1`.
 - The equation has one letter; the starting values are written after
@@ -523,9 +523,9 @@ hint.
 
 ### 4.8 Differential equations: input conventions (Phase 5, [ADR-0020](adr/0020-differential-equations.md))
 
-Read and checked since P5.9; equations of the first order are solved since P5.10.
-Higher orders and systems follow (P5.11 and P5.12, docs/10) and are answered `unsolved`
-until then, with `ode-order-not-yet` and `ode-system-not-yet`.
+Read and checked since P5.9; equations of the first order are solved since P5.10, of a
+higher order since P5.11. Systems follow (P5.12, docs/10) and are answered `unsolved`
+until then, with `ode-system-not-yet`.
 
 | Problem | LaTeX (examples) | `task` |
 |---|---|---|

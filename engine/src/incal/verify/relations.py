@@ -295,19 +295,21 @@ def _zero_fraction(a: Expr, b: Expr) -> Verification | None:
 
 
 def _zero_power(a: Expr, b: Expr) -> Verification | None:
-    """``u^q = 0`` and ``u = 0`` for a rational ``q > 0`` (either way round):
-    the power is defined and 0 exactly where ``u = 0`` (``0^q = 0``; a
-    principal power is defined at 0)."""
+    """``u^q = 0`` and ``u = 0`` for a rational ``q > 0`` (either way round), also
+    ``\\sqrt[n]{u} = 0``: the power is defined and 0 exactly where ``u = 0`` (``0^q = 0``;
+    a principal power is defined at 0)."""
     for p, q in ((a, b), (b, a)):
         if not (isinstance(p, Eq) and isinstance(q, Eq) and Int(0) in (p.lhs, p.rhs)):
             continue
         power = p.lhs if p.rhs == Int(0) else p.rhs
-        if not isinstance(power, Pow):
+        if not isinstance(power, (Pow, Root)):
             continue
-        exponent = rational_value(power.exp)
-        if exponent is None or exponent <= 0:
+        is_power = isinstance(power, Pow)
+        exponent = rational_value(power.exp if isinstance(power, Pow) else power.index)
+        if exponent is None or exponent <= 0 or (exponent.denominator > 1 and not is_power):
             continue
-        if {q.lhs, q.rhs} == {power.base, Int(0)}:
+        base = power.base if isinstance(power, Pow) else power.radicand
+        if {q.lhs, q.rhs} == {base, Int(0)}:
             return Verification(VStatus.PASSED, "a positive power is 0 exactly when its base is")
     return None
 

@@ -71,6 +71,16 @@ EQUATIONS = [
     r"y''+y=\sec x,\ y(0)=1,\ y'(0)=2",
     r"y''+y=0,\ y(0)=0,\ y(\pi)=0",
     r"y''+y=0,\ y(0)=0,\ y(\pi)=1",
+    r"y''=2yy'",
+    r"y''=6y^2,\ y(0)=1,\ y'(0)=2",
+    r"y''+\sin y=0,\ y(0)=\pi,\ y'(0)=0",
+    r"(1-x^2)y'-xy=1",
+    r"(1-x^2)y''=xy'",
+    r"(1+x^2)y''+4xy'+2y=0",
+    r"yy''+(y')^2=x",
+    r"(1-x^2)y''-2xy'+2y=0",
+    r"xy''-(x+1)y'+y=0",
+    r"yy'=\frac{1}{4\sqrt{x}},\ y(1)=1",
 ]
 
 Checked = tuple[Derivation, Ode, tuple[Expr, ...]]

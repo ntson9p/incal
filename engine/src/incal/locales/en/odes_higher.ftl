@@ -53,6 +53,18 @@ ode-general-part-mixed = A real root { $r } gives the solution \(e^{ "{" }{ $r }
     .title = Write down the solutions
 
 # -- the same for powers
+ode-place = The factor \({ $u }\) of the highest derivative is 0 at some places, and there we cannot divide by it. We look for the solutions with \({ $where }\). There we have \({ $sign }\).
+    .title = Choose where to look
+ode-first-integral = The equation says that \({ $whole }\): with the product rule, this derivative gives the terms of the equation. We integrate both sides. { $c } can be any number, and an equation of a lower order is left.
+    .title = Integrate the whole equation
+ode-known-solution = We look for one solution of a simple form first: a polynomial, a power of { $x }, an exponential function. We put \({ $y_1 }\) into the equation, and both sides are 0. So this is a solution.
+    .title = Find one solution by trying
+ode-reduce = For a second solution we try \({ $y } = { $u }{ $y_1 }\). Because { $y_1 } is a solution, the terms with { $u } drop out, and an equation of the first order for { $du } is left. Its solution is \({ $du } = \frac{ "{" }e^{ "{" }-\int p\,d{ $x }{ "}" }{ "}" }{ "{" }y_1^2{ "}" }\), where \(p = { $p }\) is the factor of the first derivative after we divide by the factor of the second one.
+    .title = Lower the order with the known solution
+ode-second-solution = We integrate, and get \({ $y_2 } = { $u }{ $y_1 }\). A number in front plays no role, so we leave it out.
+    .title = Find the second solution
+ode-general-part-known = Neither of the two solutions is a multiple of the other one. The equation is linear with 0 on the right side, so sums and multiples of solutions are solutions too. There are two constants, as many as the order of the equation, so these are all.
+    .title = Write down the solutions
 ode-general-part-powers = Each root { $r } gives a power as a solution. The bars make it one for negative numbers too. The equation is linear with 0 on the right side, so sums and multiples of solutions are solutions too. There are as many constants as the order of the equation, so these are all.
     .title = Write down the solutions
 ode-general-part-powers-plain = Each root { $r } gives a power as a solution. The equation is linear with 0 on the right side, so sums and multiples of solutions are solutions too. There are as many constants as the order of the equation, so these are all.
@@ -67,6 +79,8 @@ ode-general-part-powers-mixed = A real root gives a power as a solution. A pair 
 # -- undetermined coefficients
 ode-rewrite = We write the right side as a sum of terms that we know a solution for.
     .title = Rewrite the right side
+ode-rewrite-roots = A root of a root is one root: we multiply the indices.
+    .title = Write one root
 ode-particular = Now we look for one solution { $y_p } of the whole equation. We choose a form with unknown numbers in it and find the numbers.
     .title = Find one solution
 ode-particular-sum = Now we look for one solution { $y_p } of the whole equation. We find a solution for each part of the right side. The equation is linear, so their sum { $sum } is a solution for the whole right side.
@@ -121,8 +135,18 @@ ode-again = We solve this equation for { $y } on its own.
     .title = Solve the equation for { $y }
 ode-collect = The solutions are those of all cases.
     .title = Put the cases together
+ode-collect-only = We put the solutions into the given equation: { $wrong } does not solve it. It came in because we divided by { $slope }, which is 0 there.
+    .title = Leave out what is no solution
+ode-rename-all = A constant times a number is again any number, so we keep its name.
+    .title = Simplify the constants
+ode-constant-zero = In the integral we divide by { $c }. So we look at \({ $c } = 0\) on its own.
+    .title = Look at { $c } = 0 on its own
+ode-constant-sign = The integral depends on the sign of { $c }. So we write \({ $c }^2\) for a positive number, 0, and \(-{ $c }^2\) for a negative number.
+    .title = Distinguish the sign of { $c }
 
 # -- given values
+ode-rest = We try the constant { $solution }. Its derivatives are 0, so the equation becomes { $there }, which is true. The constant has the given values { $given } too.
+    .title = See that a constant is the solution
 ode-start-part-of = The solution with the given values is one of these. We look at { $part }.
     .title = Choose the solution
 ode-general-rates = The values are given for a derivative too. So we differentiate the solutions.

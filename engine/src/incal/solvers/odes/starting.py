@@ -3,8 +3,9 @@ r"""Starting values (ADR-0020 §4): from the solutions with a constant to the on
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
+from math import isqrt
 from typing import Final
 
 import mpmath
@@ -59,12 +60,15 @@ from incal.solvers.odes.common import (
     either,
     equations,
     evaluated,
+    factors_of,
     minus,
     neat,
     plain_logarithms,
+    product,
     quotient,
     same,
     shortest,
+    size,
     terms_of,
     total,
     without_inner,
@@ -78,6 +82,9 @@ from incal.verify.ode_search import isolate
 from incal.verify.odes import Given, Ode, branches, solves
 from incal.verify.real_values import undefined_at
 
+SHORT: Final = 24
+"""Parts of a formula that is written instead of a relation."""
+NEAR: Final = mpmath.mpf(10) ** -10
 FAMILY: Final = (0, 1, -1)
 """Whole numbers that are tried in ``C = \\frac{\\pi}{4} + k\\pi``."""
 
@@ -476,6 +483,12 @@ def finished(
     read = q.read(eq)
     assert isinstance(read, Eq)
     if read.lhs != q.y or not read.rhs.free_of(q.y):
+        for done in _solved_for_y(q, g, read):
+            step = q.fact("solve-y", eq, done)
+            for one in finished(q, g, done, (*steps, step), kept):
+                if is_right(q, one):
+                    yield one
+                    return
         yield Solution((eq,), steps, (), kept)
         return
     found, key = _around(q, g, read.rhs, kept)
@@ -502,6 +515,25 @@ def finished(
         steps = (*steps, q.fact("start-bars", eq, done, params))
         eq = done
     yield Solution((eq,), steps, (), inside)
+
+
+def _solved_for_y(q: Question, g: Given, relation: Eq) -> Iterator[Eq]:
+    """``y = \\frac{1}{(x - 1)^2}`` for ``-\\frac{2}{\\sqrt y} = 2x - 2``: with its constant
+    known, a relation can have a short formula with the given value."""
+    if g.order or not relation.rhs.free_of(q.y) or free_letters(relation) != {q.x, q.y}:
+        return
+    try:
+        found = isolate(relation.lhs, q.y, relation.rhs)
+    except UnsupportedError:
+        return
+    for e in found:
+        short = neat(evaluated(neat(e)))
+        if size(short) > SHORT:
+            continue
+        at = _value(q, substitute(short, {q.x: g.at}))
+        wanted = _value(q, g.value)
+        if at is not None and wanted is not None and abs(at - wanted) < NEAR:
+            yield Eq(q.said(q.y), short)
 
 
 def _open_needs(q: Question, eq: Eq, inside: tuple[Expr, ...]) -> tuple[Expr, ...]:
@@ -542,40 +574,82 @@ def _without_signs(q: Question, f: Expr, inside: tuple[Expr, ...]) -> tuple[Expr
     """``\\ln(-x)`` for ``\\ln|x|`` with ``x < 0``, and the ``|x|``."""
     put: dict[Expr, Expr] = {}
     for n in dict.fromkeys(n for _, n in f.walk()):
+        out = _out_of_root(q, n, inside) if isinstance(n, Root) else None
+        if out is not None:
+            put[n] = out
+            continue
         u = _in_bars(n)
         if u is None or n.free_of(q.x) or free_letters(n) != {q.x}:
             continue
-        signs = {_sign(u, q.x, v) for v in _inside(q, inside)}
+        signs = {sign_at(u, q.x, v) for v in places_in(q, inside)}
         if signs in ({1}, {-1}):
-            put[n] = u if signs == {1} else _turned(u)
+            put[n] = u if signs == {1} else turned(u)
     return (neat(substitute(f, put)), next(iter(put))) if put else None
 
 
 def _in_bars(n: Expr) -> Expr | None:
-    """``u`` for ``|u|`` and for ``\\sqrt{u^2}``"""
+    """``u`` for ``|u|`` and for ``\\sqrt{u^2}``, also with other factors under the root"""
     if isinstance(n, Apply) and n.fn == "abs":
         return n.args[0]
-    if isinstance(n, Root) and n.index == num(2) and isinstance(n.radicand, Pow):
-        return n.radicand.base if n.radicand.exp == num(2) else None
+    if isinstance(n, Root) and n.index == num(2):
+        sides = (n.radicand.num, n.radicand.den) if isinstance(n.radicand, Frac) else (n.radicand,)
+        powers = [f for side in sides for f in factors_of(side) if _half(f)]
+        return powers[0].base if powers and isinstance(powers[0], Pow) else None
     return None
 
 
-def _turned(u: Expr) -> Expr:
+def _half(f: Expr) -> int:
+    """How often ``u`` comes out of ``\\sqrt{u^n}``"""
+    return f.exp.value // 2 if isinstance(f, Pow) and isinstance(f.exp, Int) else 0
+
+
+def _out_of_root(q: Question, n: Root, inside: tuple[Expr, ...]) -> Expr | None:
+    """``2y\\sqrt y`` for ``\\sqrt{4y^3}``, and ``\\frac{1}{y}`` for ``\\sqrt{\\frac{1}{y^2}}``
+    with ``y > 0``"""
+    if n.index != num(2) or free_letters(n) != {q.x}:
+        return None
+    under = n.radicand
+    out: list[list[Expr]] = [[], []]
+    left: list[list[Expr]] = [[], []]
+    for side, e in enumerate((under.num, under.den) if isinstance(under, Frac) else (under,)):
+        for f in factors_of(e):
+            if isinstance(f, Int) and f.value > 0 and isqrt(f.value) ** 2 == f.value:
+                out[side].append(num(isqrt(f.value)))
+                continue
+            k = _half(f)
+            if k < 1 or not isinstance(f, Pow) or not isinstance(f.exp, Int):
+                left[side].append(f)
+                continue
+            signs = {sign_at(f.base, q.x, v) for v in places_in(q, inside)}
+            if signs not in ({1}, {-1}):
+                return None
+            u = f.base if signs == {1} else turned(f.base)
+            out[side].append(u if k == 1 else Pow(u, num(k)))
+            if f.exp.value % 2:
+                left[side].append(f.base)
+    if not any(not e.free_of(q.x) for e in (*out[0], *out[1])):
+        return None
+    rest = quotient(product(*left[0]), product(*left[1]))
+    root = () if rest == num(1) else (Root(rest, n.index),)
+    return quotient(product(*out[0], *root), product(*out[1]))
+
+
+def turned(u: Expr) -> Expr:
     """``x - 1`` for ``-(1 - x)``, and ``\\frac{1 - x}{x + 1}`` for ``-\\frac{x - 1}{x + 1}``"""
     if isinstance(u, Frac) and isinstance(u.num, Add):
-        return Frac(_turned(u.num), u.den)
+        return Frac(turned(u.num), u.den)
     if not isinstance(u, Add):
         return neat(minus(u))
     terms = [minus(t) for t in u.terms]
     return Add(tuple(sorted(terms, key=lambda t: isinstance(t, Neg))))
 
 
-def _sign(u: Expr, x: Sym, at: Mpc) -> int:
-    v = mp_value(u, {x: at})
-    return 0 if v is None or mpmath.im(v) else int(mpmath.sign(v))
+def sign_at(u: Expr, x: Sym, at: Mpc, letters: Mapping[Sym, Mpc] | None = None) -> int:
+    v = mp_value(u, {**(letters or {}), x: at})
+    return 0 if v is None or mpmath.im(v) else int(mpmath.sign(mpmath.re(v)))
 
 
-def _inside(q: Question, where: tuple[Expr, ...]) -> list[Mpc]:
+def places_in(q: Question, where: tuple[Expr, ...]) -> list[Mpc]:
     """Some places at which the conditions hold."""
     places = [mpmath.mpf(k) / 7 for k in range(-70, 71)]
     ends = [_value(q, e) for c in where for _, e in c.walk() if not e.free_symbols()]
@@ -924,6 +998,9 @@ __all__ = [
     "impossible",
     "is_right",
     "misses",
+    "places_in",
+    "sign_at",
+    "turned",
     "values_of",
     "with_values",
     "without_value",

@@ -11,17 +11,31 @@ from collections.abc import Iterator
 from dataclasses import replace
 
 from incal.algebra.terms import is_positive
-from incal.ir.nodes import Add, Apply, Expr, Ge, Gt, In, Lt, Ne, Neg, Pow, Sym
+from incal.ir.build import num
+from incal.ir.nodes import Add, Apply, Expr, Ge, Gt, In, Le, Lt, Ne, Neg, Pow, Root, Sym
 from incal.ir.normal import canonical_key, rational_value
 from incal.ir.subst import free_letters
 from incal.solvers.odes.common import ZERO, Solution, equations, factors_of, minus, total
 from incal.verify.ode_search import critical
 from incal.verify.odes import Ode
+from incal.verify.positive import sign_where
+
+
+def _is_given(c: Expr, ode: Ode) -> bool:
+    """The question says so already: ``m \ne 0`` with ``m > 0``"""
+    if not ode.conditions or not isinstance(c, (Ne, Gt, Ge, Lt, Le)):
+        return False
+    sign = sign_where(total(c.lhs, minus(c.rhs)), ode.conditions)
+    return sign != 0 if isinstance(c, Ne) else sign == (1 if isinstance(c, (Gt, Ge)) else -1)
 
 
 def with_letters(ode: Ode, found: Solution) -> Solution:
     """The solution with the conditions on the letters of the equation in front."""
     letters = {*ode.letters}
+    own = tuple(
+        c for c in found.conditions if not free_letters(c) <= letters or not _is_given(c, ode)
+    )
+    found = found if own == found.conditions else replace(found, conditions=own)
     if not letters:
         return found
     said = {_key(c) for c in found.conditions}
@@ -31,7 +45,7 @@ def with_letters(ode: Ode, found: Solution) -> Solution:
     said |= {_key(c) for d in given for c in _not_zero(d)}
     new: list[Expr] = []
     for c in _needed(found, letters):
-        if _key(c) not in said:
+        if _key(c) not in said and not _is_given(c, ode):
             said.add(_key(c))
             new.append(c)
     signs = {canonical_key(s) for c in (*new, *found.conditions) for s in _signed(c)}
@@ -64,9 +78,12 @@ def _not_zero(d: Expr) -> Iterator[Expr]:
 
 
 def _plain(c: Expr) -> Expr:
-    """``a \ne b`` for ``-a \ne -b`` and for ``a - b \ne 0``, ``b \ne 0`` for ``|b| \ne 0``"""
+    """``a \ne b`` for ``-a \ne -b`` and for ``a - b \ne 0``, ``b \ne 0`` for ``|b| \ne 0``,
+    and ``k > 0`` for ``\\sqrt k \ne 0``"""
     if not isinstance(c, Ne):
         return c
+    if isinstance(c.lhs, Root) and c.rhs == ZERO and c.lhs.index == num(2):
+        return Gt(c.lhs.radicand, ZERO)
     if isinstance(c.lhs, Apply) and c.lhs.fn == "abs" and c.rhs == ZERO:
         return _plain(Ne(c.lhs.args[0], ZERO))
     if isinstance(c.lhs, Neg) and isinstance(c.rhs, Neg):

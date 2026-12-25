@@ -22,10 +22,9 @@ keys are open sets, and the schema does not change.
   differentials (`x\,dy = y\,dx`), derivatives of an expression
   (`\frac{d}{dx}(xy) = x`), starting values, conditions and systems of two
   equations. New assumptions: `differential-form`, `derivative-order` and
-  `value-product`, each with its other reading. Equations of a higher order and
-  systems have no solver yet and are answered `unsolved` with `ode-order-not-yet` or
-  `ode-system-not-yet`; what will not be supported has a message of its own
-  (`route-ode-…`).
+  `value-product`, each with its other reading. Systems have no solver yet and are
+  answered `unsolved` with `ode-system-not-yet`; what will not be supported has a
+  message of its own (`route-ode-…`).
 - Differential equations of the first order with full steps (P5.10): direct
   integration, separable, linear, exact (also with an integrating factor), Bernoulli,
   homogeneous, `u = ax+by+c`, Riccati, Clairaut, and equations of degree 2 in `y'`. The
@@ -35,6 +34,31 @@ keys are open sets, and the schema does not change.
   has the value, a note says so. New error keys: `ode-no-formula`,
   `ode-values-not-used`, `ode-values-apart`, `ode-start-singular`. New note keys:
   `ode-one-constant`, `ode-any-constant`, `ode-several-solutions`, `ode-start-at-edge`.
+- Differential equations of the second and higher order with full steps (P5.11):
+  `y^{(n)} = f(x)`, constant coefficients (characteristic equation, unknown
+  coefficients, variation of parameters), Cauchy–Euler, equations that are a derivative
+  as they stand, equations without `y` or without `x`, and linear equations with one
+  solution that is easy to see. Starting values, and values at two places, which can
+  leave a constant open or contradict each other (`y \in \varnothing`). Letters with
+  their conditions: `my'' + ky = 0` is answered for `\frac{k}{m} > 0`, and
+  `y'' + 2\gamma y' + \omega^2y = 0,\ \omega > \gamma,\ \gamma > 0` needs none. New rule ids
+  `ode.*`; `ode-order-not-yet` is gone.
+- Linear equations of the first order on an interval where the factor of `y'` is not 0
+  (P5.11): `(1-x^2)y' - xy = 1` for `-1 < x < 1`. A value of the slope, `y'(0) = 2`, is used.
+- Integrals with a fraction or an exponential inside a denominator have full steps in
+  more cases (P5.11): `int.clear_fractions`, `int.clear_exponential`,
+  `int.divide_exponential`.
+- Equations with a letter below a root: `\sqrt{a}x = b,\ x` had no answer (P5.11).
+- Letters in equations and differential equations: a condition such as `a \ne -1` also
+  covers its powers when they are multiplied out (`a^2 + 2a + 1`), and
+  `y' = \frac{x}{\sqrt{c - x^2}}` is checked for numbers `c` for which it has values. Both had
+  no answer (P5.11).
+- Integrals of functions that have values only far from 0, `\int \frac{1}{u\sqrt{2u-9}}\,du`,
+  are verified; the check had found too few places (P5.11).
+- A constant that has the given values is recognised as the solution, also when the
+  equation has no formula: `y'' + \sin y = 0,\ y(0) = \pi,\ y'(0) = 0` gives `y = \pi` (P5.11).
+- Greek letters with a number as index are letters, `\omega_0`; they were
+  `parse-unsupported-subscript` (P5.11).
 - A check for answers of differential equations: that they solve the equation, have
   the given values, and leave no solution out (`y = 0` for `y' = y^2`). It asks no
   engine.

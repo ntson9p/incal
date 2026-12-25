@@ -23,6 +23,7 @@ from incal.ir.subst import free_letters, substitute
 from incal.solvers.equation.solver import solve_equation
 from incal.solvers.integral.common import constant_coefficients, derivative
 from incal.solvers.odes.common import (
+    E,
     Question,
     Solution,
     either,
@@ -38,7 +39,7 @@ from incal.solvers.odes.common import (
 )
 from incal.solvers.odes.starting import finished, given_statement, is_right, values_of
 from incal.solvers.odes.undetermined import eliminated, form_of, listed, system
-from incal.solvers.odes.waves import E, Form, World, form_expr, read
+from incal.solvers.odes.waves import Form, World, form_expr, read
 from incal.solvers.system.common import items_of
 from incal.solvers.system.solver import solve_system
 from incal.verify.evaluate import mp_value

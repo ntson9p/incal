@@ -97,7 +97,7 @@ def _solutions(kind: _Kind) -> Iterator[Solution]:
     h = own if simple else f"{base}_h"
     equation = form.equation_for(h, ZERO)
     if not simple:
-        steps.append(_split(form, equation, h, f"{base}_p"))
+        steps.append(split(form, equation, h, f"{base}_p"))
     r = q.names.copy().new("r s m")
     zeros, more, y_h, constants = _general_part(kind, zeros, equation, h, r)
     steps += more
@@ -113,7 +113,7 @@ def _solutions(kind: _Kind) -> Iterator[Solution]:
         yield Solution((last,), (*steps, *found, done), constants, zeros.conditions)
 
 
-def _split(form: Linear, equation: Eq, h: str, p: str) -> Step:
+def split(form: Linear, equation: Eq, h: str, p: str) -> Step:
     """The solutions are ``y = y_h + y_p``."""
     q = form.q
     y_h, y_p = (form.named(n).function(n) for n in (h, p))
@@ -190,4 +190,4 @@ def _particular(kind: _Kind, zeros: Zeros, name: str) -> Iterator[tuple[Expr, tu
         yield other[0], (other[1],)
 
 
-__all__ = ["constant_coefficients", "euler"]
+__all__ = ["constant_coefficients", "euler", "split"]

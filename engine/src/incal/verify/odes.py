@@ -346,20 +346,24 @@ def worst(found: Sequence[Verification]) -> Verification:
 
 
 def _constant_at_point(branch: Branch, values: tuple[Expr, ...]) -> tuple[Mapping[Expr, Expr], ...]:
-    """The constant of a relation at a point ``(x, y)``: the values that it can have
-    there; no value is needed when the derivatives do not have it."""
+    """A constant of a relation at a point ``(x, y)``: the values that it can have
+    there; no value is needed when the derivatives have no constant."""
     from incal.verify.ode_search import isolate  # noqa: PLC0415 - imports this module
 
     left = [c for c in branch.constants if any(not v.free_of(c) for v in values)]
     if not left:
         return ({},)
-    if len(left) > 1:
-        raise UnsupportedError("a relation with several constants")
-    (c,) = left
-    apart = branch.lhs.free_of(c)
     gap = sub(branch.lhs, branch.rhs)
-    found = isolate(branch.rhs, c, branch.lhs) if apart else isolate(gap, c, Int(0))
-    return tuple({c: v} for v in found)
+    # with two constants, the point and one of them give the other one
+    for c in (*(c for c in branch.constants if c not in left), *left):
+        try:
+            apart = branch.lhs.free_of(c)
+            found = isolate(branch.rhs, c, branch.lhs) if apart else isolate(gap, c, Int(0))
+        except UnsupportedError as unknown:
+            reason = unknown
+            continue
+        return tuple({c: v} for v in found)
+    raise reason
 
 
 def affine_root(e: Expr, c: Sym) -> Expr | None:

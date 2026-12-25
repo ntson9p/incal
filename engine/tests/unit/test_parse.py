@@ -722,6 +722,9 @@ ERRORS = [
     ("\\sin^2^3 x", "parse-double-script", (6, 7)),
     ("(x)_a", "parse-unsupported-subscript", (3, 4)),
     ("x_12", "parse-script-needs-braces", (1, 4)),
+    ("\\omega_12", "parse-script-needs-braces", (6, 9)),
+    ("\\pi_0", "parse-unsupported-subscript", (3, 4)),
+    ("\\alpha_n", "parse-unsupported-subscript", (6, 7)),
     ("\\sin_2 x", "parse-unsupported-subscript", (4, 5)),
     ("\\operatorname{Li}(x)", "parse-polylog-order", (0, 17)),
     ("2 3", "parse-adjacent-numbers", (0, 3)),
@@ -827,7 +830,13 @@ def test_parser_never_imports_sympy_or_evaluates_strings() -> None:
 
 @pytest.mark.parametrize(
     ("source", "name", "latex"),
-    [("x_0", "x_0", "x_{0}"), ("x_{1}", "x_1", "x_{1}"), ("t_{12}", "t_12", "t_{12}")],
+    [
+        ("x_0", "x_0", "x_{0}"),
+        ("x_{1}", "x_1", "x_{1}"),
+        ("t_{12}", "t_12", "t_{12}"),
+        (r"\omega_0", "omega_0", r"\omega_{0}"),
+        (r"\theta_{12}", "theta_12", r"\theta_{12}"),
+    ],
 )
 def test_a_letter_with_a_number_index_is_one_letter(source: str, name: str, latex: str) -> None:
     # the start of an iteration, x_0 = 2 (ADR-0017 §9)

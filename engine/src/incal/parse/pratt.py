@@ -1472,17 +1472,21 @@ class Parser:
         )
 
     def _indexed(self, base: Raw, op: Token) -> RLetter | RIndexed | None:
-        """``x_0``, ``x_{12}``: a letter with a whole-number index (just after
+        """``x_0``, ``\\omega_0``, ``x_{12}``: a letter with a whole-number index (just after
         the ``_`` in ``op``), one letter named ``x_0`` (ADR-0017 §9: the
         start of an iteration); ``a_n``, ``a_{n+1}``: an element of a sequence
         (ADR-0019 §3); ``None`` for another subscript."""
-        if not isinstance(base, RLetter) or "_" in base.name:
+        if not isinstance(base, (RLetter, RAtom)) or "_" in base.name:
             return None
+        greek = isinstance(base, RAtom)
+        if greek and base.name not in vocab.GREEK:  # \pi_0
+            return None
+        name = f"\\{base.name}" if greek else base.name
         t = self._peek()
         if t.kind is Kind.NUM and t.text.isdigit() and t.start == op.end:
             if len(t.text) > 1:  # x_12 is x_{1} 2 in LaTeX
                 raise ParseError(
-                    f"Put an index longer than one digit in braces: `{base.name}_{{{t.text}}}`.",
+                    f"Put an index longer than one digit in braces: `{name}_{{{t.text}}}`.",
                     _span(op, t),
                     "parse-script-needs-braces",
                 )
@@ -1493,6 +1497,8 @@ class Parser:
         if braced and number.kind is Kind.NUM and number.text.isdigit():
             self._pos += 3
             return RLetter(f"{base.name}_{number.text}", (base.span[0], close.end))
+        if greek:  # a sequence has a Latin name
+            return None
         index = strip(self._script_group(op))
         if isinstance(index, (RTuple, RRel)):  # a_{i,j}
             raise self._bad_subscript(op)

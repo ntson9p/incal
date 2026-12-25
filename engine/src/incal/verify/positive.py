@@ -1,0 +1,91 @@
+r"""The sign of an expression in letters where some conditions hold (ADR-0020 §4):
+``\omega^2 - \gamma^2`` is positive for ``\omega > \gamma > 0``. The proof is exact; when it
+finds nothing, that says nothing about the sign."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from fractions import Fraction
+
+from incal.algebra.terms import Term, expand, is_positive, read_sum, write_sum
+from incal.ir.build import num, sub
+from incal.ir.nodes import Expr, Frac, Gt, Int, Lt, Sym
+from incal.ir.subst import free_letters, substitute
+
+
+def sign_where(e: Expr, conditions: Iterable[Expr]) -> int:
+    r"""The sign of ``e`` wherever the conditions hold, 0 when it is not seen: ``\omega^2 -
+    \gamma^2`` with ``\omega > \gamma`` and ``\gamma > 0`` is ``s^2 + 2s\gamma`` for ``\omega =
+    \gamma + s``, and both terms are positive. A condition that has no such form is left out."""
+    gaps = [g for c in conditions if (g := _above_zero(c)) is not None]
+    for g in gaps:
+        times = _multiple(e, g)
+        if times:
+            return 1 if times > 0 else -1
+    positive: set[Expr] = set()
+    put: dict[Expr, Expr] = {}
+    for gap in sorted(gaps, key=lambda g: len(free_letters(g))):
+        g = expand(substitute(gap, put))
+        if g in positive or not free_letters(g) - positive:
+            positive |= {g} if isinstance(g, Sym) else set()
+            continue
+        found = _letter_of(g, positive)
+        if found is None:
+            continue
+        letter, k, rest = found
+        if rest == Int(0) and k > 0:
+            positive.add(letter)
+            continue
+        more = Sym(f"{letter.name}#more")
+        value = expand(Frac(sub(more, rest), num(k)))
+        put = {v: expand(substitute(w, {letter: value})) for v, w in put.items()}
+        put[letter] = value
+        positive.add(more)
+    terms = [_sign_of_term(t, positive) for t in read_sum(expand(substitute(e, put)))]
+    signs = {sign for sign, _ in terms}
+    return signs.pop() if len(signs) == 1 and any(sure for _, sure in terms) else 0
+
+
+def _above_zero(c: Expr) -> Expr | None:
+    r"""``\omega - \gamma`` for ``\omega > \gamma``"""
+    if isinstance(c, Gt):
+        return sub(c.lhs, c.rhs)
+    return sub(c.rhs, c.lhs) if isinstance(c, Lt) else None
+
+
+def _multiple(e: Expr, g: Expr) -> Fraction | None:
+    """``k`` for ``e = kg`` with a number ``k``"""
+    ours, theirs = ({t.key(): t.coef for t in read_sum(expand(s))} for s in (e, g))
+    if not theirs or ours.keys() != theirs.keys():
+        return None
+    ratios = {ours[key] / c for key, c in theirs.items()}
+    return ratios.pop() if len(ratios) == 1 else None
+
+
+def _letter_of(g: Expr, positive: set[Expr]) -> tuple[Sym, Fraction, Expr] | None:
+    """``(v, k, r)`` for ``g = kv + r`` with a number ``k`` and a letter that is only there"""
+    terms = read_sum(g)
+    for t in terms:
+        if len(t.factors) == 1 and t.factors[0][1] == 1:
+            v = t.factors[0][0]
+            rest = write_sum([s for s in terms if s is not t]) if len(terms) > 1 else Int(0)
+            if isinstance(v, Sym) and v not in positive and rest.free_of(v):
+                return v, t.coef, rest
+    return None
+
+
+def _sign_of_term(t: Term, positive: set[Expr]) -> tuple[int, bool]:
+    """The sign, and whether the term cannot be 0: ``b^2`` can be."""
+    sure = True
+    for base, power in t.factors:
+        if base in positive or is_positive(base):
+            continue
+        if not isinstance(base, Sym) or not isinstance(power, Fraction):
+            return 0, False
+        if power <= 0 or power % 2:
+            return 0, False
+        sure = False
+    return (1 if t.coef > 0 else -1 if t.coef < 0 else 0), sure
+
+
+__all__ = ["sign_where"]

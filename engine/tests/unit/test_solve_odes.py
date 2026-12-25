@@ -46,9 +46,18 @@ GENERAL = [
     (r"y'+y=y^2", r"y = \frac{1}{1 + Ce^{x}} \text{ or } y = 0"),
     (r"(y')^2=4y", r"y = (x + C)^{2} \text{ or } y = 0"),
     (r"y=xy'-(y')^2", r"y = Cx - C^{2} \text{ or } y = \frac{x^{2}}{4}"),
+    # where the factor of y' is not 0
+    (r"(1-x^2)y'-xy=1", r"y = \frac{\arcsin x + C}{\sqrt{1 - x^{2}}}"),
 ]
 
 STARTING: list[tuple[str, str, list[str], str | None]] = [
+    (
+        r"(1-x^2)y'-xy=1,\ y(0)=0",
+        r"y = \frac{\arcsin x}{\sqrt{1 - x^{2}}}",
+        ["-1 < x < 1"],
+        None,
+    ),
+    (r"yy'=\frac{1}{4\sqrt{x}},\ y(1)=1", r"y = \sqrt[4]{x}", ["x > 0"], None),
     # the largest interval on which the solution holds
     (r"y'=2xy,\ y(0)=3", r"y = 3e^{x^{2}}", [], None),
     (r"y'=y^2,\ y(0)=1", r"y = \frac{1}{1 - x}", ["x < 1"], None),

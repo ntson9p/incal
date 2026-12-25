@@ -23,8 +23,9 @@ is ``(x + f'(y'))y'' = 0``, so a solution is a line ``y = Cx + f(C)`` or has ``x
 0``. The answer is complete when it has these lines, and at random ``x`` a curve for every
 number ``p`` with ``x + f'(p) = 0``.
 
-**Higher order**, not linear: only that the answer has a solution for random starting
-values; an answer with fewer solutions than that is refused, and more is not claimed.
+**Higher order**, not linear: the answer has a solution for random starting values, for
+values with ``y^{(n)} = 0`` such as ``y' = 0`` in ``y'' = (y')^2``, whose solution ``y = c``
+is lost in a division, and every single solution ``y = c``. More is not claimed.
 
 **Starting values**: when the equation has one value for ``y^{(n)}`` at the starting
 place and is smooth there, exactly one solution has the values (Picard's theorem).
@@ -33,7 +34,7 @@ place and is smooth there, exactly one solution has the values (Picard's theorem
 from __future__ import annotations
 
 import random
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from fractions import Fraction
 from functools import partial
@@ -44,10 +45,11 @@ import mpmath
 
 from incal.core.steps import Verification, VStatus
 from incal.ir.build import add, mul, sub
-from incal.ir.nodes import And, Domain, Expr, Ge, Gt, Int, Le, Lt, Ne, Sym
+from incal.ir.nodes import And, Domain, Expr, Frac, Ge, Gt, Int, Le, Lt, Ne, Sym
 from incal.ir.subst import free_letters, substitute
 from incal.verify.evaluate import Mpc
 from incal.verify.intervals import UnsupportedError, derivative
+from incal.verify.ode_reach import SEARCHES, Family
 from incal.verify.ode_search import (
     cleared,
     critical,
@@ -77,6 +79,13 @@ POINTS: Final = 6
 PASSES: Final = 16
 """Random points through which a solution must pass."""
 TRIES: Final = 80
+PAIR: Final = 2
+SIGNS: Final = ((1, 1), (-1, -1), (1, -1), (-1, 1))
+SIZES: Final = ((1, 1), (1, 32), (32, 1))
+KINDS: Final = tuple((a * p, b * q) for p, q in SIZES for a, b in SIGNS)
+"""What random ``y`` and ``y'`` are divided by: both signs, and one of them small."""
+SPECIAL: Final = 2
+"""Places at which starting values are looked for whose solution is easily lost."""
 MAX_DEGREE: Final = 4
 """The highest power of the highest derivative."""
 STEP: Final = Fraction(1, 64)
@@ -131,6 +140,11 @@ class Curve:
         return f"the solution through ({x}, {y}) is not in the answer"
 
 
+LOOKS: Final = 24
+ENOUGH: Final = 4
+"""Places at which an equation with letters is looked at, and at how many it must have values."""
+
+
 class _Look:
     """The search for solutions that the answer does not have."""
 
@@ -156,16 +170,34 @@ class _Look:
         self.settle_letters()
 
     def settle_letters(self) -> None:
-        """Numbers for the letters with which ``k > 0`` holds, and the given values are real:
-        ``y(0) = \\ln b``."""
+        """Numbers for the letters with which ``k > 0`` holds, the given values are real
+        (``y(0) = \\ln b``), and the equation has values (``\\sqrt{c - x^2}`` has none for
+        ``c < 0``)."""
         about = [c for c in self.places if free_letters(c) <= set(self.letters)]
         values = [e for g in self.ode.given for e in (g.at, g.value) if free_letters(e)]
+        allowed: dict[Sym, Fraction] | None = None
         for _ in range(TRIES):
             real = all(real_value(e, self.numbers()) is not None for e in values)
             if real and all(_holds(c, self.numbers()) for c in about):
-                return
+                if self.has_values():
+                    return
+                allowed = allowed or self.letters
             self.letters = {s: draw(self.rng, s) for s in self.letters}
-        raise UnsupportedError("conditions that no numbers were found for")
+        if allowed is None:
+            raise UnsupportedError("conditions that no numbers were found for")
+        self.letters = allowed
+
+    def has_values(self) -> bool:
+        """With these numbers for the letters, the equation has values at enough places."""
+        if not self.letters:
+            return True
+        rng = random.Random(repr(sorted((s.name, q) for s, q in self.letters.items())))
+        seen = 0
+        for _ in range(LOOKS):
+            x, *jets = (to_mp(draw(rng, self.x)) for _ in range(self.ode.order + 1))
+            env = self.env(x, *jets, mpmath.mpf(1))
+            seen += real_value(self.whole, env) is not None
+        return seen >= ENOUGH
 
     # -- values ----------------------------------------------------------------
     def numbers(self) -> dict[Sym, Mpc]:
@@ -466,10 +498,10 @@ class _Look:
                 return bool(near) and self.is_small(v, x0, y0, slope)
         return False
 
-    def is_small(self, v: Mpc, x: Mpc, y: Mpc, p: Mpc) -> bool:
+    def is_small(self, v: Mpc, x: Mpc, y: Mpc, *rest: Mpc) -> bool:
         """``v = F(x, y, p)`` is 0, and not just small as ``\\frac{1}{x + y^2}`` is for every
         large ``y``: it is much smaller than next to the curve."""
-        beside = [self.residual(x, y + side, p) for side in (-1, 1)]
+        beside = [self.residual(x, y + side, *rest) for side in (-1, 1)]
         known = [abs(w) for w in beside if w is not None]
         return v == 0 or not known or bool(abs(v) < max(known) * mpmath.mpf(10) ** -4)
 
@@ -531,39 +563,117 @@ class _Look:
 
     # -- higher order ----------------------------------------------------------
     def starting_values(self) -> Verification:
-        """The answer has a solution for random ``y, y', …`` at random ``x``."""
-        n = self.ode.order
-        found = 0
-        for _ in range(POINTS):
-            x, start = self.number(), [self.number() for _ in range(n)]
-            found += any(self.reaches(p, x, start) for p in self.parts)
-        method = f"the answer fits {found} of {POINTS} random starting values"
-        return _verdict(VStatus.FAILED if found < POINTS // 2 else VStatus.NUMERIC, method)
+        """The answer has a solution for random ``y, y', …`` at random ``x``, for those with
+        ``y^{(n)} = 0``, which are often lost, and it has every solution ``y = c``."""
+        n, seen = self.ode.order, 0
+        families = [Family(p, n) for p in self.parts if len(p.constants) <= n]
+        for x, start in self.starts_to_try():
+            for top in self.tops_or_none(x, start):
+                wanted = [*start] if top is None else [*start, top]
+                if self.reaches(families, x, wanted):
+                    continue
+                shown = ", ".join(mpmath.nstr(v, 6) for v in (x, *wanted))
+                return _verdict(VStatus.FAILED, f"no listed solution has the values {shown}")
+            seen += 1
+        if seen < POINTS:
+            return _verdict(VStatus.UNKNOWN, f"the equation has values at {seen} places only")
+        return _verdict(VStatus.NUMERIC, f"the answer fits {seen} random starting values")
 
-    def reaches(self, part: Branch, x: Mpc, start: list[Mpc]) -> bool:
-        """There are constants with which the branch has the values ``start``."""
-        if len(part.constants) != len(start) or part.formula is None:
-            return False
-        rows = part.derivatives(len(start) - 1)
-
-        def gaps(*constants: Mpc) -> list[Mpc]:
-            env = self.env(x, constants=dict(zip(part.constants, constants, strict=True)))
-            out = []
-            for r, wanted in zip(rows, start, strict=True):
-                v = real_value(r, env)
-                if v is None:
-                    raise ZeroDivisionError
-                out.append(v - wanted)
-            return out
-
-        for _ in range(12):
-            guess = [self.number() for _ in start]
-            try:
-                mpmath.findroot(gaps, guess, tol=mpmath.mpf(10) ** -30, maxsteps=40)
-            except (ValueError, ZeroDivisionError, OverflowError):
+    def starts_to_try(self) -> Iterator[tuple[Mpc, list[Mpc]]]:
+        """Random starting values, and those of solutions that are easily lost."""
+        n, zero = self.ode.order, mpmath.mpf(0)
+        left = [*KINDS]
+        for _ in range(TRIES // len(KINDS)):
+            for kind in tuple(left):
+                x, start = self.number(), self.of_kind(kind)
+                if self.is_inside(x, *start) and self.tops_or_none(x, start):
+                    left.remove(kind)
+                    yield x, start
+        for _ in range(SPECIAL):
+            x, y, rest = self.number(), self.number(), [zero] * (n - 2)
+            if not self.is_inside(x, y):
                 continue
-            return True
-        return False
+            for p in zeros(lambda p, x=x, y=y, rest=rest: self.residual(x, y, p, *rest, zero)):  # type: ignore[misc]
+                if self.has_one(x, [y, p, *rest], zero):
+                    yield x, [y, p, *rest]
+            flat = [zero] * n
+            if self.residual(x, y, *flat) == 0:
+                continue  # every number is a solution, and has been tried
+            other = self.number()
+            for c in zeros(lambda y, x=x, flat=flat: self.residual(x, y, *flat)):  # type: ignore[misc]
+                again = self.residual(other, c, *flat)
+                if again is None or abs(again) >= CLOSE:
+                    continue
+                if self.is_small(again, other, c, *flat):  # not e^{-76}
+                    yield x, [c, *flat[1:]]
+        yield from self.without_a_constant()
+
+    def of_kind(self, kind: tuple[int, int]) -> list[Mpc]:
+        """Random ``y, y', …`` with given signs and sizes. ``y'' = -yy'`` has solutions of
+        three forms, for ``y' + \\frac{y^2}{2}`` below, at and above 0, and random numbers
+        alone can be all on one side."""
+        out = [self.number() for _ in range(self.ode.order)]
+        return [abs(v) / by for v, by in zip(out, kind, strict=False)] + out[PAIR:]
+
+    def without_a_constant(self) -> Iterator[tuple[Mpc, list[Mpc]]]:
+        """``y' = e^y``, which is ``y' = e^y + C`` for ``C = 0``: a relation with ``\\frac{y}{C}``
+        in it does not have this solution."""
+        for part in self.parts if self.ode.order == PAIR else ():
+            if part.formula is not None:
+                continue
+            slope = part.derivatives(1)[1]
+            below = [
+                n.den for e in (part.lhs, part.rhs) for _, n in e.walk() if isinstance(n, Frac)
+            ]
+            for c in part.constants:
+                alone = [d for d in below if not d.free_of(c) and free_letters(d) <= {c}]
+                if slope.free_of(c) or not alone:
+                    continue
+                x, y = self.number(), self.number()
+                others = {d: self.number() for d in part.constants}
+                with mpmath.workdps(MORE * DIGITS):  # next to 0, where the slope has a value
+                    near = {**others, c: mpmath.mpf(10) ** -DIGITS}
+                    p = real_value(slope, self.env(x, y, constants=near))
+                zero = [real_value(d, {c: mpmath.mpf(0)}) == 0 for d in alone]
+                if p is not None and any(zero) and self.is_inside(x, y):
+                    yield x, [y, p]
+
+    def tops_or_none(self, x: Mpc, start: Sequence[Mpc]) -> list[Mpc | None]:
+        """The values of the highest derivative; None for one that is not looked for."""
+        try:
+            return [*self.tops(x, *start)]
+        except UnsupportedError:
+            return [None]
+
+    def has_one(self, x: Mpc, start: Sequence[Mpc], top: Mpc) -> bool:
+        """The theorem on the one solution with these values holds."""
+        n = self.ode.order
+        env = self.env(x, *start, top)
+        size = real_value(derivative(self.f, jet(self.name, n)), env)
+        rates = [real_value(derivative(self.f, jet(self.name, k)), env) for k in range(n)]
+        return size is not None and abs(size) > CLOSE and None not in rates
+
+    def reaches(self, families: Sequence[Family], x: Mpc, wanted: Sequence[Mpc]) -> bool:
+        """One of the families has the values ``y, y', …`` for some constants."""
+        env = self.env(x, wanted[0])
+
+        def fits(family: Family, goals: Sequence[Mpc], found: Env) -> bool:
+            own = {**env, **found}
+            values = [real_value(r, own) for r in family.rows]
+            near = all(v is not None and close(v, w) for v, w in zip(values, goals, strict=False))
+            return near and all(_holds(c, own) for c in self.of_answer if free_letters(c) <= {*own})
+
+        searches = [
+            (f, goals, f.ways(goals, env, self.number))
+            for f in families
+            for goals in [f.goals(wanted)]
+        ]
+        return any(
+            fits(f, goals, found)
+            for way in range(SEARCHES)
+            for f, goals, ways in searches
+            for found in (ways[way] if way < len(ways) else ())
+        )
 
 
 class _Member:

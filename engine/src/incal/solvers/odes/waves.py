@@ -20,8 +20,6 @@ from incal.ir.build import num, power
 from incal.ir.nodes import (
     Add,
     Apply,
-    Const,
-    ConstKind,
     Expr,
     Frac,
     Int,
@@ -36,6 +34,7 @@ from incal.solvers.integral.common import constant_coefficients
 from incal.solvers.odes.common import (
     ONE,
     ZERO,
+    E,
     evaluated,
     minus,
     neat,
@@ -47,7 +46,6 @@ from incal.solvers.odes.common import (
 )
 from incal.verify.evaluate import mp_value
 
-E: Final = Const(ConstKind.E)
 HALF: Final = Fraction(1, 2)
 MAX_POWER: Final = 8
 

@@ -66,6 +66,7 @@ from incal.ir.nodes import (
 from incal.ir.normal import canonical_key, rational_value
 from incal.ir.subst import substitute
 from incal.verify.evaluate import exact_value
+from incal.verify.positive import sign_where
 from incal.verify.signs import number_sign
 
 Compare = Callable[[Expr, Expr, tuple[Expr, ...]], Verification]
@@ -73,6 +74,8 @@ OK = (VStatus.PASSED, VStatus.NUMERIC)
 SAMPLES = 3
 """Random points at which a ratio is evaluated to guess a constant."""
 MAX_DEGREE = 12
+HIGHEST_POWER = 4
+"""``u^2``, ``u^3`` and ``u^4`` are recognized when they are multiplied out, for ``u \\ne 0``."""
 EXPANDED = Options(factor=False, expand=True, combine=True)
 """Products of sums multiplied out and like terms combined."""
 
@@ -364,12 +367,26 @@ class Facts:
             if (x is not None and not c.free_of(x)) or not isinstance(c, (Ne, Gt, Lt, Ge, Le)):
                 continue
             d = _gap(c.rhs, c.lhs) if isinstance(c, (Lt, Le)) else _gap(c.lhs, c.rhs)
+            self._parts_have_values(c)
             if isinstance(c, Ne):
                 self.nonzero_known.append(d)
+                if isinstance(d, Root):  # \sqrt a is not 0, so neither is a
+                    even = isinstance(d.index, Int) and d.index.value % 2 == 0
+                    (self.positive_known if even else self.nonzero_known).append(d.radicand)
             elif isinstance(c, (Gt, Lt)):
                 self.positive_known.append(d)
             else:
                 self.nonnegative_known.append(d)
+        apart = {canonical_key(d) for d in self.nonzero_known}
+        self.positive_known += [d for d in self.nonnegative_known if canonical_key(d) in apart]
+
+    def _parts_have_values(self, c: Expr) -> None:
+        """A condition that holds has a value: ``\\frac{g}{L} > 0`` says ``L \\ne 0`` too."""
+        for _, n in c.walk():
+            if isinstance(n, Frac) and rational_value(n.den) is None:
+                self.nonzero_known.append(n.den)
+            elif isinstance(n, Root) and isinstance(n.index, Int) and n.index.value % 2 == 0:
+                self.nonnegative_known.append(n.radicand)
 
     def check(self, a: Expr, b: Expr) -> Verification:
         """``a ≡ b`` where the conditions hold (``unknown`` without a
@@ -411,7 +428,7 @@ class Facts:
         known = self._known(e, self.positive_known)
         if known is not None:
             return known
-        return self._sum_sign(e)
+        return self._sum_sign(e) or sign_where(e, self.where) or None
 
     def _power_sign(self, e: Pow) -> int | None:
         k = rational_value(e.exp)
@@ -439,6 +456,8 @@ class Facts:
         n = self._number(e)
         if n is not None:
             return n != 0
+        if e in self.nonzero_known:
+            return True
         if isinstance(e, Neg):
             return self.nonzero(e.arg)
         if isinstance(e, Mul):
@@ -454,6 +473,11 @@ class Facts:
             return True
         if self.sign(e) is not None or self._nonzero_over_common(e):
             return True
+        powers: list[Expr] = [
+            Pow(d, Int(k)) for d in self.nonzero_known for k in range(2, HIGHEST_POWER + 1)
+        ]
+        if self._known(e, powers) is not None:
+            return True  # a^2 + 2a + 1 for a \ne -1
         split = common_factor(e)
         if split is None:
             return False

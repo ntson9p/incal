@@ -24,7 +24,7 @@ class RNum:
 
 @dataclass(frozen=True, slots=True)
 class RLetter:
-    """One Latin letter."""
+    """One Latin letter, or a letter with a number as index (``x_0``, ``omega_0``)."""
 
     name: str
     span: Span

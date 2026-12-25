@@ -6,6 +6,7 @@ the case under test."""
 
 from __future__ import annotations
 
+import mpmath
 import pytest
 
 from incal.core.steps import VStatus
@@ -14,6 +15,7 @@ from incal.ir.subst import substitute
 from incal.parse import parse_latex
 from incal.router.odes import ode_problem
 from incal.verify.intervals import UnsupportedError
+from incal.verify.ode_search import zeros
 from incal.verify.ode_solutions import complete
 from incal.verify.odes import Ode, branches, fits, solves, worst
 
@@ -101,6 +103,11 @@ def test_complete_answers_are_accepted(source: str, parts: list[str]) -> None:
         (r"y'' + 4y = 0", [r"y = C\cos(2x)"]),
         (r"y'' + 4y = 0", [r"y = C_1\cos(2x) + C_2\cos(2x)"]),
         (r"y'' - y = 0", [r"y = C_1e^x + C_2\cdot 3e^x"]),
+        # the solutions between two bounds and the constants; those with \tan have no bounds
+        (r"y'' + yy' = 0", [r"y = 2C_1\tanh(C_1x+C_2)", "y = C_1"]),
+        (r"y'' + yy' = 0", [r"y = -2C_1\tan(C_1x+C_2)", "y = C_1"]),
+        # the solutions without bounds, and those that do not come to y = C
+        (r"y'' = 2yy'", [r"y = C_1\tan(C_1x+C_2)", r"y = -C_1\tanh(C_1x+C_2)"]),
     ],
 )
 def test_answers_without_all_solutions_are_refused(source: str, parts: list[str]) -> None:
@@ -333,3 +340,31 @@ def test_a_condition_does_not_hide_a_wrong_part(
     source: str, parts: list[str], given: tuple[str, ...]
 ) -> None:
     assert verdicts(source, *parts, given=given)[0] is VStatus.FAILED
+
+
+@pytest.mark.parametrize(
+    ("equation_with_a_letter", "part"),
+    [
+        (r"y' = \frac{x}{\sqrt{c-x^2}}", r"y = -\sqrt{c-x^2}"),  # no values for c < 0
+        (r"y' = \frac{cx}{\sqrt{1-c^2x^2}}", r"y = -\frac{\sqrt{1-c^2x^2}}{c}"),
+        (r"y'' = \sqrt{a-x}", r"y = \frac{4(a-x)^{\frac{5}{2}}}{15} + C_1x"),
+    ],
+)
+def test_letters_for_which_the_equation_has_values(equation_with_a_letter: str, part: str) -> None:
+    right, all_of_them = verdicts(equation_with_a_letter, part + " + C", given=("c > 0",))
+    assert right in GOOD
+    assert all_of_them in GOOD
+    assert verdicts(equation_with_a_letter, part, given=("c > 0",))[1] is VStatus.FAILED
+
+
+def test_zeros_next_to_the_place_where_a_function_ends() -> None:
+    r"""``\sqrt{332-y^2} - 2`` has its zeros at ``\pm\sqrt{328}``, and no values from
+    ``\sqrt{332}`` on: the sign changes on a very short way."""
+
+    def g(y: mpmath.mpf) -> mpmath.mpf | None:
+        return mpmath.sqrt(332 - y * y) - 2 if y * y <= 332 else None
+
+    with mpmath.workdps(30):
+        found = zeros(g)
+        for sign in (1, -1):
+            assert any(abs(y - sign * mpmath.sqrt(328)) < mpmath.mpf(10) ** -12 for y in found)

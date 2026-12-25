@@ -13,8 +13,6 @@ from incal.ir.build import PI, frac, num, power
 from incal.ir.nodes import (
     Add,
     Apply,
-    Const,
-    ConstKind,
     Expr,
     Frac,
     Int,
@@ -29,6 +27,7 @@ from incal.ir.subst import substitute
 from incal.solvers.odes.common import (
     ONE,
     ZERO,
+    E,
     evaluated,
     factors_of,
     minus,
@@ -41,7 +40,6 @@ from incal.solvers.odes.common import (
     whole_number,
 )
 
-E: Final = Const(ConstKind.E)
 PLACES: Final[tuple[Expr, ...]] = (
     ZERO,
     ONE,

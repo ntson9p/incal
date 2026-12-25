@@ -13,7 +13,7 @@ from fractions import Fraction
 from functools import cached_property
 from itertools import islice
 from math import gcd, lcm, prod
-from typing import Final
+from typing import Any, Final
 
 from incal.algebra.closed_form import closed_form
 from incal.algebra.simplify import simplified, tidy
@@ -26,6 +26,8 @@ from incal.ir.nodes import (
     Add,
     And,
     Apply,
+    Const,
+    ConstKind,
     Eq,
     Expr,
     Frac,
@@ -51,6 +53,7 @@ from incal.verify.real_values import is_complex, undefined_part
 
 ZERO: Final = Int(0)
 ONE: Final = Int(1)
+E: Final = Const(ConstKind.E)
 SURE: Final = (VStatus.PASSED, VStatus.NUMERIC)
 PM: Final = Meta(hints=("pm",))
 
@@ -145,11 +148,15 @@ class Question:
     edge: bool = False
     """The equation has no value at the starting place, ``y' = \\frac{1}{2\\sqrt x}`` with
     ``y(0) = 1``: a solution next to it can still have the given value there."""
+    plain: Callable[[Expr], Expr] | None = field(default=None, compare=False, repr=False)
+    """Leaves out bars, on an interval where the sign of ``1 - x^2`` is known."""
     integrals: Integrals = field(default_factory=dict, compare=False, repr=False)
     """The integrals looked for: several methods, and the question with and without its
     starting values, need the same ones."""
     missing: list[tuple[Expr, Sym]] = field(default_factory=list, compare=False, repr=False)
     """The integrals that were not found, which takes the longest."""
+    checked: dict[object, Any] = field(default_factory=dict, compare=False, repr=False)
+    """What was found about answers: several methods lead to the same ones."""
 
     @property
     def x(self) -> Sym:
@@ -251,7 +258,10 @@ class Question:
         value = _plain_logs(found.result)
         if self.positive and v == self.x:
             value = substitute(value, {Apply("abs", (v,)): v})
-        value = short_roots(short_insides(shortest(value, expand(value)), v))
+        value = short_roots(joined_roots(short_insides(shortest(value, expand(value)), v)))
+        value = _without_log_factors(value, v)
+        if self.plain is not None and v == self.x:
+            value = self.plain(value)
         return without_constants(value, v), (subproblem(goal, found),)
 
 
@@ -270,8 +280,33 @@ def _needs_positive(n: Expr, x: Sym) -> bool:
     return isinstance(n, Apply) and n.fn == "ln" and n.args == (x,)
 
 
+def _without_log_factors(e: Expr, v: Sym) -> Expr:
+    """``\\ln|e^{2x}|`` for ``\\ln|Ce^{2x}|``: they differ by a constant, and the second one says
+    nothing for ``C = 0``. For a term of a sum only, where a constant can go."""
+    if isinstance(e, Add):
+        return total(*(_without_log_factors(t, v) for t in e.terms))
+    if isinstance(e, Neg):
+        return minus(_without_log_factors(e.arg, v))
+    if isinstance(e, Frac) and e.den.free_of(v):
+        above = _without_log_factors(e.num, v)
+        parts = above.terms if isinstance(above, Add) else (above,)
+        return e if above == e.num else total(*(neat(quotient(t, e.den)) for t in parts))
+    if isinstance(e, Mul):
+        moving = [f for f in e.factors if not f.free_of(v)]
+        if len(moving) == 1 and moving[0] != (new := _without_log_factors(moving[0], v)):
+            return product(*(new if f is moving[0] else f for f in e.factors))
+    if isinstance(e, Apply) and e.fn == "ln":
+        inside = e.args[0]
+        bare = inside.args[0] if isinstance(inside, Apply) and inside.fn == "abs" else inside
+        moving = [f for f in factors_of(bare) if not f.free_of(v)]
+        if len(moving) == 1 and isinstance(moving[0], Pow) and moving[0].base == E:
+            return moving[0].exp
+    return e
+
+
 def _plain_logs(e: Expr) -> Expr:
-    """``\\ln(1 + x^2)`` for ``\\ln|1 + x^2|``, and ``|\\frac{u}{v}|`` for ``\\frac{|u|}{|v|}``"""
+    """``\\ln(1 + x^2)`` for ``\\ln|1 + x^2|``, ``x`` for ``\\ln(e^x)``, and ``|\\frac{u}{v}|``
+    for ``\\frac{|u|}{|v|}``"""
     bars: dict[Expr, Expr] = {
         n: Apply("abs", (Frac(n.num.args[0], n.den.args[0]),))
         for _, n in e.walk()
@@ -286,7 +321,16 @@ def _plain_logs(e: Expr) -> Expr:
         for _, n in e.walk()
         if isinstance(n, Apply) and n.fn == "abs" and is_positive(n.args[0])
     }
-    return substitute(e, new)
+    e = substitute(e, new)
+    powers: dict[Expr, Expr] = {
+        n: n.args[0].exp
+        for _, n in e.walk()
+        if isinstance(n, Apply)
+        and n.fn == "ln"
+        and isinstance(n.args[0], Pow)
+        and n.args[0].base == E
+    }
+    return substitute(e, powers)
 
 
 def short_roots(e: Expr) -> Expr:
@@ -312,6 +356,23 @@ def short_roots(e: Expr) -> Expr:
             c, n = number if side == 0 else (1 / (number[0] * number[1]), number[1])
             value = times_sqrt(value[0] * c, value[1], n)
     return _with_number(value, *(product(*side) for side in rest))
+
+
+def joined_roots(e: Expr) -> Expr:
+    """``\\sqrt[4]{y}`` for ``\\sqrt{\\sqrt y}``, and ``y^{3/4}`` for ``(\\sqrt y)^{3/2}``: they
+    have values for the same ``y``."""
+    kids = e.children()
+    new = tuple(joined_roots(k) for k in kids)
+    e = e if new == kids else e.rebuild(new)
+    if isinstance(e, Root) and isinstance(e.index, Int):
+        inner = e.radicand
+        if isinstance(inner, Root) and isinstance(inner.index, Int):
+            return Root(inner.radicand, Int(e.index.value * inner.index.value))
+    if isinstance(e, Pow) and isinstance(e.base, Root) and isinstance(e.base.index, Int):
+        exponent = rational_value(e.exp)
+        if exponent is not None and exponent.denominator > 1:
+            return Pow(e.base.radicand, num(exponent / e.base.index.value))
+    return e
 
 
 def _with_number(value: Surd, above: Expr, below: Expr) -> Expr:
@@ -462,13 +523,19 @@ def size(e: Expr) -> int:
 
 
 def shortest(*ways: Expr) -> Expr:
-    """The shortest way to write an expression; the first of equal ones."""
-    return min(ways, key=size)
+    """The shortest way to write an expression; the first of equal ones, but ``2a`` and not
+    ``a + a``."""
+    return min(ways, key=lambda e: (size(e), _has_twins(e)))
+
+
+def _has_twins(e: Expr) -> bool:
+    return any(isinstance(n, Add) and len({*n.terms}) < len(n.terms) for _, n in e.walk())
 
 
 def neat(e: Expr) -> Expr:
     """``e`` worked out, in the shortest of the usual forms. No new functions come in:
     ``\\frac{1}{\\cos x}`` does not become ``\\sec x``."""
+    e = joined_roots(e)
     ways = [tidy(e), closed_form(e)]
     other = simplified(e)
     if functions(other) <= functions(e):

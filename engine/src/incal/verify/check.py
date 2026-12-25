@@ -157,15 +157,15 @@ SUM_SCALES = (2, 4)
 """The same for sums: their letters are up to 12 already."""
 
 
-def _scales(conditions: tuple[Expr, ...], *sides: Expr) -> list[int]:
+def _scales(conditions: tuple[Expr, ...], *sides: Expr, wider: bool = False) -> list[int]:
     """The scale of each draw: :data:`MAX_DRAWS` usual ones, then as many
-    wider ones when there are conditions (used only if the usual draws
-    give fewer than 3 points); smaller ones for sums, whose bounds they
-    are."""
+    wider ones when there are conditions, or where a side can have values
+    only far out, ``\\sqrt{2u - 9}`` (used only if the usual draws give
+    fewer than 3 points); smaller ones for sums, whose bounds they are."""
     has_sums = any(isinstance(n, BigOperator) for e in sides for _, n in e.walk())
     scales = SUM_SCALES if has_sums else CONDITION_SCALES
-    wider = [scales[i % len(scales)] for i in range(MAX_DRAWS)]
-    return [1] * MAX_DRAWS + (wider if conditions else [])
+    second = [scales[i % len(scales)] for i in range(MAX_DRAWS)]
+    return [1] * MAX_DRAWS + (second if conditions or wider else [])
 
 
 def _symbols(a: Expr, b: Expr) -> tuple[Sym, ...]:
@@ -703,8 +703,10 @@ def _derivative_check(  # noqa: PLR0917 - one sampling loop
     real_problem = not complex_values and any(s.domain is not Domain.COMPLEX for s in syms)
     edges = may_have_edges(da)
     poles = _denominators(da, db, *sides)
-    for _ in range(MAX_DRAWS):
-        env_q = {s: _draw(rng, s) for s in syms}
+    for i, scale in enumerate(_scales(conditions, da, db, wider=real_problem)):
+        if i == MAX_DRAWS and agreed >= 3:
+            break  # the usual points were enough
+        env_q = {s: _draw(rng, s) * scale for s in syms}
         if not _admissible(conditions, env_q) or _at_pole(poles, env_q):
             continue
         env = {s: mpmath.mpf(v.numerator) / v.denominator for s, v in env_q.items()}
@@ -1025,12 +1027,14 @@ def verify_derivation(
     symbolic: SymbolicCheck | None = None,
     unknown: Sym | None = None,
     unknowns: tuple[Sym, ...] = (),
+    given: tuple[Expr, ...] = (),
 ) -> Derivation:
     """Verify every step of a derivation. The solution holds under the
     conditions its steps state (docs/05 §7), so every step is checked where
     all of them hold. ``unknown`` is the unknown of an equation, and
-    ``unknowns`` those of a system."""
-    where = derivation_conditions(d.steps)
+    ``unknowns`` those of a system. ``given`` are conditions on the letters that
+    the question or its answer states."""
+    where = tuple(dict.fromkeys((*given, *derivation_conditions(d.steps))))
     return replace(
         d, steps=tuple(verify_step(s, symbolic, where, unknown, unknowns) for s in d.steps)
     )

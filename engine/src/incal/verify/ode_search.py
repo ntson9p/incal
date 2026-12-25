@@ -6,6 +6,7 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from fractions import Fraction
 from functools import cache
+from itertools import pairwise
 from typing import Final
 
 import mpmath
@@ -43,6 +44,7 @@ GRID: Final = (
 about a million outside."""
 ASIDE: Final = mpmath.mpf(10) ** -6
 LOWEST_STEPS: Final = 130
+EDGE_STEPS: Final = 24
 EARLY: Final = 14
 """The steps after which a double zero is much closer than at the start."""
 _PI: Final = Const(ConstKind.PI)
@@ -109,7 +111,8 @@ def real_roots(coefficients: Sequence[Mpc]) -> tuple[Mpc, ...]:
 def zeros(g: Function) -> list[Mpc]:
     """Zeros of ``g`` at the places of the grid and between them: where the sign
     changes, or ``|g|`` falls at one place and rises at the next (a double zero, or two
-    zeros between the places)."""
+    zeros between the places). Where ``g`` ends between two places, as
+    ``\\sqrt{332 - y^2} - 2`` does close to 18.2, the last place with a value is one more."""
     places = [to_mp(q) for q in GRID]
     values = [g(y) for y in places]
     tiny = mpmath.mpf(10) ** -18
@@ -120,6 +123,7 @@ def zeros(g: Function) -> list[Mpc]:
             ends += [(y - ASIDE, g(y - ASIDE)), (y, None), (y + ASIDE, g(y + ASIDE))]
         else:
             ends.append((y, v))
+    ends = _with_edges(g, ends)
     falls = [None if v is None else _falls(g, y, v) for y, v in ends]
     for (a, va), (b, vb), here, there in zip(ends, ends[1:], falls, falls[1:], strict=False):
         if va is None or vb is None:
@@ -130,6 +134,24 @@ def zeros(g: Function) -> list[Mpc]:
         elif here and there is False:
             found += _lowest(g, a, b)
     return found
+
+
+def _with_edges(g: Function, ends: list[tuple[Mpc, Mpc | None]]) -> list[tuple[Mpc, Mpc | None]]:
+    """The places, and those at which ``g`` stops to have a value."""
+    out = ends[:1]
+    for (a, va), (b, vb) in pairwise(ends):
+        if (va is None) != (vb is None) and b - a > 2 * ASIDE:
+            inside, outside, v = (a, b, va) if vb is None else (b, a, vb)
+            for _ in range(EDGE_STEPS):
+                m = (inside + outside) / 2
+                w = g(m)
+                if w is None:
+                    outside = m
+                else:
+                    inside, v = m, w
+            out.append((inside, v))
+        out.append((b, vb))
+    return out
 
 
 def _falls(g: Function, y: Mpc, v: Mpc) -> bool:

@@ -4,8 +4,8 @@
 answer, what happens to solutions that a method loses, what is answered when no
 formula exists, and which systems belong to Phase 5 (§4), each the recommended
 option. §2, §3 and §5 (without the systems) are built (P5.9), and the equations of
-the first order with their steps (P5.10); the other methods of §6 are the work
-packages P5.11 to P5.13.
+the first order (P5.10) and of a higher order (P5.11) with their steps; systems and
+equations without a formula are the work packages P5.12 and P5.13.
 
 ## Context
 A differential equation asks for functions, not for numbers. Three things are
@@ -133,8 +133,18 @@ twice or for a derivative higher than the highest one in the equation.
   that goes to the given value is the answer, with `x > 0`, and a note says so.
 - **Bars:** where the interval fixes the sign, the formula has none:
   `y' = \frac{1}{x},\ y(-1) = 0` gives `y = \ln(-x)` for `x < 0`.
+- **An interval without starting values:** when the factor of the highest derivative
+  is 0 somewhere, and the integrals have a formula only between such places, the
+  answer is for one interval: `(1-x^2)y' - xy = 1` gives
+  `y = \frac{\arcsin x + C}{\sqrt{1-x^2}}` for `-1 < x < 1`. The first step says so. It is
+  the interval of the starting value, or else the one where the factor is positive
+  as it is written.
+- **Values at two places** (boundary values) can leave a constant open, or
+  contradict each other: `y'' + y = 0,\ y(0) = 0` gives `y = C_2\sin x` with `y(\pi) = 0`,
+  and `y \in \varnothing` with `y(\pi) = 1`.
 - **Letters** in the equation give the main case with its conditions (ADR-0017 §8):
-  `y'' + ky = 0` is answered for `k > 0`.
+  `y'' + ky = 0` is answered for `k > 0`, and `my'' + cy' + ky = 0` for
+  `c^2 - 4km > 0`.
 - **A second value** gives a letter of the equation (`y' = ky,\ y(0) = 1,\ y(1) = 2`
   gives `k = \ln 2`), or is checked: it belongs to the same solution only when that
   solution holds between the two places. `y' = y^2` with `y(0) = 1` ends at
@@ -177,9 +187,15 @@ condition with a constant concerns only the parts of the answer that have it.
   equation has the root of 0, and on which two slopes meet (envelopes). `y' = y^2`
   with `y = -\frac{1}{x+C}` fails on `y = 0`, `y = xy' + (y')^2` with `y = Cx + C^2` on
   `y = -\frac{x^2}{4}`. The status is `numeric`.
-- *Higher order, not linear:* the answer has a solution for random starting values. An
-  answer with fewer solutions is refused; more is not claimed, and the answer is
-  called the general solution, not every solution.
+- *Higher order, not linear:* the answer has a solution for starting values of every
+  kind: `y` and `y'` with both signs, of the usual size, and each of them small. The
+  constants are found from a formula, by the secant method for one of them, or by
+  Newton's method. An answer with fewer solutions is refused; more is not claimed, and
+  the answer is called the general solution, not every solution. The kinds came from
+  random testing: with starting values that happened to lie on one side, the check had
+  accepted `y = 2C_1\tanh(C_1x + C_2)` for `y'' + yy' = 0`, without the solutions with `\tan`.
+- *Letters* get random numbers for which the conditions hold and the equation has
+  values: `y' = \frac{x}{\sqrt{c - x^2}}` is looked at for a `c > 0`.
 - *Starting values at one place:* when the equation is smooth there and has one value
   for `y^{(n)}`, exactly one solution has them (Picard's theorem). Otherwise the check
   says that there can be more, and so does the answer. For boundary values only the
@@ -253,15 +269,36 @@ before 3. An equation in which `y'` is not alone is Clairaut's equation, or of
 degree 2 in `y'`: then it is two equations, one for each slope, whose answers are
 put together, with their envelope.
 
-Higher order, and what is left:
+Higher order (built in P5.11):
 
-9. Linear, constant coefficients: characteristic equation, undetermined coefficients,
-   else variation of parameters.
-10. Cauchy–Euler: `y = x^r`.
-11. `y''` without `y` (`v = y'`) or without `x` (`v(y) = y'`).
-12. The answer engines (ADR-0012): their answer is shown only after the checks of
-    §5, completed with the solutions that the check finds missing.
-13. A power series and decimal values.
+1. `y^{(n)} = f(x)`: integrate `n` times.
+2. Linear with constant coefficients, also after a division (`xy'' + xy = 0`): the
+   characteristic equation. For a right side other than 0, one solution of the whole
+   equation: with unknown coefficients when the right side is a sum of polynomials
+   times `e^{ax}`, `\cos bx` and `\sin bx`, else by variation of parameters.
+3. Cauchy–Euler, also in `x - a`: `y = \lvert x\rvert^r`, and `\ln\lvert x\rvert` in the place of `x`.
+4. The equation is a derivative as it stands: `(1+x^2)y'' + 4xy' + 2y = 0` is
+   `\left((1+x^2)y' + 2xy\right)' = 0`, and `yy'' + (y')^2 = x` is `(yy')' = x`. An equation of a
+   lower order with one more constant is left.
+5. Without `y`: `v = y'`. Without `x`: `y' = v(y)`. Both equations of the first order go
+   through the methods above. Where a formula divides by a constant, `C = 0` is a case
+   of its own: `y'' = 2yy'` has `y = C_1\tan(C_1x + C_2)`, `y = -\frac{1}{x + C_1}`, one more
+   family and `y = C_1`.
+6. Linear of order 2 with one solution that is easy to see (a polynomial up to
+   degree 6, `e^{kx}`, `\frac{1}{x}`, `\frac{\sin x}{x}` and some more): `y = uy_1` leaves an equation of
+   the first order for `u'`. `(1-x^2)y'' - 2xy' + 2y = 0` has `y_1 = x`.
+
+Values at one place are put into a nonlinear equation as early as possible: `y'' = 6y^2`
+with `y(0) = 1,\ y'(0) = 2` gives `(y')^2 = 4y^3` after the first integral, and `y = \frac{1}{(1-x)^2}`,
+although the equation has no simple formula for other values.
+Before that, the solver looks whether the given value of `y` is one at which `y` stays:
+`y'' + \sin y = 0,\ y(0) = \pi,\ y'(0) = 0` gives `y = \pi`.
+
+What is left:
+
+- The answer engines (ADR-0012): their answer is shown only after the checks of
+  §5, completed with the solutions that the check finds missing.
+- A power series and decimal values (P5.13).
 
 Separable comes before linear because its steps are the shorter ones when both
 apply. The order inside a class follows Boyce and DiPrima, *Elementary Differential
@@ -271,7 +308,9 @@ Equations*.
 the first one that passes every check of §5 is shown. A method that needs an engine
 for an integral is kept back while another method can do without it; its answer
 has the status `partial_steps`. An answer that is refused is tried once more for
-`x > 0` only, or for `x < 0` when the starting place is there.
+`x > 0` only, or for `x < 0` when the starting place is there. When the factor of the
+highest derivative is 0 somewhere, the methods are also tried between such places
+(`incal.solvers.odes.places`), first without engines.
 
 **Integrals** come from the solver for integrals (docs/06), with their steps
 inside the step. An integral that was looked for in vain is not looked
@@ -307,21 +346,35 @@ were not; no answer was wrong.
 - New modules: `incal.parse.differentials`, `incal.router.odes`, `incal.pipeline_ode`,
   `incal.verify.odes`, `ode_solutions` and `ode_search`; messages in `odes.ftl`. No
   schema change: new assumptions, error keys and message keys are open sets.
-- Until their solvers are built, equations of a higher order are answered `unsolved`
-  with `ode-order-not-yet` and systems with `ode-system-not-yet`. An equation of the first
-  order without an answer says why: `ode-no-formula`, `ode-values-not-used` (with the
-  solutions, when only the given values cannot be put in), `ode-values-apart`,
-  `ode-start-singular`.
+- Until their solver is built, systems are answered `unsolved` with
+  `ode-system-not-yet`. An equation without an answer says why: `ode-no-formula`,
+  `ode-values-not-used` (with the solutions, when only the given values cannot be put
+  in), `ode-values-apart`, `ode-start-singular`.
 - **What the first-order solver does not do (P5.10):**
   - A linear equation whose integral has no closed form (`y' + y\cos x = \sqrt{x}`) is
     answered "no formula". SymPy leaves the integral in its answer. Whether incal should
     say `y = e^{-\sin x}\left(\int \sqrt{x}\,e^{\sin x}\,dx + C\right)` is a question for the
     product owner before P5.13.
-  - Two values for two letters (`y' = ay + b,\ y(0) = 1,\ y(1) = 2`), a value of the slope
-    (`y'(0) = 2`), two values in an answer that stays a relation, and a value at a
-    place where only the limit of the formula exists (`xy' + y = e^x,\ y(0) = 1`).
+  - Two values for two letters (`y' = ay + b,\ y(0) = 1,\ y(1) = 2`), two values in an
+    answer that stays a relation, and a value at a place where only the limit of the
+    formula exists (`xy' + y = e^x,\ y(0) = 1`).
   - Absolute values other than `\lvert y\rvert`: `y' = \sqrt{\lvert x\rvert}` has steps
     with a gap.
+- **What the solver for higher orders does not do (P5.11):**
+  - Eigenvalue problems: `y'' + \lambda y = 0,\ y(0) = 0,\ y(\pi) = 0` asks for which
+    `\lambda` there is a solution other than 0. The answer is `y = 0` with the condition on
+    `\lambda` under which it is the only one.
+  - Characteristic equations without a formula for their roots (`y^{(5)} - y' + y = 0`);
+    decimal values follow in P5.13.
+  - Linear equations with other coefficients when no solution is easy to see
+    (`y'' + xy = 0`, `y'' + (\sin x)y' + (\cos x)y = 0`): power series, P5.13.
+  - Nonlinear equations whose second integral has no formula for `y`, or none at all
+    (`y'' = \frac{1}{4\sqrt{y}}` without values), and some whose formula is long:
+    `y'' = e^y` is answered, but not with `y(0) = 2,\ y'(0) = 0`, and `xy'' = y' + (y')^3`
+    has steps with a gap.
+  - Letters: one case is answered, with its condition (`c^2 - 4km > 0` for
+    `my'' + cy' + ky = 0`). The other cases need the condition in the question
+    (`c^2 < 4km`).
 - `y' = xy` is now printed as it was written, not as `\frac{dy}{dx} = xy`.
 - The check needs derivatives of the functions in an answer. `\operatorname{erf}`,
   `\operatorname{Ei}`, `\operatorname{li}` and the like have them; Bessel and Airy functions do not

@@ -414,12 +414,21 @@ def _is_met(need: _Need, lo: Mpc, hi: Mpc) -> bool:
     known = [v for v in values if v is not None and v > 0]
     if len(known) < len(places):
         return False
+    if _is_one_number(known):  # 1 + y - (y - x) - x: look at other places, not evenly spaced
+        more = [at(mpmath.frac(i * mpmath.phi)) for i in range(1, PLACES)]
+        others = [v for v in more if v is not None]
+        if len(others) == len(more) and _is_one_number([*known, *others]):
+            return True
     for i in range(1, len(places) - 1):
         if known[i] <= known[i - 1] and known[i] <= known[i + 1]:
             least = _least(at, places[i - 1], places[i + 1])
             if least is None or least < NOTHING * max(1, known[i]):
                 return False
     return True
+
+
+def _is_one_number(values: Sequence[Mpc]) -> bool:
+    return bool(max(values) - min(values) <= NOTHING * max(values))
 
 
 def _least(at: Callable[[Mpc], Mpc | None], a: Mpc, b: Mpc) -> Mpc | None:

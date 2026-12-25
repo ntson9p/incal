@@ -226,6 +226,15 @@ int-minus-in-front = The denominator { $q } is negative for every value of the v
 int-complete-square = We complete the square, { $q } = { $square }, to get a form from the table of integrals.
     .title = Complete the square
 
+int-clear-fractions = There is a fraction inside the denominator. We multiply the numerator and the denominator by { $d }: { $f } = { $g }.
+    .title = Clear the fraction in the denominator
+
+int-clear-exponential = We multiply the numerator and the denominator by { $d }: { $f } = { $g }. Then the numerator is the derivative of the denominator, up to a constant factor.
+    .title = Multiply by { $d }
+
+int-divide-exponential = We divide by the denominator { $q }: it goes { $c } times into the numerator { $top }, and { $r } is left. So { $f } = { $g }.
+    .title = Divide by the denominator
+
 int-conjugate = We multiply the numerator and the denominator by the conjugate { $conjugate }. Since (a + b)(a − b) = a² − b², the denominator becomes { $product }, and the roots move to the numerator: { $f } = { $g }.
     .title = Multiply by the conjugate
 

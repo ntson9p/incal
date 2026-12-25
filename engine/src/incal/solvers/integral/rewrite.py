@@ -10,6 +10,9 @@
   or under a square root, for the arctangent, arcsine and logarithm entries;
   the linear coefficient may be a surd (``x^2 + \\sqrt{2}x + 1``), and a
   product under a root is multiplied out first (``\\sqrt{x(4 - x)}``);
+* ``int.clear_fractions``: ``\\frac{1}{1 + \\frac{1}{x}} = \\frac{x}{x + 1}``;
+* ``int.clear_exponential``: ``\\frac{1}{1 + ae^{-x}} = \\frac{e^x}{e^x + a}``;
+* ``int.divide_exponential``: ``\\frac{e^x - 1}{e^x + 1} = -1 + \\frac{2e^x}{e^x + 1}``;
 * ``int.conjugate``: a denominator ``\\sqrt{x + 1} + \\sqrt{x}`` whose
   conjugate turns it into a number: ``\\frac{1}{\\sqrt{x + 1} + \\sqrt{x}}
   = \\sqrt{x + 1} - \\sqrt{x}``.
@@ -25,7 +28,7 @@ from incal.algebra.terms import Options, expand, normalize, read_sum, write_sum
 from incal.algebra.values import Surd, surd_expr, surd_of
 from incal.core.steps import Derivation, Param
 from incal.ir.build import E, add, mul, num
-from incal.ir.nodes import Add, Apply, Eq, Expr, Frac, Int, Integral, Mul, Neg, Pow, Root, Sym
+from incal.ir.nodes import Add, Apply, Eq, Expr, Frac, Int, Integral, Mul, Ne, Neg, Pow, Root, Sym
 from incal.ir.normal import canonical_key
 from incal.solvers.integral.common import (
     as_poly,
@@ -50,12 +53,13 @@ def rewritten(  # noqa: PLR0917 - the parts of one rewrite
     params: dict[str, Param],
     search: Search,
     cost: float,
+    conditions: tuple[Expr, ...] = (),
 ) -> Derivation | None:
     """``\\int f\\,dx = \\int g\\,dx`` as a step, then ``\\int g\\,dx`` solved."""
     x = node.var
     after = Integral(g, x)
     shown: dict[str, Param] = {"f": node.expr, "g": g, **params}
-    step = rewrite_step(rule_id, message, node, after, shown, cost=cost)
+    step = rewrite_step(rule_id, message, node, after, shown, cost=cost, conditions=conditions)
     rest = search.everything(after)
     if rest is None:
         return None
@@ -303,6 +307,104 @@ def _turned(q: Expr) -> Expr:
     return Add(tuple(tidy(t.arg if isinstance(t, Neg) else Neg(t)) for t in q.terms))
 
 
+# -- fractions inside of a denominator ----------------------------------------------------------
+def _clear_fractions(node: Integral, search: Search) -> Iterator[Derivation]:
+    """``\\frac{1}{1 + \\frac{1}{x}} = \\frac{x}{x + 1}``: both have a value and are equal
+    wherever the first one has a value."""
+    x, f = node.var, node.expr
+    if not isinstance(f, Frac) or not isinstance(f.den, Add):
+        return
+    terms = [t.arg if isinstance(t, Neg) else t for t in f.den.terms]
+    below = [t.den for t in terms if isinstance(t, Frac)]
+    if not any(depends(d, x) for d in below):
+        return
+    whole: Expr = Int(1)
+    for d in below:
+        if not isinstance(tidy(Frac(whole, d)), Frac):
+            continue  # it is in there already
+        whole = d if not isinstance(tidy(Frac(d, whole)), Frac) else tidy(mul(whole, d))
+    den = tidy(normalize(add(*(mul(whole, t) for t in f.den.terms)), CLEAN))
+    if any(isinstance(n, Frac) and depends(n.den, x) for _, n in den.walk()):
+        return
+    g = Frac(whole if f.num == Int(1) else tidy(mul(bracketed(f.num), bracketed(whole))), den)
+    params: dict[str, Param] = {"d": whole}
+    found = rewritten(node, g, "int.clear_fractions", "int-clear-fractions", params, search, 0.4)
+    if found is not None:
+        yield found
+
+
+def _clear_exponential(node: Integral, search: Search) -> Iterator[Derivation]:
+    """``\\frac{1}{1 + ae^{-x}} = \\frac{e^x}{e^x + a}``: the numerator is now the derivative of
+    the denominator, up to a number."""
+    x, f = node.var, node.expr
+    if not isinstance(f, Frac) or depends(f.num, x):
+        return
+    below = _with_exponential(f.den, x)
+    if below is None:
+        return
+    power = below[2]
+    if _rate(power, x) >= 0:
+        return
+    assert isinstance(f.den, Add)
+    factor = Pow(E, tidy(Neg(power.exp)))
+    den = add(*(tidy(normalize(mul(factor, t), CLEAN)) for t in f.den.terms))
+    g = Frac(factor if f.num == Int(1) else mul(bracketed(f.num), factor), den)
+    params: dict[str, Param] = {"d": factor}
+    rule = "int.clear_exponential"
+    found = rewritten(node, g, rule, "int-clear-exponential", params, search, 0.4)
+    if found is not None:
+        yield found
+
+
+def _with_exponential(e: Expr, x: Sym) -> tuple[Expr, Expr, Pow] | None:
+    """``(a, b, e^{kx})`` for ``a + be^{kx}``, with ``a`` and ``b`` free of ``x``"""
+    if not isinstance(e, Add):
+        return None
+    moving = [t for t in e.terms if depends(t, x)]
+    if len(moving) != 1:
+        return None
+    powers = [n for _, n in moving[0].walk() if isinstance(n, Pow) and n.base == E]
+    if len(powers) != 1 or not depends(powers[0], x):
+        return None
+    b = tidy(Frac(moving[0], powers[0]))
+    a = add(*(t for t in e.terms if t is not moving[0]))
+    return None if depends(b, x) else (a, b, powers[0])
+
+
+def _rate(power: Pow, x: Sym) -> Fraction:
+    """``k`` for ``e^{kx}``, 0 when it is not a number"""
+    c = constant_coefficients(power.exp, x)
+    return (rational(c[1]) if c is not None and len(c) == 2 else None) or Fraction(0)
+
+
+def _divide_exponential(node: Integral, search: Search) -> Iterator[Derivation]:
+    """``\\frac{1 - ae^{-x}}{1 + ae^{-x}} = 1 - \\frac{2ae^{-x}}{1 + ae^{-x}}``, and
+    ``\\frac{1}{1 + e^x} = 1 - \\frac{e^x}{1 + e^x}``"""
+    x, f = node.var, node.expr
+    below = _with_exponential(f.den, x) if isinstance(f, Frac) else None
+    if below is None or not isinstance(f, Frac):
+        return
+    above = _with_exponential(f.num, x)
+    if above is None and not depends(f.num, x) and _rate(below[2], x) > 0:
+        above = (f.num, Int(0), below[2])
+    if above is None or above[2] != below[2]:
+        return
+    (p, q, power), (c, b, _) = above, below
+    whole = tidy(normalize(Frac(p, c), CLEAN))
+    left = tidy(normalize(add(q, Neg(mul(whole, bracketed(b)))), CLEAN))
+    if left == Int(0):
+        return
+    rest = tidy(mul(bracketed(left), power))
+    g = add(whole, tidy(Frac(rest, f.den)))
+    params: dict[str, Param] = {"top": f.num, "c": whole, "q": f.den, "r": rest}
+    rule = "int.divide_exponential"
+    divided = any(isinstance(n, Frac) and rational(n.den) is None for _, n in whole.walk())
+    where = (Ne(c, Int(0)),) if divided else ()
+    found = rewritten(node, g, rule, "int-divide-exponential", params, search, 0.4, where)
+    if found is not None:
+        yield found
+
+
 # -- multiplying by the conjugate ------------------------------------------------------------
 def _conjugate(node: Integral, search: Search) -> Iterator[Derivation]:
     """``\\frac{N}{t_1 + t_2} = \\frac{N(t_1 - t_2)}{t_1^2 - t_2^2}`` where each
@@ -355,6 +457,9 @@ METHODS = [
     Method("int.rewrite_simplify", 0.4, _simplify),
     Method("int.expand", 0.6, _expand),
     Method("int.minus_in_front", 0.3, _minus_in_front),
+    Method("int.clear_fractions", 0.4, _clear_fractions),
+    Method("int.clear_exponential", 0.4, _clear_exponential),
+    Method("int.divide_exponential", 0.4, _divide_exponential),
     Method("int.complete_square", 0.8, _complete_square),
     Method("int.conjugate", 0.5, _conjugate),
 ]

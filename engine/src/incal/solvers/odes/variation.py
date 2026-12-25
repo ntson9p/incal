@@ -61,7 +61,8 @@ def variation(form: Linear, basis: Sequence[Expr], eq: Eq, name: str) -> tuple[E
     slopes = [_slope(rows, i, f, w) for i in range(n)]
     unknown = [_numbered("u", i, q) for i in range(1, n + 1)]
     rates = listed([Eq(_rate_of(u, x), s) for u, s in zip(unknown, slopes, strict=True)])
-    params: dict[str, Expr | str | int] = {"f": f, "W": letter}
+    function = form.named(name).function(name)
+    params: dict[str, Expr | str | int] = {"f": f, "W": letter, "y_p": function}
     key = "rates" if n == 2 else "rates-many"
     steps.append(q.fact("rates", steps[-1].after, rates, params, key=key))
     values: list[Expr] = []
@@ -75,7 +76,6 @@ def variation(form: Linear, basis: Sequence[Expr], eq: Eq, name: str) -> tuple[E
     integrals = listed([Eq(u, v) for u, v in zip(unknown, values, strict=True)])
     steps.append(q.fact("rate-integrals", rates, integrals, {}, tuple(inner)))
     value = _without_solutions(_joined(values, basis), basis, x)
-    function = form.named(name).function(name)
     whole = {"y_p": function, "sum": total(*(product(u, y) for u, y in _named_pairs(q, n)))}
     return value, q.fact("variation", eq, Eq(function, value), whole, tuple(steps))
 
@@ -144,13 +144,18 @@ def _joined(values: Sequence[Expr], basis: Sequence[Expr]) -> Expr:
 
 
 def _without_solutions(e: Expr, basis: Sequence[Expr], x: Sym) -> Expr:
-    """Without the terms that are multiples of a ``y_i``: the constants take them up."""
-    kept = []
-    for t in terms_of(e):
-        ratios = (neat(quotient(t, y)) for y in basis)
-        if not any(r.free_of(x) for r in ratios):
-            kept.append(t)
-    return total(*kept) if kept else ZERO
+    """Without the terms that are multiples of a ``y_i``: the constants take them up. For
+    ``y_1 = e^x`` this makes ``e^x(\\ln x - 1)`` to ``e^x\\ln x``."""
+
+    def kept(terms: Sequence[Expr]) -> list[Expr]:
+        return [t for t in terms if not any(neat(quotient(t, y)).free_of(x) for y in basis)]
+
+    found = []
+    for t in kept(terms_of(e)):
+        apart = terms_of(expand(t))
+        fewer = kept(apart)
+        found.append(t if len(fewer) == len(apart) else shortest(t, _short(total(*fewer))))
+    return total(*found) if found else ZERO
 
 
 __all__ = ["determinant", "variation"]

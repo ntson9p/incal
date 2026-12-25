@@ -21,8 +21,6 @@ from incal.ir.build import PI, frac, num, power
 from incal.ir.nodes import (
     Add,
     Apply,
-    Const,
-    ConstKind,
     Eq,
     Expr,
     Frac,
@@ -44,6 +42,7 @@ from incal.solvers.odes.common import (
     ONE,
     PM,
     ZERO,
+    E,
     Question,
     functions,
     minus,
@@ -56,7 +55,6 @@ from incal.solvers.odes.common import (
     total,
 )
 
-E: Final = Const(ConstKind.E)
 MAX_STAGES: Final = 12
 TWO: Final = Int(2)
 INVERSES: Final = {"arctan": "tan", "arcsin": "sin", "arccos": "cos", "arsinh": "sinh"}

@@ -169,6 +169,7 @@ EQUATIONS = [
     r"x^2-6ax+9a^2=b^2",
     r"x^2+2ax-3a^2=0",
     r"3x^2+5ax-2a^2=0",
+    r"v_0t=\omega_0,\ t",
 ]
 
 
@@ -402,6 +403,11 @@ VERDICTS = [
     ("x(ax+b)=0", "ax+b=0", [], False),
     ("ax+b=0", r"x=-\frac{b}{a}", [], False),
     ("x^2=a", r"x=\sqrt{a} \text{ or } x=-\sqrt{a}", [], False),
+    # a \ge 0 and a \ne 0, or \sqrt a \ne 0, say that a is positive
+    (r"\sqrt{a}x=b", r"x=\frac{b}{\sqrt{a}}", [r"a \ge 0", r"a \ne 0"], True),
+    (r"\sqrt{a}x=b", r"x=\frac{b}{\sqrt{a}}", [r"\sqrt{a} \ne 0"], True),
+    (r"(a^2-b^2)x>1", r"x>\frac{1}{a^2-b^2}", ["a>b", "b>0"], True),
+    (r"(a^2-b^2)x>1", r"x>\frac{1}{a^2-b^2}", ["a>b"], False),
 ]
 
 
@@ -470,6 +476,16 @@ def test_parametric_system_certificates(
 
     agree = all(solutions(a, pt) == solutions(b, pt) for pt in points)
     assert agree == certified or not certified
+
+
+def test_a_letter_that_can_be_0_below_a_root_is_not_certified() -> None:
+    x = Sym("x")
+    before, after = p(r"\sqrt{a}x=b"), p(r"x=\frac{b}{\sqrt{a}}")
+    found = same_solutions(before, after, x, compare, (p(r"a \ge 0"),))
+    assert found.status not in (VStatus.PASSED, VStatus.NUMERIC), found.method
+    X = to_sympy(x)
+    both = {to_sympy(p(s)): sympy.Integer(0) for s in "ab"}  # 0 = 0, and no value for x
+    assert _sympy_set(before, X, both) != _sympy_set(after, X, both)
 
 
 # -- the unknown -----------------------------------------------------------------------------

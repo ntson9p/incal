@@ -12,11 +12,11 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import replace
-from typing import Final
+from typing import Any, Final
 
 from incal.core.rules import Context, Solver
 from incal.core.steps import Derivation, Step, StepKind, Verification, VStatus
-from incal.ir.nodes import Expr, Gt, In, Int, Lt, Sym, Tuple
+from incal.ir.nodes import Apply, Expr, Gt, In, Int, Lt, Sym, Tuple
 from incal.ir.normal import rational_value
 from incal.pipeline_analysis import unsolved
 from incal.pipeline_recurrence import symbolic_check
@@ -26,8 +26,9 @@ from incal.present.messages import Bundle, MathValue
 from incal.present.schema import SolutionDoc
 from incal.present.text import to_text
 from incal.router.problem import Problem
-from incal.solvers.odes.common import Names, OdeError, Question, Solution, either
+from incal.solvers.odes.common import Names, OdeError, Question, Solution, either, equations
 from incal.solvers.odes.letters import with_letters
+from incal.solvers.odes.places import has_places, on_an_interval
 from incal.solvers.odes.solver import solutions
 from incal.solvers.odes.starting import (
     given_statement,
@@ -37,7 +38,8 @@ from incal.solvers.odes.starting import (
     without_value,
 )
 from incal.solvers.odes.starting_higher import with_all_values
-from incal.verify.check import worst_status
+from incal.solvers.odes.stepwise import at_rest, values_on_the_way
+from incal.verify.check import SymbolicCheck, worst_status
 from incal.verify.intervals import UnsupportedError
 from incal.verify.ode_intervals import on_one_interval, only_one
 from incal.verify.ode_solutions import EDGE, ELSEWHERE, SEVERAL, complete
@@ -115,18 +117,55 @@ def confirmed_answers(q: Question) -> Iterator[tuple[Solution, Derivation, Verif
                 yield none, *checked
             return
     kept: tuple[Solution, Derivation, Verification] | None = None
-    for found in solutions(general):
+    for found in values_on_the_way(q) if q.ode.given else ():
+        last = with_letters(q.ode, found)
+        own = confirmed(q.ode, last, q.checked)
+        if own is not None and not has_gap(own[0].steps):
+            kept = (last, *own)
+            break
+        kept = kept or (None if own is None else (last, *own))
+    if kept is not None and _is_formula(kept[0]) and not has_gap(kept[1].steps):
+        yield kept
+        return
+    for found in _ways(q, general):
         if kept is not None and has_gap(found.steps):
             continue
         shown = _first(q, found)
         if shown is None:
             continue
         if not has_gap(shown[1].steps):
-            yield shown
+            better = kept is None or has_gap(kept[1].steps) or _is_formula(shown[0])
+            yield shown if better or kept is None else kept
             return
         kept = kept or shown  # another method can do without the engine
+    for found in at_rest(q) if kept is None else ():
+        own = confirmed(q.ode, found, q.checked)
+        kept = None if own is None else (found, *own)
     if kept is not None:
         yield kept
+
+
+def _ways(q: Question, general: Question) -> Iterator[Solution]:
+    """The solutions with constants. When the factor of the highest derivative is 0 somewhere,
+    the rules come first, also on an interval between such places; an engine would find the
+    integral with the bars in it, which is long."""
+    special = has_places(q)
+    if special and q.ctx.fallback is not None:
+        own = replace(q, ctx=replace(q.ctx, fallback=None), integrals={}, missing=[])
+        yield from solutions(replace(own, ode=general.ode))
+        yield from on_an_interval(own, solutions)
+    yield from solutions(general)
+    if special:
+        yield from on_an_interval(q, solutions)
+
+
+def _is_formula(found: Solution) -> bool:
+    """``y = …``, not a relation of ``x`` and ``y``"""
+    return all(
+        isinstance(part, In)
+        or all(isinstance(eq.lhs, Apply) and not eq.rhs.contains(eq.lhs) for eq in equations(part))
+        for part in found.parts
+    )
 
 
 def _at_edge(
@@ -156,7 +195,7 @@ def _first(q: Question, found: Solution) -> tuple[Solution, Derivation, Verifica
         way = with_values if q.order == 1 else with_all_values
         for one in way(q, general) if q.ode.given else (general,):
             last = with_letters(one.ode or q.ode, one)
-            shown = confirmed(q.ode, last)
+            shown = confirmed(q.ode, last, q.checked)
             if shown is not None:
                 return last, *shown
     return None
@@ -170,6 +209,8 @@ def has_gap(steps: Iterable[Step]) -> bool:
 def _on_one_side(q: Question, found: Solution) -> Iterator[Solution]:
     """The answer for ``x > 0`` only, or for ``x < 0`` when the starting place is there."""
     side: Expr = Gt(q.x, Int(0))
+    if q.order > 1 and all(eq.free_of(q.x) for eq in q.equation.children()):
+        return  # every place is like any other one
     if q.ode.given:
         at = rational_value(q.ode.given[0].at)
         if at == 0:
@@ -210,8 +251,11 @@ def _nothing(ode: Ode, found: Solution) -> tuple[Derivation, Verification] | Non
     return d, Verification(status, "the equation at the starting place")
 
 
-def confirmed(asked: Ode, found: Solution) -> tuple[Derivation, Verification] | None:
-    """The solution with its checks, when every step and the answer pass."""
+def confirmed(
+    asked: Ode, found: Solution, known: dict[object, Any]
+) -> tuple[Derivation, Verification] | None:
+    """The solution with its checks, when every step and the answer pass. ``known`` keeps the
+    checks of answers, to which other steps can lead too."""
     symbolic = symbolic_check()
     steps: tuple[Step, ...] = ()
     before = found.general
@@ -227,8 +271,30 @@ def confirmed(asked: Ode, found: Solution) -> tuple[Derivation, Verification] | 
     if isinstance(answer, In):
         way = _no_solution if asked.order == 1 else _contradicted
         return way(asked, found, steps)
+    first = found.general
+    key = (ode, asked.given, answer, found.where, first and (first.parts, first.where))
+    if key not in known:
+        known[key] = _checked(asked, ode, found, symbolic)
+    if known[key] is None:
+        return None
+    own, whole = known[key]
+    d = Derivation(problem_of(asked), answer, found.steps, 0.0)
+    d = verify_ode_steps(d, replace(ode, given=asked.given), found.where, symbolic)
+    d = replace(d, steps=(*steps, *d.steps))
+    every = worst_status(d.steps)
+    if every not in _SHOWN:
+        return None
+    last = whole if whole not in (SEVERAL, EDGE) else own
+    status = VStatus.NUMERIC if VStatus.NUMERIC in {every, own.status} else last.status
+    return d, Verification(status, f"every step; {last.method}")
+
+
+def _checked(
+    asked: Ode, ode: Ode, found: Solution, symbolic: SymbolicCheck | None
+) -> tuple[Verification, Verification] | None:
+    """The answer solves the equation, has the given values, and no solution is missing."""
     try:
-        parts = branches(ode, answer)
+        parts = branches(ode, either(found.parts))
         checks = [solves(ode, p, found.where, symbolic) for p in parts]
         if worst(checks).status not in _SHOWN:
             return None
@@ -242,15 +308,7 @@ def confirmed(asked: Ode, found: Solution) -> tuple[Derivation, Verification] | 
         return None
     if whole.status not in _SHOWN and whole not in (SEVERAL, EDGE):
         return None
-    d = Derivation(problem_of(asked), answer, found.steps, 0.0)
-    d = verify_ode_steps(d, replace(ode, given=asked.given), found.where, symbolic)
-    d = replace(d, steps=(*steps, *d.steps))
-    every = worst_status(d.steps)
-    if every not in _SHOWN:
-        return None
-    last = whole if whole not in (SEVERAL, EDGE) else worst(checks)
-    status = VStatus.NUMERIC if VStatus.NUMERIC in {every, worst(checks).status} else last.status
-    return d, Verification(status, f"every step; {last.method}")
+    return worst(checks), whole
 
 
 def _complete(ode: Ode, parts: Sequence[Branch], found: Solution) -> Verification:

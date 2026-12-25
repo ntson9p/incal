@@ -23,12 +23,13 @@ The steps inside, of an integral or an equation for ``y``, have their own checks
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+from typing import Final
 
 from incal.core.steps import Derivation, Step, Verification, VStatus
-from incal.ir.build import add, frac, mul, num
-from incal.ir.nodes import Apply, Derivative, Expr, Sym
-from incal.ir.subst import substitute
-from incal.verify.check import SymbolicCheck, equivalent
+from incal.ir.build import add, frac, mul, neg, num, power
+from incal.ir.nodes import Apply, Derivative, Eq, Expr, Gt, Lt, Sym
+from incal.ir.subst import free_letters, substitute
+from incal.verify.check import SymbolicCheck, conditions_hold, equivalent, seed_for
 from incal.verify.intervals import UnsupportedError, derivative
 from incal.verify.ode_intervals import (
     from_edge,
@@ -52,9 +53,11 @@ from incal.verify.ode_step_base import (
 from incal.verify.odes import (
     CLOSE,
     Branch,
+    Given,
     Ode,
     affine_root,
     branches,
+    draws,
     fits,
     in_letters,
     jet,
@@ -64,7 +67,7 @@ from incal.verify.odes import (
     total_derivative,
     worst,
 )
-from incal.verify.real_values import undefined_at
+from incal.verify.real_values import undefined_at, undefined_part
 
 
 def verify_ode_steps(
@@ -78,6 +81,24 @@ def verify_ode_steps(
     return replace(d, steps=checker.steps(d.steps))
 
 
+SIGNS: Final = 6
+"""Places at which the sign of a factor is looked at."""
+
+
+def _has_values(inner: Checker, e: Expr, step: Step) -> Verification:
+    """A solution found on the way has the starting values that are known for it, and holds
+    where the step says: ``v = 2y^{3/2}`` with ``v(1) = 2`` for ``y > 0``."""
+    if not inner.ode.given:
+        return Verification(VStatus.PASSED, "no values are given")
+    found = branches(inner.ode, e)
+    checks = [fits(inner.ode, b, inner.symbolic) for b in found]
+    where = step.conditions_added
+    if where:
+        (one,) = found
+        checks.append(on_one_interval(inner.ode, one, where))
+    return worst(checks)
+
+
 @dataclass
 class _Checker(LinearChecks):
     """The checks of the steps about one equation."""
@@ -86,6 +107,24 @@ class _Checker(LinearChecks):
     """``M`` and ``N`` of an exact equation ``M + N y' = 0``, in letters."""
     part: Expr | None = None
     """``\\int M\\,dx``, the part of ``F`` that is known first."""
+
+    def _place(self, step: Step) -> Verification:
+        """The choice of an interval is one of the conditions of the answer, and the sign of a
+        factor there is as the step says."""
+        chosen = conditions_of((step.after,))
+        assert conditions_of(step.conditions_added) == chosen
+        assert all(c in self.conditions for c in chosen)
+        (_, sign), x = step.bindings[0], self.ode.x
+        assert isinstance(sign, (Gt, Lt))
+        assert x in free_letters(sign)
+        seen = 0
+        for point in draws(sign, step.after, seed_for(sign.lhs, sign.rhs), *self.conditions):
+            if conditions_hold(self.conditions, point):
+                if not conditions_hold((sign,), point):
+                    return Verification(VStatus.FAILED, "another sign")
+                seen += 1
+        found = VStatus.PASSED if seen >= SIGNS else VStatus.UNKNOWN
+        return Verification(found, f"the sign at {seen} places")
 
     # -- linear equations --------------------------------------------------------------
     def _factor_of_integration(self, step: Step) -> Verification:
@@ -199,7 +238,7 @@ class _Checker(LinearChecks):
         inner, x = self.within(step), self.ode.x
         if inner.ode.x != x and not (step.before.free_of(x) and step.after.free_of(x)):
             return Verification(VStatus.FAILED, f"{x.name} in an equation in another variable")
-        return inner.holds(step.after)
+        return worst([inner.holds(step.after), _has_values(inner, step.after, step)])
 
     def _clairaut_form(self, step: Step) -> Verification:
         """The equation solved for ``y``."""
@@ -246,21 +285,78 @@ class _Checker(LinearChecks):
         return self.other_form(lhs, rhs)
 
     def _again(self, step: Step) -> Verification:
-        """The solutions of an equation of the first order that was found on the way."""
-        return worst([self.within(step).holds(step.after), self.holds(step.after)])
+        """The solutions of an equation of a lower order that was found on the way."""
+        inner = self.within(step)
+        return worst([inner.holds(step.after), _has_values(inner, step.after, step)])
+
+    def _constant_cases(self, step: Step) -> Verification:
+        """``C, 0`` or ``C^2, 0, -C^2`` for ``C``: together these are all numbers."""
+        ((name, c),) = [(n, e) for n, e in step.bindings if isinstance(e, Sym)]
+        assert name == "c"
+        c = symbol(c)
+        square = power(c, num(2))
+        before = equations_of(step.before)
+        after = equations_of(step.after)
+        found = []
+        for values in ((c, num(0)), (square, num(0), neg(square))):
+            wanted = [
+                Eq(eq.lhs, e)
+                for v in values
+                for eq in before
+                if undefined_part(e := substitute(eq.rhs, {c: v})) is None and not eq.free_of(c)
+            ]
+            wanted += [eq for eq in before if eq.free_of(c)]
+            if len(wanted) != len(after) or any(
+                a.lhs != b.lhs for a, b in zip(wanted, after, strict=True)
+            ):
+                continue
+            pairs = zip(wanted, after, strict=True)
+            found.append(
+                worst([self.says_same(self.flat(a.rhs), self.flat(b.rhs)) for a, b in pairs])
+            )
+        fine = [v for v in found if v.status in FINE]
+        return fine[0] if fine else worst(found)
 
     def within(self, step: Step) -> Checker:
         """The checks for the equation that is solved inside a step."""
         eq = equation(step.after if step.rule_id == "ode.lower" else step.before)
+        where = (*self.conditions, *conditions_of(step.conditions_added))
         if step.rule_id == "ode.case":
-            where = (*self.conditions, *step.conditions_added)
             return _Checker(replace(self.ode, equations=(eq,)), where, self.symbolic)
         (name,) = {
             n.expr.fn
             for _, n in eq.walk()
             if isinstance(n, Derivative) and isinstance(n.expr, Apply)
         }
-        return _Checker(self.ode.about(name, eq), self.conditions, self.symbolic)
+        ode = self.ode.about(name, eq)
+        return _Checker(replace(ode, given=self.known(ode, step)), where, self.symbolic)
+
+    def known(self, inner: Ode, step: Step) -> tuple[Given, ...]:
+        """What the given values say about the function in an equation of a lower order: for
+        ``v = y'`` it is ``v(x_0) = y'(x_0)``, or ``v(y_0)`` when ``v`` depends on ``y``."""
+        outer = self.ode.given
+        if step.rule_id == "ode.again":
+            return tuple(g for g in outer if g.order < inner.order)
+        new = dict(step.bindings).get("v")
+        if step.rule_id != "ode.inner" or new is None or not outer:
+            return ()
+        named = equation(new)
+        assert isinstance(named.lhs, Apply)
+        assert named.lhs.fn == inner.names[0]
+        (m,) = [k for k in range(1, self.order) if self.letter(k) == self.flat(named.rhs)]
+        if inner.x == self.ode.x:
+            return tuple(
+                Given(inner.names[0], g.order - m, g.at, g.value) for g in outer if g.order >= m
+            )
+        assert inner.x == Sym(self.ode.names[0])
+        assert m == 1
+        ((y, p),) = [
+            (g.value, h.value)
+            for g in outer
+            for h in outer
+            if (g.order, h.order) == (0, 1) and g.at == h.at
+        ]
+        return (Given(inner.names[0], 0, y, p),)
 
     # -- starting values ---------------------------------------------------------------
     def start(self, step: Step) -> tuple[Expr, Expr]:

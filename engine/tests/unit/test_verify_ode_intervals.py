@@ -10,10 +10,11 @@ from collections.abc import Callable
 import pytest
 
 from incal.core.steps import Verification, VStatus
-from incal.ir.nodes import Expr, Sym
+from incal.ir.nodes import Expr, Int, Sym
 from incal.ir.subst import substitute
 from incal.parse import parse_latex
 from incal.router.odes import ode_problem
+from incal.verify import ode_intervals
 from incal.verify.intervals import UnsupportedError
 from incal.verify.ode_intervals import (
     from_edge,
@@ -193,3 +194,22 @@ def test_places_next_to_the_end_of_a_condition_are_tried() -> None:
     assert solves(ode, branch, (expr("x>-C"),)).status in GOOD
     for wrong in ("x>-C-1", r"x>-C-\frac{1}{10}", r"x>-C-\frac{1}{1000}"):
         assert solves(ode, branch, (expr(wrong),)).status is VStatus.FAILED, wrong
+
+
+def test_a_number_that_is_written_with_x_is_not_searched_for_zeros(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    r"""The slope of ``y'' + y = x`` is found as a quotient of differences, whose denominator
+    is ``1 + 0 - x - (0 - x) = 1``. Each place looked like the lowest one of a dip, and the
+    check of ``y(0) = 0,\ y(\frac{\pi}{2}) = 1`` took 20 seconds."""
+    dips = []
+    least = ode_intervals._least
+    monkeypatch.setattr(ode_intervals, "_least", lambda *a: dips.append(a) or least(*a))
+    x = Sym("x")
+    places = (Int(0), parse_latex(r"\frac{\pi}{2}").expr)
+    one = expr(r"\frac{x}{1+0-x-(0-x)}")
+    assert ode_intervals.has_values_between([one], x, places)
+    assert not dips
+    dip = expr(r"\frac{x}{(x-1)^2}")
+    assert not ode_intervals.has_values_between([dip], x, places)
+    assert dips
