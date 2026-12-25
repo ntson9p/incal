@@ -26,9 +26,8 @@ is in progress on the branch `phase-5`. The engine in
   ones, with starting and boundary values; by power series and decimal values when there is
   no simple formula, and by Euler's and the Runge–Kutta method.
 
-Next are collections of problems for differential equations, and transforms. The
-[changelog](CHANGELOG.md) has the details, and [`service/`](service/README.md)
-serves the engine over HTTP.
+Next are transforms (Laplace, Fourier). The [changelog](CHANGELOG.md) has the
+details, and [`service/`](service/README.md) serves the engine over HTTP.
 
 - Start here: [executive summary](docs/00-executive-summary.md)
 - All design documents: [docs/](docs/README.md)

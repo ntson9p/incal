@@ -7,6 +7,8 @@ option. What an answer without a simple formula looks like was chosen on 2026-12
 again the recommended options. Built: §2, §3 and §5 (P5.9), the equations of the first
 order (P5.10), of a higher order (P5.11), systems of two linear equations (P5.12), and
 equations without a simple formula together with the methods that give a table (P5.13).
+Measured on 480 problems that were written without knowing incal, and extended with what
+these showed (P5.14).
 
 ## Context
 A differential equation asks for functions, not for numbers. Three things are
@@ -115,6 +117,7 @@ twice or for a derivative higher than the highest one in the equation.
 | order `n` | `y = C_1\cos 2x + C_2\sin 2x` |
 | starting values | `y' = y^2,\ y(0) = 1`: `y = \frac{1}{1-x}` with the condition `x < 1` |
 | two functions | `x = C_1\cos t + C_2\sin t \text{ and } y = C_2\cos t - C_1\sin t` |
+| **the slope as a parameter** | `y = 2xy' - 3(y')^2`: `\left(x = 2p + \frac{C}{p^2} \text{ and } y = p^2 + \frac{2C}{p}\right) \text{ or } y = 0`, and a note that `p` is the slope |
 | **no formula** | the first terms of the power series, `y = 1 + \frac{x^2}{2} + \frac{x^4}{12} + O(x^6)`, and with starting values some decimal values, `y(1) \approx 1.5341` |
 | **a formula with an integral that has no closed form** | `y' + y\cos x = \sqrt{x},\ y(0) = 1`: `y = e^{-\sin x}\left(1 + \int_0^x \sqrt{t}\,e^{\sin t}\,dt\right)`, `y(1) \approx 0.9388` |
 | **a linear equation whose solutions are series** | `y'' = xy`: `y = C_1\sum_{k=0}^{\infty} \ldots + C_2\sum_{k=0}^{\infty} \ldots`, and a note with their names, `\operatorname{Ai}(x)` and `\operatorname{Bi}(x)` |
@@ -229,6 +232,14 @@ condition with a constant concerns only the parts of the answer that have it.
   the answer is called the general solution, not every solution. The kinds came from
   random testing: with starting values that happened to lie on one side, the check had
   accepted `y = 2C_1\tanh(C_1x + C_2)` for `y'' + yy' = 0`, without the solutions with `\tan`.
+- *Solutions that a family only comes near to* (P5.14). `y'' = -\frac{2}{y^3}` has
+  `y = \pm\sqrt{\frac{(C_1x + C_2)^2 - 2}{C_1}}`, and for `C_1 \to 0` also
+  `y = \pm\sqrt{C_1 \pm 2\sqrt{2}\,x}`, which no constant gives. Random starting values never meet
+  such a solution, because it needs one exact slope. So for some `y` the check looks for the
+  slopes at which a constant of the answer goes to 0 or has no bound, and at which the usual
+  reasons for a lost solution hold (`y^{(n)} = 0`, a factor that is 0). For these starting values
+  the answer must have a solution, not one that is close. A constant that is only huge, or that
+  has a value on one side of such a slope and another one on the other side, is no solution.
 - *Letters* get random numbers for which the conditions hold and the equation has
   values: `y' = \frac{x}{\sqrt{c - x^2}}` is looked at for a `c > 0`.
 - *Starting values at one place:* when the equation is smooth there and has one value
@@ -253,6 +264,12 @@ polynomial of degree 4 at most in its highest derivative.
 **Clairaut's equation** `y = xy' + f(y')`: when `C` has no formula, the check uses that the
 derivative of the equation is `(x + f'(y'))y'' = 0`. The answer needs the lines
 `y = Cx + f(C)`, and at random `x` a curve for each number `p` with `x + f'(p) = 0`.
+
+**The slope as a parameter** (P5.14, `incal.verify.ode_parametric`). `x = X(p)` and `y = Y(p)`
+solve `F(x, y, y') = 0` when `F(X, Y, p) = 0` and `Y'(p) = p\,X'(p)`, so that `p` is the slope of
+the curve. Nothing is missing when through each `(x_0, p_0)` of the equation one of these curves
+goes, and when every solution with a slope that does not change is there, which is a line:
+`p = \varphi(p)` for `y = x\varphi(y') + \psi(y')`.
 
 **The interval** (`incal.verify.ode_intervals`). The claim has three parts: the
 starting place is inside, everything that the formula, its derivative and the
@@ -338,7 +355,10 @@ that is checked, not the way it was found:
 condition), chosen so that every rule occurs; none of the changed steps is accepted.
 Before that test, three kinds were: a formula after a starting value was put in was
 not checked again, a separated `h(y)` could have `x` in it, and the conditions of a step
-were not looked at.
+were not looked at. With the methods of P5.14 it showed three more: a changed condition in the
+step about the characteristic roots, a root that was split where its parts have no real value
+(`\sqrt{\frac{y}{x+1}}` for `x > -3`), and `y = x`, which solves
+`y' = \sqrt{\frac{1-y^2}{1-x^2}}`, as a constant solution.
 
 ### 6. Methods, in the order they are tried
 First order (`incal.solvers.odes`, built in P5.10):
@@ -350,15 +370,39 @@ First order (`incal.solvers.odes`, built in P5.10):
 4. Exact.
 5. Bernoulli: `u = y^{1-n}`.
 6. Exact with an integrating factor in `x` or in `y`; this also solves
-   `y' = \frac{1}{x+y}`, with the answer `x = Ce^y - y - 1`.
+   `y' = \frac{1}{x+y}`, with the answer `x = Ce^y - y - 1`. Or with a factor `x^ay^b`, when both
+   parts are sums of powers (P5.14): comparing coefficients gives two linear equations for `a`
+   and `b`, as in `y(1+2xy)\,dx + x(1-xy)\,dy = 0`.
 7. Homogeneous: `y = ux`; `y' = g(ax+by+c)`: `u = ax+by+c`; a quotient of two lines:
    measured from the point where they meet.
 8. Riccati, when a simple function is one solution.
+9. A combination of `x` and `y` as the new unknown (P5.14, `incal.solvers.odes.combination`),
+   when only `x` and `u` are left: `u = e^y` for `y' + 1 = 4e^{-y}\sin x`, `u = xy` or `u = x^my^n` when
+   `\frac{xy'}{y}` depends on it alone, `u = \frac{y}{x}` for `xy' = y + x^2\cos^2\frac{y}{x}`, and
+   `u = x^2 + y^2` for `x + yy' = x(x^2+y^2)^2`.
+10. The factor `\frac{1}{x^2+y^2}` (P5.14): `x\,dy - y\,dx = (x^2+y^2)\,dy` has
+    `\arctan\frac{y}{x} - y = C`.
 
 An equation written with differentials that is exact as it stands is solved as such
-before 3. An equation in which `y'` is not alone is Clairaut's equation, or of
-degree 2 in `y'`: then it is two equations, one for each slope, whose answers are
-put together, with their envelope.
+before 3.
+
+An equation in which `y'` is not alone:
+
+1. Clairaut's equation `y = xy' + f(y')`, also with two signs of a root
+   (`(y - xy')^2 = 4 + (y')^2`) and with an envelope for one side of 0 only
+   (`y = xy' - \sqrt{y'}` for `x > 0`).
+2. Solved for `y'`, when that is simple: each value is an equation of its own, and their
+   answers are put together, with their envelope. `(y')^3 - x^2y' = 0` has
+   `y = \frac{x^2}{2} + C`, `y = C - \frac{x^2}{2}` and `y = C`.
+3. The slope as a parameter (P5.14, `incal.solvers.odes.parametric`), when the equation is
+   easily solved for `y` or for `x`: `y = g(x, y')` is differentiated, and turned over it is an
+   equation for `x` as a function of `p = y'`. It is linear for Lagrange's equation
+   `y = x\varphi(y') + \psi(y')`, and an integral for `y = g(y')` and `x = g(y')`. Slopes that the
+   division loses give lines.
+
+**Splitting a root** `\sqrt{\frac{y}{x+1}}` into one with `x` and one with `y` is right only
+where both have a value. The step says where: `x > -1`, `\lvert x\rvert < 2`, or nothing when
+the part with `x` is always positive (P5.14; before that it said `x > 0`).
 
 Higher order (built in P5.11):
 
@@ -376,6 +420,10 @@ Higher order (built in P5.11):
    equations of the first order go through the methods above. Where a formula divides by a
    constant, `C = 0` is a case of its own: `y'' = 2yy'` has `y = C_1\tan(C_1x + C_2)`,
    `y = -\frac{1}{x + C_1}`, one more family and `y = C_1`.
+   Also `(y'')^2 = 1 + (y')^2` and `y''' = (y'')^2`, where the first equation is not solved for
+   `v'` or has `v` in it alone (P5.14). A new unknown `u = g(y)` takes the square of `y'` out of
+   `y'' = A(y)(y')^2 + B(x)y' + D(x, y)` when the rest becomes linear (P5.14,
+   `incal.solvers.odes.new_unknown`): `yy'' - (y')^2 = y^2\ln y` is `u'' = u` for `u = \ln y`.
 6. Linear of order 2, a new variable (P5.13): with `t = \int\sqrt{q}\,dx` some equations get
    constant coefficients. `4xy'' + 2y' + y = 0` has `y = C_1\cos\sqrt{x} + C_2\sin\sqrt{x}`.
 7. Linear of order 2, a new function (P5.13): `y = v\,e^{-\frac{1}{2}\int p\,dx}` takes `y'` out of
@@ -391,7 +439,10 @@ Higher order (built in P5.11):
 
 `y' = \pm\sqrt{a^2y^2 - b^2}`, which comes out of `yy'' = 1 + (y')^2` (a hanging chain), is solved
 with both signs at once, `y = \frac{b}{a}\cosh(ax + C)`: one sign alone holds on one side only
-(P5.13).
+(P5.13). The same is done for every `y' = \pm\sqrt{\ldots}` that comes out of `y'' = f(y)`, because
+such a solution turns round where `y' = 0` (P5.14). `y'' = e^y` has
+`y = \ln\left(\frac{C_1^2}{2\sinh^2\left(\frac{C_1x}{2} + C_2\right)}\right)` and two more
+families. Before, its answer was a relation for each of the two directions.
 
 Values at one place are put into a nonlinear equation as early as possible: `y'' = 6y^2`
 with `y(0) = 1,\ y'(0) = 2` gives `(y')^2 = 4y^3` after the first integral, and `y = \frac{1}{(1-x)^2}`,
@@ -514,6 +565,19 @@ Four mistakes came out of the checks: a step could name the value of `y'(0)` as 
 not in an answer; a solution that stays at its starting value was written as `y = 1 + O(t^8)`;
 and `y = 0` was accepted for `y' = y\sqrt{y-c^2}`, where the root has no real value.
 
+*Measured (P5.14).* 480 problems by an author that had not seen incal
+([ode_v1.md](../../engine/tests/corpora/ode_v1.md)). The engine of P5.13 answered 461 with full
+steps. Four of these answers were wrong or not complete: one had a solution that does not have
+the starting value (`\frac{dh}{dt} = -k\sqrt{h},\ h(0) = h_0`), two had no solutions that turn
+round (`y'' = e^y`), and one with an open integral did not say where it holds. No list of our own
+had shown this. With what is described above all 480 are answered, 371 with a formula, and
+every answer has the solutions that were followed by numbers; the CI job `odes` checks it.
+The lists with formulas have 397 equations of the first order, 13 with the slope as a
+parameter and 376 of a higher order now, and the test with changed steps has 100 equations.
+220 random equations of these kinds got no wrong answer. Two simple ones had no answer at first:
+`(y')^2 = 4 - x^2`, because the check of the completeness looked at `x = 2`, the end of the
+domain, and `(y'-3)(y'+e^x) = 0`, which is now split by its factors.
+
 ## Alternatives considered
 - **`classify_ode` picks the method** (docs/06 until now): SymPy's hints name the method, but
   its order is not the one of a textbook, and rules may not depend on SymPy
@@ -537,15 +601,17 @@ and `y = 0` was accepted for `y' = y\sqrt{y-c^2}`, where the root has no real va
   - Two values for two letters (`y' = ay + b,\ y(0) = 1,\ y(1) = 2`), two values in an
     answer that stays a relation, and a value at a place where only the limit of the
     formula exists (`xy' + y = e^x,\ y(0) = 1`).
-  - Absolute values other than `\lvert y\rvert`: `y' = \sqrt{\lvert x\rvert}` has steps
-    with a gap.
+  - Equations that are not simple for `y`, `x` or `y'` (P5.14): `(xy')^2 = y^2 - x^2`,
+    `yy' = x + (y')^2`, `e^{y'} = xy`, `y = xy' + \sin y'`.
 - **What the solver for higher orders does not do (P5.11):**
   - Eigenvalue problems: `y'' + \lambda y = 0,\ y(0) = 0,\ y(\pi) = 0` asks for which
     `\lambda` there is a solution other than 0. The answer is `y = 0` with the condition on
     `\lambda` under which it is the only one.
   - Nonlinear equations whose second integral has no formula for `y` stay a relation, on
-    the stretches on which `y` rises or falls (`y'' = e^y`). With values that the relation
-    cannot take (`y(0) = 2,\ y'(0) = 0`) there are first terms and decimal values since P5.13.
+    the stretches on which `y` rises or falls. `y'' = e^y` has a formula since P5.14, but not with
+    the values `y(0) = 2,\ y'(0) = 0`: these have first terms and decimal values.
+  - `y''' = 1 + (y'')^2` and `x^2y'' = x^2 + (y')^2` have first terms only, and `(y'')^2 = x` has no
+    answer. Values at two places for `y'' = 1 + (y')^2`, `y(0) = 0,\ y(1) = 0`.
   - `y'' = (y')^2\cos x`: the second integral needs three cases of the constant. The answer has
     the first terms only.
   - Letters: one case is answered, with its condition (`c^2 - 4km > 0` for
@@ -574,7 +640,7 @@ and `y = 0` was accepted for `y' = y\sqrt{y-c^2}`, where the root has no real va
   - A formula can be too long to read: the one of `y' = y + \frac{1}{1+y^2},\ y(1) = 1` has
     more than 30,000 characters, because `y^3 + y + 1` has no simple root.
   - Slow: `yy'' = (y')^2 + yy'\cos x` takes 40 seconds, `y'' - 2y' + 10y = \sec x` 28,
-    `y'' = e^y` 22.
+    `y^3y'' + 4 = 0` 16 and `y'' = e^y` 13.
 - New modules of P5.13: in `incal.solvers.odes` `series_linear`, `series_general`,
   `series_frobenius`, `series_names`, `series_letters`, `series_terms`, `decimal_roots`, `change`,
   `known_shapes`, `both_signs` and `resting`; `incal.solvers.iteration.odes`; `incal.router.ode_tables`;
@@ -583,6 +649,9 @@ and `y = 0` was accepted for `y' = y\sqrt{y-c^2}`, where the root has no real va
   `ode_terms_steps`, `ode_numbers`, `ode_decimals`, `ode_decimal_steps` and `ode_tables`.
   Messages in `odes_series.ftl`, `odes_decimals.ftl` and `odes_tables.ftl`. The schema got one
   optional field, `answer.values`.
+- New modules of P5.14: `combination`, `new_unknown` and `parametric` in `incal.solvers.odes`,
+  `incal.verify.ode_parametric`, `incal.parse.indices` for names such as `T_a`, and
+  `incal.corpus_odes`, which compares answers with the references of the corpora.
 - `y' = xy` is now printed as it was written, not as `\frac{dy}{dx} = xy`.
 - The check needs derivatives of the functions in an answer. `\operatorname{erf}`,
   `\operatorname{Ei}`, `\operatorname{li}` and the like have them, and `\operatorname{Li}_n` since

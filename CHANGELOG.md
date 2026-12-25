@@ -106,6 +106,28 @@ keys are open sets. The schema gets one optional field, `answer.values`.
   `\tan\left(\frac{x}{2}\right) \ge 0`, not `\tan\left(\frac{x}{2} + 0\right) \ge 0`.
 - Numbers with one square root in series (P5.13): `\frac{4 + 7\sqrt{2}}{8}`, not
   `\frac{7 + 2\sqrt{2}}{4\sqrt{2}}`.
+- Five corpora with 480 problems on differential equations, written by an agent that had not
+  seen incal, and a CI job `odes` that runs them with references by numbers (P5.14). At first
+  461 had full steps, and four of these answers were wrong or not complete; now all 480 are
+  solved, and no answer disagrees with its reference
+  ([ode_v1.md](engine/tests/corpora/ode_v1.md)).
+- Names with an index in letters (P5.14): `\frac{dT}{dt} = -k(T-T_a)`, `V_{max}`, `T_{\text{env}}`.
+  `E_0` is a letter unless brackets follow, `i` is the function in `L\frac{di}{dt} + Ri = 12`,
+  `EIy^{(4)} = w` is an equation for `y`, and starting values can follow a system in `cases`.
+- Equations in which `y'` is not alone (P5.14): `(y')^3 - x^2y' = 0`, `(y'-3)(y'+e^x) = 0` (each
+  factor gives an equation of its own, message key `ode-slopes-factors`), `y = xy' - \sqrt{y'}`, and
+  with the slope as a parameter, for which the answer has a new form:
+  `\left(x = 2p + \frac{C}{p^2} \text{ and } y = p^2 + \frac{2C}{p}\right) \text{ or } y = 0` for
+  `y = 2xy' - 3(y')^2`. New rule ids `ode.parameter`, `ode.parameter-turned`,
+  `ode.parameter-back`, `ode.parameter-lines` and `ode.values-for`, note key `ode-with-parameter`.
+- More equations of the first order with a formula (P5.14): the integrating factors `x^ay^b` and
+  `\frac{1}{x^2+y^2}`, and a combination of `x` and `y` as the new unknown, such as `u = e^y`,
+  `u = xy` and `u = x^2+y^2`. New rule id `ode.own-root`.
+- More equations of a higher order with a formula (P5.14): `(y'')^2 = 1 + (y')^2`,
+  `y''' = (y'')^2`, `yy'' - (y')^2 = y^2\ln y` by `u = \ln y`, and values with letters at two places
+  (`\frac{d}{dr}\left(r\frac{dT}{dr}\right) = 0,\ T(a) = T_1,\ T(b) = T_2`). New rule id `ode.turn`.
+- New rules for integrals: `int.one_root` (`\int\sqrt{\frac{1-x}{1+x}}\,dx`), `int.fourth_powers`, and
+  powers of `\lvert x\rvert` (P5.14).
 - `x_1' = x_2` is a derivative in `t`, like `x'`; `x'(t) = y(t),\ y'(t) = -x(t)` is printed with
   primes for both functions (P5.12).
 - A root of a root in the answers of differential equations and recurrences is written in its
@@ -345,6 +367,12 @@ keys are open sets. The schema gets one optional field, `answer.values`.
 
 ### Fixed
 
+- Differential equations with a wrong or an incomplete answer (P5.14).
+  `\frac{dh}{dt} = -k\sqrt{h},\ h(0) = h_0` had a second solution that does not start at `h_0`;
+  `y'' = e^y` and `yy'' - (y')^2 = y^2\ln y` had no solutions that turn round;
+  `y'' = -\frac{2}{y^3}` had no `y^2 = \pm 2\sqrt{2}\,x + C`; and a formula with an open integral did
+  not say on which side of a singular place it holds. `y' = \sqrt{\frac{y}{x+1}}` was answered for
+  `x > 0`, not for `x > -1`.
 - Linear differential equations whose solutions differ very much in size had no answer in
   some cases, because a check took them for dependent: `y'' + 200y' + y = 0` (P5.12).
 - The verifier could accept a wrong sign for negative numbers (P5.12). `|x| = x` holds at

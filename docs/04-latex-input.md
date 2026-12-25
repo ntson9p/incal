@@ -49,7 +49,7 @@ flowchart LR
 | Situation | Default reading | Recorded as assumption? / alternative offered |
 |---|---|---|
 | `e` | Euler's number, unless it is bound (`\int … de`, `\sum_{e=…}`) or declared a variable | yes / "use `e` as a variable" |
-| `i` | imaginary unit, unless it is a summation/product index or declared | yes / "use `i` as a variable" |
+| `i` | imaginary unit, unless it is a summation/product index, declared, or a function with a derivative in the input (`\frac{di}{dt}+6i=12`: a current) | yes / "use `i` as a variable" |
 | `\pi` | the constant π | no |
 | `xy`, `abc` | product of single letters, unless the run is a known name (`sin`, `ln`, `max`) or a declared multi-letter variable | only for runs of ≥ 3 letters |
 | `x(x+1)` | product | no |
@@ -248,6 +248,11 @@ hint.
 - A letter with a number index is one letter: `x_0`, `\omega_0`, `x_{12}` (a longer
   index needs braces: `x_12` is refused with `parse-script-needs-braces`).
   Indexed letters also work as unknowns: `x_1+x_2=3,\ x_1-x_2=1`.
+- **An index with letters** (`T_a`, `V_{max}`, `T_{\text{env}}`, `\omega_n`; P5.14) makes a name
+  as well in a problem with a derivative or an integral: `\frac{dT}{dt}=-k(T-T_a)`. Without one
+  it is a name only when the index is not a letter that usually counts (`T_a=5`, but not `a_n`)
+  and does not occur on its own; otherwise it is an element of a sequence (§4.7). It is always
+  an element when the index belongs to a sum, a product or a limit.
 - The equation has one letter; the starting values are written after
   commas, `n=4` sets the number of iterations (1 to 60). Without a start,
   the method starts where the equation changes sign between whole numbers
@@ -525,7 +530,10 @@ hint.
 
 Read and checked since P5.9; equations of the first order are solved since P5.10, of a
 higher order since P5.11, systems of two linear equations since P5.12, and equations
-without a simple formula, by series and decimal values, since P5.13.
+without a simple formula, by series and decimal values, since P5.13. Problems that were
+written without knowing incal (P5.14,
+[ode_v1.md](../engine/tests/corpora/ode_v1.md)) added names such as `T_a`, currents `i`, and
+values behind a `cases` system.
 
 | Problem | LaTeX (examples) | `task` |
 |---|---|---|
@@ -559,7 +567,14 @@ without a simple formula, by series and decimal values, since P5.13.
   own is written; the solution says so (`assume-ode-function`).
 - **Values** are given at numbers or at letters that stand for numbers
   (`y(x_0)=y_0`), once each, for derivatives up to the highest one of the equation.
-- **Letters** that are no function are numbers: `L\frac{dI}{dt}+RI=E`.
+- **Letters** that are no function are numbers: `L\frac{dI}{dt}+RI=E`. `E_0` is a letter too,
+  unless brackets follow (`E_0(x)` is an exponential integral), and in `EIy^{(4)}=w` the `y`
+  is the function and `E` and `I` are numbers.
+- **`i`** is the function in an equation with its derivative (`L\frac{di}{dt}+Ri=12`), with `t`
+  as the variable of `i'`. Elsewhere it stays the imaginary unit, which is refused
+  (`route-ode-real`).
+- **Values after a system** in `cases` follow after a comma or a space:
+  `\begin{cases}x'=y\\y'=-x\end{cases},\ x(0)=1,\ y(0)=2`. They can also be lines of it.
 - **Products after a function name:** `\cos x\,y'` is `\cos(x)\cdot y'`, but `y' = \cos xy` is
   `y' = \cos(xy)`, and `y' + \sin x(y^2-4) = 0` has `\sin(x(y^2-4))`. Write
   `(y^2-4)\sin x` for the product.
