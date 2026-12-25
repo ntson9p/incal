@@ -76,6 +76,10 @@ def verdicts(source: str, *parts: str, given: tuple[str, ...] = ()) -> tuple[VSt
         (r"y''' - y' = 0", [r"y = C_1 + C_2e^x + C_3e^{-x}"]),
         (r"x^2y'' + xy' - y = 0", [r"y = C_1x + \frac{C_2}{x}"]),
         (r"xy'' + y' = 0", [r"y = C_1 + C_2\ln|x|"]),
+        # parts that differ very much in size
+        (r"y'' + 85y' + 1500y = 0", [r"y = C_1e^{-25x} + C_2e^{-60x}"]),
+        (r"y'' + 200y' - 2321y = 0", [r"y = C_1e^{11x} + C_2e^{-211x}"]),
+        (r"y^{(3)} + 84y'' + 1415y' = 1500y", [r"y = C_1e^{-25x} + C_2e^x + C_3e^{-60x}"]),
     ],
 )
 def test_complete_answers_are_accepted(source: str, parts: list[str]) -> None:
@@ -103,6 +107,11 @@ def test_complete_answers_are_accepted(source: str, parts: list[str]) -> None:
         (r"y'' + 4y = 0", [r"y = C\cos(2x)"]),
         (r"y'' + 4y = 0", [r"y = C_1\cos(2x) + C_2\cos(2x)"]),
         (r"y'' - y = 0", [r"y = C_1e^x + C_2\cdot 3e^x"]),
+        (r"y'' + 200y' - 2321y = 0", [r"y = C_1e^{-211x} + C_2\cdot 10^9e^{-211x}"]),
+        (
+            r"y^{(3)} + 84y'' + 1415y' = 1500y",
+            [r"y = C_1e^{-60x} + C_2e^x + C_3(e^{-60x} + 10^9e^x)"],
+        ),
         # the solutions between two bounds and the constants; those with \tan have no bounds
         (r"y'' + yy' = 0", [r"y = 2C_1\tanh(C_1x+C_2)", "y = C_1"]),
         (r"y'' + yy' = 0", [r"y = -2C_1\tan(C_1x+C_2)", "y = C_1"]),
