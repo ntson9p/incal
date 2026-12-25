@@ -269,6 +269,9 @@ def expression(c: Num) -> Expr:
     if q is not None:
         return num(q)
     if set(_atoms(c)) - {"root"}:
+        nested = _nested_root(c)
+        if nested is not None:
+            return nested
         named = number_expr(c, named=True)
         if named is None:
             raise UnsupportedError("a constant without a name")
@@ -281,6 +284,44 @@ def expression(c: Num) -> Expr:
     first = next((i for i, t in enumerate(terms) if not isinstance(t, Neg)), 0)
     top = add(terms[first], *terms[:first], *terms[first + 1 :])
     return top if below == 1 else mul_frac(top, Int(below))
+
+
+def _nested_root(c: Num) -> Expr | None:
+    """``\\sqrt{2 - \\sqrt{2}}`` for the root of ``a + b\\sqrt{d}``, but
+    ``\\frac{\\sqrt{5} - 1}{2}`` for ``\\sqrt{\\frac{3 - \\sqrt{5}}{2}}``."""
+    if len(c.parts) != 1 or any(k != HALF for _, k in c.parts[0][0]):
+        return None
+    square = c * c
+    if set(_atoms(square)) - {"root"}:
+        return None
+    size = _square_in(square) or Root(expression(square), Int(2))
+    return neg(size) if c.parts[0][1] < 0 else size
+
+
+def _square_in(t: Num) -> Expr | None:
+    """The root of ``t = a + b\\sqrt{d}`` as ``u + v\\sqrt{d}``, when it is such a number:
+    ``2u^2 = a \\pm s`` with ``s^2 = a^2 - b^2 d``."""
+    a = next((q for key, q in t.parts if not key), Fraction(0))
+    rest = t - of(a)
+    below = (of(a * a) - rest * rest).rational
+    s = None if below is None else _root_of(below)
+    if len(rest.parts) != 1 or s is None:
+        return None
+    for one, two in ((a + s, a - s), (a - s, a + s)):
+        if _root_of(one / 2) is None or two < 0:
+            continue
+        first, second = power(of(one / 2), HALF), power(of(two / 2), HALF)
+        value = first + second if rest.sign() > 0 else first - second
+        return expression(value if value.sign() > 0 else -value)
+    return None
+
+
+def _root_of(q: Fraction) -> Fraction | None:
+    """The root of a rational number, when it is rational too."""
+    if q < 0:
+        return None
+    p, r = isqrt(q.numerator), isqrt(q.denominator)
+    return Fraction(p, r) if (p * p, r * r) == (q.numerator, q.denominator) else None
 
 
 def mul_frac(top: Expr, below: Expr) -> Expr:

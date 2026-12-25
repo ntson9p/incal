@@ -15,6 +15,7 @@ failing."""
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass
 from typing import Final, TypeGuard
 
 import mpmath
@@ -42,7 +43,15 @@ HALVES: Final = 30
 than :data:`NOTHING`: a value right next to a zero would be read as 0."""
 
 
-type Ways = tuple[tuple[Expr, ...], ...]
+@dataclass(frozen=True)
+class Way:
+    """What has to have a value, and the sides of the equations that have to agree."""
+
+    parts: tuple[Expr, ...]
+    sides: tuple[tuple[Expr, Expr], ...]
+
+
+type Ways = tuple[Way, ...]
 
 
 def needed(ode: Ode, branch: Branch) -> Ways:
@@ -64,7 +73,8 @@ def needed(ode: Ode, branch: Branch) -> Ways:
         if rate is not None:
             top = substitute(rate, lower)
             put = {**lower, jet(branch.name, n): top}
-            out.append((*rows[:-1], top, substitute(lhs, put), substitute(rhs, put)))
+            pair = (substitute(lhs, put), substitute(rhs, put))
+            out.append(Way((*rows[:-1], top, *pair), (pair,)))
     return tuple(out)
 
 
@@ -170,33 +180,52 @@ def on_one_interval(ode: Ode, branch: Branch, conditions: Sequence[Expr]) -> Ver
     known = {ode.x}
     if any({*e.free_symbols()} - known for e in (branch.formula, *places, *where)):
         several = len(places) > 1
-        if several and (where or not any(_always(way, ode.x) for way in needed(ode, branch))):
+        if several and (where or not always(needed(ode, branch), ode.x)):
             raise UnsupportedError("an interval with letters")
         return Verification(VStatus.PASSED, "one place, or a formula that always has a value")
+    if where == [Ne(ode.x, places[0])]:
+        return from_edge(ode, branch, places[0], where[0])
+    return on_interval(
+        needed(ode, branch), ode.x, places, where, is_edge=lambda at: _is_edge(ode, at)
+    )
+
+
+def on_interval(
+    ways: Ways,
+    x: Sym,
+    places: Sequence[Expr],
+    where: Sequence[Expr],
+    is_edge: Callable[[Expr], bool] = lambda _: False,
+) -> Verification:
+    """The places are in the interval that the conditions say, and the parts have values
+    there. ``is_edge``: the equation has no value at a place, which can be an end then."""
     with mpmath.workdps(DIGITS):
-        if where == [Ne(ode.x, places[0])]:
-            return from_edge(ode, branch, places[0], where[0])
-        bounds = [c for c in where if _is_bound(c, ode.x)]
-        lo, hi = _ends(bounds, ode.x)
+        bounds = [c for c in where if _is_bound(c, x)]
+        lo, hi = _ends(bounds, x)
         if len(bounds) < len(where):
-            others = [_need(c, ode.x) for c in where if c not in bounds]
+            others = [_need(c, x) for c in where if c not in bounds]
             if len(places) > 1:
                 raise UnsupportedError("a condition that is no interval")
-            return _where_met(_needs(needed(ode, branch), ode.x), others, places[0], (lo, hi))
+            return _where_met(_needs(ways, x), others, places[0], (lo, hi))
         strict = {
-            _number(c.rhs if c.lhs == ode.x else c.lhs)
+            _number(c.rhs if c.lhs == x else c.lhs)
             for w in where
             for c in (w.items if isinstance(w, And) else (w,))
             if _is_strict(c)
         }
         for at in places:
             place = _number(at)
-            if not lo <= place <= hi or (place in strict and not _is_edge(ode, at)):
+            if not lo <= place <= hi or (place in strict and not is_edge(at)):
                 return _failed("a given place is outside the interval")
-        needs = _needs(needed(ode, branch), ode.x)
+        needs = _needs(ways, x)
         if not any(all(_is_met(need, lo, hi) for need in way) for way in needs):
             return _failed("the formula has no value in a place of the interval")
     return Verification(VStatus.NUMERIC, f"{len(needs[0])} conditions at {PLACES} places")
+
+
+def always(ways: Ways, x: Sym) -> bool:
+    """In one of the ways, every part has a value for every ``x``."""
+    return any(_always(way.parts, x) for way in ways)
 
 
 def _always(parts: Iterable[Expr], x: Sym) -> bool:
@@ -315,9 +344,9 @@ def _conditions(parts: Iterable[Expr], x: Sym) -> list[Expr]:
 def _needs(ways: Ways, x: Sym) -> list[list[_Need]]:
     """The needs of each way whose parts are known."""
     out, unknown = [], None
-    for parts in ways:
+    for way in ways:
         try:
-            out.append([_need(c, x) for c in _conditions(parts, x)])
+            out.append([_need(c, x) for c in _conditions(way.parts, x)])
         except UnsupportedError as e:
             unknown = e
     if not out:
@@ -327,16 +356,18 @@ def _needs(ways: Ways, x: Sym) -> list[list[_Need]]:
 
 def _works_beside(ways: Ways, needs: list[list[_Need]], x: Sym, end: Mpc, out: int) -> bool:
     """The formula solves the equation also a little further out than the end."""
-    lhs, rhs = ways[0][-2:]
-    letters = sorted({*lhs.free_symbols(), *rhs.free_symbols()} - {x}, key=lambda s: s.name)
+    sides = ways[0].sides
+    found = {s for pair in sides for e in pair for s in e.free_symbols()} - {x}
+    letters = sorted(found, key=lambda s: s.name)
     numbers = {s: mpmath.mpf(13 + 4 * i) / 9 for i, s in enumerate(letters)}
     for k in (4, 6, 8):
         at = end + out * mpmath.mpf(10) ** -k
-        a, b = mp_value(lhs, {**numbers, x: at}), mp_value(rhs, {**numbers, x: at})
-        if a is None or b is None or any(_fails_at(need, at) for need in needs[0]):
+        if any(_fails_at(need, at) for need in needs[0]):
             return False
-        if abs(a - b) > NOTHING * max(1, abs(a), abs(b)):
-            return False
+        for lhs, rhs in sides:
+            a, b = mp_value(lhs, {**numbers, x: at}), mp_value(rhs, {**numbers, x: at})
+            if a is None or b is None or abs(a - b) > NOTHING * max(1, abs(a), abs(b)):
+                return False
     return True
 
 
@@ -452,10 +483,14 @@ def _fails_at(need: _Need, end: Mpc) -> bool:
 
 
 __all__ = [
+    "Way",
+    "Ways",
+    "always",
     "from_edge",
     "has_values_between",
     "largest_interval",
     "needed",
+    "on_interval",
     "on_one_interval",
     "one_side",
     "only_one",

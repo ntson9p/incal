@@ -25,6 +25,7 @@ from incal.solvers.odes.common import (
     linear_in,
     minus,
     quotient,
+    size,
     total,
 )
 from incal.solvers.odes.higher_form import Linear
@@ -44,6 +45,8 @@ from incal.solvers.system.common import items_of
 from incal.solvers.system.solver import solve_system
 
 SYSTEM: Final = Meta(hints=("system",))
+MAX_SIZE: Final = 120
+"""The longest number that is worked with in an elimination; textbooks need about 50."""
 UNKNOWNS: Final = "A B D E F G H J K L M P Q R S U V W"
 
 
@@ -198,7 +201,10 @@ def solved_for(
         if values is not None:
             step = q.fact("unknowns", goal, found.result, {}, found.steps)
             return values, (step,)
-    values = eliminated(equations, letters)
+    try:
+        values = eliminated(equations, letters)
+    except TooLongError:
+        return None
     if values is None or set(values) != unknown:
         return None
     result = system([Eq(s, values[s]) for s in letters])
@@ -214,6 +220,10 @@ def _values_of(e: Expr, letters: Sequence[Sym]) -> dict[Sym, Expr] | None:
             return None
         out[item.lhs] = item.rhs
     return out if set(out) == set(letters) else None
+
+
+class TooLongError(Exception):
+    """The numbers of an elimination grow too long to be of use."""
 
 
 def eliminated(equations: Sequence[Eq], letters: Sequence[Sym]) -> dict[Sym, Expr] | None:
@@ -250,6 +260,8 @@ def _put(f: Form, s: Sym, value: Form) -> Form:
     out: Form = {t: v for t, v in f.items() if t != s}
     for t, v in value.items():
         out[t] = plus(out.get(t, ZERO), times(c, v))
+        if size(out[t]) > MAX_SIZE:
+            raise TooLongError
     return {t: v for t, v in out.items() if v != ZERO}
 
 
@@ -271,4 +283,13 @@ def form_of(e: Expr, letters: Sequence[Sym]) -> Form | None:
     return out
 
 
-__all__ = ["Task", "eliminated", "form_of", "listed", "solved_for", "system", "undetermined"]
+__all__ = [
+    "Task",
+    "TooLongError",
+    "eliminated",
+    "form_of",
+    "listed",
+    "solved_for",
+    "system",
+    "undetermined",
+]

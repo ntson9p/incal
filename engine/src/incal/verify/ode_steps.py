@@ -77,7 +77,7 @@ def verify_ode_steps(
     symbolic: SymbolicCheck | None = None,
 ) -> Derivation:
     """Every step of a solution verified."""
-    checker = _Checker(ode, (*ode.conditions, *conditions), symbolic)
+    checker = EquationChecks(ode, (*ode.conditions, *conditions), symbolic)
     return replace(d, steps=checker.steps(d.steps))
 
 
@@ -100,7 +100,7 @@ def _has_values(inner: Checker, e: Expr, step: Step) -> Verification:
 
 
 @dataclass
-class _Checker(LinearChecks):
+class EquationChecks(LinearChecks):
     """The checks of the steps about one equation."""
 
     exact: tuple[Expr, Expr] | None = None
@@ -229,7 +229,7 @@ class _Checker(LinearChecks):
         new = equation(said)
         assert isinstance(new.lhs, Sym)
         psi = self.flat(new.rhs)
-        inner = _Checker(self.ode.about(new.lhs.name, equation(step.after)), ())
+        inner = EquationChecks(self.ode.about(new.lhs.name, equation(step.after)), ())
         rate = substitute(total_derivative(psi, self.ode.x), {self.p: self.top})
         return self.says_same(substitute(inner.top, {inner.y: psi}), rate)
 
@@ -322,14 +322,14 @@ class _Checker(LinearChecks):
         eq = equation(step.after if step.rule_id == "ode.lower" else step.before)
         where = (*self.conditions, *conditions_of(step.conditions_added))
         if step.rule_id == "ode.case":
-            return _Checker(replace(self.ode, equations=(eq,)), where, self.symbolic)
+            return EquationChecks(replace(self.ode, equations=(eq,)), where, self.symbolic)
         (name,) = {
             n.expr.fn
             for _, n in eq.walk()
             if isinstance(n, Derivative) and isinstance(n.expr, Apply)
         }
         ode = self.ode.about(name, eq)
-        return _Checker(replace(ode, given=self.known(ode, step)), where, self.symbolic)
+        return EquationChecks(replace(ode, given=self.known(ode, step)), where, self.symbolic)
 
     def known(self, inner: Ode, step: Step) -> tuple[Given, ...]:
         """What the given values say about the function in an equation of a lower order: for
@@ -476,4 +476,4 @@ class _Checker(LinearChecks):
         return Verification(VStatus.PASSED if wrong else VStatus.UNKNOWN, "a false statement")
 
 
-__all__ = ["verify_ode_steps"]
+__all__ = ["EquationChecks", "verify_ode_steps"]

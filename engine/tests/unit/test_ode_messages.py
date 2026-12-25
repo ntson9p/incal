@@ -2,7 +2,7 @@ r"""Every message about differential equations can be printed.
 
 A message whose parameter is not passed stops the whole solution, and no test of the steps
 sees that before the message is needed: ``y''' + y' = \tan x`` had no answer for this reason.
-So the equations here need every message of both files."""
+So the equations here need every message of the three files."""
 
 from __future__ import annotations
 
@@ -22,7 +22,6 @@ FIRST_ORDER = [
     r"(x+y)dx+x\,dy=0",
     r"(y')^2=4y",
     r"(y')^2=y^2,\ y(0)=1",
-    r"\begin{cases}x'=y\\y'=x\end{cases}",
     r"\frac{du}{dt}=\frac{2t+\sec^2 t}{2u},\ u(0)=-5",
     r"\frac{dy}{dx}=1+e^{y-x+1}",
     r"\frac{dy}{dx}=y(xy^3-1)",
@@ -85,14 +84,35 @@ HIGHER_ORDER = [
     r"yy''+(y')^2=1,\ y(0)=1,\ y'(0)=0",
 ]
 
+SYSTEMS = [
+    r"tx'=x-y,\ ty'=x+y,\ x(1)=1,\ y(1)=0",
+    r"x''=5y',\ y''=-5x'",
+    r"x''+y''=t^2,\ x''-y''=4t",
+    r"x''+y'=t,\ x'+y'''=1",
+    r"x'+2y'=x,\ 3x'+5y'=y",
+    r"x'+y'+2x=t,\ x'+y'=1",
+    r"x'+y'=1,\ 2x'+2y'=3",
+    r"x'+y'=3x,\ x'+y'=3x",
+    r"x'+y'=x,\ x'+y'=y",
+    r"x'+y-y=1,\ 2x'=2+y'-y'",
+    r"x'+y=1,\ x''+y'=t",
+    r"x'=xy,\ y'=x",
+    r"x'=y,\ y'=0",
+    r"2x'+3y'=x,\ 3x'-2y'=y",
+]
+
 
 @pytest.mark.parametrize(
-    ("file", "equations"),
-    [("odes.ftl", FIRST_ORDER), ("odes_higher.ftl", HIGHER_ORDER)],
-    ids=["odes.ftl", "odes_higher.ftl"],
+    ("file", "equations", "messages"),
+    [
+        ("odes.ftl", FIRST_ORDER, 100),
+        ("odes_higher.ftl", HIGHER_ORDER, 70),
+        ("odes_systems.ftl", SYSTEMS, 30),
+    ],
+    ids=["odes.ftl", "odes_higher.ftl", "odes_systems.ftl"],
 )
 def test_every_message_is_needed_and_has_its_parameters(
-    file: str, equations: list[str], monkeypatch: pytest.MonkeyPatch
+    file: str, equations: list[str], messages: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     used: set[str] = set()
     printed = Bundle.format
@@ -106,5 +126,5 @@ def test_every_message_is_needed_and_has_its_parameters(
         solve(equation)
     # the refusals `route-ode-…` have their tests in test_odes_router.py
     keys = re.findall(r"^(ode-[\w-]*) =", (MESSAGES / file).read_text(), re.M)
-    assert len(keys) > 50
+    assert len(keys) >= messages
     assert [k for k in keys if k not in used] == []

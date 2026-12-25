@@ -524,8 +524,7 @@ hint.
 ### 4.8 Differential equations: input conventions (Phase 5, [ADR-0020](adr/0020-differential-equations.md))
 
 Read and checked since P5.9; equations of the first order are solved since P5.10, of a
-higher order since P5.11. Systems follow (P5.12, docs/10) and are answered `unsolved`
-until then, with `ode-system-not-yet`.
+higher order since P5.11, and systems of two linear equations since P5.12.
 
 | Problem | LaTeX (examples) | `task` |
 |---|---|---|

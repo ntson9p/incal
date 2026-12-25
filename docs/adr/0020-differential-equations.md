@@ -3,9 +3,9 @@
 **Status:** Accepted (2026-12-24). The product owner chose the form of the
 answer, what happens to solutions that a method loses, what is answered when no
 formula exists, and which systems belong to Phase 5 (§4), each the recommended
-option. §2, §3 and §5 (without the systems) are built (P5.9), and the equations of
-the first order (P5.10) and of a higher order (P5.11) with their steps; systems and
-equations without a formula are the work packages P5.12 and P5.13.
+option. §2, §3 and §5 are built (P5.9), and the equations of the first order (P5.10),
+of a higher order (P5.11) and systems of two linear equations (P5.12) with their steps;
+equations without a formula are the work package P5.13.
 
 ## Context
 A differential equation asks for functions, not for numbers. Three things are
@@ -47,7 +47,9 @@ solution. So an engine's answer cannot be the measure of a right answer, and
   substitution turns into two of the first order.
 - Two linear equations with constant coefficients for two functions, solved as
   one equation of the second order. Larger systems come with matrices and
-  eigenvalues in Phase 6 (confirmed 2026-12-24).
+  eigenvalues in Phase 6 (confirmed 2026-12-24). Built in P5.12, and also two linear
+  equations of a higher order (`x'' = -2x + y,\ y'' = x - 2y`), and with other coefficients
+  when the equation for one function has a formula (`tx' = x + y,\ ty' = x + y`).
 - Starting values, also at different places (boundary values).
 - Partial differential equations stay in Phase 9 (docs/10).
 
@@ -73,8 +75,8 @@ meaning: `\frac{d}{dx}(x^2) = 2x` has no unknown function, and
   one differential above the line. The solution says so (the assumption
   `differential-form`; its other reading is `product`).
 - **The variable** is the one in `\frac{dy}{dx}` or `y'(x)`; `t` for dots; for
-  `y'` it is `x`, or `t` when `x` is itself an unknown function
-  (`x' = y,\ y' = -x`). In differentials it is `x` when `x` and `y` occur, else the
+  `y'` it is `x`, or `t` when `x` or `x_1` is itself an unknown function
+  (`x' = y,\ y' = -x`; `x_1' = x_2,\ x_2' = -x_1`). In differentials it is `x` when `x` and `y` occur, else the
   first of `t`, `x`, `\theta`.
 - **`y^{(4)}`** is a derivative next to another derivative of `y` (`y^{(4)} + y'' = 0`).
   Without one, `y^{(n)}` is a derivative in an equation for `n \ge 3`
@@ -117,6 +119,11 @@ twice or for a derivative higher than the highest one in the equation.
   that `C = 0` brings back a solution that was divided away.
 - **`\pm`** joins two answers that differ in one sign only. In the IR it stays an `Or`
   of two equations, with the print hint `pm`, so that each is checked on its own.
+- **Two functions** share their constants. The function that the steps find first has the
+  simple form, `x = C_1e^{-t} + C_2e^{3t}`; the other one is written with the same constants,
+  `y = -2C_1e^{-t} + 2C_2e^{3t}`. A system without a solution has the answer
+  `(x, y) \in \varnothing`. The letters are the ones of the input, `x_1` and `x_2`, or
+  `f(x) = \sin x \text{ and } g(x) = \cos x`.
 - **Whole numbers:** infinitely many constant solutions are a family,
   `y = k\pi`, with the condition `k \in \mathbb{Z}` (ADR-0017 §5).
 - **Real functions only.** Complex roots of a characteristic equation become
@@ -225,8 +232,28 @@ equation need is met on the whole interval, and at each end one of these needs
 fails. An end at which nothing fails is refused, because the interval would be too
 small.
 
-**Systems** (P5.12): each equation as above; for two linear equations the two parts of the
-constants are independent at a point.
+**Systems** (P5.12, `incal.verify.ode_systems`). Both formulas are put into both equations.
+Then the check counts the constants that the solutions must have:
+
+- When the equations can be solved for the highest derivatives `x^{(p)}` and `y^{(q)}`,
+  there are `p + q`, because the values of `x, \ldots, y^{(q-1)}` at one place can be chosen
+  freely and fix the solution.
+- Otherwise the system has constant coefficients, and with `D` for the derivative it is a matrix
+  of polynomials in `D`. The degree of its determinant is the number (Chrystal's theorem):
+  `x' + y' = x,\ x' + y' = y` has one constant, not two. For other coefficients nothing
+  is claimed, and there is no answer.
+
+The answer must have this many constants, be linear in them, and their parts must be
+independent. Given values are linear equations for the constants of the whole family; their
+rank says how many constants stay, and a contradiction means that there is no solution.
+The interval must be the largest one for both formulas together.
+
+**Random places on both sides of 0** (`incal.verify.both_sides`, P5.12). `\lvert t\rvert = t` holds
+wherever `t > 0`. A check at 6 random places sees only such places about once in 20 times,
+and then it accepted a wrong sign for `t < 0`: of 500 repeated checks of false statements
+such as `\ln t^2 = 2\ln t` 18 to 26 had passed. Now every check with random places looks on
+until the `u` of each `\lvert u\rvert` and `\sqrt{u^2}`, and each letter, had both signs. None of the
+500 passes any more. This check is used in all chapters, not only for differential equations.
 
 **Steps** (`incal.verify.ode_steps`). A step says something about the solutions, and
 that is checked, not the way it was found:
@@ -240,7 +267,10 @@ that is checked, not the way it was found:
   function, whose steps are checked in the same way;
 - a relation or a formula must solve the equation, as the answer does;
 - a starting value must be put in correctly, the constant must solve what comes
-  out, and the interval must be the largest one.
+  out, and the interval must be the largest one;
+- for a system (`incal.verify.ode_system_steps`): a combination of two equations is `p` times
+  the one minus `r` times the other; a function that is put into an equation is the one that
+  was found; and an equation for one function has all these checks inside.
 
 *Measured (P5.10).* A test changes every step in the solutions of 26 equations on purpose
 (one more in a result, twice the result, another starting value, a shifted
@@ -294,6 +324,24 @@ although the equation has no simple formula for other values.
 Before that, the solver looks whether the given value of `y` is one at which `y` stays:
 `y'' + \sin y = 0,\ y(0) = \pi,\ y'(0) = 0` gives `y = \pi`.
 
+Two linear equations for two functions (built in P5.12, `incal.solvers.odes.systems`):
+
+1. An equation with one function only, `x' = 2x`, is solved on its own. Its solution goes into
+   the other equation, which then is one for the second function.
+2. An equation with a function that has no derivative there, `x' = x + 2y`, is solved for it:
+   `y = \frac{x' - x}{2}`. This goes into the other equation, which becomes one of the second
+   order for `x` alone. Its solution gives `y` without new constants.
+3. Otherwise the equations, or their derivatives, are combined so that the highest
+   derivative of a function cancels: `x' + y' = 2x,\ x' - y' = 2y`. Each time an order gets
+   smaller, so 1 or 2 comes up. A combination can also leave no function at all:
+   `x' + y' = 1,\ 2x' + 2y' = 3` has no solution, and `x' + y' = 3x,\ 2x' + 2y' = 6x`
+   leaves one function free, which is said.
+
+The equation for one function goes through the methods above, and its steps stand inside
+the step. When there is a choice, the function is eliminated that leaves the simpler
+equation. The classic way with eigenvalues and eigenvectors comes in Phase 6 with
+matrices, for systems of any size.
+
 What is left:
 
 - The answer engines (ADR-0012): their answer is shown only after the checks of
@@ -344,6 +392,18 @@ a renamed constant that was missed inside a logarithm (such answers were refused
 values at two places that took 20 seconds. All 267 solutions are the same with another hash
 seed.
 
+*Measured (P5.12).* 129 textbook systems have the solutions that were followed by numbers,
+with all their constants (`tests/data/ode_systems.toml`, `tools/ode_system_references.py
+--check`), 17 of them with the places where the solution ends; 4 have no solution, and 8
+have letters. A test changes every step in the solutions of 21 systems on purpose.
+Of 360 random systems 260 were answered, and no answer was wrong. Of the others 84 have no
+formula with these methods, mostly a characteristic equation of degree 3 or 4 without a
+simple root, or an integral such as `\int e^{2t}\tan t\,dt`; 7 are not linear, for 7 the values
+could not be used, and 2 took longer than 40 seconds. Random testing
+found that right answers were refused when two exponents are far apart, also for one
+equation: `y'' + 200y' + y = 0` had no answer in P5.11. The answers are the same with another
+hash seed.
+
 ## Alternatives considered
 - **`classify_ode` picks the method** (docs/06 until now): SymPy's hints name the method, but
   its order is not the one of a textbook, and rules may not depend on SymPy
@@ -359,10 +419,10 @@ seed.
 - New modules: `incal.parse.differentials`, `incal.router.odes`, `incal.pipeline_ode`,
   `incal.verify.odes`, `ode_solutions` and `ode_search`; messages in `odes.ftl`. No
   schema change: new assumptions, error keys and message keys are open sets.
-- Until their solver is built, systems are answered `unsolved` with
-  `ode-system-not-yet`. An equation without an answer says why: `ode-no-formula`,
+- An equation without an answer says why: `ode-no-formula`,
   `ode-values-not-used` (with the solutions, when only the given values cannot be put
-  in), `ode-values-apart`, `ode-start-singular`.
+  in), `ode-values-apart`, `ode-start-singular`; a system also `ode-system-nonlinear`,
+  `ode-system-dependent` and `ode-system-free`.
 - **What the first-order solver does not do (P5.10):**
   - A linear equation whose integral has no closed form (`y' + y\cos x = \sqrt{x}`) is
     answered "no formula". SymPy leaves the integral in its answer. Whether incal should
@@ -390,6 +450,17 @@ seed.
   - Letters: one case is answered, with its condition (`c^2 - 4km > 0` for
     `my'' + cy' + ky = 0`). The other cases need the condition in the question
     (`c^2 < 4km`).
+- **What the solver for systems does not do (P5.12):**
+  - Nonlinear systems (`x' = x - xy,\ y' = xy - y`), and equations without a derivative next to
+    a differential equation (`x' = y,\ x + y = t`).
+  - Systems whose equation for one function has no formula: a characteristic equation of
+    degree 3 or higher without a rational root (`x'' = x + 3y' + y,\ y' = 3x' - x - 2y`),
+    or an integral without a closed form (`x' = 3x - 2y,\ y' = -x - 4y + \frac{1}{t}`).
+  - Systems with one function of `t` in front of everything, `x' = ty,\ y' = -tx`: the equation
+    for `x` is not of a kind that §6 knows. A new variable `s = \frac{t^2}{2}` would solve it.
+  - Values at a place where the factor of a derivative is 0 (`tx' = x + y,\ ty' = x + y` with
+    `x(0) = 0`), and values with which the numbers in the formulas get very long
+    (`x'' = -3x + 2y + e^t\cos t,\ y'' = -3x - 3y` with values at `\pi`).
 - `y' = xy` is now printed as it was written, not as `\frac{dy}{dx} = xy`.
 - The check needs derivatives of the functions in an answer. `\operatorname{erf}`,
   `\operatorname{Ei}`, `\operatorname{li}` and the like have them; Bessel and Airy functions do not

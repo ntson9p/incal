@@ -769,12 +769,12 @@ class _Interpreter:
 
     def _prime_variable(self, letter: str, dependent: list[str], where: Span) -> str:
         """The variable of ``y'`` when nothing names it: ``x`` if it occurs,
-        else ``t`` if it occurs, else ``x`` (``t`` for ``x'``). Records
+        else ``t`` if it occurs, else ``x`` (``t`` for ``x'`` and ``x_1'``). Records
         ``prime-variable`` when both ``x`` and ``t`` occur."""
         others = [n for n in self.survey.names if n not in dependent and self._is_variable(n)]
         present: list[str] = [c for c in ("x", "t") if c in others]
         if not present:
-            return "t" if "x" in dependent else "x"
+            return "t" if any(_usual_variable(n) == "t" for n in dependent) else "x"
         var = present[0]
         if len(present) > 1:
             var = self._chosen_variable(present, where) or var
@@ -1507,9 +1507,11 @@ class _Interpreter:
 
     def _primed(self, raw: RPrime, where: Span) -> Meta:
         """A differential equation written with primes or dots is printed that way
-        (``y'(t) = y(t)`` as ``\\frac{dy}{dt} = y``, to show the variable)."""
+        (``y'(t) = y(t)`` as ``\\frac{dy}{dt} = y``, to show the variable; not next to
+        ``x'``, which shows it)."""
         name = _letter_name(raw.base)
-        shown = raw.dots or name not in self.deps or self.deps[name] == _usual_variable(name)
+        var = None if name is None else self.deps.get(name)
+        shown = raw.dots or var is None or var in map(_usual_variable, self.deps)
         if not self.differential or not shown:
             return Meta(span=where)
         hint = "dot" if raw.dots and raw.order <= MAX_DOTS else "prime"
@@ -1576,7 +1578,7 @@ class _Interpreter:
 # -- helpers -----------------------------------------------------------------------
 def _usual_variable(name: str | None) -> str:
     """The variable of ``y'`` when nothing names it."""
-    return TIME if name == "x" else "x"
+    return TIME if name is not None and name.partition("_")[0] == "x" else "x"
 
 
 _PRODUCT: Expr = Sym("product reading")

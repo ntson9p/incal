@@ -38,7 +38,7 @@ from incal.solvers.odes.common import (
     total,
 )
 from incal.solvers.odes.starting import finished, given_statement, is_right, values_of
-from incal.solvers.odes.undetermined import eliminated, form_of, listed, system
+from incal.solvers.odes.undetermined import TooLongError, eliminated, form_of, listed, system
 from incal.solvers.odes.waves import Form, World, form_expr, read
 from incal.solvers.system.common import items_of
 from incal.solvers.system.solver import solve_system
@@ -53,6 +53,13 @@ type Chosen = dict[Sym, Expr]
 
 def with_all_values(q: Question, general: Solution) -> Iterator[Solution]:
     """The solutions with the given values; ``steps`` are the new ones only."""
+    try:
+        yield from _with_values(q, general)
+    except TooLongError:
+        return
+
+
+def _with_values(q: Question, general: Solution) -> Iterator[Solution]:
     several = sum(len(equations(p)) for p in general.parts) > 1
     found = False
     for part in general.parts:
@@ -87,13 +94,13 @@ def _of_formula(
     steps, goals = read
     constants = [c for c in general.constants if not eq.rhs.free_of(c)]
     goal = system(goals)
-    for chosen, solving in _solved(q, goals, constants):
-        put = [_put(c, chosen) for c in general.conditions]
+    for chosen, solving in constants_from(q, goals, constants):
+        put = [put_in(c, chosen) for c in general.conditions]
         named = [Eq(c, chosen[c]) for c in constants if c in chosen]
         if not named:
             continue
         said = {"constants": listed(named)}
-        done = Eq(eq.lhs, _shaped(q, eq.rhs, chosen))
+        done = Eq(eq.lhs, with_constants_in(q, eq.rhs, chosen))
         left = tuple(c for c in constants if not done.rhs.free_of(c))
         key = "start-constants" if not left else "start-constants-free"
         middle: tuple[Step, ...] = ()
@@ -120,7 +127,7 @@ def _conditions(q: Question, eq: Eq) -> tuple[tuple[Step, ...], list[Eq]] | None
     steps: list[Step] = []
     if shown:
         steps.append(q.fact("general-rates", eq, listed(shown)))
-    goals = [Eq(_at(rows[g.order], q, g), _at(g.value, q, g)) for g in q.ode.given]
+    goals = [Eq(value_at(rows[g.order], q, g), value_at(g.value, q, g)) for g in q.ode.given]
     steps.append(q.fact("start-system", eq, system(goals), {"given": given_list(q)}))
     return tuple(steps), goals
 
@@ -131,7 +138,7 @@ def _plain(e: Expr) -> Expr:
     return shortest(*ways)
 
 
-def _at(e: Expr, q: Question, g: Given) -> Expr:
+def value_at(e: Expr, q: Question, g: Given) -> Expr:
     """The value at the place, as a sum of the constants: ``C_1 + C_2``"""
     found = evaluated(neat(evaluated(substitute(e, {q.x: g.at}))))
     letters = [s for s in free_letters(found) if s not in set(q.ode.letters)]
@@ -142,7 +149,7 @@ def _at(e: Expr, q: Question, g: Given) -> Expr:
 
 
 # -- the constants ---------------------------------------------------------------------------------
-def _solved(
+def constants_from(
     q: Question, goals: Sequence[Eq], constants: Sequence[Sym]
 ) -> Iterator[tuple[Chosen, tuple[Step, ...]]]:
     """The constants that the equations fix, and the steps to them."""
@@ -220,14 +227,14 @@ def _one_by_one(
             yield {c: value, **found}, ()
 
 
-def _put(e: Expr, chosen: Chosen) -> Expr:
+def put_in(e: Expr, chosen: Chosen) -> Expr:
     values: dict[Expr, Expr] = dict(chosen.items())
     return substitute(e, values)
 
 
-def _shaped(q: Question, f: Expr, chosen: Chosen) -> Expr:
+def with_constants_in(q: Question, f: Expr, chosen: Chosen) -> Expr:
     """The solution with the constants put in, in a short form."""
-    whole = _put(f, chosen)
+    whole = put_in(f, chosen)
     flat = evaluated(neat(evaluated(whole)))
     ways = [flat, neat(expand(flat))]
     if constant_coefficients(flat, q.x) is not None:
@@ -277,4 +284,11 @@ def _no_solution(q: Question, general: Solution, eq: Eq) -> Solution | None:
     return Solution((none,), (*steps, last), general=general)
 
 
-__all__ = ["given_list", "with_all_values"]
+__all__ = [
+    "constants_from",
+    "given_list",
+    "put_in",
+    "value_at",
+    "with_all_values",
+    "with_constants_in",
+]

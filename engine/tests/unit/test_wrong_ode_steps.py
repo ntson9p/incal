@@ -176,9 +176,9 @@ def test_the_equations_have_steps_of_every_rule() -> None:
             yield from rules(s["children"])
 
     used = {r for e in EQUATIONS for r in rules(solve(e)["steps"])}
-    source = "".join(
-        p.read_text() for p in sorted(Path(pipeline_ode.__file__).parent.glob("solvers/odes/*.py"))
-    )
+    # those of systems are in test_wrong_ode_system_steps.py
+    files = sorted(Path(pipeline_ode.__file__).parent.glob("solvers/odes/*.py"))
+    source = "".join(p.read_text() for p in files if "systems" not in p.name)
     written = {f"ode.{name}" for name in re.findall(r"q\.fact\(\s*\"([a-z-]+)\"", source)}
     assert len(written) > 40
     assert not written - used

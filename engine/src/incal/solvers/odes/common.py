@@ -701,8 +701,8 @@ def both_signs(q: Question, value: Callable[[int], Expr]) -> Expr:
 
 
 def equations(part: Expr) -> tuple[Eq, ...]:
-    """``y = \\pm\\sqrt{x}`` as two equations."""
-    if isinstance(part, Or):
+    """``y = \\pm\\sqrt{x}`` as two equations, and the formulas of several functions."""
+    if isinstance(part, (Or, And)):
         return tuple(e for item in part.items for e in equations(item))
     assert isinstance(part, Eq)
     return (part,)

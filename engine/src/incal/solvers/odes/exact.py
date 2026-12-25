@@ -66,10 +66,19 @@ def exact(q: Question) -> Iterator[Solution]:
 def with_factor(q: Question) -> Iterator[Solution]:
     """An equation that is exact after a factor in ``x`` or in ``y``."""
     form = _form(q)
-    if form is None or _is_exact(q, form) is not None:
+    if form is None or _is_exact(q, form) is not None or (q.missing and _is_linear(q)):
         return
     for factor in _factors(q, form):
         yield from _with_factor(q, form, factor, _on_one_side(q, form))
+
+
+def _is_linear(q: Question) -> bool:
+    """``y' + P(x)y = Q(x)``: its factor leads to the integral that was not found."""
+    s = slope_of(q)
+    if s is None or not s.n.free_of(q.y):
+        return False
+    found = linear_in(s.m, q.y)
+    return found is not None and all(e.free_of(q.y) for e in found)
 
 
 def _form(q: Question) -> _Form | None:

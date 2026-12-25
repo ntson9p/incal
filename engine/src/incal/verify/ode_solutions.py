@@ -47,6 +47,7 @@ from incal.core.steps import Verification, VStatus
 from incal.ir.build import add, mul, sub
 from incal.ir.nodes import And, Domain, Expr, Frac, Ge, Gt, Int, Le, Lt, Ne, Sym
 from incal.ir.subst import free_letters, substitute
+from incal.verify.both_sides import BothSides
 from incal.verify.evaluate import Mpc
 from incal.verify.intervals import UnsupportedError, derivative
 from incal.verify.ode_reach import SEARCHES, Family
@@ -286,9 +287,13 @@ class _Look:
         if not all(self.is_sum(r, line, constants) for r, line in zip(rows, parts, strict=True)):
             return _verdict(VStatus.UNKNOWN, "the answer is not linear in its constants")
         rest = substitute(rows[0], dict.fromkeys(constants, Int(0)))
-        seen = 0
+        seen, both = 0, BothSides((), (self.x,))
         for _ in range(TRIES):
+            if seen >= POINTS and both.is_enough():
+                break
             x = self.number()
+            if seen >= POINTS and not both.is_new({self.x: x}):
+                continue
             # not at y = 0, where a coefficient without a real value would not be seen
             at = [self.number() for _ in range(n)]
             top = self.highest(x, *at) if self.is_inside(x) else []
@@ -301,22 +306,28 @@ class _Look:
             if not wronskian:
                 return _verdict(VStatus.FAILED, "the parts of the constants are not independent")
             seen += 1
-            if seen == POINTS:
-                return _verdict(VStatus.PASSED, f"{n} independent solutions of order {n}")
-        return _verdict(VStatus.UNKNOWN, "too few places at which the equation has values")
+            both.add({self.x: x})
+        if seen < POINTS:
+            return _verdict(VStatus.UNKNOWN, "too few places at which the equation has values")
+        return _verdict(VStatus.PASSED, f"{n} independent solutions of order {n}")
 
     def determinant(self, rows: Sequence[Sequence[Expr]], x: Mpc) -> Mpc | None:
-        """The determinant of the values at ``x``; 0 when nothing but rounding is left. A
-        small number such as ``e^{-1000}`` is the same with twice as many digits."""
+        """The determinant of the values at ``x``, each column divided by its largest number;
+        0 when nothing but rounding is left. A small number is the same with twice as many
+        digits. Without the division a matrix with ``e^{100}`` in one column and ``e^3`` in
+        another one counts as singular in :func:`mpmath.det`."""
         found = []
         for digits in (DIGITS, MORE * DIGITS):
             with mpmath.workdps(digits):
                 values = [[real_value(u, self.env(x)) for u in line] for line in rows]
-                known = [abs(v) for line in values for v in line if v is not None]
-                if len(known) < len(rows) ** 2:
+                if any(v is None for line in values for v in line):
                     return None
-                found.append(mpmath.det(mpmath.matrix(values)))
-                if abs(found[0]) > CLOSE * max(1, *known) ** len(rows):
+                sizes = [max(map(abs, column)) for column in zip(*values, strict=True)]
+                if not all(sizes):
+                    return mpmath.mpf(0)
+                scaled = [[v / s for v, s in zip(line, sizes, strict=True)] for line in values]
+                found.append(mpmath.det(mpmath.matrix(scaled)))
+                if abs(found[0]) > CLOSE:
                     return found[0]
         first, second = found
         return second if abs(first - second) <= CLOSE * abs(second) else mpmath.mpf(0)

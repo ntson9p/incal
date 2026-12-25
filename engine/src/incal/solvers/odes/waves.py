@@ -259,6 +259,9 @@ class World:
     u: Expr | None = None
     positive: bool = False
     """The equation has values only for ``u > 0``."""
+    bars: bool = False
+    """``|u|^{\\frac{1}{2}}`` is read too. A sign can get lost with it, as in ``u\\sqrt{|u|}``: only
+    for a reader that compares the two."""
 
     @property
     def size(self) -> Expr:
@@ -307,7 +310,12 @@ class World:
         for fn, p in (("cos", w.cos), ("sin", w.sin)):
             if p:
                 back = ONE if w.b == ZERO else Apply(fn, (self.angle(w.b),))
-                parts.append(in_front(self.polynomial(p[raised:], rising=rising), back))
+                f = self.polynomial(p[raised:], rising=rising)
+                if isinstance(f, Add) and all(isinstance(t, Neg) for t in f.terms):
+                    f = f if w.a == w.b == ZERO else Neg(minus(f))  # -(t + 1)\sin t
+                parts.append(in_front(f, back))
+        if len(parts) == 2 and isinstance(parts[0], Neg) and not isinstance(parts[1], Neg):
+            parts.reverse()  # \sin x - \cos x
         inner = total(*parts)
         front, e = self.of_power(raised), self.exponential(w.a)
         if len(parts) > 1:  # e^{ax} stands before the brackets
@@ -357,6 +365,8 @@ def in_front(front: Expr, back: Expr) -> Expr:
         return minus(in_front(front.arg, back))
     if isinstance(back, Neg):
         return minus(in_front(front, back.arg))
+    if isinstance(front, Frac) and isinstance(back, Frac):
+        return quotient(in_front(front.num, back.num), product(front.den, back.den))
     if isinstance(front, Frac):
         return quotient(in_front(front.num, back), front.den)
     if isinstance(back, Frac):
@@ -420,6 +430,8 @@ def _first_power(e: Expr, world: World) -> Waves | None:
 
 
 def _raised(base: Expr, q: Fraction, world: World) -> Waves | None:
+    if world.bars and q.denominator != 1 and base == world.size:
+        return (Wave(num(q), ZERO, ({None: ONE},)),)
     if q.denominator == 1:
         inner = read(base, world)
         if inner is not None and q < 0:

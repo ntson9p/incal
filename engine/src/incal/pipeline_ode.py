@@ -6,7 +6,8 @@ one that passes every check is shown: each part of it solves the equation
 (:mod:`incal.verify.ode_solutions`), and every step holds
 (:mod:`incal.verify.ode_steps`). An answer that holds only for ``x > 0`` says so.
 
-Systems follow with P5.12."""
+Two equations for two functions have checks of their own
+(:mod:`incal.pipeline_ode_systems`)."""
 
 from __future__ import annotations
 
@@ -19,6 +20,7 @@ from incal.core.steps import Derivation, Step, StepKind, Verification, VStatus
 from incal.ir.nodes import Apply, Expr, Gt, In, Int, Lt, Sym, Tuple
 from incal.ir.normal import rational_value
 from incal.pipeline_analysis import unsolved
+from incal.pipeline_ode_systems import confirmed_system
 from incal.pipeline_recurrence import symbolic_check
 from incal.present.document import math_doc
 from incal.present.latex import to_latex
@@ -60,12 +62,10 @@ def solve_ode_problem(
     ``fallback`` closes integrals that the rules do not solve."""
     ode = problem.ode
     assert ode is not None
-    if len(ode.names) > 1:
-        return unsolved(source, problem, bundle, "ode-system-not-yet")
     ctx = Context(variable=ode.x, locale=bundle.locale, fallback=fallback)
     q = Question(ode, Names.of(ode), ctx)
     try:
-        found = next(confirmed_answers(q), None)
+        found = next(_answers(q), None)
     except OdeError as gone:
         why = {k: _math(v) if isinstance(v, Expr) else v for k, v in gone.params.items()}
         return unsolved(source, problem, bundle, gone.key, why)
@@ -90,13 +90,20 @@ def _without_values(source: str, problem: Problem, bundle: Bundle, q: Question) 
     """No answer: there is no formula, or only the given values are not met by it."""
     given = q.ode.given
     ode = replace(q.ode, given=())
-    general = next(confirmed_answers(replace(q, ode=ode)), None) if given else None
+    general = next(_answers(replace(q, ode=ode)), None) if given else None
     if general is None:
         return unsolved(source, problem, bundle, "ode-no-formula")
     said = [given_statement(q, g) for g in given]
     values = MathValue(r",\ ".join(map(to_latex, said)), ", ".join(map(to_text, said)))
     why = {"solutions": _math(either(general[0].parts)), "given": values}
     return unsolved(source, problem, bundle, "ode-values-not-used", why)
+
+
+def _answers(q: Question) -> Iterator[tuple[Solution, Derivation, Verification]]:
+    """The answers for one function or for several."""
+    if len(q.ode.names) > 1:
+        return confirmed_system(q, confirmed_answers)
+    return confirmed_answers(q)
 
 
 def confirmed_answers(q: Question) -> Iterator[tuple[Solution, Derivation, Verification]]:
@@ -352,7 +359,7 @@ def _notes(ode: Ode, found: Solution) -> list[Note]:
     elif found.constants:
         listed = Tuple(found.constants)
         notes.append(("ode-several-constants", {"constants": _math(listed)}))
-    if ode.given and not isinstance(found.parts[0], In):
+    if ode.given and len(ode.names) == 1 and not isinstance(found.parts[0], In):
         own = found.ode or ode
         parts = branches(own, either(found.parts))
         sure = _complete(own, parts, found)

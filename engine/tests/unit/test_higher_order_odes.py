@@ -168,6 +168,15 @@ FORMS: list[tuple[str, str, list[str]]] = [
         r"C_{2}\sin\left(x\sqrt{c - b^{2}}\right)\right)",
         [],
     ),
+    # a root of a root: \sqrt{\frac{3 - \sqrt{5}}{2}} is \frac{\sqrt{5} - 1}{2}
+    (
+        r"y^{(4)}+3y''+y=0",
+        r"y = C_{1}\cos\left(\frac{\left(\sqrt{5} - 1\right)x}{2}\right) + "
+        r"C_{2}\sin\left(\frac{\left(\sqrt{5} - 1\right)x}{2}\right) + "
+        r"C_{3}\cos\left(\frac{\left(1 + \sqrt{5}\right)x}{2}\right) + "
+        r"C_{4}\sin\left(\frac{\left(1 + \sqrt{5}\right)x}{2}\right)",
+        [],
+    ),
     # resonance: 2\omega and not \omega + \omega
     (
         r"y''+\omega^2y=F\cos(\omega x)",
@@ -224,6 +233,7 @@ def test_the_form_of_the_answer(equation: str, answer: str, where: list[str]) ->
     (eq,) = ode.equations
     gap = (to_sympy(eq.lhs) - to_sympy(eq.rhs)).subs(f, formula).doit()
     numbers = {"C_1": "7/5", "C_2": "-3/7", "k": "11/4", "m": "4/3", "a": "5/7"}
+    numbers |= {"C_3": "5/3", "C_4": "-8/9"}
     numbers |= {"b": "3/4", "c": "9/5", "omega": "8/3", "gamma": "1/2", "omega_0": "5/2", "F": "3"}
     put = {s: sympy.Rational(numbers[s.name]) for s in gap.free_symbols - {x}}
     for k in range(-4, 5):

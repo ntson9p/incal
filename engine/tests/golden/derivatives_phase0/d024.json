@@ -166,7 +166,7 @@
           "conditions": [],
           "verification": {
             "status": "passed",
-            "method": "50-digit evaluation at 6 points; symbolic check"
+            "method": "50-digit evaluation at 7 points; symbolic check"
           },
           "children": [
             {
@@ -189,7 +189,7 @@
               "conditions": [],
               "verification": {
                 "status": "passed",
-                "method": "50-digit evaluation at 6 points; symbolic check"
+                "method": "50-digit evaluation at 7 points; symbolic check"
               },
               "children": []
             }

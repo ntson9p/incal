@@ -101,6 +101,7 @@ from incal.ir.nodes import (
 )
 from incal.ir.normal import canonical_key, rational_value
 from incal.ir.subst import substitute
+from incal.verify.both_sides import BothSides, insides
 from incal.verify.convergence import sequence_check
 from incal.verify.evaluate import (
     KNOWN_FUNCTIONS,
@@ -420,11 +421,16 @@ def _exact_check(
     if _has_definite_integral(a) or _has_definite_integral(b):
         return None  # an integral has no exact value: quadrature decides
     points = 0
+    both = BothSides(insides((a, b), syms))
     for i, scale in enumerate(_scales(conditions, a, b)):
         if i == MAX_DRAWS and points >= 3:
             break  # the usual points were enough
+        if points >= SAMPLES and both.is_enough():
+            break
         env = {s: _draw(rng, s) * scale for s in syms}
         if not _admissible(conditions, env):
+            continue
+        if points >= SAMPLES and not both.is_new(_as_mp(env)):
             continue
         va, vb = exact_value(a, env), exact_value(b, env)
         if va is None or vb is None:
@@ -437,13 +443,17 @@ def _exact_check(
                 VStatus.FAILED, f"exact values differ at {pt}: {_shown(va)} ≠ {_shown(vb)}"
             )
         points += 1
-        if points == SAMPLES:
-            return Verification(VStatus.PASSED, f"exact rational evaluation at {points} points")
+        if both.parts:
+            both.add(_as_mp(env))
     return (
         None
         if points < 3
         else Verification(VStatus.PASSED, f"exact rational evaluation at {points} points")
     )
+
+
+def _as_mp(env: Mapping[Sym, Fraction]) -> dict[Sym, mpmath.mpf]:
+    return {s: mpmath.mpf(v.numerator) / v.denominator for s, v in env.items()}
 
 
 def _shown(v: Fraction) -> str:
@@ -479,13 +489,18 @@ def _numeric_check(  # noqa: PLR0917 - one sampling loop
     # with more digits costs seconds and cannot turn a difference around
     recheck = not (_has_definite_integral(a) or _has_definite_integral(b))
     poles = _denominators(a, b)
+    both = BothSides(insides((a, b), syms), syms)
     for i, scale in enumerate(_scales(conditions, a, b)):
         if i == MAX_DRAWS and agreed >= 3:
             break  # the usual points were enough
+        if agreed >= SAMPLES and both.is_enough():
+            break
         env_q = {s: _draw(rng, s) * scale for s in syms}
         if not _admissible(conditions, env_q) or _at_pole(poles, env_q):
             continue
-        env = {s: mpmath.mpf(v.numerator) / v.denominator for s, v in env_q.items()}
+        env = _as_mp(env_q)
+        if agreed >= SAMPLES and not both.is_new(env):
+            continue
         if syms or constant is None:
             va, vb = mp_value(a, env, functions), mp_value(b, env, functions)
             if not syms:
@@ -510,8 +525,7 @@ def _numeric_check(  # noqa: PLR0917 - one sampling loop
         ):
             return agreed, (f"values differ{pt}: {mpmath.nstr(va, 15)} ≠ {mpmath.nstr(vb, 15)}")
         agreed += 1
-        if agreed == SAMPLES:
-            break
+        both.add(env)
     return agreed, None
 
 
@@ -703,13 +717,18 @@ def _derivative_check(  # noqa: PLR0917 - one sampling loop
     real_problem = not complex_values and any(s.domain is not Domain.COMPLEX for s in syms)
     edges = may_have_edges(da)
     poles = _denominators(da, db, *sides)
+    both = BothSides(insides((da, db, *sides), syms), syms)
     for i, scale in enumerate(_scales(conditions, da, db, wider=real_problem)):
         if i == MAX_DRAWS and agreed >= 3:
             break  # the usual points were enough
+        if agreed >= SAMPLES and both.is_enough():
+            break
         env_q = {s: _draw(rng, s) * scale for s in syms}
         if not _admissible(conditions, env_q) or _at_pole(poles, env_q):
             continue
-        env = {s: mpmath.mpf(v.numerator) / v.denominator for s, v in env_q.items()}
+        env = _as_mp(env_q)
+        if agreed >= SAMPLES and not both.is_new(env):
+            continue
         va = mp_value(da, env)
         if va is None or (real_problem and not _is_real(va)):
             continue  # only where the integrand is real (docs/13 §3.5)
@@ -730,8 +749,7 @@ def _derivative_check(  # noqa: PLR0917 - one sampling loop
                 f"derivatives differ at {pt}: {mpmath.nstr(va, 15)} ≠ {mpmath.nstr(vb, 15)}"
             )
         agreed += 1
-        if agreed == SAMPLES:
-            break
+        both.add(env)
     if real_problem and sides and agreed:
         failure = _realness_sweep(da, sides, syms, rng, conditions)
         if failure is not None:

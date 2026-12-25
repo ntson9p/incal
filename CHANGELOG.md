@@ -22,8 +22,7 @@ keys are open sets, and the schema does not change.
   differentials (`x\,dy = y\,dx`), derivatives of an expression
   (`\frac{d}{dx}(xy) = x`), starting values, conditions and systems of two
   equations. New assumptions: `differential-form`, `derivative-order` and
-  `value-product`, each with its other reading. Systems have no solver yet and are
-  answered `unsolved` with `ode-system-not-yet`; what will not be supported has a
+  `value-product`, each with its other reading. What will not be supported has a
   message of its own (`route-ode-…`).
 - Differential equations of the first order with full steps (P5.10): direct
   integration, separable, linear, exact (also with an integrating factor), Bernoulli,
@@ -43,6 +42,19 @@ keys are open sets, and the schema does not change.
   their conditions: `my'' + ky = 0` is answered for `\frac{k}{m} > 0`, and
   `y'' + 2\gamma y' + \omega^2y = 0,\ \omega > \gamma,\ \gamma > 0` needs none. New rule ids
   `ode.*`; `ode-order-not-yet` is gone.
+- Systems of two linear differential equations for two functions with full steps (P5.12):
+  `x' = x + y,\ y' = 4x + y`, also of a higher order (`x'' = -2x + y,\ y'' = x - 2y`), with more
+  than one derivative in an equation (`x' + y' = 2x,\ x' - y' = 2y`), with letters, and with
+  starting values or values at two places. The answer is
+  `x = C_1\cos t + C_2\sin t \text{ and } y = C_2\cos t - C_1\sin t`, or
+  `(x, y) \in \varnothing`. New rule ids `ode.system-*` and `ode.start-bars`; new error keys
+  `ode-system-nonlinear`, `ode-system-dependent` and `ode-system-free`;
+  `ode-system-not-yet` is gone.
+- `x_1' = x_2` is a derivative in `t`, like `x'`; `x'(t) = y(t),\ y'(t) = -x(t)` is printed with
+  primes for both functions (P5.12).
+- A root of a root in the answers of differential equations and recurrences is written in its
+  short form (P5.12): `\frac{\sqrt{5} - 1}{2}` for `y^{(4)} + 3y'' + y = 0`, `\sqrt{2 + \sqrt{2}}` for
+  `y^{(4)} - 4y'' + 2y = 0`.
 - Linear equations of the first order on an interval where the factor of `y'` is not 0
   (P5.11): `(1-x^2)y' - xy = 1` for `-1 < x < 1`. A value of the slope, `y'(0) = 2`, is used.
 - Integrals with a fraction or an exponential inside a denominator have full steps in
@@ -277,6 +289,12 @@ keys are open sets, and the schema does not change.
 
 ### Fixed
 
+- Linear differential equations whose solutions differ very much in size had no answer in
+  some cases, because a check took them for dependent: `y'' + 200y' + y = 0` (P5.12).
+- The verifier could accept a wrong sign for negative numbers (P5.12). `|x| = x` holds at
+  positive numbers, and in about one of 20 checks all random places were positive. Now each
+  check looks at both signs of the `u` in `|u|` and `\sqrt{u^2}`, and of each letter. The
+  problem collections have the same answers as before.
 - `taylor` said `\text{for all } x` for functions that have no value
   everywhere: `(\sqrt{x})^2` at 1 is now `1 + (x-1)` for `x \ge 0`, and
   `\frac{x\sin x}{\sin x}` is `x` for `\sin x \ne 0`. The set in an answer is

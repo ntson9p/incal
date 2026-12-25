@@ -205,3 +205,23 @@ def test_x_and_y_as_functions_of_time() -> None:
     e = expr("x'=y,y'=-x,x(0)=1,y(0)=0")
     assert e == expr(r"\frac{dx}{dt}=y,\frac{dy}{dt}=-x,x(0)=1,y(0)=0")
     assert expr("y'=z,z'=-y") == expr(r"\frac{dy}{dx}=z,\frac{dz}{dx}=-y")
+
+
+def test_numbered_functions_have_the_variable_of_their_letter() -> None:
+    """``x_1'`` is a derivative in ``t`` like ``x'``, ``y_1'`` one in ``x`` like ``y'``."""
+    assert expr("x_1'=x_2,x_2'=-x_1") == expr(r"\frac{dx_1}{dt}=x_2,\frac{dx_2}{dt}=-x_1")
+    assert expr("y_1'=y_2,y_2'=-y_1") == expr(r"\frac{dy_1}{dx}=y_2,\frac{dy_2}{dx}=-y_1")
+    assert expr("y_1'=y_2,y_2'=t") == expr(r"\frac{dy_1}{dt}=y_2,\frac{dy_2}{dt}=t")
+
+
+@pytest.mark.parametrize(
+    ("latex", "printed"),
+    [
+        (r"x'=y,\ y'=-x", r"x' = y,\ y' = -x"),
+        (r"x'(t)=y(t),\ y'(t)=-x(t)", r"x' = y,\ y' = -x"),
+        (r"x_1'=x_2,\ x_2'=-x_1", r"x_{1}' = x_{2},\ x_{2}' = -x_{1}"),
+        (r"\dot x=y,\ \dot y=-x", r"\dot{x} = y,\ \dot{y} = -x"),
+    ],
+)
+def test_all_functions_of_a_system_keep_their_primes(latex: str, printed: str) -> None:
+    assert to_latex(expr(latex)) == printed

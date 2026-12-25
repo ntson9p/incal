@@ -507,11 +507,11 @@ def finished(
         params = {"where": inside[0], "at": g.at}
         found_there = q.fact(key, eq, eq, params, conditions=inside)
         steps = (*steps, _bound(g, found_there))
-    short = _without_signs(q, read.rhs, inside)
+    short = without_signs(q, read.rhs, inside)
     if short is not None:
         plain, bars = short
         done = Eq(eq.lhs, plain)
-        params = {"where": inside[0], "bars": bars, "u": _in_bars(bars) or bars}
+        params = {"where": inside[0], "bars": bars, "u": in_bars(bars) or bars}
         steps = (*steps, q.fact("start-bars", eq, done, params))
         eq = done
     yield Solution((eq,), steps, (), inside)
@@ -542,8 +542,8 @@ def _open_needs(q: Question, eq: Eq, inside: tuple[Expr, ...]) -> tuple[Expr, ..
         (branch,) = branches(q.ode, eq)
         if on_one_interval(q.ode, branch, inside).status is not VStatus.FAILED:
             return ()
-        for parts in needed(q.ode, branch):
-            needs = [c for e in parts for c in function_domain(e, q.x) or ()]
+        for way in needed(q.ode, branch):
+            needs = [c for e in way.parts for c in function_domain(e, q.x) or ()]
             for c in dict.fromkeys(needs):
                 if isinstance(c, (Gt, Ge)):
                     strict = Gt(c.lhs, c.rhs)
@@ -570,7 +570,7 @@ def _short_root(e: Expr) -> Expr:
     return shortest(whole, Root(_valued(e.radicand), e.index)) if isinstance(e, Root) else whole
 
 
-def _without_signs(q: Question, f: Expr, inside: tuple[Expr, ...]) -> tuple[Expr, Expr] | None:
+def without_signs(q: Question, f: Expr, inside: tuple[Expr, ...]) -> tuple[Expr, Expr] | None:
     """``\\ln(-x)`` for ``\\ln|x|`` with ``x < 0``, and the ``|x|``."""
     put: dict[Expr, Expr] = {}
     for n in dict.fromkeys(n for _, n in f.walk()):
@@ -578,7 +578,7 @@ def _without_signs(q: Question, f: Expr, inside: tuple[Expr, ...]) -> tuple[Expr
         if out is not None:
             put[n] = out
             continue
-        u = _in_bars(n)
+        u = in_bars(n)
         if u is None or n.free_of(q.x) or free_letters(n) != {q.x}:
             continue
         signs = {sign_at(u, q.x, v) for v in places_in(q, inside)}
@@ -587,7 +587,7 @@ def _without_signs(q: Question, f: Expr, inside: tuple[Expr, ...]) -> tuple[Expr
     return (neat(substitute(f, put)), next(iter(put))) if put else None
 
 
-def _in_bars(n: Expr) -> Expr | None:
+def in_bars(n: Expr) -> Expr | None:
     """``u`` for ``|u|`` and for ``\\sqrt{u^2}``, also with other factors under the root"""
     if isinstance(n, Apply) and n.fn == "abs":
         return n.args[0]
@@ -682,7 +682,7 @@ def _around(q: Question, g: Given, f: Expr, where: tuple[Expr, ...]) -> tuple[_R
         if found is not None and end is not None and _value(q, end) == x0:
             beside.append(found)
     whole = beside == [_Range(lo=g.at), _Range(hi=g.at)]
-    if whole and _without_signs(q, f, beside[0].conditions(q.x)) is None:
+    if whole and without_signs(q, f, beside[0].conditions(q.x)) is None:
         return _Range(out=g.at), "start-edge"
     return (beside[0] if beside else None), "start-edge"
 
@@ -712,13 +712,31 @@ def _largest(q: Question, x0: Mpc, f: Expr, where: tuple[Expr, ...]) -> _Range |
         found = _where_all(q, (*rows, top, substitute(lhs, put), substitute(rhs, put)), x0)
         if found is not None and (best is None or _is_larger(q, found, best)):
             best = found
-    for c in where if best is not None else ():
+    return None if best is None else _within(q, best, where, x0)
+
+
+def _within(q: Question, found: _Range, where: tuple[Expr, ...], x0: Mpc) -> _Range | None:
+    """The part of the interval on which the conditions hold."""
+    for c in where:
         for part in _without_bars(c):
             kept = _of_need(q, part, x0)
-            if kept is None or best is None:
+            if kept is None:
                 return None
-            best = _common(q, best, kept)
-    return best
+            found = _common(q, found, kept)
+    return found
+
+
+def interval_for(
+    q: Question, pieces: Iterable[Expr], where: tuple[Expr, ...], at: Expr
+) -> tuple[Expr, ...] | None:
+    """The largest interval around a place on which all the pieces have values and the
+    conditions hold, as conditions: none for all numbers."""
+    x0 = _value(q, at)
+    found = None if x0 is None else _where_all(q, pieces, x0)
+    if x0 is None or found is None:
+        return None
+    inside = _within(q, found, where, x0)
+    return None if inside is None else inside.conditions(q.x)
 
 
 def _where_all(q: Question, pieces: Iterable[Expr], x0: Mpc) -> _Range | None:
@@ -996,6 +1014,7 @@ __all__ = [
     "finished",
     "given_statement",
     "impossible",
+    "interval_for",
     "is_right",
     "misses",
     "places_in",

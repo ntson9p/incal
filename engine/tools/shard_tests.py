@@ -26,6 +26,8 @@ SECONDS = {
     "test_series_convergence": 85,
     "test_wrong_ode_steps": 84,
     "test_applications": 78,
+    "test_ode_systems": 62,
+    "test_wrong_ode_system_steps": 60,
     "test_series_value_list": 58,
     "test_generating": 49,
     "test_improper": 45,

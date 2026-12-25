@@ -104,19 +104,20 @@ class Equation:
         at = {**self.numbers, self.x: x, **dict(zip(self.u, y, strict=False))}
         return -value(self.b, at) / value(self.a, at)
 
+    def rate(self, x: float, y: State) -> State:
+        """The derivatives of ``y, y', …``"""
+        return (*y[1:], self.top(x, y))
+
     def step(self, x: float, y: State, h: float) -> State:
         """One step of the Runge-Kutta method."""
-
-        def rate(x: float, y: State) -> State:
-            return (*y[1:], self.top(x, y))
 
         def moved(k: State, part: float) -> State:
             return tuple(a + part * h * b for a, b in zip(y, k, strict=True))
 
-        k1 = rate(x, y)
-        k2 = rate(x + h / 2, moved(k1, 0.5))
-        k3 = rate(x + h / 2, moved(k2, 0.5))
-        k4 = rate(x + h, moved(k3, 1))
+        k1 = self.rate(x, y)
+        k2 = self.rate(x + h / 2, moved(k1, 0.5))
+        k3 = self.rate(x + h / 2, moved(k2, 0.5))
+        k4 = self.rate(x + h, moved(k3, 1))
         return tuple(
             v + h * (a + 2 * b + 2 * c + d) / 6
             for v, a, b, c, d in zip(y, k1, k2, k3, k4, strict=True)
@@ -220,7 +221,7 @@ class Equation:
 
     def checked(self, x: float, y: State, h: float) -> State | None:
         try:
-            self.top(x + h, y)
+            self.rate(x + h, y)
             whole = self.step(x, y, h)
             two = self.step(x + h / 2, self.step(x, y, h / 2), h / 2)
         except NO_VALUE:
@@ -231,7 +232,7 @@ class Equation:
     def at_end(self, end: float, x: float, y: State) -> float | None:
         """The solution is steep there; else it may go on behind this place."""
         try:
-            return end if max(abs(self.top(x, y)), *map(abs, y)) > STEEP else None
+            return end if max(map(abs, (*y, *self.rate(x, y)))) > STEEP else None
         except NO_VALUE:
             return None
 

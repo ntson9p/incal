@@ -50,6 +50,7 @@ from incal.ir.nodes import (
 )
 from incal.ir.normal import rational_value
 from incal.ir.subst import free_letters, substitute
+from incal.verify.both_sides import BothSides, insides
 from incal.verify.check import SymbolicCheck, conditions_hold, equivalent, seed_for
 from incal.verify.evaluate import Mpc, exact_value, mp_value
 from incal.verify.intervals import UnsupportedError, derivative
@@ -328,16 +329,28 @@ def _solves_with(  # noqa: PLR0917 - the parts of the check
     found = []
     for lhs, rhs in sides(ode):
         a, b = substitute(lhs, put), substitute(rhs, put)
-        exact = None if gap is not None and not _is_rational(gap) else _exact(a, b, known)
-        if exact is None:
-            exact = _numeric(a, b, values, known, ode, gap)
-        if exact.status is not VStatus.FAILED:
-            wrong = _fails_near_a_limit(a, b, values, known, ode, gap)
-            exact = wrong or exact
-        if exact.status is VStatus.NUMERIC and symbolic is not None and symbolic(a, b):
-            exact = Verification(VStatus.PASSED, f"{exact.method}; symbolic check")
-        found.append(exact)
+        found.append(agreement(a, b, ode.x, values, known, symbolic, gap))
     return worst(found)
+
+
+def agreement(  # noqa: PLR0917 - the parts of the check
+    a: Expr,
+    b: Expr,
+    x: Sym,
+    values: Sequence[Expr],
+    conditions: tuple[Expr, ...] = (),
+    symbolic: SymbolicCheck | None = None,
+    gap: Expr | None = None,
+) -> Verification:
+    """``a = b`` wherever the ``values`` are real, the conditions hold and ``gap`` is 0."""
+    exact = None if gap is not None and not _is_rational(gap) else _exact(a, b, conditions)
+    if exact is None:
+        exact = _numeric(a, b, values, conditions, gap)
+    if exact.status is not VStatus.FAILED:
+        exact = _fails_near_a_limit(a, b, x, values, conditions, gap) or exact
+    if exact.status is VStatus.NUMERIC and symbolic is not None and symbolic(a, b):
+        return Verification(VStatus.PASSED, f"{exact.method}; symbolic check")
+    return exact
 
 
 def worst(found: Sequence[Verification]) -> Verification:
@@ -406,19 +419,26 @@ def _is_rational(e: Expr) -> bool:
     )
 
 
-def _numeric(  # noqa: PLR0917 - the parts of the check
+def _numeric(
     a: Expr,
     b: Expr,
     values: Sequence[Expr],
     conditions: tuple[Expr, ...],
-    ode: Ode,
     gap: Expr | None = None,
 ) -> Verification:
     """Agreement at random points at which ``y, y', …`` are real, and ``gap`` is 0."""
     agreed = 0
+    about = (a, b, *values, *conditions, *([gap] if gap else []))
+    letters = sorted({s for e in about for s in free_letters(e)}, key=lambda s: s.name)
+    both = BothSides(insides(about, letters), letters)
     with mpmath.workdps(DIGITS):
-        for point in draws(a, b, seed_for(a, b), *values, *conditions, *([gap] if gap else [])):
+        for point in draws(a, b, seed_for(a, b), *about[2:]):
+            if agreed >= SAMPLES and both.is_enough():
+                break
             if conditions and not conditions_hold(conditions, point):
+                continue
+            env = {s: mpmath.mpf(q.numerator) / q.denominator for s, q in point.items()}
+            if agreed >= SAMPLES and not both.is_new(env):
                 continue
             if gap is not None and not _agree(gap, Int(0), values, point):
                 continue
@@ -428,8 +448,7 @@ def _numeric(  # noqa: PLR0917 - the parts of the check
             if not same:
                 return Verification(VStatus.FAILED, f"the equation does not hold {_where(point)}")
             agreed += 1
-            if agreed == SAMPLES:
-                break
+            both.add(env)
     if agreed < ENOUGH:
         return Verification(VStatus.UNKNOWN, f"the answer has real values at {agreed} points only")
     return Verification(VStatus.NUMERIC, f"{DIGITS}-digit values at {agreed} points")
@@ -438,21 +457,21 @@ def _numeric(  # noqa: PLR0917 - the parts of the check
 def _fails_near_a_limit(  # noqa: PLR0917 - the parts of the check
     a: Expr,
     b: Expr,
+    x: Sym,
     values: Sequence[Expr],
     conditions: tuple[Expr, ...],
-    ode: Ode,
     gap: Expr | None = None,
 ) -> Verification | None:
     """A place next to the limit of a condition such as ``x > -C`` where the equation does
     not hold: random places miss a limit that is a little wrong."""
-    own = [c for c in conditions if not c.free_of(ode.x)]
+    own = [c for c in conditions if not c.free_of(x)]
     if not own:
         return None
     with mpmath.workdps(DIGITS):
         for c in own:
             tried = 0
             for point in draws(a, b, seed_for(a, b), *values, *conditions, *([gap] if gap else [])):
-                for near in _next_to_limit(c, conditions, ode.x, point):
+                for near in _next_to_limit(c, conditions, x, point):
                     if gap is not None and not _agree(gap, Int(0), values, near):
                         continue
                     same = _agree(a, b, values, near)
@@ -586,6 +605,7 @@ __all__ = [
     "Given",
     "Ode",
     "affine_root",
+    "agreement",
     "branches",
     "close",
     "draw",
