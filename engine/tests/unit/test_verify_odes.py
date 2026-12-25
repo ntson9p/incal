@@ -15,9 +15,9 @@ from incal.ir.subst import substitute
 from incal.parse import parse_latex
 from incal.router.odes import ode_problem
 from incal.verify.intervals import UnsupportedError
-from incal.verify.ode_search import discriminant, zeros
+from incal.verify.ode_search import discriminant, shorter, zeros
 from incal.verify.ode_solutions import complete, is_listed
-from incal.verify.odes import Ode, branches, fits, not_zero, solves, worst
+from incal.verify.odes import Ode, branches, fits, not_zero, real_value, solves, worst
 
 GOOD = (VStatus.PASSED, VStatus.NUMERIC)
 
@@ -329,6 +329,14 @@ def test_a_constant_that_huge_numbers_only_come_near_to() -> None:
     assert all(v in GOOD for v in verdicts(source, formula, "y = 0"))
 
 
+def test_a_limit_of_a_relation_is_missing() -> None:
+    """``y = -\\ln(C - x)`` is the limit of the relation for ``C_1`` next to 0."""
+    source, limit = r"y'' = y'e^y", r"y = -\ln(C_1 - x)"
+    relation = r"\frac{y}{C_1} - \frac{\ln|e^y + C_1|}{C_1} = x + C_2"
+    assert verdicts(source, relation, "y = C_1")[1] is VStatus.FAILED
+    assert all(v in GOOD for v in verdicts(source, relation, limit, "y = C_1"))
+
+
 def test_a_constant_that_a_root_has_without_a_slope() -> None:
     """``y = 0`` is ``\\sqrt{C_1x + C_2}`` for ``C_1 = C_2 = 0``."""
     parts = [r"y = \sqrt{C_1x + C_2}", r"y = -\sqrt{C_1x + C_2}"]
@@ -555,6 +563,41 @@ def test_letters_for_which_the_equation_has_values(equation_with_a_letter: str, 
     assert verdicts(equation_with_a_letter, part, given=("c > 0",))[1] is VStatus.FAILED
 
 
+def test_double_zeros_and_poles() -> None:
+    """``\\sin^2 y`` touches 0 at the multiples of pi; ``\\tan y`` changes its sign there and at
+    its poles, which are no zeros. Both take few evaluations."""
+    seen: list[mpmath.mpf] = []
+
+    def square(y: mpmath.mpf) -> mpmath.mpf:
+        seen.append(y)
+        return mpmath.sin(y) ** 2 if abs(y) <= 10 else mpmath.mpf(1)
+
+    def tangent(y: mpmath.mpf) -> mpmath.mpf:
+        seen.append(y)
+        return mpmath.tan(y) if abs(y) <= 10 else mpmath.mpf(1)
+
+    with mpmath.workdps(50):
+        for g, most in ((square, 700), (tangent, 1000)):
+            seen.clear()
+            found = sorted(zeros(g))
+            assert len(found) == 7
+            for k, y in zip(range(-3, 4), found, strict=True):
+                assert abs(y - k * mpmath.pi) < mpmath.mpf(10) ** -24
+            assert len(seen) < most
+
+
+@pytest.mark.parametrize("gap", [0, 1e-40, 1e-20, 1e-9])
+def test_two_zeros_that_are_close_to_each_other(gap: float) -> None:
+    """The lowest value of ``(y-1/3)^2 - d`` is 0 or less, the one of ``(y-1/3)^2 + 10^{-9}``
+    is not."""
+    with mpmath.workdps(50):
+        third = mpmath.mpf(1) / 3
+        found = zeros(lambda y: (y - third) ** 2 - mpmath.mpf(gap))
+        assert len(found) == (2 if gap else 1)
+        assert all(abs(abs(y - third) - mpmath.sqrt(gap)) < mpmath.mpf(10) ** -22 for y in found)
+        assert not zeros(lambda y: (y - third) ** 2 + mpmath.mpf(10) ** -9)
+
+
 def test_zeros_next_to_the_place_where_a_function_ends() -> None:
     r"""``\sqrt{332-y^2} - 2`` has its zeros at ``\pm\sqrt{328}``, and no values from
     ``\sqrt{332}`` on: the sign changes on a very short way."""
@@ -566,3 +609,27 @@ def test_zeros_next_to_the_place_where_a_function_ends() -> None:
         found = zeros(g)
         for sign in (1, -1):
             assert any(abs(y - sign * mpmath.sqrt(328)) < mpmath.mpf(10) ** -12 for y in found)
+
+
+@pytest.mark.parametrize(
+    ("long", "short"),
+    [
+        (r"1 \cdot x + 0", "x"),
+        (r"(x + 0)^1 \cdot 2 \cdot 3", r"x \cdot 6"),
+        (r"\frac{1 \cdot \sin x}{1} + 0 \cdot x^2", r"\sin x"),
+        (r"0 \cdot (x + 1) \cdot 5", "0"),
+        (r"-(-x)", "x"),
+        (r"0 \cdot \frac{1}{x}", None),
+        (r"0 \cdot \ln x + 1 \cdot 1", None),
+        (r"0 \cdot x^{-1}", None),
+    ],
+)
+def test_shorter_expressions_have_the_same_values(long: str, short: str | None) -> None:
+    """``0 \\cdot \\frac{1}{x}`` stays: it has no value for ``x = 0``."""
+    e = expr(long)
+    found = shorter(e)
+    if short is not None:
+        assert found == expr(short)
+    for x in (-2, 0, 1, 3):
+        env = {Sym("x"): mpmath.mpf(x)}
+        assert real_value(found, env) == real_value(e, env)

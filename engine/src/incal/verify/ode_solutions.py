@@ -78,6 +78,7 @@ from incal.verify.ode_search import (
     polynomial,
     real_roots,
     roots,
+    shorter,
     to_mp,
     zeros,
 )
@@ -292,7 +293,7 @@ class _Look:
 
     def rows(self, part: Branch, order: int) -> list[Expr]:
         """``y, y', …`` with letters for the integrals."""
-        return [substitute(e, self.integrals) for e in part.derivatives(order)]
+        return [shorter(substitute(e, self.integrals)) for e in part.derivatives(order)]
 
     def env(self, x: Mpc, *jets: Mpc, constants: Env | None = None) -> dict[Sym, Mpc]:
         out = {**self.numbers(), self.x: x}
@@ -953,7 +954,7 @@ class _Look:
             own = {**env, **found}
             values = [real_value(r, own) for r in family.rows]
             near = all(v is not None and close(v, w) for v, w in zip(values, goals, strict=False))
-            if near and exact and self.is_only_near(family, found, x, goals):
+            if near and exact and self.is_only_near(family, found, x, wanted[0], goals):
                 return False
             return near and all(_holds(c, own) for c in self.of_answer if free_letters(c) <= {*own})
 
@@ -969,22 +970,25 @@ class _Look:
             for found in (ways[way] if way < len(ways) else ())
         )
 
-    def is_only_near(self, family: Family, found: Env, x: Mpc, goals: Sequence[Mpc]) -> bool:
+    def is_only_near(
+        self, family: Family, found: Env, x: Mpc, y: Mpc, goals: Sequence[Mpc]
+    ) -> bool:
         """The solution through the same ``(x, y)`` with half of a constant has the same slope:
         the values are a limit of the family, for this constant next to 0 or very large. A
         member with ``C_2 = 10^{-13}`` in ``C_2e^{C_1x}`` has another slope then, and
-        ``C_1x + C_2`` has the values for ``C_1 = 0`` itself."""
-        if family.is_relation or len(found) != PAIR or len(goals) < PAIR:
+        ``C_1x + C_2`` has the values for ``C_1 = 0`` itself. ``y = -\\ln(c - x)`` is such a limit
+        of the relation ``y - \\ln|e^y + C_1| = C_1(x + C_2)``."""
+        if len(found) != PAIR or len(goals) < PAIR:
             return False
         value, slope = family.rows[:PAIR]
         largest = max(abs(v) for v in found.values())
         if largest > HUGE and not any(goals[1:]):  # y = 0 is \frac{1}{C_1x + C_2} for no numbers
-            env = self.env(x, goals[0], constants={c: v / largest for c, v in found.items()})
+            env = self.env(x, y, constants={c: v / largest for c, v in found.items()})
             at_1 = real_value(value, env)
             if at_1 is None or not close(at_1, goals[0]):
                 return True
         for c, d in permutations(found):
-            env = self.env(x, goals[0], constants={**found, c: mpmath.mpf(0)})
+            env = self.env(x, y, constants={**found, c: mpmath.mpf(0)})
             at_0 = [real_value(r, env) for r in (value, slope)]
             if all(w is not None and close(w, g) for w, g in zip(at_0, goals, strict=False)):
                 continue

@@ -243,6 +243,12 @@ condition with a constant concerns only the parts of the answer that have it.
   A constant solution is tried also when the equation says nothing about `y''` there: `y = 0` for
   `yy'' = 2(y')^2 + y^3`. `y = \frac{1}{C_1\cos x + C_2\sin x}` does not have it, however large the
   constants are, but `y = \frac{C_1}{\cosh(C_1x + C_2)}` has it for `C_1 = 0`.
+  The same holds for a relation: `y - \ln|e^y + C_1| = C_1(x + C_2)` only comes near to
+  `y = -\ln(C_1 - x)`, a solution of `y'' = y'e^y`.
+- *Speed* (P5.14). The constants are looked for in derivatives that are worked out first: for five
+  of the slowest equations the check then evaluates 1.6 to 150 times fewer terms. What is found is
+  put into the derivatives as the rules give them, so working them out cannot make a wrong constant
+  pass.
 - *Solutions that turn round* (P5.14, order 2). `yy'' - (y')^2 = y^3` has
   `y = \frac{C_1^2}{2\sinh^2\left(\frac{C_1x}{2} + C_2\right)}`, and each piece of it could be listed as a
   formula of its own that holds on one side of the turn only. So the check follows a solution by numbers

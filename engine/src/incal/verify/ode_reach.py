@@ -15,19 +15,20 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from fractions import Fraction
-from functools import partial
+from functools import cached_property, partial
 from itertools import product
 from typing import Final
 
 import mpmath
 
+from incal.algebra.simplify import simplified
 from incal.ir.build import neg, power, sub
-from incal.ir.nodes import Expr, Neg, Root, Sym
+from incal.ir.nodes import Apply, Expr, Neg, Root, Sym
 from incal.ir.normal import rational_value
 from incal.ir.subst import substitute
 from incal.verify.evaluate import Mpc
 from incal.verify.intervals import UnsupportedError
-from incal.verify.ode_search import isolate, polynomial, real_roots, to_mp, zeros
+from incal.verify.ode_search import isolate, polynomial, real_roots, shorter, to_mp, zeros
 from incal.verify.odes import Branch, real_value
 
 FEW: Final = 2
@@ -59,15 +60,16 @@ class Family:
 
     def __init__(self, part: Branch, order: int) -> None:
         self.constants = part.constants
-        self.rows = [*part.derivatives(order)]
+        self.rows = [shorter(e) for e in part.derivatives(order)]
         self.is_relation = part.formula is None
         if self.is_relation:
-            self.rows[0] = sub(part.lhs, part.rhs)
+            self.rows[0] = shorter(sub(part.lhs, part.rhs))
         self.letters = [Sym(f"w#{i}") for i in range(order + 1)]
-        self.short = self.rows if self.is_relation else self.with_the_value()
+        rows = self.rows if self.is_relation else self.with_the_value()
+        self.short = [_simple(r) for r in rows]
+        """The rows as short as they get, only to find constants with. What is found is put
+        into the ``rows``."""
         self.solved: dict[tuple[Expr, Sym, Sym], tuple[Expr, ...]] = {}
-        self.open: list[tuple[Sym, Expr, Sym, Expr, int]] | None = None
-        """A formula for one constant, and what is left for the other one."""
 
     def with_the_value(self) -> list[Expr]:
         """The derivatives with the letter for ``y`` in the place of the root ``y`` is:
@@ -98,32 +100,48 @@ class Family:
 
     def by_formula(self, goals: Sequence[Mpc], env: Env) -> Iterator[Found]:
         own = {**env, **dict(zip(self.letters, goals, strict=False))}
-        open_ = []
-        for i, c in product((1, 0), self.constants):
-            others = [d for d in self.constants if d != c]
-            for s in self.isolated(self.short[i], c, self.letters[i]):
-                if not others:
+        if len(self.constants) == 1:
+            (c,) = self.constants
+            for i in (1, 0):
+                for s in self.isolated(self.short[i], c, self.letters[i]):
                     v = real_value(s, own)
                     if v is not None:
                         yield {c: v}
-                    continue
-                (d,) = others
-                rest = substitute(self.short[1 - i], {c: s})
-                solved = self.isolated(rest, d, self.letters[1 - i])
-                if not solved:
-                    open_.append((c, s, d, rest, 1 - i))
-                for t in solved:
-                    w = real_value(t, own)
-                    v = None if w is None else real_value(s, {**own, d: w})
-                    if w is not None and v is not None:
-                        yield {c: v, d: w}
-        self.open = open_
+            return
+        for c, s, d, t in self.pairs:
+            w = real_value(t, own)
+            v = None if w is None else real_value(s, {**own, d: w})
+            if w is not None and v is not None:
+                yield {c: v, d: w}
         yield from self.by_square(goals, own)
+
+    @cached_property
+    def pairs(self) -> list[tuple[Sym, Expr, Sym, Expr]]:
+        """A formula for one constant with the other one in it, and a formula for that one"""
+        return [(c, s, d, t) for c, s, d, rest, i in self.halves for t in self.last(rest, d, i)]
+
+    @cached_property
+    def open(self) -> list[tuple[Sym, Expr, Sym, Expr, int]]:
+        """A formula for one constant, and what is left for the other one, without a formula"""
+        return [half for half in self.halves if not self.last(half[3], half[2], half[4])]
+
+    @cached_property
+    def halves(self) -> list[tuple[Sym, Expr, Sym, Expr, int]]:
+        return [
+            (c, s, d, _simple(substitute(self.short[1 - i], {c: s})), 1 - i)
+            for i, c in product((1, 0), self.constants)
+            for s in self.isolated(self.short[i], c, self.letters[i])
+            for d in self.constants
+            if d != c
+        ]
+
+    def last(self, rest: Expr, d: Sym, i: int) -> tuple[Expr, ...]:
+        return self.isolated(rest, d, self.letters[i])
 
     def by_square(self, goals: Sequence[Mpc], own: Env) -> Iterator[Found]:
         """``C_1`` from ``(y')^2 = y^2(2y + C_1^2)``, however ``y'`` is written: a polynomial of
         degree 2 through its values at a few numbers for which it has values"""
-        for c, s, d, rest, i in self.open or ():
+        for c, s, d, rest, i in self.open:
             for scale in SCALES:
                 start, step = to_mp(scale), to_mp(scale) / 16
                 squares: list[Mpc] = []
@@ -153,16 +171,16 @@ class Family:
         if not left:
             yield found
             return
-        for i in reversed(range(len(self.rows))):
-            new = [c for c in left if not self.rows[i].free_of(c)]
+        for i in reversed(range(len(self.short))):
+            new = [c for c in left if not self.short[i].free_of(c)]
             if len(new) != 1:
                 continue
             (c,) = new
             own = {**env, **found, self.letters[i]: goals[i]}
-            formulas = self.isolated(self.rows[i], c, self.letters[i])
+            formulas = self.isolated(self.short[i], c, self.letters[i])
             values: Iterable[Mpc | None] = (real_value(s, own) for s in formulas)
             if not formulas:
-                values = zeros(partial(_distance, self.rows[i], c, own, goals[i]))
+                values = zeros(partial(_distance, self.short[i], c, own, goals[i]))
             for v in values:
                 if v is not None:
                     yield from self.in_turn(goals, env, {**found, c: v})
@@ -173,7 +191,7 @@ class Family:
     ) -> Iterator[Found]:
         own = {**env, **dict(zip(self.letters, goals, strict=False))}
         for _ in range(FEW):
-            for c, s, d, rest, i in self.open or ():
+            for c, s, d, rest, i in self.open:
                 start = number()
                 ends = (start, start + mpmath.mpf(1) / 64)
                 gap = partial(_gap, rest, d, own, goals[i])
@@ -187,7 +205,7 @@ class Family:
 
     def by_zeros(self, goals: Sequence[Mpc], env: Env) -> Iterator[Found]:
         own = {**env, **dict(zip(self.letters, goals, strict=False))}
-        for c, s, d, rest, i in self.open or ():
+        for c, s, d, rest, i in self.open:
             for w in zeros(partial(_distance, rest, d, own, goals[i])):
                 v = real_value(s, {**own, d: w})
                 if v is not None:
@@ -238,10 +256,20 @@ class Family:
         if key not in self.solved:
             long = sum(1 for _ in e.walk()) > LONG
             try:
-                self.solved[key] = () if long or e.free_of(c) else isolate(e, c, target)
+                found = () if long or e.free_of(c) else isolate(e, c, target)
+                self.solved[key] = tuple(map(_simple, found))
             except UnsupportedError:
                 self.solved[key] = ()
         return self.solved[key]
+
+
+def _simple(e: Expr) -> Expr:
+    """``e`` worked out, when that is shorter and brings no function in: ``\\frac{1}{\\sinh x} = t``
+    is solved for ``x``, ``\\operatorname{csch} x = t`` is not."""
+    e = shorter(e)
+    other = simplified(e)
+    known, new = ({n.fn for _, n in f.walk() if isinstance(n, Apply)} for f in (e, other))
+    return min(e, other, key=lambda f: sum(1 for _ in f.walk())) if new <= known else e
 
 
 def _distance(e: Expr, d: Sym, env: Env, wanted: Mpc, w: Mpc) -> Mpc | None:

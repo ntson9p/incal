@@ -7,12 +7,13 @@ from collections.abc import Callable, Sequence
 from fractions import Fraction
 from functools import cache
 from itertools import pairwise
+from operator import is_
 from typing import Final
 
 import mpmath
 
 from incal.core.steps import VStatus
-from incal.ir.build import add, frac, mul, neg, power, sub
+from incal.ir.build import add, frac, mul, neg, num, power, sub
 from incal.ir.nodes import (
     Add,
     Apply,
@@ -21,9 +22,11 @@ from incal.ir.nodes import (
     Expr,
     Frac,
     Int,
+    Integral,
     Mul,
     Neg,
     Pow,
+    Rat,
     Root,
     Sym,
 )
@@ -46,8 +49,14 @@ ASIDE: Final = mpmath.mpf(10) ** -6
 TINY: Final = mpmath.mpf(10) ** -30
 LOWEST_STEPS: Final = 130
 EDGE_STEPS: Final = 24
+NARROW: Final = mpmath.mpf(10) ** -12
+STEEP: Final = 10**6
+"""A change of sign on an interval as short as ``NARROW`` is a pole when both values are
+this many times the ones at the start: at a zero they get small."""
 EARLY: Final = 14
 """The steps after which a double zero is much closer than at the start."""
+FITS: Final = 24
+"""Parabolas until a double zero is found, or not."""
 _PI: Final = Const(ConstKind.PI)
 Function = Callable[[Mpc], Mpc | None]
 
@@ -187,6 +196,7 @@ def _bisect(g: Function, a: Mpc, b: Mpc, va: Mpc) -> Mpc | None:
     if vb is None:
         return None
     first, tiny = max(abs(va), abs(vb)), mpmath.mpf(10) ** -40
+    at_a, at_b = abs(va), abs(vb)
     m, size, moved = a, abs(va), 0
     for i in range(480):
         m = (a + b) / 2 if i % 3 == 2 else (a * vb - b * va) / (vb - va)
@@ -198,10 +208,12 @@ def _bisect(g: Function, a: Mpc, b: Mpc, va: Mpc) -> Mpc | None:
             return m
         if v * va > 0:
             a, va, vb = m, v, vb / 2 if moved == 1 else vb
-            moved = 1
+            at_a, moved = size, 1
         else:
             b, vb, va = m, v, va / 2 if moved == 2 else va
-            moved = 2
+            at_b, moved = size, 2
+        if min(at_a, at_b) > STEEP * first and abs(b - a) <= NARROW * max(1, abs(m)):
+            return None
         if abs(b - a) <= tiny * max(1, abs(m)):
             break
     return m if size < first * mpmath.mpf(10) ** -12 else None
@@ -228,8 +240,12 @@ def _golden_sections(g: Function, a: Mpc, b: Mpc) -> list[Mpc]:
                 ends = (_bisect(g, left, m, at_left), _bisect(g, right, m, at_right))
                 return [z for z in ends if z is not None]
         first = abs(gu) + abs(gv) if first is None else first
-        if i == EARLY and abs(gu) + abs(gv) > first / 20:
-            return []  # the lowest value is not 0
+        if i == EARLY:
+            if abs(gu) + abs(gv) > first / 20:
+                return []  # the lowest value is not 0
+            place = _vertex(g, (left, right), (u, gu), (v, gv), first)
+            if place is not None:
+                return [place]
         if abs(gu) < abs(gv):
             b, v, gv = v, u, gu
             u = b - r * (b - a)
@@ -241,6 +257,33 @@ def _golden_sections(g: Function, a: Mpc, b: Mpc) -> list[Mpc]:
     known = [abs(w) for w in (gu, gv) if w is not None]
     small = first is not None and known and min(known) <= first * mpmath.mpf(10) ** -30
     return [u] if small else []
+
+
+def _vertex(
+    g: Function, ends: tuple[Mpc, Mpc], one: tuple[Mpc, Mpc], two: tuple[Mpc, Mpc], first: Mpc
+) -> Mpc | None:
+    """A double zero as the lowest place of parabolas through three points, which gets close to
+    it much faster than sections. None when it does not get there."""
+    middle = (one[0] + two[0]) / 2
+    value = g(middle)
+    if value is None:
+        return None
+    points = [one, (middle, value), two]
+    enough = first * mpmath.mpf(10) ** -50
+    for _ in range(FITS):
+        points.sort(key=lambda p: abs(p[1]))
+        (a, va), (b, vb), (c, vc) = points
+        p, q = (b - a) * (va - vc), (c - a) * (va - vb)
+        if p == q:
+            return None
+        m = a + ((b - a) * p - (c - a) * q) / (2 * (p - q))
+        value = g(m) if ends[0] < m < ends[1] else None
+        if value is None or value * va < 0:
+            return None
+        if abs(value) <= enough:
+            return m
+        points[2] = (m, value)
+    return None
 
 
 def nearest(g: Function, y0: Mpc, h: Mpc) -> Mpc | None:
@@ -259,6 +302,58 @@ def nearest(g: Function, y0: Mpc, h: Mpc) -> Mpc | None:
         if len(found) == 1:
             return found[0]
     return None
+
+
+# -- shorter expressions ---------------------------------------------------------------------------
+def shorter(e: Expr) -> Expr:
+    """``e`` without the ``1 \\cdot u``, ``u + 0``, ``u^1`` and ``0 \\cdot u`` of derivatives by the
+    rules. It has a value for the same numbers as ``e``, and the same one: ``0 \\cdot u`` stays
+    when ``u`` can be without a value."""
+    parts = e.children()
+    if not parts or isinstance(e, Integral):
+        return e
+    new = [shorter(p) for p in parts]
+    match e:
+        case Neg():
+            v = rational_value(new[0])
+            return new[0].arg if isinstance(new[0], Neg) else neg(new[0]) if v is None else num(-v)
+        case Add():
+            return _with_one_number(new, Fraction(0))
+        case Mul():
+            return _with_one_number(new, Fraction(1))
+        case Frac() if new[1] == Int(1):
+            return new[0]
+        case Pow() if new[1] == Int(1):
+            return new[0]
+        case _:
+            return e if all(map(is_, parts, new)) else e.rebuild(tuple(new))
+
+
+def _with_one_number(parts: Sequence[Expr], nothing: Fraction) -> Expr:
+    """The sum (for 0) or product (for 1) of the parts, with their numbers as one"""
+    number, others = nothing, []
+    for p in parts:
+        v = rational_value(p)
+        if v is None:
+            others.append(p)
+        else:
+            number = number * v if nothing else number + v
+    if nothing and number == 0 and all(map(_always_has_a_value, others)):
+        return Int(0)
+    if number != nothing or not others:
+        others.append(num(number))
+    if len(others) == 1:
+        return others[0]
+    return Mul(tuple(others)) if nothing else Add(tuple(others))
+
+
+def _always_has_a_value(e: Expr) -> bool:
+    """Sums and products of letters and numbers have one."""
+    return all(
+        isinstance(n, (Sym, Int, Rat, Add, Mul, Neg))
+        or (isinstance(n, Pow) and isinstance(n.exp, Int) and n.exp.value > 0)
+        for _, n in e.walk()
+    )
 
 
 # -- solving for a letter --------------------------------------------------------------------------
