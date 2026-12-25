@@ -75,17 +75,17 @@ jobs:
             engine/corpus-v1-report.html
           if-no-files-found: ignore
 
-  # The test suite in four parts side by side (one process took close to the
-  # job's time limit): tools/shard_tests.py puts every test file in exactly
-  # one part. The coverage gate is on the four parts together, in `coverage`.
+  # The test suite in eight parts side by side (it takes 75 to 100 minutes in
+  # one process): tools/shard_tests.py puts every test file in exactly one
+  # part. The coverage gate is on all parts together, in `coverage`.
   tests:
-    name: tests (${{ matrix.shard }}/4)
+    name: tests (${{ matrix.shard }}/8)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     defaults:
       run:
         working-directory: engine
@@ -110,7 +110,7 @@ jobs:
         env:
           COVERAGE_FILE: coverage-data-${{ matrix.shard }}
         run: |
-          files=$(python tools/shard_tests.py ${{ matrix.shard }}/4)
+          files=$(python tools/shard_tests.py ${{ matrix.shard }}/8)
           pytest --cov=incal --cov-report= --cov-fail-under=0 $files
 
       - uses: actions/upload-artifact@v4
@@ -142,9 +142,9 @@ jobs:
           path: engine
           merge-multiple: true
 
-      - name: Coverage of the four parts together (fail_under in pyproject.toml)
+      - name: Coverage of all parts together (fail_under in pyproject.toml)
         run: |
-          test "$(ls coverage-data-* | wc -l)" -eq 4
+          test "$(ls coverage-data-* | wc -l)" -eq 8
           coverage combine coverage-data-*
           coverage report
 
