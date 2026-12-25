@@ -19,9 +19,12 @@ TESTS = ENGINE / "tests"
 
 SECONDS = {
     "test_expansion_list": 260,
+    "test_higher_order_odes": 230,
+    "test_first_order_odes": 220,
     "test_taylor_list": 175,
     "test_integrals": 90,
     "test_series_convergence": 85,
+    "test_wrong_ode_steps": 84,
     "test_applications": 78,
     "test_series_value_list": 58,
     "test_generating": 49,
@@ -31,12 +34,15 @@ SECONDS = {
     "test_optimize": 32,
     "test_taylor": 30,
     "test_analysis_asymptotes": 30,
+    "test_ode_messages": 29,
+    "test_solve_odes": 29,
     "test_integrals_pieces": 22,
     "test_numeric_roots": 22,
     "test_analysis_chart": 21,
     "test_analysis_concavity": 20,
     "test_more_sums": 20,
     "test_analysis_range": 18,
+    "test_verify_odes": 18,
     "test_expansions": 17,
     "test_series_methods": 17,
     "test_limit_series": 15,
@@ -52,7 +58,9 @@ SECONDS = {
     "test_verify_telescoping": 11,
     "test_exp_log_equations": 11,
     "test_integrals_special": 10,
+    "test_verify_positive": 10,
     "test_trig_equations": 9,
+    "test_parameters": 9,
     "test_parse_roundtrip": 9,
     "test_portfolio": 9,
     "test_recurrences": 9,
@@ -64,7 +72,7 @@ SECONDS = {
     "test_series_contracts": 5,
     "test_real_values": 5,
 }
-"""Measured seconds of the slow files (2026-12-24, without coverage). Only
+"""Measured seconds of the slow files (2026-12-25, without coverage). Only
 the balance depends on them, never which files run."""
 OTHER_SECONDS = 2
 """The weight of every other file."""
