@@ -373,6 +373,8 @@ def _without_factor(e: Expr, c: Sym, seen: list[Fraction]) -> Expr:
     term = _factor_of(e, c)
     if term is not None:
         seen.append(term[0])
+        if sum(n == c for _, n in term[1].walk()) > 1:
+            seen.append(Fraction(1))  # -C\ln|y + C|: the other C keeps its sign
         return term[1]
     return e.rebuild(tuple(_without_factor(k, c, seen) for k in e.children()))
 

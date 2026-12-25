@@ -331,6 +331,19 @@ the solution ends, and the answers hold up to these ends (`tests/data/first_orde
 `tools/ode_references.py --check`). Of 430 random equations 381 were answered and 49
 were not; no answer was wrong.
 
+*Measured (P5.11).* 267 textbook equations of a higher order have full steps
+(`tests/data/higher_order_odes.toml`, `tools/higher_ode_references.py --check`), 51 of them
+with the places where the solution ends, and the first list has 337 equations now. A test
+changes every step in the solutions of 54 equations on purpose, and another one prints
+every message of this chapter. Of 300 random equations of a higher order, on the final
+code but for one fix, 267 were answered, 26 were not, and 7 took longer than 40 seconds; of
+250 of the first order 215 were answered. No answer was wrong; the few for which no
+solution could be followed by numbers were put into their equations instead. Random testing found
+three mistakes that the lists had not shown: an incomplete answer that was accepted (§5),
+a renamed constant that was missed inside a logarithm (such answers were refused), and
+values at two places that took 20 seconds. All 267 solutions are the same with another hash
+seed.
+
 ## Alternatives considered
 - **`classify_ode` picks the method** (docs/06 until now): SymPy's hints name the method, but
   its order is not the one of a textbook, and rules may not depend on SymPy
@@ -370,8 +383,10 @@ were not; no answer was wrong.
     (`y'' + xy = 0`, `y'' + (\sin x)y' + (\cos x)y = 0`): power series, P5.13.
   - Nonlinear equations whose second integral has no formula for `y`, or none at all
     (`y'' = \frac{1}{4\sqrt{y}}` without values), and some whose formula is long:
-    `y'' = e^y` is answered, but not with `y(0) = 2,\ y'(0) = 0`, and `xy'' = y' + (y')^3`
-    has steps with a gap.
+    `y'' = e^y` is answered with relations for the stretches on which `y` rises or falls,
+    but not with `y(0) = 2,\ y'(0) = 0`, and `xy'' = y' + (y')^3` has steps with a gap.
+  - The cases of a constant are split at `C_1 = 0`. `y'' = y'(y + 1)` needs them at another
+    number, and `y'' = (y')^2\cos x` in its second integral.
   - Letters: one case is answered, with its condition (`c^2 - 4km > 0` for
     `my'' + cy' + ky = 0`). The other cases need the condition in the question
     (`c^2 < 4km`).
