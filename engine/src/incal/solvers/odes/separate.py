@@ -15,7 +15,9 @@ from incal.ir.nodes import (
     Apply,
     Expr,
     Frac,
+    Gt,
     Int,
+    Lt,
     Mul,
     Neg,
     Pow,
@@ -30,6 +32,7 @@ from incal.solvers.odes.common import (
     E,
     evaluated,
     factors_of,
+    linear_in,
     minus,
     neat,
     over_one_line,
@@ -83,6 +86,49 @@ def mixed_root(g: Expr, x: Sym, y: Sym) -> Expr | None:
     return None
 
 
+def has_even_root(e: Expr, x: Sym) -> bool:
+    """``\\sqrt x`` or ``x^{\\frac{3}{2}}``, which have no value for ``x < 0``"""
+    powers = [_exponent(n) for _, n in e.walk() if not n.free_of(x)]
+    return any(k is not None and k.denominator % 2 == 0 for k in powers)
+
+
+def where_real(e: Expr, x: Sym) -> Expr | None:
+    """``x > -1`` for ``\\frac{1}{\\sqrt{x + 1}}``, ``|x| < 1`` for ``\\sqrt{1 - x^2}``, nothing for
+    ``\\sqrt{x^2 + 1}``, and ``x > 0`` when the roots do not say more."""
+    always = False
+    for _, n in e.walk():
+        k = None if n.free_of(x) else _exponent(n)
+        if k is None or k.denominator % 2:
+            continue
+        inside = n.radicand if isinstance(n, Root) else n.base if isinstance(n, Pow) else ZERO
+        if is_positive(inside):
+            always = True
+            continue
+        whole = expand(inside)
+        found = _bound(whole, x)
+        if found is not None:
+            return found
+        letter = Sym("square#x")
+        found = _bound(substitute(whole, {Pow(x, Int(2)): letter}), letter)
+        if found is not None:  # x^2 > 4
+            end = rational_value(found.rhs)
+            if end is not None and end > 0:
+                return type(found)(
+                    Apply("abs", (x,)), closed_form(Root(num(end))) or Root(num(end))
+                )
+        return Gt(x, ZERO)
+    return None if always else Gt(x, ZERO)
+
+
+def _bound(e: Expr, x: Sym) -> Gt | Lt | None:
+    """``x > -\\frac{b}{a}`` for ``ax + b > 0``"""
+    line = linear_in(e, x)
+    a, b = (None, None) if line is None else map(rational_value, line)
+    if not a or b is None:
+        return None
+    return Gt(x, num(-b / a)) if a > 0 else Lt(x, num(-b / a))
+
+
 def _exponent(n: Expr) -> Fraction | None:
     if isinstance(n, Pow):
         return rational_value(n.exp)
@@ -125,6 +171,10 @@ def _root(e: Expr, index: Expr) -> Expr:
     if isinstance(e, Frac) and is_positive(e.num):
         above = ONE if e.num == ONE else Root(e.num, index)
         return Frac(above, Root(e.den, index))
+    n = rational_value(e.exp) if isinstance(e, Pow) and rational_value(index) == 2 else None
+    if isinstance(e, Pow) and n is not None and n > 0 and n % 2 == 0:  # \\sqrt{x^2} = |x|
+        size = e.base if is_positive(e.base) else Apply("abs", (e.base,))
+        return size if n == 2 else Pow(size, num(n / 2))
     return ONE if e == ONE else Root(e, index)
 
 
@@ -242,4 +292,4 @@ def _constant_factor(k: Expr, y: Sym) -> Pair:
     return ONE, k
 
 
-__all__ = ["is_product", "mixed_root", "separate"]
+__all__ = ["has_even_root", "is_product", "mixed_root", "separate", "where_real"]

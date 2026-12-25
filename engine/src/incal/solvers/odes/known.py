@@ -35,17 +35,22 @@ from incal.ir.nodes import (
 )
 from incal.ir.normal import rational_value
 from incal.ir.subst import free_letters, substitute
+from incal.solvers.integral.common import as_poly
 from incal.solvers.odes.common import (
     ONE,
     ZERO,
     E,
     Question,
     Solution,
+    functions,
     minus,
     neat,
+    one_fraction,
     product,
     quotient,
     same,
+    size,
+    terms_of,
     total,
 )
 from incal.solvers.odes.higher import split
@@ -147,7 +152,9 @@ def _second(q: Question, form: Linear, equation: Eq, base: str, seen: Expr) -> B
     whole = q.antiderivative(rate, x)
     if whole is None:
         return None
-    other = _without_number(_joined_waves(neat(product(whole[0], seen))))
+    other = _multiplied_out(whole[0], seen, x)
+    if other is None:
+        other = _without_number(_joined_waves(neat(product(whole[0], seen))))
     named = Eq(one, seen)
     first = q.fact("known-solution", equation, named, {"y_1": one})
     du = Derivative(u, x, 1, Meta(hints=("prime",)))
@@ -157,6 +164,33 @@ def _second(q: Question, form: Linear, equation: Eq, base: str, seen: Expr) -> B
     )
     last = q.fact("second-solution", middle.after, Eq(two, other), {**said, "y_2": two}, whole[1])
     return (seen, other), (first, middle, last)
+
+
+def _multiplied_out(whole: Expr, seen: Expr, x: Sym) -> Expr | None:
+    """``1 - x\\cot x`` for ``(\\tan x - x)\\cot x``, and for the equation of Legendre one
+    logarithm and a polynomial: the terms for which ``y_1`` drops out stand alone."""
+    terms = terms_of(whole)
+    if len(terms) < 2:
+        return None
+    fractions = [t for t in terms if not functions(t) and not _has_root(t, x)]
+    others = [t for t in terms if t not in fractions]
+    if len(fractions) > 1:
+        terms = (*others, neat(one_fraction(total(*fractions), x)))
+    alone: list[Expr] = []
+    rest: list[Expr] = []
+    for t in terms:
+        value = neat(product(t, seen))
+        is_short = size(value) < size(seen) or as_poly(value, x) is not None
+        is_alone = is_short and not isinstance(value, Frac)
+        (alone if is_alone else rest).append(value if is_alone else t)
+    if not alone or not rest:
+        return None
+    left = _joined_waves(neat(product(total(*rest), seen)))
+    return total(*alone, left) if isinstance(left, Neg) else total(left, *alone)
+
+
+def _has_root(e: Expr, x: Sym) -> bool:
+    return any(isinstance(n, Root) and not n.free_of(x) for _, n in e.walk())
 
 
 def _is_half_power(e: Expr, x: Sym) -> bool:
@@ -231,7 +265,9 @@ def _simple(x: Sym) -> Iterator[Expr]:
     for fn in ("sin", "cos"):
         yield Apply(fn, (square,))
     yield Apply("ln", (x,))
-    yield Apply("tan", (x,))
+    for fn in ("tan", "cot"):
+        yield Apply(fn, (x,))
+    yield from (Frac(ONE, w) for w in waves)
 
 
 def _solves(form: Linear, e: Expr) -> bool:

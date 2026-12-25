@@ -951,19 +951,19 @@ def load(path: Path) -> list[Row]:
 def _toml(v: Any) -> str:
     if isinstance(v, list):
         inside = [_toml(i) for i in v]
-        if any(isinstance(i, dict) for i in v):
+        if any(isinstance(i, dict | list) for i in v):
             return "[\n" + "".join(f"  {i},\n" for i in inside) + "]"
         return "[" + ", ".join(inside) + "]"
     if isinstance(v, dict):
         return "{ " + ", ".join(f"{_key(k)} = {_toml(i)}" for k, i in v.items()) + " }"
-    return f"'{v}'"
+    return str(v) if isinstance(v, int) else f"'{v}'"
 
 
 def _key(k: str) -> str:
     return k if re.fullmatch(r"[A-Za-z0-9_-]+", k) else f"'{k}'"
 
 
-def write_back(path: Path, found: dict[str, Reference]) -> None:
+def write_back(path: Path, found: dict[str, Reference], managed: Sequence[str] = MANAGED) -> None:
     """Put the references into the file; everything else stays as it is."""
     out = []
     for block in re.split(r"(?m)^(?=\[\[problem\]\])", path.read_text("utf-8")):
@@ -976,12 +976,12 @@ def write_back(path: Path, found: dict[str, Reference]) -> None:
             if inside:  # a list of points over several lines
                 inside = line != "]"
                 continue
-            if any(line.startswith(f"{k} =") for k in MANAGED):
+            if any(line.startswith(f"{k} =") for k in managed):
                 inside = line.endswith("[")
                 continue
             kept.append(line)
         new = found[name[1]]
-        kept += [f"{k} = {_toml(new[k])}" for k in MANAGED if k in new]
+        kept += [f"{k} = {_toml(new[k])}" for k in managed if k in new]
         out.append("\n".join(kept) + "\n\n")
     path.write_text("".join(out).rstrip("\n") + "\n", "utf-8")
 

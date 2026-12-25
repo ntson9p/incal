@@ -24,23 +24,27 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
+from fractions import Fraction
 from typing import Final
+
+import mpmath
 
 from incal.core.steps import Derivation, Step, Verification, VStatus
 from incal.ir.build import add, frac, mul, neg, num, power
-from incal.ir.nodes import And, Apply, Derivative, Eq, Expr, Gt, Lt, Sym
+from incal.ir.nodes import And, Apply, At, Derivative, Eq, Expr, Gt, Lt, Or, Sym
 from incal.ir.subst import free_letters, substitute
 from incal.verify.check import SymbolicCheck, conditions_hold, equivalent, seed_for
 from incal.verify.intervals import UnsupportedError, derivative
 from incal.verify.ode_decimal_steps import DecimalChecks
 from incal.verify.ode_intervals import (
     from_edge,
-    largest_interval,
-    needed,
+    largest_around,
     on_one_interval,
     one_side,
 )
 from incal.verify.ode_numbers import check_values
+from incal.verify.ode_parametric import turned
+from incal.verify.ode_search import only_value, polynomial, real_roots, to_mp
 from incal.verify.ode_step_base import (
     FINE,
     Checker,
@@ -84,6 +88,11 @@ def verify_ode_steps(
     return replace(d, steps=checker.steps(d.steps))
 
 
+DIGITS: Final = 50
+MOST_VALUES: Final = 4
+"""The highest power of the derivative."""
+NEAR_ROOT: Final = mpmath.mpf("1e-6")
+"""Two roots that are the same are known to fewer digits."""
 SIGNS: Final = 6
 """Places at which the sign of a factor is looked at."""
 
@@ -100,6 +109,43 @@ def _has_values(inner: Checker, e: Expr, step: Step) -> Verification:
         (one,) = found
         checks.append(on_one_interval(inner.ode, one, where))
     return worst(checks)
+
+
+def _are_all_values(
+    gap: Expr, found: Sequence[Expr], p: Sym, conditions: tuple[Expr, ...]
+) -> Verification:
+    """At random places the real roots ``p`` of ``gap``, a polynomial in ``p``, are the values
+    ``found``; or ``gap`` has only one root, as ``\\ln p - x``."""
+    only = only_value(gap, p, num(0))
+    if only is not None and len(found) == 1:
+        return equivalent(only, found[0], None, conditions)
+    with mpmath.workdps(DIGITS):
+        return _roots_are(gap, found, p, conditions)
+
+
+def _roots_are(
+    gap: Expr, found: Sequence[Expr], p: Sym, conditions: tuple[Expr, ...]
+) -> Verification:
+    seen = 0
+    whole = add(gap, *(mul(num(k + 2), g) for k, g in enumerate(found)))
+    for point in draws(whole, num(0), seed_for(gap, p), *conditions):
+        env = {s: to_mp(v) for s, v in point.items() if s != p}
+        values = [real_value(gap, {**env, p: to_mp(Fraction(k))}) for k in range(MOST_VALUES + 2)]
+        known = [v for v in values if v is not None]
+        if len(known) < len(values) or not conditions_hold(conditions, point):
+            continue
+        parts = polynomial(known)
+        if parts is None:
+            raise UnsupportedError("an equation that is no polynomial in the derivative")
+        wanted = real_roots(parts)
+        said = [v for g in found if (v := real_value(g, env)) is not None]
+        if not all(any(abs(r - v) < NEAR_ROOT * max(1, abs(v)) for v in said) for r in wanted):
+            shown = ", ".join(f"{s.name}={v}" for s, v in point.items())
+            return Verification(VStatus.FAILED, f"a value is missing at {shown}")
+        seen += 1
+        if seen == SIGNS:
+            return Verification(VStatus.NUMERIC, f"all real values at {seen} places")
+    return Verification(VStatus.UNKNOWN, f"values at {seen} places only")
 
 
 @dataclass
@@ -142,6 +188,35 @@ class EquationChecks(DecimalChecks):
         if not {self.p, self.y}.isdisjoint(self.flat(before.rhs).free_symbols()):
             raise UnsupportedError("a right side with the function in it")
         return self.says_same(total_derivative(mul(mu, self.y), self.ode.x), left)
+
+    # -- separable equations -----------------------------------------------------------
+    def _factor(self, step: Step) -> Verification:
+        """``y' = h(x) k(y)``. Where the step says that ``\\sqrt{x + 1}\\sqrt y`` is right, it has
+        a value everywhere that ``y'`` has one: not for ``x > -3``."""
+        found = self._says(step)
+        where = conditions_of(step.conditions_added)
+        if not where or found.status not in FINE:
+            return found
+        own, top = self.flat(right(step.after)), self.top
+        said = (*self.ode.conditions, *where)
+        with mpmath.workdps(DIGITS):
+            for point in draws(own, top, seed_for(own, top), *said):
+                env = {s: to_mp(q) for s, q in point.items()}
+                if (
+                    conditions_hold(said, point)
+                    and real_value(top, env) is not None
+                    and any(real_value(n, env) is None for _, n in own.walk())
+                ):
+                    return Verification(VStatus.FAILED, "the product has no value there")
+        return found
+
+    def _constant(self, step: Step) -> Verification:
+        """``y = a``, a solution without ``x`` in it. One solution of a Riccati equation can be
+        any function."""
+        one = step.explanation is not None and step.explanation.key == "ode-riccati-one"
+        if not one and any(not eq.rhs.free_of(self.ode.x) for eq in equations_of(step.after)):
+            return Verification(VStatus.FAILED, "not a constant")
+        return self._says(step)
 
     # -- exact equations ---------------------------------------------------------------
     def _exact_factor(self, step: Step) -> Verification:
@@ -232,14 +307,50 @@ class EquationChecks(DecimalChecks):
     # -- substitutions -----------------------------------------------------------------
     def _substitute(self, step: Step) -> Verification:
         """``u = \\psi(x, y)`` solves the equation after the step when ``y`` solves the one
-        before: ``u' = \\psi_x + \\psi_y y'``."""
+        before: ``u' = \\psi_x + \\psi_y y'``, and once more for an equation of order 2."""
         ((_, said),) = step.bindings
         new = equation(said)
         assert isinstance(new.lhs, Sym)
         psi = self.flat(new.rhs)
         inner = EquationChecks(self.ode.about(new.lhs.name, equation(step.after)), ())
-        rate = substitute(total_derivative(psi, self.ode.x), {self.p: self.top})
-        return self.says_same(substitute(inner.top, {inner.y: psi}), rate)
+        assert inner.order == self.order
+        rows = [psi]
+        for _ in range(self.order):
+            rows.append(total_derivative(rows[-1], self.ode.x))
+        rate = substitute(rows.pop(), {self.letter(self.order): self.top})
+        put: dict[Expr, Expr] = {inner.letter(k): e for k, e in enumerate(rows)}
+        return self.says_same(substitute(inner.top, put), rate)
+
+    def _values_for(self, step: Step) -> Verification:
+        """``u(0) = 1`` for ``u = \\ln y`` and ``y(0) = e``"""
+        named = equation(dict(step.bindings)["u"])
+        found = []
+        for e in step.after.items if isinstance(step.after, And) else (step.after,):
+            said = equation(e)
+            left = said.lhs.expr if isinstance(said.lhs, At) else said.lhs
+            order = left.order if isinstance(left, Derivative) else 0
+            function = left.expr if isinstance(left, Derivative) else left
+            assert isinstance(function, Apply)
+            assert Sym(function.fn) == named.lhs
+            at = said.lhs.point if isinstance(said.lhs, At) else function.args[0]
+            (known,) = [g for g in self._carried(named) if g.order == order and g.at == at]
+            found.append(self.says_same(known.value, said.rhs))
+        return worst(found)
+
+    def _carried(self, named: Eq) -> tuple[Given, ...]:
+        """The given values of ``y`` as values of ``u = \\psi(x, y)``."""
+        psi, out = self.flat(named.rhs), []
+        for g in self.ode.given:
+            there = {h.order: h.value for h in self.ode.given if h.at == g.at}
+            rate = psi
+            for _ in range(g.order):
+                rate = total_derivative(rate, self.ode.x)
+            if not all(k in there for k in range(g.order + 1)):
+                raise UnsupportedError("a value of the function that is not given")
+            put: dict[Expr, Expr] = {self.letter(k): v for k, v in there.items()}
+            value = substitute(rate, {**put, self.ode.x: g.at})
+            out.append(Given(symbol(named.lhs).name, g.order, g.at, value))
+        return tuple(out)
 
     def _new_function(self, step: Step) -> Verification:
         """``y = m v`` solves the equation when ``v`` solves the one after the step, and the
@@ -295,12 +406,19 @@ class EquationChecks(DecimalChecks):
     def _inner(self, step: Step) -> Verification:
         """The equation for ``u`` is solved."""
         inner, x = self.within(step), self.ode.x
-        if inner.ode.x != x and not (step.before.free_of(x) and step.after.free_of(x)):
+        known = x in (inner.ode.x, Sym(inner.ode.names[0]))  # x(p) with the slope as variable
+        if not known and not (step.before.free_of(x) and step.after.free_of(x)):
             return Verification(VStatus.FAILED, f"{x.name} in an equation in another variable")
         return worst([inner.holds(step.after), _has_values(inner, step.after, step)])
 
     def _clairaut_form(self, step: Step) -> Verification:
-        """The equation solved for ``y``."""
+        """The equation solved for ``y``, which can have two values."""
+        if isinstance(step.after, Or):
+            ((lhs, rhs),) = sides(self.ode)
+            gap = add(lhs, mul(num(-1), rhs))
+            values = [self.flat(right(item)) for item in items(step.after)]
+            checks = [self.says_same(substitute(gap, {self.y: v}), num(0)) for v in values]
+            return worst([*checks, _are_all_values(gap, values, self.y, self.conditions)])
         found = []
         for e in (step.before, step.after):
             eq = equation(e)
@@ -315,12 +433,13 @@ class EquationChecks(DecimalChecks):
         ((lhs, rhs),) = sides(self.ode)
         gap = add(lhs, mul(num(-1), rhs))
         found = [self.flat(right(item)) for item in items(step.after)]
+        checks = [self.says_same(substitute(gap, {self.p: g}), num(0)) for g in found]
         rest = derivative(gap, self.p)
         for _ in found[1:]:
             rest = derivative(rest, self.p)
         if len(found) != 2 or self.says_same(derivative(rest, self.p), num(0)).status not in FINE:
-            raise UnsupportedError("an equation that is not of degree 2 in the derivative")
-        return worst([self.says_same(substitute(gap, {self.p: g}), num(0)) for g in found])
+            checks.append(_are_all_values(gap, found, self.p, self.conditions))
+        return worst(checks)
 
     def _case(self, step: Step) -> Verification:
         """The answer for one of the values of ``y'``, with its own conditions."""
@@ -387,6 +506,56 @@ class EquationChecks(DecimalChecks):
         fine = [v for v in found if v.status in FINE]
         return fine[0] if fine else worst(found)
 
+    # -- the slope as a parameter ------------------------------------------------------
+    def _parameter(self, step: Step) -> Verification:
+        """``y = g(x, p)`` with ``p`` for ``y'``"""
+        return self._is_solved_form(step, equation(step.after))
+
+    def _is_solved_form(self, step: Step, eq: Eq) -> Verification:
+        w, g = symbol(self.flat(eq.lhs)), self._with_slope(step, eq.rhs)
+        assert g.free_of(w)
+        ((lhs, rhs),) = sides(self.ode)
+        return self.says_same(substitute(add(lhs, mul(num(-1), rhs)), {w: g}), num(0))
+
+    def _parameter_rate(self, step: Step) -> Verification:
+        """``p = g_x + g_p\\frac{dp}{dx}`` from ``y = g(x, p)``, or the same with ``x = g(y, p)``,
+        where the derivative of the left side is ``\\frac{1}{p}``"""
+        old, eq = equation(step.before), equation(step.after)
+        w, g = symbol(self.flat(old.lhs)), self._with_slope(step, old.rhs)
+        ((prime, v),) = [(n, n.var) for _, n in eq.rhs.walk() if isinstance(n, Derivative)]
+        letter, by = Sym("q#"), symbol(self.flat(v))
+        assert {w, by} == {self.ode.x, self.y}
+        left, change = (
+            self._with_slope(step, substitute(e, {prime: letter})) for e in (eq.lhs, eq.rhs)
+        )
+        rate = add(derivative(g, by), mul(derivative(g, self.p), letter))
+        return worst(
+            [
+                self._is_solved_form(step, old),
+                self.says_same(left, self.p if w == self.y else frac(num(1), self.p)),
+                self.says_same(change, rate),
+            ]
+        )
+
+    def _parameter_turned(self, step: Step) -> Verification:
+        """``\\frac{dx}{dp}`` as a function of ``x`` and ``p``"""
+        eq = equation(step.after)
+        assert isinstance(eq.lhs, Derivative)
+        assert isinstance(eq.lhs.expr, Apply)
+        name = eq.lhs.expr.fn
+        assert name in {self.ode.x.name, self.ode.names[0]}
+        inner = self.ode.about(name, eq)
+        own = self.y if name == self.ode.names[0] else self.ode.x
+        named: dict[Expr, Expr] = {jet(name, 0): own, Sym(name): own, inner.x: self.p}
+        rate = substitute(in_letters(eq.rhs, inner), named)
+        return self.says_same(rate, turned(self.ode, for_y=name == self.ode.x.name))
+
+    def _with_slope(self, step: Step, e: Expr) -> Expr:
+        """``e`` in letters, with ``y'`` for its letter."""
+        named = equation(dict(step.bindings)["p"])
+        assert self.flat(named.rhs) == self.p
+        return substitute(self.flat(e), {symbol(named.lhs): self.p})
+
     def within(self, step: Step) -> Checker:
         """The checks for the equation that is solved inside a step."""
         eq = equation(step.after if step.rule_id == "ode.lower" else step.before)
@@ -407,7 +576,10 @@ class EquationChecks(DecimalChecks):
         outer = self.ode.given
         if step.rule_id == "ode.again":
             return tuple(g for g in outer if g.order < inner.order)
-        new = dict(step.bindings).get("v")
+        said = dict(step.bindings)
+        if step.rule_id == "ode.inner" and "u" in said and outer:
+            return self._carried(equation(said["u"]))
+        new = said.get("v")
         if step.rule_id != "ode.inner" or new is None or not outer:
             return ()
         named = equation(new)
@@ -508,7 +680,7 @@ class EquationChecks(DecimalChecks):
         """The largest interval with the starting place in it on which the formula, its
         derivative and the equation have values."""
         branch, at, where = self.located(step)
-        inside = largest_interval(needed(self.ode, branch), self.ode.x, at, where)
+        inside = largest_around(self.ode, branch, at, where)
         return worst([self.solution(branch, (where,)), inside])
 
     def located(self, step: Step) -> tuple[Branch, Expr, Expr]:

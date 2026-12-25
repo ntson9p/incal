@@ -13,7 +13,9 @@ from incal.solvers.odes.common import (
     SURE,
     ZERO,
     Question,
+    Solution,
     coefficient,
+    either,
     linear_in,
     minus,
     neat,
@@ -22,6 +24,7 @@ from incal.solvers.odes.common import (
     total,
 )
 from incal.verify.intervals import UnsupportedError
+from incal.verify.ode_solutions import complete
 from incal.verify.odes import branches, solves
 
 
@@ -69,6 +72,18 @@ def slope_of(q: Question) -> Slope | None:
     return Slope(g, (step,), m, n)
 
 
+def is_whole(q: Question, found: Solution) -> bool:
+    """The answer is right, and no solution is missing."""
+    try:
+        parts = branches(q.ode, either(found.parts))
+        checks = [solves(q.ode, p, found.conditions) for p in parts]
+        return all(v.status in SURE for v in checks) and (
+            complete(q.ode, parts, found.conditions).status in SURE
+        )
+    except UnsupportedError:
+        return False
+
+
 def constants_where(q: Question, e: Expr) -> tuple[Eq, ...]:
     """The solutions ``y = c`` (or ``y = f(x)``) on which ``e`` is 0."""
     found = solve_equation(Eq(e, ZERO), q.y, q.ctx)
@@ -79,10 +94,10 @@ def constants_where(q: Question, e: Expr) -> tuple[Eq, ...]:
     return tuple(eq for eq in out if is_solution(q, eq))
 
 
-def is_solution(q: Question, eq: Eq) -> bool:
+def is_solution(q: Question, eq: Eq, *where: Expr) -> bool:
     try:
         (branch,) = branches(q.ode, eq)
-        return solves(q.ode, branch).status in SURE
+        return solves(q.ode, branch, where).status in SURE
     except UnsupportedError:
         return False
 

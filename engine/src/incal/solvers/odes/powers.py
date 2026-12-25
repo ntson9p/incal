@@ -4,16 +4,19 @@ f(y')``, and equations of degree 2 in ``y'``, which are two equations of the usu
 from __future__ import annotations
 
 import math
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass, replace
+from fractions import Fraction
 from itertools import islice
 from typing import Final
 
 from incal.algebra.closed_form import closed_form
 from incal.algebra.terms import expand, read_sum
+from incal.algebra.values import surd_of
 from incal.core.steps import Step
-from incal.ir.build import power
-from incal.ir.nodes import Add, Eq, Expr, Frac, Int, Mul, Neg, Or, Pow, Root, Sym
+from incal.ir.build import num, power
+from incal.ir.nodes import Add, Apply, Eq, Expr, Frac, Gt, Int, Lt, Mul, Neg, Or, Pow, Root, Sym
+from incal.ir.normal import rational_value
 from incal.ir.subst import substitute
 from incal.solvers.equation.solver import solve_equation
 from incal.solvers.integral.common import constant_coefficients, derivative
@@ -21,7 +24,6 @@ from incal.solvers.odes.both_signs import by_cosh
 from incal.solvers.odes.common import (
     ONE,
     PM,
-    SURE,
     ZERO,
     Method,
     Question,
@@ -38,16 +40,19 @@ from incal.solvers.odes.common import (
     quotient,
     same,
     shortest,
+    size,
     terms_of,
     total,
     whole_number,
 )
-from incal.solvers.odes.reading import is_solution
+from incal.solvers.odes.reading import is_solution, is_whole
+from incal.solvers.odes.substitution import powers_of
 from incal.verify.intervals import UnsupportedError
-from incal.verify.ode_search import isolate
-from incal.verify.ode_solutions import complete
-from incal.verify.odes import branches, solves
+from incal.verify.ode_search import isolate, only_value
 
+PAIR: Final = 2
+HIGHEST: Final = 4
+"""The highest power of ``y'``."""
 WAYS: Final = 3
 """Answers of each case that are tried."""
 
@@ -55,44 +60,97 @@ WAYS: Final = 3
 # -- Clairaut --------------------------------------------------------------------------------------
 def clairaut(q: Question) -> Iterator[Solution]:
     """``y = xy' + f(y')``: the lines ``y = Cx + f(C)`` and the curve that they touch."""
-    f = _clairaut_part(q)
-    if f is None:
+    parts = _clairaut_parts(q)
+    if not parts:
         return
     p = q.slope
-    form = q.eq(q.y, total(product(q.x, p), f))
+    form = _with_both(q.eq(q.y, total(product(q.x, p), f)) for f in parts)
     steps: list[Step] = []
     before: Expr = q.ode.equations[0]
     if form != before:
         steps.append(q.fact("clairaut-form", before, form))
     c = q.names.constant()
-    lines = q.eq(q.y, total(product(c, q.x), substitute(f, {p: c})))
+    lines = _with_both(q.eq(q.y, total(product(c, q.x), substitute(f, {p: c}))) for f in parts)
     said: dict[str, Expr | str | int] = {"c": c, "slope": q.said(p)}
     steps.append(q.fact("clairaut", form, lines, said))
-    curve = _envelope(q, f)
+    curves = tuple(dict.fromkeys(eq for f in parts for eq in _envelope(q, f)))
+    curve = tuple(eq for eq in curves if is_solution(q, eq))
+    where_: tuple[Expr, ...] = ()
     if not curve:
         yield Solution((lines,), tuple(steps), (c,))
-        return
-    rate = derivative(f, p)
-    assert rate is not None
-    where = q.eq(total(q.x, rate.result), ZERO)
+        for side in (Gt(q.x, ZERO), Lt(q.x, ZERO)):  # y = -\frac{1}{4x} for y = xy' - \sqrt{y'}
+            curve = tuple(eq for eq in curves if is_solution(q, eq, side))
+            where_ = (side,)
+            if curve:
+                break
+        else:
+            return
+    if len(curve) == PAIR and same(curve[0].rhs, minus(curve[1].rhs)):
+        curve = _with_one_root(q, curve)
+    rates = [rate.result for f in parts if (rate := derivative(f, p)) is not None]
+    where = _with_both(q.eq(total(q.x, rate), ZERO) for rate in rates)
     said = {"where": where, "curve": either(curve)}
-    steps.append(q.fact("envelope", form, either(curve), said))
-    whole = (lines, *curve)
+    steps.append(q.fact("envelope", form, either(curve), said, conditions=where_))
+    if len(curve) == PAIR and same(curve[0].rhs, minus(curve[1].rhs)):
+        whole: tuple[Expr, ...] = (lines, Or(curve, PM))
+    else:
+        whole = (lines, *curve)
     last = q.fact("together", steps[-1].after, either(whole), {"others": either(curve)})
-    yield Solution(whole, (*steps, last), (c,))
+    yield Solution(whole, (*steps, last), (c,), where_)
 
 
-def _clairaut_part(q: Question) -> Expr | None:
-    """``f(y')``"""
+def _with_one_root(q: Question, curve: tuple[Eq, ...]) -> tuple[Eq, ...]:
+    """``y = \\pm 2\\sqrt{3x}`` for ``\\frac{6\\sqrt x}{\\sqrt 3}`` and its opposite, from ``y^2 =
+    12x``. It has values for ``a < 0`` too when ``y^2 = 4ax``."""
+    e = min((eq.rhs for eq in curve), key=size)
+    terms = read_sum(expand(neat(expand(Pow(e, Int(2))))))
+    new = (e, minus(e))
+    if len(terms) == 1 and all(
+        isinstance(exp, Fraction) and exp.denominator == 1 for _, exp in terms[0].factors
+    ):
+        front: list[Expr] = []
+        inside: list[Expr] = []
+        for base, exp in terms[0].factors:
+            assert isinstance(exp, Fraction)
+            front.append(power(base, num(exp.numerator // 2)))
+            inside.append(base if exp.numerator % 2 else ONE)
+        c = terms[0].coef
+        surd = surd_of(Root(Int(abs(c.numerator) * c.denominator), Int(2)))
+        assert surd is not None
+        outside, n = surd[0] / c.denominator, surd[1]
+        under = product(num(n if c > 0 else -n), *inside)
+        root = under if under == ONE else Root(under, Int(2))
+        one = neat(product(num(outside), *front))
+        value = quotient(product(one.num, root), one.den) if isinstance(one, Frac) else None
+        value = product(one, root) if value is None else value
+        if same(product(value, value), product(e, e)):
+            new = (value, minus(value))
+    found = tuple(q.eq(q.y, v) for v in new)
+    return found if all(is_solution(q, eq) for eq in found) else curve
+
+
+def _with_both(eqs: Iterable[Eq]) -> Expr:
+    """One equation, or ``\\pm`` for the two of ``(y - xy')^2 = 1 + y'^2``"""
+    found = tuple(dict.fromkeys(eqs))
+    return found[0] if len(found) == 1 else Or(found, PM)
+
+
+def _clairaut_parts(q: Question) -> tuple[Expr, ...]:
+    """``f(y')``, or the two of an equation of degree 2 in ``y``."""
     eq = q.equation
-    line = linear_in(total(eq.lhs, minus(eq.rhs)), q.y)
-    if line is None or line[0] == ZERO or not line[0].free_of(q.y):
-        return None
-    a, b = line
-    found = linear_in(neat(quotient(minus(b), a)), q.x)
-    if found is None or not found[1].free_of(q.x) or not same(found[0], q.slope):
-        return None
-    return shortest(neat(expand(found[1])), neat(found[1]))
+    gap = total(eq.lhs, minus(eq.rhs))
+    line = linear_in(gap, q.y)
+    if line is not None and line[0] != ZERO and line[0].free_of(q.y):
+        values: tuple[Expr, ...] = (neat(quotient(minus(line[1]), line[0])),)
+    else:
+        values = _two_values(gap, q.y, q.x) or ()
+    out = []
+    for value in values:
+        found = linear_in(expand(value), q.x)
+        if found is None or not found[1].free_of(q.x) or not same(found[0], q.slope):
+            return ()
+        out.append(shortest(neat(expand(found[1])), neat(found[1])))
+    return tuple(out)
 
 
 def _envelope(q: Question, f: Expr) -> tuple[Eq, ...]:
@@ -111,7 +169,7 @@ def _envelope(q: Question, f: Expr) -> tuple[Eq, ...]:
         values = [_split_roots(i.rhs) for i in items if isinstance(i, Eq) and i.lhs == letter]
     curves = [total(product(q.x, v), substitute(f, {p: v})) for v in values]
     out = [q.eq(q.y, shortest(*_forms(plain_logarithms(e)))) for e in curves]
-    return tuple(eq for eq in dict.fromkeys(out) if is_solution(q, eq))
+    return tuple(dict.fromkeys(out))
 
 
 def _undone(rate: Expr, p: Sym, target: Expr) -> list[Expr]:
@@ -131,8 +189,12 @@ def _forms(e: Expr) -> Iterator[Expr]:
     if len(below) == 1:
         (d,) = below
         above = neat(expand(total(*(neat(product(t, d)) for t in terms_of(other)))))
-        square = d.radicand if isinstance(d, Root) else None
-        yield d if square is not None and same(above, square) else neat(quotient(above, d))
+        for root in {n: None for _, n in d.walk() if isinstance(n, Root) and n.index == Int(2)}:
+            ratio = neat(quotient(above, root.radicand))
+            front = neat(quotient(d, root))
+            if rational_value(ratio) and rational_value(front):
+                yield neat(product(quotient(ratio, front), root))
+        yield neat(quotient(above, d))
 
 
 def _split_roots(e: Expr) -> Expr:
@@ -169,14 +231,21 @@ def by_slope(solve: Method) -> Method:
     """``a y'^2 + b y' + c = 0`` as two equations, each of which ``solve`` answers."""
 
     def method(q: Question) -> Iterator[Solution]:
-        slopes = _slopes(q)
-        if slopes is None:
+        factors, two = _of_factors(q), _slopes(q)
+        slopes = factors or two or _more_slopes(q)
+        if not slopes:
             return
         before = q.ode.equations[0]
         cases = [q.eq(q.slope, g) for g in slopes]
-        opposite = same(slopes[0], minus(slopes[1]))
+        opposite = len(slopes) == PAIR and same(slopes[0], minus(slopes[1]))
         split = Or(tuple(cases), PM) if opposite else either(cases)
-        first = q.fact("slopes", before, split, {"slope": q.said(q.slope)})
+        way = "" if two else "-one" if len(slopes) == 1 else "-several"
+        key = f"slopes{'-factors' if len(factors) > 1 else way}"
+        first = q.fact("slopes", before, split, {"slope": q.said(q.slope)}, key=key)
+        if len(slopes) == 1:
+            for one in islice(solve(_about(q, cases[0])), WAYS):
+                yield replace(one, steps=(first, _case_step(q, _Case(cases[0], one))))
+            return
         whole = by_cosh(q, cases) if opposite else None
         if whole is not None:
             yield replace(whole, steps=(first, *whole.steps))
@@ -189,27 +258,40 @@ def by_slope(solve: Method) -> Method:
 
 def _answer(solve: Method, q: Question) -> Solution | None:
     """The first answer of a case that is right and complete."""
-    for found in islice(solve(q), WAYS):
-        try:
-            parts = branches(q.ode, either(found.parts))
-            checks = [solves(q.ode, p, found.conditions) for p in parts]
-            if all(v.status in SURE for v in checks) and (
-                complete(q.ode, parts, found.conditions).status in SURE
-            ):
-                return found
-        except UnsupportedError:
-            continue
-    return None
+    return next((found for found in islice(solve(q), WAYS) if is_whole(q, found)), None)
 
 
 def _about(q: Question, eq: Eq) -> Question:
     return Question(replace(q.ode, equations=(eq,)), q.names.copy(), q.ctx)
 
 
+def _of_factors(q: Question) -> tuple[Expr, ...]:
+    """One value of ``y'`` from each factor of ``(y' - 3)(y' + e^x)^2 = 0``."""
+    left, right = q.equation.lhs, q.equation.rhs
+    if right != ZERO:
+        return ()
+    out: list[Expr] = []
+    for f in left.factors if isinstance(left, Mul) else (left,):
+        if rational_value(f) is not None:
+            continue
+        n = whole_number(f.exp) if isinstance(f, Pow) else None
+        base = f.base if isinstance(f, Pow) and n is not None and n > 0 else f
+        found = linear_in(base, q.slope)
+        if found is None or same(found[0], ZERO) or not all(map(found[0].free_of, (q.x, q.y))):
+            return ()
+        g = neat(quotient(minus(found[1]), found[0]))
+        if not any(same(g, o) for o in out):
+            out.append(g)
+    return tuple(out)
+
+
 def _slopes(q: Question) -> tuple[Expr, Expr] | None:
     """The two values of ``y'``."""
-    p = q.slope
-    gap = total(q.equation.lhs, minus(q.equation.rhs))
+    return _two_values(total(q.equation.lhs, minus(q.equation.rhs)), q.slope, q.y)
+
+
+def _two_values(gap: Expr, p: Sym, y: Sym) -> tuple[Expr, Expr] | None:
+    """The two ``p`` with ``ap^2 + bp + c = 0``"""
     at = [neat(substitute(gap, {p: Int(k)})) for k in (0, 1, -1)]
     c = at[0]
     a = neat(total(quotient(total(at[1], at[2]), Int(2)), minus(c)))
@@ -219,8 +301,96 @@ def _slopes(q: Question) -> tuple[Expr, Expr] | None:
         return None
     root = _square_root(total(Pow(b, Int(2)), minus(product(Int(4), a, c))))
     below = product(Int(2), a)
-    plus, less = (one_fraction(neat(quotient(total(minus(b), r), below)), q.y) for r in _both(root))
+    plus, less = (one_fraction(neat(quotient(total(minus(b), r), below)), y) for r in _both(root))
     return None if same(plus, less) else (plus, less)
+
+
+def _more_slopes(q: Question) -> tuple[Expr, ...]:
+    """The values of ``y'`` when the equation has another degree: a factor ``y'^m``, and what
+    is left has degree 1 or 2 or says ``y'^n = g``; or numbers, as for ``p^3 - p^2 - 2p = 0``."""
+    p = q.slope
+    gap = expand(neat(total(q.equation.lhs, minus(q.equation.rhs))))
+    only = only_value(gap, p, ZERO)
+    if only is not None:
+        return (neat(evaluated(neat(only))),)
+    powers = powers_of(gap, p)
+    if powers is None or any(k.denominator != 1 or k < 0 for k in powers) or len(powers) < 1:
+        return ()
+    parts = {int(k): neat(a) for k, a in powers.items() if not same(a, ZERO)}
+    if not parts or max(parts) <= PAIR or max(parts) > HIGHEST:
+        return ()
+    low = min(parts)
+    out: list[Expr] = [ZERO] if low else []
+    rest = {k - low: a for k, a in parts.items()}
+    n = max(rest)
+    if n == 1:
+        out.append(neat(quotient(minus(rest.get(0, ZERO)), rest[1])))
+    elif set(rest) == {0, n}:
+        found = _roots_of(neat(quotient(minus(rest[0]), rest[n])), n)
+        if not found:
+            return ()
+        out += found
+    elif n == PAIR:
+        root = _square_root(
+            total(Pow(rest.get(1, ZERO), Int(2)), minus(product(Int(4), rest[2], rest[0])))
+        )
+        below = product(Int(2), rest[2])
+        above = (total(minus(rest.get(1, ZERO)), r) for r in _both(root))
+        out += [one_fraction(neat(quotient(a, below)), q.y) for a in above]
+    elif n > PAIR:
+        out += _by_factors(q, rest)
+        if len(out) == (1 if low else 0):
+            return ()
+    return tuple(dict.fromkeys(out))
+
+
+def _roots_of(g: Expr, n: int) -> list[Expr]:
+    """The real ``p`` with ``p^n = g``"""
+    root = _square_root(g) if n == PAIR else _root_out_of(g, n)
+    if n % 2:
+        return [root]
+    known = rational_value(neat(g))
+    return [] if known is not None and known <= 0 else [root, minus(root)]
+
+
+def _root_out_of(g: Expr, n: int) -> Expr:
+    """``x\\sqrt[3]{y}`` for ``\\sqrt[3]{x^3 y}``, with an odd ``n``"""
+    if n % 2 and isinstance(g, Mul):
+        return neat(product(*(_root_out_of(f, n) for f in g.factors)))
+    k = whole_number(g.exp) if isinstance(g, Pow) else None
+    if n % 2 and isinstance(g, Pow) and k is not None and k > 0 and k % n == 0:
+        return g.base if k == n else power(g.base, k // n)
+    return neat(Root(g, Int(n)))
+
+
+def _by_factors(q: Question, parts: dict[int, Expr]) -> list[Expr]:
+    """``p = x`` and ``p = 2y`` for ``p^2 - (x + 2y)p + 2xy``, also in a higher degree: values
+    that are terms of the coefficients, their quotients and small numbers."""
+    letter = Sym("p#")
+    whole = total(*(product(a, power(letter, k)) if k else a for k, a in parts.items()))
+    found = solve_equation(Eq(whole, ZERO), letter, q.ctx)
+    if found is not None:
+        items = found.result.items if isinstance(found.result, Or) else (found.result,)
+        if all(isinstance(i, Eq) and i.lhs == letter for i in items):
+            return [i.rhs for i in items if isinstance(i, Eq)]
+    guesses = [t for a in parts.values() for t in terms_of(expand(a))]
+    guesses += [ONE, Int(2), Int(3), q.x, q.y]
+    out: list[Expr] = []
+    degree = max(parts)
+    for g in dict.fromkeys(f for t in guesses for f in (t, minus(t), *_parts_of(t))):
+        if same(substitute(whole, {letter: g}), ZERO) and not any(same(g, o) for o in out):
+            out.append(neat(g))
+        if len(out) == degree:
+            return out
+    return []
+
+
+def _parts_of(e: Expr) -> Iterator[Expr]:
+    """``x`` and ``2y`` for ``2xy``"""
+    if isinstance(e, Mul):
+        for f in e.factors:
+            other = neat(quotient(e, f))
+            yield from (f, minus(f), other, minus(other))
 
 
 def _both(e: Expr) -> tuple[Expr, Expr]:
@@ -233,32 +403,36 @@ def _square_root(e: Expr) -> Expr:
     whole = expand(e)
     squares = [f for v in whole.free_symbols() if (f := _one_square(whole, v)) is not None]
     for form in (neat(e), closed_form(whole), *squares):
-        outside, inside = _squares(form)
+        outside, inside = squares_in(form)
         ways.append(product(outside, ONE if inside == ONE else Root(inside)))
     return shortest(*ways)
 
 
 def _one_square(e: Expr, v: Sym) -> Expr | None:
-    """``a(v + \\frac{b}{2a})^2`` for ``av^2 + bv + c`` with ``b^2 = 4ac``"""
+    """``a(v + \\frac{b}{2a})^2`` for ``av^2 + bv + c`` with ``b^2 = 4ac``, and the same in
+    ``v^2``"""
     found = constant_coefficients(e, v)
+    w: Expr = v
+    if found is not None and len(found) == 5 and found[1] == found[3] == ZERO:
+        w, found = Pow(v, Int(2)), found[::2]
     if found is None or len(found) != 3:
         return None
     c, b, a = found
     if not same(product(b, b), product(Int(4), a, c)):
         return None
-    return product(neat(a), Pow(total(v, neat(quotient(b, product(Int(2), a)))), Int(2)))
+    return product(neat(a), Pow(total(w, neat(quotient(b, product(Int(2), a)))), Int(2)))
 
 
-def _squares(e: Expr) -> tuple[Expr, Expr]:
+def squares_in(e: Expr) -> tuple[Expr, Expr]:
     """``(a, b)`` with ``e = a^2 b``"""
     if isinstance(e, Frac):
-        (a, b), (c, d) = _squares(e.num), _squares(e.den)
+        (a, b), (c, d) = squares_in(e.num), squares_in(e.den)
         return quotient(a, product(c, d)), product(b, d)
     if isinstance(e, Mul):
-        parts = [_squares(f) for f in e.factors]
+        parts = [squares_in(f) for f in e.factors]
         return product(*(a for a, _ in parts)), product(*(b for _, b in parts))
     if isinstance(e, Neg):
-        a, b = _squares(e.arg)
+        a, b = squares_in(e.arg)
         return a, minus(b)
     if isinstance(e, Pow):
         n = whole_number(e.exp)
@@ -283,18 +457,28 @@ def _content(e: Expr) -> int:
     return math.gcd(*(c.numerator for c in coefs)) if whole else 1
 
 
+def _case_step(q: Question, case: _Case) -> Step:
+    own = case.found
+    params = {"slope": case.slope}
+    said = either(own.parts)
+    return q.fact("case", case.slope, said, params, own.steps, conditions=own.conditions)
+
+
 def _together(q: Question, first: Step, cases: Sequence[_Case]) -> Iterator[Solution]:
     """The answers of both cases. The conditions go when the formula of one case has the
     solutions of the other one outside of them: ``y = (x + C)^2`` for ``y'^2 = 4y``."""
     steps: list[Step] = [first]
-    for case in cases:
-        said = either(case.found.parts)
-        own = case.found
-        params = {"slope": case.slope}
-        steps.append(q.fact("case", case.slope, said, params, own.steps, conditions=own.conditions))
+    steps += [_case_step(q, case) for case in cases]
     parts = tuple(dict.fromkeys(p for case in cases for p in case.found.parts))
     constants = tuple(dict.fromkeys(c for case in cases for c in case.found.constants))
     conditions = tuple(dict.fromkeys(c for case in cases for c in case.found.conditions))
+    found = {p: way for p in parts if (way := _without_own_root(q, p)) is not None}
+    if found:
+        plain = tuple(dict.fromkeys(found[p][0] if p in found else p for p in parts))
+        curve, w = next(iter(found.values()))
+        rest = tuple(p for p in plain if p == curve or not _has_constant(q, p, constants))
+        done = q.fact("own-root", steps[-1].after, either(rest), {"curve": curve, "w": w})
+        yield Solution(rest, (*steps, done), constants)
     for case in cases:
         one = case.found.parts
         if len(one) < len(parts) or conditions:
@@ -307,10 +491,42 @@ def _together(q: Question, first: Step, cases: Sequence[_Case]) -> Iterator[Solu
         yield Solution(parts, (*steps, last), constants, conditions)
 
 
+def _without_own_root(q: Question, part: Expr) -> tuple[Eq, Expr] | None:
+    """``y = \\frac{Cx^2}{2} + \\frac{2}{C}`` for ``w + \\sqrt{w^2 - 4} = Cx`` with ``w =
+    \\frac{y}{x}``: then ``w - \\sqrt{w^2 - 4} = \\frac{4}{Cx}``, and ``w`` is half of the sum.
+    With the other sign of the root this solves the equation of degree 2 as well."""
+    if not isinstance(part, Eq):
+        return None
+    gap = q.read(part.lhs)
+    left = gap.args[0] if isinstance(gap, Apply) and gap.fn == "abs" else gap
+    roots = [t for t in terms_of(left) if isinstance(t, Root) and t.index == Int(2)]
+    if len(roots) != 1 or not part.rhs.free_of(q.y):
+        return None
+    w = total(*(t for t in terms_of(left) if t is not roots[0]))
+    more = neat(total(roots[0].radicand, minus(Pow(w, Int(2)))))
+    line = linear_in(w, q.y)
+    if line is None or line[0] == ZERO or not more.free_of(q.y) or not line[0].free_of(q.y):
+        return None
+    side = part.rhs
+    if any(isinstance(n, Apply) and n.args == (q.x,) and n.fn == "abs" for _, n in side.walk()):
+        # x < 0 only changes the sign of the root, and both signs are looked at
+        side = neat(plain_logarithms(neat(substitute(side, {Apply("abs", (q.x,)): q.x}))))
+    value = quotient(total(side, minus(quotient(more, side))), Int(2))
+    whole = neat(quotient(total(value, minus(line[1])), line[0]))
+    other = neat(expand(whole))
+    return q.eq(q.y, shortest(whole, other) if _is_nested(other) else other), q.said(w)
+
+
+def _is_nested(e: Expr) -> bool:
+    """A fraction inside of a fraction"""
+    fractions = [n for _, n in e.walk() if isinstance(n, Frac)]
+    return any(isinstance(n, Frac) for f in fractions for path, n in f.walk() if path)
+
+
 def _has_constant(q: Question, part: Expr, constants: Sequence[Expr]) -> bool:
     return any(
         not (eq.lhs.free_of(c) and eq.rhs.free_of(c)) for eq in equations(part) for c in constants
     )
 
 
-__all__ = ["by_slope", "clairaut"]
+__all__ = ["by_slope", "clairaut", "squares_in"]

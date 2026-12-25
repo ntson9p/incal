@@ -109,6 +109,8 @@ ode-compare-one = Both sides are the same for every { $x } only when the numbers
     .title = Compare the numbers
 ode-unknowns = We solve for the unknown numbers.
     .title = Find the numbers
+ode-unknowns-pair = The first equation times { $p } minus the second one times { $q } has only { $A } in it. The first one times { $q } plus the second one times { $p } has only { $B } in it.
+    .title = Find { $A } and { $B }
 
 # -- variation of parameters
 ode-variation = Now we look for one solution { $y_p } of the whole equation. We take the solutions of the equation with 0 on the right side and replace the constants by functions: \({ $y_p } = { $sum }\).
@@ -129,6 +131,14 @@ ode-rate-integrals = We integrate. We need only one solution, so we leave out th
 # -- a new function, a new variable
 ode-new-function = We take the term with the first derivative out. With the factor 1 in front of the highest derivative, the first one has the factor { $p }. So we put { $named } with \({ $factor } = e^{ "{" }-\frac{ "{" }1{ "}" }{ "{" }2{ "}" }\int { $p }\,dx{ "}" }\). Then the terms with the first derivative of { $v } cancel, and the equation for { $v } is simple.
     .title = Put in a new function
+ode-substitute-function = The square of { $slope } has the factor { $factor } when the equation is solved for the second derivative. For a new unknown { $named } this term goes away: \({ $du } = { $rate } \cdot { $slope }\), and { $ddu } follows with the product rule. We put them in and get an equation that is linear in { $u }.
+    .title = Put in a new unknown
+ode-values-for = For \({ $psi }\) the given values { $given } say { $values }.
+    .title = Carry the given values over
+ode-turn = Where { $slope } is 0, the solution can turn round, and then { $slope } has the other sign. So we solve the equation for both signs at once.
+    .title = Allow both signs
+ode-back-solved = We put \({ $u } = { $psi }\) in again and solve for { $y }.
+    .title = Go back to { $y }
 ode-new-variable = When the highest derivative has the factor 1, the function { $y } has the factor { $q }. A new variable whose derivative is the square root of this, up to a number, can make all factors constant. So we take { $named }, with the derivative { $rate }. By the chain rule \({ $slope } = { $rate } \cdot { $dt }\), and the second derivative follows with the product rule. We put them in and divide by { $scale }.
     .title = Put in a new variable
 ode-new-variable-plain = When the highest derivative has the factor 1, the function { $y } has the factor { $q }. A new variable whose derivative is the square root of this, up to a number, can make all factors constant. So we take { $named }, with the derivative { $rate }. By the chain rule \({ $slope } = { $rate } \cdot { $dt }\), and the second derivative follows with the product rule. We put them in.
@@ -147,6 +157,8 @@ ode-rename = A constant divided by a number is again any number, so we keep its 
     .title = Simplify the constants
 ode-rename-square = We complete the square, so that { $y } stands in one place only. A number that is added to { $c } or divides it gives any number again, so we keep its name.
     .title = Complete the square
+ode-rename-tangent = We use { $formula }. The tangent of a constant is any number, so we call it { $c } again. Where it has no value, the last form is left.
+    .title = Write the tangent of the sum without arctan
 ode-lower = There is no { $y } in the equation, only its derivatives. So we put \({ $v } = { $slope }\). Then \({ $dv } = { $next }\), and the equation for { $v } has a lower order.
     .title = Put { $v } for { $slope }
 ode-lower-in-function = There is no { $x } in the equation. So we look at the derivative as a function of { $y }: \({ $slope } = { $v }({ $y })\). By the chain rule \({ $second } = { $rate } \cdot { $slope } = { $v }{ $rate }\). This gives an equation of the first order for { $v }.
@@ -161,6 +173,8 @@ ode-collect-only = We put the solutions into the given equation: { $wrong } does
     .title = Leave out what is no solution
 ode-rename-all = A constant times a number is again any number, so we keep its name.
     .title = Simplify the constants
+ode-rename-grouped = We take each constant out of its terms.
+    .title = Put the terms with the same constant together
 ode-constant-zero = In the integral we divide by { $c }. So we look at \({ $c } = 0\) on its own.
     .title = Look at { $c } = 0 on its own
 ode-constant-positive = The number under the root cannot be negative, so { $c } is positive. We write \({ $c }^2\) for it.

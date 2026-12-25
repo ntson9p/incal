@@ -10,6 +10,8 @@ from incal.ir.nodes import (
     Add,
     Apply,
     At,
+    Const,
+    ConstKind,
     Derivative,
     Eq,
     Expr,
@@ -225,3 +227,86 @@ def test_numbered_functions_have_the_variable_of_their_letter() -> None:
 )
 def test_all_functions_of_a_system_keep_their_primes(latex: str, printed: str) -> None:
     assert to_latex(expr(latex)) == printed
+
+
+# -- names with an index, currents (P5.14) ---------------------------------------------------------
+def names(latex: str) -> tuple[set[str], set[str]]:
+    """The letters and the functions."""
+    nodes = [n for _, n in expr(latex).walk()]
+    return (
+        {n.name for n in nodes if isinstance(n, Sym)},
+        {n.fn for n in nodes if isinstance(n, Apply)},
+    )
+
+
+@pytest.mark.parametrize(
+    ("latex", "letters", "functions"),
+    [
+        # next to a derivative an index makes a name
+        (r"\frac{dT}{dt}=-k(T-T_a)", {"T_a", "k", "t"}, {"T"}),
+        (r"T'=-k(T-T_{\text{env}})", {"T_env", "k", "x"}, {"T"}),
+        (r"T'=-k(T-T_\mathrm{env})", {"T_env", "k", "x"}, {"T"}),
+        (r"\frac{dC}{dt}=-\frac{V_mC}{K_m+C}", {"V_m", "K_m", "t"}, {"C"}),
+        (r"\frac{dv}{dt}=g-\frac{g}{v_{max}}v", {"g", "v_max", "t"}, {"v"}),
+        (r"\ddot{x}+\omega_n^2x=0", {"omega_n", "t"}, {"x"}),
+        # also as the function itself
+        (r"\frac{dT_a}{dt}=-kT_a", {"k", "t"}, {"T_a"}),
+        (r"\frac{\mathrm{d}T_n}{\mathrm{d}t}=T_n", {"t"}, {"T_n"}),
+        # E_0 is a letter when no brackets follow, else the exponential integral
+        (r"LI'+RI=E_0\sin(\omega t)", {"L", "R", "E_0", "omega", "t"}, {"I", "sin"}),
+        (r"I'+I=E_{0}", {"E_0", "x"}, {"I"}),
+        # the bending of a beam: no product y and (4)
+        (r"EIy^{(4)}=w", {"E", "I", "w", "x"}, {"y"}),
+        # a current: i is a function when its derivative is there
+        (r"\frac{di}{dt}+6i=12\sin(2t)", {"t"}, {"i", "sin"}),
+        (r"0.2\frac{di}{dt}+8i=24e^{-10t}", {"t"}, {"i"}),
+        (r"L\frac{d^2i}{dt^2}+\frac{i}{C}=0", {"L", "C", "t"}, {"i"}),
+        (r"\dot{i}=-2i", {"t"}, {"i"}),
+    ],
+)
+def test_names_of_an_application(latex: str, letters: set[str], functions: set[str]) -> None:
+    assert names(latex) == (letters, functions)
+
+
+@pytest.mark.parametrize(
+    ("latex", "functions"),
+    [
+        # a sequence stays one, also next to a number d
+        (r"a_{n+1}=ra_n+d", {"a"}),
+        (r"a_n=Cr^n-\frac{d}{r-1}", {"a"}),
+        (r"a_n=\frac{d^2}{4}n", {"a"}),
+        (r"T_n=\frac{d}{2}", {"T"}),
+        (r"\sum_{n=1}^{\infty}a_nx^n", {"a"}),
+        (r"\lim_{n\to\infty}a_n=0", {"a"}),
+    ],
+)
+def test_an_element_of_a_sequence_is_no_name(latex: str, functions: set[str]) -> None:
+    assert names(latex)[1] == functions
+
+
+@pytest.mark.parametrize(
+    "latex",
+    [
+        r"\frac{dT}{dt} = -k(T - T_{a})",
+        r"\frac{dT}{dt} = -k(T - T_{\text{env}})",
+        r"\frac{dC}{dt} = -\frac{V_{m}C}{K_{m} + C}",
+        r"\frac{di}{dt} + 6i = 12\sin(2t)",
+    ],
+)
+def test_names_are_printed_as_they_were_written(latex: str) -> None:
+    assert to_latex(expr(latex)) == latex
+    assert expr(to_latex(expr(latex))) == expr(latex)
+
+
+def test_the_imaginary_unit_stays_without_a_derivative_of_i() -> None:
+    for latex in ("y'=iy", r"\frac{dy}{dx}=\frac{i}{x}", "i^2+1"):
+        assert Const(ConstKind.I) in {n for _, n in expr(latex).walk()}, latex
+
+
+def test_values_after_a_system_in_a_cases_environment() -> None:
+    system = r"\begin{cases}x'=y\\y'=-x\end{cases}"
+    plain = expr(r"x'=y,\ y'=-x,\ x(0)=1,\ y(0)=2")
+    for latex in (rf"{system},\ x(0)=1,\ y(0)=2", rf"{system}\quad x(0)=1,\ y(0)=2"):
+        assert expr(latex) == plain, latex
+    with pytest.raises(ParseError):
+        parse_latex(rf"{system}+1")

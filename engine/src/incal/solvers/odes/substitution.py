@@ -3,7 +3,7 @@ r"""Equations of the first order that a substitution makes separable or linear
 ``u = ax + by + c``, and ``y = y_1 + \frac{1}{u}`` for Riccati's equation when one solution
 ``y_1`` is easy to find.
 
-The equation for ``u`` is a question of its own (:func:`_solve_for`); its steps stand
+The equation for ``u`` is a question of its own (:func:`solve_for`); its steps stand
 inside one step of the solution."""
 
 from __future__ import annotations
@@ -61,7 +61,7 @@ PLACES: Final = (Fraction(13, 10), Fraction(7, 10))
 
 # -- the equation for u ----------------------------------------------------------------------------
 @dataclass(frozen=True)
-class _New:
+class New:
     """The question about ``u``, and the step that leads to it."""
 
     q: Question
@@ -75,24 +75,24 @@ class _New:
         return self.q.ode.function(self.q.ode.names[0])
 
 
-def _new(  # noqa: PLR0917 - the parts of a substitution
+def new_question(  # noqa: PLR0917 - the parts of a substitution
     q: Question,
     psi: Expr,
     equation: Callable[[Question], Eq],
     key: str,
     before: Expr,
     params: dict[str, Expr | str | int],
-) -> _New:
+) -> New:
     u = q.names.new("u v w z")
     fresh = q.about(q.ode.about(u.name, q.ode.equations[0]), q.names)
     eq = equation(fresh)
     inner = replace(fresh, ode=replace(fresh.ode, equations=(eq,)))
     params = {"u": u, "psi": q.said(psi), "du": inner.said(inner.slope), **params}
     step = q.fact("substitute", before, eq, params, key=key)
-    return _New(inner, q, psi, replace(step, bindings=(("u", q.eq(u, psi)),)))
+    return New(inner, q, psi, replace(step, bindings=(("u", q.eq(u, psi)),)))
 
 
-def _solve_for(new: _New) -> Iterator[Solution]:
+def solve_for(new: New) -> Iterator[Solution]:
     """The solutions ``u``, and the step that has the steps to them."""
     q = new.q
     for method in INNER:
@@ -105,7 +105,7 @@ def _solve_for(new: _New) -> Iterator[Solution]:
             yield replace(found, steps=(new.step, step))
 
 
-def _back(new: _New, e: Expr) -> Expr:
+def back_in(new: New, e: Expr) -> Expr:
     """``u`` replaced by what it stands for."""
     psi = new.outer.said(new.psi)
     whole = substitute(e, {new.u: psi})
@@ -122,11 +122,11 @@ def _turned_root(e: Expr) -> Expr | None:
 
 
 def _returned(
-    new: _New, found: Solution, solve: Callable[[Expr], Expr]
+    new: New, found: Solution, solve: Callable[[Expr], Expr]
 ) -> tuple[tuple[Expr, ...], tuple[Step, ...]]:
     """The answer for ``y``: ``u`` replaced, and ``y = solve(f)`` for ``u = f(x)``."""
     q = new.outer
-    back = tuple(_back(new, part) for part in found.parts)
+    back = tuple(back_in(new, part) for part in found.parts)
     before = found.steps[-1].after
     params: dict[str, Expr | str | int] = {"u": new.q.y, "psi": q.said(new.psi)}
     steps = [q.fact("back", before, either(back), params)]
@@ -141,7 +141,7 @@ def _pairs(found: Solution, back: tuple[Expr, ...]) -> Iterator[tuple[Expr, Expr
 
 
 def _solved_part(
-    q: Question, new: _New, part: Expr, back: Expr, solve: Callable[[Expr], Expr]
+    q: Question, new: New, part: Expr, back: Expr, solve: Callable[[Expr], Expr]
 ) -> Expr:
     if any(eq.lhs != new.u for eq in equations(part)):
         return back
@@ -195,12 +195,12 @@ def bernoulli(q: Question) -> Iterator[Solution]:
         return new.eq(total(new.slope, product(a, new.y)), b)
 
     said: dict[str, Expr | str | int] = {"n": num(n), "m": num(m), "power": q.said(own_power)}
-    new = _new(q, _power(q.y, m), linear_equation, "bernoulli", standard, said)
-    for sol in _solve_for(new):
+    new = new_question(q, _power(q.y, m), linear_equation, "bernoulli", standard, said)
+    for sol in solve_for(new):
         ((eq,),) = (equations(sol.parts[0]),)
         if eq.lhs != new.u or len(sol.parts) != 1:
             continue
-        back = _back(new, eq)
+        back = back_in(new, eq)
         params: dict[str, Expr | str | int] = {"u": new.q.y, "psi": q.said(new.psi)}
         returned = q.fact("back", eq, back, params)
         start = Stage(new.psi, Right(sol.constants[0], whole=eq.rhs))
@@ -225,7 +225,7 @@ def _power(e: Expr, n: Fraction) -> Expr:
 
 def _two_powers(g: Expr, q: Question) -> tuple[Expr, Expr, Fraction] | None:
     """``(P, Q, n)`` for ``g = -P y + Q y^n``."""
-    terms = _powers(expand(g), q.y)
+    terms = powers_of(expand(g), q.y)
     if terms is None or len(terms) != 2 or 1 not in terms:
         return None
     ((n, r),) = [(k, e) for k, e in terms.items() if k != 1]
@@ -234,11 +234,11 @@ def _two_powers(g: Expr, q: Question) -> tuple[Expr, Expr, Fraction] | None:
     return neat(minus(terms[Fraction(1)])), neat(r), n
 
 
-def _powers(e: Expr, y: Sym) -> dict[Fraction, Expr] | None:
+def powers_of(e: Expr, y: Sym) -> dict[Fraction, Expr] | None:
     """``{1: a, 3: b}`` for ``ay + by^3``."""
     out: dict[Fraction, Expr] = {}
     for t in e.terms if isinstance(e, Add) else (e,):
-        found = _one_power(t, y)
+        found = one_power(t, y)
         if found is None:
             return None
         a, k = found
@@ -246,23 +246,23 @@ def _powers(e: Expr, y: Sym) -> dict[Fraction, Expr] | None:
     return out
 
 
-def _one_power(e: Expr, y: Sym) -> tuple[Expr, Fraction] | None:
+def one_power(e: Expr, y: Sym) -> tuple[Expr, Fraction] | None:
     """``(a, n)`` for ``a y^n``."""
     if e.free_of(y):
         return e, Fraction(0)
     if e == y:
         return ONE, Fraction(1)
     if isinstance(e, Neg):
-        found = _one_power(e.arg, y)
+        found = one_power(e.arg, y)
         return None if found is None else (minus(found[0]), found[1])
     if isinstance(e, Mul):
-        parts = [_one_power(f, y) for f in e.factors]
+        parts = [one_power(f, y) for f in e.factors]
         known = [p for p in parts if p is not None]
         if len(known) != len(parts):
             return None
         return product(*(a for a, _ in known)), sum((k for _, k in known), Fraction(0))
     if isinstance(e, Frac):
-        above, below = _one_power(e.num, y), _one_power(e.den, y)
+        above, below = one_power(e.num, y), one_power(e.den, y)
         if above is None or below is None:
             return None
         return quotient(above[0], below[0]), above[1] - below[1]
@@ -327,10 +327,10 @@ def _through_quotient(
     key = "homogeneous" if (h, k) == (ZERO, ZERO) else "shifted"
     if key == "shifted":
         said |= {"h": h, "k": k}
-    new = _new(q, quotient(y, x), equation, key, last, said)
-    for sol in _solve_for(new):
+    new = new_question(q, quotient(y, x), equation, key, last, said)
+    for sol in solve_for(new):
         parts, own = _returned(new, sol, lambda f: _times_x(f, x, k))
-        better = _in_x_and_y(q, parts, x, sol.constants)
+        better = in_x_and_y(q, parts, x, sol.constants)
         if better is not None:
             parts, key = better
             own = (
@@ -352,7 +352,7 @@ def _times_x(f: Expr, x: Expr, k: Expr) -> Expr:
     return neat(total(out, k)) if k != ZERO else out
 
 
-def _in_x_and_y(
+def in_x_and_y(
     q: Question, parts: tuple[Expr, ...], x: Expr, constants: tuple[Sym, ...]
 ) -> tuple[tuple[Expr, ...], str] | None:
     """``y^2 + 2xy - x^2 = C`` for ``(\\frac{y}{x})^2 + \\frac{2y}{x} - 1 = \\frac{C}{x^2}``, and
@@ -507,16 +507,16 @@ def _through_line(  # noqa: PLR0917 - the parts of the method
         return new.eq(new.slope, neat(total(a, product(b, inner))))
 
     rate = q.said(total(a, product(b, q.slope)))
-    new = _new(q, psi, equation, "line", last, {"rate": rate, "slope": q.said(g)})
+    new = new_question(q, psi, equation, "line", last, {"rate": rate, "slope": q.said(g)})
 
     def solve(f: Expr) -> Expr:
         whole = total(f, minus(rest))
         out = neat(quotient(whole, b))
         return min((out, neat(expand(out))), key=size)
 
-    for sol in _solve_for(new):
+    for sol in solve_for(new):
         parts, own = _returned(new, sol, solve)
-        better = _in_x_and_y(q, parts, q.x, sol.constants)
+        better = in_x_and_y(q, parts, q.x, sol.constants)
         if better is not None:
             own = (*own, q.fact("solve", either(parts), either(better[0]), key=better[1]))
             parts = better[0]
@@ -570,7 +570,7 @@ def riccati(q: Question) -> Iterator[Solution]:
     s = slope_of(q)
     if s is None:
         return
-    terms = _powers(expand(s.g), q.y)
+    terms = powers_of(expand(s.g), q.y)
     if terms is None or 2 not in terms or not set(terms) <= {0, 1, 2}:
         return
     b, c = terms.get(Fraction(1), ZERO), terms[Fraction(2)]
@@ -589,8 +589,8 @@ def riccati(q: Question) -> Iterator[Solution]:
     psi = quotient(ONE, total(q.y, minus(first)))
     u = q.names.copy().new("u v w z")
     params: dict[str, Expr | str | int] = {"back": q.eq(q.y, total(first, quotient(ONE, u)))}
-    new = _new(q, psi, equation, "riccati", last, params)
-    for sol in _solve_for(new):
+    new = new_question(q, psi, equation, "riccati", last, params)
+    for sol in solve_for(new):
         parts, own = _returned(new, sol, lambda f: total(first, quotient(ONE, positive_first(f))))
         yield finished(
             q, (*steps, *sol.steps, *own), parts, (known,), sol.conditions, sol.constants
@@ -633,4 +633,17 @@ def _checked(q: Question, g: Expr, e: Expr) -> Iterator[Expr]:
         yield neat(e)
 
 
-__all__ = ["bernoulli", "homogeneous", "of_line", "riccati", "shifted"]
+__all__ = [
+    "New",
+    "back_in",
+    "bernoulli",
+    "homogeneous",
+    "in_x_and_y",
+    "new_question",
+    "of_line",
+    "one_power",
+    "powers_of",
+    "riccati",
+    "shifted",
+    "solve_for",
+]

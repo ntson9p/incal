@@ -355,14 +355,15 @@ class _Survey:
     values: dict[str, list[tuple[str, Span]]] = field(default_factory=dict)  # y'(a) = 1
     numbered: dict[str, tuple[int, Span]] = field(default_factory=dict)  # y^{(4)}
     alone: list[str] = field(default_factory=list)  # y' without brackets after it
+    powers: list[str] = field(default_factory=list)  # y^{(4)} without brackets after it
     explicit: list[str] = field(default_factory=list)  # y(x), y'(x)
     bare: list[str] = field(default_factory=list)  # y without brackets after it
 
 
 def _letter_name(raw: Raw) -> str | None:
-    """The name of a letter that can be a function (not ``d``, ``e``, ``i``),
-    written without brackets."""
-    if isinstance(raw, RLetter) and raw.name not in ("d", "e", "i"):
+    """The name of a letter that can be a function (not ``d``, ``e``, and ``i`` only next
+    to its derivative), written without brackets."""
+    if isinstance(raw, RLetter) and (raw.function or raw.name not in ("d", "e", "i")):
         return raw.name
     if isinstance(raw, RAtom) and raw.name in vocab.GREEK:
         return raw.name
@@ -434,6 +435,8 @@ def _survey(root: Raw) -> _Survey:
             letter = _letter_name(raw.base)
             if letter is not None and order > s.numbered.get(letter, (0, raw.span))[0]:
                 s.numbered[letter] = (order, raw.span)
+            if letter is not None and id(raw) not in called:
+                s.powers.append(letter)
         elif isinstance(raw, RProduct):
             for i, (f, g) in enumerate(zip(raw.factors, raw.factors[1:], strict=False)):
                 core = _call_core(g)
@@ -648,6 +651,9 @@ def _has(e: Expr, name: str) -> bool:
 
 
 def _tex(name: str) -> str:
+    letter, _, index = name.partition("_")
+    if index:
+        return f"{_tex(letter)}_{{{index}}}"
     return name if len(name) == 1 else f"\\{name}"
 
 
@@ -707,7 +713,8 @@ class _Interpreter:
         deps: dict[str, str] = {}
         for letter in letters:
             declared = s.declared.get(letter, [])
-            if not declared and letter not in s.alone:
+            alone = letter in s.alone or (letter in self.numbered and letter in s.powers)
+            if not declared and not alone:
                 declared = s.values.get(letter, [])
             if declared:
                 var = declared[0][0]
@@ -1017,7 +1024,7 @@ class _Interpreter:
         if name in self.deps:
             return self._dependent(name, raw.span)
         letter, _, number = name.partition("_")
-        if number and letter in self.survey.indexed:  # a_0 next to a_n
+        if number.isdigit() and letter in self.survey.indexed:  # a_0 next to a_n
             written = Meta(hints=(SUBSCRIPT,), span=raw.span)
             return Apply(letter, (Int(int(number)),), written)
         reading = LETTER_CONSTANTS.get(name)
@@ -1578,7 +1585,7 @@ class _Interpreter:
 # -- helpers -----------------------------------------------------------------------
 def _usual_variable(name: str | None) -> str:
     """The variable of ``y'`` when nothing names it."""
-    return TIME if name is not None and name.partition("_")[0] == "x" else "x"
+    return TIME if name is not None and name.partition("_")[0] in {"x", "i"} else "x"
 
 
 _PRODUCT: Expr = Sym("product reading")

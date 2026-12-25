@@ -15,7 +15,7 @@ from incal.ir.subst import substitute
 from incal.parse import parse_latex
 from incal.router.odes import ode_problem
 from incal.verify.intervals import UnsupportedError
-from incal.verify.ode_search import zeros
+from incal.verify.ode_search import discriminant, zeros
 from incal.verify.ode_solutions import complete, is_listed
 from incal.verify.odes import Ode, branches, fits, solves, worst
 
@@ -192,6 +192,107 @@ def test_solutions_that_need_another_constant_are_not_listed(curve: str, expecte
     assert solves(ode, one).status in GOOD
     assert is_listed(ode, parts, one) is expected
     assert is_listed(ode, (*parts, one), one)
+
+
+LIMITS = [
+    # the equation, the families, the solutions they only come near to
+    (
+        r"y'' = -\frac{2}{y^3}",  # C_1 = 0, and \sqrt 2 is no exact number of the search
+        [
+            r"y = \sqrt{\frac{(C_1x + C_2)^2 - 2}{C_1}}",
+            r"y = -\sqrt{\frac{(C_1x + C_2)^2 - 2}{C_1}}",
+        ],
+        [
+            r"y = \sqrt{2\sqrt{2}x + C_1}",
+            r"y = -\sqrt{2\sqrt{2}x + C_1}",
+            r"y = \sqrt{C_1 - 2\sqrt{2}x}",
+            r"y = -\sqrt{C_1 - 2\sqrt{2}x}",
+        ],
+    ),
+    (
+        r"y'' = 2yy'",
+        [
+            r"y = C_1\tan(C_1x + C_2)",
+            r"y = -C_1\tanh(C_1x + C_2)",
+            r"y = -\frac{C_1}{\tanh(C_1x + C_2)}",
+        ],
+        [r"y = -\frac{1}{x + C_1}", r"y = C_1"],
+    ),
+    (
+        r"yy'' = (y')^2 - 1",
+        [
+            r"y = \frac{\sinh(C_1x + C_2)}{C_1}",
+            r"y = \frac{\sinh(C_2 - C_1x)}{C_1}",
+            r"y = \frac{\sin(C_1x + C_2)}{C_1}",
+        ],
+        [r"y = x + C_1", r"y = C_1 - x"],
+    ),
+    (r"(xy' - y) = (x^2 + y^2)y'", [r"-\arctan\left(\frac{x}{y}\right) - y = C"], [r"y = 0"]),
+]
+
+
+@pytest.mark.parametrize(("source", "families", "limits"), LIMITS)
+def test_a_family_does_not_have_its_limits(
+    source: str, families: list[str], limits: list[str]
+) -> None:
+    right, all_of_them = verdicts(source, *families, *limits)
+    assert right in GOOD
+    assert all_of_them in GOOD
+    for i in range(len(limits)):
+        fewer = [*families, *limits[:i], *limits[i + 1 :]]
+        assert verdicts(source, *fewer)[1] is VStatus.FAILED, limits[i]
+
+
+@pytest.mark.parametrize(
+    ("source", "part"),
+    [
+        (r"yy'' = (y')^2", r"y = C_2e^{C_1x}"),  # every C_2 is needed, also a very small one
+        (r"2yy'' = 1 + (y')^2", r"y = \frac{(C_1x + C_2)^2 + 4}{4C_1}"),
+        (r"y'' = -(y')^2", r"y = \ln|C_1x + C_2|"),
+        (r"(xy' - y) = (x^2 + y^2)y'", r"\arctan\left(\frac{y}{x}\right) - y = C"),
+    ],
+)
+def test_a_family_without_a_limit_is_complete(source: str, part: str) -> None:
+    right, all_of_them = verdicts(source, part)
+    assert right in GOOD
+    assert all_of_them in GOOD
+
+
+@pytest.mark.parametrize(
+    ("source", "parts"),
+    [
+        (  # the slopes meet at x = 2, where the formulas have no derivative
+            r"(y')^2 = 4 - x^2",
+            [
+                r"y = 2\arcsin\frac{x}{2} + \frac{x\sqrt{4-x^2}}{2} + C",
+                r"y = -2\arcsin\frac{x}{2} - \frac{x\sqrt{4-x^2}}{2} + C",
+            ],
+        ),
+        (r"(y'-3)(y'+e^x) = 0", ["y = 3x + C", "y = -e^x + C"]),
+        (r"(y'-1)(y'-x)(y'+y) = 0", ["y = x + C", r"y = \frac{x^2}{2} + C", "y = Ce^{-x}"]),
+        (r"(y'-3)(y'+e^x)^2 = 0", ["y = 3x + C", "y = -e^x + C"]),
+    ],
+)
+def test_every_slope_needs_its_family(source: str, parts: list[str]) -> None:
+    right, all_of_them = verdicts(source, *parts)
+    assert right in GOOD
+    assert all_of_them in GOOD
+    for i in range(len(parts)):
+        assert verdicts(source, *parts[:i], *parts[i + 1 :])[1] is VStatus.FAILED, parts[i]
+
+
+def test_a_slope_that_counts_twice() -> None:
+    assert all(v in GOOD for v in verdicts("(y'-x)^2 = 0", r"y = \frac{x^2}{2} + C"))
+    assert verdicts("(y'-x)^2 = 0", r"y = \frac{x^2}{2}")[1] is VStatus.FAILED
+
+
+def test_the_discriminant() -> None:
+    a, x, y, z = (mpmath.mpf(v) for v in ("2", "1.5", "-0.25", "3"))
+    cubic = [a, -a * (x + y + z), a * (x * y + y * z + z * x), -a * x * y * z]
+    wanted = a**4 * ((x - y) * (y - z) * (z - x)) ** 2
+    assert mpmath.almosteq(discriminant(cubic), wanted)
+    assert mpmath.almosteq(discriminant(cubic[::-1]), wanted)
+    assert discriminant([mpmath.mpf(1), mpmath.mpf(-6), mpmath.mpf(9)]) == 0
 
 
 def test_whole_numbers_as_constants() -> None:

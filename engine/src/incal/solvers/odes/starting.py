@@ -52,6 +52,7 @@ from incal.solvers.equation.solver import solve_equation
 from incal.solvers.inequality.solver import solve_inequality
 from incal.solvers.integral.common import constant_coefficients
 from incal.solvers.odes.common import (
+    ONE,
     SURE,
     ZERO,
     OdeError,
@@ -77,16 +78,21 @@ from incal.solvers.odes.common import (
     turned,
     without_inner,
 )
+from incal.solvers.odes.powers import squares_in
 from incal.verify.analysis import Definition, function_domain
-from incal.verify.evaluate import Mpc, mp_value
+from incal.verify.check import conditions_hold, seed_for
+from incal.verify.evaluate import Mpc, exact_value, mp_value
 from incal.verify.intervals import UnsupportedError
 from incal.verify.intervals import derivative as rate_of
-from incal.verify.ode_intervals import needed, on_one_interval, slope_from
-from incal.verify.ode_search import isolate
-from incal.verify.odes import Given, Ode, branches, solves
+from incal.verify.ode_intervals import needed, on_one_interval, slope_from, starts_inside
+from incal.verify.ode_search import isolate, to_mp
+from incal.verify.odes import Given, Ode, branches, draws, solves
+from incal.verify.positive import sign_where
 from incal.verify.real_values import undefined_at
 
 SHORT: Final = 24
+SAMPLES: Final = 3
+"""Numbers that are tried in place of letters."""
 """Parts of a formula that is written instead of a relation."""
 NEAR: Final = mpmath.mpf(10) ** -10
 FAMILY: Final = (0, 1, -1)
@@ -390,7 +396,7 @@ def values_of(q: Question, at: Eq, c: Sym) -> Iterator[tuple[Expr, tuple[Step, .
         items = result.items if isinstance(result, Or) else (result,)
         for item in items:
             if isinstance(item, Eq) and item.lhs == real:
-                yield from ((v, found.steps) for v in _members(item.rhs))
+                yield from ((_without_squares(v), found.steps) for v in _members(item.rhs))
         return
     if found is None:
         try:
@@ -399,9 +405,20 @@ def values_of(q: Question, at: Eq, c: Sym) -> Iterator[tuple[Expr, tuple[Step, .
         except UnsupportedError:
             values = ()
         for v in values:
-            out = _valued(v)
+            out = short_numbers(_valued(v))
             if out.free_symbols() or _value(q, out) is not None:
                 yield out, ()
+
+
+def _without_squares(e: Expr) -> Expr:
+    """``-2\\sqrt{a}`` for ``-\\sqrt{4a}``, for positive ``a`` only"""
+    new: dict[Expr, Expr] = {}
+    for _, n in e.walk():
+        if isinstance(n, Root) and n.index == Int(2) and free_letters(n):
+            outside, inside = squares_in(n.radicand)
+            if outside != ONE and (rational_value(outside) or 0) > 0:
+                new[n] = product(outside, Root(inside))
+    return neat(substitute(e, new)) if new else e
 
 
 def arguments_of_sinh(at: Eq, c: Sym, u: Expr | None = None) -> tuple[Expr, ...] | None:
@@ -604,6 +621,10 @@ def without_signs(q: Question, f: Expr, inside: tuple[Expr, ...]) -> tuple[Expr,
             put[n] = out
             continue
         u = in_bars(n)
+        if u is not None and q.ode.conditions and free_letters(n) <= {*q.ode.letters}:
+            sign = sign_where(u, q.ode.conditions)
+            if sign:
+                put[n] = u if sign > 0 else turned(u)
         if u is None or n.free_of(q.x) or free_letters(n) != {q.x}:
             continue
         signs = {sign_at(u, q.x, v) for v in places_in(q, inside)}
@@ -697,6 +718,8 @@ def _around(q: Question, g: Given, f: Expr, where: tuple[Expr, ...]) -> tuple[_R
     """The interval, and the rule that says it. When the equation has no value at the starting
     place, it is the one after it, or else before it, or both for ``y = \\operatorname{Si}(x)``."""
     x0 = _value(q, g.at)
+    if x0 is None and free_letters(g.at) <= {*q.ode.letters}:
+        return _with_letters(q, g, f, where), "start-interval"
     if x0 is None or not q.edge:
         return (None if x0 is None else _largest(q, x0, f, where)), "start-interval"
     beside = []
@@ -709,6 +732,21 @@ def _around(q: Question, g: Given, f: Expr, where: tuple[Expr, ...]) -> tuple[_R
     if whole and without_signs(q, f, beside[0].conditions(q.x)) is None:
         return _Range(out=g.at), "start-edge"
     return (beside[0] if beside else None), "start-edge"
+
+
+def _with_letters(q: Question, g: Given, f: Expr, where: tuple[Expr, ...]) -> _Range | None:
+    """``r > 0`` around ``r = a`` with ``a > 0``: the interval, when it is the same for all
+    numbers in place of the letters."""
+    if q.edge or not q.ode.conditions:
+        return None
+    seen: list[_Range | None] = []
+    for point in draws(g.at, g.at, seed_for(g.at, f), *q.ode.conditions):
+        at = exact_value(g.at, dict(point))
+        if at is not None and conditions_hold(q.ode.conditions, point):
+            seen.append(_largest(q, to_mp(at), f, where))
+        if len(seen) == SAMPLES or None in seen:
+            break
+    return seen[0] if len(seen) == SAMPLES and all(r == seen[0] for r in seen) else None
 
 
 def _largest(q: Question, x0: Mpc, f: Expr, where: tuple[Expr, ...]) -> _Range | None:
@@ -979,13 +1017,15 @@ def _value(q: Question, e: Expr) -> Mpc | None:
 
 
 def _holds_at(q: Question, g: Given, c: Expr) -> bool:
-    """A condition holds at the starting place, or next to it. With letters it is
-    kept."""
+    """A condition holds at the starting place, or next to it; with letters, for some of
+    their values."""
     at = _value(q, g.at)
     if isinstance(c, And):
         return all(_holds_at(q, g, item) for item in c.items)
-    if at is None or not isinstance(c, (Lt, Le, Gt, Ge)) or free_letters(c) - {q.x}:
+    if not isinstance(c, (Lt, Le, Gt, Ge)):
         return True
+    if at is None or free_letters(c) - {q.x}:
+        return c.free_of(q.x) or starts_inside(q.ode, (c,), g.at)
     near = mpmath.mpf(10) ** -12
     return any(_holds_there(c, q.x, at + aside * near) for aside in (0, 1, -1))
 

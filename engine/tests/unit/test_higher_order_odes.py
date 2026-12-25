@@ -97,6 +97,8 @@ class Family(Answer):
         for _ in range(GUESSES):
             wide = rng.choice((1, 4, 12, 40))
             guess = [mpmath.mpf(rng.uniform(-wide, wide)) for _ in constants]
+            if rng.random() < 0.5:  # y = \ln(C_1e^{2x} + C_2e^{-2x}) with 0.01 and 40
+                guess = [v / wide * mpmath.exp(rng.uniform(-4, 4)) for v in guess]
             f, start = (lambda v: gaps(v)[0], guess[0]) if single else (gaps, guess)
             try:
                 near = mpmath.findroot(f, start, tol=mpmath.mpf(10) ** -16, maxsteps=30)
@@ -159,7 +161,7 @@ FORMS: list[tuple[str, str, list[str]]] = [
         r"y = C_{1}(1 - 2x^{2}) + C_{2}x\sqrt{1 - x^{2}}",
         ["-1 < x < 1"],
     ),
-    (r"2x(1-x)y''+(1-2x)y'+2y=0", r"y = C_{1}\sqrt{x - x^{2}} + C_{2}(2x - 1)", ["0 < x < 1"]),
+    (r"2x(1-x)y''+(1-2x)y'+2y=0", r"y = C_{1}(2x - 1) + C_{2}\sqrt{x}\sqrt{1 - x}", ["0 < x < 1"]),
     (
         r"(1-x^2)y''-xy'+n^2y=0",
         r"y = C_{1}\cos(n\arcsin x) + C_{2}\sin(n\arcsin x)",

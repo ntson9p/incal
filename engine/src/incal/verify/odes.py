@@ -21,7 +21,7 @@ Whether the answer has *every* solution: :mod:`incal.verify.ode_solutions`.
 from __future__ import annotations
 
 import random
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from fractions import Fraction
 from typing import Final
@@ -39,7 +39,11 @@ from incal.ir.nodes import (
     Eq,
     Expr,
     Frac,
+    Ge,
+    Gt,
     Int,
+    Le,
+    Lt,
     Meta,
     Mul,
     Neg,
@@ -69,6 +73,8 @@ HALVES: Final = 24
 """Steps towards the place where a condition stops to hold."""
 ENOUGH: Final = 4
 """Points with real values that an agreement needs."""
+SHORT: Final = 2
+"""The length of an interval in which places are chosen on purpose."""
 SCALES: Final = (1, 1, 3, 12, 60)
 
 Point = Mapping[Sym, Fraction]
@@ -557,12 +563,42 @@ def _largest(a: Expr, b: Expr, env: Mapping[Sym, Mpc]) -> Mpc:
 
 
 def draws(a: Expr, b: Expr, seed: int, *others: Expr) -> Iterator[dict[Sym, Fraction]]:
-    """Random values for the letters."""
+    """Random values for the letters; with ``k > 0`` among the others, positive ones for
+    ``k``."""
     found = {s for e in (a, b, *others) for s in free_letters(e)}
     letters = sorted(found, key=lambda s: s.name)
     rng = random.Random(seed)
+    signs = signs_said(others)
     for i in range(DRAWS):
-        yield {s: draw(rng, s, SCALES[i % len(SCALES)]) for s in letters}
+        point = {s: draw(rng, s, SCALES[i % len(SCALES)]) for s in letters}
+        yield {s: abs(q) * signs[s] if s in signs else q for s, q in point.items()}
+
+
+def short_interval(conditions: Iterable[Expr], x: Sym) -> tuple[Fraction, Fraction] | None:
+    """``(0, 1)`` for ``0 < x < 1``, where few random numbers are; None for a long interval."""
+    lows, highs = [], []
+    for c in conditions:
+        for item in c.items if isinstance(c, And) else (c,):
+            if not isinstance(item, (Lt, Le, Gt, Ge)):
+                continue
+            a, b = (item.lhs, item.rhs) if isinstance(item, (Lt, Le)) else (item.rhs, item.lhs)
+            low, high = rational_value(a), rational_value(b)
+            if b == x and low is not None:
+                lows.append(low)
+            if a == x and high is not None:
+                highs.append(high)
+    if not lows or not highs or not 0 < min(highs) - max(lows) < SHORT:
+        return None
+    return max(lows), min(highs)
+
+
+def signs_said(conditions: Iterable[Expr]) -> dict[Sym, int]:
+    """The letters that are said to be positive or negative: ``k > 0``"""
+    return {
+        c.lhs: 1 if isinstance(c, Gt) else -1
+        for c in conditions
+        if isinstance(c, (Gt, Lt)) and isinstance(c.lhs, Sym) and c.rhs == Int(0)
+    }
 
 
 def draw(rng: random.Random, s: Sym, scale: int = 1) -> Fraction:

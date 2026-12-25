@@ -26,7 +26,9 @@ of everything it replaces (``\\left(`` → ``(`` with the span of
   ``\\Pi`` → the elliptic integrals;
 * ``{}_2F_1`` (also ``{}_{2}F_{1}``) → one function token for Gauss's
   hypergeometric function, and ``E`` before ``_`` → the exponential
-  integral ``E_n`` (its subscript is the order).
+  integral ``E_n`` (its subscript is the order), when brackets follow;
+* a letter and an index that make one name, such as ``T_a`` → one letter
+  token (:mod:`incal.parse.indices`).
 """
 
 from __future__ import annotations
@@ -36,11 +38,13 @@ from dataclasses import replace
 
 from incal.parse import vocab
 from incal.parse.errors import ParseError
+from incal.parse.indices import join_names
 from incal.parse.tokens import Kind, Token
 
 
 def normalize(tokens: Sequence[Token]) -> list[Token]:
     """The normalized token list (still ending with ``EOF``)."""
+    tokens = join_names(tokens)
     out: list[Token] = []
     i = 0
     space = False  # an argument-breaking space was dropped before the next token
@@ -61,12 +65,15 @@ def normalize(tokens: Sequence[Token]) -> list[Token]:
             out[before] = replace(out[before], space=True)
             space = False
     out.append(tokens[i])
-    return _special_names(out)
+    return _currents(_special_names(out))
 
 
 def _special_names(tokens: list[Token]) -> list[Token]:
     """``{}_2F_1`` → the function token ``hyp2f1``; ``E`` before ``_`` → the
-    function token ``expint`` (``E_n(x)``)."""
+    function token ``expint`` (``E_n(x)``), when brackets follow each time: in
+    ``E_0\\sin(\\omega t)`` it is a letter."""
+    orders = [i for i, t in enumerate(tokens) if _is_order(tokens, i)]
+    called = all(_after_index(tokens, i + 1).is_char("(") for i in orders)
     out: list[Token] = []
     i = 0
     while i < len(tokens):
@@ -76,12 +83,50 @@ def _special_names(tokens: list[Token]) -> list[Token]:
             out.append(Token(Kind.FN, "hyp2f1", t.start, tokens[end - 1].end, t.space))
             i = end
             continue
-        if t.kind is Kind.LETTER and t.text == "E" and tokens[i + 1].is_char("_"):
+        if called and _is_order(tokens, i):
             out.append(Token(Kind.FN, "expint", t.start, t.end, t.space))
         else:
             out.append(t)
         i += 1
     return out
+
+
+def _currents(tokens: list[Token]) -> list[Token]:
+    """``i`` is a function when its derivative stands in the input: ``\\frac{di}{dt}``,
+    ``\\frac{d^2i}{dt^2}``, ``di/dt``, ``i'`` or ``\\dot{i}``, a current."""
+    here = [k for k, t in enumerate(tokens) if t.kind is Kind.LETTER and t.text == "i"]
+    if not any(_is_derived(tokens, k) for k in here):
+        return tokens
+    return [replace(t, function=True) if k in here else t for k, t in enumerate(tokens)]
+
+
+def _is_derived(tokens: list[Token], k: int) -> bool:
+    after = tokens[k + 1]
+    if after.is_char("'"):
+        return True
+    j = k - 1
+    opened = j >= 0 and tokens[j].is_char("{")
+    if tokens[j - opened].is_cmd(*vocab.DOTS) and j - opened >= 0:
+        return True
+    while j > 0 and (tokens[j].is_char("^{}") or tokens[j].kind is Kind.NUM):  # d^2i, d^{2}i
+        j -= 1
+    behind = tokens[k + 2] if after.is_char("}") else after
+    split = behind.is_char("{/")
+    return split and j >= 0 and tokens[j].kind is Kind.LETTER and tokens[j].text == "d"
+
+
+def _is_order(tokens: list[Token], i: int) -> bool:
+    return tokens[i].kind is Kind.LETTER and tokens[i].text == "E" and tokens[i + 1].is_char("_")
+
+
+def _after_index(tokens: list[Token], i: int) -> Token:
+    """The token after the subscript whose ``_`` is at ``i``."""
+    depth = 0
+    for j in range(i + 1, len(tokens) - 1):
+        depth += tokens[j].is_char("{") - tokens[j].is_char("}")
+        if depth <= 0:
+            return tokens[j + 1]
+    return tokens[-1]
 
 
 def _hypergeometric_end(tokens: list[Token], i: int) -> int | None:

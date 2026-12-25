@@ -25,7 +25,10 @@ def _is_given(c: Expr, ode: Ode) -> bool:
     """The question says so already: ``m \ne 0`` with ``m > 0``"""
     if not ode.conditions or not isinstance(c, (Ne, Gt, Ge, Lt, Le)):
         return False
-    sign = sign_where(total(c.lhs, minus(c.rhs)), ode.conditions)
+    lhs, rhs = c.lhs, c.rhs
+    if all(isinstance(e, Apply) and e.fn == "ln" for e in (lhs, rhs)):
+        lhs, rhs = lhs.children()[0], rhs.children()[0]  # both are positive, and \\ln rises
+    sign = sign_where(total(lhs, minus(rhs)), ode.conditions)
     return sign != 0 if isinstance(c, Ne) else sign == (1 if isinstance(c, (Gt, Ge)) else -1)
 
 

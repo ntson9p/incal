@@ -156,7 +156,7 @@ def test_elements_that_are_not_negative(limit: str) -> None:
         ("T(n)=2T(n/2)+n,T(1)=1,T(2)=4", "route-recurrence-power"),
         (r"\sum_{k=1}^{n}a_k", "route-recurrence-calculus"),
         (r"\lim_{n\to\infty}a_n", "route-recurrence-calculus"),
-        (r"\frac{d}{dx}a_n x^2", "route-recurrence-calculus"),
+        (r"\frac{d}{dx}a_{n+1}x^2", "route-recurrence-calculus"),
     ],
 )
 def test_what_is_not_a_recurrence(latex: str, key: str) -> None:

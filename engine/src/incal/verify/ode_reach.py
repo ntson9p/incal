@@ -2,23 +2,26 @@ r"""Constants with which a family of solutions has given values (P5.11): ``C_1``
 for which ``y = C_1\tan(C_1x + C_2)`` has ``y(2) = 1`` and ``y'(2) = 3``.
 
 They are looked for in four ways, from the fastest to the slowest: with formulas for both
-of them; with a formula for one of them, and the equation that is left for the other one by
-the secant method; by Newton's method for both, from random places; and with the formula
-for one of them and all zeros of the equation that is left. Then more random places follow.
+of them (for more than two constants: one after the other, as long as a derivative has only
+one new constant in it); with a formula for one of them, and the equation that is left for
+the other one by the secant method; by Newton's method for both, from random places; and
+with the formula for one of them and all zeros of the equation that is left. Then more
+random places follow.
 What is found has to be put into the solution by the caller; when nothing is found, there
 can still be such constants, though a search that fails is rare."""
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from functools import partial
 from itertools import product
 from typing import Final
 
 import mpmath
 
-from incal.ir.build import sub
-from incal.ir.nodes import Expr, Sym
+from incal.ir.build import neg, power, sub
+from incal.ir.nodes import Expr, Neg, Root, Sym
+from incal.ir.normal import rational_value
 from incal.ir.subst import substitute
 from incal.verify.evaluate import Mpc
 from incal.verify.intervals import UnsupportedError
@@ -49,9 +52,21 @@ class Family:
         if self.is_relation:
             self.rows[0] = sub(part.lhs, part.rhs)
         self.letters = [Sym(f"w#{i}") for i in range(order + 1)]
+        self.short = self.rows if self.is_relation else self.with_the_value()
         self.solved: dict[tuple[Expr, Sym, Sym], tuple[Expr, ...]] = {}
         self.open: list[tuple[Sym, Expr, Sym, Expr, int]] | None = None
         """A formula for one constant, and what is left for the other one."""
+
+    def with_the_value(self) -> list[Expr]:
+        """The derivatives with the letter for ``y`` in the place of the root ``y`` is:
+        ``\\frac{C_1x + C_2}{y}`` for the slope of ``y = \\sqrt{\\frac{(C_1x + C_2)^2 -
+        2}{C_1}}`` can be solved for ``C_2``."""
+        value, y = self.rows[0], self.letters[0]
+        root, sign = (value.arg, neg(y)) if isinstance(value, Neg) else (value, y)
+        if not isinstance(root, Root) or rational_value(root.index) != 2:
+            return self.rows
+        put: dict[Expr, Expr] = {root: sign, root.radicand: power(y, 2)}
+        return [value, *(substitute(r, put) for r in self.rows[1:])]
 
     def goals(self, wanted: Sequence[Mpc]) -> list[Mpc]:
         """What the rows have to be; for a relation, the first one is 0."""
@@ -65,7 +80,7 @@ class Family:
             return (iter(({},)),)
         few, more = (self.by_newton(goals, env, number, n) for n in (FEW, GUESSES))
         if len(self.constants) > PAIR:
-            return few, more
+            return self.in_turn(goals, env, {}), few, more
         one = self.by_secant(goals, env, number)
         return self.by_formula(goals, env), one, few, self.by_zeros(goals, env), more
 
@@ -74,14 +89,14 @@ class Family:
         open_ = []
         for i, c in product((1, 0), self.constants):
             others = [d for d in self.constants if d != c]
-            for s in self.isolated(self.rows[i], c, self.letters[i]):
+            for s in self.isolated(self.short[i], c, self.letters[i]):
                 if not others:
                     v = real_value(s, own)
                     if v is not None:
                         yield {c: v}
                     continue
                 (d,) = others
-                rest = substitute(self.rows[1 - i], {c: s})
+                rest = substitute(self.short[1 - i], {c: s})
                 solved = self.isolated(rest, d, self.letters[1 - i])
                 if not solved:
                     open_.append((c, s, d, rest, 1 - i))
@@ -91,6 +106,27 @@ class Family:
                     if w is not None and v is not None:
                         yield {c: v, d: w}
         self.open = open_
+
+    def in_turn(self, goals: Sequence[Mpc], env: Env, found: Found) -> Iterator[Found]:
+        """``C_1`` from ``y'' = -\\frac{1}{x + C_1}``, then ``C_2`` from ``y'``, then ``C_3``"""
+        left = [c for c in self.constants if c not in found]
+        if not left:
+            yield found
+            return
+        for i in reversed(range(len(self.rows))):
+            new = [c for c in left if not self.rows[i].free_of(c)]
+            if len(new) != 1:
+                continue
+            (c,) = new
+            own = {**env, **found, self.letters[i]: goals[i]}
+            formulas = self.isolated(self.rows[i], c, self.letters[i])
+            values: Iterable[Mpc | None] = (real_value(s, own) for s in formulas)
+            if not formulas:
+                values = zeros(partial(_distance, self.rows[i], c, own, goals[i]))
+            for v in values:
+                if v is not None:
+                    yield from self.in_turn(goals, env, {**found, c: v})
+            return
 
     def by_secant(
         self, goals: Sequence[Mpc], env: Env, number: Callable[[], Mpc]
@@ -141,6 +177,20 @@ class Family:
             except (ValueError, ZeroDivisionError, OverflowError):
                 continue
             yield dict(zip(self.constants, found, strict=True))
+
+    def with_the_other(self, value: Expr, d: Sym, env: Env, y: Mpc, near: Mpc) -> Mpc | None:
+        """``C_1`` close to ``near`` with which the solution goes through ``y``, when the other
+        constant has the number in ``env``"""
+        own = {**env, self.letters[0]: y}
+        exact = [real_value(e, own) for e in self.isolated(value, d, self.letters[0])]
+        known = [v for v in exact if v is not None]
+        if known:
+            return min(known, key=lambda v: abs(v - near))
+        ends = (near, near * (1 + mpmath.mpf(2) ** -20) + mpmath.mpf(2) ** -40)
+        try:
+            return mpmath.findroot(partial(_gap, value, d, own, y), ends, maxsteps=30)
+        except (ValueError, ZeroDivisionError, OverflowError):
+            return None
 
     def isolated(self, e: Expr, c: Sym, target: Sym) -> tuple[Expr, ...]:
         """The formulas for a constant, which are the same for all starting values."""

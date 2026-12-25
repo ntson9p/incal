@@ -33,7 +33,7 @@ ode-front = For { $solutions } the factor of the derivative is 0, and so is the 
     .title = Look where the factor of the derivative is 0
 ode-factor = We write the right side as a product: one factor has only { $x } in it, the other only { $y }.
     .title = Write the right side as a product
-ode-factor-root = We look at \({ $x } > 0\). There the root is a product of a root with { $x } and a root with { $y }.
+ode-factor-root = We look at { $where }. There the root is a product of a root with { $x } and a root with { $y }.
     .title = Split the root
 
 # -- direct integration
@@ -137,6 +137,10 @@ ode-exact-factor-x = The derivative of \(M\) for { $y } and the derivative of \(
     .title = Find an integrating factor
 ode-exact-factor-y = The derivative of \(M\) for { $y } and the derivative of \(N\) for { $x } are not the same, so the equation is not exact. But the second minus the first, divided by \(M\), { $of }, depends on { $v } only. So \({ $mu } = e^{ "{" }{ $integral }{ "}" }\) makes the equation exact.
     .title = Find an integrating factor
+ode-exact-factor-powers = The equation is not exact, but \(M\) and \(N\) are sums of powers of { $x } and { $y }. So we look for a factor \({ $mu } = { $x }^a { $y }^b\). We compare the coefficients in the derivative of \({ $mu }M\) for { $y } and in the derivative of \({ $mu }N\) for { $x }. They are the same for \(a = { $a }\) and \(b = { $b }\).
+    .title = Find an integrating factor
+ode-exact-factor-circle = The equation is not exact. But \(\frac{ "{" }x\,dy - y\,dx{ "}" }{ "{" }x^2 + y^2{ "}" }\) is the differential of \(\arctan\frac{ "{" }y{ "}" }{ "{" }x{ "}" }\). So we try the factor \({ $mu } = \frac{ "{" }1{ "}" }{ "{" }{ $square }{ "}" }\), and the equation becomes exact.
+    .title = Find an integrating factor
 ode-exact-multiply = We multiply the equation by { $mu }.
     .title = Multiply by the integrating factor
 ode-exact-integrate = The derivative of { $f } for { $v } is { $one }. We integrate this for { $v }. The other letter { $w } is a number for this, so the constant can depend on it: { $g }.
@@ -167,6 +171,8 @@ ode-shifted = The two lines on the right side meet where \({ $x } = { $h }\) and
     .title = Substitute \({ $u } = { $psi }\)
 ode-line = On the right side, { $x } and { $y } occur only together, in \({ $psi }\). So we put \({ $u } = { $psi }\). Then \({ $du } = { $rate }\), and we put in the right side of the equation.
     .title = Substitute \({ $u } = { $psi }\)
+ode-combination = We put \({ $u } = { $psi }\). By the chain rule, \({ $du } = { $rate }\). When we put in the derivative of { $y } from the equation, only { $x } and { $u } are left on the right side.
+    .title = Substitute \({ $u } = { $psi }\)
 ode-riccati-one = This is a Riccati equation: the right side is a polynomial of degree 2 in { $y }. One solution is found by trying simple functions. We put { $solution } into the equation, and it holds.
     .title = Find one solution
 ode-riccati = From one solution we get the others with { $back }. The terms without { $u } cancel, and the equation for { $u } is linear.
@@ -193,7 +199,21 @@ ode-envelope = The other factor is 0 when { $where }. We solve this for the deri
     .title = Find the curve that the lines touch
 ode-slopes = The equation has degree 2 in { $slope }. We solve it for { $slope }. Each of the two values gives an equation of its own.
     .title = Solve for { $slope }
+ode-slopes-one = We solve the equation for { $slope }. There is one real value.
+    .title = Solve for { $slope }
+ode-slopes-several = We solve the equation for { $slope }. Each of the values gives an equation of its own.
+    .title = Solve for { $slope }
+ode-slopes-factors = The left side is a product. It is 0 when one of its factors is 0, so each factor gives an equation of its own.
+    .title = Set each factor to 0
 ode-both-signs = We put \({ $put }\). Because \(\cosh^2 u - 1 = \sinh^2 u\), the root disappears, and the equation becomes \(u' = \pm { $rate }\). The sign of \(u\) does not matter, because \(\cosh(-u) = \cosh u\). So one of the two is enough.
+    .title = Solve for both signs at once
+ode-both-signs-sinh = We put \({ $put }\). Because \(1 + \sinh^2 u = \cosh^2 u\), the root disappears, and the equation becomes \(u' = \pm { $rate }\). The sign of \(u\) does not matter, because \(\sinh^2 u\) is even. So one of the two is enough.
+    .title = Solve for both signs at once
+ode-both-signs-cosh = We put \({ $put }\). Because \(\cosh^2 u - 1 = \sinh^2 u\), the root disappears, and the equation becomes \(u' = \pm { $rate }\). The sign of \(u\) does not matter, because \(\cosh^2 u\) is even. So one of the two is enough.
+    .title = Solve for both signs at once
+ode-both-signs-cos = We put \({ $put }\). Because \(\frac{ "{" }1{ "}" }{ "{" }\cos^2 u{ "}" } - 1 = \tan^2 u\), the root disappears, and the equation becomes \(u' = \pm { $rate }\). The sign of \(u\) does not matter, because \(\cos^2 u\) is even. So one of the two is enough.
+    .title = Solve for both signs at once
+ode-both-signs-power = We put \({ $put }\). Then the equation becomes \(u' = \pm 1\), so \(u = C \pm x\). The sign of \(u\) does not matter, because \(u^2\) is even. So one of the two is enough.
     .title = Solve for both signs at once
 ode-case = We solve { $slope } on its own.
     .title = Solve { $slope }
@@ -242,3 +262,22 @@ ode-start-no-value = At { $given } a part of the equation has no value: { $part 
 ode-start-at-edge = The equation has no value at the starting place. The solution has the given value there, and it solves the equation next to this place.
 ode-start-singular = At { $given } a part of the equation has no value: { $part }. So the equation does not say which solution starts there, and we do not find one.
 ode-several-solutions = More than one solution can have the starting value here: the theorem that there is only one needs a slope that changes smoothly with { $y }, and at this point it does not. Solutions can also be joined at this point.
+ode-own-root = The left side is { $w } plus a root. Times { $w } minus the root it gives a term without a root, so we know { $w } minus the root as well. Half of the sum is { $w }. We get { $curve }, and with both signs of the root this family has all solutions of the two cases.
+    .title = Solve for { $y }
+
+# Answers with the slope as a parameter
+ode-with-parameter = { $p } is the slope { $slope }: each value of { $p } gives one point of a solution.
+ode-parameter = We write { $p } for the slope { $slope } and solve the equation for { $w }.
+    .title = Take the slope as a parameter
+ode-parameter-rate = We differentiate both sides with respect to { $v }. The left side becomes { $slope }, which is { $p }.
+    .title = Differentiate the equation
+ode-parameter-by-y = We differentiate both sides with respect to { $v }. The left side becomes 1 divided by the slope { $p }.
+    .title = Differentiate the equation
+ode-parameter-turned = We solve this for the derivative and turn it over. Now { $v } is a function of { $p }.
+    .title = An equation for { $v } as a function of { $p }
+ode-parameter-solve = We solve this equation for { $u } on its own.
+    .title = Solve the equation for { $u }
+ode-parameter-back = We put { $u } into the equation for { $w }. Each value of { $p } now gives one point of a solution, the point where its slope is { $p }.
+    .title = Both coordinates
+ode-parameter-lines = We divided by an expression that is 0 when { $where }. Such a slope does not change, so it gives a line.
+    .title = Solutions with a constant slope

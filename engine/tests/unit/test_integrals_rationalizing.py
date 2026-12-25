@@ -255,10 +255,13 @@ def test_one_substitution_for_several_roots() -> None:
 
 
 def test_root_of_a_quotient() -> None:
-    _, d = _solved(r"\sqrt{\frac{1-x}{1+x}}")
+    _, d = _solved(r"\sqrt{\frac{x-1}{x+1}}")
     (top,) = d.steps
     assert top.rule_id == "int.substitution"
-    assert dict(top.bindings)["u"] == parse_latex(r"\sqrt{\frac{1-x}{1+x}}").expr
+    assert dict(top.bindings)["u"] == parse_latex(r"\sqrt{\frac{x-1}{x+1}}").expr
+    # with values between -1 and 1 only, it is a quotient over one root
+    _, d = _solved(r"\sqrt{\frac{1-x}{1+x}}")
+    assert "int.one_root" in _rules(d)
 
 
 def test_rewrites_used() -> None:

@@ -194,6 +194,7 @@ def in_one_sum(parts: Sequence[Expr]) -> Expr:
 
 def added(terms: Sequence[Expr]) -> Expr:
     """The sum. A power of ``x - 1`` that is a sum itself keeps its brackets."""
+    terms = [t for t in terms if t != ZERO]
     if len(terms) < 2:
         return terms[0] if terms else ZERO
     return Add(tuple(terms))

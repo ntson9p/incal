@@ -16,6 +16,8 @@ A ``&`` that stands next to a relation sign (``x + y &= 5``,
 Anywhere else it starts a second column, as in a piecewise function, and
 is an error. A line may end with ``,``, ``;`` or ``.``; an empty line (a
 final ``\\``) is skipped, and so is a spacing ``\\[2pt]`` after a line.
+Starting values, conditions and the unknown may follow after a comma, as
+in ``\end{cases},\ x(0) = 1``.
 
 Equations separated by commas (``x + y = 5, x - y = 1``) need nothing
 here: the parser reads them as a list.
@@ -40,10 +42,13 @@ MAX_ROWS = 12
 _DIMENSION_UNITS = frozenset({"pt", "ex", "em", "mm", "cm", "in", "mu", "bp", "pc"})
 
 
-def system_rows(tokens: Sequence[Token], source: str) -> tuple[list[list[Token]], Span] | None:
+def system_rows(
+    tokens: Sequence[Token], source: str
+) -> tuple[list[list[Token]], Span, list[Token]] | None:
     """The lines of a system written as an environment (each ending with an
-    ``EOF`` token at the end of the line) and the span of the whole
-    environment, or ``None`` when the input is not one. A malformed
+    ``EOF`` token at the end of the line), the span of the whole
+    environment and what follows it after a comma or a space such as ``\\quad``
+    (``x(0) = 1,\\ y(0) = 2``), or ``None`` when the input is not a system. A malformed
     system raises :class:`ParseError`."""
     i = 0
     opener = tokens[0].is_cmd("{", "lbrace")
@@ -64,15 +69,18 @@ def system_rows(tokens: Sequence[Token], source: str) -> tuple[list[list[Token]]
     after, last = _end_of(tokens, end)
     if tokens[after].is_cmd("rdot") or (opener and tokens[after].is_cmd("}", "rbrace")):
         last, after = tokens[after].end, after + 1
-    if tokens[after].kind is not Kind.EOF:
-        t = tokens[after]
+    t, rest = tokens[after], list(tokens[after:])
+    if t.is_char(",;"):
+        rest = rest[1:]
+    elif t.kind is not Kind.EOF and not t.space:
         raise ParseError(
-            "A system must be the whole input; nothing may follow its `\\end`.",
+            "After the `\\end` of a system, write a comma before its values or conditions, "
+            "as in `\\end{cases},\\ x(0)=1`.",
             t.span,
             "parse-system-form",
         )
     rows = _rows(tokens[i:end], source)
-    return rows, (begin.start, last)
+    return rows, (begin.start, last), rest if rest[0].kind is not Kind.EOF else []
 
 
 def _name(tokens: Sequence[Token], i: int) -> tuple[str | None, int]:

@@ -76,7 +76,7 @@ type State = tuple[float, ...]
 class Equation:
     """``y^{(n)} = g(x, y, …)`` with numbers for the letters."""
 
-    def __init__(self, row: dict[str, Any]) -> None:
+    def __init__(self, row: dict[str, Any], choice: int = 0) -> None:
         ode = route(parse_latex(row["equation"]).expr, "auto").ode
         assert ode is not None
         (eq,) = ode.equations
@@ -85,13 +85,16 @@ class Equation:
         self.x = sympy.Symbol("x_")
         self.u = [sympy.Symbol(f"u{k}_") for k in range(n + 1)]
         x, f = to_sympy(ode.x), to_sympy(ode.function(ode.names[0]))
-        gap = to_sympy(eq.lhs) - to_sympy(eq.rhs)
+        gap = (to_sympy(eq.lhs) - to_sympy(eq.rhs)).doit()
         for k in range(n, 0, -1):
             gap = gap.subs(sympy.Derivative(f, (x, k)), self.u[k])
         gap = _plain(gap.subs(f, self.u[0]).subs(x, self.x))
+        self.choices = 1
+        if sympy.diff(gap, self.u[n]).has(self.u[n]):  # (y'')^2 = 1 + (y')^2
+            found = sorted(sympy.solve(gap, self.u[n]), key=str)
+            self.choices = len(found)
+            gap = self.u[n] - found[choice]
         self.a, self.b = sympy.diff(gap, self.u[n]), gap.subs(self.u[n], 0)
-        if self.a.has(self.u[n]):
-            raise TypeError("not linear in the highest derivative")
         self.linear = all(not sympy.diff(gap, s).simplify().has(*self.u) for s in self.u)
         said = row.get("letters", {})
         self.numbers = {sympy.Symbol(m): float(Fraction(v)) for m, v in said.items()}
@@ -280,16 +283,17 @@ def reference(row: dict[str, Any]) -> dict[str, Any] | str:
         if eq.given:
             starts = eq.starts(iter(jets))
         else:
-            places = [float(x) for x in sorted(STARTS, key=lambda x: x < 0)]
+            places = [float(x) for x in _places(row, eq.n)]
             starts = ((places[i % len(places)], s) for i, s in enumerate(jets))
     except (KeyError, AssertionError, TypeError, *NO_VALUE) as e:
         return f"not read: {e}"
     if starts is None:
         return {"names": eq.names, "runs": [], "solutions": "none"}
     runs: list[list[float]] = []
-    for x, y in starts:
+    others = [eq, *(Equation(row, k) for k in range(1, eq.choices))]
+    for i, (x, y) in enumerate(dict.fromkeys(starts) if eq.given else starts):
         for far in (FAR, -FAR) if eq.given else (FAR,):
-            found = eq.run(x, y, far)
+            found = others[i % len(others)].run(x, y, far)
             if found is not None and found not in runs:
                 runs.append(found)
         if len(runs) >= RUNS:
@@ -299,6 +303,14 @@ def reference(row: dict[str, Any]) -> dict[str, Any] | str:
     out: dict[str, Any] = {"names": eq.names, "runs": [_shown(r) for r in runs[:RUNS]]}
     ends = eq.ends() if eq.given else None
     return out if ends is None else {**out, "ends": ends}
+
+
+def _places(row: dict[str, Any], order: int) -> list[Fraction]:
+    if "within" not in row:
+        return sorted(STARTS, key=lambda x: x < 0)
+    low, high = map(Fraction, row["within"])
+    end = high - (order + 1) * Fraction(FAR)
+    return [low + (end - low) * Fraction(n, 8) for n in (4, 1, 6, 3)]
 
 
 def _shown(run: list[float]) -> list[str]:
@@ -327,6 +339,8 @@ def _written(row: dict[str, Any], found: dict[str, Any]) -> Iterator[str]:
     if "letters" in row:
         inner = ", ".join(f"{k} = '{v}'" for k, v in row["letters"].items())
         yield f"letters = {{ {inner} }}"
+    if "within" in row:
+        yield f"within = ['{row['within'][0]}', '{row['within'][1]}']"
     yield f"names = ['{found['names'][0]}', '{found['names'][1]}']"
     if "solutions" in found:
         yield f"solutions = '{found['solutions']}'"

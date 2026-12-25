@@ -1,0 +1,461 @@
+# Phase 5 corpus v1 (P5.14): the tasks euler, improved_euler and runge_kutta (ADR-0020).
+# The problems were written by an agent that had not seen incal; the exact prompt, the
+# first measurement, the keys and the oracle are in ode_v1.md.
+#
+# Keys besides id/latex/task (the loader ignores unknown keys):
+#   category              informational;
+#   expect_status         the gate that `incal corpus run` checks: "full_steps";
+#   expect_form           formula, integral, decimals, series or terms, from the best
+#                         to the weakest: an answer of a weaker form is refused;
+#   about, within         for the reference tool only, written by hand: the place of a
+#                         series, and two places between which the equation has a value;
+#   oracle_*              places on solutions that were followed by numbers, and what
+#                         else the answer is compared with (incal.corpus_odes);
+#   oracle_by             informational: the numerical method.
+#
+# The references are written by tools/ode_corpus_check.py with mpmath, without a formula.
+# `incal corpus run --check-answers` evaluates the answers at the same places. LaTeX is
+# written in basic strings ("..."), because y' has a prime: a backslash is doubled.
+
+title = "Numerical methods for differential equations v1"
+family = "ode"
+
+[[problem]]
+id = "eult01"
+latex = "y'=x+2y,\\ y(0)=1,\\ h=0.1,\\ y(0.5)"
+task = "euler"
+expect_status = "full_steps"
+expect_form = "decimals"
+category = "euler"
+oracle_names = ['y', 'x']
+oracle_table = ['5', '0.5', '2.6104']
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "eult02"
+latex = "y'=y-x^2,\\ y(0)=2,\\ h=0.2,\\ y(1)"
+task = "euler"
+expect_status = "full_steps"
+expect_form = "decimals"
+category = "euler"
+oracle_names = ['y', 'x']
+oracle_table = ['5', '1.0', '4.702336']
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "eult03"
+latex = "\\frac{dy}{dx}=xy,\\ y(1)=1,\\ h=0.1,\\ y(1.5)"
+task = "euler"
+expect_status = "full_steps"
+expect_form = "decimals"
+category = "euler"
+oracle_names = ['y', 'x']
+oracle_table = ['5', '1.5', '1.761639264']
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "eult04"
+latex = "y'=-3y,\\ y(0)=4,\\ h=0.25,\\ y(1)"
+task = "euler"
+expect_status = "full_steps"
+expect_form = "decimals"
+category = "euler"
+oracle_names = ['y', 'x']
+oracle_table = ['4', '1.0', '0.015625']
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "eult05"
+latex = "\\frac{dT}{dt}=-0.2(T-22),\\ T(0)=90,\\ h=1,\\ T(5)"
+task = "euler"
+expect_status = "full_steps"
+expect_form = "decimals"
+category = "euler"
+oracle_names = ['T', 't']
+oracle_table = ['5', '5.0', '44.28224']
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "eult06"
+latex = "y'=\\sqrt{x+y},\\ y(0)=1,\\ h=0.05,\\ y(0.5)"
+task = "euler"
+expect_status = "full_steps"
+expect_form = "decimals"
+category = "euler"
+oracle_names = ['y', 'x']
+oracle_table = ['10', '0.5', '1.6044286657361538677']
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "eult07"
+latex = "y'=e^{-y}+x,\\ y(0)=0,\\ n=4,\\ y(1)"
+task = "euler"
+expect_status = "full_steps"
+expect_form = "decimals"
+category = "euler"
+oracle_names = ['y', 'x']
+oracle_table = ['4', '1.0', '1.0845323503581766682']
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "eult08"
+latex = "\\frac{dv}{dt}=9.8-0.1v^2,\\ v(0)=0,\\ n=10,\\ v(1)"
+task = "euler"
+expect_status = "full_steps"
+expect_form = "decimals"
+category = "euler"
+oracle_names = ['v', 't']
+oracle_table = ['10', '1.0', '7.6814300341499195175']
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "eult09"
+latex = "y'=\\frac{x}{1+y^2},\\ y(0)=-1,\\ n=8,\\ y(2)"
+task = "euler"
+expect_status = "full_steps"
+expect_form = "decimals"
+category = "euler"
+oracle_names = ['y', 'x']
+oracle_table = ['8', '2.0', '0.31986683605227954621']
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "eult10"
+latex = "2y'+xy=\\sin x,\\ y(0)=3,\\ h=0.1,\\ y(0.6)"
+task = "euler"
+expect_status = "full_steps"
+expect_form = "decimals"
+category = "euler"
+oracle_names = ['y', 'x']
+oracle_table = ['6', '0.6', '2.8523651108600721034']
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "eult11"
+latex = "\\frac{dP}{dt}=0.03P\\left(1-\\frac{P}{500}\\right),\\ P(0)=100,\\ h=5,\\ P(50)"
+task = "euler"
+expect_status = "full_steps"
+expect_form = "decimals"
+category = "euler"
+oracle_names = ['P', 't']
+oracle_table = ['10', '50.0', '259.93710660371847948']
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "eult12"
+latex = "\\dot{x}=t-x\\cos t,\\ x(0)=1,\\ n=20,\\ x(2)"
+task = "euler"
+expect_status = "full_steps"
+expect_form = "decimals"
+category = "euler"
+oracle_names = ['x', 't']
+oracle_table = ['20', '2.0', '2.1860167378071464118']
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "eult13"
+latex = "y'=x\\ln y,\\ y(1)=2,\\ h=\\frac{1}{10},\\ y(2)"
+task = "euler"
+expect_status = "full_steps"
+expect_form = "decimals"
+category = "euler"
+oracle_names = ['y', 'x']
+oracle_table = ['10', '2.0', '3.3352834637162325551']
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "eult14"
+latex = "x^2y'+xy=1,\\ y(1)=2,\\ h=0.02,\\ y(1.5)"
+task = "euler"
+expect_status = "full_steps"
+expect_form = "decimals"
+category = "euler"
+oracle_names = ['y', 'x']
+oracle_table = ['25', '1.5', '1.6005519992501952403']
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "heut01"
+latex = "y'=2x-y,\\ y(0)=3,\\ h=0.1,\\ y(0.3)"
+task = "improved_euler"
+expect_status = "full_steps"
+expect_form = "decimals"
+category = "improved"
+oracle_names = ['y', 'x']
+oracle_table = ['3', '0.3', '2.306088125']
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "heut02"
+latex = "y'=y^2-x,\\ y(0)=0.5,\\ h=0.1,\\ y(0.5)"
+task = "improved_euler"
+expect_status = "full_steps"
+expect_form = "decimals"
+category = "improved"
+oracle_names = ['y', 'x']
+oracle_table = ['5', '0.5', '0.51503204367688155923']
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "heut03"
+latex = "\\frac{dy}{dx}=x^2+\\sqrt{y},\\ y(0)=1,\\ n=5,\\ y(1)"
+task = "improved_euler"
+expect_status = "full_steps"
+expect_form = "decimals"
+category = "improved"
+oracle_names = ['y', 'x']
+oracle_table = ['5', '1.0', '2.6174822169209952603']
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "heut04"
+latex = "y'=y\\cos x,\\ y(0)=1,\\ h=0.25,\\ y(1)"
+task = "improved_euler"
+expect_status = "full_steps"
+expect_form = "decimals"
+category = "improved"
+oracle_names = ['y', 'x']
+oracle_table = ['4', '1.0', '2.2958084634197168732']
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "heut05"
+latex = "y'=\\frac{y-x}{y+x},\\ y(0)=1,\\ h=0.2,\\ y(1)"
+task = "improved_euler"
+expect_status = "full_steps"
+expect_form = "decimals"
+category = "improved"
+oracle_names = ['y', 'x']
+oracle_table = ['5', '1.0', '1.5071384942099704042']
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "heut06"
+latex = "\\frac{dP}{dt}=0.8P-0.01P^2,\\ P(0)=10,\\ n=10,\\ P(5)"
+task = "improved_euler"
+expect_status = "full_steps"
+expect_form = "decimals"
+category = "improved"
+oracle_names = ['P', 't']
+oracle_table = ['10', '5.0', '70.525871229948761143']
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "heut07"
+latex = "y'=e^{-xy},\\ y(0)=1,\\ h=0.1,\\ y(1)"
+task = "improved_euler"
+expect_status = "full_steps"
+expect_form = "decimals"
+category = "improved"
+oracle_names = ['y', 'x']
+oracle_table = ['10', '1.0', '1.5416469319135724668']
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "heut08"
+latex = "\\frac{dI}{dt}+4I=12\\sin(3t),\\ I(0)=0,\\ h=0.05,\\ I(0.5)"
+task = "improved_euler"
+expect_status = "full_steps"
+expect_form = "decimals"
+category = "improved"
+oracle_names = ['I', 't']
+oracle_table = ['10', '0.5', '2.0046807828677892509']
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "heut09"
+latex = "3xy'-y^2=1,\\ y(2)=1,\\ h=0.2,\\ y(3)"
+task = "improved_euler"
+expect_status = "full_steps"
+expect_form = "decimals"
+category = "improved"
+oracle_names = ['y', 'x']
+oracle_table = ['5', '3.0', '1.3150541864082095817']
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "heut10"
+latex = "y'+y\\tan x=\\sec x,\\ y(0)=2,\\ h=\\frac{\\pi}{20},\\ y\\left(\\frac{\\pi}{4}\\right)"
+task = "improved_euler"
+expect_status = "full_steps"
+expect_form = "decimals"
+category = "improved"
+oracle_names = ['y', 'x']
+oracle_table = ['5', '0.78539816339744830962', '2.1161070346844499706']
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "heut11"
+latex = "\\dot{x}=1+t\\sin x,\\ x(0)=0,\\ h=0.1,\\ x(2)"
+task = "improved_euler"
+expect_status = "full_steps"
+expect_form = "decimals"
+category = "improved"
+oracle_names = ['x', 't']
+oracle_table = ['20', '2.0', '3.1508636159054998363']
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "heut12"
+latex = "(1+x^2)y'=1-2xy,\\ y(0)=-1,\\ n=40,\\ y(1)"
+task = "improved_euler"
+expect_status = "full_steps"
+expect_form = "decimals"
+category = "improved"
+oracle_names = ['y', 'x']
+oracle_table = ['40', '1.0', '-0.00015721753422386899506']
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "runt01"
+latex = "y'=4e^x-y,\\ y(0)=1,\\ h=0.2,\\ y(0.4)"
+task = "runge_kutta"
+expect_status = "full_steps"
+expect_form = "decimals"
+category = "runge_kutta"
+oracle_names = ['y', 'x']
+oracle_table = ['2', '0.4', '2.3133469153251324089']
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "runt02"
+latex = "y'=x^2y,\\ y(0)=3,\\ h=0.1,\\ y(0.5)"
+task = "runge_kutta"
+expect_status = "full_steps"
+expect_form = "decimals"
+category = "runge_kutta"
+oracle_names = ['y', 'x']
+oracle_table = ['5', '0.5', '3.1276406600734394111']
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "runt03"
+latex = "\\frac{dy}{dx}=\\frac{1}{x+y},\\ y(0)=2,\\ h=0.5,\\ y(2)"
+task = "runge_kutta"
+expect_status = "full_steps"
+expect_form = "decimals"
+category = "runge_kutta"
+oracle_names = ['y', 'x']
+oracle_table = ['4', '2.0', '2.6294092663805907917']
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "runt04"
+latex = "y'=y-y^3,\\ y(0)=0.2,\\ n=10,\\ y(2)"
+task = "runge_kutta"
+expect_status = "full_steps"
+expect_form = "decimals"
+category = "runge_kutta"
+oracle_names = ['y', 'x']
+oracle_table = ['10', '2.0', '0.83344918938095400584']
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "runt05"
+latex = "y'=x+\\cos y,\\ y(0)=0,\\ h=0.25,\\ y(1)"
+task = "runge_kutta"
+expect_status = "full_steps"
+expect_form = "decimals"
+category = "runge_kutta"
+oracle_names = ['y', 'x']
+oracle_table = ['4', '1.0', '1.2649620162421608388']
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "runt06"
+latex = "\\frac{dA}{dt}=5-\\frac{2A}{100+3t},\\ A(0)=0,\\ n=6,\\ A(60)"
+task = "runge_kutta"
+expect_status = "full_steps"
+expect_form = "decimals"
+category = "runge_kutta"
+oracle_names = ['A', 't']
+oracle_table = ['6', '60.0', '229.66261443871650742']
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "runt07"
+latex = "\\frac{dv}{dt}=9.81-0.05v^{3/2},\\ v(0)=0,\\ h=0.5,\\ v(5)"
+task = "runge_kutta"
+expect_status = "full_steps"
+expect_form = "decimals"
+category = "runge_kutta"
+oracle_names = ['v', 't']
+oracle_table = ['10', '5.0', '28.626845525441907491']
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "runt08"
+latex = "xy'=2y-x\\sqrt{y},\\ y(1)=4,\\ h=0.1,\\ y(1.5)"
+task = "runge_kutta"
+expect_status = "full_steps"
+expect_form = "decimals"
+category = "runge_kutta"
+oracle_names = ['y', 'x']
+oracle_table = ['5', '1.5', '7.2678739933367921396']
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "runt09"
+latex = "y'=e^{x-y^2},\\ y(0)=0,\\ h=0.1,\\ y(1)"
+task = "runge_kutta"
+expect_status = "full_steps"
+expect_form = "decimals"
+category = "runge_kutta"
+oracle_names = ['y', 'x']
+oracle_table = ['10', '1.0', '1.0859650559921780737']
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "runt10"
+latex = "y'=\\frac{\\sin x}{1+y},\\ y(0)=1,\\ n=8,\\ y(\\pi)"
+task = "runge_kutta"
+expect_status = "full_steps"
+expect_form = "decimals"
+category = "runge_kutta"
+oracle_names = ['y', 'x']
+oracle_table = ['8', '3.1415926535897932385', '1.8284377712556952877']
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "runt11"
+latex = "y'=\\sqrt[3]{x+y},\\ y(0)=1,\\ h=0.25,\\ y(2)"
+task = "runge_kutta"
+expect_status = "full_steps"
+expect_form = "decimals"
+category = "runge_kutta"
+oracle_names = ['y', 'x']
+oracle_table = ['8', '2.0', '3.9177598856434544921']
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "runt12"
+latex = "y'=\\arctan(x+y),\\ y(0)=0,\\ h=0.2,\\ y(1)"
+task = "runge_kutta"
+expect_status = "full_steps"
+expect_form = "decimals"
+category = "runge_kutta"
+oracle_names = ['y', 'x']
+oracle_table = ['5', '1.0', '0.54201628677751610541']
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "runt13"
+latex = "\\dot{x}=x(2-x)-0.5\\sin(2\\pi t),\\ x(0)=1,\\ h=0.1,\\ x(2)"
+task = "runge_kutta"
+expect_status = "full_steps"
+expect_form = "decimals"
+category = "runge_kutta"
+oracle_names = ['x', 't']
+oracle_table = ['20', '2.0', '2.0290331273804199235']
+oracle_by = 'mpmath'
+
+[[problem]]
+id = "runt14"
+latex = "(x+y^2)\\,dy=(1+y)\\,dx,\\ y(1)=1,\\ h=0.05,\\ y(2)"
+task = "runge_kutta"
+expect_status = "full_steps"
+expect_form = "decimals"
+category = "runge_kutta"
+oracle_names = ['y', 'x']
+oracle_table = ['20', '2.0', '1.7168825923153627454']
+oracle_by = 'mpmath'

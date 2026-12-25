@@ -11,12 +11,24 @@ from itertools import islice
 from typing import Final
 
 from incal.core.steps import Step
-from incal.ir.nodes import Eq, Expr
+from incal.ir.nodes import Eq, Expr, Or
 from incal.ir.normal import rational_value
 from incal.ir.subst import substitute
-from incal.solvers.odes.common import ZERO, Question, Solution, either, evaluated, quotient, same
+from incal.solvers.odes.common import (
+    PM,
+    ZERO,
+    Question,
+    Solution,
+    either,
+    equations,
+    evaluated,
+    minus,
+    quotient,
+    same,
+)
 from incal.solvers.odes.higher_form import linear_form
-from incal.solvers.odes.lowering import Lowered, lowered
+from incal.solvers.odes.lowering import BOTH, Lowered, lowered, one_pair
+from incal.solvers.odes.new_unknown import changed, returned, with_values_for
 from incal.solvers.odes.solver import solutions
 from incal.solvers.odes.starting import finished, is_right, with_values
 from incal.solvers.odes.starting_higher import given_list, with_all_values
@@ -38,8 +50,31 @@ def values_on_the_way(q: Question) -> Iterator[Solution]:
         return
     yield from at_rest(q)
     names = replace(q.names.copy(), several=True)
+    yield from _changed(replace(q, names=names))
     for one in lowered(replace(plain, names=names)):
         yield from _through(replace(q, names=names), one, given)
+
+
+def _changed(q: Question) -> Iterator[Solution]:
+    """The values for ``u = \\ln y``: ``u(0) = 1`` for ``y(0) = e``"""
+    one = changed(replace(q, ode=replace(q.ode, given=())))
+    values = None if one is None else with_values_for(q, one)
+    if one is None or values is None:
+        return
+    inner = replace(one.inner, ode=replace(one.inner.ode, given=values))
+    named = {"values": given_list(inner), "given": given_list(q), "psi": q.said(one.new.g)}
+    said = q.fact("values-for", one.step.after, given_list(inner), named)
+    said = replace(said, bindings=one.step.bindings)
+    for found, steps in _solved(inner):
+        plain = replace(found, steps=steps, conditions=())
+        for whole in returned(q, one, plain):
+            first, solve, back, *_ = whole.steps
+            start = q.ode.given[0]
+            for eq in equations(whole.parts[0]):
+                own = replace(back, after=eq)
+                for last in finished(q, start, eq, (first, said, solve, own), ()):
+                    if is_right(q, last):
+                        yield last
 
 
 def at_rest(q: Question) -> Iterator[Solution]:
@@ -74,11 +109,13 @@ def _through(q: Question, one: Lowered, given: dict[int, Given]) -> Iterator[Sol
         values: tuple[Given, ...] = (Given(v.name, 0, given[0].at, start),)
     elif ode.x == q.x:
         values = tuple(Given(v.name, k - m, given[k].at, given[k].value) for k in range(m, q.order))
-    elif rational_value(given[1].value) == 0:
-        return  # y' = \pm\sqrt{f(y)} is 0 there: the sign is not known
     else:
         values = (Given(v.name, 0, given[0].value, given[1].value),)
     inner = q.about(replace(ode, given=values), q.names.copy())
+    if ode.x != q.x:
+        yield from _turning(q, one, inner)
+        if rational_value(given[1].value) == 0:
+            return  # y' = \pm\sqrt{f(y)} is 0 there: the sign is not known
     for found, steps in _solved(inner):
         (part, *more) = found.parts
         if more or not isinstance(part, Eq) or part.lhs != inner.ode.function(v.name):
@@ -95,6 +132,34 @@ def _through(q: Question, one: Lowered, given: dict[int, Given]) -> Iterator[Sol
             whole = (first, solve, back, again)
             yield from _further(q, last, given[0], whole)
             yield Solution(last.parts, whole, last.constants, where)
+
+
+def _turning(q: Question, one: Lowered, inner: Question) -> Iterator[Solution]:
+    """``y' = \\pm\\sqrt{2e^y - 2}`` with both signs at once: the solution of ``y'' = e^y`` with
+    ``y(0) = y'(0) = 0`` falls before 0 and rises after it."""
+    first, v = one.step, one.v
+    lower, function = first.after, inner.ode.function(v.name)
+    for found, steps in _solved(inner):
+        rows = [eq for part in found.parts for eq in equations(part)]
+        if any(eq.lhs != function for eq in rows) or not 1 <= len(rows) <= 2:
+            continue
+        shown = either(found.parts)
+        solve = q.fact("inner", lower, shown, {"u": v}, steps, conditions=found.conditions)
+        solve = replace(solve, bindings=first.bindings)
+        slopes, ways = [one.back(q, eq.rhs) for eq in rows], BOTH
+        back = q.fact("back", shown, either(slopes), {"u": v, "psi": one.named(q)})
+        whole = [first, solve, back]
+        if len(rows) == 1:
+            pair = [slopes[0], Eq(slopes[0].lhs, minus(slopes[0].rhs))]
+            whole.append(q.fact("turn", slopes[0], Or(tuple(pair), PM), {"slope": slopes[0].lhs}))
+            slopes, ways = pair, BOTH[1:]  # \cosh: from the general solution
+        plain = replace(q, ode=replace(q.ode, given=()), names=inner.names.copy())
+        general = one_pair(plain, slopes, ways=ways)
+        if general is None:
+            return
+        for last in with_all_values(q, general):
+            yield replace(last, steps=(*whole, *general.steps, *last.steps), general=None)
+        return
 
 
 def _further(

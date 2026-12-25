@@ -13,6 +13,9 @@
 * ``int.clear_fractions``: ``\\frac{1}{1 + \\frac{1}{x}} = \\frac{x}{x + 1}``;
 * ``int.clear_exponential``: ``\\frac{1}{1 + ae^{-x}} = \\frac{e^x}{e^x + a}``;
 * ``int.divide_exponential``: ``\\frac{e^x - 1}{e^x + 1} = -1 + \\frac{2e^x}{e^x + 1}``;
+* ``int.one_root``: ``\\sqrt{x + 1}\\sqrt{x - 1} = \\sqrt{x^2 - 1}``;
+* ``int.fourth_powers``: ``\\frac{1}{x^4 - a^4} = \\frac{1}{2a^2}(\\frac{1}{x^2 - a^2} -
+  \\frac{1}{x^2 + a^2})``;
 * ``int.conjugate``: a denominator ``\\sqrt{x + 1} + \\sqrt{x}`` whose
   conjugate turns it into a number: ``\\frac{1}{\\sqrt{x + 1} + \\sqrt{x}}
   = \\sqrt{x + 1} - \\sqrt{x}``.
@@ -28,13 +31,30 @@ from incal.algebra.terms import Options, expand, normalize, read_sum, write_sum
 from incal.algebra.values import Surd, surd_expr, surd_of
 from incal.core.steps import Derivation, Param
 from incal.ir.build import E, add, mul, num
-from incal.ir.nodes import Add, Apply, Eq, Expr, Frac, Int, Integral, Mul, Ne, Neg, Pow, Root, Sym
+from incal.ir.nodes import (
+    Add,
+    Apply,
+    Eq,
+    Expr,
+    Frac,
+    Gt,
+    Int,
+    Integral,
+    Lt,
+    Mul,
+    Ne,
+    Neg,
+    Pow,
+    Root,
+    Sym,
+)
 from incal.ir.normal import canonical_key
 from incal.solvers.integral.common import (
     as_poly,
     bracketed,
     constant_coefficients,
     depends,
+    poly_expr,
     rational,
     rewrite_step,
     tidy,
@@ -43,6 +63,8 @@ from incal.solvers.integral.search import Method, Search
 from incal.solvers.integral.table import sqrt_rational
 
 CLEAN = Options(combine=True, cancel=True, identities=True)
+MAX_ONE_ROOT = 24
+"""The exponents together, for a product of powers that is multiplied out under one root."""
 
 
 def rewritten(  # noqa: PLR0917 - the parts of one rewrite
@@ -451,6 +473,140 @@ def _square(t: Expr, x: Sym) -> Expr | None:
     return expand(Pow(bracketed(t), Int(2)))
 
 
+def _one_root(node: Integral, search: Search) -> Iterator[Derivation]:
+    """``\\frac{\\sqrt{x + 1}\\sqrt{x - 1}}{x^2 - 1} = \\frac{1}{\\sqrt{x^2 - 1}}``, and
+    ``x\\sqrt{\\frac{1 + x}{1 - x}} = \\frac{x^2 + x}{\\sqrt{1 - x^2}}``: two roots of linear
+    terms are the root of their product wherever both have a value, and so is the root of their
+    quotient when it is positive on one bounded interval only."""
+    x = node.var
+    terms = read_sum(node.expr, Options())
+    if len(terms) != 1:
+        return
+    above: poly.Poly = (terms[0].coef,)
+    below: poly.Poly = (Fraction(1),)
+    if sum(abs(e) for _, e in terms[0].factors if isinstance(e, Fraction)) > MAX_ONE_ROOT:
+        return
+    halves: list[tuple[poly.Poly, int]] = []
+    """``(l, k)`` for ``l^{k/2}`` with an odd ``k``"""
+    k: Fraction
+    for base, exp in terms[0].factors:
+        p = as_poly(base, x)
+        if not isinstance(exp, Fraction):
+            return
+        if p is not None and exp.denominator == 1:
+            if exp > 0:
+                above = poly.mul(above, poly.power(p, int(exp)))
+            else:
+                below = poly.mul(below, poly.power(p, -int(exp)))
+        elif p is not None and exp.denominator == 2 and poly.degree(p) == 1:
+            halves.append((p, exp.numerator))
+        else:
+            inner, k = base, exp * 2
+            if isinstance(base, Root):
+                inner, k = base.radicand, exp
+            elif isinstance(base, Pow):
+                inner, k = base.base, k * (rational(base.exp) or 0)
+            found = _bounded_quotient(inner, x)
+            is_square_root = not isinstance(base, Root) or base.index == Int(2)
+            if found is None or not is_square_root or k.denominator != 1 or k % 2 == 0:
+                return
+            halves += [(found[0], int(k)), (found[1], -int(k))]
+    if len(halves) != 2 or poly.degree(poly.gcd(halves[0][0], halves[1][0])) != 0:
+        return
+    where = _both_positive(halves[0][0], halves[1][0], x)
+    for p, m in halves:  # l^{m/2} = l^{(m + 1)/2} / \\sqrt l
+        n = (m + 1) // 2
+        if n > 0:
+            above = poly.mul(above, poly.power(p, n))
+        elif n < 0:
+            below = poly.mul(below, poly.power(p, -n))
+    square = poly.mul(halves[0][0], halves[1][0])
+    common = poly.gcd(above, below)
+    above, below = poly.divide(above, common)[0], poly.divide(below, common)[0]
+    if poly.degree(below) == 0:
+        above, below = poly.scale(above, 1 / below[0]), (Fraction(1),)
+    under_root = poly_expr(square, x)
+    if isinstance(under_root, Add) and isinstance(under_root.terms[0], Neg):  # 1 - x^2
+        under_root = Add(tuple(sorted(under_root.terms, key=lambda t: isinstance(t, Neg))))
+    root = Root(under_root, Int(2))
+    whole, rest = poly.divide(above, square)
+    if not poly.trim(rest):  # the product itself: \\sqrt{x + 1}\\sqrt{x - 1}
+        top, under = mul(bracketed(poly_expr(whole, x)), root), poly_expr(below, x)
+    else:
+        top, under = poly_expr(above, x), mul(bracketed(poly_expr(below, x)), root)
+    g = tidy(top if under == Int(1) else Frac(top, under))
+    params: dict[str, Param] = {"root": root}
+    d = rewritten(node, g, "int.one_root", "int-one-root", params, search, 0.4, where)
+    if d is not None:
+        yield d
+
+
+def _both_positive(a: poly.Poly, b: poly.Poly, x: Sym) -> tuple[Expr, ...]:
+    """``x > 1`` for ``\\sqrt{x + 1}\\sqrt{x - 1}``: the root of the product has values for ``x <
+    -1`` as well. Between two places nothing has to be said."""
+    if a[1] * b[1] < 0:
+        return ()
+    ends = (-a[0] / a[1], -b[0] / b[1])
+    return (Gt(x, num(max(ends))) if a[1] > 0 else Lt(x, num(min(ends))),)
+
+
+def _bounded_quotient(e: Expr, x: Sym) -> tuple[poly.Poly, poly.Poly] | None:
+    """``(1 + x, 1 - x)`` for ``\\sqrt{\\frac{1 + x}{1 - x}}``, both positive where the root has a
+    value; None for ``\\sqrt{\\frac{x - 1}{x + 1}}``, where both can be negative."""
+    turned = isinstance(e, Neg)
+    e = e.arg if isinstance(e, Neg) else e
+    if not isinstance(e, Frac):
+        return None
+    a, b = as_poly(e.num, x), as_poly(e.den, x)
+    if a is None or b is None or poly.degree(a) != 1 or poly.degree(b) != 1:
+        return None
+    if turned:
+        b = poly.scale(b, Fraction(-1))
+    if a[1] * b[1] > 0:
+        return None
+    end = -a[0] / a[1]
+    if end == -b[0] / b[1]:
+        return None
+    middle = (end - b[0] / b[1]) / 2
+    if poly.value(a, middle) < 0:
+        a, b = poly.scale(a, Fraction(-1)), poly.scale(b, Fraction(-1))
+    return a, b
+
+
+def _fourth_powers(node: Integral, search: Search) -> Iterator[Derivation]:
+    """``\\frac{1}{x^4 - a^4} = \\frac{1}{2a^2}(\\frac{1}{x^2 - a^2} - \\frac{1}{x^2 + a^2})``,
+    for a letter ``a``: with numbers these are partial fractions."""
+    f, x = node.expr, node.var
+    if not isinstance(f, Frac) or depends(f.num, x):
+        return
+    found = constant_coefficients(f.den, x)
+    if found is None or len(found) != 5 or any(c != Int(0) for c in found[1:4]):
+        return
+    ends = [c.arg if isinstance(c, Neg) else c for c in (found[0], found[4])]
+    minus = [isinstance(c, Neg) for c in (found[0], found[4])]
+    if ends[1] != Int(1) or minus[0] == minus[1]:
+        return
+    if not isinstance(ends[0], Pow) or ends[0].exp != Int(4):
+        return
+    a = ends[0].base
+    square, own = Pow(x, Int(2)), Pow(a, Int(2))
+    less, more = Frac(Int(1), add(square, Neg(own))), Frac(Int(1), add(square, own))
+    front = Frac(f.num, mul(num(2), own))
+    terms = (less, Neg(more)) if minus[0] else (more, Neg(less))
+    d = rewritten(
+        node,
+        mul(front, Add(terms)),
+        "int.fourth_powers",
+        "int-fourth-powers",
+        {"a": a},
+        search,
+        0.4,
+        (Ne(a, Int(0)),),
+    )
+    if d is not None:
+        yield d
+
+
 METHODS = [
     Method("int.root_as_power", 0.3, _roots_as_powers),
     Method("int.exp_log", 0.4, _exp_logs),
@@ -462,4 +618,6 @@ METHODS = [
     Method("int.divide_exponential", 0.4, _divide_exponential),
     Method("int.complete_square", 0.8, _complete_square),
     Method("int.conjugate", 0.5, _conjugate),
+    Method("int.one_root", 0.4, _one_root),
+    Method("int.fourth_powers", 0.4, _fourth_powers),
 ]

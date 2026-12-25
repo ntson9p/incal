@@ -8,6 +8,7 @@ from dataclasses import replace
 from incal.ir.nodes import Eq, Expr, Sym
 from incal.ir.subst import free_letters, substitute
 from incal.solvers.odes.change import new_function, new_variable
+from incal.solvers.odes.combination import combination
 from incal.solvers.odes.common import (
     ZERO,
     Method,
@@ -17,12 +18,14 @@ from incal.solvers.odes.common import (
     equations,
     same,
 )
-from incal.solvers.odes.exact import exact, with_factor, written_exactly
+from incal.solvers.odes.exact import exact, with_circle, with_factor, written_exactly
 from incal.solvers.odes.first_integral import first_integral
 from incal.solvers.odes.higher import constant_coefficients, euler
 from incal.solvers.odes.known import known_solution
 from incal.solvers.odes.linear import linear
 from incal.solvers.odes.lowering import by_lower_order, integrated
+from incal.solvers.odes.new_unknown import new_unknown
+from incal.solvers.odes.parametric import by_parameter
 from incal.solvers.odes.powers import by_slope, clairaut
 from incal.solvers.odes.reading import constants_where, slope_of
 from incal.solvers.odes.separable import direct, separable
@@ -45,6 +48,8 @@ METHODS: tuple[Method, ...] = (
     of_line,
     shifted,
     riccati,
+    combination,
+    with_circle,
 )
 
 
@@ -57,13 +62,14 @@ def methods(q: Question) -> tuple[Method, ...]:
             constant_coefficients,
             euler,
             first_integral(solutions),
+            new_unknown(solutions),
             by_lower_order(solutions),
             new_variable,
             new_function,
             known_solution,
         )
     if slope_of(q) is None:
-        return (clairaut, by_slope(solutions))
+        return (clairaut, by_slope(solutions), by_parameter(solutions))
     if written_exactly(q):
         return (direct, separable, exact, *METHODS[2:])
     return METHODS

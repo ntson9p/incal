@@ -1,7 +1,8 @@
 r"""Oracle references for differential equations of the first order (work package P5.10).
 
 A development tool, not engine code. For every row of
-``tests/data/first_order_odes.toml`` (an ``equation``, with starting values when it has
+``tests/data/first_order_odes.toml``, and of ``parametric_odes.toml`` for answers with a
+parameter (an ``equation``, with starting values when it has
 some, and numbers for its ``letters``) it writes back
 
 * ``runs``: solutions followed by numbers. ``[x0, y0, x1, y1, x2, y2]`` are three places
@@ -22,7 +23,8 @@ the engine is used. ``F(x, y, y') = 0`` is solved for ``y'`` by numbers and foll
 the classical Runge-Kutta method, once with steps of ``h`` and once with ``h/2``; both
 have to agree to :data:`CLOSE`.
 
-The engine's test is ``tests/unit/test_first_order_odes.py``.
+The engine's tests are ``tests/unit/test_first_order_odes.py`` and
+``test_ode_parametric.py``.
 
 ``--check`` recomputes the references and compares them with the stored ones, exiting with
 status 1 on any difference.
@@ -52,9 +54,10 @@ from incal.oracle import to_sympy
 from incal.parse import parse_latex
 from incal.router import route
 
-FILE = Path(__file__).parent.parent / "tests" / "data" / "first_order_odes.toml"
+DATA = Path(__file__).parent.parent / "tests" / "data"
+FILES = (DATA / "first_order_odes.toml", DATA / "parametric_odes.toml")
 RUNS = 4
-STEPS = (150, 600)
+STEPS = (150, 600, 2400)
 FAR = Fraction(3, 10)
 """How far a solution is followed."""
 CLOSE = 1e-11
@@ -70,13 +73,6 @@ MANY = 1500
 SEED = 20261224
 STARTS = [Fraction(n, 16) for n in (17, 9, 33, 25, -15, -7, -31)]
 """Not 0 or 1, where a formula can have no value, and no solution runs through them."""
-HEADER = """\
-# Differential equations of the first order: exercises of the kind of a textbook (work
-# package P5.10). `runs` are places [x0, y0, x1, y1, x2, y2] on one solution, `constant`
-# the solutions y = c, and `ends` the places where the solution with the starting value
-# ends, all found by numbers without the engine (tools/ode_references.py). `names` are
-# the function and its variable, `letters` are the numbers for the letters of an equation.
-"""
 FUNCTIONS: dict[Any, Callable[[float], float]] = {
     sympy.exp: math.exp,
     sympy.log: math.log,
@@ -88,7 +84,9 @@ FUNCTIONS: dict[Any, Callable[[float], float]] = {
     sympy.csc: lambda u: 1 / math.sin(u),
     sympy.sinh: math.sinh,
     sympy.cosh: math.cosh,
+    sympy.tanh: math.tanh,
     sympy.asin: math.asin,
+    sympy.acos: math.acos,
     sympy.atan: math.atan,
     sympy.Abs: abs,
     sympy.sign: lambda u: math.copysign(1.0, u) if u else 0.0,
@@ -131,7 +129,7 @@ class Equation:
         self.y, self.p = sympy.Symbol("y_"), sympy.Symbol("p_")
         x = to_sympy(ode.x)
         f = to_sympy(ode.function(ode.names[0]))
-        gap = to_sympy(eq.lhs) - to_sympy(eq.rhs)
+        gap = (to_sympy(eq.lhs) - to_sympy(eq.rhs)).doit()
         gap = gap.subs(sympy.Derivative(f, x), self.p).subs(f, self.y).subs(x, self.x)
         said = row.get("letters", {})
         self.numbers = {sympy.Symbol(n): float(Fraction(v)) for n, v in said.items()}
@@ -428,11 +426,16 @@ def main() -> int:
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--only", default="")
     args = parser.parse_args()
-    rows = [r for r in tomllib.loads(FILE.read_text())["ode"] if args.only in r["equation"]]
+    return max([_run(file, args) for file in FILES])
+
+
+def _run(file: Path, args: argparse.Namespace) -> int:
+    text = file.read_text()
+    rows = [r for r in tomllib.loads(text)["ode"] if args.only in r["equation"]]
     with ProcessPoolExecutor(args.jobs) as pool:
         found = list(pool.map(reference, rows))
     bad = 0
-    lines = [HEADER]
+    lines = [text.partition("[[ode]]")[0]]
     for row, one in zip(rows, found, strict=True):
         if isinstance(one, str):
             bad += 1
@@ -443,8 +446,8 @@ def main() -> int:
             print(f"{row['equation']}: now {one}", flush=True)
         lines.append("\n".join(_written(row, one)) + "\n")
     if not args.check and not args.only and not bad:
-        FILE.write_text("\n".join(lines))
-    print(f"{len(rows)} equations, {bad} without a reference or with another one")
+        file.write_text(lines[0] + "\n".join(lines[1:]))
+    print(f"{file.name}: {len(rows)} equations, {bad} without a reference or with another one")
     return 1 if bad else 0
 
 

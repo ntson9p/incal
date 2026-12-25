@@ -16,7 +16,7 @@ import math
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, replace
 from fractions import Fraction
-from itertools import chain, islice
+from itertools import batched, chain, islice
 from itertools import product as choices
 from typing import Final
 
@@ -24,6 +24,7 @@ from incal.algebra.terms import expand
 from incal.core.steps import Step, VStatus
 from incal.ir.build import num, power
 from incal.ir.nodes import (
+    Add,
     Apply,
     Derivative,
     Eq,
@@ -41,7 +42,7 @@ from incal.ir.nodes import (
 from incal.ir.normal import rational_value
 from incal.ir.subst import free_letters, substitute
 from incal.solvers.integral.common import constant_coefficients, split_constant
-from incal.solvers.odes.both_signs import by_cosh
+from incal.solvers.odes.both_signs import by_cosh, by_exponential
 from incal.solvers.odes.common import (
     ONE,
     PM,
@@ -50,6 +51,7 @@ from incal.solvers.odes.common import (
     Names,
     Question,
     Solution,
+    coefficient,
     either,
     equations,
     evaluated,
@@ -62,15 +64,20 @@ from incal.solvers.odes.common import (
     product,
     quotient,
     same,
+    terms_of,
     total,
 )
 from incal.solvers.odes.higher_form import linear_form
+from incal.solvers.odes.reading import is_whole
 from incal.verify.intervals import UnsupportedError
 from incal.verify.ode_solutions import is_listed
 from incal.verify.odes import branches, solves
 from incal.verify.positive import never_real
 from incal.verify.real_values import undefined_part
 
+type Pair = Callable[[Question, Sequence[Eq], Sequence[Sym]], Solution | None]
+BOTH: tuple[Pair, ...] = (by_cosh, by_exponential)
+"""Forms of ``y' = \\pm g(y)`` that are solved for both signs at once."""
 WAYS: Final = 2
 """Answers of the equations on the way that are tried."""
 
@@ -243,7 +250,11 @@ def _through(q: Question, solve: Method, one: Lowered) -> Iterator[Solution]:
     assert isinstance(lower, Eq)
     inner = q.about(q.ode.about(v.name, lower), q.names, q.plain)
     own = inner.ode.function(v.name)
-    for found in islice(solve(inner), WAYS):
+    ways: Iterator[Solution] = islice(solve(inner), WAYS)
+    gap = total(inner.equation.lhs, minus(inner.equation.rhs))
+    if inner.order == 1 and linear_in(gap, inner.slope) is None:
+        ways = (w for w in islice(solve(inner), 2 * WAYS) if is_whole(inner, w))  # both signs
+    for found in ways:
         if any(eq.lhs != own for part in found.parts for eq in equations(part)):
             continue  # v is only known by a relation
         shown = either(found.parts)
@@ -251,31 +262,63 @@ def _through(q: Question, solve: Method, one: Lowered) -> Iterator[Solution]:
         back = [_put_back(q, part, one) for part in found.parts]
         said = {"u": v, "psi": one.named(q)}
         steps: tuple[Step, ...] = (first, step, q.fact("back", shown, either(back), said))
-        squares = [_with_square(q, part, found.constants) or part for part in back]
-        if squares != back:
-            named = {"c": found.constants[0]}
-            before, back = either(back), squares
-            steps = (*steps, q.fact("rename", before, either(back), named, key="rename-square"))
+        for key, way in (("square", _with_square), ("tangent", _with_tangent)):
+            new = [e for part in back for e in way(q, part, found.constants) or (part,)]
+            if new != back:
+                named: dict[str, Expr | str | int] = {"c": found.constants[0]}
+                if key == "tangent":
+                    named["formula"] = _tangent_of_sum()
+                before, back = either(back), new
+                steps = (*steps, q.fact("rename", before, either(back), named, key=f"rename-{key}"))
         yield from _finished(q, solve, found, back, steps)
 
 
-def _with_square(q: Question, part: Expr, constants: Sequence[Sym]) -> Expr | None:
+def _with_square(q: Question, part: Expr, constants: Sequence[Sym]) -> tuple[Expr, ...]:
     """``y' = \\frac{1}{2}((y + 1)^2 + C)`` for ``y' = \\frac{y^2}{2} + y + C``: only the sign
     of ``C`` says which integral comes then."""
     if not isinstance(part, Eq) or len(constants) != 1:
-        return None
+        return ()
     eq = q.read(part)
     assert isinstance(eq, Eq)
     (c,), parts = constants, constant_coefficients(eq.rhs, q.y)
     known = [rational_value(e) for e in (parts or ())[1:]]
     if parts is None or len(known) != 2 or None in known or known in ([0, 1], [0, -1]):
-        return None
+        return ()
     inside = linear_in(parts[0], c)
     if inside is None or any(rational_value(e) is None for e in inside):
-        return None
+        return ()
     shift = neat(quotient(parts[1], product(num(2), parts[2])))
     whole = total(Pow(total(q.y, shift), num(2)), c)
-    return Eq(part.lhs, q.said(neat(product(parts[2], whole))))
+    return (Eq(part.lhs, q.said(neat(product(parts[2], whole)))),)
+
+
+def _tangent_of_sum() -> Eq:
+    a, b = Sym("a"), Sym("b")
+    of_a, of_b = (Apply("tan", (s,)) for s in (a, b))
+    whole = Frac(Add((of_a, of_b)), Add((ONE, Neg(Mul((of_a, of_b))))))
+    return Eq(Apply("tan", (Add((a, b)),)), whole)
+
+
+def _with_tangent(q: Question, part: Expr, constants: Sequence[Sym]) -> tuple[Expr, ...]:
+    """``y' = \\frac{C - x}{1 + Cx}`` and ``y' = \\frac{1}{x}`` for ``y' = \\tan(C - \\arctan x)``:
+    ``\\tan C`` is any number, or it has no value"""
+    if not isinstance(part, Eq) or len(constants) != 1:
+        return ()
+    (c,), rhs = constants, q.read(part.rhs)
+    if not isinstance(rhs, Apply) or rhs.fn != "tan" or len(terms_of(rhs.args[0])) != 2:
+        return ()
+    rest = [e for e in terms_of(rhs.args[0]) if e not in (c, Neg(c))]
+    if len(rest) != 1:
+        return ()
+    arc = rest[0].arg if isinstance(rest[0], Neg) else rest[0]
+    if not isinstance(arc, Apply) or arc.fn != "arctan" or not arc.free_of(c):
+        return ()
+    (w,) = arc.args
+    if isinstance(rest[0], Neg):
+        w = minus(w)
+    whole = neat(quotient(total(c, w), total(ONE, minus(neat(product(c, w))))))
+    above = neat(quotient(num(-1), w))
+    return tuple(Eq(part.lhs, q.said(e)) for e in (whole, above))
 
 
 def _put_back(q: Question, part: Expr, one: Lowered) -> Expr:
@@ -312,6 +355,8 @@ def _finished(
         signs = _in_cases(q, found, goals, _by_sign)
         if signs is not None and len(signs[0]) == 2:
             yield from _both_signs(q, found, signs[0], (*steps, signs[1]))
+        elif signs is not None:
+            yield from _all_pairs(q, found, signs[0], (*steps, signs[1]))
     yield from _both_signs(q, found, goals, steps)
     ways = [collected(q, solve, found, goals, steps)]
     first = next(ways[0], None)
@@ -336,11 +381,42 @@ def _finished(
     yield from chain(*ways)
 
 
+def _all_pairs(
+    q: Question, found: Solution, goals: Sequence[Eq], steps: tuple[Step, ...]
+) -> Iterator[Solution]:
+    """``y' = \\pm\\sqrt{2e^y + C^2}``, ``y' = \\pm\\sqrt 2e^{y/2}`` and
+    ``y' = \\pm\\sqrt{2e^y - C^2}``, each with both signs at once"""
+    ways = []
+    for pair in batched(goals, 2, strict=False):
+        way = one_pair(q, pair, found.constants)
+        if way is None:
+            return
+        ways.append(way)
+    parts = tuple(p for way in ways for p in way.parts)
+    constants = tuple(dict.fromkeys((*found.constants, *(c for w in ways for c in w.constants))))
+    last = q.fact("collect", either(goals), either(parts))
+    yield Solution(parts, (*steps, *(s for way in ways for s in way.steps), last), constants)
+
+
+def one_pair(
+    q: Question,
+    goals: Sequence[Eq],
+    constants: tuple[Sym, ...] = (),
+    ways: Sequence[Pair] = BOTH,
+) -> Solution | None:
+    """The solutions of ``y' = \\pm g(y)`` for both signs at once"""
+    for way in ways:
+        own = replace(q, names=_names_for(q, goals[0], constants))
+        one = way(own, goals, constants)
+        if one is not None:
+            return one
+    return None
+
+
 def _both_signs(
     q: Question, found: Solution, goals: Sequence[Eq], steps: tuple[Step, ...]
 ) -> Iterator[Solution]:
-    names = _names_for(q, goals[0], found.constants)
-    one = by_cosh(replace(q, names=names), goals, found.constants)
+    one = one_pair(q, goals, found.constants)
     if one is not None:
         constants = (*found.constants, *one.constants)
         yield replace(one, steps=(*steps, *one.steps), constants=constants)
@@ -403,6 +479,10 @@ def collected(
             whole = tuple(_tidied(p, tuple(constants)) for p in kept)
             if whole != kept:
                 more.append(q.fact("rename", last, either(whole), key="rename-all"))
+        grouped = tuple(_grouped(p, tuple(constants)) for p in whole)
+        if grouped != whole:
+            more.append(q.fact("rename", more[-1].after, either(grouped), key="rename-grouped"))
+            whole = grouped
         every = tuple(c for c in constants if any(not p.free_of(c) for p in whole))
         solution = Solution(whole, (*steps, *more), every)
         if conditions:  # the two signs of a root can have the same formula on both sides
@@ -497,6 +577,29 @@ def _tidied(part: Expr, constants: Sequence[Sym]) -> Expr:
     return part
 
 
+def _grouped(part: Expr, constants: Sequence[Sym]) -> Expr:
+    """``y = C_1(2x - 1) + C_2e^x`` for ``y = 2C_1x - C_1 + C_2e^x``"""
+    if not isinstance(part, Eq) or not isinstance(part.rhs, Add):
+        return part
+    terms = list(part.rhs.terms)
+    for c in constants:
+        own = [(t, coefficient(t, c)) for t in terms if not t.free_of(c)]
+        inside = [a for _, a in own if a is not None and all(a.free_of(s) for s in constants)]
+        if len(own) < 2 or len(inside) < len(own):
+            continue
+        first = terms.index(own[0][0])
+        rest = [t for t in terms if t.free_of(c)]
+        terms = [*rest[:first], product(c, _plus_first(inside)), *rest[first:]]
+    return Eq(part.lhs, Add(tuple(terms))) if len(terms) > 1 else Eq(part.lhs, terms[0])
+
+
+def _plus_first(terms: Sequence[Expr]) -> Expr:
+    """``1 - x`` for ``-x + 1``"""
+    if isinstance(terms[0], Neg):
+        terms = sorted(terms, key=lambda t: isinstance(t, Neg))
+    return total(*terms)
+
+
 def _without_factor(e: Expr, c: Sym, seen: list[Fraction]) -> Expr:
     """``e`` with ``C`` for every ``kC``; the factors ``k`` go to ``seen``."""
     if e.free_of(c):
@@ -543,4 +646,4 @@ def _names_for(q: Question, eq: Eq, constants: Sequence[Sym]) -> Names:
     return names
 
 
-__all__ = ["Lowered", "by_lower_order", "collected", "integrated", "lowered"]
+__all__ = ["BOTH", "Lowered", "by_lower_order", "collected", "integrated", "lowered", "one_pair"]

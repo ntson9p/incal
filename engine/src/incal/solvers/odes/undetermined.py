@@ -14,7 +14,7 @@ from typing import Final
 
 from incal.core.steps import Step
 from incal.ir.build import num
-from incal.ir.nodes import And, Eq, Expr, Meta, Sym
+from incal.ir.nodes import And, Eq, Expr, Meta, Pow, Sym
 from incal.ir.subst import free_letters
 from incal.solvers.equation.solver import solve_equation
 from incal.solvers.odes.characteristic import Zeros
@@ -24,7 +24,10 @@ from incal.solvers.odes.common import (
     Question,
     linear_in,
     minus,
+    neat,
+    product,
     quotient,
+    same,
     size,
     total,
 )
@@ -194,6 +197,13 @@ def solved_for(
     if all(e.lhs in unknown and not free_letters(e.rhs) & unknown for e in equations):
         return {e.lhs: e.rhs for e in equations if isinstance(e.lhs, Sym)}, ()
     goal = system(equations)
+    turning = _turning_pair(equations, letters)
+    if turning is not None:
+        found_two, p, r = turning
+        said: dict[str, Expr | str | int] = {"p": p, "q": r}
+        said |= {"A": letters[0], "B": letters[1]}
+        result = system([Eq(s, found_two[s]) for s in letters])
+        return found_two, (q.fact("unknowns", goal, result, said, key="unknowns-pair"),)
     if len(letters) == 1:
         found = solve_equation(goal, letters[0], q.ctx) if isinstance(goal, Eq) else None
     else:
@@ -211,6 +221,33 @@ def solved_for(
         return None
     result = system([Eq(s, values[s]) for s in letters])
     return values, (q.fact("unknowns", goal, result),)
+
+
+def _turning_pair(
+    equations: Sequence[Eq], letters: Sequence[Sym]
+) -> tuple[dict[Sym, Expr], Expr, Expr] | None:
+    """``A = \\frac{pf}{p^2 + q^2}`` and ``B = \\frac{qf}{p^2 + q^2}`` for ``pA + qB = f`` and
+    ``pB - qA = 0``, with letters in ``p`` and ``q``: elimination would divide by ``p``, which
+    can be 0 (resonance), and ``p^2 + q^2`` is easier to read than its product."""
+    if len(equations) != 2 or len(letters) != 2:
+        return None
+    rows = [form_of(total(e.lhs, minus(e.rhs)), letters) for e in equations]
+    first, second = rows
+    if first is None or second is None:
+        return None
+    a, b = letters
+    (p, q), (r, s) = ((row.get(a, ZERO), row.get(b, ZERO)) for row in (first, second))
+    if ZERO in {p, q} or not free_letters(p) | free_letters(q):
+        return None
+    if not same(p, s) or not same(q, minus(r)):
+        return None
+    f, g = (minus(row.get(None, ZERO)) for row in (first, second))
+    whole = total(Pow(p, num(2)), neat(Pow(q, num(2))))
+    values = {
+        a: quotient(neat(total(product(p, f), minus(product(q, g)))), whole),
+        b: quotient(neat(total(product(q, f), product(p, g))), whole),
+    }
+    return values, p, q
 
 
 def _values_of(e: Expr, letters: Sequence[Sym]) -> dict[Sym, Expr] | None:

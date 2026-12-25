@@ -34,6 +34,7 @@ from incal.solvers.equation.solver import solve_equation
 from incal.solvers.integral.common import constant_coefficients
 from incal.solvers.odes.common import (
     ONE,
+    SURE,
     ZERO,
     Question,
     Solution,
@@ -50,7 +51,7 @@ from incal.solvers.odes.common import (
 )
 from incal.solvers.odes.reading import Slope, slope_of
 from incal.solvers.odes.relation import Right, Stage, solve_relation
-from incal.solvers.odes.separate import is_product, mixed_root, separate
+from incal.solvers.odes.separate import has_even_root, is_product, mixed_root, separate, where_real
 from incal.verify.check import conditions_hold, equivalent
 from incal.verify.intervals import UnsupportedError
 from incal.verify.ode_search import isolate
@@ -104,13 +105,18 @@ def separable(q: Question) -> Iterator[Solution]:
     steps: list[Step] = []
     where: tuple[Expr, ...] = ()
     root = mixed_root(s.g, q.x, q.y)
+    if root is not None and not has_even_root(h, q.x):  # |x|\\sqrt{1 + y^2} for every x
+        root = None if equivalent(s.g, product(h, k)).status in SURE else root
     if not _is_ready(q) or root is not None:
         steps += s.steps
         last = steps[-1].after if steps else q.ode.equations[0]
         if root is not None:
-            where = (Gt(q.x, ZERO),)
+            only = where_real(h, q.x)
+            where = () if only is None else (only,)
+            params = {} if only is None else {"where": only}
+            key = "factor" if only is None else "factor-root"
             apart = q.eq(q.slope, product(h, k))
-            steps.append(q.fact("factor", last, apart, key="factor-root", conditions=where))
+            steps.append(q.fact("factor", last, apart, params, key=key, conditions=where))
         elif not is_product(s.g, q.x, q.y):
             steps.append(q.fact("factor", last, q.eq(q.slope, product(h, k))))
     last = steps[-1].after if steps else q.ode.equations[0]
@@ -246,7 +252,7 @@ def constant_solutions(q: Question, k: Expr, last: Expr) -> Constants | None:
             return None
         values += [v for v in own if undefined_part(v, functions=True) is None]
     # y = 0 is no solution of y' = y\sqrt{y - 1}, where the root has no real value
-    values = [v for v in values if _is_real_at(k, q.y, v)]
+    values = [v for v in _without_even_roots(values) if _is_real_at(k, q.y, v)]
     if not values:
         return Constants((), (), where)
     lost = tuple(q.eq(q.y, v) for v in values)
@@ -307,6 +313,18 @@ def _by_inverses(k: Expr, y: Sym) -> tuple[Expr, ...]:
 
 def _conditions(steps: Sequence[Step]) -> tuple[Expr, ...]:
     return tuple(dict.fromkeys(c for top in steps for s in top.walk() for c in s.conditions_added))
+
+
+def _without_even_roots(values: Sequence[Expr]) -> list[Expr]:
+    """``a`` and ``-a`` for ``\\sqrt[4]{a^4}`` and ``-\\sqrt[4]{a^4}``: together they are the
+    same for every sign of ``a``."""
+    out = list(values)
+    for v in values:
+        if isinstance(v, Root) and isinstance(v.radicand, Pow) and v.radicand.exp == v.index:
+            n = rational_value(v.index)
+            if n is not None and n % 2 == 0 and Neg(v) in out:
+                out[out.index(v)], out[out.index(Neg(v))] = v.radicand.base, minus(v.radicand.base)
+    return out
 
 
 def _never_together(a: tuple[Expr, ...], b: tuple[Expr, ...], q: Question) -> bool:

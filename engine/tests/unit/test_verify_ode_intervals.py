@@ -122,8 +122,8 @@ def test_the_formula_has_values_on_the_whole_interval(
 
 def test_letters_are_not_claimed_to_be_on_an_interval() -> None:
     ode, branch = read(r"y'=\frac{y}{x-a},\ y(0)=1,\ y(1)=2", r"y=\frac{a-x}{a}")
-    with pytest.raises(UnsupportedError):
-        on_one_interval(ode, branch, [])
+    # for a = 1/2 the place 0 is on one side of a and 1 on the other
+    assert on_one_interval(ode, branch, []).status not in GOOD
 
 
 # -- one side, and an equation without a value -----------------------------------------------------

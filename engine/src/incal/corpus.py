@@ -60,7 +60,9 @@ and applications also ``oracle_value`` (40 digits); they are compared
 claim by claim (:mod:`incal.corpus_claims`). Corpora of sums, series,
 expansions and recurrences (ADR-0019) store numbers that follow from the
 problem, and the answer is evaluated at the same places
-(:mod:`incal.corpus_series`).
+(:mod:`incal.corpus_series`). Corpora of differential equations (ADR-0020)
+do the same with solutions that were followed by numbers
+(:mod:`incal.corpus_odes`).
 
 Golden files are approved Solution documents, one JSON file per problem
 (``<golden dir>/<id>.json``), compared without volatile keys.
@@ -81,7 +83,7 @@ from typing import Final, cast
 
 import mpmath
 
-from incal import corpus_claims, corpus_series
+from incal import corpus_claims, corpus_odes, corpus_series
 from incal.core.steps import Verification, VStatus
 from incal.ir.build import mul, unknowns_of
 from incal.ir.nodes import EMPTY_SET, REALS, Add, And, Approx, Domain, Eq, Expr, In, Or, Sym
@@ -142,8 +144,8 @@ class CorpusProblem:
     """The value of an area, volume or arc length to 40 digits
     (``oracle_value``)."""
     numbers: Mapping[str, object] = field(default_factory=dict, hash=False)
-    """The row of a problem of :data:`incal.corpus_series.FAMILIES`, when it
-    has references."""
+    """The row of a problem of :data:`incal.corpus_series.FAMILIES` or
+    :data:`incal.corpus_odes.FAMILIES`, when it has references."""
 
 
 @dataclass(frozen=True)
@@ -214,7 +216,7 @@ def load_corpus(path: Path) -> Corpus:
 
 def _numbers(raw: Mapping[str, object], family: str) -> Mapping[str, object]:
     known = any(k.startswith("oracle_") for k in raw)
-    return raw if known and family in corpus_series.FAMILIES else {}
+    return raw if known and family in corpus_series.FAMILIES | corpus_odes.FAMILIES else {}
 
 
 def run_corpus(
@@ -330,9 +332,9 @@ def answer_issues(
     verifier cannot show equal to the problem's reference, numerical
     answers that do not match their reference roots, and ADR-0018 answers
     that are not their reference claim by claim, and answers of sums, series,
-    expansions and recurrences with other numbers than their references;
-    returns how many problems were compared and the issues. Problems of other families, or without a
-    reference, are skipped."""
+    expansions, recurrences and differential equations with other numbers than
+    their references; returns how many problems were compared and the issues.
+    Problems of other families, or without a reference, are skipped."""
     checked = 0
     issues: list[str] = []
     for p, e in zip(problems, entries, strict=True):
@@ -352,7 +354,10 @@ def answer_issues(
         ):
             issue = _claim_answer_issue(p, answer)
         elif p.numbers and not (answer is None and p.expect_status == "unsolved"):
-            issue = corpus_series.answer_issue(p.numbers, p.family, p.task, e["solution"])
+            if p.family in corpus_odes.FAMILIES:
+                issue = corpus_odes.answer_issue(p.numbers, e["solution"])
+            else:
+                issue = corpus_series.answer_issue(p.numbers, p.family, p.task, e["solution"])
         else:
             continue
         checked += 1

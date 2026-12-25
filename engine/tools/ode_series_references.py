@@ -90,9 +90,9 @@ class Flow:
             sympy.Symbol(m): sympy.Rational(v) for m, v in row.get("letters", {}).items()
         }
         self.about = self.number(sympy.Rational(row.get("about", "0")))
-        self.orders = [max(k for k in range(1, 9) if self.has(ode, name, k)) for name in ode.names]
+        self.orders = [*ode.orders]
         x = to_sympy(ode.x)
-        gaps = [to_sympy(eq.lhs) - to_sympy(eq.rhs) for eq in ode.equations]
+        gaps = [(to_sympy(eq.lhs) - to_sympy(eq.rhs)).doit() for eq in ode.equations]
         for i, name in enumerate(ode.names):
             f = to_sympy(ode.function(name))
             for k in range(self.orders[i], 0, -1):
@@ -110,11 +110,6 @@ class Flow:
             (ode.names.index(g.name), g.order, *map(self.value_of, (g.at, g.value)))
             for g in ode.given
         ]
-
-    @staticmethod
-    def has(ode: Any, name: str, k: int) -> bool:
-        d = sympy.Derivative(to_sympy(ode.function(name)), (to_sympy(ode.x), k))
-        return any(to_sympy(s).has(d) for eq in ode.equations for s in (eq.lhs, eq.rhs))
 
     def plain(self, e: Any) -> Any:
         e = e.subs({s: sympy.Symbol(s.name) for s in e.free_symbols})
@@ -156,7 +151,10 @@ class Flow:
         (n,), (gap,) = self.orders, self.gaps
         a = sympy.nsimplify(self.about)
         lead = sympy.cancel(sympy.diff(gap, jet(0, n)))
-        if lead.subs(self.x, a) not in {0, sympy.zoo, sympy.nan}:
+        rates = [sympy.cancel(sympy.diff(gap, jet(0, k)) / lead).subs(self.x, a) for k in range(n)]
+        if lead.subs(self.x, a) not in {0, sympy.zoo, sympy.nan} and not any(
+            r.has(sympy.zoo, sympy.nan) for r in rates
+        ):
             return None
         r, t = sympy.Symbol("r"), sympy.Symbol("t", positive=True)
         total = 0
@@ -209,10 +207,20 @@ def _reference(row: dict[str, Any]) -> dict[str, Any] | str:
             near.append([v for t, ys in zip(places, found, strict=True) for v in (t, *ys)])
     out["near"] = [[mpmath.nstr(v, DIGITS) for v in run] for run in near]
     if len(flow.given) == count and roots is None and not flow.numbers:
-        values = _far(flow, a, starts[0])
+        values = _far(flow, a, starts[0], FAR)
         if values:
-            out["values"] = [mpmath.nstr(v, FAR_DIGITS) for v in values]
+            out["values"] = values
     return out
+
+
+def values(row: dict[str, Any], far: Sequence[Fraction]) -> list[str]:
+    """Places and values of the solution with given starting values, as far as it goes."""
+    with mpmath.workdps(WORK):
+        flow = Flow(row)
+        if not flow.given or len(flow.given) != sum(flow.orders) or flow.numbers:
+            return []
+        flow.about = flow.given[0][2]
+        return _far(flow, flow.about, _starts(flow, sum(flow.orders))[0], far)
 
 
 def _starts(flow: Flow, count: int) -> list[State]:
@@ -234,11 +242,11 @@ def _starts(flow: Flow, count: int) -> list[State]:
     raise ValueError("no values at the place")
 
 
-def _far(flow: Flow, a: mpmath.mpf, start: State) -> list[mpmath.mpf]:
+def _far(flow: Flow, a: mpmath.mpf, start: State, places: Sequence[Fraction]) -> list[str]:
     out: list[mpmath.mpf] = []
     x, y = a, start
     with mpmath.workdps(30):
-        for far in FAR:
+        for far in places:
             at = a + mpmath.mpf(far.numerator) / far.denominator
             try:
                 for part in (1, 2, 3, 4):
@@ -249,7 +257,7 @@ def _far(flow: Flow, a: mpmath.mpf, start: State) -> list[mpmath.mpf]:
                 break
             x = at
             out += [at, *(y[sum(flow.orders[:i])] for i in range(len(flow.orders)))]
-    return out
+    return [mpmath.nstr(v, FAR_DIGITS) for v in out]
 
 
 def _along(rate: Rate, x: mpmath.mpf, y: State, at: mpmath.mpf, halves: int = 6) -> State:

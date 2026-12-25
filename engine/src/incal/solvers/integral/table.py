@@ -131,11 +131,14 @@ _RECIPROCAL_SQUARES: dict[str, tuple[str, Builder]] = {
 }
 """``∫ \\frac{du}{\\cos^2 u} = \\tan u`` and friends."""
 
+_RECIPROCALS = {"tan": "cot", "cot": "tan"}
+"""``∫ \\frac{du}{\\tan u} = \\ln|\\sin u|``"""
+
 
 def table_entry(f: Expr, x: Sym) -> Entry | None:
     """The table antiderivative of ``f``, or ``None``."""
     quadratic = _nonzero_slope(_quadratic(f, x))
-    for found in (_power(f, x), _exponential(f, x), _function(f, x), quadratic):
+    for found in (_power(f, x), _of_absolute(f, x), _exponential(f, x), _function(f, x), quadratic):
         if found is not None:
             return found
     return None
@@ -184,6 +187,78 @@ def _power(f: Expr, x: Sym) -> Entry | None:
             return None if parts is None else _root_entry(parts[0], parts[1], Int(-parts[2]), x)
         if linear_parts(den, x) is not None and not _scaled_variable(den, x):
             return _entry("reciprocal", den, x, ln_abs, lambda v: Frac(Int(1), v))
+    return None
+
+
+def _of_absolute(f: Expr, x: Sym) -> Entry | None:
+    """``\\int |u|^r\\,du = \\frac{u|u|^r}{r + 1}`` and ``\\int u|u|^r\\,du =
+    \\frac{|u|^{r+2}}{r + 2}``, also for ``\\sqrt{|u|}`` and ``\\frac{u^3}{|u|}``. An even power
+    of ``u`` is one of ``|u|``."""
+    bars = {n for _, n in f.walk() if isinstance(n, Apply) and n.fn == "abs" and depends(n, x)}
+    if len(bars) != 1:
+        return None
+    (bar,) = bars
+    assert isinstance(bar, Apply)
+    u = bar.args[0]
+    powers = _powers_of(f, u, bar)
+    if powers is None or powers[0].denominator != 1:
+        return None
+    n, r = powers
+    size = n - n % 2 + r  # what is left for |u|, next to u or alone
+
+    def integrand(v: Expr) -> Expr:
+        power = _absolute_power(v, size)
+        return power if n % 2 == 0 else mul(v, power) if size else v
+
+    def build(v: Expr) -> Expr:
+        if n % 2 == 0:
+            if size == -1:
+                return Frac(mul(v, ln_abs(v)), fn("abs", v))
+            return tidy(Frac(mul(v, _absolute_power(v, size)), num(size + 1)))
+        if size == -2:
+            return ln_abs(v)
+        return tidy(Frac(_absolute_power(v, size + 2), num(size + 2)))
+
+    return _entry("absolute", u, x, build, integrand)
+
+
+def _absolute_power(v: Expr, r: Fraction) -> Expr:
+    if r == 0:
+        return Int(1)
+    if r < 0:
+        return Frac(Int(1), _absolute_power(v, -r))
+    base = fn("abs", v)
+    if r.denominator == 2:
+        root = Root(base, Int(2))
+        whole = r - Fraction(1, 2)
+        return root if whole == 0 else Pow(base, num(r))
+    return base if r == 1 else Pow(base, num(r))
+
+
+def _powers_of(e: Expr, u: Expr, bar: Expr) -> tuple[Fraction, Fraction] | None:
+    """``(n, r)`` for ``u^n|u|^r``"""
+    if e == bar:
+        return Fraction(0), Fraction(1)
+    if e == u:
+        return Fraction(1), Fraction(0)
+    if e == Int(1):
+        return Fraction(0), Fraction(0)
+    if isinstance(e, (Pow, Root)):
+        inner = _powers_of(e.children()[0], u, bar)
+        k = rational(e.children()[1])
+        if inner is None or not k or (isinstance(e, Root) and inner[0]):
+            return None
+        k = 1 / k if isinstance(e, Root) else k
+        return (inner[0] * k, inner[1] * k) if k.denominator == 1 or not inner[0] else None
+    if isinstance(e, (Mul, Frac)):
+        parts = [_powers_of(k, u, bar) for k in e.children()]
+        known = [p for p in parts if p is not None]
+        if len(known) != len(parts):
+            return None
+        signs = [1, -1] if isinstance(e, Frac) else [1] * len(known)
+        n = sum((s * p[0] for s, p in zip(signs, known, strict=True)), Fraction(0))
+        r = sum((s * p[1] for s, p in zip(signs, known, strict=True)), Fraction(0))
+        return n, r
     return None
 
 
@@ -333,6 +408,12 @@ def _function(f: Expr, x: Sym) -> Entry | None:
             return _entry(kind, first.args[0], x, build, _pair(first.fn, second.fn))
     if isinstance(f, Frac) and f.num == Int(1):
         den = f.den
+        if isinstance(den, Apply) and den.fn in _RECIPROCALS and len(den.args) == 1:
+            kind = _RECIPROCALS[den.fn]
+            name = den.fn
+            return _entry(
+                kind, den.args[0], x, _FUNCTIONS[kind], lambda v: Frac(Int(1), fn(name, v))
+            )
         if (
             isinstance(den, Pow)
             and rational(den.exp) == 2
@@ -583,6 +664,7 @@ def _scaled(a: Expr, g: Expr, *, negative: bool = False) -> Expr:
 TABLE_KINDS: tuple[str, ...] = (
     "power",
     "reciprocal",
+    "absolute",
     "exp",
     "exp_base",
     *(k for k in _FUNCTIONS if k != "exp"),

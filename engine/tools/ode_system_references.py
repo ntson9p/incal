@@ -83,7 +83,7 @@ class System(Equation):
         self.calls = [to_sympy(ode.function(name)) for name in ode.names]
         gaps = []
         for eq in ode.equations:
-            gap = to_sympy(eq.lhs) - to_sympy(eq.rhs)
+            gap = (to_sympy(eq.lhs) - to_sympy(eq.rhs)).doit()
             for i, f in enumerate(self.calls):
                 for k in range(ode.orders[i], 0, -1):
                     gap = gap.subs(sympy.Derivative(f, (x, k)), jet(i, k))
@@ -193,11 +193,23 @@ class System(Equation):
             rows.append([o - base for o in others] + [v - base])
         return rows
 
+    def beginning(self, x0: float) -> State | None:
+        """The state at ``x0``, when it is given as it is; the equations can be nonlinear."""
+        said = {jet(i, k): v for i, k, at, v in self.asked if at == x0}
+        if self.bounds or len(self.asked) != self.n or set(said) != set(self.states):
+            return None
+        return tuple(said[s] for s in self.states)
+
     def beginnings(self, x0: float, free: Iterator[State]) -> Iterator[tuple[float, State]] | None:
+        start = self.beginning(x0)
+        if start is not None:
+            return ((x0, start) for _ in free)
         return _solved(self.rows(x0, self.asked), self.n, x0, free)
 
     def many(self, x0: float, asked: Sequence[Any]) -> int:
         """How many numbers the start leaves free."""
+        if asked and self.beginning(x0) is not None:
+            return 0
         rows = sympy.Matrix([[*r[:-1]] for r in self.rows(x0, asked)] or [[0.0] * self.n])
         return self.n - int(rows.rank(iszerofunc=lambda v: abs(v) < TINY)) if self.n else 0
 
@@ -269,7 +281,7 @@ def reference(row: dict[str, Any]) -> dict[str, Any] | str:
                 begun = eq.beginnings(x0, iter([s]))
                 assert begun is not None
                 starts += begun
-        for x, y in starts:
+        for x, y in dict.fromkeys(starts):
             for far in (FAR, -FAR) if eq.asked else (FAR,):
                 found = eq.path(x, y, far)
                 if found is not None and found not in runs:

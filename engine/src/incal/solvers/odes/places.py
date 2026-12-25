@@ -13,7 +13,7 @@ from typing import Final
 import mpmath
 
 from incal.core.steps import Step
-from incal.ir.nodes import And, Apply, Expr, Gt, Lt, Sym
+from incal.ir.nodes import And, Apply, Expr, Frac, Gt, Lt, Pow, Root, Sym
 from incal.ir.normal import rational_value
 from incal.ir.subst import free_letters, substitute
 from incal.solvers.integral.common import constant_coefficients
@@ -27,6 +27,7 @@ from incal.solvers.odes.common import (
     neat,
     product,
     quotient,
+    total,
     turned,
 )
 from incal.solvers.odes.higher_form import linear_form
@@ -36,6 +37,8 @@ from incal.verify.evaluate import Mpc, mp_value
 
 WAYS: Final = 3
 """Solutions of the equation on one interval that are looked at."""
+PLACES: Final = 3
+"""Intervals that are looked at."""
 HIGHEST: Final = 4
 """The degree of the factors whose zeros are looked for."""
 
@@ -65,6 +68,22 @@ class Place:
                 if sign:
                     put[n] = n.args[0] if sign > 0 else turned(n.args[0])
         self.dropped += put
+        return self._split_roots(neat(substitute(e, put))) if put else e
+
+    def _split_roots(self, e: Expr) -> Expr:
+        """``\\frac{\\sqrt{x + 1}}{\\sqrt{x - 1}}`` for ``\\sqrt{\\frac{x + 1}{x - 1}}``, and
+        ``\\ln(x + 1) - \\ln(x - 1)``, where both are positive"""
+        put: dict[Expr, Expr] = {}
+        for _, n in e.walk():
+            f = n.args[0] if isinstance(n, Apply) and n.fn == "ln" else None
+            if isinstance(f, Frac) and self._sign(f.num) == self._sign(f.den) == 1:
+                put[n] = total(Apply("ln", (f.num,)), turned(Apply("ln", (f.den,))))
+            inner = n.radicand if isinstance(n, Root) else n.base if isinstance(n, Pow) else None
+            if not isinstance(inner, Frac) or n in put or n.free_of(self.x):
+                continue
+            if self._sign(inner.num) == self._sign(inner.den) == 1:
+                kids = n.children()[1:]
+                put[n] = quotient(*(n.rebuild((f, *kids)) for f in (inner.num, inner.den)))
         return neat(substitute(e, put)) if put else e
 
     def _sign(self, e: Expr) -> int:
@@ -81,7 +100,7 @@ def on_an_interval(q: Question, solve: Method) -> Iterator[Solution]:
     """The solutions with constants, where the factor of the highest derivative is not 0:
     around the starting place, if there is one."""
     general = replace(q, ode=replace(q.ode, given=()))
-    for place in islice(_places(q), 2):
+    for place in islice(_places(q), PLACES):
         here = replace(general, plain=place.plain, integrals={}, missing=[])
         for found in islice(solve(here), WAYS):
             if not place.dropped:
@@ -109,7 +128,14 @@ def _front(q: Question) -> Expr | None:
         form = linear_form(q)
         return None if form is None else form.a[-1]
     s = slope_of(q)
-    return None if s is None or not s.n.free_of(q.y) else s.n
+    if s is None or not s.n.free_of(q.y):
+        return None
+    if not s.n.free_of(q.x):
+        return s.n
+    # y' = (x^2 - y) / (x(x^2 - 1)): the factor is in the denominators
+    below = [n.den for _, n in s.g.walk() if isinstance(n, Frac)]
+    parts = {f: None for d in below if d.free_of(q.y) for f in factors_of(d) if f != q.x}
+    return product(s.n, *parts)
 
 
 def _places(q: Question) -> Iterator[Place]:
@@ -167,6 +193,8 @@ def _wanted(q: Question, u: Expr, ends: list[Expr], values: list[Mpc]) -> Iterat
     for k in [i for i, v in enumerate(values[:-1]) if v >= 0][:1]:
         yield _between(x, ends, k + 1)
     yield _between(x, ends, len(ends))
+    if len(ends) == 2:
+        yield _between(x, ends, 1)
 
 
 def _between(x: Sym, ends: list[Expr], k: int) -> Expr:

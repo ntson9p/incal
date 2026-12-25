@@ -341,9 +341,15 @@ class Question:
             value = substitute(value, {Apply("abs", (v,)): v})
         value = short_roots(joined_roots(short_insides(shortest(value, expand(value)), v)))
         value = _without_log_factors(value, v)
+        if isinstance(value, Frac) and any(_is_fraction(t) for t in terms_of(value.num)):
+            value = shortest(value, simplified(value))
         if self.plain is not None and v == self.x:
             value = self.plain(value)
         return without_constants(value, v), (subproblem(goal, found),)
+
+
+def _is_fraction(e: Expr) -> bool:
+    return isinstance(e.arg if isinstance(e, Neg) else e, Frac)
 
 
 def _without_front(f: Expr, x: Sym) -> tuple[Expr, Expr]:
@@ -758,6 +764,9 @@ def short_numbers(e: Expr) -> Expr:
             whole = {p: _half_power(p) for _, p in n.walk() if isinstance(p, Pow)}
             found = neat(substitute(n, {p: v for p, v in whole.items() if v is not None}))
             surd = surd_of(found)
+            if surd is None and isinstance(n, (Add, Apply)):
+                inside = None  # each term on its own
+                continue
             short = n if surd is None else surd_expr(surd)
             if short != n and size(short) <= size(n) + 1:
                 put[n] = short

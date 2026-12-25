@@ -25,7 +25,24 @@ import mpmath
 
 from incal.core.steps import Derivation, Step, Verification, VStatus
 from incal.ir.build import add, frac, mul, neg, num, sub
-from incal.ir.nodes import And, Apply, Derivative, Eq, Expr, Int, Or, Pow, Root, Sym, Tuple
+from incal.ir.nodes import (
+    And,
+    Apply,
+    Derivative,
+    Eq,
+    Expr,
+    Ge,
+    Gt,
+    Int,
+    Le,
+    Lt,
+    Ne,
+    Or,
+    Pow,
+    Root,
+    Sym,
+    Tuple,
+)
 from incal.ir.normal import rational_value
 from incal.ir.subst import free_letters, substitute
 from incal.verify.affine_rows import DIGITS, Row, is_impossible, row, same_rows, without
@@ -44,6 +61,7 @@ from incal.verify.odes import (
     total_derivative,
     worst,
 )
+from incal.verify.positive import sign_where
 
 SAMPLES: Final = 3
 """Values of the letters of an equation with which the rows are compared."""
@@ -220,10 +238,11 @@ class LinearChecks(Checker):
         r = found[0].lhs
         assert isinstance(r, Sym)
         assert all(i.lhs == r for i in found)
-        conditions = (*self.conditions, *conditions_of(step.conditions_added))
+        if not all(self.is_known(c) for c in conditions_of(step.conditions_added)):
+            return _verdict(False, "a condition that the answer does not have")
         rows = derivatives_of(sub(eq.lhs, eq.rhs), r, degree)
         with mpmath.workdps(DIGITS):
-            for env in self.numbers([rows[0], *(i.rhs for i in found)], {r}, conditions):
+            for env in self.numbers([rows[0], *(i.rhs for i in found)], {r}, self.conditions):
                 values = [mp_value(i.rhs, env) for i in found]
                 known = [v for v in values if v is not None]
                 if len(known) < len(values):
@@ -233,6 +252,18 @@ class LinearChecks(Checker):
                 if not apart or 0 in times or sum(times) != degree:
                     return _verdict(False, "not every root of the equation")
         return _verdict(True, f"{degree} roots, each counted as often as it occurs")
+
+    def is_known(self, c: Expr) -> bool:
+        """The answer has this condition, or it follows from what the answer has: ``a \\ne 0``
+        from ``a > 0``."""
+        if c in self.conditions:
+            return True
+        if not isinstance(c, (Gt, Ge, Lt, Le, Ne)):
+            return False
+        sign = sign_where(sub(c.lhs, c.rhs), self.conditions)
+        if isinstance(c, Ne):
+            return sign != 0
+        return sign == (1 if isinstance(c, (Gt, Ge)) else -1)
 
     def times(self, rows: Sequence[Expr], r: Sym, root: Mpc, env: Mapping[Sym, Mpc]) -> int:
         """How often a root counts: so many derivatives are 0 there, the first one is the

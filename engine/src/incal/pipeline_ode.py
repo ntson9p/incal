@@ -17,9 +17,9 @@ from typing import Any, Final
 
 from incal.core.rules import Context, Solver
 from incal.core.steps import Derivation, Step, StepKind, Verification, VStatus
-from incal.ir.nodes import Apply, Approx, Expr, Gt, In, Int, Lt, Sym, Tuple
+from incal.ir.nodes import And, Apply, Approx, Expr, Gt, In, Int, Lt, Sym, Tuple
 from incal.ir.normal import rational_value
-from incal.ir.subst import substitute
+from incal.ir.subst import free_letters, substitute
 from incal.pipeline_analysis import unsolved
 from incal.pipeline_ode_decimals import decimal_answers
 from incal.pipeline_ode_series import series_answers
@@ -50,6 +50,7 @@ from incal.solvers.odes.undetermined import listed
 from incal.verify.check import SymbolicCheck, worst_status
 from incal.verify.intervals import UnsupportedError
 from incal.verify.ode_intervals import on_one_interval, only_one
+from incal.verify.ode_parametric import complete_with_slope, solves_with_slope
 from incal.verify.ode_solutions import EDGE, ELSEWHERE, SEVERAL, complete
 from incal.verify.ode_steps import verify_ode_steps
 from incal.verify.ode_values import complete_with_values
@@ -270,6 +271,8 @@ def _first(q: Question, found: Solution) -> tuple[Solution, Derivation, Verifica
     """This answer, or the one for ``x > 0`` only, with the given values."""
     for solution in (found, *_around_integrals(q, found), *_on_one_side(q, found)):
         general = replace(with_letters(q.ode, solution), ode=replace(q.ode, given=()))
+        if q.ode.given and any(isinstance(p, And) for p in solution.parts):
+            continue
         way = with_values if q.order == 1 else with_all_values
         for one in way(q, general) if q.ode.given else (general,):
             last = with_letters(one.ode or q.ode, one)
@@ -303,7 +306,10 @@ def _on_one_side(q: Question, found: Solution) -> Iterator[Solution]:
     side: Expr = Gt(q.x, Int(0))
     if q.order > 1 and all(eq.free_of(q.x) for eq in q.equation.children()):
         return  # every place is like any other one
-    for where in q.sides:
+    said = [c for s in found.steps for c in s.conditions_added]  # x > -1 for \\sqrt{x + 1}
+    known = {q.x, *q.ode.letters}
+    own = [c for c in said if q.x in free_letters(c) <= known and c not in found.conditions]
+    for where in dict.fromkeys((*q.sides, *own)):
         yield replace(found, conditions=(where, *found.conditions))
     if q.ode.given:
         at = rational_value(q.ode.given[0].at)
@@ -388,6 +394,8 @@ def _checked(
 ) -> tuple[Verification, Verification] | None:
     """The answer solves the equation, has the given values, and no solution is missing."""
     try:
+        if any(isinstance(p, And) for p in found.parts):
+            return _checked_with_slope(ode, found, symbolic) if not asked.given else None
         parts = branches(ode, either(found.parts))
         checks = [solves(ode, p, found.where, symbolic) for p in parts]
         if worst(checks).status not in _SHOWN:
@@ -403,6 +411,20 @@ def _checked(
     if whole.status not in _SHOWN and whole not in (SEVERAL, EDGE):
         return None
     return worst(checks), whole
+
+
+def _checked_with_slope(
+    ode: Ode, found: Solution, symbolic: SymbolicCheck | None
+) -> tuple[Verification, Verification] | None:
+    """The same for ``x = X(p)`` and ``y = Y(p)``."""
+    curve, *others = found.parts
+    points, said = solves_with_slope(ode, curve, found.where, symbolic)
+    parts = branches(ode, either(others)) if others else ()
+    checks = [said, *(solves(ode, p, found.where, symbolic) for p in parts)]
+    if points is None or worst(checks).status not in _SHOWN:
+        return None
+    whole = complete_with_slope(ode, points, parts, found.where)
+    return (worst(checks), whole) if whole.status in _SHOWN else None
 
 
 def _complete(ode: Ode, parts: Sequence[Branch], found: Solution) -> Verification:
@@ -446,6 +468,11 @@ def _notes(ode: Ode, found: Solution) -> list[Note]:
     elif found.constants:
         several = Tuple(found.constants)
         notes.append(("ode-several-constants", {"constants": _math(several)}))
+    curve = found.parts[0]
+    if isinstance(curve, And) and len(ode.names) == 1:
+        (letter,) = free_letters(curve.items[0]) - {ode.x, *ode.letters, *found.constants}
+        slope = ode.derivative(ode.names[0])
+        notes.append(("ode-with-parameter", {"p": _math(letter), "slope": _math(slope)}))
     if found.meaning:
         notes.append(("ode-constants-mean", {"meaning": _math(listed(found.meaning))}))
     opens = len(open_integrals(found.parts, ode.x))

@@ -24,10 +24,12 @@ class RNum:
 
 @dataclass(frozen=True, slots=True)
 class RLetter:
-    """One Latin letter, or a letter with a number as index (``x_0``, ``omega_0``)."""
+    """One Latin letter, or a letter with an index (``x_0``, ``omega_0``, ``T_a``).
+    ``function``: ``i`` stands for a function, as in ``\\frac{di}{dt}``."""
 
     name: str
     span: Span
+    function: bool = False
 
 
 @dataclass(frozen=True, slots=True)

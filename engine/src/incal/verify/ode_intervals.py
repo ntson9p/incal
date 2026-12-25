@@ -16,18 +16,20 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
+from fractions import Fraction
 from typing import Final, TypeGuard
 
 import mpmath
 
 from incal.core.steps import Verification, VStatus
-from incal.ir.build import sub
+from incal.ir.build import num, sub
 from incal.ir.nodes import And, Expr, Ge, Gt, Le, Lt, Ne, Sym
-from incal.ir.subst import substitute
+from incal.ir.subst import free_letters, substitute
 from incal.verify.analysis import function_domain
-from incal.verify.evaluate import Mpc, mp_value
+from incal.verify.check import conditions_hold, seed_for
+from incal.verify.evaluate import Mpc, exact_value, mp_value
 from incal.verify.intervals import UnsupportedError, derivative
-from incal.verify.odes import Branch, Ode, affine_root, jet, sides
+from incal.verify.odes import Branch, Ode, affine_root, draws, jet, sides
 from incal.verify.open_integrals import as_letters
 from incal.verify.real_values import undefined_at
 
@@ -39,6 +41,10 @@ CLOSER: Final = 70
 smaller after as many steps again goes to 0, also the one of ``\\sqrt[3]{u}``."""
 SMALLER: Final = mpmath.mpf(1) / 100
 NOTHING: Final = mpmath.mpf(10) ** -15
+NEXT: Final = Fraction(1, 10**9)
+"""A place next to the starting place."""
+SAMPLES: Final = 3
+"""Numbers that are tried in place of letters."""
 HALVES: Final = 30
 """Steps towards an end, or the place where a condition fails. The last one is far larger
 than :data:`NOTHING`: a value right next to a zero would be read as 0."""
@@ -50,6 +56,11 @@ class Way:
 
     parts: tuple[Expr, ...]
     sides: tuple[tuple[Expr, Expr], ...]
+
+    def at(self, put: dict[Expr, Expr]) -> Way:
+        """With numbers for the letters"""
+        pairs = tuple((substitute(a, put), substitute(b, put)) for a, b in self.sides)
+        return Way(tuple(substitute(e, put) for e in self.parts), pairs)
 
 
 type Ways = tuple[Way, ...]
@@ -100,6 +111,21 @@ def largest_interval(ways: Ways, x: Sym, at: Expr, where: Expr) -> Verification:
         elif not lo < start < hi:
             return _failed("the starting place is outside the interval")
         return largest_from(ways, x, start, (lo, hi))
+
+
+def largest_around(ode: Ode, branch: Branch, at: Expr, where: Expr) -> Verification:
+    """The same for a formula or a place with letters: ``r > 0`` for ``\\ln r`` around ``r =
+    a`` with ``a > 0``"""
+    ways = needed(ode, branch)
+    if not free_letters(at):
+        return largest_interval(ways, ode.x, at, where)
+    return _for_letters(
+        ode,
+        (at, where),
+        lambda put: largest_interval(
+            tuple(w.at(put) for w in ways), ode.x, substitute(at, put), substitute(where, put)
+        ),
+    )
 
 
 def largest_from(ways: Ways, x: Sym, start: Mpc, ends: tuple[Mpc, Mpc]) -> Verification:
@@ -185,13 +211,74 @@ def on_one_interval(ode: Ode, branch: Branch, conditions: Sequence[Expr]) -> Ver
     if any({*e.free_symbols()} - known for e in (formula, *places, *where)):
         several = len(places) > 1
         if several and (where or not always(needed(ode, branch), ode.x)):
-            raise UnsupportedError("an interval with letters")
+            return _with_numbers(ode, branch, places, where)
+        if where and not starts_inside(ode, where, places[0]):
+            return Verification(VStatus.FAILED, "the starting place is outside")
         return Verification(VStatus.PASSED, "one place, or a formula that always has a value")
     if where == [Ne(ode.x, places[0])]:
         return from_edge(ode, branch, places[0], where[0])
     return on_interval(
         needed(ode, branch), ode.x, places, where, is_edge=lambda at: _is_edge(ode, at)
     )
+
+
+def _with_numbers(
+    ode: Ode, branch: Branch, places: Sequence[Expr], where: Sequence[Expr]
+) -> Verification:
+    """Several places with letters in them or in the formula: ``y(a) = c`` and ``y(b) = d``.
+    The places must be in one interval for all numbers in place of the letters, and a few are
+    tried."""
+    ways = needed(ode, branch)
+
+    def check(put: dict[Expr, Expr]) -> Verification:
+        at = tuple(dict.fromkeys(substitute(e, put) for e in places))
+        inside = [substitute(c, put) for c in where]
+        return on_interval(tuple(w.at(put) for w in ways), ode.x, at, inside)
+
+    return _for_letters(ode, (*places, *where), check)
+
+
+def _for_letters(
+    ode: Ode, about: Sequence[Expr], check: Callable[[dict[Expr, Expr]], Verification]
+) -> Verification:
+    """The check for a few numbers in place of the letters."""
+    letters = {*ode.letters}
+    if any(free_letters(e) - {*letters, ode.x} for e in about):
+        raise UnsupportedError("an interval with constants")
+    seen = 0
+    for point in draws(about[0], about[-1], seed_for(about[0], about[-1]), *letters_of(ode)):
+        if not conditions_hold(ode.conditions, point):
+            continue
+        found = check({s: num(q) for s, q in point.items() if s in letters})
+        if found.status is VStatus.FAILED:
+            return found
+        seen += 1
+        if seen == SAMPLES:
+            break
+    if seen < SAMPLES:
+        raise UnsupportedError("letters without numbers that fit")
+    return Verification(VStatus.NUMERIC, f"an interval for {seen} values of the letters")
+
+
+def letters_of(ode: Ode) -> tuple[Expr, ...]:
+    return (*ode.letters, *ode.conditions)
+
+
+def starts_inside(ode: Ode, conditions: Sequence[Expr], at: Expr) -> bool:
+    """The conditions hold at the starting place or right next to it for some values of the
+    letters: ``kt < 2a`` does at ``t = 0`` when ``a > 0``, and ``kt < -2a`` does not."""
+    seen = False
+    for point in draws(at, at, seed_for(at, conditions[0]), *conditions, *ode.conditions):
+        if not conditions_hold(ode.conditions, point):
+            continue
+        place = exact_value(at, dict(point))
+        if place is None:
+            return True  # not a number that can be put in
+        seen = True
+        for aside in (0, NEXT, -NEXT):
+            if conditions_hold(tuple(conditions), {**point, ode.x: place + aside}):
+                return True
+    return not seen
 
 
 def on_interval(
@@ -492,6 +579,7 @@ __all__ = [
     "always",
     "from_edge",
     "has_values_between",
+    "largest_around",
     "largest_interval",
     "needed",
     "on_interval",
@@ -499,4 +587,5 @@ __all__ = [
     "one_side",
     "only_one",
     "slope_from",
+    "starts_inside",
 ]

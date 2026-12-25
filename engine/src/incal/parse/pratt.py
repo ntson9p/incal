@@ -399,7 +399,7 @@ class Parser:
             if slashed is not None:
                 return slashed
             self._advance()
-            return RLetter(t.text, t.span)
+            return RLetter(t.text, t.span, t.function)
         if t.kind is Kind.FN:
             return self._function()
         if t.kind is Kind.TEXT:
@@ -476,7 +476,7 @@ class Parser:
             return RNum(t.text, t.span)
         if t.kind is Kind.LETTER:
             self._advance()
-            return RLetter(t.text, t.span)
+            return RLetter(t.text, t.span, t.function)
         if t.kind is Kind.CMD and t.text in vocab.ATOMS:
             self._advance()
             return RAtom(t.text, t.span)
@@ -1056,7 +1056,9 @@ class Parser:
             self._advance()
         v = self._advance()
         end = self._advance().end if braced else v.end
-        var: _Var = RLetter(v.text, v.span) if v.kind is Kind.LETTER else RAtom(v.text, v.span)
+        var: _Var = (
+            RLetter(v.text, v.span, v.function) if v.kind is Kind.LETTER else RAtom(v.text, v.span)
+        )
         return var, end
 
     def _limit(self) -> RLimit:
@@ -1716,7 +1718,7 @@ def _nest(
 
 
 def _letter_of(t: Token) -> _Var:
-    return RLetter(t.text, t.span) if t.kind is Kind.LETTER else RAtom(t.text, t.span)
+    return RLetter(t.text, t.span, t.function) if t.kind is Kind.LETTER else RAtom(t.text, t.span)
 
 
 # -- token scans ---------------------------------------------------------------
@@ -1880,7 +1882,7 @@ def _leads_with_marker(raw: Raw) -> bool:
 def _single_variable(raw: Raw) -> str | None:
     """The name if ``raw`` is one letter that could be a function name."""
     raw = strip(raw)
-    if isinstance(raw, RLetter) and raw.name not in "dei":
+    if isinstance(raw, RLetter) and (raw.function or raw.name not in ("d", "e", "i")):
         return raw.name
     if isinstance(raw, RAtom) and raw.name in vocab.GREEK:
         return raw.name

@@ -218,8 +218,8 @@ def test_the_answer_says_which_letters_are_constants(
 
 
 def test_a_step_that_an_engine_found_is_a_gap() -> None:
-    """The integral of ``\\sqrt{|t|}/t^2`` has no steps, so the solution has not all of them."""
-    document = solve(r"2tx'=x,\ ty'=x+y")
+    """This integral has no steps, so the solution has not all of them."""
+    document = solve(r"x'=x,\ y'=\frac{1}{(1+t^2)(t^2-2)^2}")
     assert document["status"] == "partial_steps"
     assert statuses(document["steps"]) <= {"passed", "numeric"}
 

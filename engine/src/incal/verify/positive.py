@@ -9,7 +9,7 @@ from fractions import Fraction
 
 from incal.algebra.terms import Term, expand, is_positive, read_sum, write_sum
 from incal.ir.build import num, sub
-from incal.ir.nodes import Apply, Expr, Frac, Gt, Int, Lt, Root, Sym
+from incal.ir.nodes import Add, Apply, Expr, Frac, Gt, Int, Lt, Pow, Root, Sym
 from incal.ir.subst import free_letters, substitute
 
 
@@ -30,6 +30,8 @@ def sign_where(e: Expr, conditions: Iterable[Expr]) -> int:
         times = _multiple(e, g)
         if times:
             return 1 if times > 0 else -1
+    if (whole := _of_squares(e, gaps)) != 0:
+        return whole
     positive: set[Expr] = set()
     put: dict[Expr, Expr] = {}
     for gap in sorted(gaps, key=lambda g: len(free_letters(g))):
@@ -52,6 +54,27 @@ def sign_where(e: Expr, conditions: Iterable[Expr]) -> int:
     terms = [_sign_of_term(t, positive) for t in read_sum(expand(substitute(e, put)))]
     signs = {sign for sign, _ in terms}
     return signs.pop() if len(signs) == 1 and any(sure for _, sure in terms) else 0
+
+
+def _of_squares(e: Expr, gaps: Iterable[Expr]) -> int:
+    r"""The sign of a sum with squares in it that must not be multiplied out: ``(k -
+    m\omega^2)^2 + c^2\omega^2`` is positive for ``c > 0`` and ``\omega > 0``."""
+    if not isinstance(e, Add) or not any(_is_square(t) for t in e.terms):
+        return 0
+    known: set[Expr] = {g for g in map(expand, gaps) if isinstance(g, Sym)}
+    sure = False
+    for t in e.terms:
+        if _is_square(t):
+            continue
+        signs = [_sign_of_term(s, known) for s in read_sum(expand(t))]
+        if any(sign < 1 for sign, _ in signs):
+            return 0
+        sure = sure or any(s for _, s in signs)
+    return 1 if sure else 0
+
+
+def _is_square(e: Expr) -> bool:
+    return isinstance(e, Pow) and isinstance(e.base, Add) and e.exp == Int(2)
 
 
 def _above_zero(c: Expr) -> Expr | None:

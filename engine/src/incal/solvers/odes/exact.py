@@ -6,10 +6,13 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from dataclasses import dataclass
+from fractions import Fraction
 
 from incal.algebra.terms import expand
 from incal.core.steps import Step
+from incal.ir.build import num, power
 from incal.ir.nodes import Apply, Derivative, Eq, Expr, Frac, Integral, Meta, Neg, Sym
+from incal.ir.normal import rational_value
 from incal.ir.subst import substitute
 from incal.solvers.integral.common import derivative
 from incal.solvers.odes.common import (
@@ -31,6 +34,7 @@ from incal.solvers.odes.reading import constants_where, slope_of
 from incal.solvers.odes.relation import Right, exponential
 from incal.solvers.odes.separable import finished
 from incal.solvers.odes.separate import separate
+from incal.solvers.odes.substitution import one_power
 
 PARTIAL = Meta(hints=("partial",))
 PRIME = Meta(hints=("prime",))
@@ -70,6 +74,9 @@ def with_factor(q: Question) -> Iterator[Solution]:
         return
     for factor in _factors(q, form):
         yield from _with_factor(q, form, factor, _on_one_side(q, form))
+    powers = _powers_of_both(q, form)
+    if powers is not None:
+        yield from _with_powers(q, form, *powers, _on_one_side(q, form))
 
 
 def _is_linear(q: Question) -> bool:
@@ -85,6 +92,9 @@ def _form(q: Question) -> _Form | None:
     s = slope_of(q)
     if s is None or (s.m.free_of(q.y) and s.n.free_of(q.y)):
         return None
+    given = _Form(s.m, s.n)
+    if not s.n.free_of(q.y) and _is_exact(q, given) is not None:
+        return given  # clearing the fractions could end that
     if isinstance(s.g, Frac) and not s.g.den.free_of(q.y):  # y' = \\frac{x - y}{x + y}
         return _Form(neat(minus(s.g.num)), s.g.den)
     if isinstance(s.g, Neg) and isinstance(s.g.arg, Frac) and not s.g.arg.den.free_of(q.y):
@@ -181,6 +191,88 @@ def _with_factor(
     yield from _solved(q, new, steps, _lost_with(q, value))
 
 
+def _powers_of_both(q: Question, form: _Form) -> tuple[int, int] | None:
+    """``(a, b)`` with the factor ``x^a y^b`` when ``M`` and ``N`` are sums of powers: the
+    coefficients of ``x^p y^q`` in ``(\\mu M)_y`` and ``(\\mu N)_x`` have to be the same."""
+    m, n = _by_powers(q, form.m), _by_powers(q, form.n)
+    if m is None or n is None:
+        return None
+    rows: list[tuple[Fraction, Fraction, Fraction]] = []
+    for p, k in sorted({(p, k - 1) for p, k in m} | {(p - 1, k) for p, k in n}):
+        above, beside = m.get((p, k + 1), Fraction(0)), n.get((p + 1, k), Fraction(0))
+        rows.append((beside, -above, (k + 1) * above - (p + 1) * beside))
+    for i, (a1, b1, c1) in enumerate(rows):
+        for a2, b2, c2 in rows[i + 1 :]:
+            det = a1 * b2 - a2 * b1
+            if det:
+                a, b = (c1 * b2 - c2 * b1) / det, (a1 * c2 - a2 * c1) / det
+                good = all(u * a + v * b == w for u, v, w in rows)
+                whole = a.denominator == b.denominator == 1
+                return (int(a), int(b)) if good and whole else None
+    return None
+
+
+def _by_powers(q: Question, e: Expr) -> dict[tuple[Fraction, Fraction], Fraction] | None:
+    """``{(2, 1): 4}`` for ``4x^2 y``"""
+    out: dict[tuple[Fraction, Fraction], Fraction] = {}
+    for t in terms_of(expand(e)):
+        in_y = one_power(t, q.y)
+        in_x = None if in_y is None else one_power(in_y[0], q.x)
+        c = None if in_x is None else rational_value(neat(in_x[0]))
+        if in_y is None or in_x is None or c is None:
+            return None
+        key = (in_x[1], in_y[1])
+        out[key] = out.get(key, Fraction(0)) + c
+    return out
+
+
+def _with_powers(q: Question, form: _Form, a: int, b: int, steps: list[Step]) -> Iterator[Solution]:
+    """The factor ``x^a y^b``."""
+    value = neat(product(_whole_power(q.x, a), _whole_power(q.y, b)))
+    new = _Form(_times(value, form.m), _times(value, form.n))
+    if _is_exact(q, new) is None:
+        return
+    mu = q.names.new("mu nu")
+    before = steps[-1].after if steps else q.ode.equations[0]
+    params = {"mu": mu, "a": num(a), "b": num(b)}
+    said = Eq(mu, value)
+    steps.append(q.fact("exact-factor", before, said, params, key="exact-factor-powers"))
+    steps.append(q.fact("exact-multiply", before, new.statement(q), {"mu": mu}))
+    yield from _solved(q, new, steps, _lost_with(q, value))
+
+
+def with_circle(q: Question) -> Iterator[Solution]:
+    """``x\\,dy - y\\,dx = (x^2 + y^2)\\,dy``: with the factor ``\\frac{1}{x^2 + y^2}`` the left
+    side is ``d\\arctan\\frac{y}{x}``."""
+    form = _form(q)
+    square = total(power(q.x, 2), power(q.y, 2))
+    if form is None or _is_exact(q, form) is not None:
+        return
+    value = Frac(ONE, square)
+    for k in (ONE, Neg(ONE)):  # M = -y + (x^2 + y^2) m and N = x + (x^2 + y^2) n, or -M and -N
+        first, second = product(k, Neg(q.y)), product(k, q.x)
+        m, n = (
+            neat(quotient(expand(total(e, minus(part))), square))
+            for e, part in ((form.m, first), (form.n, second))
+        )
+        new = _Form(total(quotient(first, square), m), total(quotient(second, square), n))
+        if not any(isinstance(e, Frac) for e in (m, n)) and _is_exact(q, new) is not None:
+            break
+    else:
+        return
+    steps = _on_one_side(q, form)
+    mu = q.names.new("mu nu")
+    before = steps[-1].after if steps else q.ode.equations[0]
+    params = {"mu": mu, "square": square}
+    steps.append(q.fact("exact-factor", before, Eq(mu, value), params, key="exact-factor-circle"))
+    steps.append(q.fact("exact-multiply", before, new.statement(q), {"mu": mu}))
+    yield from _solved(q, new, steps, (), y_first=True)  # \\arctan\\frac{y}{x}
+
+
+def _whole_power(v: Expr, n: int) -> Expr:
+    return power(v, n) if n >= 0 else Frac(ONE, power(v, -n))
+
+
 def _times(factor: Expr, e: Expr) -> Expr:
     """Term by term: ``3x^2 y + xy^2`` for ``x(3xy + y^2)``."""
     parts = total(*(neat(product(factor, t)) for t in terms_of(expand(e))))
@@ -205,7 +297,7 @@ def _lost_with(q: Question, factor: Expr) -> tuple[Eq, ...]:
 
 # -- the function F --------------------------------------------------------------------------------
 def _solved(
-    q: Question, form: _Form, steps: list[Step], lost: tuple[Eq, ...]
+    q: Question, form: _Form, steps: list[Step], lost: tuple[Eq, ...], *, y_first: bool = False
 ) -> Iterator[Solution]:
     names = q.names
     before = steps[-1].after if steps else q.ode.equations[0]
@@ -215,7 +307,7 @@ def _solved(
     steps = [*steps, q.fact("exact-test", before, test, {"m": form.m, "n": form.n, "both": both})]
     f, g = names.new("F G H"), names.new("g h k").name
     ways = ((q.x, q.y, form.m, form.n), (q.y, q.x, form.n, form.m))
-    for v, other, one, two in ways:
+    for v, other, one, two in reversed(ways) if y_first else ways:
         found = _potential(q, v, other, one, two, f, g, test)
         if found is not None:
             value, own = found
@@ -302,7 +394,10 @@ def _not_in(q: Question, value: Expr, lost: tuple[Eq, ...]) -> tuple[Eq, ...]:
 
 
 def _has_value(e: Expr) -> bool:
-    return not any(isinstance(n, Frac) and same(n.den, ZERO) for _, n in e.walk())
+    """No division by 0 and no ``\\ln|0|``"""
+    below = [n.den for _, n in e.walk() if isinstance(n, Frac)]
+    inside = [n.args[0] for _, n in e.walk() if isinstance(n, Apply) and n.fn == "ln"]
+    return not any(same(at, ZERO) for at in below + inside)
 
 
-__all__ = ["exact", "with_factor", "written_exactly"]
+__all__ = ["exact", "with_circle", "with_factor", "written_exactly"]

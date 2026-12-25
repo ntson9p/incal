@@ -748,6 +748,9 @@ def _symbol(name: str) -> str:
     letter, _, index = name.partition("_")
     if letter and (index.isdigit() or (len(index) == 1 and index.isalpha())):
         return f"{_symbol(letter)}_{{{index}}}"  # x_0 is written x_{0}, x_n x_{n}
+    if letter and index.isalpha():
+        shown = f"\\{index}" if index in greek or index == "infty" else f"\\text{{{index}}}"
+        return f"{_symbol(letter)}_{{{shown}}}"  # T_{\\infty}, T_{\\text{env}}
     if len(name) == 1:
         return name
     return f"\\mathrm{{{name}}}"

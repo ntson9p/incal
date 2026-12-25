@@ -393,6 +393,9 @@ class _Acc:
                 self.mul_power(base.radicand, Fraction(q))
             else:  # \\sqrt{-x}\\sqrt{-x} = -x
                 t = _read_term(base.radicand, Options())
+                if not t.coef and q < 0:  # \\frac{1}{\\sqrt{x - x}^2} has no value
+                    self.exps[key] = exp
+                    continue
                 self.coef *= t.coef**q
                 for b, x in t.factors:
                     self.mul_power(

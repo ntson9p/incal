@@ -34,7 +34,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from incal.parse.differentials import has_differentials, is_form
+from incal.parse.differentials import has_differentials, is_form, rows_of
 from incal.parse.errors import ParseError, Span
 from incal.parse.interpret import (
     ABS_BARS,
@@ -45,7 +45,7 @@ from incal.parse.interpret import (
 )
 from incal.parse.normalize import normalize
 from incal.parse.pratt import MAX_DEPTH, MAX_DIGITS, Parser
-from incal.parse.raw import Raw, RSystem
+from incal.parse.raw import Raw, RSystem, RTuple
 from incal.parse.result import Assumption, ParseResult
 from incal.parse.system import system_rows
 from incal.parse.tokens import Kind, Token, scan
@@ -123,14 +123,18 @@ def _read(
     """
     system = system_rows(tokens, source)
     if system is not None:
-        rows, span = system
+        rows, span, rest = system
         raws: list[Raw] = []
         found: list[Assumption] = []
         for row in rows:
             raw_row, extra_row = _read(row, source, overrides, differentials=differentials)
             raws.append(raw_row)
             found.extend(extra_row)
-        return RSystem(tuple(raws), span), found
+        if not rest:
+            return RSystem(tuple(raws), span), found
+        after, extra_rest = _read(rest, source, overrides, differentials=differentials)
+        items = (*raws, *rows_of(after))  # as if there were commas between the lines
+        return RTuple(items, None, (span[0], after.span[1])), [*found, *extra_rest]
 
     def reader(flip_bar: int | None = None) -> Parser:
         return Parser(tokens, source, flip_bar=flip_bar, differentials=differentials)

@@ -35,6 +35,8 @@ class Token:
 
     ``space``: a spacing command such as ``\\,`` stood right before it
     (set by normalization; it ends an unbracketed function argument).
+    ``function``: the letter is an unknown function (``i`` in ``\\frac{di}{dt}``,
+    set by normalization), not the imaginary unit.
     """
 
     kind: Kind
@@ -42,6 +44,7 @@ class Token:
     start: int
     end: int
     space: bool = field(default=False, compare=False)
+    function: bool = field(default=False, compare=False)
 
     @property
     def span(self) -> Span:

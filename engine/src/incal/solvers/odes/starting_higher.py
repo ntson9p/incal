@@ -56,6 +56,7 @@ from incal.solvers.system.common import items_of
 from incal.solvers.system.solver import solve_system
 from incal.verify.evaluate import mp_value
 from incal.verify.odes import Given
+from incal.verify.positive import sign_where
 
 WAYS: Final = 4
 """Values of a constant that are tried."""
@@ -152,12 +153,23 @@ def _plain(e: Expr) -> Expr:
 
 def value_at(e: Expr, q: Question, g: Given) -> Expr:
     """The value at the place, as a sum of the constants: ``C_1 + C_2``"""
-    found = evaluated(neat(evaluated(substitute(e, {q.x: g.at}))))
+    found = evaluated(neat(evaluated(_without_bars(q, substitute(e, {q.x: g.at})))))
     letters = [s for s in free_letters(found) if s not in set(q.ode.letters)]
     form = form_of(found, sorted(letters, key=lambda s: s.name)) if letters else None
     if form is not None:
         return form_expr({s: evaluated(neat(c)) for s, c in form.items()})
     return evaluated(neat(found))
+
+
+def _without_bars(q: Question, e: Expr) -> Expr:
+    """``\\ln a`` for ``\\ln|a|`` when the question says ``a > 0``"""
+    put: dict[Expr, Expr] = {}
+    for _, n in e.walk() if q.ode.conditions else ():
+        if isinstance(n, Apply) and n.fn == "abs":
+            sign = sign_where(n.args[0], q.ode.conditions)
+            if sign:
+                put[n] = n.args[0] if sign > 0 else turned(n.args[0])
+    return substitute(e, put) if put else e
 
 
 # -- the constants ---------------------------------------------------------------------------------

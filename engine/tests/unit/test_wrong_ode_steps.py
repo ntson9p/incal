@@ -101,6 +101,32 @@ EQUATIONS = [
     r"y''=(1+(y')^2)^{\frac{3}{2}}",
     r"y''=-\frac{2}{y^3},\ y(0)=1,\ y'(0)=1",
     r"y'''-(a+b)y''+aby'=0",
+    r"y(1+2xy)\,dx+x(1-xy)\,dy=0",
+    r"x+yy'=x(x^2+y^2)^2",
+    r"e^{y'}=x",
+    r"(y')^3-x^2y'=0",
+    r"y''=e^y",
+    r"y''+e^y=0,\ y(0)=0,\ y'(0)=0",
+    r"x(y')^2-2yy'+x=0",
+    r"x=(y')^3+2y'",
+    r"y=2xy'-3(y')^2",
+    r"m\ddot{x}+c\dot{x}+kx=F_0\cos(\omega t),\ m>0,\ c>0,\ k>0,\ \omega>0",
+    r"y''=1+(y')^2,\ y(0)=0,\ y'(0)=1",
+    r"y''=e^y,\ y(0)=0,\ y'(0)=\sqrt{2}",
+    r"(1+x^2)y''+1+(y')^2=0",
+    r"2x(1-x)y''+(1-2x)y'+2y=0",
+    r"yy''-(y')^2=y^2\ln y",
+    r"(y'-3)(y'+e^x)=0",
+    r"(y'-1)(y'-x)(y'+y)=0",
+    r"(y'-x)^2=0",
+    r"y''-a^2y=e^{ax},\ a>0",
+    r"y''=-2y^{-3}",
+    r"y=xy'-\sqrt{y'}",
+    r"x\,dy-y\,dx=(x^2+y^2)\,dy",
+    r"y(2x^2y^3+3)\,dx+x(x^2y^3-1)\,dy=0",
+    r"y^2\,dx+(xy-1)\,dy=0",
+    r"y'=\sqrt{\frac{y}{x+1}}",
+    r"y'=\sqrt{\frac{1-y^2}{1-x^2}}",
 ]
 
 Checked = tuple[Derivation, Ode, tuple[Expr, ...]]
@@ -156,7 +182,7 @@ def _wrong(step: Step, x: Sym) -> Iterator[Step]:
             else _changed(step.after, x, times, step.rule_id)
         )
         # 0·x is still 0
-        if after is not None and "0*x" not in to_text(after):
+        if after is not None and f"0*{x.name}" not in to_text(after):
             yield replace(step, after=after, children=())
     for i, (name, value) in enumerate(step.bindings):
         if name in ("at", "value"):

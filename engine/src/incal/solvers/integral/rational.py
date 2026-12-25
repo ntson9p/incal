@@ -567,7 +567,7 @@ def _linear_over_quadratic(node: Integral, search: Search) -> Iterator[Derivatio
         return
     inner, key = den, "int-split-derivative"
     if isinstance(den, Pow) and (base := as_poly(den.base, x)) is not None:
-        if poly.degree(base) != 2 or not base[1] or base[1] ** 2 >= 4 * base[0] * base[2]:
+        if poly.degree(base) != 2 or not base[1] or _splits(base):
             return  # \\frac{3x + 1}{(x^2 + 4)^2} is split into its two terms
         d, inner, key = base, den.base, "int-split-derivative-power"
     if poly.degree(d) != 2:
@@ -678,10 +678,16 @@ def _reduction_formula() -> Eq:
     )
 
 
+def _splits(q: Poly) -> bool:
+    """A quadratic that is a product of factors with rational numbers"""
+    c, b, a = q
+    return _rational_sqrt(b * b - 4 * a * c) is not None
+
+
 def _quadratic_power(node: Integral, search: Search) -> Iterator[Derivation]:
-    """``∫ \\frac{dx}{q^n}`` for ``q = a((x + h)^2 + k)`` with ``k > 0`` and
-    ``n ≥ 2``: the reduction formula (from integration by parts) lowers
-    ``n`` by one; ``n = 1`` is an arctangent."""
+    """``∫ \\frac{dx}{q^n}`` for ``q = a((x + h)^2 + k)`` and ``n ≥ 2``: the reduction
+    formula (from integration by parts) lowers ``n`` by one; ``n = 1`` is an arctangent, or
+    a logarithm when ``q`` has irrational roots (``x^2 - 2``)."""
     x, f = node.var, node.expr
     if not (isinstance(f, Frac) and f.num == Int(1) and isinstance(f.den, Pow)):
         return
@@ -692,7 +698,7 @@ def _quadratic_power(node: Integral, search: Search) -> Iterator[Derivation]:
     c, b, a = p
     h = b / (2 * a)
     k = c / a - h * h
-    if k <= 0:
+    if _splits(p):
         return
     n = int(exp)
     u = tidy(add(x, num(h))) if h else x

@@ -43,6 +43,7 @@ GRID: Final = (
 """The places between which zeros are looked for: close together from -10 to 10, up to
 about a million outside."""
 ASIDE: Final = mpmath.mpf(10) ** -6
+TINY: Final = mpmath.mpf(10) ** -30
 LOWEST_STEPS: Final = 130
 EDGE_STEPS: Final = 24
 EARLY: Final = 14
@@ -92,13 +93,29 @@ def roots(coefficients: Sequence[Mpc]) -> tuple[Mpc, ...]:
     """All roots, the complex ones too."""
     if len(coefficients) < 2:
         return ()
+    if not coefficients[-1] or abs(coefficients[-1]) < TINY * max(map(abs, coefficients)):
+        return (*roots(coefficients[:-1]), mpmath.mpf(0))
     if len(coefficients) == 2:
         return (-coefficients[1] / coefficients[0],)
     if len(coefficients) == 3:
         a, b, c = coefficients
         root = mpmath.sqrt(b * b - 4 * a * c)
         return ((-b - root) / (2 * a), (-b + root) / (2 * a))
-    return tuple(mpmath.polyroots(list(coefficients), maxsteps=200, extraprec=100))
+    for steps, more in ((200, 100), (1000, 600)):  # roots that are the same are found slowly
+        try:
+            return tuple(mpmath.polyroots(list(coefficients), maxsteps=steps, extraprec=more))
+        except mpmath.libmp.NoConvergence:
+            continue
+    raise UnsupportedError("roots that were not found")
+
+
+def discriminant(coefficients: Sequence[Mpc]) -> Mpc:
+    """0 where two roots of degree 2 or 3 are the same; much faster than the roots."""
+    if len(coefficients) == 3:
+        a, b, c = coefficients
+        return b * b - 4 * a * c
+    a, b, c, d = coefficients
+    return 18 * a * b * c * d - 4 * (b**3 * d + a * c**3) + (b * c) ** 2 - 27 * (a * d) ** 2
 
 
 def real_roots(coefficients: Sequence[Mpc]) -> tuple[Mpc, ...]:
@@ -261,6 +278,24 @@ def isolate(e: Expr, c: Sym, target: Expr) -> tuple[Expr, ...]:
     return _quadratic(cleared(gap, c), c)
 
 
+def only_value(e: Expr, c: Sym, target: Expr) -> Expr | None:
+    """The only ``c`` with ``e = target``, when ``e`` takes every value once: ``e^{x - y}`` for
+    ``\\ln c = x - y``. The value may have to be tested, as for ``\\sqrt c = -1``."""
+    if e == c:
+        return target
+    kids = [k for k in e.children() if not k.free_of(c)]
+    if len(kids) != 1:
+        return None
+    if isinstance(e, Apply):
+        once = e.fn in {"ln", "exp"}
+    elif isinstance(e, Pow):
+        once = e.exp is kids[0] and (e.base == Const(ConstKind.E) or isinstance(e.base, Int))
+    else:
+        once = isinstance(e, (Neg, Add, Mul, Frac, Root))
+    step = _undo(e, kids[0], target) if once else None
+    return None if step is None or len(step) != 1 else only_value(kids[0], c, step[0])
+
+
 def cleared(e: Expr, c: Sym) -> Expr:
     """``e`` without denominators, and without a square root around ``c``. It is 0
     wherever ``e`` is; for the other sign of the root it can be 0 in more places."""
@@ -399,6 +434,7 @@ def critical(e: Expr, *, soft: bool = True) -> tuple[Expr, ...]:
 __all__ = [
     "cleared",
     "critical",
+    "discriminant",
     "isolate",
     "nearest",
     "polynomial",

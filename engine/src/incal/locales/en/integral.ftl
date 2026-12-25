@@ -26,6 +26,9 @@ int-table-power = We use the power rule for integrals { $formula }, which holds 
 int-table-reciprocal = We use { $formula }; the absolute value makes the formula hold for negative values too.
     .title = Integral of the reciprocal
 
+int-table-absolute = We use { $formula }. The derivative of \(|x|\) is 1 for positive and −1 for negative values, so the formula holds on both sides of 0.
+    .title = Integral with an absolute value
+
 int-table-exp = We use the integral of the exponential function: { $formula }.
     .title = Integral of the exponential
 
@@ -183,6 +186,12 @@ int-rewrite-simplify = We simplify the integrand first: { $f } = { $g }.
 
 int-exp-log = We split the exponent and write each exponential of a logarithm as a power, { $rule }, which holds wherever the logarithm is defined: { $f } = { $g }.
     .title = Exponentials of logarithms
+
+int-fourth-powers = The denominator is a difference of two squares, so we split the fraction into two with { $a } squared: { $f } = { $g }.
+    .title = Split the fraction
+
+int-one-root = We put both linear terms under one root, { $root }, which holds wherever the integrand has a value: { $f } = { $g }.
+    .title = One root
 
 int-root-as-power = We write the root as a power, { $rule }; both sides are defined for the same values, where the base is not negative.
     .title = Write the root as a power

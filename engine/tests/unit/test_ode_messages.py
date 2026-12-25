@@ -60,6 +60,17 @@ FIRST_ORDER = [
     r"y=xy'+\sqrt{1+(y')^2}",
     r"y\,dx=2(x+y)dy",
     r"yy'=y",
+    r"y(1+2xy)\,dx+x(1-xy)\,dy=0",
+    r"x+yy'=x(x^2+y^2)^2",
+    r"e^{y'}=x",
+    r"(y')^3-x^2y'=0",
+    r"(y'-3)(y'+e^x)=0",
+    r"y''=e^y",
+    r"y''+e^y=0,\ y(0)=0,\ y'(0)=0",
+    r"x(y')^2-2yy'+x=0",
+    r"x=(y')^3+2y'",
+    r"y=2xy'-3(y')^2",
+    r"x\,dy-y\,dx=(x^2+y^2)\,dy",
 ]
 
 HIGHER_ORDER = [
@@ -98,6 +109,12 @@ HIGHER_ORDER = [
     r"y''=(1+(y')^2)^{\frac{3}{2}}",
     r"y''=-\frac{1}{y^3}",
     r"xyy''-x(y')^2=yy'",
+    r"m\ddot{x}+c\dot{x}+kx=F_0\cos(\omega t),\ m>0,\ c>0,\ k>0,\ \omega>0",
+    r"y''=1+(y')^2,\ y(0)=0,\ y'(0)=1",
+    r"y''=e^y,\ y(0)=0,\ y'(0)=\sqrt{2}",
+    r"(1+x^2)y''+1+(y')^2=0",
+    r"2x(1-x)y''+(1-2x)y'+2y=0",
+    r"(x^5-8x^2-3x)y''-(6x^4-24x-6)y'+12x^3y=0",  # two polynomials
 ]
 
 SYSTEMS = [
@@ -158,8 +175,8 @@ BY_SERIES = [
 @pytest.mark.parametrize(
     ("file", "equations", "messages"),
     [
-        ("odes.ftl", FIRST_ORDER, 106),
-        ("odes_higher.ftl", HIGHER_ORDER, 85),
+        ("odes.ftl", FIRST_ORDER, 125),
+        ("odes_higher.ftl", HIGHER_ORDER, 92),
         ("odes_systems.ftl", SYSTEMS, 34),
         ("odes_open.ftl", WITHOUT_FORMULA, 4),
         ("odes_series.ftl", BY_SERIES, 50),

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
+from functools import cached_property
 from typing import Final
 
 from incal.core.steps import Derivation, Step, Verification, VStatus
@@ -23,7 +24,10 @@ from incal.ir.nodes import (
     Derivative,
     Eq,
     Expr,
+    Gt,
+    Int,
     Integral,
+    Lt,
     Or,
     Pow,
     Sym,
@@ -32,6 +36,7 @@ from incal.ir.nodes import (
 from incal.ir.subst import free_letters, substitute
 from incal.verify.check import SymbolicCheck, equivalent, verify_derivation
 from incal.verify.intervals import UnsupportedError, derivative
+from incal.verify.ode_parametric import points_of, solves_with_slope
 from incal.verify.odes import (
     Ode,
     affine_root,
@@ -46,6 +51,7 @@ from incal.verify.odes import (
     worst,
 )
 from incal.verify.open_integrals import as_letters
+from incal.verify.positive import sign_where
 
 FINE: Final = (VStatus.PASSED, VStatus.NUMERIC)
 INNER: Final = ("ode.inner", "ode.case", "ode.again")
@@ -98,8 +104,15 @@ class Checker:
         return replace(step, children=inner, verification=found)
 
     def says_same(self, a: Expr, b: Expr) -> Verification:
-        a, b, *where = as_letters((a, b, *self.conditions), self.ode.x)
+        a, b, *where = as_letters((a, b, *self.conditions, *self.signs), self.ode.x)
         return equivalent(a, b, self.symbolic, tuple(where))
+
+    @cached_property
+    def signs(self) -> tuple[Expr, ...]:
+        """``b > 0`` for ``b > a`` and ``a > 0``: a statement may have ``b`` in it alone."""
+        found = {s: sign_where(s, self.ode.conditions) for s in self.ode.letters}
+        new = (Gt(s, Int(0)) if k > 0 else Lt(s, Int(0)) for s, k in found.items() if k)
+        return tuple(c for c in new if c not in self.ode.conditions)
 
     def inside(self, step: Step) -> tuple[Step, ...]:
         """The steps of an integral, or of an equation for the letter ``y`` or for a constant."""
@@ -135,6 +148,8 @@ class Checker:
 
     def holds(self, e: Expr) -> Verification:
         """The statement is true for solutions of the equation."""
+        if isinstance(e, And) and points_of(self.ode, e):
+            return solves_with_slope(self.ode, e, self.conditions, self.symbolic)[1]
         if isinstance(e, (Or, And, Tuple)):
             return worst([self.holds(item) for item in e.children()])
         assert isinstance(e, Eq)

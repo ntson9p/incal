@@ -10,6 +10,7 @@ from __future__ import annotations
 import tomllib
 from collections.abc import Iterator
 from fractions import Fraction
+from itertools import chain
 from pathlib import Path
 from typing import Any
 
@@ -101,7 +102,9 @@ class Answer:
         """One solution of this part goes through all the places."""
         c = self.constant(part)
         first = dict(zip((self.x, self.y), places[0], strict=True))
-        for value in [None] if c is None else self.constants(part, c, first):
+        # C = 0 has a gap without a change of its sign: y = Cx - \sqrt{C} at y = 0
+        zero = mpmath.mpf(0)
+        for value in [None] if c is None else chain([zero], self.constants(part, c, first)):
             own = {} if c is None or value is None else {c: value}
             if all(self.is_on(part, {**own, self.x: x, self.y: y}) for x, y in places):
                 return True
@@ -125,7 +128,9 @@ class Answer:
             return None if a is None or b is None else a - b
 
         line = [f(mpmath.mpf(k)) for k in (0, 1, 3)]
-        if None not in line and abs(line[2] - 3 * line[1] + 2 * line[0]) < NEAR**2:
+        if None not in line and abs(line[2] - 3 * line[1] + 2 * line[0]) < NEAR**2 * (
+            1 + max(map(abs, line))
+        ):
             if line[1] != line[0]:
                 yield line[0] / (line[0] - line[1])
             return
@@ -180,17 +185,26 @@ def test_the_answer_has_the_solutions_found_by_numbers(row: dict[str, Any]) -> N
     assert statuses(document["steps"]) <= {"passed", "numeric"}
     answer = Answer(row, document)
     checked = 0
-    for run in row["runs"]:
-        x0, y0, x1, y1, x2, y2 = map(mpmath.mpf, run)
-        places = [(x0, y0), (x1, y1), (x2, y2)]
-        if not all(answer.holds({answer.x: x}) for x, _ in places):
-            continue  # the answer says that it is for x > 0
-        assert any(answer.passes(p, places) for p in answer.parts), run
-        checked += 1
-    assert checked >= min(2, len(row["runs"]))
-    for c in row.get("constant", []):
-        places = [(x, _mp(c)) for x in (mpmath.mpf("0.37"), mpmath.mpf("0.71"), mpmath.mpf("1.93"))]
-        assert any(answer.passes(p, places) for p in answer.parts), f"y = {c}"
+    with mpmath.workdps(40):  # C = x^{36}(4x^2y^3 + 11)^{15}/y^{12} is about 10^{30}
+        for run in row["runs"]:
+            x0, y0, x1, y1, x2, y2 = map(mpmath.mpf, run)
+            places = [(x0, y0), (x1, y1), (x2, y2)]
+            if not all(answer.holds({answer.x: x}) for x, _ in places):
+                continue  # the answer says that it is for x > 0
+            assert any(answer.passes(p, places) for p in answer.parts), run
+            checked += 1
+        assert checked >= min(2, len(row["runs"]))
+        for c in row.get("constant", []):
+            places = [(x, _mp(c)) for x in _spread(row)]
+            assert any(answer.passes(p, places) for p in answer.parts), f"y = {c}"
+
+
+def _spread(row: dict[str, Any]) -> list[mpmath.mpf]:
+    """Three places for ``y = c``, in the interval of the row when it has one."""
+    if "within" not in row:
+        return [mpmath.mpf(x) for x in ("0.37", "0.71", "1.93")]
+    low, high = map(_mp, row["within"])
+    return [low + (high - low) * mpmath.mpf(k) / 100 for k in (17, 43, 91)]
 
 
 ENDS = [r for r in ROWS if "ends" in r]
