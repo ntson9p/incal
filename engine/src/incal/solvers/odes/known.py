@@ -2,7 +2,9 @@ r"""Linear equations of order 2 with one solution that is easy to see (P5.11):
 ``(1 - x^2)y'' - 2xy' + 2y = 0`` has the solution ``y_1 = x``. With ``y = uy_1`` the
 equation for ``u'`` is of the first order, which gives the second solution. There is no
 method that finds a first solution for every such equation, so simple functions are
-tried: polynomials, powers, exponentials, and a few with a sine or a cosine."""
+tried: polynomials, powers, exponentials, and a few with a sine or a cosine. When the factors
+are polynomials, two solutions can be found at once
+(:mod:`incal.solvers.odes.known_shapes`)."""
 
 from __future__ import annotations
 
@@ -16,7 +18,21 @@ import mpmath
 
 from incal.core.steps import Step
 from incal.ir.build import frac, num, power
-from incal.ir.nodes import Apply, Derivative, Eq, Expr, Frac, Int, Meta, Mul, Neg, Pow, Root, Sym
+from incal.ir.nodes import (
+    And,
+    Apply,
+    Derivative,
+    Eq,
+    Expr,
+    Frac,
+    Int,
+    Meta,
+    Mul,
+    Neg,
+    Pow,
+    Root,
+    Sym,
+)
 from incal.ir.normal import rational_value
 from incal.ir.subst import free_letters, substitute
 from incal.solvers.odes.common import (
@@ -34,6 +50,7 @@ from incal.solvers.odes.common import (
 )
 from incal.solvers.odes.higher import split
 from incal.solvers.odes.higher_form import Linear, linear_form
+from incal.solvers.odes.known_shapes import Shapes, nullvector, shapes
 from incal.solvers.odes.relation import exponential
 from incal.solvers.odes.variation import variation
 from incal.solvers.odes.waves import in_front
@@ -47,24 +64,42 @@ CLOSE: Final = mpmath.mpf(10) ** -10
 
 
 def known_solution(q: Question) -> Iterator[Solution]:
-    """The solutions from one that is found by trying."""
+    """The solutions from one that is found by trying, or from two of the same kind. The
+    engines are asked for an integral last."""
     form = linear_form(q) if q.order == 2 else None
     if form is None or form.a[0] == ZERO:
-        return
-    seen = _seen(form)
-    if seen is None:
         return
     base = q.ode.names[0].partition("_")[0]
     simple = form.g == ZERO or same(form.g, ZERO)
     h, p = (q.ode.names[0] if simple else f"{base}_h"), f"{base}_p"
     equation = form.equation_for(h, ZERO)
+    seen = _seen(form)
+    rules = replace(q, ctx=replace(q.ctx, fallback=None), integrals={}, missing=[])
+    first = None if seen is None else _second(rules, form, equation, base, seen)
+    if first is not None:
+        yield from _whole(form, equation, (h, p), first)
+    other = shapes(form.a, q.x)
+    if other is not None and len(other.solutions) == 2:
+        yield from _whole(form, equation, (h, p), _pair(q, equation, base, other))
+    if first is None and (seen is not None or other is not None):
+        seen = seen or (other.solutions[0] if other is not None else None)
+        assert seen is not None
+        last = _second(q, form, equation, base, seen)
+        if last is not None:
+            yield from _whole(form, equation, (h, p), last)
+
+
+type Basis = tuple[tuple[Expr, Expr], tuple[Step, ...]]
+"""Two independent solutions of the equation with 0 on the right side, and the steps to them"""
+
+
+def _whole(form: Linear, equation: Eq, names: tuple[str, str], found: Basis) -> Iterator[Solution]:
+    """All solutions, also of the equation with ``g(x)`` on the right side."""
+    q, (h, p) = form.q, names
+    basis, more = found
+    simple = h == q.ode.names[0]
     steps = [*form.steps] if simple else [*form.steps, split(form, equation, h, p)]
-    found = _second(form, equation, base, seen)
-    if found is None:
-        return
-    other, more = found
-    constants = q.names.constants(2)
-    basis = (seen, other)
+    constants = q.names.copy().constants(2)
     y_h = total(*(in_front(c, y) for c, y in zip(constants, basis, strict=True)))
     functions = [form.named(n).function(n) for n in (h, p)]
     said = {"y_h": functions[0]}
@@ -82,11 +117,22 @@ def known_solution(q: Question) -> Iterator[Solution]:
     yield Solution((last,), (*steps, part[1], done), constants)
 
 
-def _second(
-    form: Linear, equation: Eq, base: str, seen: Expr
-) -> tuple[Expr, tuple[Step, ...]] | None:
+def _pair(q: Question, equation: Eq, base: str, found: Shapes) -> Basis:
+    """Both solutions of ``x^2y'' + x^2y' - 2y = 0`` at once: ``\\frac{x - 2}{x}`` and
+    ``\\frac{(x + 2)e^{-x}}{x}``"""
+    one, two = (Apply(f"{base}_{i}", (q.x,), Meta(hints=("dependent",))) for i in (1, 2))
+    y_1, y_2 = found.solutions
+    a, b = found.forms
+    said: dict[str, Expr | str | int] = {"y_1": one, "y_2": two, "form": a, "other": b}
+    waves = any(isinstance(n, Apply) and n.fn == "Q" for _, n in a.walk())
+    key = "known-pair-waves" if waves else "known-pair-one" if a == b else "known-pair"
+    step = q.fact("known-pair", equation, And((Eq(one, y_1), Eq(two, y_2))), said, key=key)
+    return (y_1, y_2), (step,)
+
+
+def _second(q: Question, form: Linear, equation: Eq, base: str, seen: Expr) -> Basis | None:
     """``y_2 = y_1\\int\\frac{e^{-\\int p\\,dx}}{y_1^2}\\,dx``, up to a number in front"""
-    q, x = form.q, form.q.x
+    x = q.x
     names = q.names.copy()
     one, two = (Apply(f"{base}_{i}", (x,), Meta(hints=("dependent",))) for i in (1, 2))
     u = Apply(names.new("u v w").name, (x,), Meta(hints=("dependent",)))
@@ -94,7 +140,10 @@ def _second(
     under = q.antiderivative(slope, x)
     if under is None:
         return None
-    rate = neat(quotient(exponential(neat(minus(under[0]))), Pow(seen, Int(2))))
+    power_of = under[0]
+    if _is_half_power(seen, x):  # y_1 has values for x > 0 only
+        power_of = substitute(power_of, {Apply("abs", (x,)): x})
+    rate = neat(quotient(exponential(neat(minus(power_of))), Pow(seen, Int(2))))
     whole = q.antiderivative(rate, x)
     if whole is None:
         return None
@@ -107,7 +156,16 @@ def _second(
         q.fact("reduce", equation, Eq(du, rate), said, under[1]), bindings=(("y1", named),)
     )
     last = q.fact("second-solution", middle.after, Eq(two, other), {**said, "y_2": two}, whole[1])
-    return other, (first, middle, last)
+    return (seen, other), (first, middle, last)
+
+
+def _is_half_power(e: Expr, x: Sym) -> bool:
+    """``\\sqrt x`` or ``x^{\\frac{3}{2}}`` is in it."""
+    return any(
+        (isinstance(n, Root) and n.radicand == x)
+        or (isinstance(n, Pow) and n.base == x and (rational_value(n.exp) or 1).denominator == 2)
+        for _, n in e.walk()
+    )
 
 
 def _joined_waves(e: Expr) -> Expr:
@@ -212,7 +270,7 @@ def _polynomial(form: Linear) -> Expr | None:
     if len(rows) < HIGHEST + 3:
         return None
     for n in range(1, HIGHEST + 1):
-        found = _nullvector([[_of_power(a, t, j) for j in range(n + 1)] for t, a in rows])
+        found = nullvector([[_of_power(a, t, j) for j in range(n + 1)] for t, a in rows])
         if found is not None:
             e = _written(found, x)
             if _solves(form, e):
@@ -224,24 +282,6 @@ def _of_power(a: Sequence[Fraction], t: Fraction, j: int) -> Fraction:
     """The left side for ``y = x^j`` at a place."""
     rows = (t**j, j * t ** (j - 1) if j else 0, j * (j - 1) * t ** (j - 2) if j > 1 else 0)
     return sum((Fraction(c) * r for c, r in zip(a, rows, strict=True)), Fraction(0))
-
-
-def _nullvector(rows: list[list[Fraction]]) -> list[Fraction] | None:
-    """The numbers ``c`` with ``\\sum c_j r_j = 0`` for every row, the last of them 1."""
-    n = len(rows[0]) - 1
-    rows = [row[:] for row in rows]
-    for j in range(n):
-        best = next((i for i in range(j, len(rows)) if rows[i][j]), None)
-        if best is None:
-            return None
-        rows[j], rows[best] = rows[best], rows[j]
-        rows[j] = [v / rows[j][j] for v in rows[j]]
-        for i, row in enumerate(rows):
-            if i != j and row[j]:
-                rows[i] = [v - row[j] * w for v, w in zip(row, rows[j], strict=True)]
-    if any(row[n] for row in rows[n:]):
-        return None
-    return [*(-rows[j][n] for j in range(n)), Fraction(1)]
 
 
 def _written(c: Sequence[Fraction], x: Sym) -> Expr:

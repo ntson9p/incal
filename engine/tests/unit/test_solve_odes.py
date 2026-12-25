@@ -81,6 +81,12 @@ STARTING: list[tuple[str, str, list[str], str | None]] = [
         SEVERAL,
     ),
     (r"y'=3y^{2/3},\ y(0)=0", r"y = x^{3} \text{ or } y = 0", [r"x \ge 0"], SEVERAL),
+    (
+        r"y'=y\sqrt{y-1},\ y(0)=1",
+        r"y = \sec^{2}\left(\frac{x}{2}\right) \text{ or } y = 1",
+        [r"\tan\left(\frac{x}{2}\right) \ge 0"],  # not \frac{x}{2} + 0
+        SEVERAL,
+    ),
     # one condition says it: x > -2 follows from x >= -1
     (
         r"y'=\frac{1}{x+2}\sqrt{y+1},\ y(-1)=-1",
@@ -214,8 +220,8 @@ NOT_USED = "But we do not find the one with"
 @pytest.mark.parametrize(
     ("equation", "reason"),
     [
-        (r"y'=x^2+y^2", NO_FORMULA),
-        (r"(y\ln y-e^{-xy})dx+(\frac{1}{y}+x\ln y)dy=0", NO_FORMULA),
+        # a series needs a place where every factor has a value, also with all values given
+        (r"y'=\sqrt{y}+x,\ y(0)=0", NO_FORMULA),
         (r"y=xy'+\ln y',\ y(1)=1", NOT_USED),
         # e^a is never -1: no value for the letter may be given
         (r"y'=ay,\ y(0)=1,\ y(1)=-1", NOT_USED),

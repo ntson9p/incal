@@ -41,7 +41,7 @@ from incal.ir.nodes import (
     Sym,
 )
 from incal.ir.normal import rational_value
-from incal.ir.subst import substitute
+from incal.ir.subst import free_letters, substitute
 from incal.verify.constants import (
     ONE,
     PI,
@@ -126,6 +126,8 @@ class Expansion:
         self.size = size
         self.line = self.add(self.number(a), Local(1, (ONE, *[ZERO] * (size - 1))))
         self.known: dict[Expr, Local] = {}
+        self.functions: set[Sym] = set()
+        """Letters that stand for functions of ``x``, with their series."""
 
     # -- arithmetic --------------------------------------------------------------------------
     def number(self, c: Num) -> Local:
@@ -174,10 +176,12 @@ class Expansion:
             if r > 0 and r.denominator == 1:
                 return NOTHING
             raise NoSeriesError("undefined" if r < 0 else "not-smooth")
-        if not a.c:
-            raise TooShortError
         if max(abs(r.numerator), r.denominator) > MAX_EXPONENT:
             raise UnsupportedError("a power that is too high")
+        if not a.c:
+            if r < 0 or r.denominator != 1 or a.v * r >= _FAR:
+                raise TooShortError
+            return Local(a.v * r.numerator, ())  # O(t^3)^2 = O(t^6)
         s = a.c[0].sign()
         if r.denominator != 1 and a.v:
             self._is_smooth(a.v, s, r)
@@ -275,6 +279,14 @@ class Expansion:
         )
 
     # -- reading -----------------------------------------------------------------------------
+    def put(self, letter: Sym, series: Local) -> None:
+        """``letter`` stands for a function with this series: ``y`` in ``\\sin(xy)``."""
+        self.known[letter] = series
+        self.functions.add(letter)
+
+    def is_constant(self, e: Expr) -> bool:
+        return e.free_of(self.x) and not (self.functions and free_letters(e) & self.functions)
+
     def of(self, e: Expr) -> Local:
         if e not in self.known:
             self.known[e] = self._read(e)
@@ -283,7 +295,7 @@ class Expansion:
     def _read(self, e: Expr) -> Local:
         if e == self.x:
             return self.line
-        if e.free_of(self.x):
+        if self.is_constant(e):
             found = constant_value(e)
             if found is None or found[0]:
                 raise UnsupportedError("not a number")
@@ -351,7 +363,7 @@ class Expansion:
         above = self.of(exp)
         if above.is_nothing:  # x^{0\pi}
             return self.number(ONE)
-        if exp.free_of(self.x) and (inner.is_nothing or inner.v):
+        if self.is_constant(exp) and (inner.is_nothing or inner.v):
             raise NoSeriesError("undefined" if above.c[0].sign() < 0 else "not-smooth")
         return self.exponential(self.times(above, self.logarithm(inner)))
 

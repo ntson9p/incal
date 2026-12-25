@@ -14,11 +14,11 @@ from incal.core.steps import Step
 from incal.ir.nodes import Eq, Expr
 from incal.ir.normal import rational_value
 from incal.ir.subst import substitute
-from incal.solvers.odes.common import ZERO, Question, Solution, either, joined_roots, same
+from incal.solvers.odes.common import ZERO, Question, Solution, either, evaluated, quotient, same
 from incal.solvers.odes.higher_form import linear_form
 from incal.solvers.odes.lowering import Lowered, lowered
 from incal.solvers.odes.solver import solutions
-from incal.solvers.odes.starting import with_values
+from incal.solvers.odes.starting import finished, is_right, with_values
 from incal.solvers.odes.starting_higher import given_list, with_all_values
 from incal.verify.odes import Given
 
@@ -67,7 +67,12 @@ def _through(q: Question, one: Lowered, given: dict[int, Given]) -> Iterator[Sol
     lower = first.after
     assert isinstance(lower, Eq)
     ode = q.ode.about(v.name, lower)
-    if ode.x == q.x:
+    if one.is_ratio:
+        if rational_value(given[0].value) == 0:
+            return  # y = 0 at the start: there is no quotient y'/y
+        start = evaluated(quotient(given[1].value, given[0].value))
+        values: tuple[Given, ...] = (Given(v.name, 0, given[0].at, start),)
+    elif ode.x == q.x:
         values = tuple(Given(v.name, k - m, given[k].at, given[k].value) for k in range(m, q.order))
     elif rational_value(given[1].value) == 0:
         return  # y' = \pm\sqrt{f(y)} is 0 there: the sign is not known
@@ -78,17 +83,31 @@ def _through(q: Question, one: Lowered, given: dict[int, Given]) -> Iterator[Sol
         (part, *more) = found.parts
         if more or not isinstance(part, Eq) or part.lhs != inner.ode.function(v.name):
             continue
-        top = q.said(q.letter(m))
         solve = q.fact("inner", lower, part, {"u": v}, steps, conditions=found.conditions)
         solve = replace(solve, bindings=first.bindings)
-        slope = Eq(top, q.said(joined_roots(part.rhs)))
-        back = q.fact("back", part, slope, {"u": v, "psi": top})
+        slope = one.back(q, part.rhs)
+        back = q.fact("back", part, slope, {"u": v, "psi": one.named(q)})
         rest = tuple(given[k] for k in range(m))
         own = replace(q.ode, equations=(slope,), orders=(m,), given=rest)
         for last, more_steps in _solved(replace(q, ode=own, names=inner.names.copy())):
             where = last.conditions
             again = q.fact("again", slope, either(last.parts), {}, more_steps, conditions=where)
-            yield Solution(last.parts, (first, solve, back, again), last.constants, where)
+            whole = (first, solve, back, again)
+            yield from _further(q, last, given[0], whole)
+            yield Solution(last.parts, whole, last.constants, where)
+
+
+def _further(
+    q: Question, found: Solution, start: Given, steps: tuple[Step, ...]
+) -> Iterator[Solution]:
+    """``y = \\sqrt{2 - (x - 1)^2}`` solves ``y' = \\frac{\\sqrt{2 - y^2}}{y}`` for ``x < 1``
+    only, where it goes up, and ``y'' = -\\frac{2}{y^3}`` as long as ``y`` is there."""
+    (part, *more) = found.parts
+    if more or not found.conditions or not isinstance(part, Eq) or part.lhs != q.said(q.y):
+        return
+    for one in finished(q, start, part, steps, ()):
+        if one.conditions != found.conditions and is_right(q, one):
+            yield one
 
 
 def _solved(q: Question) -> Iterator[Found]:

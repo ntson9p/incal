@@ -1,6 +1,6 @@
 # Systems of two linear differential equations (P5.12, ADR-0020).
 
-ode-system-nonlinear = In this system the functions and their derivatives are multiplied with each other, or stand inside of other functions. We solve only systems of linear differential equations.
+ode-system-nonlinear = In this system the functions and their derivatives are multiplied with each other, or stand inside of other functions. Such systems usually have no formula for all solutions. With starting values at one place, such as x(0) = 1 and y(0) = 2, we look for the first terms of the solution and for decimal values.
 ode-system-dependent = The two equations of this system are not independent: one follows from the other. So one of the functions can be chosen freely, and there is no formula for all solutions.
 ode-system-free = The two equations of this system say nothing about { $v } alone. So { $v } can be chosen freely, and there is no formula for all solutions.
 
@@ -45,6 +45,12 @@ ode-system-solve-next = { $constants } is a fixed number here, so { $u } is the 
     .title = Solve the equation for { $u }
 ode-system-solve-next-several = { $constants } are fixed numbers here, so { $u } is the only unknown function in this equation. We solve it on its own.
     .title = Solve the equation for { $u }
+ode-system-solve-values = { $u } is the only unknown function in this equation. So we solve it on its own, with { $given }.
+    .title = Solve the equation for { $u }
+ode-system-rest = We try the constants { $solution }. Their derivatives are 0, so the equations become { $there }, which is true. These constants are the starting values, and no other solution has them.
+    .title = See that both functions stay at their starting values
+ode-system-rest-one = We try the constant { $solution }. Its derivatives are 0, so this equation becomes { $there }, which is true for every { $u }. The constant is the starting value of { $v }. So { $v } does not change.
+    .title = See that { $v } stays at its starting value
 ode-system-direct = This equation has no derivatives, so it says what { $u } is.
     .title = Solve for { $u }
 ode-system-rates = For the other function we also need derivatives of { $u }. So we differentiate.
@@ -57,6 +63,8 @@ ode-system-other-rates = We put the formulas for { $u } and its derivatives in. 
     .title = Find { $v }
 ode-system-together = Each choice of the constants gives one solution, a pair of functions, and there are no others.
     .title = Write down the solutions
+ode-system-together-values = Together the two functions solve the system and have the given values. No other solution has them.
+    .title = Write down the solution
 
 # -- given values
 ode-system-start-all = We put the constants into both formulas.

@@ -60,6 +60,9 @@ SOLVED = [
     r"\frac{1}{(x^2+1)^3}",
     r"\frac{1}{(x^2+2x+2)^2}",
     r"\frac{1}{(x-1)(x^2+1)^2}",
+    r"\frac{1}{(2x^2+2x+5)^2}",
+    r"\frac{3x+4}{(x^2+2x+5)^2}",
+    r"\frac{x-1}{(3x^2+x+1)^3}",
     # u = x^2 and fractional trigonometric powers
     r"\frac{x}{1+x^4}",
     # roots of powers
@@ -76,6 +79,8 @@ SOLVED = [
     r"\frac{1}{x\ln x}",
     r"x\sqrt{x^2+1}",
     r"\frac{1}{1+\sqrt{x}}",
+    r"\frac{1}{(1+x)x^{\frac{3}{2}}}",
+    r"\frac{x^{\frac{3}{2}}}{1+x}",
     r"\frac{1}{e^x+1}",
     # parts
     r"x^2 e^x",
@@ -292,6 +297,22 @@ def test_pipeline_full_steps_and_constant() -> None:
     doc2 = solve(r"\int C x\,dx")
     assert doc2["answer"] is not None
     assert doc2["answer"]["latex"].endswith("+ K")
+
+
+@pytest.mark.parametrize(
+    ("problem", "conditions"),
+    [
+        # only what is not true of itself is said
+        (r"\int \cos(\sqrt{2}x)\,dx", []),
+        (r"\int \frac{dx}{x^2+\pi}", []),
+        (r"\int \frac{dx}{x^2+a^2}", [r"a \neq 0"]),
+        (r"\int \frac{dx}{x^2+a}", ["a > 0"]),
+    ],
+)
+def test_conditions_are_for_letters(problem: str, conditions: list[str]) -> None:
+    result = solve(problem)
+    assert result["status"] == "full_steps"
+    assert [c["latex"] for c in result["conditions"]] == conditions
 
 
 def test_pipeline_gap_for_nonelementary_part() -> None:

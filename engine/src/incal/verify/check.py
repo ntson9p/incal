@@ -925,9 +925,16 @@ def _on_boundary(e: Expr, env: dict[Sym, mpmath.mpf]) -> bool:
             moved = dict(env)
             moved[s] = value + sign * _NEIGHBOUR * max(1, abs(value))
             v = mp_value(e, moved)
-            if v is None or not _is_real(v):
+            if v is None or not _is_real(v) or _is_small_but_not_real(v):
                 return True
     return False
+
+
+def _is_small_but_not_real(v: Mpc) -> bool:
+    """``(-10^{-12})^{\\frac{5}{2}} = 10^{-30}i``: compared with 1 the part with ``i`` is
+    nothing, compared with the value it is all of it."""
+    part = abs(mpmath.im(v))
+    return bool(part > IMAG_TOL * abs(v) and part > mpmath.mpf(10) ** (5 - DPS))
 
 
 # -- steps -----------------------------------------------------------------------------

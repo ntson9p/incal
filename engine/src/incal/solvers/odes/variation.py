@@ -53,13 +53,13 @@ def variation(form: Linear, basis: Sequence[Expr], eq: Eq, name: str) -> tuple[E
         f = divided.g
     w = _short(determinant(rows))
     letter = q.names.copy().new("W V Z")
-    named = tuple((f"y{i}", Eq(_numbered("y", i, q), y)) for i, y in enumerate(basis, 1))
+    named = tuple((f"y{i}", Eq(numbered("y", i, q), y)) for i, y in enumerate(basis, 1))
     said = {"W": letter, "first": named[0][1], "last": named[-1][1]}
     key = "wronskian-two" if n == 2 else "wronskian"
     wronskian = q.fact("wronskian", eq, Eq(letter, w), said, key=key)
     steps.append(replace(wronskian, bindings=named))
     slopes = [_slope(rows, i, f, w) for i in range(n)]
-    unknown = [_numbered("u", i, q) for i in range(1, n + 1)]
+    unknown = [numbered("u", i, q) for i in range(1, n + 1)]
     rates = listed([Eq(_rate_of(u, x), s) for u, s in zip(unknown, slopes, strict=True)])
     function = form.named(name).function(name)
     params: dict[str, Expr | str | int] = {"f": f, "W": letter, "y_p": function}
@@ -81,10 +81,10 @@ def variation(form: Linear, basis: Sequence[Expr], eq: Eq, name: str) -> tuple[E
 
 
 def _named_pairs(q: Question, n: int) -> list[tuple[Expr, Expr]]:
-    return [(_numbered("u", i, q), _numbered("y", i, q)) for i in range(1, n + 1)]
+    return [(numbered("u", i, q), numbered("y", i, q)) for i in range(1, n + 1)]
 
 
-def _numbered(letter: str, i: int, q: Question) -> Expr:
+def numbered(letter: str, i: int, q: Question) -> Apply:
     """``u_1``, a function of ``x``"""
     return Apply(f"{letter}_{i}", (q.x,), Meta(hints=("dependent",)))
 
@@ -158,4 +158,4 @@ def _without_solutions(e: Expr, basis: Sequence[Expr], x: Sym) -> Expr:
     return total(*found) if found else ZERO
 
 
-__all__ = ["determinant", "variation"]
+__all__ = ["determinant", "numbered", "variation"]

@@ -17,28 +17,39 @@ import mpmath
 from incal.algebra.simplify import simplified
 from incal.algebra.terms import expand
 from incal.core.steps import Step
-from incal.ir.nodes import EMPTY_SET, Add, Eq, Expr, Frac, In, Neg, Pow, Sym
+from incal.ir.nodes import EMPTY_SET, Add, Apply, Eq, Expr, Frac, In, Neg, Pow, Sym
 from incal.ir.normal import rational_value
 from incal.ir.subst import free_letters, substitute
 from incal.solvers.equation.solver import solve_equation
-from incal.solvers.integral.common import constant_coefficients
+from incal.solvers.integral.common import constant_coefficients, split_constant
 from incal.solvers.odes.common import (
+    ONE,
     E,
     Question,
     Solution,
     either,
     equations,
     evaluated,
+    factors_of,
     functions,
     minus,
     neat,
+    product,
     quotient,
     rate,
     same,
+    short_numbers,
     shortest,
     total,
+    turned,
 )
-from incal.solvers.odes.starting import finished, given_statement, is_right, values_of
+from incal.solvers.odes.starting import (
+    arguments_of_sinh,
+    finished,
+    given_statement,
+    is_right,
+    values_of,
+)
 from incal.solvers.odes.undetermined import TooLongError, eliminated, form_of, listed, system
 from incal.solvers.odes.waves import Form, World, form_expr, read
 from incal.solvers.system.common import items_of
@@ -205,6 +216,7 @@ def _one_by_one(
     q: Question, goals: tuple[Eq, ...], constants: tuple[Sym, ...]
 ) -> Iterator[tuple[Chosen, tuple[Step, ...]]]:
     """An equation with one constant in it is solved first, and the value put in the others."""
+    goals = tuple(_above_the_line(g) for g in goals)
     left = [g for g in goals if any(not g.free_of(c) for c in constants)]
     if any(not same(g.lhs, g.rhs) for g in goals if g not in left):
         return
@@ -214,6 +226,7 @@ def _one_by_one(
     count = {g: sum(not g.free_of(c) for c in constants) for g in left}
     goal = min(left, key=lambda g: count[g])
     if count[goal] > 1:
+        yield from _in_a_wave(q, left, constants)
         return
     (c,) = [c for c in constants if not goal.free_of(c)]
     for value, _ in islice(values_of(q, goal, c), WAYS):
@@ -228,6 +241,47 @@ def _one_by_one(
             yield {c: value, **found}, ()
 
 
+def _above_the_line(goal: Eq) -> Eq:
+    """``C_2 = 0`` for ``C_2(C_1 + C_2^2)^{-1/2} = 0``: only a factor above the line can be 0."""
+    if rational_value(goal.rhs) != 0:
+        return goal
+    e = goal.lhs.arg if isinstance(goal.lhs, Neg) else goal.lhs
+    e = e.num if isinstance(e, Frac) else e
+    kept = [f for f in factors_of(e) if not isinstance(f, Pow) or (rational_value(f.exp) or 1) > 0]
+    return Eq(product(*kept), goal.rhs) if kept else goal
+
+
+def _in_a_wave(
+    q: Question, goals: Sequence[Eq], constants: Sequence[Sym]
+) -> Iterator[tuple[Chosen, tuple[Step, ...]]]:
+    """``C_2 = -C_1`` from ``\\sinh(C_1 + C_2) = 0``: the start is not at 0."""
+    for goal in goals:
+        waves = {n for e in goal.children() for _, n in e.walk() if isinstance(n, Apply)}
+        inside = [w.args[0] for w in waves if w.fn == "sinh"]
+        if len(inside) != 1 or len(waves) != 1:
+            continue
+        (u,) = inside
+        for c in reversed(constants):
+            rest = neat(total(u, minus(c)))
+            values = arguments_of_sinh(goal, c, u) if rest.free_of(c) else None
+            for value in values or ():
+                of_others = neat(total(value, minus(rest)))
+                put: dict[Expr, Expr] = {c: of_others}
+                left = tuple(
+                    Eq(
+                        evaluated(neat(substitute(g.lhs, put))),
+                        evaluated(neat(substitute(g.rhs, put))),
+                    )
+                    for g in goals
+                    if g != goal
+                )
+                others = tuple(d for d in constants if d != c)
+                for found, _ in _one_by_one(q, left, others):
+                    yield {c: evaluated(neat(put_in(of_others, found))), **found}, ()
+            if values:
+                return
+
+
 def put_in(e: Expr, chosen: Chosen) -> Expr:
     values: dict[Expr, Expr] = dict(chosen.items())
     return substitute(e, values)
@@ -240,6 +294,8 @@ def with_constants_in(q: Question, f: Expr, chosen: Chosen) -> Expr:
     ways = [flat, neat(expand(flat))]
     if constant_coefficients(flat, q.x) is not None:
         return _in_order(expand(flat), q.x)
+    if any(isinstance(n, Apply) and n.fn == "cosh" for _, n in f.walk()):
+        return _in_order(_even(flat, q.x), q.x)
     world = World(q.x)
     waves = read(flat, world)
     if waves and not any(_has_e(f) for w in waves for p in (w.cos, w.sin) for f in p):
@@ -248,6 +304,22 @@ def with_constants_in(q: Question, f: Expr, chosen: Chosen) -> Expr:
     if functions(other) <= functions(flat):
         ways.append(other)
     return _in_order(shortest(*ways), q.x)
+
+
+def _even(e: Expr, x: Sym) -> Expr:
+    """``\\sqrt{2}\\cosh(x + 1)`` for ``\\frac{2\\cosh(-x - 1)}{\\sqrt{2}}``"""
+    put: dict[Expr, Expr] = {}
+    for _, n in e.walk():
+        if isinstance(n, Apply) and n.fn == "cosh":
+            u = n.args[0]
+            put[n] = Apply("cosh", (min(u, turned(expand(u)), key=_count_of_minus),))
+    e = substitute(e, put) if put else e
+    front, wave = split_constant(e, x) or (ONE, e)
+    return product(short_numbers(front), wave)
+
+
+def _count_of_minus(e: Expr) -> int:
+    return sum(isinstance(n, Neg) for _, n in e.walk())
 
 
 def _has_e(f: Form) -> bool:

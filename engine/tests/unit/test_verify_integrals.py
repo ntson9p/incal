@@ -32,6 +32,7 @@ from incal.verify import (
 )
 from incal.verify.check import derivative_view
 from incal.verify.evaluate import mp_value
+from incal.verify.intervals import UnsupportedError, derivative
 
 x, u = sym("x"), sym("u")
 
@@ -254,6 +255,19 @@ def test_polylog_takes_two_arguments() -> None:
     assert oracle.from_sympy(oracle.to_sympy(e)) == e
     with pytest.raises(ValueError, match="polylog"):
         Apply("polylog", (x,))
+
+
+@pytest.mark.parametrize("order", [2, 3, 5])
+def test_the_derivative_of_a_polylogarithm(order: int) -> None:
+    slope = derivative(Apply("polylog", (Int(order), Mul((Int(-2), x)))), x)
+    with mpmath.workdps(30):
+        for at in (mpmath.mpf(-1) / 3, mpmath.mpf(1) / 7, mpmath.mpf(3)):
+            expected = mpmath.diff(lambda t: mpmath.polylog(order, -2 * t).real, at)
+            found = mp_value(slope, {x: at})
+            assert found is not None
+            assert abs(found - expected) < mpmath.mpf(10) ** -15
+    with pytest.raises(UnsupportedError):
+        derivative(Apply("polylog", (sym("s"), x)), x)
 
 
 def test_logarithmic_singularities_have_no_value() -> None:

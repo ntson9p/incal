@@ -75,6 +75,7 @@ from incal.verify.odes import (
     sides,
 )
 from incal.verify.open_integrals import letters_for, open_integrals
+from incal.verify.real_values import needs
 
 DIGITS: Final = 50
 POINTS: Final = 6
@@ -126,6 +127,30 @@ def complete(ode: Ode, parts: Sequence[Branch], conditions: Sequence[Expr] = ())
         return look.first_order() if ode.order == 1 else look.starting_values()
 
 
+def is_listed(
+    ode: Ode, parts: Sequence[Branch], curve: Branch, conditions: Sequence[Expr] = ()
+) -> bool:
+    """The solutions ``curve`` are among ``parts``: ``y = \\pm\\sqrt{2x + C}`` is not among
+    ``y = \\pm\\sqrt{\\frac{(C_1x + C_2)^2 - 1}{C_1}}``, where it would need ``C_1 = 0``. Random
+    starting values do not show this."""
+    with mpmath.workdps(DIGITS):
+        look = _Look(ode, tuple(parts), (*ode.conditions, *conditions))
+        families = [Family(p, ode.order) for p in parts if len(p.constants) <= ode.order]
+        rows, seen = look.rows(curve, ode.order - 1), 0
+        for _ in range(TRIES):
+            x, y = look.number(), look.number()
+            env = look.env(x, y, constants={c: look.number() for c in curve.constants})
+            wanted = [v for r in rows if (v := real_value(r, env)) is not None]
+            if len(wanted) < len(rows) or not look.is_inside(x, *wanted):
+                continue
+            if not look.reaches(families, x, wanted):
+                return False
+            seen += 1
+            if seen == LISTED:
+                break
+        return True
+
+
 def _verdict(status: VStatus, method: str) -> Verification:
     return Verification(status, method)
 
@@ -143,8 +168,11 @@ class Curve:
 
 
 LOOKS: Final = 24
-ENOUGH: Final = 4
-"""Places at which an equation with letters is looked at, and at how many it must have values."""
+LISTED: Final = 3
+"""Members of a family that are looked for in an answer."""
+MANY: Final = 9
+"""Places at which an equation with letters is looked at, and the number of them with values
+that is enough: ``\\sqrt{1 - a^2x^2}`` has few for a large ``a``."""
 
 
 class _Look:
@@ -160,6 +188,7 @@ class _Look:
         self.whole = cleared(self.f, top) if below else self.f
         """The equation without denominators and roots around the highest derivative."""
         self.y = jet(self.name, 0)
+        self.inside_roots = _inside_roots((lhs, rhs))
         self.rng = random.Random(f"{lhs!r}={rhs!r}")
         self.letters = {s: draw(self.rng, s) for s in ode.letters}
         """The unknown numbers of the input, fixed for the whole search."""
@@ -182,28 +211,31 @@ class _Look:
         about = [c for c in self.places if free_letters(c) <= set(self.letters)]
         values = [e for g in self.ode.given for e in (g.at, g.value) if free_letters(e)]
         allowed: dict[Sym, Fraction] | None = None
+        most = -1
         for _ in range(TRIES):
             real = all(real_value(e, self.numbers()) is not None for e in values)
             if real and all(_holds(c, self.numbers()) for c in about):
-                if self.has_values():
+                seen = self.values_seen()
+                if seen >= MANY:
                     return
-                allowed = allowed or self.letters
+                if seen > most:
+                    allowed, most = self.letters, seen
             self.letters = {s: draw(self.rng, s) for s in self.letters}
         if allowed is None:
             raise UnsupportedError("conditions that no numbers were found for")
         self.letters = allowed
 
-    def has_values(self) -> bool:
-        """With these numbers for the letters, the equation has values at enough places."""
+    def values_seen(self) -> int:
+        """At how many places the equation has values with these numbers for the letters."""
         if not self.letters:
-            return True
+            return LOOKS
         rng = random.Random(repr(sorted((s.name, q) for s, q in self.letters.items())))
         seen = 0
         for _ in range(LOOKS):
             x, *jets = (to_mp(draw(rng, self.x)) for _ in range(self.ode.order + 1))
             env = self.env(x, *jets, mpmath.mpf(1))
             seen += real_value(self.whole, env) is not None
-        return seen >= ENOUGH
+        return seen
 
     # -- values ----------------------------------------------------------------
     def numbers(self) -> dict[Sym, Mpc]:
@@ -225,9 +257,13 @@ class _Look:
         return real_value(self.f, self.env(x, *jets))
 
     def is_inside(self, x: Mpc, *ys: Mpc) -> bool:
-        """The conditions of the problem hold; those on ``y`` where it is given."""
+        """The conditions of the problem hold; those on ``y`` where it is given. The roots
+        and logarithms in the equation are real."""
         env = self.env(x, *ys)
-        return all(_holds(c, env) for c in self.places if free_letters(c) <= set(env))
+        if not all(_holds(c, env) for c in self.places if free_letters(c) <= set(env)):
+            return False
+        inside = [real_value(e, env) for e in self.inside_roots if free_letters(e) <= set(env)]
+        return all(v is not None and v > -CLOSE for v in inside)
 
     def is_defined(self, x: Mpc, y: Mpc) -> bool:
         """The equation has a value for ``y`` itself, not only next to it."""
@@ -787,6 +823,12 @@ def _part(e: Expr, c: Sym, constants: tuple[Sym, ...]) -> Expr:
     return sub(substitute(e, {**others, c: Int(1)}), substitute(e, others))
 
 
+def _inside_roots(parts: Sequence[Expr]) -> tuple[Expr, ...]:
+    """``y - 1`` in ``y\\sqrt{y - 1}``: at ``y = 0`` the product is 0, but the root is not real."""
+    found = [need for e in parts for _, n in e.walk() for need in needs(n)]
+    return tuple(dict.fromkeys(n.expr for n in found if n.kind in {"positive", "not negative"}))
+
+
 def _holds(c: Expr, env: Env) -> bool:
     """A condition ``a < b``, ``a \\ne b`` or a chain of them at a point."""
     if isinstance(c, And):
@@ -803,4 +845,4 @@ def _holds(c: Expr, env: Env) -> bool:
     return bool(a < b if isinstance(c, (Lt, Gt)) else a <= b)
 
 
-__all__ = ["Curve", "complete"]
+__all__ = ["Curve", "complete", "is_listed"]

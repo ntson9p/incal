@@ -12,7 +12,7 @@ import sympy
 
 from incal.oracle import to_sympy
 from incal.parse import parse_latex
-from incal.verify.positive import sign_where
+from incal.verify.positive import never_real, sign_where
 
 SIGNS = [
     (r"\omega^2-\gamma^2", [r"\omega>\gamma", r"\gamma>0"], 1),
@@ -46,6 +46,28 @@ SIGNS = [
 def test_the_sign(source: str, where: list[str], sign: int) -> None:
     e = parse_latex(source).expr
     assert sign_where(e, [parse_latex(c).expr for c in where]) == sign
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        (r"\sqrt{-C^2x^2-1}", True),
+        (r"x+\frac{1}{\sqrt{-1-a^2}}", True),
+        (r"\sqrt{1-C^2}", False),
+        (r"\sqrt{-C^2}", False),  # C = 0
+        (r"\sqrt{x^2+1}", False),
+        (r"\sqrt[3]{-1-x^2}", False),  # a cube root is real
+    ],
+)
+def test_roots_that_are_never_real(source: str, expected: bool) -> None:
+    e = parse_latex(source).expr
+    assert never_real(e) is expected
+    value, rng = to_sympy(e), random.Random(3)
+    real = {s: sympy.Symbol(s.name, real=True) for s in value.free_symbols}
+    if expected:
+        for _ in range(20):
+            at = {s: sympy.Rational(rng.randint(-30, 30), 7) for s in real}
+            assert value.subs(at).is_real is not True
 
 
 def test_a_claimed_sign_is_right_where_the_conditions_hold() -> None:

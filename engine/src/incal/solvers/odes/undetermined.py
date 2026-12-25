@@ -78,7 +78,9 @@ class Task:
     def rate(self, w: Wave) -> Wave:
         """The derivative for ``x``."""
         found = w.rate()
-        return found if self.world.u is None else replace(found, a=plus(w.a, num(-1)))
+        if self.world.u is None:
+            return found
+        return replace(found.times(self.world.slope), a=plus(w.a, num(-1)))
 
 
 def undetermined(task: Task, right: Waves, whole: Eq, name: str) -> tuple[Expr, Step] | None:

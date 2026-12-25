@@ -16,7 +16,7 @@ from incal.parse import parse_latex
 from incal.router.odes import ode_problem
 from incal.verify.intervals import UnsupportedError
 from incal.verify.ode_search import zeros
-from incal.verify.ode_solutions import complete
+from incal.verify.ode_solutions import complete, is_listed
 from incal.verify.odes import Ode, branches, fits, solves, worst
 
 GOOD = (VStatus.PASSED, VStatus.NUMERIC)
@@ -60,6 +60,8 @@ def verdicts(source: str, *parts: str, given: tuple[str, ...] = ()) -> tuple[VSt
         (r"y' = y(1-y)", [r"y = \frac{1}{1+Ce^{-x}}", r"y = 0"]),
         (r"y' = y(1-y)", [r"y = \frac{C}{C+e^{-x}}", r"y = 1"]),
         (r"y' = 1+y^2", [r"y = \tan(x+C)"]),
+        # y = 0 is none: the root has no real value there
+        (r"y' = y\sqrt{y-1}", [r"\arctan\sqrt{y-1} = \frac{x}{2} + C", "y = 1"]),
         (r"y' = e^{x-y}", [r"y = \ln(e^x+C)"]),
         (r"y' = \frac{x^2+1}{3y^2+1}", [r"y^3 + y = \frac{x^3}{3} + x + C"]),
         (r"y' + y = x", [r"y = x - 1 + Ce^{-x}"]),
@@ -93,6 +95,11 @@ def test_complete_answers_are_accepted(source: str, parts: list[str]) -> None:
     ("source", "parts"),
     [
         (r"y' = y^2", [r"y = -\frac{1}{x+C}"]),
+        (r"y' = y\sqrt{y-1}", [r"\arctan\sqrt{y-1} = \frac{x}{2} + C"]),
+        (
+            r"y' = y\sqrt{y+1}",
+            [r"\ln\left(\frac{\sqrt{y+1}-1}{\sqrt{y+1}+1}\right) = x + C", "y = -1"],
+        ),
         (r"y' = y(1-y)", [r"y = \frac{1}{1+Ce^{-x}}"]),
         (r"y' = \frac{x}{y}", [r"y = \sqrt{x^2+C}"]),
         (r"y' + y = y^2", [r"y = \frac{1}{1+Ce^x}"]),
@@ -166,6 +173,27 @@ def test_every_constant_solution_is_needed(
         assert verdicts(source, relation, *lines[:i], *lines[i + 1 :])[1] is VStatus.FAILED
 
 
+@pytest.mark.parametrize(
+    ("curve", "expected"),
+    [
+        # C_1 = 0 in v^2 = \\frac{1}{y^2} + C_1 for y'' = -\\frac{1}{y^3}: SymPy's formula
+        # divides by C_1
+        (r"y = \sqrt{2x + C}", False),
+        (r"y = \sqrt{C - 2x}", False),
+        (r"y = \sqrt{(x + C)^2 - 1}", True),
+        (r"y = -\sqrt{\frac{1 - (4x + C)^2}{4}}", True),
+    ],
+)
+def test_solutions_that_need_another_constant_are_not_listed(curve: str, expected: bool) -> None:
+    ode = equation(r"y'' = -\frac{1}{y^3}")
+    root = r"\sqrt{\frac{(C_1x + C_2)^2 - 1}{C_1}}"
+    parts = branches(ode, answer(ode, f"y = {root}", f"y = -{root}"))
+    (one,) = branches(ode, answer(ode, curve))
+    assert solves(ode, one).status in GOOD
+    assert is_listed(ode, parts, one) is expected
+    assert is_listed(ode, (*parts, one), one)
+
+
 def test_whole_numbers_as_constants() -> None:
     ode = equation(r"y' = \sin y")
     k = {Sym("k"): Sym("k", Domain.INTEGER)}
@@ -208,6 +236,12 @@ def test_wrong_answers_are_refused(source: str, part: str) -> None:
         (r"y' = \sqrt{y}", r"2\sqrt{y} - 2\sqrt{-1} = x"),
         (r"y' = \sqrt{y}", r"2\sqrt{y} + \ln(-1) = x + \ln(-1)"),
         (r"y' = y", r"y = \sqrt{-1}\sqrt{-1}e^x"),
+        # 0 \cdot i = 0, but the equation has no real value at y = 0
+        (r"y' = y\sqrt{y-1}", "y = 0"),
+        (r"y' = y\sqrt{y-c^2}", "y = 0"),
+        (r"y' = y\ln(y-3)", "y = 0"),
+        (r"y' = xy\arcsin(y+2)", "y = 0"),
+        (r"y' = (y+1)\sqrt{y}\sqrt{y-5}", "y = -1"),
     ],
 )
 def test_numbers_without_a_real_value_are_refused(source: str, part: str) -> None:

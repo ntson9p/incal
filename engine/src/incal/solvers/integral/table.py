@@ -517,7 +517,13 @@ def _nonzero_slope(entry: Entry | None) -> Entry | None:
     ``x`` that is not a number (``\\frac{1}{a}\\arctan(ax)``)."""
     if entry is None or rational(entry.slope) is not None:
         return entry
-    return replace(entry, conditions=(*entry.conditions, Ne(entry.slope, Int(0))))
+    return replace(entry, conditions=(*entry.conditions, *_stated(Ne(entry.slope, Int(0)))))
+
+
+def _stated(condition: Ne | Gt) -> tuple[Expr, ...]:
+    """``a ≠ 0`` and ``a > 0`` are said for letters, not for ``\\sqrt 2`` or ``e``."""
+    a = condition.lhs
+    return () if not a.free_symbols() and is_positive(a) else (condition,)
 
 
 def sqrt_rational(v: Fraction) -> Surd:
@@ -534,16 +540,16 @@ def _leading_negative(e: Expr, x: Sym) -> bool:
 def _square_root(c: Expr) -> tuple[Expr, tuple[Expr, ...]] | None:
     """``a`` with ``a^2 = c`` and ``a > 0``: from a positive number (``\\sqrt{c}``
     simplified), a square ``s^2`` (``s``, with ``s ≠ 0``), or a parameter
-    (``\\sqrt{c}`` with the condition ``c > 0``)."""
+    or ``π`` (``\\sqrt{c}`` with the condition ``c > 0`` for letters)."""
     value = rational(c)
     if value is not None:
         if value <= 0:
             return None
         return surd_expr(sqrt_rational(value)), ()
     if isinstance(c, Pow) and rational(c.exp) == 2:
-        return c.base, (Ne(c.base, Int(0)),)
-    if isinstance(c, (Sym, Mul, Frac)) and not isinstance(c, Add):
-        return Root(c, Int(2)), (Gt(c, Int(0)),)
+        return c.base, _stated(Ne(c.base, Int(0)))
+    if isinstance(c, (Sym, Mul, Frac)) or (isinstance(c, Const) and is_positive(c)):
+        return Root(c, Int(2)), _stated(Gt(c, Int(0)))
     return None
 
 

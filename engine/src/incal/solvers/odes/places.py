@@ -27,10 +27,11 @@ from incal.solvers.odes.common import (
     neat,
     product,
     quotient,
+    turned,
 )
 from incal.solvers.odes.higher_form import linear_form
 from incal.solvers.odes.reading import slope_of
-from incal.solvers.odes.starting import places_in, sign_at, turned
+from incal.solvers.odes.starting import places_in, sign_at
 from incal.verify.evaluate import Mpc, mp_value
 
 WAYS: Final = 3

@@ -15,11 +15,13 @@ from incal.ir.nodes import Expr, In, Tuple
 from incal.pipeline_recurrence import symbolic_check
 from incal.solvers.odes.common import Question, Solution, size
 from incal.solvers.odes.letters import with_letters
+from incal.solvers.odes.resting import resting
 from incal.solvers.odes.starting_systems import with_system_values
 from incal.solvers.odes.systems import by_elimination
 from incal.solvers.odes.undetermined import TooLongError
 from incal.verify.check import SymbolicCheck, worst_status
 from incal.verify.intervals import UnsupportedError
+from incal.verify.ode_series import only_with_values
 from incal.verify.ode_system_steps import verify_system_steps
 from incal.verify.ode_systems import (
     Family,
@@ -66,6 +68,30 @@ def confirmed_system(q: Question, solve: Callable[[Question], Iterator[Shown]]) 
                     yield last, *own
         except TooLongError:
             return  # the solutions in another form have the same numbers
+
+
+def confirmed_resting(q: Question, solve: Callable[[Question], Iterator[Shown]]) -> Iterator[Shown]:
+    """The solution with the given values when one of the functions stays at its value."""
+    ode = q.ode
+    for found in resting(q, lambda one: ((s, d.steps) for s, d, _ in solve(one))):
+        (answer,) = found.parts
+        symbolic = _symbolic(answer)
+        try:
+            own = family_of(ode, answer)
+            checks = [
+                solves_all(own, found.where, symbolic),
+                fits_all(own, ode.given, symbolic),
+                holds_where(own, ode.given, found.where),
+                only_with_values(ode, dict(zip(ode.names, own.formulas, strict=True)), found.where),
+            ]
+        except UnsupportedError:
+            continue
+        if worst(checks).status not in _SHOWN:
+            continue
+        d = Derivation(Tuple(ode.equations), answer, found.steps, 0.0)
+        d = verify_system_steps(d, ode, own, found.where, symbolic)
+        if worst_status(d.steps) in _SHOWN:
+            yield found, d, _status(d, worst(checks), checks[-1])
 
 
 def _symbolic(answer: Expr) -> SymbolicCheck | None:
@@ -142,4 +168,4 @@ def _status(d: Derivation, solved: Verification, whole: Verification) -> Verific
     return Verification(status, f"every step; {whole.method}")
 
 
-__all__ = ["confirmed_system"]
+__all__ = ["confirmed_resting", "confirmed_system"]

@@ -553,7 +553,7 @@ def _cover_up(node: Integral, search: Search) -> Iterator[Derivation]:
         yield tidied(Derivation(node, after, (step,), step.cost).then(rest), search.ctx)
 
 
-# -- (px + q) / (ax^2 + bx + c) ---------------------------------------------------------------
+# -- (px + q) / (ax^2 + bx + c)^n ---------------------------------------------------------------
 def _linear_over_quadratic(node: Integral, search: Search) -> Iterator[Derivation]:
     x, f = node.var, node.expr
     found = _fraction(f, x)
@@ -563,7 +563,14 @@ def _linear_over_quadratic(node: Integral, search: Search) -> Iterator[Derivatio
             yield out
         return
     n, d, den = found
-    if poly.degree(d) != 2 or poly.degree(n) != 1:
+    if poly.degree(n) != 1:
+        return
+    inner, key = den, "int-split-derivative"
+    if isinstance(den, Pow) and (base := as_poly(den.base, x)) is not None:
+        if poly.degree(base) != 2 or not base[1] or base[1] ** 2 >= 4 * base[0] * base[2]:
+            return  # \\frac{3x + 1}{(x^2 + 4)^2} is split into its two terms
+        d, inner, key = base, den.base, "int-split-derivative-power"
+    if poly.degree(d) != 2:
         return
     q, p = n
     _c, b, a = d
@@ -572,12 +579,12 @@ def _linear_over_quadratic(node: Integral, search: Search) -> Iterator[Derivatio
     dd = poly_expr(_derivative(d), x)
     log_part = Frac(dd, den) if k == 1 else mul(num(k), Frac(dd, den))
     g = log_part if rest == 0 else add(log_part, Frac(num(rest), den))
-    params = {"d": den, "dd": dd}
+    params = {"d": inner, "dd": dd}
     out = rewritten(
         node,
         g,
         "int.linear_over_quadratic",
-        "int-split-derivative",
+        key,
         dict(params),
         search,
         1.0,
@@ -672,7 +679,7 @@ def _reduction_formula() -> Eq:
 
 
 def _quadratic_power(node: Integral, search: Search) -> Iterator[Derivation]:
-    """``∫ \\frac{dx}{q^n}`` for ``q = (x + h)^2 + k`` with ``k > 0`` and
+    """``∫ \\frac{dx}{q^n}`` for ``q = a((x + h)^2 + k)`` with ``k > 0`` and
     ``n ≥ 2``: the reduction formula (from integration by parts) lowers
     ``n`` by one; ``n = 1`` is an arctangent."""
     x, f = node.var, node.expr
@@ -683,9 +690,8 @@ def _quadratic_power(node: Integral, search: Search) -> Iterator[Derivation]:
     if exp is None or exp.denominator != 1 or exp < 2 or p is None or poly.degree(p) != 2:
         return
     c, b, a = p
-    if a != 1:
-        return
-    h, k = b / 2, c - b * b / 4
+    h = b / (2 * a)
+    k = c / a - h * h
     if k <= 0:
         return
     n = int(exp)
@@ -693,13 +699,16 @@ def _quadratic_power(node: Integral, search: Search) -> Iterator[Derivation]:
     m = n - 1
     lower: Expr = q if m == 1 else Pow(q, Int(m))
     after = add(
-        Frac(u, mul(num(Fraction(2 * m) * k), lower)),
-        mul(num(Fraction(2 * n - 3) / (2 * m * k)), Integral(Frac(Int(1), lower), x)),
+        Frac(u, mul(num(2 * m * k * a), lower)),
+        mul(num(Fraction(2 * n - 3) / (2 * m * k * a)), Integral(Frac(Int(1), lower), x)),
     )
-    params = {"formula": _reduction_formula(), "u": u, "k": num(k), "n": Int(n)}
-    step = rewrite_step(
-        "int.reduction_quadratic", "int-reduction-quadratic", node, after, dict(params), cost=1.0
-    )
+    params: dict[str, Param] = {"formula": _reduction_formula(), "u": u, "k": num(k), "n": Int(n)}
+    key = "int-reduction-quadratic"
+    if a != 1:  # 2x^2 + 2x + 5 = 2((x + 1/2)^2 + 9/4)
+        key = "int-reduction-quadratic-factor"
+        square = mul(num(a), add(Pow(u, Int(2)), num(k)))
+        params |= {"q": Eq(q, square), "a": num(a)}
+    step = rewrite_step("int.reduction_quadratic", key, node, after, params, cost=1.0)
     rest = search.everything(after)
     if rest is not None:
         yield tidied(Derivation(node, after, (step,), step.cost).then(rest), search.ctx)

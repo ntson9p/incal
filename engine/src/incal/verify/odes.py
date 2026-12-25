@@ -280,10 +280,10 @@ def _holds_everywhere(
     return _any_real(found)
 
 
-def without_real_value(e: Expr) -> Verification | None:
+def without_real_value(e: Expr, *, functions: bool = False) -> Verification | None:
     """The verdict on ``2\\sqrt{y} = x + 2\\sqrt{-1}``: numbers without a real value can cancel
-    in every check, and say nothing to a reader."""
-    if undefined_part(e, in_complex=False) is None:
+    in every check, and say nothing to a reader. With ``functions`` also ``\\sqrt{-c^2}``."""
+    if undefined_part(e, functions=functions, in_complex=False) is None:
         return None
     return Verification(VStatus.FAILED, "a part without a real value")
 
@@ -333,6 +333,11 @@ def _solves_with(  # noqa: PLR0917 - the parts of the check
     found = []
     for lhs, rhs in sides(ode):
         a, b = substitute(lhs, put), substitute(rhs, put)
+        if branch.formula is not None:
+            # y = 0 is no solution of y' = y\sqrt{y - 1}, although 0\cdot i = 0
+            nothing = without_real_value(a, functions=True) or without_real_value(b, functions=True)
+            if nothing is not None:
+                return nothing
         zero = gap or Int(0)
         a, b, zero, *rest = as_letters((a, b, zero, *known, *values), ode.x)
         at = tuple(rest[: len(known)])

@@ -236,6 +236,9 @@ def _constant_factor(k: Expr, y: Sym) -> Pair:
     if isinstance(k, Frac):
         (a, above), (b, below) = _constant_factor(k.num, y), _constant_factor(k.den, y)
         return quotient(a, b), quotient(above, below)
+    under = k.radicand if isinstance(k, Root) else None
+    if isinstance(k, Root) and isinstance(under, Frac) and is_positive(under.num):
+        return Root(under.num, k.index), Frac(ONE, Root(under.den, k.index))
     return ONE, k
 
 

@@ -399,7 +399,7 @@ def _divide_exponential(node: Integral, search: Search) -> Iterator[Derivation]:
     params: dict[str, Param] = {"top": f.num, "c": whole, "q": f.den, "r": rest}
     rule = "int.divide_exponential"
     divided = any(isinstance(n, Frac) and rational(n.den) is None for _, n in whole.walk())
-    where = (Ne(c, Int(0)),) if divided else ()
+    where = (Ne(c.arg if isinstance(c, Neg) else c, Int(0)),) if divided else ()
     found = rewritten(node, g, rule, "int-divide-exponential", params, search, 0.4, where)
     if found is not None:
         yield found

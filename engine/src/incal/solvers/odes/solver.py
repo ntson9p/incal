@@ -7,6 +7,7 @@ from dataclasses import replace
 
 from incal.ir.nodes import Eq, Expr, Sym
 from incal.ir.subst import free_letters, substitute
+from incal.solvers.odes.change import new_function, new_variable
 from incal.solvers.odes.common import (
     ZERO,
     Method,
@@ -57,6 +58,8 @@ def methods(q: Question) -> tuple[Method, ...]:
             euler,
             first_integral(solutions),
             by_lower_order(solutions),
+            new_variable,
+            new_function,
             known_solution,
         )
     if slope_of(q) is None:

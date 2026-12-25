@@ -82,7 +82,25 @@ EQUATIONS = [
     r"yy''+(y')^2=x",
     r"(1-x^2)y''-2xy'+2y=0",
     r"xy''-(x+1)y'+y=0",
+    r"(x-1)y''-xy'+y=(x-1)^2",
     r"yy'=\frac{1}{4\sqrt{x}},\ y(1)=1",
+    r"y''-4xy'+(4x^2-1)y=-3e^{x^2}\sin 2x",
+    r"4xy''+2y'+y=0",
+    r"xy''-y'-4x^3y=8x^3\sin x^2",
+    r"(1-x^2)y''-xy'+4y=x",
+    r"xy''-(2x-1)y'+(x-1)y=0",
+    r"x^2y''+x^2y'-2y=0",
+    r"xy''-2y'+xy=0",
+    r"(1+x^2)y''-4xy'+6y=0",
+    r"y'=(1+y^2)^{\frac{3}{2}}",
+    r"(y')^2=y^2-1",
+    r"yy''=1+(y')^2",
+    r"yy''=1+(y')^2,\ y(1)=2,\ y'(1)=0",
+    r"xyy''-x(y')^2=yy'",
+    r"y''=y'(y+1)",
+    r"y''=(1+(y')^2)^{\frac{3}{2}}",
+    r"y''=-\frac{2}{y^3},\ y(0)=1,\ y'(0)=1",
+    r"y'''-(a+b)y''+aby'=0",
 ]
 
 Checked = tuple[Derivation, Ode, tuple[Expr, ...]]
@@ -171,6 +189,50 @@ def test_every_changed_step_is_refused(equation: str, checked: list[Checked]) ->
     assert tried > 0
 
 
+def _other_signs(step: Step) -> Iterator[tuple[Step, tuple[int, ...]]]:
+    """The step with ``-f`` for ``f`` in it or in a step inside of it, and where that is."""
+    if isinstance(step.after, Eq) and step.after.rhs != num(0):
+        after = Eq(step.after.lhs, neg(step.after.rhs))
+        yield replace(step, after=after, children=()), ()
+    for i, child in enumerate(step.children):
+        for new, path in _other_signs(child):
+            children = (*step.children[:i], new, *step.children[i + 1 :])
+            yield replace(step, children=children), (i, *path)
+
+
+@pytest.mark.parametrize(
+    ("equation", "still_true"),
+    [
+        (r"y'=\sqrt{\frac{2}{y}}", []),
+        (r"y'=\frac{\sqrt{2-y^2}}{y}", []),
+        (r"y''=(1+(y')^2)^{\frac{3}{2}}", []),
+        # the other one of two solutions, and of two values of C for the same y(0)
+        (
+            r"y''=-\frac{2}{y^3},\ y(0)=1,\ y'(0)=1",
+            ["ode.start-sign", "ode.start-sign", "ode.start-constant"],
+        ),
+    ],
+)
+def test_the_other_sign_of_a_root_is_refused(
+    equation: str, still_true: list[str], checked: list[Checked]
+) -> None:
+    """A root is real on one side only, and a check that looks at the other one says nothing."""
+    solve(equation)
+    d, ode, conditions = checked[-1]
+    accepted, tried = [], 0
+    for i, step in enumerate(d.steps):
+        for wrong, path in _other_signs(step):
+            tried += 1
+            steps = (*d.steps[:i], wrong)
+            result = verify_ode_steps(replace(d, steps=steps), ode, conditions).steps[i]
+            for k in path:
+                result = result.children[k]
+            if _accepted(result):
+                accepted.append(result.rule_id)
+    assert accepted == still_true
+    assert tried > 3
+
+
 def test_the_equations_have_steps_of_every_rule() -> None:
     def rules(steps: list[StepDoc]) -> Iterator[str]:
         for s in steps:
@@ -178,9 +240,12 @@ def test_the_equations_have_steps_of_every_rule() -> None:
             yield from rules(s["children"])
 
     used = {r for e in EQUATIONS for r in rules(solve(e)["steps"])}
-    # those of systems are in test_wrong_ode_system_steps.py
+    # those of systems are in test_wrong_ode_system_steps.py, those of series in
+    # test_wrong_series_steps.py, those with decimals in test_decimal_root_odes.py
     files = sorted(Path(pipeline_ode.__file__).parent.glob("solvers/odes/*.py"))
-    source = "".join(p.read_text() for p in files if "systems" not in p.name)
+    source = "".join(
+        p.read_text() for p in files if not re.match(r"systems|resting|series_|decimal_", p.name)
+    )
     written = {f"ode.{name}" for name in re.findall(r"q\.fact\(\s*\"([a-z-]+)\"", source)}
     assert len(written) > 40
     assert not written - used

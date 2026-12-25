@@ -9,8 +9,16 @@ from fractions import Fraction
 
 from incal.algebra.terms import Term, expand, is_positive, read_sum, write_sum
 from incal.ir.build import num, sub
-from incal.ir.nodes import Expr, Frac, Gt, Int, Lt, Sym
+from incal.ir.nodes import Apply, Expr, Frac, Gt, Int, Lt, Root, Sym
 from incal.ir.subst import free_letters, substitute
+
+
+def never_real(e: Expr) -> bool:
+    r"""``\sqrt{-C^2y^2 - 1}``: a square root of something that is always negative."""
+    return any(
+        isinstance(n, Root) and n.index == Int(2) and sign_where(n.radicand, ()) < 0
+        for _, n in e.walk()
+    )
 
 
 def sign_where(e: Expr, conditions: Iterable[Expr]) -> int:
@@ -74,13 +82,20 @@ def _letter_of(g: Expr, positive: set[Expr]) -> tuple[Sym, Fraction, Expr] | Non
     return None
 
 
+def _is_real(e: Expr) -> bool:
+    """A letter, or an unknown function ``y(x)``: they stand for real numbers."""
+    return isinstance(e, Sym) or (
+        isinstance(e, Apply) and e.meta is not None and "dependent" in e.meta.hints
+    )
+
+
 def _sign_of_term(t: Term, positive: set[Expr]) -> tuple[int, bool]:
     """The sign, and whether the term cannot be 0: ``b^2`` can be."""
     sure = True
     for base, power in t.factors:
         if base in positive or is_positive(base):
             continue
-        if not isinstance(base, Sym) or not isinstance(power, Fraction):
+        if not _is_real(base) or not isinstance(power, Fraction):
             return 0, False
         if power <= 0 or power % 2:
             return 0, False
@@ -88,4 +103,4 @@ def _sign_of_term(t: Term, positive: set[Expr]) -> tuple[int, bool]:
     return (1 if t.coef > 0 else -1 if t.coef < 0 else 0), sure
 
 
-__all__ = ["sign_where"]
+__all__ = ["never_real", "sign_where"]

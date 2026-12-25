@@ -18,6 +18,7 @@ from incal.present.messages import Bundle
 MESSAGES = Path(__file__).parents[2] / "src" / "incal" / "locales" / "en"
 
 FIRST_ORDER = [
+    r"y'=\sqrt{y}+x,\ y(0)=0",  # no formula and no power series
     r"(3xy+y^2)+(x^2+xy)y'=0",
     r"(x+y)dx+x\,dy=0",
     r"(y')^2=4y",
@@ -50,16 +51,22 @@ FIRST_ORDER = [
     r"y'=\sqrt{1-y^2},\ y(0)=1",
     r"y'=\sqrt{\sqrt{y}},\ y(0)=1",
     r"y'=\sqrt{xy}",
+    r"(y')^2=y^2-1",
+    r"y'=(1+y^2)^{\frac{3}{2}}",
+    r"y'=\frac{\sqrt{2-y^2}}{y}",
     r"y'=kx^2,\ y(0)=1,\ y(1)=3",
     r"y'=xy^3",
     r"y'=y^2,\ y(0)=1,\ y(2)=3",
     r"y=xy'+\sqrt{1+(y')^2}",
     r"y\,dx=2(x+y)dy",
-    r"y^{(5)}-y'+y=0",
     r"yy'=y",
 ]
 
 HIGHER_ORDER = [
+    r"(x-1)y''-xy'+y=(x-1)^2",
+    r"y''-4xy'+(4x^2-1)y=0",
+    r"4xy''+2y'+y=0",
+    r"xy''-y'+4x^3y=0",
     r"(1-x^2)y''=xy'",
     r"2x^2y''+3xy'-y=0",
     r"2yy''=1+(y')^2",
@@ -82,9 +89,20 @@ HIGHER_ORDER = [
     r"y^{(4)}+2y''+y=0",
     r"y^{(4)}-2y'''+2y''-2y'+y=0",
     r"yy''+(y')^2=1,\ y(0)=1,\ y'(0)=0",
+    r"y''=y'(y+1)",
+    r"x^2y''+x^2y'-2y=0",
+    r"xy''-2y'+xy=0",
+    r"(1+x^2)y''-4xy'+6y=0",
+    r"yy''=1+(y')^2",
+    r"yy''=1+(y')^2,\ y(0)=2,\ y'(0)=1",
+    r"y''=(1+(y')^2)^{\frac{3}{2}}",
+    r"y''=-\frac{1}{y^3}",
+    r"xyy''-x(y')^2=yy'",
 ]
 
 SYSTEMS = [
+    r"x'=x-xy,\ y'=xy-y,\ x(0)=1,\ y(0)=1",
+    r"x'=x-xy,\ y'=xy-y,\ x(0)=2,\ y(0)=0",
     r"tx'=x-y,\ ty'=x+y,\ x(1)=1,\ y(1)=0",
     r"x''=5y',\ y''=-5x'",
     r"x''+y''=t^2,\ x''-y''=4t",
@@ -108,15 +126,46 @@ WITHOUT_FORMULA = [
 ]
 
 
+WITH_DECIMALS = [
+    r"y'''+y'+y=0",
+    r"y^{(5)}+y'''+y''=0",
+    r"y'''+y'+y=x,\ y(0)=1,\ y'(0)=0,\ y''(0)=0",
+]
+
+
+BY_SERIES = [
+    r"(1-x^2)y''-2xy'+\frac{3}{4}y=0",
+    r"x^2y''+x^2y'-2y=0",
+    r"x^3y''+y=0",
+    r"xy''+(1-x)y'+\frac{1}{2}y=0",
+    r"xy''+2y'+xy=0,\ y(0)=1",
+    r"xy''+y'+xy=0,\ y(0)=1",
+    r"xy''+y=0",
+    r"xy''-2y'+x^3y=0",
+    r"y''+(x+1)y=0,\ y(0)=1",
+    r"y''+\sin y=0",
+    r"y''+e^xy=0",
+    r"y''+xy=0,\ y(0)=1,\ y'(0)=2",
+    r"y''-2xy'+y=0",
+    r"y''-\frac{y}{x}=0,\ y(1)=1,\ y'(1)=0",
+    r"y''=xy",
+    r"y''=xy,\ y(0)=1",
+    r"y'=\sin(xy)",
+    r"y'=x+y^2,\ y(0)=0",
+]
+
+
 @pytest.mark.parametrize(
     ("file", "equations", "messages"),
     [
-        ("odes.ftl", FIRST_ORDER, 100),
-        ("odes_higher.ftl", HIGHER_ORDER, 70),
-        ("odes_systems.ftl", SYSTEMS, 30),
+        ("odes.ftl", FIRST_ORDER, 106),
+        ("odes_higher.ftl", HIGHER_ORDER, 85),
+        ("odes_systems.ftl", SYSTEMS, 34),
         ("odes_open.ftl", WITHOUT_FORMULA, 4),
+        ("odes_series.ftl", BY_SERIES, 50),
+        ("odes_decimals.ftl", WITH_DECIMALS, 4),
     ],
-    ids=["odes.ftl", "odes_higher.ftl", "odes_systems.ftl", "odes_open.ftl"],
+    ids=lambda x: x if isinstance(x, str) else "",
 )
 def test_every_message_is_needed_and_has_its_parameters(
     file: str, equations: list[str], messages: int, monkeypatch: pytest.MonkeyPatch

@@ -35,6 +35,7 @@ from incal.verify.intervals import UnsupportedError, derivative
 from incal.verify.odes import (
     Ode,
     affine_root,
+    agreement,
     branches,
     in_letters,
     jet,
@@ -64,6 +65,22 @@ class Checker:
     def steps(self, found: Iterable[Step]) -> tuple[Step, ...]:
         return tuple(self.guarded(s) for s in found)
 
+    def one_after_the_other(self, found: Iterable[Step]) -> tuple[Step, ...]:
+        """The steps to a solution inside of a step. A condition on a constant, ``x < -C`` from
+        ``\\sqrt{2 - y^2} = -(x + C)``, stays in force for the steps that lead to something with
+        ``C`` in it. Where the solution with the starting value holds says nothing about these."""
+        known = {self.ode.x, *self.ode.letters}
+        out: list[Step] = []
+        stay: tuple[Expr, ...] = ()
+        for s in found:
+            more = tuple(c for c in stay if free_letters(c) - known <= free_letters(s.after))
+            own = replace(self, conditions=(*self.ode.conditions, *more)) if more else self
+            out.append(own.guarded(s))
+            if s.rule_id != "ode.case":  # x > -C is for this case only
+                new = conditions_of(s.conditions_added)
+                stay += tuple(c for c in new if free_letters(c) - known)
+        return tuple(out)
+
     def guarded(self, step: Step) -> Step:
         try:
             return self.verified(step)
@@ -89,7 +106,7 @@ class Checker:
         if not step.children:
             return ()
         if step.rule_id in INNER:
-            return self.within(step).steps(step.children)
+            return self.within(step).one_after_the_other(step.children)
         unknown = Sym(self.ode.names[0])
         if step.rule_id in {"ode.start-constant", "ode.letter-value"}:
             unknown = symbol(equation(step.after).lhs)
@@ -190,7 +207,14 @@ class Checker:
         own = affine_root(gap, self.letter(self.order))
         if own is None:
             raise UnsupportedError("a statement that is not linear in the derivative")
-        return self.says_same(own, self.top)
+        found_same = self.says_same(own, self.top)
+        if found_same.status is not VStatus.FAILED:
+            return found_same
+        # \\sqrt{2/y} = \\sqrt 2/\\sqrt y has the other sign for y < 0, where neither is real
+        a, b, *where = as_letters((own, self.top, *self.conditions), self.ode.x)
+        return worst(
+            [agreement(a, b, self.ode.x, (v,), tuple(where), self.symbolic) for v in (a, b)]
+        )
 
     def implies(self, gap: Expr, m: int) -> Verification:
         """A function with ``gap = 0``, where the highest derivative is ``y^{(m)}``, solves
@@ -211,7 +235,15 @@ class Checker:
             own = substitute(total_derivative(own, self.ode.x), put)
             put[self.letter(k)] = own
         ((lhs, rhs),) = sides(self.ode)
-        return self.says_same(*(substitute(substitute(e, put), fixed) for e in (lhs, rhs)))
+        a, b = (substitute(substitute(e, put), fixed) for e in (lhs, rhs))
+        found = self.says_same(a, b)
+        if found.status is not VStatus.FAILED:
+            return found
+        # (1 + (y')^2)^{3/2} can have the other sign where y' has no real value
+        values = [substitute(v, fixed) for v in put.values()]
+        a, b, *rest = as_letters((a, b, *values, *self.conditions), self.ode.x)
+        many = len(values)
+        return agreement(a, b, self.ode.x, rest[:many], tuple(rest[many:]), self.symbolic)
 
     def constant_in(self, gap: Expr) -> dict[Expr, Expr]:
         """The constant that belongs to a place, for a statement that is linear in it."""

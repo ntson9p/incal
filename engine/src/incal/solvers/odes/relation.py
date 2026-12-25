@@ -9,7 +9,7 @@ way: then the last relation is the answer."""
 from __future__ import annotations
 
 import math
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from fractions import Fraction
 from typing import Final
@@ -53,6 +53,7 @@ from incal.solvers.odes.common import (
     size,
     terms_of,
     total,
+    turned,
 )
 
 MAX_STAGES: Final = 12
@@ -120,7 +121,10 @@ class Right:
     def times(self, m: Expr) -> Right:
         """The whole side times ``m``, a number; ``C`` takes it up."""
         if self.whole is not None:
-            return replace(self, whole=tidy(product(m, self.whole)))
+            new = tidy(product(m, self.whole))
+            if isinstance(new, Neg) and isinstance(new.arg, Add) and m != ONE:
+                new = turned(new.arg)  # 2 - (x + C)^2 for -((x + C)^2 - 2)
+            return replace(self, whole=new)
         return replace(self, a=spread(m, self.a), taken=self.taken or m != ONE)
 
     def plus(self, b: Expr) -> Right:
@@ -281,7 +285,16 @@ def _next(way: _Way, s: Stage) -> Stage | None:
     quotient_ = _moebius(left, y)
     if quotient_ is not None:
         w, value = quotient_
-        return way.go(s, w, replace(right, whole=tidy(value(right.expr))), "solve-y")
+        whole = tidy(value(right.expr))
+        if isinstance(w, Pow) and rational_value(w.exp) == 2:
+            whole = _minus_below(whole)
+        return way.go(s, w, replace(right, whole=whole), "solve-y")
+    over_root = _over_root(left, y)
+    if over_root is not None:
+        r = right.expr
+        both = Eq(power(way.q.said(y), 2), over_root[1](power(r, 2)))
+        new = replace(right, whole=over_root[0](r, power(r, 2)))
+        return way.go(s, y, new, "solve-over-root", {"square": both})
     if isinstance(left, Add) and all(isinstance(t, Neg) for t in left.terms):
         return way.go(s, minus(left), right.times(num(-1)), _taken_up("solve-scale", right))
     if not isinstance(left, (Apply, Pow)):
@@ -452,7 +465,7 @@ def exponential(a: Expr) -> Expr:
     if a == ZERO:
         return ONE
     rest, factors = [], []
-    for t in terms_of(tidy(a)):
+    for t in _split_logs(tidy(a)):
         sign = isinstance(t, Neg)
         c, log = _log_term(t.arg if isinstance(t, Neg) else t)
         inner = None if log is None else log.args[0]
@@ -468,6 +481,19 @@ def exponential(a: Expr) -> Expr:
     if rest:
         factors.append(Pow(E, total(*rest)))
     return tidy(product(*factors))
+
+
+def _split_logs(a: Expr) -> tuple[Expr, ...]:
+    """The terms, also ``\\frac{x}{2}`` and ``\\frac{\\ln|x|}{2}`` for ``\\frac{x + \\ln|x|}{2}``"""
+    out: list[Expr] = []
+    for t in terms_of(a):
+        inner = t.arg if isinstance(t, Neg) else t
+        if isinstance(inner, Frac) and isinstance(inner.num, Add) and "ln" in functions(inner.num):
+            parts = [neat(quotient(e, inner.den)) for e in inner.num.terms]
+            out += [minus(e) for e in parts] if isinstance(t, Neg) else parts
+        else:
+            out.append(t)
+    return tuple(out)
 
 
 def _log_term(t: Expr) -> tuple[Expr, Apply | None]:
@@ -544,10 +570,42 @@ def _take_root(way: _Way, s: Stage, u: Expr, n: int) -> Stage:
 
 
 def _root(e: Expr, n: int) -> Expr:
-    """``\\frac{1}{\\sqrt{w}}`` for ``\\sqrt{\\frac{1}{w}}``"""
+    """``\\frac{1}{\\sqrt{w}}`` for ``\\sqrt{\\frac{1}{w}}``; and ``\\pm x\\sqrt{w}`` for
+    ``\\pm\\sqrt{x^2w}``, which are the same two solutions"""
     if isinstance(e, Frac) and e.num == ONE:
         return Frac(ONE, Root(e.den, Int(n)))
-    return Root(e, Int(n))
+    if n != 2:
+        return Root(e, Int(n))
+    if isinstance(e, Frac):
+        front, above = _square_in(e.num)
+        if above == ONE:
+            return Frac(front, Root(e.den, TWO))
+        return Root(e, TWO) if front == ONE else product(front, Root(Frac(above, e.den), TWO))
+    front, rest = _square_in(e)
+    return Root(e, TWO) if ONE in (front, rest) else product(front, Root(rest, TWO))
+
+
+def _square_in(e: Expr) -> tuple[Expr, Expr]:
+    """``(x, w)`` for ``x^2w``, with powers of letters only"""
+    front: list[Expr] = []
+    rest: list[Expr] = []
+    for f in e.factors if isinstance(e, Mul) else (e,):
+        n = rational_value(f.exp) if isinstance(f, Pow) and isinstance(f.base, Sym) else None
+        if n is not None and n > 0 and n.denominator == 1 and n % 2 == 0:
+            assert isinstance(f, Pow)
+            front.append(f.base if n == 2 else power(f.base, int(n) // 2))
+        else:
+            rest.append(f)
+    return product(*front), product(*rest)
+
+
+def _minus_below(e: Expr) -> Expr:
+    """``\\frac{x^2}{C - x^2}`` for ``-\\frac{x^2}{x^2 - C}``"""
+    if isinstance(e, Neg) and isinstance(e.arg, Frac) and isinstance(e.arg.den, Add):
+        below = e.arg.den
+        if any(isinstance(t, Neg) for t in below.terms):
+            return Frac(e.arg.num, turned(below))
+    return e
 
 
 def _undo_root(way: _Way, s: Stage, u: Expr, n: int, right: Right) -> Stage:
@@ -706,6 +764,42 @@ def _moebius(left: Expr, y: Sym) -> tuple[Expr, _Moebius] | None:
             n, way = found
             return (atom if n == 1 else power(atom, n)), way
     return None
+
+
+type _OverRoot = tuple[Callable[[Expr, Expr], Expr], Callable[[Expr], Expr]]
+
+
+def _over_root(left: Expr, y: Sym) -> _OverRoot | None:
+    """``y`` from ``\\frac{y}{\\sqrt{p + qy^2}} = r``: this is
+    ``\\frac{\\sqrt p\\,r}{\\sqrt{1 - qr^2}}``, which has the sign of ``r``; and ``y^2`` from
+    ``r^2``."""
+    if not isinstance(left, Frac) or left.num != y:
+        return None
+    under = left.den
+    if isinstance(under, Root) and under.index == TWO:
+        inner = under.radicand
+    elif isinstance(under, Pow) and rational_value(under.exp) == Fraction(1, 2):
+        inner = under.base
+    else:
+        return None
+    found = constant_coefficients(inner, y)
+    known = [rational_value(c) for c in found or ()]
+    if len(known) != 3 or known[1] != 0 or known[0] is None or not known[0] or not known[2]:
+        return None
+    p, q = known[0], known[2]
+    sign = 1 if p > 0 else -1
+
+    def below(square: Expr) -> Expr:
+        """``1 - qr^2``, or ``qr^2 - 1`` for a negative ``p``"""
+        term = product(num(sign * -q), square)
+        return total(ONE, term) if sign > 0 else total(term, minus(ONE))
+
+    return (
+        lambda r, square: neat(
+            quotient(product(neat(Root(num(abs(p)), TWO)), r), Root(below(square), TWO))
+        ),
+        lambda square: quotient(product(num(abs(p)), square), below(square)),
+    )
 
 
 def _atoms(left: Expr, y: Sym) -> list[Expr]:

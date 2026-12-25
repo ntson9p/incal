@@ -12,7 +12,7 @@ from dataclasses import replace
 
 from incal.algebra.terms import is_positive
 from incal.ir.build import num
-from incal.ir.nodes import Add, Apply, Expr, Ge, Gt, In, Le, Lt, Ne, Neg, Pow, Root, Sym
+from incal.ir.nodes import Add, Apply, Expr, Frac, Ge, Gt, In, Le, Lt, Ne, Neg, Pow, Root, Sym
 from incal.ir.normal import canonical_key, rational_value
 from incal.ir.subst import free_letters
 from incal.solvers.odes.common import ZERO, Solution, equations, factors_of, minus, total
@@ -58,7 +58,7 @@ def _needed(found: Solution, letters: set[Sym]) -> Iterator[Expr]:
         for s in step.walk():
             for c in s.conditions_added:
                 if free_letters(c) and free_letters(c) <= letters:
-                    yield _plain(c)
+                    yield plain_condition(c)
     for part in found.parts:
         for eq in () if isinstance(part, In) else equations(part):
             for e in eq.children():
@@ -74,10 +74,10 @@ def _not_zero(d: Expr) -> Iterator[Expr]:
         while isinstance(base, Pow) and rational_value(base.exp) is not None:
             base = base.base
         if rational_value(base) is None and base.free_symbols() and not is_positive(base):
-            yield _plain(Ne(base, ZERO))
+            yield plain_condition(Ne(base, ZERO))
 
 
-def _plain(c: Expr) -> Expr:
+def plain_condition(c: Expr) -> Expr:
     """``a \ne b`` for ``-a \ne -b`` and for ``a - b \ne 0``, ``b \ne 0`` for ``|b| \ne 0``,
     and ``k > 0`` for ``\\sqrt k \ne 0``"""
     if not isinstance(c, Ne):
@@ -85,7 +85,11 @@ def _plain(c: Expr) -> Expr:
     if isinstance(c.lhs, Root) and c.rhs == ZERO and c.lhs.index == num(2):
         return Gt(c.lhs.radicand, ZERO)
     if isinstance(c.lhs, Apply) and c.lhs.fn == "abs" and c.rhs == ZERO:
-        return _plain(Ne(c.lhs.args[0], ZERO))
+        return plain_condition(Ne(c.lhs.args[0], ZERO))
+    if c.rhs == ZERO and isinstance(c.lhs, Neg):
+        return plain_condition(Ne(c.lhs.arg, ZERO))
+    if c.rhs == ZERO and isinstance(c.lhs, Frac) and rational_value(c.lhs.den):
+        return plain_condition(Ne(c.lhs.num, ZERO))
     if isinstance(c.lhs, Neg) and isinstance(c.rhs, Neg):
         return Ne(c.lhs.arg, c.rhs.arg)
     if c.rhs == ZERO and isinstance(c.lhs, Add) and len(c.lhs.terms) == 2:
@@ -116,4 +120,4 @@ def _key(c: Expr) -> object:
     return canonical_key(c)
 
 
-__all__ = ["with_letters"]
+__all__ = ["plain_condition", "with_letters"]

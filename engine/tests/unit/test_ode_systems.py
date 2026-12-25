@@ -1,4 +1,5 @@
-r"""Systems of two linear differential equations, of a textbook's kind (work package P5.12).
+r"""Systems of two differential equations, of a textbook's kind: linear ones (work package
+P5.12), and others in which a function stays at its starting value (P5.13).
 
 The references are solutions that were followed by numbers, without the engine
 (``tools/ode_system_references.py``, stored in ``tests/data/ode_systems.toml``), and how many
@@ -152,6 +153,19 @@ FORMS: list[tuple[str, str, list[str]]] = [
         r"x = A\cos(\omega t) \text{ and } y = A\sin(\omega t)",
         [r"\omega \neq 0"],
     ),
+    # functions that stay at their starting values
+    (r"x'=x-xy,\ y'=xy-y,\ x(0)=1,\ y(0)=1", r"x = 1 \text{ and } y = 1", []),
+    (r"x'=x-xy,\ y'=xy-y,\ x(0)=2,\ y(0)=0", r"x = 2e^{t} \text{ and } y = 0", []),
+    (
+        r"x'=ax-bxy,\ y'=dxy-cy,\ x(0)=\frac{c}{d},\ y(0)=\frac{a}{b}",
+        r"x = \frac{c}{d} \text{ and } y = \frac{a}{b}",
+        [],
+    ),
+    (
+        r"x'=x^2+y,\ y'=xy,\ x(0)=1,\ y(0)=0",
+        r"x = \frac{1}{1 - t} \text{ and } y = 0",
+        ["t < 1"],
+    ),
 ]
 
 
@@ -171,6 +185,8 @@ def test_the_form_of_the_answer(equation: str, answer: str, where: list[str]) ->
     [
         (r"x'=x-xy,\ y'=xy-y", "ode-system-nonlinear"),
         (r"x'=\sin y,\ y'=x", "ode-system-nonlinear"),
+        # x = y = 0 is a solution here, and x = t^3/36 with y = t^4/144 is another one
+        (r"x'=\sqrt{y},\ y'=x,\ x(0)=0,\ y(0)=0", "ode-system-nonlinear"),
         (r"x'+y'=1,\ 2x'+2y'=2", "ode-system-dependent"),
         (r"x'+y=1,\ x''+y'=0", "ode-system-dependent"),
         (r"tx'=x+y,\ ty'=x+y,\ x(0)=1,\ y(0)=2", "ode-values-not-used"),

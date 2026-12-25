@@ -259,9 +259,16 @@ class World:
     u: Expr | None = None
     positive: bool = False
     """The equation has values only for ``u > 0``."""
+    slope: Expr = ONE
+    """``a`` for ``u = ax + b``"""
     bars: bool = False
     """``|u|^{\\frac{1}{2}}`` is read too. A sign can get lost with it, as in ``u\\sqrt{|u|}``: only
     for a reader that compares the two."""
+
+    @property
+    def moved(self) -> bool:
+        """The powers are those of ``2x + 1``, not of ``x``."""
+        return self.u is not None and self.u != self.x
 
     @property
     def size(self) -> Expr:
@@ -382,6 +389,8 @@ def read(e: Expr, world: World) -> Waves | None:
         return () if e == ZERO else (Wave(ZERO, ZERO, ({None: e},)),)
     if e == x or (world.u is not None and e == world.u):
         return _first_power(e, world)
+    if world.moved and (line := _line(e, x)) is not None:
+        return _of_line(line, world)
     if isinstance(e, Neg):
         inner = read(e.arg, world)
         return None if inner is None else tuple(w.times(num(-1)) for w in inner)
@@ -425,8 +434,20 @@ def _first_power(e: Expr, world: World) -> Waves | None:
     if world.u is None:
         return (Wave(ZERO, ZERO, ({}, {None: ONE})),)
     if e != world.u:
-        return None
+        return _of_line((ZERO, ONE), world)
     return (Wave(ONE, ZERO, ({None: ONE},)),)
+
+
+def _of_line(line: tuple[Expr, Expr], world: World) -> Waves | None:
+    """``\\frac{u - 1}{2}`` for ``x``, when ``u = 2x + 1``"""
+    assert world.u is not None
+    own = _line(world.u, world.x)
+    if own is None:
+        return None
+    front = worked(quotient(line[1], own[1]))
+    rest = worked(expand(total(line[0], minus(product(front, own[0])))))
+    first = Wave(ONE, ZERO, ({None: front},))
+    return (first,) if rest == ZERO else (first, Wave(ZERO, ZERO, ({None: rest},)))
 
 
 def _raised(base: Expr, q: Fraction, world: World) -> Waves | None:
@@ -468,9 +489,16 @@ def _line(e: Expr, x: Sym) -> tuple[Expr, Expr] | None:
     return found[0], found[1]
 
 
+def same_line(e: Expr, u: Expr, x: Sym) -> bool:
+    """``1 + 2x`` and ``2x + 1``"""
+    return e == u or ((own := _line(e, x)) is not None and own == _line(u, x))
+
+
 def _of_function(e: Apply, world: World) -> Waves | None:
     inner = e.args[0]
     if world.u is not None and e.fn in {"ln", "abs"}:
+        if world.moved and same_line(inner, world.u, world.x):
+            e = Apply(e.fn, (world.u,))
         if e == world.t or e.args[0] == world.u:
             if e.fn == "ln":
                 return (Wave(ZERO, ZERO, ({}, {None: ONE})),) if e == world.t else None

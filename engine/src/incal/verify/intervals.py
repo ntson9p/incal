@@ -515,6 +515,9 @@ def _apply_derivative(e: Apply, x: Sym) -> Expr:
         if not base.free_of(x):
             raise UnsupportedError("a logarithm with a variable base")
         return Frac(derivative(u, x), Mul((u, Apply("ln", (base,)))))
+    if e.fn == "polylog":
+        order, inner = e.args
+        return _polylog_derivative(order, inner, x)
     if len(e.args) != 1:
         raise UnsupportedError(f"the function {e.fn}")
     (u,) = e.args
@@ -560,6 +563,18 @@ def _apply_derivative(e: Apply, x: Sym) -> Expr:
     if special is None:
         raise UnsupportedError(f"the function {e.fn}")
     return times(special)
+
+
+def _polylog_derivative(order: Expr, u: Expr, x: Sym) -> Expr:
+    """``\\frac{d}{du}\\operatorname{Li}_s(u) = \\frac{\\operatorname{Li}_{s-1}(u)}{u}`` with
+    ``\\operatorname{Li}_1(u) = -\\ln(1 - u)``"""
+    if not isinstance(order, Int) or order.value < 2:
+        raise UnsupportedError("a polylogarithm of another order")
+    if order.value == 2:
+        lower: Expr = Neg(Apply("ln", (Add((Int(1), Neg(u))),)))
+    else:
+        lower = Apply("polylog", (Int(order.value - 1), u))
+    return Mul((Frac(lower, u), derivative(u, x)))
 
 
 def _special_slope(fn: str, u: Expr) -> Expr | None:

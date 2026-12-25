@@ -55,6 +55,7 @@ from incal.solvers.odes.common import (
     terms_of,
     total,
 )
+from incal.solvers.odes.letters import plain_condition
 from incal.solvers.odes.waves import (
     Form,
     Line,
@@ -76,6 +77,8 @@ from incal.verify.odes import draws
 from incal.verify.positive import sign_where
 
 IMAGINARY: Final = Const(ConstKind.I)
+LARGEST: Final = 4
+"""The largest number, and the highest power of a letter, that is tried as a root."""
 MANY: Final = 12
 """Values of the letters with which a condition of the question decides a sign."""
 
@@ -150,11 +153,86 @@ def _zero(r: Radical) -> Zero:
 
 def _with_letters(c: Sequence[Expr], q: Question) -> Zeros | None:
     low = next(i for i, e in enumerate(c) if e != ZERO)
-    found = _by_formula(c[low:], q)
+    rest = c[low:]
+    found = _by_formula(rest, q) or _by_trial(rest, q)
     if found is None:
         return None
-    zero = (Zero(ZERO, ZERO, low),) if low else ()
-    return Zeros((*zero, *found.items), found.conditions)
+    if not low:
+        return found
+    apart = _not_zero(rest[0]) if len(rest) > 1 else ()
+    zero = Zero(ZERO, ZERO, low)
+    return Zeros((zero, *found.items), _with(found.conditions, apart, q))
+
+
+def _with(where: tuple[Expr, ...], more: Iterable[Expr], q: Question) -> tuple[Expr, ...]:
+    """The conditions with ``a \\ne 0`` where ``a > 0`` is not known."""
+    known = (*q.ode.conditions, *where)
+    new = (c for c in more if not isinstance(c, Ne) or not sign_where(_gap(c), known))
+    return tuple(dict.fromkeys((*where, *new)))
+
+
+def _gap(c: Ne) -> Expr:
+    return c.lhs if c.rhs == ZERO else total(c.lhs, minus(c.rhs))
+
+
+def _by_trial(c: Sequence[Expr], q: Question) -> Zeros | None:
+    """The roots of ``(r + a)^3`` and ``(r - a)(r^2 + 1)``: numbers, letters and products of
+    letters that divide the last coefficient are tried, and the polynomial is divided."""
+    rest = list(c)
+    times: dict[Expr, int] = {}
+    for root in _tries(c):
+        while len(rest) > 1:
+            divided = _divided(rest, root)
+            if divided is None:
+                break
+            rest = divided
+            times[root] = times.get(root, 0) + 1
+    if not times:
+        return None
+    left = _by_formula(rest, q) if any(free_letters(e) for e in rest) else zeros_of(rest, q)
+    if left is None:
+        return None
+    more = [
+        condition
+        for i, one in enumerate(times)
+        for two in (*[*times][i + 1 :], *(z.a for z in left.items if z.is_real))
+        for condition in _not_zero(total(one, minus(two)))
+    ]
+    items = (*(Zero(r, ZERO, m) for r, m in times.items()), *left.items)
+    return Zeros(items, _with(left.conditions, more, q))
+
+
+def _tries(c: Sequence[Expr]) -> Iterator[Expr]:
+    """What can be a root: ``\\pm 1, \\pm 2, …`` and ``\\pm a, \\pm ab, \\pm a^2, …``."""
+    letters = sorted({s for e in c for s in free_letters(e)}, key=lambda s: s.name)
+    terms = read_sum(expand(c[0]))
+    found: dict[Expr, None] = dict.fromkeys(letters)
+    if len(terms) == 1:
+        powers: list[Expr] = [ONE]
+        for base, exp in terms[0].factors:
+            n = exp if isinstance(exp, Fraction) else Fraction(0)
+            if n.denominator != 1 or not 0 < n <= LARGEST:
+                return
+            powers = [product(p, power(base, num(k))) for p in powers for k in range(int(n) + 1)]
+        found |= dict.fromkeys(powers)
+    numbers = [num(k) for k in range(1, LARGEST + 1)]
+    found |= dict.fromkeys(numbers)
+    found |= dict.fromkeys(product(k, s) for k in numbers[1:] for s in letters)
+    for e in found:
+        yield worked(e)
+        yield worked(minus(e))
+
+
+def _divided(c: Sequence[Expr], root: Expr) -> list[Expr] | None:
+    """The polynomial divided by ``r - r_0``, when ``r_0`` is a root."""
+    out: list[Expr] = []
+    last: Expr = ZERO
+    for e in reversed(c):
+        last = worked(expand(total(e, product(last, root))))
+        out.append(last)
+    if last != ZERO and not same(last, ZERO):
+        return None
+    return out[-2::-1]
 
 
 def _by_formula(c: Sequence[Expr], q: Question) -> Zeros | None:
@@ -201,10 +279,12 @@ def _quadratic(c: Sequence[Expr], q: Question) -> Zeros:
 def _not_zero(base: Expr) -> tuple[Expr, ...]:
     """``\\omega \\ne 0``, ``a \\ne b``"""
     out = []
+    base = worked(base)
     for f in factors_of(base.arg if isinstance(base, Neg) else base):
-        if free_letters(f) and not isinstance(f, Root):
-            out.append(Ne(f, ZERO))
-    return tuple(out)
+        inner = f.base if isinstance(f, Pow) and rational_value(f.exp) is not None else f
+        if free_letters(inner) and not isinstance(inner, Root):
+            out.append(plain_condition(Ne(inner, ZERO)))
+    return tuple(dict.fromkeys(out))
 
 
 def _square_roots(inner: Zeros, q: Question) -> Zeros | None:

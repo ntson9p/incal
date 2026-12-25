@@ -17,6 +17,7 @@ from incal.ir.nodes import Add, Eq, Expr, Frac, Int, Mul, Neg, Or, Pow, Root, Sy
 from incal.ir.subst import substitute
 from incal.solvers.equation.solver import solve_equation
 from incal.solvers.integral.common import constant_coefficients, derivative
+from incal.solvers.odes.both_signs import by_cosh
 from incal.solvers.odes.common import (
     ONE,
     PM,
@@ -176,6 +177,9 @@ def by_slope(solve: Method) -> Method:
         opposite = same(slopes[0], minus(slopes[1]))
         split = Or(tuple(cases), PM) if opposite else either(cases)
         first = q.fact("slopes", before, split, {"slope": q.said(q.slope)})
+        whole = by_cosh(q, cases) if opposite else None
+        if whole is not None:
+            yield replace(whole, steps=(first, *whole.steps))
         found = [_Case(eq, a) for eq in cases if (a := _answer(solve, _about(q, eq))) is not None]
         if len(found) == len(cases):
             yield from _together(q, first, found)

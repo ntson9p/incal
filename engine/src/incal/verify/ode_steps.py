@@ -22,6 +22,7 @@ The steps inside, of an integral or an equation for ``y``, have their own checks
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from typing import Final
 
@@ -31,6 +32,7 @@ from incal.ir.nodes import And, Apply, Derivative, Eq, Expr, Gt, Lt, Sym
 from incal.ir.subst import free_letters, substitute
 from incal.verify.check import SymbolicCheck, conditions_hold, equivalent, seed_for
 from incal.verify.intervals import UnsupportedError, derivative
+from incal.verify.ode_decimal_steps import DecimalChecks
 from incal.verify.ode_intervals import (
     from_edge,
     largest_interval,
@@ -38,7 +40,6 @@ from incal.verify.ode_intervals import (
     on_one_interval,
     one_side,
 )
-from incal.verify.ode_linear_steps import LinearChecks
 from incal.verify.ode_numbers import check_values
 from incal.verify.ode_step_base import (
     FINE,
@@ -68,6 +69,7 @@ from incal.verify.odes import (
     total_derivative,
     worst,
 )
+from incal.verify.positive import never_real
 from incal.verify.real_values import undefined_at, undefined_part
 
 
@@ -101,7 +103,7 @@ def _has_values(inner: Checker, e: Expr, step: Step) -> Verification:
 
 
 @dataclass
-class EquationChecks(LinearChecks):
+class EquationChecks(DecimalChecks):
     """The checks of the steps about one equation."""
 
     exact: tuple[Expr, Expr] | None = None
@@ -239,6 +241,57 @@ class EquationChecks(LinearChecks):
         rate = substitute(total_derivative(psi, self.ode.x), {self.p: self.top})
         return self.says_same(substitute(inner.top, {inner.y: psi}), rate)
 
+    def _new_function(self, step: Step) -> Verification:
+        """``y = m v`` solves the equation when ``v`` solves the one after the step, and the
+        other way round."""
+        named = equation(dict(step.bindings)["y"])
+        v, eq = self._name_in(equation(step.after)), equation(step.after)
+        inner = EquationChecks(self.ode.about(v, eq), ())
+        (function,) = {n for _, n in named.rhs.walk() if isinstance(n, Apply) and n.fn == v}
+        assert self.flat(named.lhs) == self.y
+        assert (inner.ode.x, inner.order, self.order) == (self.ode.x, 2, 2)
+        rows = [substitute(in_letters(named.rhs, inner.ode), {function: inner.y})]
+        for _ in range(2):
+            rows.append(total_derivative(rows[-1], self.ode.x))
+        return self._same_top(inner, rows, {})
+
+    def _new_variable(self, step: Step) -> Verification:
+        """The equation in ``t(x)``: ``y' = t' \\frac{dy}{dt}`` and
+        ``y'' = (t')^2 \\frac{d^2y}{dt^2} + t'' \\frac{dy}{dt}``."""
+        named, eq = equation(dict(step.bindings)["t"]), equation(step.after)
+        assert all(c in self.conditions for c in conditions_of(step.conditions_added))
+        inner = EquationChecks(self.ode.about(self._name_in(eq), eq), ())
+        t = symbol(named.lhs)
+        assert (inner.ode.names, inner.ode.x, inner.order) == (self.ode.names, t, 2)
+        assert self.order == 2
+        assert named.rhs.free_of(t)
+        one = derivative(named.rhs, self.ode.x)
+        two = derivative(one, self.ode.x)
+        dy, ddy = (Sym(f"rate#{k}") for k in (1, 2))
+        rows = [self.y, mul(one, dy), add(mul(power(one, num(2)), ddy), mul(two, dy))]
+        letters: dict[Expr, Expr] = {inner.p: dy, inner.letter(2): ddy, t: named.rhs}
+        return self._same_top(inner, rows, letters)
+
+    def _name_in(self, eq: Eq) -> str:
+        (name,) = {
+            n.expr.fn
+            for _, n in eq.walk()
+            if isinstance(n, Derivative) and isinstance(n.expr, Apply)
+        }
+        return name
+
+    def _same_top(
+        self, inner: Checker, rows: Sequence[Expr], put: dict[Expr, Expr]
+    ) -> Verification:
+        """The equation with ``rows`` for ``y, y', y''`` and the new one give the same highest
+        derivative."""
+        gap = substitute(self.gap, {self.letter(k): e for k, e in enumerate(rows)})
+        top = put.get(inner.letter(2), inner.letter(2))
+        own = affine_root(gap, symbol(top))
+        if own is None:
+            raise UnsupportedError("an equation that is not linear in the derivative")
+        return self.says_same(own, substitute(inner.top, put))
+
     def _inner(self, step: Step) -> Verification:
         """The equation for ``u`` is solved."""
         inner, x = self.within(step), self.ode.x
@@ -275,12 +328,20 @@ class EquationChecks(LinearChecks):
 
     def _lower(self, step: Step) -> Verification:
         """The equation for ``v = y'``: with ``y'`` in the place of ``v`` it is the one
-        before. When the variable of ``v`` is ``y``, ``y'' = v \\frac{dv}{dy}``."""
+        before. When the variable of ``v`` is ``y``, ``y'' = v \\frac{dv}{dy}``. For
+        ``v = \\frac{y'}{y}`` it is ``v' = \\frac{y''}{y} - v^2``."""
         new, inner = equation(dict(step.bindings)["v"]), self.within(step)
         assert isinstance(new.lhs, Apply)
-        wanted = self.flat(new.rhs)
+        wanted, eq = self.flat(new.rhs), equation(step.after)
+        if wanted == (ratio := frac(self.p, self.y)):
+            assert (self.order, inner.order, inner.ode.x) == (2, 1, self.ode.x)
+            rate = add(frac(self.letter(2), self.y), neg(power(ratio, num(2))))
+            own: dict[Expr, Expr] = {inner.y: ratio, inner.p: rate}
+            return self.other_form(
+                *(substitute(in_letters(e, inner.ode), own) for e in (eq.lhs, eq.rhs))
+            )
         (m,) = [k for k in range(1, self.order) if self.letter(k) == wanted]
-        name, eq = new.lhs.fn, equation(step.after)
+        name = new.lhs.fn
         rest = range(self.order - m + 1)
         put: dict[Expr, Expr] = {inner.letter(k): self.letter(k + m) for k in rest}
         if inner.ode.x != self.ode.x:
@@ -288,7 +349,8 @@ class EquationChecks(LinearChecks):
             assert inner.ode.x == Sym(self.ode.names[0])
             put[jet(name, 1)] = frac(self.letter(2), self.p)
         lhs, rhs = (self.flat(substitute(in_letters(e, inner.ode), put)) for e in (eq.lhs, eq.rhs))
-        return self.other_form(lhs, rhs)
+        found = self.says_same(add(lhs, neg(rhs)), self.gap)
+        return found if found.status in FINE else self.other_form(lhs, rhs)
 
     def _again(self, step: Step) -> Verification:
         """The solutions of an equation of a lower order that was found on the way."""
@@ -309,7 +371,9 @@ class EquationChecks(LinearChecks):
                 Eq(eq.lhs, e)
                 for v in values
                 for eq in before
-                if undefined_part(e := substitute(eq.rhs, {c: v})) is None and not eq.free_of(c)
+                if not eq.free_of(c)
+                and undefined_part(e := substitute(eq.rhs, {c: v})) is None
+                and not never_real(e)
             ]
             wanted += [eq for eq in before if eq.free_of(c)]
             if len(wanted) != len(after) or any(
@@ -349,7 +413,15 @@ class EquationChecks(LinearChecks):
         named = equation(new)
         assert isinstance(named.lhs, Apply)
         assert named.lhs.fn == inner.names[0]
-        (m,) = [k for k in range(1, self.order) if self.letter(k) == self.flat(named.rhs)]
+        wanted = self.flat(named.rhs)
+        if wanted == frac(self.p, self.y):
+            return tuple(
+                Given(inner.names[0], 0, g.at, frac(h.value, g.value))
+                for g in outer
+                for h in outer
+                if (g.order, h.order) == (0, 1) and g.at == h.at
+            )
+        (m,) = [k for k in range(1, self.order) if self.letter(k) == wanted]
         if inner.x == self.ode.x:
             return tuple(
                 Given(inner.names[0], g.order - m, g.at, g.value) for g in outer if g.order >= m
@@ -370,9 +442,29 @@ class EquationChecks(LinearChecks):
         said = dict(step.bindings)
         at, value = said["at"], said["value"]
         name = self.ode.names[0]
-        if not any((g.name, g.at, g.value) == (name, at, value) for g in self.ode.given):
+        there = [g for g in self.ode.given if (g.name, g.at) == (name, at)]
+        lowest = min((g.order for g in there), default=0)
+        there = [g for g in there if g.order == lowest]  # y(0), and not y'(0) = 2
+        if not any(self.says_same(g.value, value).status in FINE for g in there):
             raise UnsupportedError("a value that is not given")
         return at, value
+
+    def _back(self, step: Step) -> Verification:
+        """The statement holds for solutions of the equation. Without a constant in it, it
+        also has to hold for the starting values: ``y' = -\\sqrt{2 - y^2}/y`` does not for
+        ``y(0) = y'(0) = 1``."""
+        right = self.holds(step.after)
+        if not isinstance(step.after, Eq) or not self.ode.given:
+            return right
+        name, at = self.ode.names[0], self.ode.given[0].at
+        there = [g for g in self.ode.given if (g.name, g.at) == (name, at)]
+        put: dict[Expr, Expr] = {self.ode.x: at}
+        put |= {self.letter(g.order): g.value for g in there}
+        a, b = (in_letters(e, self.ode) for e in step.after.children())
+        if (free_letters(a) | free_letters(b)) - {*put, *self.ode.letters}:
+            return right
+        said = self.says_same(substitute(a, put), substitute(b, put))
+        return said if said.status is VStatus.FAILED else right
 
     def _start_part(self, step: Step) -> Verification:
         """One of the listed solutions."""

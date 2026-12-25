@@ -85,6 +85,8 @@ ode-solve-take-ln = We take the logarithm of both sides.
     .title = Take the logarithm
 ode-solve-complete-square = We complete the square, so that { $y } stands in one place only. { $c } takes up the numbers.
     .title = Complete the square
+ode-solve-over-root = We square both sides and solve for the square: \({ $square }\). Before we square, { $y } has the same sign as the right side, so there is only one root.
+    .title = Solve for { $y }
 ode-solve-square-root = We take the square root of both sides. Both signs are possible.
     .title = Take the square root
 ode-solve-even-root = We take the root of degree { $n } of both sides. Both signs are possible.
@@ -191,6 +193,8 @@ ode-envelope = The other factor is 0 when { $where }. We solve this for the deri
     .title = Find the curve that the lines touch
 ode-slopes = The equation has degree 2 in { $slope }. We solve it for { $slope }. Each of the two values gives an equation of its own.
     .title = Solve for { $slope }
+ode-both-signs = We put \({ $put }\). Because \(\cosh^2 u - 1 = \sinh^2 u\), the root disappears, and the equation becomes \(u' = \pm { $rate }\). The sign of \(u\) does not matter, because \(\cosh(-u) = \cosh u\). So one of the two is enough.
+    .title = Solve for both signs at once
 ode-case = We solve { $slope } on its own.
     .title = Solve { $slope }
 ode-cases = The solutions of the equation are those of both cases.

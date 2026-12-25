@@ -101,13 +101,18 @@ class Motion:
         return tuple(out)
 
 
+def highest_of(ode: Ode) -> list[Expr]:
+    """The highest derivative of each function, from the equations. They must be linear in
+    these derivatives."""
+    tops = [jet(name, n) for name, n in zip(ode.names, ode.orders, strict=True)]
+    return _solved([sub(lhs, rhs) for lhs, rhs in sides(ode)], tops)
+
+
 def motion_of(ode: Ode) -> Motion:
-    """The equations as ``z' = F(x, z)``. They must be linear in the highest derivatives."""
+    """The equations as ``z' = F(x, z)``"""
     if ode.letters:
         raise UnsupportedError("an equation with letters")
-    tops = [jet(name, n) for name, n in zip(ode.names, ode.orders, strict=True)]
-    gaps = [sub(lhs, rhs) for lhs, rhs in sides(ode)]
-    highest = _solved(gaps, tops)
+    highest = highest_of(ode)
     letters: list[Sym] = []
     rates: list[Expr] = []
     for name, n, top in zip(ode.names, ode.orders, highest, strict=True):
@@ -318,4 +323,13 @@ def check_values(ode: Ode, claims: Sequence[Expr]) -> Verification:
     return Verification(VStatus.NUMERIC, "the solution followed in two ways")
 
 
-__all__ = ["EndsError", "Motion", "check_values", "follow", "motion_of", "start_of", "values_at"]
+__all__ = [
+    "EndsError",
+    "Motion",
+    "check_values",
+    "follow",
+    "highest_of",
+    "motion_of",
+    "start_of",
+    "values_at",
+]

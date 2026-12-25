@@ -44,10 +44,13 @@ from incal.verify.odes import (
     CLOSE,
     Ode,
     affine_root,
+    branches,
     draws,
+    fits,
     in_letters,
     jet,
     real_value,
+    solves,
     total_derivative,
     worst,
 )
@@ -104,7 +107,7 @@ class _SystemChecks(EquationChecks):
         return done
 
     def inside(self, step: Step) -> tuple[Step, ...]:
-        if step.children and step.rule_id == "ode.system-solve":
+        if step.children and step.rule_id in {"ode.system-solve", "ode.system-solve-values"}:
             return self.about(step).steps(step.children)
         return super().inside(step)
 
@@ -117,7 +120,10 @@ class _SystemChecks(EquationChecks):
             if isinstance(n, Derivative) and isinstance(n.expr, Apply)
         }
         where = (*self.conditions, *conditions_of(step.conditions_added))
-        return EquationChecks(self.ode.about(name, eq), where, self.symbolic)
+        ode = self.ode.about(name, eq)
+        if step.rule_id == "ode.system-solve-values":
+            ode = replace(ode, given=tuple(g for g in self.ode.given if g.name == name))
+        return EquationChecks(ode, where, self.symbolic)
 
     # -- in letters --------------------------------------------------------------------
     def sides_of(self, e: Expr) -> tuple[Expr, Expr]:
@@ -216,6 +222,34 @@ class _SystemChecks(EquationChecks):
         assert (name, order) == (inner.ode.names[0], 0)
         self.formulas[name] = equation(step.after).rhs
         return worst([inner.every(step.after, inner.ode), self.holds(step.after)])
+
+    # -- functions that stay at their starting values ----------------------------------
+    def _system_rest(self, step: Step) -> Verification:
+        """Constants that solve the system and are the given values."""
+        found = self.answer(step.after)
+        assert all(f.free_of(self.ode.x) for f in found.formulas)
+        return self._start_solution(step)
+
+    def _system_rest_one(self, step: Step) -> Verification:
+        """With this constant the equation holds for *every* other function."""
+        eq = equation(step.after)
+        name, order = self.place_of(eq.lhs)
+        assert order == 0
+        assert eq.rhs.free_of(self.ode.x)
+        put = self.rows(name, eq.rhs, max(self.ode.orders))
+        self.formulas[name] = eq.rhs
+        a, b = (substitute(e, put) for e in self.sides_of(step.before))
+        return worst([self.holds(step.before), self.says_same(a, b), self.holds(step.after)])
+
+    def _system_solve_values(self, step: Step) -> Verification:
+        """The solution of the equation for one function that has the given values."""
+        inner, eq = self.about(step), equation(step.after)
+        name, order = self.place_of(eq.lhs)
+        assert (name, order) == (inner.ode.names[0], 0)
+        self.formulas[name] = eq.rhs
+        (branch,) = branches(inner.ode, eq)
+        solved = solves(inner.ode, branch, inner.conditions, self.symbolic)
+        return worst([solved, fits(inner.ode, branch, self.symbolic), self.holds(eq)])
 
     def _system_direct(self, step: Step) -> Verification:
         """An equation with ``x`` and no derivative of it."""

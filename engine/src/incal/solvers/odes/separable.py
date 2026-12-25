@@ -4,23 +4,41 @@ r"""Equations that are integrated at once: ``y' = f(x)`` and separable ones,
 from __future__ import annotations
 
 from collections.abc import Iterator, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
+from fractions import Fraction
 from typing import Final
 
 from incal.algebra.simplify import simplified
 from incal.algebra.terms import is_positive
-from incal.core.steps import Level, Step
-from incal.ir.nodes import Apply, Domain, Eq, Expr, Frac, Gt, In, Int, Integral, Neg, Or, Pow, Sym
+from incal.core.steps import Level, Step, VStatus
+from incal.ir.nodes import (
+    Apply,
+    Domain,
+    Eq,
+    Expr,
+    Frac,
+    Ge,
+    Gt,
+    In,
+    Int,
+    Integral,
+    Neg,
+    Or,
+    Pow,
+    Root,
+    Sym,
+)
+from incal.ir.normal import rational_value
 from incal.ir.subst import free_letters, substitute
 from incal.solvers.equation.solver import solve_equation
 from incal.solvers.integral.common import constant_coefficients
 from incal.solvers.odes.common import (
     ONE,
     ZERO,
-    E,
     Question,
     Solution,
     either,
+    evaluated,
     factors_of,
     joined_roots,
     minus,
@@ -33,7 +51,7 @@ from incal.solvers.odes.common import (
 from incal.solvers.odes.reading import Slope, slope_of
 from incal.solvers.odes.relation import Right, Stage, solve_relation
 from incal.solvers.odes.separate import is_product, mixed_root, separate
-from incal.verify.check import conditions_hold
+from incal.verify.check import conditions_hold, equivalent
 from incal.verify.intervals import UnsupportedError
 from incal.verify.ode_search import isolate
 from incal.verify.odes import draws
@@ -99,7 +117,8 @@ def separable(q: Question) -> Iterator[Solution]:
     constant = constant_solutions(q, k, last)
     if constant is None:
         return
-    lost, found = constant
+    lost, found = constant.lost, constant.steps
+    where += constant.where
     f, left = _reciprocal(q, k)
     right = q.antiderivative(h, q.x)
     if left is None or right is None:
@@ -185,26 +204,38 @@ def _with_joined_roots(q: Question, s: Slope, g: Expr) -> Iterator[Solution]:
         yield found.after((*s.steps, step))
 
 
-def constant_solutions(
-    q: Question, k: Expr, last: Expr
-) -> tuple[tuple[Eq, ...], tuple[Step, ...]] | None:
+@dataclass(frozen=True)
+class Constants:
+    """The solutions ``y = c``, the step to them, and what this needs of the letters."""
+
+    lost: tuple[Eq, ...] = ()
+    steps: tuple[Step, ...] = ()
+    where: tuple[Expr, ...] = ()
+
+
+def constant_solutions(q: Question, k: Expr, last: Expr) -> Constants | None:
     """The solutions ``y = c`` with ``k(c) = 0``; ``None`` when the equation for them
     cannot be solved."""
     if k.free_of(q.y) or _has_no_zero(k, q.y):
-        return (), ()
+        return Constants()
     parts = [f for f in factors_of(k) if not f.free_of(q.y)]
     others = free_letters(k) - {q.y}
     goals = parts if len(parts) > 1 and others else [k]
     values: list[Expr] = []
     children: tuple[Step, ...] = ()
-    for e in goals:
-        found = solve_equation(Eq(e, ZERO), q.y, q.ctx)
+    where: tuple[Expr, ...] = ()
+    for goal in goals:
+        found = solve_equation(Eq(goal, ZERO), q.y, q.ctx)
         if found is None:
-            at = _by_inverses(e, q.y) if others else ()
+            e = _radicand(goal) or goal  # \sqrt{e^y - a} = 0 is e^y - a = 0
+            at = _by_inverses(e, q.y)
             if not at:
                 return None
+            for value in at:
+                holds, needs = _under_root(q, e, value)
+                values += [value] if holds else []
+                where += needs
             children = ()
-            values += at
             continue
         children = found.steps if len(goals) == 1 else ()
         if isinstance(found.result, In):
@@ -214,14 +245,53 @@ def constant_solutions(
         if len(own) != len(items) or any(not v.free_of(q.x) for v in own):
             return None
         values += [v for v in own if undefined_part(v, functions=True) is None]
+    # y = 0 is no solution of y' = y\sqrt{y - 1}, where the root has no real value
+    values = [v for v in values if _is_real_at(k, q.y, v)]
     if not values:
-        return (), ()
+        return Constants((), (), where)
     lost = tuple(q.eq(q.y, v) for v in values)
     said = either(lost)
     params = {"k": Eq(k, ZERO), "solutions": said}
     many = len(lost) > 1 or any(s.domain is Domain.INTEGER for s in free_letters(said))
     key = "constants" if many else "constant"
-    return lost, (q.fact("constant", last, said, params, children, key=key),)
+    step = q.fact("constant", last, said, params, children, key=key, conditions=where)
+    return Constants(lost, (step,), where)
+
+
+def _is_real_at(k: Expr, y: Sym, value: Expr) -> bool:
+    there = substitute(k, {y: value})
+    return undefined_part(there, functions=True, in_complex=False) is None
+
+
+def _under_root(q: Question, k: Expr, value: Expr) -> tuple[bool, tuple[Expr, ...]]:
+    """Whether ``k`` is 0 at this value, and for which letters: ``\\sqrt{y} = a`` gives
+    ``y = a^2`` for ``a \\ge 0``, and ``\\sqrt{y} = -a`` has no solution for ``a > 0``. For a
+    constant of integration nothing is said: another check looks for solutions that are
+    missing."""
+    there = substitute(k, {q.y: value})
+    if equivalent(there, ZERO).status is not VStatus.FAILED:
+        return True, ()
+    roots = [n for _, n in k.walk() if not n.free_of(q.y) and _radicand(n) == q.y]
+    if len(set(roots)) != 1:
+        return False, ()
+    s = Sym("s#")
+    try:
+        (w,) = isolate(substitute(k, {roots[0]: s}), s, ZERO)
+    except (UnsupportedError, ValueError):
+        return False, ()
+    w = neat(w)
+    if not free_letters(w) <= {*q.ode.letters}:
+        return False, ()
+    if isinstance(w, Neg):
+        return False, (Gt(w.arg, ZERO),)
+    return True, (Ge(w, ZERO),)
+
+
+def _radicand(e: Expr) -> Expr | None:
+    """``y`` for ``\\sqrt{y}``"""
+    if isinstance(e, Root) and e.index == Int(2):
+        return e.radicand
+    return e.base if isinstance(e, Pow) and rational_value(e.exp) == Fraction(1, 2) else None
 
 
 def _by_inverses(k: Expr, y: Sym) -> tuple[Expr, ...]:
@@ -232,7 +302,7 @@ def _by_inverses(k: Expr, y: Sym) -> tuple[Expr, ...]:
         found = isolate(k, y, ZERO)
     except UnsupportedError:
         return ()
-    return tuple(neat(substitute(v, {Apply("ln", (E,)): ONE})) for v in found)
+    return tuple(neat(evaluated(neat(v))) for v in found)
 
 
 def _conditions(steps: Sequence[Step]) -> tuple[Expr, ...]:

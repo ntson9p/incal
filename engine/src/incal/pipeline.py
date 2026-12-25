@@ -81,6 +81,8 @@ from incal.pipeline_analysis import solve_analysis_problem, unsolved
 from incal.pipeline_generating import solve_generating_problem
 from incal.pipeline_ode import KINDS as ODE_KINDS
 from incal.pipeline_ode import solve_ode_problem
+from incal.pipeline_ode_tables import KINDS as ODE_TABLE_KINDS
+from incal.pipeline_ode_tables import solve_ode_table_problem
 from incal.pipeline_recurrence import KINDS as RECURRENCE_KINDS
 from incal.pipeline_recurrence import solve_recurrence_problem
 from incal.pipeline_series import KINDS as SERIES_KINDS
@@ -262,6 +264,8 @@ def _solve_problem(
         return solve_ode_problem(
             source, problem, bundle, _gap_closer(complete) if use_oracle else None
         )
+    if problem.kind in ODE_TABLE_KINDS:
+        return solve_ode_table_problem(source, problem, bundle)
     if problem.kind in SERIES_KINDS:
         return solve_series_problem(source, problem, bundle)
     outcome = _calculus_outcome(problem, bundle.locale, clock, use_oracle, complete=complete)

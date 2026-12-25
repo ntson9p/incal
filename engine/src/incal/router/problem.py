@@ -70,6 +70,22 @@ class Iteration:
 
 
 @dataclass(frozen=True)
+class OdeSteps:
+    """The way of a numerical method for ``y' = f(x, y)`` (ADR-0020 §2): from ``y(x_0) =
+    y_0`` in ``count`` steps of the length ``step``, which is negative to the left."""
+
+    start: Expr
+    value: Expr
+    step: Expr
+    count: int
+    end: Expr
+    """``x_0 + n h``, where the value is wanted."""
+    given: str = "step-end"
+    """What the reader wrote: ``step-end``, ``count-end``, ``step-count``, or only ``end``,
+    ``step`` or nothing (``-``); the rest was chosen."""
+
+
+@dataclass(frozen=True)
 class Expansion:
     """What ``taylor`` and ``series`` expand (ADR-0019 §2): the function,
     the centre (``∞`` or ``-∞`` for ``series`` only) and the degree asked
@@ -105,7 +121,7 @@ class Problem:
     ``inequality``, ``system``, ``iteration``, ``analysis``,
     ``optimization``, ``application``, ``identity``, ``sum``,
     ``convergence``, ``taylor``, ``expansion``, ``recurrence``,
-    ``generating`` or ``ode``."""
+    ``generating``, ``ode`` or ``ode_table``."""
     shown: Expr | None = None
     """The problem as the reader wrote it, when that differs from ``goal``."""
     answer_lhs: Expr | None = None
@@ -132,6 +148,8 @@ class Problem:
     """The recurrences and their first values (ADR-0019, P5.7)."""
     ode: Ode | None = None
     """The differential equations with the values given for them (ADR-0020)."""
+    ode_steps: OdeSteps | None = None
+    """The steps of ``euler``, ``improved_euler`` or ``runge_kutta`` (kind ``ode_table``)."""
 
 
 def is_inequality(e: Expr) -> bool:

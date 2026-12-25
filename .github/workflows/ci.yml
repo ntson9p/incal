@@ -75,7 +75,7 @@ jobs:
             engine/corpus-v1-report.html
           if-no-files-found: ignore
 
-  # The test suite in eight parts side by side (it takes 75 to 100 minutes in
+  # The test suite in eight parts side by side (it takes 100 to 120 minutes in
   # one process): tools/shard_tests.py puts every test file in exactly one
   # part. The coverage gate is on all parts together, in `coverage`.
   tests:

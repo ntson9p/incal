@@ -103,7 +103,8 @@ def _common_root(f: Expr, x: Sym) -> Expr | None:
     """``\\sqrt[n]{ax + b}`` with ``n`` the least common multiple of the
     indices when ``f`` has roots of one linear ``ax + b`` with different
     indices (``\\sqrt{x}`` and ``\\sqrt[3]{x}``: ``u = \\sqrt[6]{x}``), so
-    that every root is a power of ``u``."""
+    that every root is a power of ``u``; also ``\\sqrt{x}`` when there is only
+    a power like ``x^{\\frac{3}{2}}``."""
     radicand: Expr | None = None
     indices: set[int] = set()
     for _, n in f.walk():
@@ -118,8 +119,10 @@ def _common_root(f: Expr, x: Sym) -> Expr | None:
         elif canonical_key(inner) != canonical_key(radicand):
             return None
         indices.add(k)
-    if radicand is None or len(indices) < 2:
+    if radicand is None:
         return None
+    if len(indices) < 2 and any(isinstance(n, Root) for _, n in f.walk()):
+        return None  # the root itself is a candidate already
     return Root(radicand, Int(math.lcm(*indices)))
 
 

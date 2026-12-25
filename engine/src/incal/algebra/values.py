@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from fractions import Fraction
-from math import gcd, isqrt
+from math import gcd, isqrt, lcm
 
 from incal.algebra.simplify import simplify
 from incal.algebra.terms import Term, is_positive, read_sum, write_sum
@@ -436,6 +436,10 @@ def _hyperbolic_value(e: Expr) -> Expr | None:
             return _AT_ZERO[e.fn]
         if v == 1 and e.fn == "arcosh":
             return Int(0)
+        inner = e.args[0]
+        if e.fn == "cosh" and isinstance(inner, Apply) and inner.fn == "arsinh":
+            a = rational_value(inner.args[0])  # cosh² u = 1 + sinh² u
+            return None if a is None else Root(num(1 + a * a), Int(2))
     return None
 
 
@@ -724,6 +728,41 @@ def _times(a: Quadratic, b: Quadratic) -> Quadratic | None:
     return (p, q, m if q else 0)
 
 
+def one_root(e: Expr) -> Expr | None:
+    """A number with one square root in it as one fraction with a whole number below:
+    ``\\frac{4 + 7\\sqrt{2}}{8}`` for ``\\frac{7 + 2\\sqrt{2}}{4\\sqrt{2}}``, also from
+    ``2^{\\frac{3}{2}}``. ``None`` for other expressions."""
+    if e.free_symbols():
+        return None
+    found = _quadratic(_with_roots(e))
+    if found is None:
+        return None
+    p, q, m = found
+    if not p or not q:
+        return surd_expr((q, m) if q else (p, 1))
+    below = lcm(p.denominator, q.denominator)
+    sign = -1 if p < 0 and q < 0 else 1
+    parts = [((sign * p * below), 1), ((sign * q * below), m)]
+    parts.sort(key=lambda s: s[0] < 0)  # the positive term first: \\sqrt{3} - 1
+    top: Expr = Add(tuple(surd_expr(s) for s in parts))
+    out = top if below == 1 else Frac(top, Int(below))
+    return Neg(out) if sign < 0 else out
+
+
+def _with_roots(e: Expr) -> Expr:
+    """``2\\sqrt{2}`` for ``2^{\\frac{3}{2}}``"""
+    if isinstance(e, Pow):
+        base, n = rational_value(e.base), rational_value(e.exp)
+        if base is not None and base > 0 and n is not None and n.denominator == 2:
+            whole = base ** ((n.numerator - 1) // 2)
+            return surd_expr(
+                times_sqrt(whole / base.denominator, 1, base.numerator * base.denominator)
+            )
+    if not isinstance(e, (Add, Mul, Neg, Frac)):
+        return e
+    return e.rebuild(tuple(_with_roots(c) for c in e.children()))
+
+
 def _rationalized_value(e: Expr) -> Expr | None:
     """A quotient of numbers with a square root in the denominator, as
     ``p + q\\sqrt{m}`` (``-\\frac{2(2 - \\sqrt{2})}{\\sqrt{2}} = 2 - 2\\sqrt{2}``)."""
@@ -873,6 +912,7 @@ __all__ = [
     "evaluate",
     "exact_values",
     "log_ratio",
+    "one_root",
     "pi_multiple",
     "prime_exponents",
     "registry",

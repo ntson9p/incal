@@ -21,7 +21,9 @@ from incal.ir.nodes import Apply, Approx, Expr, Gt, In, Int, Lt, Sym, Tuple
 from incal.ir.normal import rational_value
 from incal.ir.subst import substitute
 from incal.pipeline_analysis import unsolved
-from incal.pipeline_ode_systems import confirmed_system
+from incal.pipeline_ode_decimals import decimal_answers
+from incal.pipeline_ode_series import series_answers
+from incal.pipeline_ode_systems import confirmed_resting, confirmed_system
 from incal.pipeline_recurrence import symbolic_check
 from incal.present.document import math_doc
 from incal.present.latex import to_latex
@@ -44,6 +46,7 @@ from incal.solvers.odes.starting import (
 )
 from incal.solvers.odes.starting_higher import with_all_values
 from incal.solvers.odes.stepwise import at_rest, values_on_the_way
+from incal.solvers.odes.undetermined import listed
 from incal.verify.check import SymbolicCheck, worst_status
 from incal.verify.intervals import UnsupportedError
 from incal.verify.ode_intervals import on_one_interval, only_one
@@ -52,6 +55,7 @@ from incal.verify.ode_steps import verify_ode_steps
 from incal.verify.ode_values import complete_with_values
 from incal.verify.odes import Branch, Ode, branches, fits, solves, worst
 from incal.verify.open_integrals import open_integrals
+from incal.verify.series_strands import is_series
 
 KINDS: Final = ("ode",)
 STARTS: Final = tuple(Int(k) for k in (0, 1, -1, 2))
@@ -70,9 +74,10 @@ def solve_ode_problem(
     ode = problem.ode
     assert ode is not None
     ctx = Context(variable=ode.x, locale=bundle.locale, fallback=fallback)
-    q = Question(ode, Names.of(ode), ctx)
+    start = ode.given[0].at if ode.given else None
+    q = Question(ode, Names.of(ode), ctx, start=start)
     try:
-        found = next(_answers(q), None) or next(_with_open_integrals(q), None)
+        found = _found(q)
     except OdeError as gone:
         why = {k: _math(v) if isinstance(v, Expr) else v for k, v in gone.params.items()}
         return unsolved(source, problem, bundle, gone.key, why)
@@ -82,7 +87,7 @@ def solve_ode_problem(
     d, values = _with_decimals(q, solution, d)
     from incal.pipeline_series import _document  # noqa: PLC0415 - imports this module
 
-    doc = _document(source, problem, bundle, d, status, None)
+    doc = _document(source, problem, bundle, d, status, solution.short)
     if has_gap(d.steps):
         doc["status"] = "partial_steps"
     shown = (*solution.fixed, *solution.conditions)
@@ -96,9 +101,38 @@ def solve_ode_problem(
     return doc
 
 
+def _found(q: Question) -> tuple[Solution, Derivation, Verification] | None:
+    """A formula, else one with an integral that stays in it, else one with rounded numbers, else
+    a series"""
+    try:
+        formula = next(_answers(q), None) or next(_with_open_integrals(q), None)
+    except OdeError:
+        # a system of another kind: its first terms can be found from the starting values
+        first = _from_values(q) if len(q.ode.names) > 1 else None
+        if first is None:
+            raise
+        return first
+    return formula or next(decimal_answers(q), None) or _from_values(q)
+
+
+def _from_values(q: Question) -> tuple[Solution, Derivation, Verification] | None:
+    """No formula for all solutions: one that does not change, else a series"""
+    if len(q.ode.names) > 1 and q.ode.given:
+        try:
+            still = next(confirmed_resting(q, confirmed_answers), None)
+        except OdeError:
+            still = None  # the equation that is left has no solution with these values
+        if still is not None:
+            return still
+    return next(series_answers(q), None)
+
+
 def _with_decimals(q: Question, found: Solution, d: Derivation) -> tuple[Derivation, Values]:
-    """Decimal values next to a formula with an integral that has no closed form."""
-    if not open_integrals(found.parts, q.x) or len(found.parts) > 1:
+    """Decimal values next to a series, or a formula with an integral that has no closed
+    form"""
+    if len(found.parts) > 1:
+        return d, ()
+    if not open_integrals(found.parts, q.x) and not is_series(found.parts[0]):
         return d, ()
     values = decimal_values(q)
     if not values:
@@ -198,11 +232,16 @@ def _ways(q: Question, general: Question) -> Iterator[Solution]:
         yield from on_an_interval(q, solutions)
 
 
+def is_unknown(e: Expr) -> bool:
+    """``y(x)``, and not ``\\ln|y|``"""
+    return isinstance(e, Apply) and e.meta is not None and "dependent" in e.meta.hints
+
+
 def _is_formula(found: Solution) -> bool:
     """``y = …``, not a relation of ``x`` and ``y``"""
     return all(
         isinstance(part, In)
-        or all(isinstance(eq.lhs, Apply) and not eq.rhs.contains(eq.lhs) for eq in equations(part))
+        or all(is_unknown(eq.lhs) and not eq.rhs.contains(eq.lhs) for eq in equations(part))
         for part in found.parts
     )
 
@@ -264,6 +303,8 @@ def _on_one_side(q: Question, found: Solution) -> Iterator[Solution]:
     side: Expr = Gt(q.x, Int(0))
     if q.order > 1 and all(eq.free_of(q.x) for eq in q.equation.children()):
         return  # every place is like any other one
+    for where in q.sides:
+        yield replace(found, conditions=(where, *found.conditions))
     if q.ode.given:
         at = rational_value(q.ode.given[0].at)
         if at == 0:
@@ -403,12 +444,31 @@ def _notes(ode: Ode, found: Solution) -> list[Note]:
         key = "ode-one-constant" if not ode.given else "ode-any-constant"
         notes.append((key, {"constant": _math(found.constants[0])}))
     elif found.constants:
-        listed = Tuple(found.constants)
-        notes.append(("ode-several-constants", {"constants": _math(listed)}))
+        several = Tuple(found.constants)
+        notes.append(("ode-several-constants", {"constants": _math(several)}))
+    if found.meaning:
+        notes.append(("ode-constants-mean", {"meaning": _math(listed(found.meaning))}))
     opens = len(open_integrals(found.parts, ode.x))
     if opens:
         key = "ode-open-integral" if opens == 1 else "ode-open-integrals"
         notes.append((key, {"x": _math(ode.x)}))
+    if isinstance(found.parts[0], Approx):
+        return [*notes, ("ode-decimal-roots", {})]
+    if is_series(found.parts[0]):
+        said: dict[str, MathValue | str | int]
+        orders = [n for _, n in found.parts[0].walk() if isinstance(n, Apply) and n.fn == "O"]
+        if orders:
+            said = {
+                "order": _math(orders[0]),
+                "power": _math(orders[0].args[0]),
+            }
+            notes.append(("ode-first-terms", said))
+        if found.named is not None:
+            formula = MathValue(found.named.latex, found.named.text)
+            others = _math(Tuple(found.named.constants))
+            said = {"formula": formula, "constants": others}
+            notes.append((f"ode-named-{found.named.kind}", said))
+        return notes
     if ode.given and len(ode.names) == 1 and not isinstance(found.parts[0], In):
         own = found.ode or ode
         parts = branches(own, either(found.parts))

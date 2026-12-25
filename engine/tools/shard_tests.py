@@ -1,6 +1,6 @@
 """Split the test files into shards of about equal time (docs/12 §3).
 
-The whole suite takes 75 to 100 minutes in one process with coverage, far
+The whole suite takes 100 to 120 minutes in one process with coverage, far
 over the CI job's limit, so CI runs it as eight jobs side by side. Every
 test file belongs to exactly one shard: the files are found on disk, so a
 new file is always in some shard, also when it is not in :data:`SECONDS`.
@@ -18,29 +18,33 @@ ENGINE = Path(__file__).resolve().parent.parent
 TESTS = ENGINE / "tests"
 
 SECONDS = {
+    "test_higher_order_odes": 800,
     "test_expansion_list": 541,
-    "test_higher_order_odes": 465,
     "test_first_order_odes": 430,
     "test_taylor_list": 417,
+    "test_wrong_ode_steps": 380,
+    "test_series_odes": 295,
+    "test_wrong_series_steps": 285,
     "test_power_series_list": 215,
+    "test_ode_messages": 180,
     "test_series_convergence": 172,
     "test_ode_systems": 167,
-    "test_wrong_ode_steps": 150,
     "test_integrals": 149,
     "test_applications": 134,
     "test_series_value_list": 128,
     "test_wrong_ode_system_steps": 112,
     "test_sums_by_recurrence": 110,
-    "test_ode_messages": 106,
     "test_improper": 89,
     "test_generating": 88,
     "test_integrals_rationalizing": 86,
     "test_taylor": 83,
+    "test_open_integral_odes": 75,
     "test_optimize": 73,
     "test_analysis_asymptotes": 56,
-    "test_open_integral_odes": 53,
     "test_recurrence_list": 53,
     "test_solve_odes": 53,
+    "test_decimal_root_odes": 50,
+    "test_verify_odes": 50,
     "test_integrals_pieces": 48,
     "test_analysis_concavity": 43,
     "test_analysis_chart": 42,
@@ -52,7 +56,6 @@ SECONDS = {
     "test_expansion_pipeline": 32,
     "test_power_series": 32,
     "test_numeric_roots": 31,
-    "test_verify_odes": 31,
     "test_identities": 29,
     "test_inequalities": 29,
     "test_recurrences": 29,
@@ -63,6 +66,7 @@ SECONDS = {
     "test_verify_telescoping": 28,
     "test_condition_equations": 25,
     "test_exp_log_equations": 25,
+    "test_ode_tables": 23,
     "test_undefined": 22,
     "test_several": 21,
     "test_sums": 21,

@@ -106,6 +106,16 @@ def ode_problem(expr: Expr, task: str) -> Problem:
     return Problem(task, equations[0], x, kind="ode", shown=shown, notes=notes, ode=ode)
 
 
+def _is_step(item: Expr) -> bool:
+    """``h = 0.1`` or ``n = 5``, the step size and the number of steps of a numerical method"""
+    return (
+        isinstance(item, Eq)
+        and isinstance(item.lhs, Sym)
+        and item.lhs.name in ("h", "n")
+        and not item.rhs.free_symbols()
+    )
+
+
 def _form() -> RouteError:
     return RouteError(
         "route-ode-form",
@@ -195,6 +205,12 @@ def _sorted_items(
         ):
             conditions.append(item)
         elif not (i == len(items) - 1 and i and _is_unknown(item)):  # "…, y": what is asked for
+            if any(map(_is_step, items)):
+                raise RouteError(
+                    "route-ode-table-task",
+                    "a step size h or a number of steps n belongs to a numerical method: choose "
+                    "the task euler, improved_euler or runge_kutta",
+                )
             raise _form()
     return tuple(equations), tuple(values), tuple(conditions)
 

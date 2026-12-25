@@ -9,12 +9,14 @@ from __future__ import annotations
 from fractions import Fraction
 
 import pytest
+import sympy
 
 from incal import oracle
 from incal.algebra.values import (
     VALUE_RULES,
     evaluate,
     log_ratio,
+    one_root,
     pi_multiple,
     prime_exponents,
     surd_expr,
@@ -23,8 +25,9 @@ from incal.algebra.values import (
 from incal.core.rules import Context
 from incal.core.steps import VStatus
 from incal.ir.build import add, deriv, frac, mul, num, power, sqrt, sym
-from incal.ir.nodes import Apply, At, Const, ConstKind, Expr, Int, Neg, Pow, Root
+from incal.ir.nodes import Apply, At, Const, ConstKind, Expr, Frac, Int, Neg, Pow, Root
 from incal.ir.subst import substitute
+from incal.parse import parse_latex
 from incal.verify import verify_derivation, worst_status
 
 PI = Const(ConstKind.PI)
@@ -118,6 +121,14 @@ def test_other_values_agree_with_sympy(e: Expr) -> None:
     assert oracle.symbolic_equal(e, v)
 
 
+@pytest.mark.parametrize("a", [Fraction(1), Fraction(-3, 4), Fraction(5, 12), Fraction(2, 3)])
+def test_the_cosine_of_an_inverse_sine(a: Fraction) -> None:
+    v = _value(Apply("cosh", (Apply("arsinh", (num(a),)),)))
+    assert v is not None
+    expected = sympy.cosh(sympy.asinh(sympy.Rational(a.numerator, a.denominator)))
+    assert abs(oracle.to_sympy(v).evalf(50) - expected.evalf(50)) < sympy.Float("1e-45")
+
+
 def test_values_that_do_not_exist_or_are_not_special() -> None:
     for e in (
         Apply("tan", (frac(PI, Int(2)),)),
@@ -133,6 +144,37 @@ def test_values_that_do_not_exist_or_are_not_special() -> None:
         Apply("EllipticF", (x, Int(0))),
     ):
         assert _value(e) is None, str(e)
+
+
+@pytest.mark.parametrize(
+    "latex",
+    [
+        r"\frac{7+2\sqrt{2}}{4\sqrt{2}}",
+        r"\frac{55+16\cdot 2^{\frac{3}{2}}}{24\cdot 2^{\frac{3}{2}}}",
+        r"\frac{1}{3}-2^{-\frac{1}{2}}",
+        r"\left(\frac{2}{3}\right)^{\frac{5}{2}}+1",
+        r"-\frac{1}{2}-\frac{\sqrt{3}}{4}",
+        r"8^{-\frac{3}{2}}",
+        r"(1+\sqrt{5})\frac{1}{1-\sqrt{5}}",
+        r"\frac{\sqrt{12}}{6}-\frac{5}{\sqrt{3}}",
+        r"\frac{\sqrt{2}}{1+\sqrt{2}}+\sqrt{2}",
+    ],
+)
+def test_a_number_with_one_root_as_one_fraction(latex: str) -> None:
+    e = parse_latex(latex).expr
+    found = one_root(e)
+    assert found is not None
+    assert sympy.radsimp(oracle.to_sympy(found) - oracle.to_sympy(e)).equals(0)
+    top = found.arg if isinstance(found, Neg) else found
+    if isinstance(top, Frac):  # a whole number below, without a factor in common
+        assert isinstance(top.den, Int)
+        assert sympy.fraction(sympy.together(oracle.to_sympy(top)))[1] == top.den.value
+        assert not isinstance(top.num, Frac)
+
+
+@pytest.mark.parametrize("latex", [r"\sqrt{2}+\sqrt{3}", r"\sqrt{2}x", r"\cos 1", r"\pi"])
+def test_other_numbers_have_no_such_form(latex: str) -> None:
+    assert one_root(parse_latex(latex).expr) is None
 
 
 def test_surds_and_pi_multiples() -> None:

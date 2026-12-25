@@ -147,6 +147,25 @@ def test_the_answer_holds_up_to_the_ends_found_by_numbers(row: dict[str, Any]) -
 
 
 FORMS: list[tuple[str, str, list[str]]] = [
+    (
+        r"4xy''+2y'+y=0",
+        r"y = C_{1}\cos\left(\sqrt{x}\right) + C_{2}\sin\left(\sqrt{x}\right)",
+        ["x > 0"],
+    ),
+    (r"y''-4xy'+(4x^2-1)y=0", r"y = e^{x^{2}}(C_{1}\cos x + C_{2}\sin x)", []),
+    (r"xy''+2y'+xy=0", r"y = \frac{C_{1}\cos x + C_{2}\sin x}{x}", []),
+    (
+        r"(1-x^2)y''-xy'+4y=0",
+        r"y = C_{1}(1 - 2x^{2}) + C_{2}x\sqrt{1 - x^{2}}",
+        ["-1 < x < 1"],
+    ),
+    (r"2x(1-x)y''+(1-2x)y'+2y=0", r"y = C_{1}\sqrt{x - x^{2}} + C_{2}(2x - 1)", ["0 < x < 1"]),
+    (
+        r"(1-x^2)y''-xy'+n^2y=0",
+        r"y = C_{1}\cos(n\arcsin x) + C_{2}\sin(n\arcsin x)",
+        ["-1 < x < 1", r"n \neq 0"],
+    ),
+    (r"xy''-(2x-1)y'+(x-1)y=0", r"y = e^{x}(C_{1} + C_{2}\ln \left|x\right|)", []),
     (r"y''=x", r"y = \frac{x^{3}}{6} + C_{1}x + C_{2}", []),
     (r"y''-3y'+2y=0", r"y = C_{1}e^{x} + C_{2}e^{2x}", []),
     (r"y''+4y=0", r"y = C_{1}\cos(2x) + C_{2}\sin(2x)", []),
@@ -233,7 +252,7 @@ def test_the_form_of_the_answer(equation: str, answer: str, where: list[str]) ->
     (eq,) = ode.equations
     gap = (to_sympy(eq.lhs) - to_sympy(eq.rhs)).subs(f, formula).doit()
     numbers = {"C_1": "7/5", "C_2": "-3/7", "k": "11/4", "m": "4/3", "a": "5/7"}
-    numbers |= {"C_3": "5/3", "C_4": "-8/9"}
+    numbers |= {"C_3": "5/3", "C_4": "-8/9", "n": "7/4"}
     numbers |= {"b": "3/4", "c": "9/5", "omega": "8/3", "gamma": "1/2", "omega_0": "5/2", "F": "3"}
     put = {s: sympy.Rational(numbers[s.name]) for s in gap.free_symbols - {x}}
     for k in range(-4, 5):

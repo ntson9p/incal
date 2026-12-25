@@ -217,6 +217,9 @@ int-exp-cancel = Every exponential is a power of the same one, so the fraction c
 int-reduction-quadratic = We use the reduction formula { $formula } with { $u } in place of u, k = { $k } and n = { $n }; it comes from integrating by parts and lowers the power by one.
     .title = Use the reduction formula
 
+int-reduction-quadratic-factor = With { $q } the factor { $a } goes in front of the integral. We use the reduction formula { $formula } with { $u } in place of u, k = { $k } and n = { $n }; it comes from integrating by parts and lowers the power by one.
+    .title = Use the reduction formula
+
 int-expand = We multiply out the integrand, so that each term can be integrated on its own: { $f } = { $g }.
     .title = Expand the integrand
 
@@ -246,6 +249,8 @@ int-partial-fractions = We factor the denominator and split the fraction into pa
 
 int-split-derivative = We split the numerator into a multiple of the derivative of the denominator, { $dd }, plus a constant, so that one part integrates to a logarithm.
     .title = Split off the derivative of the denominator
+int-split-derivative-power = We split the numerator into a multiple of { $dd }, the derivative of { $d }, plus a constant. The first part is then a power of { $d } times its derivative.
+    .title = Split off the derivative of the quadratic
 
 int-partial-fractions-linear = The denominator is a product of different linear factors, so the fraction splits into one fraction per factor. We find each numerator by covering up its factor and putting the root of that factor into the rest: { $decomposition }.
     .title = Use partial fractions

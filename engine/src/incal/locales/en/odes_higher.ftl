@@ -59,6 +59,12 @@ ode-first-integral = The equation says that \({ $whole }\): with the product rul
     .title = Integrate the whole equation
 ode-known-solution = We look for one solution of a simple form first: a polynomial, a power of { $x }, an exponential function. We put \({ $y_1 }\) into the equation, and both sides are 0. So this is a solution.
     .title = Find one solution by trying
+ode-known-pair = The factors are polynomials. We look for solutions that are a product of simple functions and a polynomial \(P\): powers from the places where the factor of the highest derivative is 0, an exponential function from large { $x }. The forms \({ $y } = { $form }\) and \({ $y } = { $other }\) fit. We put them into the equation and compare the powers of { $x }, which gives the numbers in the polynomials. Both sides are the same for the two functions, so they are solutions.
+    .title = Find two solutions by trying
+ode-known-pair-one = The factors are polynomials. We look for solutions that are a product of simple functions and a polynomial \(P\). The form \({ $y } = { $form }\) fits. We put it into the equation and compare the powers of { $x }, which gives the numbers in the polynomial, in two ways. Both sides are the same for the two functions, so they are solutions.
+    .title = Find two solutions by trying
+ode-known-pair-waves = The factors are polynomials. We look for solutions with a sine and a cosine, because the solutions go up and down for large { $x }. The form \({ $y } = { $form }\) with polynomials \(P\) and \(Q\) fits. We put it into the equation and compare the terms, which gives the numbers in the polynomials, in two ways. Both sides are the same for the two functions, so they are solutions.
+    .title = Find two solutions by trying
 ode-reduce = For a second solution we try \({ $y } = { $u }{ $y_1 }\). Because { $y_1 } is a solution, the terms with { $u } drop out, and an equation of the first order for { $du } is left. Its solution is \({ $du } = \frac{ "{" }e^{ "{" }-\int p\,d{ $x }{ "}" }{ "}" }{ "{" }y_1^2{ "}" }\), where \(p = { $p }\) is the factor of the first derivative after we divide by the factor of the second one.
     .title = Lower the order with the known solution
 ode-second-solution = We integrate, and get \({ $y_2 } = { $u }{ $y_1 }\). A number in front plays no role, so we leave it out.
@@ -120,6 +126,18 @@ ode-rates-many = We ask that the terms with the derivatives of the new functions
 ode-rate-integrals = We integrate. We need only one solution, so we leave out the constants.
     .title = Integrate
 
+# -- a new function, a new variable
+ode-new-function = We take the term with the first derivative out. With the factor 1 in front of the highest derivative, the first one has the factor { $p }. So we put { $named } with \({ $factor } = e^{ "{" }-\frac{ "{" }1{ "}" }{ "{" }2{ "}" }\int { $p }\,dx{ "}" }\). Then the terms with the first derivative of { $v } cancel, and the equation for { $v } is simple.
+    .title = Put in a new function
+ode-new-variable = When the highest derivative has the factor 1, the function { $y } has the factor { $q }. A new variable whose derivative is the square root of this, up to a number, can make all factors constant. So we take { $named }, with the derivative { $rate }. By the chain rule \({ $slope } = { $rate } \cdot { $dt }\), and the second derivative follows with the product rule. We put them in and divide by { $scale }.
+    .title = Put in a new variable
+ode-new-variable-plain = When the highest derivative has the factor 1, the function { $y } has the factor { $q }. A new variable whose derivative is the square root of this, up to a number, can make all factors constant. So we take { $named }, with the derivative { $rate }. By the chain rule \({ $slope } = { $rate } \cdot { $dt }\), and the second derivative follows with the product rule. We put them in.
+    .title = Put in a new variable
+ode-back-function = We put the solution { $v } into { $named }.
+    .title = Go back to { $y }
+ode-back-variable = We put { $named } in again.
+    .title = Go back to { $x }
+
 # -- lower orders
 ode-integrate-once = We integrate both sides. { $c } can be any number.
     .title = Integrate to get { $left }
@@ -127,10 +145,14 @@ ode-integrate-again = We integrate again. The constants are integrated too, and 
     .title = Integrate to get { $left }
 ode-rename = A constant divided by a number is again any number, so we keep its name.
     .title = Simplify the constants
+ode-rename-square = We complete the square, so that { $y } stands in one place only. A number that is added to { $c } or divides it gives any number again, so we keep its name.
+    .title = Complete the square
 ode-lower = There is no { $y } in the equation, only its derivatives. So we put \({ $v } = { $slope }\). Then \({ $dv } = { $next }\), and the equation for { $v } has a lower order.
     .title = Put { $v } for { $slope }
 ode-lower-in-function = There is no { $x } in the equation. So we look at the derivative as a function of { $y }: \({ $slope } = { $v }({ $y })\). By the chain rule \({ $second } = { $rate } \cdot { $slope } = { $v }{ $rate }\). This gives an equation of the first order for { $v }.
     .title = Put { $v } for { $slope }
+ode-lower-ratio = Every term has the same number of factors { $y }, { $slope } and { $second }. So we put \({ $v } = { $ratio }\). Then \({ $slope } = { $first_form }\) and \({ $second } = { $second_form }\). Now { $y } is a factor of every term, and we divide by its power. The equation for { $v } is of the first order. The function \({ $y } = 0\) is a solution as well.
+    .title = Put { $v } for { $ratio }
 ode-again = We solve this equation for { $y } on its own.
     .title = Solve the equation for { $y }
 ode-collect = The solutions are those of all cases.
@@ -141,6 +163,8 @@ ode-rename-all = A constant times a number is again any number, so we keep its n
     .title = Simplify the constants
 ode-constant-zero = In the integral we divide by { $c }. So we look at \({ $c } = 0\) on its own.
     .title = Look at { $c } = 0 on its own
+ode-constant-positive = The number under the root cannot be negative, so { $c } is positive. We write \({ $c }^2\) for it.
+    .title = { $c } is positive
 ode-constant-sign = The integral depends on the sign of { $c }. So we write \({ $c }^2\) for a positive number, 0, and \(-{ $c }^2\) for a negative number.
     .title = Distinguish the sign of { $c }
 

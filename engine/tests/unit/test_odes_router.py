@@ -133,8 +133,8 @@ def test_other_tasks_do_not_take_differential_equations() -> None:
 
 # -- without an answer -----------------------------------------------------------------------------
 def test_the_answer_says_why_there_is_none() -> None:
-    document = solve("y''=2xy,y(0)=1,y'(0)=0")
+    document = solve(r"y'=\sqrt{y}+x,y(0)=0")
     assert (document["status"], document["error_key"]) == ("unsolved", "ode-no-formula")
-    assert document["problem"]["latex"] == r"y'' = 2xy,\ y(0) = 1,\ y'(0) = 0"
+    assert document["problem"]["latex"] == r"y' = \sqrt{y} + x,\ y(0) = 0"
     assert solve("x'=xy,y'=-x")["error_key"] == "ode-system-nonlinear"
     assert solve(r"y'=y,y(0)=\frac{1}{0}")["error_key"] == "undefined-division"

@@ -298,6 +298,15 @@ class LinearChecks(Checker):
         self.known_part = self.homogeneous_in(eq)
         return self.solves_part(equation(step.after).rhs)
 
+    def _known_pair(self, step: Step) -> Verification:
+        """``y_1`` and ``y_2`` solve the equation with 0 on the right side."""
+        self.known_part = self.homogeneous_in(equation(step.before))
+        assert isinstance(step.after, And)
+        found = [equation(e) for e in step.after.items]
+        if len(found) != 2 or found[0].lhs == found[1].lhs:
+            return _verdict(False, "not two solutions")
+        return worst([self.solves_part(eq.rhs) for eq in found])
+
     def solves_part(self, e: Expr) -> Verification:
         ode = self.known_part
         assert ode is not None

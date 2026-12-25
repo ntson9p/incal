@@ -31,8 +31,10 @@ from incal.ir.nodes import (
     Eq,
     Expr,
     Frac,
+    Gt,
     Int,
     Integral,
+    Lt,
     Meta,
     Mul,
     Neg,
@@ -83,6 +85,16 @@ class OdeError(Exception):
 
 
 @dataclass(frozen=True)
+class Named:
+    """``K_1\\operatorname{Ai}(x) + K_2\\operatorname{Bi}(x)`` in LaTeX and as text"""
+
+    kind: str
+    latex: str
+    text: str
+    constants: tuple[Expr, ...]
+
+
+@dataclass(frozen=True)
 class Solution:
     """The solutions, each a formula ``y = …`` or a relation, and the steps to them."""
 
@@ -99,6 +111,12 @@ class Solution:
     values, or with the value of a letter put in."""
     fixed: tuple[Eq, ...] = ()
     """Letters of the equation that the given values fix: ``k = \\frac{\\ln 2}{5}``."""
+    short: Expr | None = None
+    """The first terms of a series, next to the series itself."""
+    meaning: tuple[Expr, ...] = ()
+    """What the constants are, when it can be said: ``C = y(0)``."""
+    named: Named | None = None
+    """The same solutions with names, ``K_1\\operatorname{Ai}(x) + K_2\\operatorname{Bi}(x)``."""
 
     @property
     def where(self) -> tuple[Expr, ...]:
@@ -173,6 +191,8 @@ class Question:
     ``\\int_0^x f(t)\\,dt``. Without places it is not used at all."""
     in_the_way: set[Sym] = field(default_factory=set, compare=False, repr=False)
     """The variables of the integrals that were not found, also in equations on the way."""
+    start: Expr | None = None
+    """The starting place, also in the question without the given values."""
 
     def about(self, ode: Ode, names: Names, plain: Plain | None = None) -> Question:
         """The question about an equation on the way to the answer."""
@@ -197,7 +217,30 @@ class Question:
     @cached_property
     def positive(self) -> bool:
         """The equation has values only for ``x > 0``: ``\\sqrt x`` or ``\\ln x`` is in it."""
-        return any(_needs_positive(n, self.x) for _, n in self.ode.equations[0].walk())
+        return self.is_positive(self.x)
+
+    @cached_property
+    def sides(self) -> tuple[Expr, ...]:
+        """``x > -1`` for an equation with ``\\ln(1 + x)`` in it"""
+        lines = [
+            n.args[0] if isinstance(n, Apply) else n.children()[0]
+            for _, n in self.ode.equations[0].walk()
+            if isinstance(n, (Apply, Root, Pow))
+        ]
+        out: list[Expr] = []
+        for u in lines:
+            if u == self.x or u.free_of(self.x) or not self.is_positive(u):
+                continue
+            line = constant_coefficients(u, self.x)
+            known = [rational_value(c) for c in line or ()]
+            if len(known) == 2 and known[0] is not None and known[1]:
+                end = num(-known[0] / known[1])
+                out.append(Gt(self.x, end) if known[1] > 0 else Lt(self.x, end))
+        return tuple(dict.fromkeys(out))
+
+    def is_positive(self, u: Expr) -> bool:
+        """The equation has values only for ``u > 0``."""
+        return any(_needs_positive(n, u) for _, n in self.ode.equations[0].walk())
 
     @cached_property
     def equation(self) -> Eq:
@@ -320,14 +363,21 @@ def _is_not_real(e: Expr) -> bool:
     return is_complex(e) or undefined_part(e) is not None
 
 
-def _needs_positive(n: Expr, x: Sym) -> bool:
-    if isinstance(n, Root) and n.radicand == x:
+def _needs_positive(n: Expr, x: Expr) -> bool:
+    if isinstance(n, Root) and _is_same_line(n.radicand, x):
         index = rational_value(n.index)
         return index is not None and index % 2 == 0
-    if isinstance(n, Pow) and n.base == x:
+    if isinstance(n, Pow) and _is_same_line(n.base, x):
         exponent = rational_value(n.exp)
         return exponent is not None and exponent.denominator % 2 == 0
-    return isinstance(n, Apply) and n.fn == "ln" and n.args == (x,)
+    return isinstance(n, Apply) and n.fn == "ln" and _is_same_line(n.args[0], x)
+
+
+def _is_same_line(e: Expr, u: Expr) -> bool:
+    """``1 + x`` and ``x + 1``"""
+    if e == u or isinstance(u, Sym) or not isinstance(e, Add) or not isinstance(u, Add):
+        return e == u
+    return set(e.terms) == set(u.terms)
 
 
 def _without_log_factors(e: Expr, v: Sym) -> Expr:
@@ -677,6 +727,43 @@ def evaluated(e: Expr) -> Expr:
     return found[0] if found else e
 
 
+def turned(u: Expr) -> Expr:
+    """``x - 1`` for ``-(1 - x)``, and ``\\frac{1 - x}{x + 1}`` for ``-\\frac{x - 1}{x + 1}``"""
+    if isinstance(u, Frac) and isinstance(u.num, Add):
+        return Frac(turned(u.num), u.den)
+    if not isinstance(u, Add):
+        return neat(minus(u))
+    terms = [minus(t) for t in u.terms]
+    return Add(tuple(sorted(terms, key=lambda t: isinstance(t, Neg))))
+
+
+def _half_power(e: Pow) -> Expr | None:
+    """``\\sqrt{8}`` for ``2^{3/2}``"""
+    base, n = rational_value(e.base), rational_value(e.exp)
+    if base is None or n is None or n.denominator != 2 or not 0 < n < 10:
+        return None
+    return Root(num(base**n.numerator), Int(2))
+
+
+def short_numbers(e: Expr) -> Expr:
+    """``2\\sqrt{2}`` for ``2^{3/2}`` and ``\\sqrt{2}`` for ``\\frac{2}{\\sqrt{2}}``, but
+    ``\\frac{1}{\\sqrt{10}}`` stays."""
+    put: dict[Expr, Expr] = {}
+    inside: tuple[object, ...] | None = None
+    for path, n in e.walk():
+        if inside is not None and path[: len(inside)] == inside:
+            continue
+        if not free_letters(n) and n.children():
+            inside = path
+            whole = {p: _half_power(p) for _, p in n.walk() if isinstance(p, Pow)}
+            found = neat(substitute(n, {p: v for p, v in whole.items() if v is not None}))
+            surd = surd_of(found)
+            short = n if surd is None else surd_expr(surd)
+            if short != n and size(short) <= size(n) + 1:
+                put[n] = short
+    return substitute(e, put) if put else e
+
+
 def rate(e: Expr, x: Sym) -> Expr | None:
     """The derivative, also of ``\\int_0^x f(t)\\,dt``, which is ``f(x)``, and of functions
     that are defined by integrals (``\\operatorname{Ei}``)."""
@@ -814,11 +901,13 @@ __all__ = [
     "product",
     "quotient",
     "same",
+    "short_numbers",
     "shortest",
     "size",
     "solved",
     "terms_of",
     "total",
+    "turned",
     "whole_number",
     "without_constants",
     "without_inner",

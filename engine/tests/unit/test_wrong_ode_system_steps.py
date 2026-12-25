@@ -60,6 +60,11 @@ SYSTEMS = [
     r"x'+y'=1,\ 2x'+2y'=3",
     r"x'+y=1,\ x''+y'=t",
     r"x'=ax+by,\ y'=cx+dy",
+    r"x'=x-xy,\ y'=xy-y,\ x(0)=1,\ y(0)=1",
+    r"x'=x-xy,\ y'=xy-y,\ x(0)=2,\ y(0)=0",
+    r"x'=x^2+y,\ y'=xy,\ x(0)=1,\ y(0)=0",
+    r"x'=ax-bxy,\ y'=dxy-cy,\ x(0)=0,\ y(0)=K",
+    r"x''=x+y'+y^2,\ y'=y^2-y,\ x(1)=1,\ x'(1)=0,\ y(1)=1",
 ]
 
 Checked = tuple[Derivation, Ode, Family | None, tuple[Expr, ...]]
@@ -148,7 +153,8 @@ def test_the_systems_have_steps_of_every_rule() -> None:
 
     used = {r for e in SYSTEMS for r in rules(solve(e)["steps"])}
     folder = Path(pipeline_ode_systems.__file__).parent / "solvers" / "odes"
-    source = "".join((folder / f).read_text() for f in ("systems.py", "starting_systems.py"))
+    files = ("systems.py", "starting_systems.py", "resting.py")
+    source = "".join((folder / f).read_text() for f in files)
     written = {f"ode.{name}" for name in re.findall(r"q\.fact\(\s*\"([a-z-]+)\"", source)}
     assert len(written) > 15
     assert written - used == set()

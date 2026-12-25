@@ -63,15 +63,18 @@ from incal.solvers.odes.common import (
     factors_of,
     minus,
     neat,
+    over_one_line,
     plain_logarithms,
     product,
     quotient,
     rate,
     same,
+    short_numbers,
     shortest,
     size,
     terms_of,
     total,
+    turned,
     without_inner,
 )
 from incal.verify.analysis import Definition, function_domain
@@ -329,8 +332,10 @@ def _is_not_negative(e: Expr) -> bool:
 
 
 def _side(c: Expr) -> Expr:
-    """``x > 2`` for ``x > --2``"""
-    return replace(c, rhs=_valued(c.rhs)) if isinstance(c, (Lt, Le, Gt, Ge)) else c
+    """``x > 2`` for ``x > --2``, and ``\\tan x \\ge 0`` for ``\\tan(x + 0) \\ge 0``"""
+    if not isinstance(c, (Lt, Le, Gt, Ge)):
+        return c
+    return replace(c, lhs=neat(c.lhs), rhs=_valued(c.rhs))
 
 
 def _said(q: Question, g: Given) -> dict[str, Expr | str | int]:
@@ -372,6 +377,10 @@ def values_of(q: Question, at: Eq, c: Sym) -> Iterator[tuple[Expr, tuple[Step, .
     if c in {at.lhs, at.rhs}:
         yield (at.lhs if at.rhs == c else at.rhs), ()
         return
+    waves = arguments_of_sinh(at, c)
+    if waves is not None:
+        yield from ((v, ()) for v in waves)
+        return
     real = Sym(c.name)
     goal = Eq(substitute(at.rhs, {c: real}), substitute(at.lhs, {c: real}))
     by_hand = any(_is_unchecked(n, c) for _, n in at.walk())
@@ -385,13 +394,28 @@ def values_of(q: Question, at: Eq, c: Sym) -> Iterator[tuple[Expr, tuple[Step, .
         return
     if found is None:
         try:
-            values = isolate(at.rhs, c, at.lhs) if at.lhs.free_of(c) else ()
+            a, b = (at.lhs, at.rhs) if at.rhs.free_of(c) else (at.rhs, at.lhs)
+            values = isolate(a, c, b) if b.free_of(c) else ()
         except UnsupportedError:
             values = ()
         for v in values:
             out = _valued(v)
             if out.free_symbols() or _value(q, out) is not None:
                 yield out, ()
+
+
+def arguments_of_sinh(at: Eq, c: Sym, u: Expr | None = None) -> tuple[Expr, ...] | None:
+    """``C = \\operatorname{arsinh} 1`` for ``\\sinh C = 1``, and the same for ``u`` with ``C``
+    in it."""
+    a, b = (at.lhs, at.rhs) if at.rhs.free_of(c) else (at.rhs, at.lhs)
+    wave, s = Apply("sinh", (u or c,)), Sym("s#")
+    alone = substitute(a, {wave: s})
+    if alone == a or not alone.free_of(c) or not b.free_of(c):
+        return None
+    try:
+        return tuple(_valued(Apply("arsinh", (_valued(v),))) for v in isolate(alone, s, b))
+    except UnsupportedError:
+        return None
 
 
 def _is_unchecked(n: Expr, c: Sym) -> bool:
@@ -419,9 +443,9 @@ def _with_constant(q: Question, eq: Eq, c: Sym, value: Expr) -> Eq:
         flat = quarter_turns(_valued(rhs))
         line = constant_coefficients(flat, q.x)
         if line is not None and len(line) <= 2:
-            return Eq(lhs, expand(flat))
+            return Eq(lhs, short_numbers(expand(flat)))
         flat = without_inner(shortest(flat, simplified(flat), expand(flat)))
-        return Eq(lhs, _positive_front(flat))
+        return Eq(lhs, short_numbers(_positive_front(flat)))
     return Eq(lhs, _valued(rhs))
 
 
@@ -593,10 +617,19 @@ def in_bars(n: Expr) -> Expr | None:
     if isinstance(n, Apply) and n.fn == "abs":
         return n.args[0]
     if isinstance(n, Root) and n.index == num(2):
-        sides = (n.radicand.num, n.radicand.den) if isinstance(n.radicand, Frac) else (n.radicand,)
+        under = _on_one_line(n.radicand)
+        sides = (under.num, under.den) if isinstance(under, Frac) else (under,)
         powers = [f for side in sides for f in factors_of(side) if _half(f)]
         return powers[0].base if powers and isinstance(powers[0], Pow) else None
     return None
+
+
+def _on_one_line(e: Expr) -> Expr:
+    """``\\frac{2 - y^2}{y^2}`` for ``\\frac{2}{y^2} - 1``: a square comes out of the root"""
+    if not isinstance(e, Add) or not any(isinstance(n, Frac) for t in e.terms for _, n in t.walk()):
+        return e
+    a, b = (neat(part) for part in over_one_line(e))
+    return Frac(a, b) if any(_half(f) for f in factors_of(b)) else e
 
 
 def _half(f: Expr) -> int:
@@ -609,7 +642,7 @@ def _out_of_root(q: Question, n: Root, inside: tuple[Expr, ...]) -> Expr | None:
     with ``y > 0``"""
     if n.index != num(2) or free_letters(n) != {q.x}:
         return None
-    under = n.radicand
+    under = _on_one_line(n.radicand)
     out: list[list[Expr]] = [[], []]
     left: list[list[Expr]] = [[], []]
     for side, e in enumerate((under.num, under.den) if isinstance(under, Frac) else (under,)):
@@ -633,16 +666,6 @@ def _out_of_root(q: Question, n: Root, inside: tuple[Expr, ...]) -> Expr | None:
     rest = quotient(product(*left[0]), product(*left[1]))
     root = () if rest == num(1) else (Root(rest, n.index),)
     return quotient(product(*out[0], *root), product(*out[1]))
-
-
-def turned(u: Expr) -> Expr:
-    """``x - 1`` for ``-(1 - x)``, and ``\\frac{1 - x}{x + 1}`` for ``-\\frac{x - 1}{x + 1}``"""
-    if isinstance(u, Frac) and isinstance(u.num, Add):
-        return Frac(turned(u.num), u.den)
-    if not isinstance(u, Add):
-        return neat(minus(u))
-    terms = [minus(t) for t in u.terms]
-    return Add(tuple(sorted(terms, key=lambda t: isinstance(t, Neg))))
 
 
 def sign_at(u: Expr, x: Sym, at: Mpc, letters: Mapping[Sym, Mpc] | None = None) -> int:

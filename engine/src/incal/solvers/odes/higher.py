@@ -9,6 +9,7 @@ from dataclasses import dataclass, replace
 
 from incal.core.steps import Step
 from incal.ir.nodes import Apply, Const, ConstKind, Eq, Expr, Int, Pow, Sym
+from incal.ir.subst import substitute
 from incal.solvers.odes.characteristic import (
     Zeros,
     basis_of,
@@ -34,7 +35,7 @@ from incal.solvers.odes.waves import World, in_front, is_plain, plus, read, time
 
 
 @dataclass(frozen=True)
-class _Kind:
+class Kind:
     """An equation whose solutions come from a characteristic equation."""
 
     form: Linear
@@ -47,22 +48,35 @@ class _Kind:
 
 def constant_coefficients(q: Question) -> Iterator[Solution]:
     """``y'' - 3y' + 2y = e^x``"""
-    form = linear_form(q)
-    own = None if form is None else with_constants(form)
-    if own is not None:
-        yield from _solutions(_Kind(own, World(q.x), own.a))
+    kind = with_exponentials(q)
+    if kind is not None:
+        yield from _solutions(kind)
 
 
 def euler(q: Question) -> Iterator[Solution]:
     """``x^2 y'' + 3xy' + y = 0``"""
+    kind = with_powers(q)
+    if kind is not None:
+        yield from _solutions(kind)
+
+
+def with_exponentials(q: Question) -> Kind | None:
+    """An equation with constant coefficients"""
+    form = linear_form(q)
+    own = None if form is None else with_constants(form)
+    return None if own is None else Kind(own, World(q.x), own.a)
+
+
+def with_powers(q: Question) -> Kind | None:
+    """A Cauchy-Euler equation"""
     form = linear_form(q)
     own = None if form is None else euler_form(form)
     if own is None:
-        return
+        return None
     r = q.names.copy().new("r s m")
     c, products = _in_logarithms(own.c, r)
-    world = World(q.x, own.u, own.u == q.x and q.positive)
-    yield from _solutions(_Kind(own.form, world, c, products))
+    world = World(q.x, own.u, q.is_positive(own.u), slope=own.slope)
+    return Kind(own.form, world, c, products)
 
 
 def _in_logarithms(c: Sequence[Expr], r: Sym) -> tuple[tuple[Expr, ...], Expr]:
@@ -83,7 +97,7 @@ def _in_logarithms(c: Sequence[Expr], r: Sym) -> tuple[tuple[Expr, ...], Expr]:
     return tuple(out), total(*reversed(terms))
 
 
-def _solutions(kind: _Kind) -> Iterator[Solution]:
+def _solutions(kind: Kind) -> Iterator[Solution]:
     form = kind.form
     q = form.q
     zeros = zeros_of(kind.c, q)
@@ -105,7 +119,7 @@ def _solutions(kind: _Kind) -> Iterator[Solution]:
         yield Solution((Eq(q.said(q.y), y_h),), tuple(steps), constants, zeros.conditions)
         return
     whole = replace(form, steps=())
-    for value, found in _particular(replace(kind, form=whole), zeros, f"{base}_p"):
+    for value, found in particular(replace(kind, form=whole), zeros, f"{base}_p"):
         last = Eq(q.said(q.y), total(y_h, value))
         functions = [form.named(n).function(n) for n in (h, f"{base}_p")]
         said = Eq(q.said(q.y), total(*functions))
@@ -123,23 +137,12 @@ def split(form: Linear, equation: Eq, h: str, p: str) -> Step:
 
 
 def _general_part(
-    kind: _Kind, zeros: Zeros, equation: Eq, name: str, r: Sym
+    kind: Kind, zeros: Zeros, equation: Eq, name: str, r: Sym
 ) -> tuple[Zeros, tuple[Step, ...], Expr, tuple[Sym, ...]]:
     """The characteristic equation, its roots, and the solutions."""
     q, world = kind.form.q, kind.world
-    base = Const(ConstKind.E) if world.u is None else world.u
-    tried = Pow(base, r if world.u is not None else product(r, q.x))
     function = kind.form.named(name).function(name)
-    goal = Eq(polynomial(kind.c, r), ZERO)
-    params: dict[str, Expr | str | int] = {"r": r, "try": tried, "y_h": function}
-    key = "characteristic"
-    if kind.products is not None:
-        key = "characteristic-powers"
-        params["products"] = Eq(kind.products, ZERO)
-    first = replace(
-        q.fact("characteristic", equation, goal, params, key=key),
-        bindings=(("try", Eq(function, tried)),),
-    )
+    first, goal = characteristic_step(kind, equation, function, r)
     zeros, second = root_steps(q, kind.c, goal, zeros, r)
     constants = q.names.constants(kind.form.order)
     y_h = total(*(world.written(w, rising=True) for w in solutions_of(zeros, constants)))
@@ -148,12 +151,27 @@ def _general_part(
         equation,
         Eq(function, y_h),
         {"y_h": function, "r": r, "t": world.t},
-        key=_solutions_key(zeros, world, y_h),
+        key=solutions_key(zeros, world, y_h),
     )
     return zeros, (first, second, third), y_h, constants
 
 
-def _solutions_key(zeros: Zeros, world: World, found: Expr) -> str:
+def characteristic_step(kind: Kind, equation: Eq, function: Expr, r: Sym) -> tuple[Step, Eq]:
+    """``y_h = e^{rx}`` in the equation with 0 on the right side"""
+    q, world = kind.form.q, kind.world
+    base = Const(ConstKind.E) if world.u is None else world.u
+    tried = Pow(base, r if world.u is not None else product(r, q.x))
+    goal = Eq(polynomial(kind.c, r), ZERO)
+    params: dict[str, Expr | str | int] = {"r": r, "try": tried, "y_h": function}
+    key = "characteristic"
+    if kind.products is not None:
+        key = "characteristic-powers"
+        params["products"] = Eq(kind.products, ZERO)
+    step = q.fact("characteristic", equation, goal, params, key=key)
+    return replace(step, bindings=(("try", Eq(function, tried)),)), goal
+
+
+def solutions_key(zeros: Zeros, world: World, found: Expr) -> str:
     """The message for the kinds of roots that there are."""
     kinds = {("real" if z.is_real else "complex", z.times > 1) for z in zeros.items}
     front = "general-part" if world.u is None else "general-part-powers"
@@ -167,27 +185,55 @@ def _solutions_key(zeros: Zeros, world: World, found: Expr) -> str:
     return f"{front}-mixed"
 
 
-def _particular(kind: _Kind, zeros: Zeros, name: str) -> Iterator[tuple[Expr, tuple[Step, ...]]]:
+def particular(kind: Kind, zeros: Zeros, name: str) -> Iterator[tuple[Expr, tuple[Step, ...]]]:
     """One solution of the whole equation: with unknown numbers when the right side has the
     form for it, else by variation of parameters."""
     form, world = kind.form, kind.world
-    q = form.q
-    waves = read(form.g, world)
+    found = with_unknown_numbers(kind, zeros, name)
+    if found is not None:
+        yield found
+        return
     eq = form.equation_for(name, form.g)
-    if waves:
-        first: tuple[Step, ...] = ()
-        written = total(*(world.written(w) for w in waves))
-        whole = eq
-        if not is_plain(form.g, q.x):
-            whole = form.equation_for(name, written)
-            first = (q.fact("rewrite", eq, whole),)
-        found = undetermined(Task(form, world, kind.c, zeros), waves, whole, name)
-        if found is not None:
-            yield found[0], (*first, found[1])
-            return
     other = variation(form, basis_of(zeros, world), eq, name)
     if other is not None:
         yield other[0], (other[1],)
 
 
-__all__ = ["constant_coefficients", "euler", "split"]
+def _is_in(g: Expr, world: World) -> bool:
+    """Written with ``u = 2x + 1`` alone"""
+    assert world.u is not None
+    return substitute(g, {world.u: ONE}).free_of(world.x)
+
+
+def with_unknown_numbers(
+    kind: Kind, zeros: Zeros, name: str
+) -> tuple[Expr, tuple[Step, ...]] | None:
+    """One solution of the form that the right side asks for"""
+    form, world = kind.form, kind.world
+    q = form.q
+    waves = read(form.g, world)
+    eq = form.equation_for(name, form.g)
+    if not waves:
+        return None
+    first: tuple[Step, ...] = ()
+    written = total(*(world.written(w) for w in waves))
+    whole = eq
+    if not is_plain(form.g, q.x) or (world.moved and not _is_in(form.g, world)):
+        whole = form.equation_for(name, written)
+        first = (q.fact("rewrite", eq, whole),)
+    found = undetermined(Task(form, world, kind.c, zeros), waves, whole, name)
+    return None if found is None else (found[0], (*first, found[1]))
+
+
+__all__ = [
+    "Kind",
+    "characteristic_step",
+    "constant_coefficients",
+    "euler",
+    "particular",
+    "solutions_key",
+    "split",
+    "with_exponentials",
+    "with_powers",
+    "with_unknown_numbers",
+]

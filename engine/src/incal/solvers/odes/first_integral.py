@@ -9,6 +9,7 @@ from dataclasses import replace
 
 from incal.core.steps import Step
 from incal.ir.nodes import Derivative, Eq, Expr, Meta, Sym
+from incal.ir.normal import rational_value
 from incal.solvers.integral.common import derivative
 from incal.solvers.odes.common import (
     ZERO,
@@ -39,6 +40,8 @@ def first_integral(solve: Method) -> Method:
         if found is None:
             return
         left, g, right, inner = found
+        if form is None and _is_steady(q, left, right):
+            return  # y' - y^2 = C_1: through y' = v(y), which looks at the sign of C_1
         c = q.names.constant()
         after = q.eq(left, total(right, c))
         whole = Eq(Derivative(q.said(left), q.x, 1, Meta()), q.said(g))
@@ -49,6 +52,12 @@ def first_integral(solve: Method) -> Method:
         yield from collected(q, solve, first, [after], (step,))
 
     return method
+
+
+def _is_steady(q: Question, left: Expr, right: Expr) -> bool:
+    """``y' = f(y) + C``"""
+    parts = linear_in(left, q.slope) if q.order == 2 and right.free_of(q.x) else None
+    return parts is not None and rational_value(parts[0]) is not None and left.free_of(q.x)
 
 
 type _Found = tuple[Expr, Expr, Expr, tuple[Step, ...]] | None

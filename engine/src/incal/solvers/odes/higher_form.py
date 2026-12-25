@@ -25,7 +25,7 @@ from incal.solvers.odes.common import (
     same,
     total,
 )
-from incal.solvers.odes.waves import in_front, worked
+from incal.solvers.odes.waves import in_front, times, worked
 from incal.verify.odes import Ode
 
 
@@ -141,11 +141,14 @@ def with_constants(f: Linear) -> Linear | None:
 # -- Cauchy and Euler ------------------------------------------------------------------------------
 @dataclass(frozen=True)
 class Euler:
-    """``\\sum c_k u^k y^{(k)} = g``"""
+    """``\\sum b_k u^k y^{(k)} = g``"""
 
     form: Linear
     c: tuple[Expr, ...]
+    """``b_k a^k`` for ``u = ax + b``: each derivative of ``u^r`` brings the factor ``ra``."""
     u: Expr
+    slope: Expr = ONE
+    """``a``"""
 
 
 def euler_form(f: Linear) -> Euler | None:
@@ -155,10 +158,14 @@ def euler_form(f: Linear) -> Euler | None:
         if not all(e.free_of(x) for e in c):
             continue
         own = [worked(_over_power(e, u, k)) for k, e in enumerate(f.a)]
+        line = constant_coefficients(u, x)
+        assert line is not None
+        slopes = [worked(_power(line[1], k)) for k in range(n + 1)]
         if all(e.free_of(x) for e in own):
-            return Euler(f, tuple(own), u)
+            return Euler(f, tuple(map(times, own, slopes)), u, line[1])
         factor = neat(quotient(_power(u, n), f.a[-1]))
-        return Euler(f.times(factor, "arrange-times"), tuple(c), u)
+        done = f.times(factor, "arrange-times")
+        return Euler(done, tuple(map(times, c, slopes)), u, line[1])
     return None
 
 
