@@ -4,9 +4,9 @@
 answer, what happens to solutions that a method loses, what is answered when no
 formula exists, and which systems belong to Phase 5 (§4), each the recommended
 option. What an answer without a simple formula looks like was chosen on 2026-12-25 (§4),
-again the recommended options. §2, §3 and §5 are built (P5.9), and the equations of the first order (P5.10),
-of a higher order (P5.11) and systems of two linear equations (P5.12) with their steps;
-equations without a formula are the work package P5.13.
+again the recommended options. Built: §2, §3 and §5 (P5.9), the equations of the first
+order (P5.10), of a higher order (P5.11), systems of two linear equations (P5.12), and
+equations without a simple formula together with the methods that give a table (P5.13).
 
 ## Context
 A differential equation asks for functions, not for numbers. Three things are
@@ -59,12 +59,20 @@ solution. So an engine's answer cannot be the measure of a right answer, and
 | Task | Input | Answer |
 |---|---|---|
 | `auto`, `solve` | one differential equation, or two, with or without values | the functions that solve it |
-| `euler`, `improved_euler`, `runge_kutta` (P5.13) | an equation of the first order with a starting value, a place and a step | the table of the steps and the approximate value |
+| `euler`, `improved_euler`, `runge_kutta` | an equation of the first order with a starting value, a place and a step | the table of the steps and the approximate value |
 
 An equation with derivatives of an unknown function is a differential equation
 under `auto` and `solve`. Everything else that reads derivatives keeps its
 meaning: `\frac{d}{dx}(x^2) = 2x` has no unknown function, and
 `\frac{dy}{dx},\ x^2+y^2=1` is implicit differentiation.
+
+**The methods with a table** (built in P5.13, `incal.solvers.iteration.odes`) follow the
+solution of `y' = f(x, y)` in steps of the length `h`: `y'=x+y,\ y(0)=1,\ h=0.1,\ y(0.5)`.
+`improved_euler` (Heun's method) is not in the first plan; it stands between the other two in
+every textbook. A value is exact when it is a decimal with at most 8 places, else rounded to 8
+places with `\approx`, and the method goes on with the value as it is shown, so that a reader
+gets the same numbers by hand (the rule of ADR-0017 §9). The first steps are written out, all of
+them are in the table. A note compares the result with the value of the solution itself.
 
 ### 3. Inputs (docs/04 §4.8)
 - **Derivatives:** `y'`, `y''`, `y'(x)`, `\frac{dy}{dx}`, `\frac{d^2y}{dx^2}`,
@@ -172,6 +180,11 @@ twice or for a derivative higher than the highest one in the equation.
   3. Decimal values at some places next to it, when the starting values fix the solution.
      They are in the field `values` of the answer, which is new and optional
      ([docs/09](../09-api-cli-and-report.md) §1.3).
+- **A characteristic equation without simple roots** (`y''' + y' + y = 0`, with
+  `r^3 + r + 1 = 0`) gives a formula with rounded numbers and `\approx`:
+  `y \approx C_1e^{-0.6823x} + e^{0.3412x}\left(C_2\cos 1.1615x + C_3\sin 1.1615x\right)`. It is
+  shorter than Cardano's formula and says more than a series. Roots with a simple form stay
+  exact.
 - **Systems that are not linear** (`x' = x - xy,\ y' = xy - y`) get first terms and decimal
   values when starting values are given (confirmed 2026-12-25), and no answer without them.
 - **Values that do not fix the solution:** `y' = \sqrt{y},\ y(0) = 0` has the solution
@@ -263,12 +276,45 @@ independent. Given values are linear equations for the constants of the whole fa
 rank says how many constants stay, and a contradiction means that there is no solution.
 The interval must be the largest one for both formulas together.
 
+A system that is not linear has no such family. When a function stays at its starting value
+(§6, P5.13), the two formulas solve both equations and have the given values, and they are the
+only solution because the right sides of the equations have a power series at that place.
+`x' = \sqrt{y},\ y' = x` with `x(0) = y(0) = 0` has none: `x = y = 0` is a solution and
+`x = \frac{t^3}{36},\ y = \frac{t^4}{144}` is another one, so nothing is claimed.
+
 **Random places on both sides of 0** (`incal.verify.both_sides`, P5.12). `\lvert t\rvert = t` holds
 wherever `t > 0`. A check at 6 random places sees only such places about once in 20 times,
 and then it accepted a wrong sign for `t < 0`: of 500 repeated checks of false statements
 such as `\ln t^2 = 2\ln t` 18 to 26 had passed. Now every check with random places looks on
 until the `u` of each `\lvert u\rvert` and `\sqrt{u^2}`, and each letter, had both signs. None of the
 500 passes any more. This check is used in all chapters, not only for differential equations.
+
+**Series** (P5.13, `incal.verify.ode_series`). In powers of `u = x - a`, a linear equation with
+polynomials as factors turns `u^e` into `\sum_s Q_s(e)\,u^{e+s}` with polynomials `Q_s`. For a
+series `\sum_k t(k)\,u^{mk+p}`, the coefficient of a power is a sum of `Q_s\cdot t`, and divided
+by one of the `t` it is a rational function of `k`. When this function is 0, the terms cancel for
+every `k`, and the few powers before that are added up exactly. So a series with all its terms
+is *proved* to solve the equation, with `\ln x` in front of it too, and where it converges
+follows from the same quotient. First terms with `O(x^6)` are put into the equation: at an
+ordinary place there is exactly one solution for each choice of the starting values, and its
+coefficients are fixed one after the other, so they are right when both sides agree as far as
+they are known. No solution is missing when the constants reach all starting values, or when
+the `n` parts of a linear equation have independent first terms. The names in a note are put
+into the equation at some places before they are shown.
+
+**Decimal values** (`incal.verify.ode_numbers`). The solution is followed from its starting
+place by extrapolation (Gragg, Bulirsch and Stoer), twice, in different ways, and every shown
+decimal has to agree with both. No value is given behind a place where the solution ends: what
+must not be 0 or negative is looked at on the whole way.
+
+**Rounded formulas** (`incal.verify.ode_decimals`). `-0.6823` stands for *one* accurate number,
+at most half a unit of its last place away. The verifier finds this number again: as a root of
+the characteristic equation, which it reads from the equation itself, or from the starting
+values. The formula with the accurate numbers must then pass the checks of every other answer.
+
+**Tables** (`incal.verify.ode_tables`). The whole method is done again from the equation as it
+was written, with one general scheme for the three methods (their Butcher tableaus), and every
+number in the steps and in the table must be the same.
 
 **Steps** (`incal.verify.ode_steps`). A step says something about the solutions, and
 that is checked, not the way it was found:
@@ -325,13 +371,27 @@ Higher order (built in P5.11):
 4. The equation is a derivative as it stands: `(1+x^2)y'' + 4xy' + 2y = 0` is
    `\left((1+x^2)y' + 2xy\right)' = 0`, and `yy'' + (y')^2 = x` is `(yy')' = x`. An equation of a
    lower order with one more constant is left.
-5. Without `y`: `v = y'`. Without `x`: `y' = v(y)`. Both equations of the first order go
-   through the methods above. Where a formula divides by a constant, `C = 0` is a case
-   of its own: `y'' = 2yy'` has `y = C_1\tan(C_1x + C_2)`, `y = -\frac{1}{x + C_1}`, one more
-   family and `y = C_1`.
-6. Linear of order 2 with one solution that is easy to see (a polynomial up to
+5. Without `y`: `v = y'`. When the equation says the same of `cy` as of `y`, as
+   `xyy'' - x(y')^2 = yy'` does: `v = \frac{y'}{y}` (P5.13). Without `x`: `y' = v(y)`. The
+   equations of the first order go through the methods above. Where a formula divides by a
+   constant, `C = 0` is a case of its own: `y'' = 2yy'` has `y = C_1\tan(C_1x + C_2)`,
+   `y = -\frac{1}{x + C_1}`, one more family and `y = C_1`.
+6. Linear of order 2, a new variable (P5.13): with `t = \int\sqrt{q}\,dx` some equations get
+   constant coefficients. `4xy'' + 2y' + y = 0` has `y = C_1\cos\sqrt{x} + C_2\sin\sqrt{x}`.
+7. Linear of order 2, a new function (P5.13): `y = v\,e^{-\frac{1}{2}\int p\,dx}` takes `y'` out of
+   the equation. `y'' - 4xy' + (4x^2 - 1)y = 0` becomes `v'' + v = 0`.
+8. Linear of order 2 with one solution that is easy to see (a polynomial up to
    degree 6, `e^{kx}`, `\frac{1}{x}`, `\frac{\sin x}{x}` and some more): `y = uy_1` leaves an equation of
    the first order for `u'`. `(1-x^2)y'' - 2xy' + 2y = 0` has `y_1 = x`.
+9. Linear of order 2 with solutions `h(x)P(x)`, `P` a polynomial (P5.13,
+   `incal.solvers.odes.known_shapes`): the places where the factor of `y''` is 0, and large `x`,
+   leave only a few candidates for `h`. `x^2y'' + x^2y' - 2y = 0` has `\frac{x - 2}{x}` and
+   `\frac{(x + 2)e^{-x}}{x}`, and `xy'' - 2y' + xy = 0` has `\sin x - x\cos x`. This finds many of the
+   solutions that Kovacic's algorithm finds, with an ansatz that a reader can check.
+
+`y' = \pm\sqrt{a^2y^2 - b^2}`, which comes out of `yy'' = 1 + (y')^2` (a hanging chain), is solved
+with both signs at once, `y = \frac{b}{a}\cosh(ax + C)`: one sign alone holds on one side only
+(P5.13).
 
 Values at one place are put into a nonlinear equation as early as possible: `y'' = 6y^2`
 with `y(0) = 1,\ y'(0) = 2` gives `(y')^2 = 4y^3` after the first integral, and `y = \frac{1}{(1-x)^2}`,
@@ -357,11 +417,33 @@ the step. When there is a choice, the function is eliminated that leaves the sim
 equation. The classic way with eigenvalues and eigenvectors comes in Phase 6 with
 matrices, for systems of any size.
 
-What is left:
+When none of these gives a formula (built in P5.13), in this order:
 
-- The answer engines (ADR-0012): their answer is shown only after the checks of
-  §5, completed with the solutions that the check finds missing.
-- A power series and decimal values (P5.13).
+1. The methods above once more, and an integral without a closed form is left as it is
+   (§4): `y'' + y = e^{x^2}`.
+2. Constant coefficients with rounded roots of the characteristic equation.
+3. A power series, for linear equations with polynomials as factors. `y = \sum a_kx^k` leads to
+   a recurrence, `(k+1)(k+2)a_{k+2} = a_{k-1}` for `y'' = xy`. With two terms it has a formula
+   for all coefficients, written with factorials when that is possible; else the first terms
+   are the answer. Next to a place where the factor of `y''` is 0, this is the method of
+   Frobenius, `y = x^r\sum a_kx^k`, with a logarithm when one is needed.
+4. First terms for every other equation: `y = 1 + a_2x^2 + a_3x^3 + \ldots` is put into both
+   sides, and the powers give one coefficient after the other. Systems with starting values
+   are done in the same way.
+
+Before that, a system with starting values is looked at for functions that do not change
+(`incal.solvers.odes.resting`). `x' = x - xy,\ y' = xy - y` with `x(0) = y(0) = 1` has the
+solution `x = 1` and `y = 1`. With `x(0) = 2,\ y(0) = 0` the second equation holds for `y = 0`,
+whatever `x` is, and `x' = x` is left: `x = 2e^t \text{ and } y = 0`.
+
+The answer engines (ADR-0012) are asked for integrals only, not for differential equations.
+This was measured on 2026-12-25, not built. 163 textbook equations had no formula with the
+methods of that time. Maxima, Giac or FriCAS gave an answer without an open integral or a
+Bessel function for 43 of them. Several of these have complex numbers inside
+(`\operatorname{Ei}((1+i)x)`) or are an inverse Laplace transform that was not worked out.
+Most of the others became methods with steps: a new variable, a new function, solutions with a polynomial,
+`v = \frac{y'}{y}`, both signs of a root at once. Now 24 of the 163 have a formula, 44 one with
+an integral, 20 one with rounded roots, 72 a series or first terms, and 3 no answer.
 
 Separable comes before linear because its steps are the shorter ones when both
 apply. The order inside a class follows Boyce and DiPrima, *Elementary Differential
@@ -419,6 +501,19 @@ found that right answers were refused when two exponents are far apart, also for
 equation: `y'' + 200y' + y = 0` had no answer in P5.11. The answers are the same with another
 hash seed.
 
+*Measured (P5.13).* 94 textbook equations have a series or first terms that agree with
+the solutions followed by numbers with 45 digits (`tests/data/ode_series.toml`,
+`tools/ode_series_references.py --check`), and for 37 of them every shown decimal of the
+values is right. The lists with formulas have 357 equations of the first order, 366 of
+a higher order and 139 systems now. Tests change every step in the solutions of
+74 equations with a formula, 25 with a series and 26 systems on purpose. 500 random
+equations and systems all got an answer, and no answer was wrong: each one was compared with
+numbers or coefficients that were computed without the engine.
+Four mistakes came out of the checks: a step could name the value of `y'(0)` as the one of
+`y(0)`; a formula could have the wrong sign after the starting values were put in, in a step,
+not in an answer; a solution that stays at its starting value was written as `y = 1 + O(t^8)`;
+and `y = 0` was accepted for `y' = y\sqrt{y-c^2}`, where the root has no real value.
+
 ## Alternatives considered
 - **`classify_ode` picks the method** (docs/06 until now): SymPy's hints name the method, but
   its order is not the one of a textbook, and rules may not depend on SymPy
@@ -439,10 +534,6 @@ hash seed.
   in), `ode-values-apart`, `ode-start-singular`; a system also `ode-system-nonlinear`,
   `ode-system-dependent` and `ode-system-free`.
 - **What the first-order solver does not do (P5.10):**
-  - A linear equation whose integral has no closed form (`y' + y\cos x = \sqrt{x}`) is
-    answered "no formula". SymPy leaves the integral in its answer. Whether incal should
-    say `y = e^{-\sin x}\left(\int \sqrt{x}\,e^{\sin x}\,dx + C\right)` is a question for the
-    product owner before P5.13.
   - Two values for two letters (`y' = ay + b,\ y(0) = 1,\ y(1) = 2`), two values in an
     answer that stays a relation, and a value at a place where only the limit of the
     formula exists (`xy' + y = e^x,\ y(0) = 1`).
@@ -452,34 +543,50 @@ hash seed.
   - Eigenvalue problems: `y'' + \lambda y = 0,\ y(0) = 0,\ y(\pi) = 0` asks for which
     `\lambda` there is a solution other than 0. The answer is `y = 0` with the condition on
     `\lambda` under which it is the only one.
-  - Characteristic equations without a formula for their roots (`y^{(5)} - y' + y = 0`);
-    decimal values follow in P5.13.
-  - Linear equations with other coefficients when no solution is easy to see
-    (`y'' + xy = 0`, `y'' + (\sin x)y' + (\cos x)y = 0`): power series, P5.13.
-  - Nonlinear equations whose second integral has no formula for `y`, or none at all
-    (`y'' = \frac{1}{4\sqrt{y}}` without values), and some whose formula is long:
-    `y'' = e^y` is answered with relations for the stretches on which `y` rises or falls,
-    but not with `y(0) = 2,\ y'(0) = 0`, and `xy'' = y' + (y')^3` has steps with a gap.
-  - The cases of a constant are split at `C_1 = 0`. `y'' = y'(y + 1)` needs them at another
-    number, and `y'' = (y')^2\cos x` in its second integral.
+  - Nonlinear equations whose second integral has no formula for `y` stay a relation, on
+    the stretches on which `y` rises or falls (`y'' = e^y`). With values that the relation
+    cannot take (`y(0) = 2,\ y'(0) = 0`) there are first terms and decimal values since P5.13.
+  - `y'' = (y')^2\cos x`: the second integral needs three cases of the constant. The answer has
+    the first terms only.
   - Letters: one case is answered, with its condition (`c^2 - 4km > 0` for
     `my'' + cy' + ky = 0`). The other cases need the condition in the question
     (`c^2 < 4km`).
 - **What the solver for systems does not do (P5.12):**
-  - Nonlinear systems (`x' = x - xy,\ y' = xy - y`), and equations without a derivative next to
-    a differential equation (`x' = y,\ x + y = t`).
-  - Systems whose equation for one function has no formula: a characteristic equation of
-    degree 3 or higher without a rational root (`x'' = x + 3y' + y,\ y' = 3x' - x - 2y`),
-    or an integral without a closed form (`x' = 3x - 2y,\ y' = -x - 4y + \frac{1}{t}`).
-  - Systems with one function of `t` in front of everything, `x' = ty,\ y' = -tx`: the equation
-    for `x` is not of a kind that §6 knows. A new variable `s = \frac{t^2}{2}` would solve it.
+  - Equations without a derivative next to a differential equation (`x' = y,\ x + y = t`).
+  - Without starting values: nonlinear systems (`x' = x - xy,\ y' = xy - y`), and systems whose
+    equation for one function has a characteristic equation of degree 3 or higher without a
+    rational root (`x'' = x + 3y' + y,\ y' = 3x' - x - 2y`). With starting values both have
+    first terms and decimal values since P5.13. When one function stays at its value and the
+    other one has no formula, the first one is written as `y = O(t^6)`, not as `y = 0`.
   - Values at a place where the factor of a derivative is 0 (`tx' = x + y,\ ty' = x + y` with
-    `x(0) = 0`), and values with which the numbers in the formulas get very long
-    (`x'' = -3x + 2y + e^t\cos t,\ y'' = -3x - 3y` with values at `\pi`).
+    `x(0) = 0`).
+- **What is not done without a formula (P5.13):**
+  - A series has its general term only when the recurrence has two terms; else the answer has
+    the first terms, up to `O(x^6)`.
+  - No numbers at a singular starting place (`xy'' + y' + xy = 0,\ y(0) = 1` has a series, but
+    no decimal values next to it), and no decimal values alone where the equation is not smooth
+    at the start.
+  - Bessel equations with a letter `\nu`, and rounded roots with values at several places or
+    for systems.
+  - A condition on a letter does not reach the integrals: `y' = y^2 + c,\ c < 0` has first terms
+    only, while `y' = y^2 + c` is answered for `c > 0` and `y' = y^2 - c` has a formula.
+  - `4 - C^2 > 0` is shown as it is, not as `-2 < C < 2`.
+  - A formula can be too long to read: the one of `y' = y + \frac{1}{1+y^2},\ y(1) = 1` has
+    more than 30,000 characters, because `y^3 + y + 1` has no simple root.
+  - Slow: `yy'' = (y')^2 + yy'\cos x` takes 40 seconds, `y'' - 2y' + 10y = \sec x` 28,
+    `y'' = e^y` 22.
+- New modules of P5.13: in `incal.solvers.odes` `series_linear`, `series_general`,
+  `series_frobenius`, `series_names`, `series_letters`, `series_terms`, `decimal_roots`, `change`,
+  `known_shapes`, `both_signs` and `resting`; `incal.solvers.iteration.odes`; `incal.router.ode_tables`;
+  `incal.pipeline_ode_series`, `pipeline_ode_decimals` and `pipeline_ode_tables`; in
+  `incal.verify` `ode_series`, `series_strands`, `ode_series_steps`, `ode_frobenius_steps`,
+  `ode_terms_steps`, `ode_numbers`, `ode_decimals`, `ode_decimal_steps` and `ode_tables`.
+  Messages in `odes_series.ftl`, `odes_decimals.ftl` and `odes_tables.ftl`. The schema got one
+  optional field, `answer.values`.
 - `y' = xy` is now printed as it was written, not as `\frac{dy}{dx} = xy`.
 - The check needs derivatives of the functions in an answer. `\operatorname{erf}`,
-  `\operatorname{Ei}`, `\operatorname{li}` and the like have them; Bessel and Airy functions do not
-  yet.
+  `\operatorname{Ei}`, `\operatorname{li}` and the like have them, and `\operatorname{Li}_n` since
+  P5.13; Bessel and Airy functions do not, and occur in notes only.
 - Two changes outside of this chapter: `x^2 = a^2` gives `x = a` or `x = -a` (before
   `\pm\sqrt{a^2}`), also inside the quadratic formula with letters; and
   `\int \frac{dx}{-x^2+x-2}` has full steps (the rule `int.minus_in_front`).

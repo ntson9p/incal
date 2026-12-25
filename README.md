@@ -23,9 +23,10 @@ is in progress on the branch `phase-5`. The engine in
 - sums, products and series: values, convergence, power series, Taylor and
   other expansions, recurrences and generating functions;
 - differential equations of the first and of a higher order, and systems of two linear
-  ones, with starting and boundary values.
+  ones, with starting and boundary values; by power series and decimal values when there is
+  no simple formula, and by Euler's and the Runge–Kutta method.
 
-Next are power series solutions of differential equations, and transforms. The
+Next are collections of problems for differential equations, and transforms. The
 [changelog](CHANGELOG.md) has the details, and [`service/`](service/README.md)
 serves the engine over HTTP.
 

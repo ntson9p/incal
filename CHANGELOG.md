@@ -57,6 +57,55 @@ keys are open sets. The schema gets one optional field, `answer.values`.
   `ode-open-integrals`). Next to such an answer the new optional field `answer.values` lists
   decimal values of the solution with the given starting values (`y(1) \approx 0.9388`),
   each one confirmed by a second computation. New rule ids `ode.open` and `ode.values`.
+- Power series solutions of differential equations with full steps (P5.13), when there is no
+  formula. `y'' = xy` gives
+  `y = C_1\sum_{k=0}^{\infty} \frac{x^{3k}}{3^k k!\prod_{j=1}^{k}(3j-1)} + C_2\sum_{k=0}^{\infty}
+  \frac{x^{3k+1}}{3^k k!\prod_{j=1}^{k}(3j+1)}`; without a simple general term the answer has the
+  first terms, with `O(x^6)`. About a place where the factor of `y''` is 0 the method of
+  Frobenius is used, also with a logarithm. Equations that are not linear
+  (`y' = \sin(xy)`), and systems of two equations with starting values
+  (`x' = x - xy,\ y' = xy - y,\ x(0) = 2,\ y(0) = 1`), get first terms. With starting values,
+  `answer.values` has decimal values. New rule ids `ode.series-*`, `ode.frobenius-*`,
+  `ode.general-about`, `ode.sum-about` and `ode.terms-*`; new note keys `ode-first-terms`,
+  `ode-constants-mean` and `ode-named-*`. The named functions (Airy, Bessel, Legendre,
+  Hermite, Kummer) are said in a note only.
+- Systems of two equations in which a function stays at its starting value have a formula
+  (P5.13): `x' = x - xy,\ y' = xy - y,\ x(0) = 2,\ y(0) = 0` gives `x = 2e^t` and `y = 0`. New
+  rule ids `ode.system-rest`, `ode.system-rest-one` and `ode.system-solve-values`.
+- Linear equations whose characteristic equation has no simple roots (P5.13): `y''' + y' + y = 0`
+  gives `y \approx C_1e^{-0.6823x} + e^{0.3412x}(C_2\cos 1.1615x + C_3\sin 1.1615x)`, with more
+  digits in `alt_forms`. New rule ids `ode.roots-about` and `ode.start-constants-about`, note key
+  `ode-decimal-roots`.
+- New tasks `euler`, `improved_euler` and `runge_kutta` (P5.13): Euler's method, the improved Euler
+  method (Heun) and the classical Runge–Kutta method for `y'=x+y,\ y(0)=1,\ h=0.1,\ y(0.5)`, with
+  the first steps written out, a table of all steps, and a note with the value of the
+  solution itself. New rule ids `num.ode_*`; new error keys `ode-table-*` and
+  `route-ode-table-*`.
+- More differential equations with a formula (P5.13): by a new variable
+  (`4xy'' + 2y' + y = 0` gives `C_1\cos\sqrt{x} + C_2\sin\sqrt{x}`), by a new function
+  (`y'' - 4xy' + (4x^2-1)y = 0`), with two solutions that contain a polynomial
+  (`xy'' - 2y' + xy = 0`, `x^2y'' + x^2y' - 2y = 0`), by `v = \frac{y'}{y}`
+  (`xyy'' - x(y')^2 = yy'`), a hanging chain (`yy'' = 1 + (y')^2` gives a `\cosh`), and
+  `y'' = (1+(y')^2)^{3/2}`. Letters in repeated roots, `y''' + 3ay'' + 3a^2y' + a^3y = e^x`. New rule
+  ids `ode.new-variable`, `ode.new-function`, `ode.known-pair` and `ode.both-signs`.
+- `\frac{x}{\sqrt{C-x^2}}` instead of `\sqrt{-\frac{x^2}{x^2-C}}` in the answers of
+  differential equations: a square in front of a root comes out of it when both signs are
+  solutions (P5.13).
+- Integrals (P5.13): `\int \frac{px+q}{(ax^2+bx+c)^n}\,dx` with steps for every `a`,
+  `b`, `c` for which the denominator has no zero, and `u = \sqrt{x}` also for powers such as
+  `x^{3/2}`. Conditions such as
+  `a \ne 0` are said for letters only, not for numbers such as `\sqrt{2}`.
+- The checks of the steps of differential equations are stricter (P5.13). A step could name the
+  value of `y'(0)` as the one of `y(0)`, and a formula could have the wrong sign after the
+  starting values were put in.
+- A constant is a solution only when every root and logarithm of the equation is real there
+  (P5.13). `y' = y\sqrt{y-c^2}` had `y = 0` in its answer, although `\sqrt{-c^2}` is not real, and
+  for the same reason `y' = y\sqrt{y-1}` had no formula. Now it has
+  `y = \tan^2\left(\frac{x}{2} + C\right) + 1` or `y = 1`.
+- Conditions of an answer are shortened when a constant is put in (P5.13):
+  `\tan\left(\frac{x}{2}\right) \ge 0`, not `\tan\left(\frac{x}{2} + 0\right) \ge 0`.
+- Numbers with one square root in series (P5.13): `\frac{4 + 7\sqrt{2}}{8}`, not
+  `\frac{7 + 2\sqrt{2}}{4\sqrt{2}}`.
 - `x_1' = x_2` is a derivative in `t`, like `x'`; `x'(t) = y(t),\ y'(t) = -x(t)` is printed with
   primes for both functions (P5.12).
 - A root of a root in the answers of differential equations and recurrences is written in its

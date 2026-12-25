@@ -110,7 +110,8 @@ that localize themselves. `conditions` (of the answer and of a step) are
 LaTeX conditions on parameters under which it holds (`b \neq 0`). For a
 differential equation with starting values the answer can have `values`, a list
 of decimal values of the solution (`y(1) \approx 0.9388`), when a number cannot be
-read off the answer itself.
+read off the answer itself: next to an integral without a closed form and next to a
+series.
 
 A document the engine could not solve (`unsolved`, `invalid_input`) also has
 `error`, the localized message, and `error_key`, its stable message key (for

@@ -524,7 +524,8 @@ hint.
 ### 4.8 Differential equations: input conventions (Phase 5, [ADR-0020](adr/0020-differential-equations.md))
 
 Read and checked since P5.9; equations of the first order are solved since P5.10, of a
-higher order since P5.11, and systems of two linear equations since P5.12.
+higher order since P5.11, systems of two linear equations since P5.12, and equations
+without a simple formula, by series and decimal values, since P5.13.
 
 | Problem | LaTeX (examples) | `task` |
 |---|---|---|
@@ -535,6 +536,9 @@ higher order since P5.11, and systems of two linear equations since P5.12.
 | with values | `y''+y=0,\ y(0)=1,\ y'(0)=2`, `y'=y,\ \left.y\right\|_{x=0}=1`, `y''=-y,\ y(0)=y'(0)=1` | `auto`, `solve` |
 | with conditions | `xy'=y\ln x,\ x>0`, `y'=ky,\ k>0` | `auto`, `solve` |
 | two equations | `x'=y,\ y'=-x`, `\begin{cases}\frac{dx}{dt}=x+y\\\frac{dy}{dt}=x-y\end{cases}` | `auto`, `solve` |
+| Euler's method | `y'=x+y,\ y(0)=1,\ h=0.1,\ y(0.5)` | `euler` |
+| improved Euler method (Heun) | `y'=x+y,\ y(0)=1,\ n=5,\ y(0.5)` | `improved_euler` |
+| Runge–Kutta method (order 4) | `\frac{dy}{dx}=\sin(xy),\ y(0)=1,\ 0\le x\le 1,\ h=0.1` | `runge_kutta` |
 
 - **The variable** is the one in `\frac{dy}{dx}` or `y'(x)`; `t` for dots
   (`\dot{x}`, up to `\dddot{x}`). For `y'` it is `x`, or `t` when `x` is itself an
@@ -559,6 +563,19 @@ higher order since P5.11, and systems of two linear equations since P5.12.
 - **Products after a function name:** `\cos x\,y'` is `\cos(x)\cdot y'`, but `y' = \cos xy` is
   `y' = \cos(xy)`, and `y' + \sin x(y^2-4) = 0` has `\sin(x(y^2-4))`. Write
   `(y^2-4)\sin x` for the product.
+- **Methods with a table** (`euler`, `improved_euler`, `runge_kutta`; P5.13) take one
+  equation of the first order with numbers only, its starting value (`y(0)=1`, or
+  `x_0=0,\ y_0=1`), the step size `h=0.1` or the number of steps `n=5`, and the place, in any
+  order. The place is written `y(0.5)`, `x=0.5`, `0\le x\le 0.5`, or follows from `h` and
+  `n`. What is missing is chosen and the steps say so: 10 steps, or `h=0.1` when there is no
+  place either. A place to the left of the start is reached with a negative `h`. `h` must
+  lead to the place exactly, with 1 to 1000 steps. Under `auto` and `solve`, `h=…` or `n=…`
+  next to a differential equation gets the hint `route-ode-table-task`.
+- Errors of these tasks: `route-ode-table-form`, `route-ode-table-order` (systems, higher
+  orders), `route-ode-table-letters`, `route-ode-table-start`, `route-ode-table-steps`,
+  `route-ode-table-twice`, and the method's own (`ode-table-slope` when `y'` is not one
+  function of `x` and `y`, `ode-table-undefined`, `ode-table-large`,
+  `ode-table-unverified`).
 - Answers without a formula or a value: `ode-no-formula`, `ode-values-not-used`,
   `ode-values-apart`, `ode-start-singular` (ADR-0020, Consequences).
 - Errors: `route-ode-form`, `route-ode-calculus` (integrals, limits or sums in the
