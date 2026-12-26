@@ -1,0 +1,1109 @@
+# Phase 5 corpus v1 (P5.16): Laplace transforms, their inverses, and equations that they solve
+# (ADR-0021, ADR-0022). The problems were written by an agent that had not seen incal; the
+# exact prompt, the first measurement, the keys and the oracles are in transforms_v1.md.
+#
+# Keys besides id/latex/task (the loader ignores unknown keys):
+#   category              informational;
+#   expect_status         the gate that `incal corpus run` checks: "full_steps", or "unsolved"
+#                         for a known gap;
+#   oracle_*              numbers that the answer is compared with (incal.corpus_transforms);
+#   oracle_by             informational: how they were found.
+#
+# The references are written by tools/transform_corpus_check.py, without a formula of incal.
+# `incal corpus run --check-answers` evaluates the answers at the same places.
+
+title = "Laplace transforms v1"
+family = "transform"
+
+[[problem]]
+id = "lap001"
+latex = '\mathcal{L}\{3t^4-5t^2+7\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_from = '0'
+oracle_values = ['0.7', '409.238412566192658', '1.9', '5.13407177984402078', '4.3', '1.55110866659542813']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "lap002"
+latex = '\mathcal{L}\{(2t-3)^2\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_from = '0'
+oracle_values = ['0.7', '11.6909620991253644', '1.9', '2.57909316226855227', '4.3', '1.54464386783553649']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "lap003"
+latex = '\mathcal{L}\{4e^{-5t}-2\cos 3t\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_from = '0'
+oracle_values = ['0.7', '0.554230676797367497', '1.9', '0.27836200852785344', '4.3', '0.117266493778773904']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "lap004"
+latex = '\mathcal{L}\{\sin(\omega t+\varphi)\},\ \omega>0'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_letters = { omega = '5/4', varphi = '3/2' }
+oracle_from = '0'
+oracle_values = ['0.7', '0.383273078054795001', '1.9', '0.383501590455743269', '4.3', '0.218309434957340117']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "lap005"
+latex = '\mathcal{L}\{\cos^2(4t)\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_from = '0'
+oracle_values = ['0.7', '0.71971291230091044', '1.9', '0.277209070598401046', '4.3', '0.142342835072327301']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "lap006"
+latex = '\mathcal{L}\{\sin(3t)\cos(5t)\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_from = '0'
+oracle_values = ['0.7', '-0.160692029046819641', '1.9', '-0.072243198945175439', '4.3', '0.00402651983470677907']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "lap007"
+latex = '\mathcal{L}\{e^{-2t}(\cos 3t-4\sin 3t)\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_from = '-2'
+oracle_values = ['-1.3', '-1.19072708113804004', '-0.1', '-0.800951625693893735', '2.3', '-0.280101855220080029']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "lap008"
+latex = '\mathcal{L}\left\{t^3e^{-t/2}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_from = '-0.5'
+oracle_values = ['0.2', '24.9895876718034152', '1.4', '0.460401623683059522', '3.8', '0.0175500124166337848']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "lap009"
+latex = '\mathcal{L}\{\sinh(2t)\sin(2t)\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_from = '2'
+oracle_values = ['2.7', '0.184388287587680472', '3.9', '0.105639489666460241', '6.3', '0.0307449032545127143']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "lap010"
+latex = '\mathcal{L}\{t\cos(bt)\},\ b>0'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_letters = { b = '3/2' }
+oracle_from = '0'
+oracle_values = ['0.7', '-0.234429111833342213', '1.9', '0.0396044217172011322', '4.3', '0.0377544824148734062']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "lap011"
+latex = '\mathcal{L}\{t^2\sin 3t\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_from = '0'
+oracle_values = ['0.7', '-0.0528624867504324758', '1.9', '0.0054759198193896417', '4.3', '0.0134214582055924576']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "lap012"
+latex = '\mathcal{L}\{te^{-3t}\sin(2t)\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_from = '-3'
+oracle_values = ['-2.3', '0.138888199959325599', '-1.1', '0.13123336919227588', '1.3', '0.0340055290617775679']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "lap013"
+latex = '\mathcal{L}\left\{\sqrt{t}-\frac{2}{\sqrt{t}}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_from = '0'
+oracle_values = ['0.7', '-2.72376970884924504', '1.9', '-2.23335866932544497', '4.3', '-1.61011639361457588']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "lap014"
+latex = '\mathcal{L}\{t^{5/2}e^{4t}\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_from = '4'
+oracle_values = ['4.7', '11.5806535240188991', '5.9', '0.351510744983229193', '8.3', '0.0201574974662802704']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "lap015"
+latex = '\mathcal{L}\left\{\frac{1-\cos(3t)}{t}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_from = '0'
+oracle_values = ['0.7', '1.48179425024965063', '1.9', '0.625391188816019319', '4.3', '0.198296128389060433']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "lap016"
+latex = '\mathcal{L}\left\{\frac{e^{-at}-e^{-bt}}{t}\right\},\ a>0,\ b>0'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_letters = { a = '5/4', b = '3/2' }
+oracle_from = '-1.26'
+oracle_values = ['-0.56', '0.309188277672744514', '0.64', '0.124228999962209103', '3.04', '0.0566402791133310129']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "lap017"
+latex = '\mathcal{L}\left\{\frac{\cos(2\sqrt{t})}{\sqrt{\pi t}}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_from = '0'
+oracle_values = ['0.7', '0.286437775011849768', '1.9', '0.428595055434380826', '4.3', '0.382179207468143924']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "lap018"
+latex = '\mathcal{L}\{(t-2)^3u(t-2)\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_from = '0'
+oracle_values = ['0.7', '6.16235645001932054', '1.9', '0.0102995396856219316', '4.3', '3.23105896484023127e-6']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "lap019"
+latex = '\mathcal{L}\{t^2u(t-1)\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_from = '0'
+oracle_values = ['0.7', '5.63182749780927992', '1.9', '0.205196195784370294', '4.3', '0.00496446076024658338']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "lap020"
+latex = '\mathcal{L}\{e^{-t}H(t-4)\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_from = '-1'
+oracle_values = ['-0.3', '0.0868715180360256643', '0.9', '0.000263395491284531945', '3.3', '7.88254494464400415e-9']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "lap021"
+latex = '\mathcal{L}\{\sin t\,[u(t)-u(t-\pi)]\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_from = '-inf'
+oracle_values = ['0.7', '0.745571327761204847', '1.9', '0.217474344979431301', '4.3', '0.0513084329852123621']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "lap022"
+latex = '\mathcal{L}\left\{\cos(\pi t)H\left(t-\frac12\right)\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_from = '0'
+oracle_values = ['0.7', '-0.213699562263182537', '1.9', '-0.0901348972843943169', '4.3', '-0.0129037686543594952']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "lap023"
+latex = '\mathcal{L}\{3\delta(t-2)-e^{-t}\delta(t-5)\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_from = '-inf'
+oracle_values = ['0.7', '0.739587423455808787', '1.9', '0.0671118112208342194', '4.3', '0.000552317377903918236']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "lap024"
+latex = '\mathcal{L}\left\{t\sin t\,\delta\left(t-\frac{\pi}{2}\right)\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_from = '-inf'
+oracle_values = ['0.7', '0.523104135194345704', '1.9', '0.0794259358866272585', '4.3', '0.00183109432339372574']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "lap025"
+latex = '\mathcal{L}\{f(t)\},\ f(t)=\begin{cases}2 & 0\le t<3\\-1 & 3\le t<5\\0 & t\ge 5\end{cases}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_from = '-inf'
+oracle_values = ['0.7', '2.37546871237624681', '1.9', '1.04738787129340731', '4.3', '0.465114536350913474']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "lap026"
+latex = '\mathcal{L}\{g(t)\},\ g(t)=\begin{cases}t & 0\le t<1\\2-t & 1\le t<2\\0 & t\ge 2\end{cases}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_from = '-inf'
+oracle_values = ['0.7', '0.517196645630178464', '1.9', '0.200341699005788225', '4.3', '0.0526255807338705092']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "lap027"
+latex = '\mathcal{L}\{f(t)\},\ f(t)=\begin{cases}1-\cos(2t) & 0\le t<\pi\\0 & t\ge\pi\end{cases}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_from = '-inf'
+oracle_values = ['0.7', '1.13152875804747665', '1.9', '0.275936999694258718', '4.3', '0.0413619961788996065']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "lap028"
+latex = '\mathcal{L}\{f(t)\},\ f(t)=\begin{cases}e^{t} & 0\le t<2\\e^{2} & t\ge 2\end{cases}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_from = '0'
+oracle_values = ['0.7', '5.34342285900242369', '1.9', '1.01444509460725933', '4.3', '0.302934434951547012']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "lap029"
+latex = '\mathcal{L}\{f(t)\},\ f(t)=\begin{cases}\frac{A}{T}t & 0\le t\le T\\0 & t>T\end{cases},\ T>0'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_letters = { A = '5/4', T = '3/2' }
+oracle_from = '-inf'
+oracle_values = ['0.7', '0.480659208030835923', '1.9', '0.179431986295445964', '4.3', '0.0445387195710706319']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "lap030"
+latex = '\mathcal{L}\{f(t)\},\ f(t)=\begin{cases}1 & 0\le t<a\\-1 & a\le t<2a\end{cases},\ f(t+2a)=f(t),\ a>0'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_letters = { a = '3/2' }
+oracle_from = '0'
+oracle_values = ['0.7', '0.687928283377582839', '1.9', '0.468756508193746571', '4.3', '0.231824172995160995']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "lap031"
+latex = '\mathcal{L}\{f(t)\},\ f(t)=3t,\ 0\le t<4,\ f(t+4)=f(t)'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_from = '0'
+oracle_values = ['0.7', '5.0124943527927243', '1.9', '0.827862602260683606', '4.3', '0.162249770201236798']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "lap032"
+latex = '\mathcal{L}\{f(t)\},\ f(t)=\begin{cases}\sin t & 0\le t<\pi\\0 & \pi\le t<2\pi\end{cases},\ f(t+2\pi)=f(t)'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_from = '0'
+oracle_values = ['0.7', '0.754855364500490367', '1.9', '0.217475766590269377', '4.3', '0.0513084329853071062']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "lap033"
+latex = '\mathcal{L}\{|\sin(2t)|\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_from = '0'
+oracle_values = ['0.7', '0.890237696499914932', '1.9', '0.290805264340248702', '4.3', '0.0891359842274865956']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "lap034"
+latex = '\mathcal{L}\{h(t)\},\ h(t)=e^{-t},\ 0\le t<1,\ h(t+1)=h(t)'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_from = '0'
+oracle_values = ['0.7', '0.955026544192958941', '1.9', '0.383163262098415347', '4.3', '0.190319800556951035']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "lap035"
+latex = '\mathcal{L}\{f(t)\},\ f(t)=t(1-t),\ 0\le t<1,\ f(t+1)=f(t)'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_from = '0'
+oracle_values = ['0.7', '0.236173204338917252', '1.9', '0.0828576370102451615', '4.3', '0.0304161230592196374']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "lap036"
+latex = '\mathcal{L}\{t^2 * e^{-2t}\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_from = '0'
+oracle_values = ['0.7', '2.15959399632869021', '1.9', '0.0747660756408387258', '4.3', '0.00399285996780557008']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "lap037"
+latex = '\mathcal{L}\left\{\int_0^t(t-\tau)^3\sin(2\tau)\,d\tau\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_from = '0'
+oracle_values = ['0.7', '11.1312194529191159', '1.9', '0.120999112663090545', '4.3', '0.00156069474581002977']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "lap038"
+latex = '\mathcal{L}\{\int_0^t\tau e^{-2\tau}\sin\tau\,d\tau\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_from = '0'
+oracle_values = ['0.7', '0.112250079874246651', '1.9', '0.0156233791370082018', '4.3', '0.00176981026550998404']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "lap039"
+latex = '\mathcal{L}\left\{\int_0^t\frac{\sin\tau}{\tau}\,d\tau\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_from = '0'
+oracle_values = ['0.7', '1.37152908915098286', '1.9', '0.254988383703696422', '4.3', '0.0531387533236889087']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "lap040"
+latex = '\mathcal{L}\left\{e^{-t}\int_0^t\tau\cos(2\tau)\,d\tau\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_from = '-1'
+oracle_values = ['-0.3', '-0.248723256049608597', '0.9', '-0.00354439155020689704', '3.3', '0.00666225143462894752']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "lap041"
+latex = '\mathcal{L}\{e^{-t}J_0(3t)\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_from = '-1'
+oracle_values = ['-0.3', '0.324613736580597745', '0.9', '0.281606358518076187', '3.3', '0.190727198674693767']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "lap042"
+latex = '\mathcal{L}\{\operatorname{erf}(\sqrt{t})\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_from = '0'
+oracle_values = ['0.7', '1.09566426978195777', '1.9', '0.30906327342879131', '4.3', '0.101016800642574271']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "lap043"
+latex = '\mathcal{L}\{t\ln t\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_from = '0'
+oracle_values = ['0.7', '1.59073322252489698', '1.9', '-0.0606840861700630572', '4.3', '-0.0560211296701487074']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "lap044"
+latex = '\mathcal{L}\left\{\operatorname{erfc}\left(\frac{a}{2\sqrt{t}}\right)\right\},\ a>0'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_letters = { a = '3/2' }
+oracle_from = '0'
+oracle_values = ['0.7', '0.407255268072486116', '1.9', '0.0665726664737176609', '4.3', '0.0103674807179718701']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "ilap001"
+latex = '\mathcal{L}^{-1}\{2s^{-1}-5s^{-4}+(s-6)^{-2}\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0.31', '3.96653256580969822', '0.87', '162.343987641494585', '1.63', '28811.3351945728597', '2.71', '31231825.0916555405', '4.13', '238653228082.162794']
+oracle_by = 'two inversions'
+
+[[problem]]
+id = "ilap002"
+latex = '\mathcal{L}^{-1}\{\frac{3s-4}{s^2+9}\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0.31', '0.724675359016858513', '0.87', '-3.26187831426759499', '1.63', '1.84239415517329467', '2.71', '-2.10044491057781902', '4.13', '3.18740447538456373']
+oracle_by = 'two inversions'
+
+[[problem]]
+id = "ilap003"
+latex = '\mathcal{L}^{-1}\left\{\left(\frac{2}{s}-\frac{1}{s^3}\right)^2\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0.31', '1.22016319095916667', '0.87', '3.0451515076725', '1.63', '3.72872168086916667', '2.71', '-1.21029040804083333', '4.13', '-20.4302207555891667']
+oracle_by = 'two inversions'
+
+[[problem]]
+id = "ilap004"
+latex = '\mathcal{L}^{-1}\{\frac{2s+7}{s^2-16}\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0.31', '6.51544827367239808', '0.87', '60.8658298186237137', '1.63', '1272.33465672009273', '2.71', '95665.0837192410049', '4.13', '28025031.738327017']
+oracle_by = 'two inversions'
+
+[[problem]]
+id = "ilap005"
+latex = '\mathcal{L}^{-1}\{\frac{1}{s(s+4)}\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0.31', '0.17765394551523734', '0.87', '0.242298147241812231', '1.63', '0.249631582724411501', '2.71', '0.249995100093139649', '4.13', '0.249999983273881565']
+oracle_by = 'two inversions'
+
+[[problem]]
+id = "ilap006"
+latex = '\mathcal{L}^{-1}\left\{\frac{s+5}{(s-1)(s+2)(s-3)}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0.31', '0.771771115481040848', '0.87', '8.52743390806386342', '1.63', '101.26666220209301', '2.71', '2700.81126202753449', '4.13', '192246.382959392489']
+oracle_by = 'two inversions'
+
+[[problem]]
+id = "ilap007"
+latex = '\mathcal{L}^{-1}\left\{\frac{2s-1}{s^2+6s+13}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0.31', '-0.160135994826803949', '0.87', '-0.278461494341184032', '1.63', '-0.0118277232409582707', '2.71', '0.00116641633060038806', '4.13', '-0.0000166622281960129672']
+oracle_by = 'two inversions'
+
+[[problem]]
+id = "ilap008"
+latex = '\mathcal{L}^{-1}\{\frac{s}{(s+2)^3}\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0.31', '0.115066315201500874', '0.87', '0.0198513573097823462', '1.63', '-0.0394210459242242164', '2.71', '-0.0205158402807160073', '4.13', '-0.00334365891362849183']
+oracle_by = 'two inversions'
+
+[[problem]]
+id = "ilap009"
+latex = '\mathcal{L}^{-1}\left\{\frac{4}{(3s-1)^4}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0.31', '0.000271885408162891527', '0.87', '0.00724314000121183092', '1.63', '0.0613695874470772748', '2.71', '0.40424464604839449', '4.13', '2.29695567084969047']
+oracle_by = 'two inversions'
+
+[[problem]]
+id = "ilap010"
+latex = '\mathcal{L}^{-1}\left\{\frac{s^2+2s-5}{(s+1)(s^2+4)}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0.31', '0.852292741134697019', '0.87', '-0.971788162468691562', '1.63', '-2.40789808409891337', '2.71', '1.42619196703418981', '4.13', '-0.980069505934194432']
+oracle_by = 'two inversions'
+
+[[problem]]
+id = "ilap011"
+latex = '\mathcal{L}^{-1}\left\{\frac{3s^2+5s+4}{(s+1)(s+2)^2}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0.31', '1.00426169611715846', '0.87', '0.0972070078915511665', '1.63', '0.0548090136597115624', '2.71', '0.0655153555841248363', '4.13', '0.0260148468339161935']
+oracle_by = 'two inversions'
+
+[[problem]]
+id = "ilap012"
+latex = '\mathcal{L}^{-1}\left\{\frac{6}{s^2(s^2+9)}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0.31', '0.0285289020258272995', '0.87', '0.467354032833765918', '1.63', '1.30539301844712033', '2.71', '1.59285596345548744', '4.13', '2.79232392310372569']
+oracle_by = 'two inversions'
+
+[[problem]]
+id = "ilap013"
+latex = '\mathcal{L}^{-1}\{\frac{7}{(s^2+1)(s^2+4)}\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0.31', '0.0339291310745122485', '0.87', '0.633428477751366102', '1.63', '2.46706460542159624', '2.71', '1.86264494486335865', '4.13', '-3.02050321638323039']
+oracle_by = 'two inversions'
+
+[[problem]]
+id = "ilap014"
+latex = '\mathcal{L}^{-1}\left\{\frac{s}{(s^2+a^2)^2}\right\},\ a>0'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_letters = { a = '3/2' }
+oracle_values = ['0.31', '0.0463370228160488912', '0.87', '0.279816252565209604', '1.63', '0.348606942871751823', '2.71', '-0.720553983829202028', '4.13', '-0.121244484238090178']
+oracle_by = 'two inversions'
+
+[[problem]]
+id = "ilap015"
+latex = '\mathcal{L}^{-1}\left\{\frac{1}{(s^2+2s+5)^2}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0.31', '0.00350360814715437192', '0.87', '0.0334828889917196757', '1.63', '0.0381945447790863644', '2.71', '-0.0178111813083097381', '4.13', '0.00420268255639048532']
+oracle_by = 'two inversions'
+
+[[problem]]
+id = "ilap016"
+latex = '\mathcal{L}^{-1}\left\{\frac{s^2}{(s^2+4)^2}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0.31', '0.271409950917019028', '0.87', '0.173176904851039873', '1.63', '-0.838826113881899934', '2.71', '0.690798140246163427', '4.13', '-0.585905955777182118']
+oracle_by = 'two inversions'
+
+[[problem]]
+id = "ilap017"
+latex = '\mathcal{L}^{-1}\left\{\frac{s^3+2}{s^4+2s^3+s^2}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0.31', '0.514603337550975991', '0.87', '0.199245594083640827', '1.63', '0.559013076461408991', '2.71', '1.93299877977277992', '4.13', '4.40683668365023237']
+oracle_by = 'two inversions'
+
+[[problem]]
+id = "ilap018"
+latex = '\mathcal{L}^{-1}\left\{\frac{s^3-s+1}{s^4-1}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0.31', '0.95729879114096378', '0.87', '0.75465190479640808', '1.63', '0.668693205199489624', '2.71', '2.62322504034289671', '4.13', '15.408014872970675']
+oracle_by = 'two inversions'
+
+[[problem]]
+id = "ilap019"
+latex = '\mathcal{L}^{-1}\left\{\frac{2s^2+3s-1}{s^2+2s+2}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0.31', '-1.59346347162039067', '0.87', '-1.55101825016875015', '1.63', '-0.77075222663854952', '2.71', '-0.0508987339799663938', '4.13', '0.0625724479592053209']
+oracle_impulses = ['0', '0', '2.0']
+oracle_by = 'two inversions'
+
+[[problem]]
+id = "ilap020"
+latex = '\mathcal{L}^{-1}\left\{\frac{5s^2+8s-5}{s^2(s^2+2s+5)}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0.31', '1.3484435863594401', '0.87', '2.09703789760776022', '1.63', '0.712824708305966565', '2.71', '-0.897625428538296594', '4.13', '-2.0877452850826192']
+oracle_by = 'two inversions'
+
+[[problem]]
+id = "ilap021"
+latex = '\mathcal{L}^{-1}\{\frac{e^{-2s}}{s^3}\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0.31', '0', '0.87', '0', '1.63', '0', '2.71', '0.25205', '4.13', '2.26845']
+oracle_by = 'two inversions'
+
+[[problem]]
+id = "ilap022"
+latex = '\mathcal{L}^{-1}\left\{\frac{(s+1)e^{-\pi s}}{s^2+1}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0.31', '0', '0.87', '0', '1.63', '0', '2.71', '0', '4.13', '1.38517170969151859']
+oracle_by = 'two inversions'
+
+[[problem]]
+id = "ilap023"
+latex = '\mathcal{L}^{-1}\left\{\frac{1-e^{-3s}}{s^2+s}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0.31', '0.266553043775710736', '0.87', '0.581048450752361017', '1.63', '0.80407042587309065', '2.71', '0.933463193284983149', '4.13', '0.306950377599664503']
+oracle_by = 'two inversions'
+
+[[problem]]
+id = "ilap024"
+latex = '\mathcal{L}^{-1}\left\{\frac{se^{-s}}{s^2+4s+5}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0.31', '0', '0.87', '0', '1.63', '-0.105026309307796085', '2.71', '-0.0693310009957750761', '4.13', '-0.00195542920064212977']
+oracle_by = 'two inversions'
+
+[[problem]]
+id = "ilap025"
+latex = '\mathcal{L}^{-1}\left\{\left(\frac{1-e^{-s}}{s}\right)^2\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0.31', '0.31', '0.87', '0.87', '1.63', '0.37', '2.71', '0', '4.13', '0']
+oracle_by = 'two inversions'
+
+[[problem]]
+id = "ilap026"
+latex = '\mathcal{L}^{-1}\left\{\ln\left(\frac{s+3}{s+1}\right)\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0.31', '1.09320401887963914', '0.87', '0.39703104078687574', '1.63', '0.11558782309933502', '2.71', '0.0244436304480483581', '4.13', '0.00389315226183443912']
+oracle_by = 'two inversions'
+
+[[problem]]
+id = "ilap027"
+latex = '\mathcal{L}^{-1}\left\{\ln\left(1+\frac{4}{s^2}\right)\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0.31', '1.20078415056429723', '0.87', '2.68597114471052187', '1.63', '2.44539636404673949', '2.71', '0.258287674525644437', '4.13', '0.675522778959743748']
+oracle_by = 'two inversions'
+
+[[problem]]
+id = "ilap028"
+latex = '\mathcal{L}^{-1}\left\{\arctan\frac{2}{s}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0.31', '1.87430696947517766', '0.87', '1.13301055038569367', '1.63', '-0.0724729177250414615', '2.71', '-0.280412150749653498', '4.13', '0.222445681677899436']
+oracle_by = 'two inversions'
+
+[[problem]]
+id = "ilap029"
+latex = '\mathcal{L}^{-1}\left\{\frac{3}{s^{5/2}}-\frac{1}{\sqrt{s-2}}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0.31', '-1.49416050616755192', '0.87', '-1.61486031739845677', '1.63', '-6.81506794648772141', '2.71', '-67.3455633274033344', '4.13', '-1054.36196915555612']
+oracle_by = 'two inversions'
+
+[[problem]]
+id = "ilap030"
+latex = '\mathcal{L}^{-1}\left\{\frac{1}{s\sqrt{s+1}}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0.31', '0.568952714039389805', '0.87', '0.812861173258656549', '1.63', '0.929010873600836528', '2.71', '0.980092640054297935', '4.13', '0.995947187204140759']
+oracle_by = 'two inversions'
+
+[[problem]]
+id = "ilap031"
+latex = '\mathcal{L}^{-1}\left\{\frac{1}{\sqrt{s^2+9}}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0.31', '0.795186263225824664', '0.87', '-0.101499193675240997', '1.63', '-0.212877943364971194', '2.71', '0.140037759121547058', '4.13', '0.127746745376914542']
+oracle_by = 'two inversions'
+
+[[problem]]
+id = "ilap032"
+latex = '\mathcal{L}^{-1}\{e^{-3\sqrt{s}}\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0.31', '0.00345411198245194816', '0.87', '0.0785347850750629889', '1.63', '0.102270097050202049', '2.71', '0.0826962444479988214', '4.13', '0.0584776801094847945']
+oracle_by = 'two inversions'
+
+[[problem]]
+id = "ilap033"
+latex = '\mathcal{L}^{-1}\left\{\frac{e^{-a\sqrt{s}}}{s}\right\},\ a>0'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_letters = { a = '3/2' }
+oracle_values = ['0.31', '0.0567798234743567865', '0.87', '0.255476811454503127', '1.63', '0.406101785858800192', '2.71', '0.519377564173300887', '4.13', '0.601728295084128564']
+oracle_by = 'two inversions'
+
+[[problem]]
+id = "ilap034"
+latex = '\mathcal{L}^{-1}\left\{\frac{1}{s(1+e^{-s})}\right\}'
+task = "auto"
+expect_status = "unsolved"
+category = "inverse"
+
+[[problem]]
+id = "ilap035"
+latex = '\mathcal{L}^{-1}\left\{\frac{s}{s^4+4}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0.31', '0.0480450694601332022', '0.87', '0.376042060786803751', '1.63', '1.224836574690909', '2.71', '1.56479551081640542', '4.13', '-12.9786314326606292']
+oracle_by = 'two inversions'
+
+[[problem]]
+id = "ilap036"
+latex = '\mathcal{L}^{-1}\{\frac{1}{s^3+8}\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0.31', '0.0478592743402760031', '0.87', '0.345740143996092192', '1.63', '0.637731734839875577', '2.71', '-2.14533967546822303', '4.13', '3.5202097820711804']
+oracle_by = 'two inversions'
+
+[[problem]]
+id = "ilap037"
+latex = '\mathcal{L}^{-1}\left\{\frac{s}{(s+a)(s+b)}\right\},\ a\ne b'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_letters = { a = '5/4', b = '3/2' }
+oracle_values = ['0.31', '0.37505245988077291', '0.87', '-0.0582552221946722756', '1.63', '-0.13141413726047145', '2.71', '-0.0659873344547567745', '4.13', '-0.0163991976233856693']
+oracle_by = 'two inversions'
+
+[[problem]]
+id = "ilap038"
+latex = '\mathcal{L}^{-1}\left\{\frac{\omega_0}{(s+\alpha)^2+\omega_0^2}\right\},\ \omega_0>0'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_letters = { alpha = '5/4', omega_0 = '3/2' }
+oracle_values = ['0.31', '0.304367709316821879', '0.87', '0.325221829860188395', '1.63', '0.0836362738054805489', '2.71', '-0.0269554092612660938', '4.13', '-0.000504414927711666196']
+oracle_by = 'two inversions'
+
+[[problem]]
+id = "ilap039"
+latex = '\mathcal{L}^{-1}\left\{\frac{1}{s}e^{-1/s}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0.31', '0.71321330846059482', '0.87', '0.301894073160731651', '1.63', '-0.074582162288724107', '2.71', '-0.342610823929343349', '4.13', '-0.39210725431600701']
+oracle_by = 'two inversions'
+
+[[problem]]
+id = "ilap040"
+latex = '\mathcal{L}^{-1}\left\{\frac{s+2}{(s-1)^2(s^2+1)}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0.31', '0.0703718156032765272', '0.87', '0.990669889052153044', '1.63', '6.81680588738260421', '2.71', '44.9472698163959083', '4.13', '322.881864505068486']
+oracle_by = 'two inversions'
+
+[[problem]]
+id = "leq001"
+latex = "y'+3y=e^{-2t},\\ y(0)=4"
+task = "laplace"
+expect_status = "full_steps"
+category = "equation"
+oracle_runs = [
+  ['0.31', '1.72160556870947788', '0.87', '0.396124031906168137', '1.63', '0.0609526654425318681', '2.71', '0.00531085125024891162', '4.13', '0.000271138934858655669'],
+]
+oracle_by = 'followed in t'
+
+[[problem]]
+id = "leq002"
+latex = "y''-5y'+6y=0,\\ y(0)=2,\\ y'(0)=-1"
+task = "laplace"
+expect_status = "full_steps"
+category = "equation"
+oracle_runs = [
+  ['0.31', '0.339950404835120909', '0.87', '-28.1138503004506925', '1.63', '-482.421110258785522', '2.71', '-15392.843968192519', '4.13', '-1174865.8464878542'],
+]
+oracle_by = 'followed in t'
+
+[[problem]]
+id = "leq003"
+latex = "y''+2y'+5y=3,\\ y(0)=0,\\ y'(0)=2"
+task = "laplace"
+expect_status = "full_steps"
+category = "equation"
+oracle_runs = [
+  ['0.31', '0.540148922903369799', '0.87', '0.931408226991954631', '1.63', '0.700532879663176858', '2.71', '0.538656126859193647', '4.13', '0.614153949622687173'],
+]
+oracle_by = 'followed in t'
+
+[[problem]]
+id = "leq004"
+latex = "y''+4y'+4y=t^2e^{-2t},\\ y(0)=1,\\ y'(0)=0"
+task = "laplace"
+expect_status = "full_steps"
+category = "equation"
+oracle_runs = [
+  ['0.31', '0.87188399139083257', '0.87', '0.489305499192214765', '1.63', '0.186116926926887707', '2.71', '0.0483207579343021546', '4.13', '0.00866632289076056637'],
+]
+oracle_by = 'followed in t'
+
+[[problem]]
+id = "leq005"
+latex = "x''+9x=\\cos 3t,\\ x(0)=0,\\ x'(0)=1"
+task = "laplace"
+expect_status = "full_steps"
+category = "equation"
+oracle_runs = [
+  ['0.31', '0.308623677240254204', '0.87', '0.242470444325318861', '1.63', '-0.595482492722285085', '2.71', '0.755286309093490607', '4.13', '-0.179259236469378845'],
+]
+oracle_by = 'followed in t'
+
+[[problem]]
+id = "leq006"
+latex = "2y''+3y'-2y=te^{-2t},\\ y(0)=0,\\ y'(0)=-2"
+task = "laplace"
+expect_status = "full_steps"
+category = "equation"
+oracle_runs = [
+  ['0.31', '-0.502130654153658801', '0.87', '-1.07723332060641776', '1.63', '-1.72076988725786295', '2.71', '-2.97816351223163079', '4.13', '-6.05623678827914276'],
+]
+oracle_by = 'followed in t'
+
+[[problem]]
+id = "leq007"
+latex = "y'''+2y''-y'-2y=\\sin(3t),\\ y(0)=0,\\ y'(0)=0,\\ y''(0)=1"
+task = "laplace"
+expect_status = "full_steps"
+category = "equation"
+oracle_runs = [
+  ['0.31', '0.0408269614147247055', '0.87', '0.289162986769091039', '1.63', '1.01345417946034385', '2.71', '3.19381900745572741', '4.13', '13.4869538266113957'],
+]
+oracle_by = 'followed in t'
+
+[[problem]]
+id = "leq008"
+latex = "y^{(4)}-16y=0,\\ y(0)=1,\\ y'(0)=0,\\ y''(0)=0,\\ y'''(0)=0"
+task = "laplace"
+expect_status = "full_steps"
+category = "equation"
+oracle_runs = [
+  ['0.31', '1.0061573481915211', '0.87', '1.38401723184770846', '1.63', '6.02548236678492701', '2.71', '56.7958975126791557', '4.13', '966.326112515735194'],
+]
+oracle_by = 'followed in t'
+
+[[problem]]
+id = "leq009"
+latex = "\\begin{cases}x'=3x-2y\\\\y'=4x-y\\end{cases},\\ x(0)=1,\\ y(0)=2"
+task = "laplace"
+expect_status = "full_steps"
+category = "equation"
+oracle_runs = [
+  ['0.31', '0.31746439759445262', '2.21932465532967208', '0.87', '-2.7547735027050615', '-0.803899392430882748', '1.63', '-4.46521248619464608', '-10.1362751501199981', '2.71', '21.1903335786491944', '19.538665382660968', '4.13', '-81.6803520297973342', '-49.1149057216244782'],
+]
+oracle_by = 'followed in t'
+
+[[problem]]
+id = "leq010"
+latex = "\\begin{cases}x'+y=t\\\\y'+4x=0\\end{cases},\\ x(0)=1,\\ y(0)=-1"
+task = "laplace"
+expect_status = "full_steps"
+category = "equation"
+oracle_runs = [
+  ['0.31', '1.57829120071355222', '-2.53966574503509271', '0.87', '4.80099564506936596', '-8.96871068921323662', '1.63', '22.5577406489601307', '-43.9278987008939333', '2.71', '197.395892369272064', '-392.57514401857238', '4.13', '3382.58243491804334', '-6761.53448184759985'],
+]
+oracle_by = 'followed in t'
+
+[[problem]]
+id = "leq011"
+latex = "\\begin{cases}x''=-3x+y\\\\y''=2x-2y\\end{cases},\\ x(0)=0,\\ x'(0)=1,\\ y(0)=0,\\ y'(0)=-1"
+task = "laplace"
+expect_status = "full_steps"
+category = "equation"
+oracle_runs = [
+  ['0.31', '0.290517580268652538', '-0.290517580268652538', '0.87', '0.492859589417776749', '-0.492859589417776749', '1.63', '-0.0590654279459087911', '0.0590654279459087911', '2.71', '-0.37995846426578049', '0.37995846426578049', '4.13', '0.459350332664862334', '-0.459350332664862334'],
+]
+oracle_by = 'followed in t'
+
+[[problem]]
+id = "leq012"
+latex = "y''+k^2y=A\\sin(\\omega t),\\ y(0)=0,\\ y'(0)=0,\\ k>0,\\ \\omega>0,\\ \\omega\\ne k"
+task = "laplace"
+expect_status = "full_steps"
+category = "equation"
+oracle_letters = { A = '2/3', k = '5/4', omega = '3/2' }
+oracle_runs = [
+  ['0.31', '0.0048748089281096689', '0.87', '0.0947179522905426156', '1.63', '0.417027581256360296', '2.71', '0.490218149024554041', '4.13', '-0.962334559603234432'],
+]
+oracle_by = 'followed in t'
+
+[[problem]]
+id = "leq013"
+latex = "ty''+2y'+ty=0,\\ y(0)=1,\\ y'(0)=0"
+task = "laplace"
+expect_status = "unsolved"
+category = "equation"
+
+[[problem]]
+id = "leq014"
+latex = "y'+2y=4u(t-3),\\ y(0)=1"
+task = "auto"
+expect_status = "full_steps"
+category = "equation"
+oracle_runs = [
+  ['0.31', '0.537944437594674492', '0.87', '0.175520400616996872', '1.63', '0.0383883980175520658', '2.71', '0.00442714664783151146', '4.13', '1.79155768948169203'],
+]
+oracle_by = 'followed in t'
+
+[[problem]]
+id = "leq015"
+latex = "y''+y'-2y=t\\,u(t-1),\\ y(0)=0,\\ y'(0)=0"
+task = "auto"
+expect_status = "full_steps"
+category = "equation"
+oracle_runs = [
+  ['0.31', '0', '0.87', '0', '1.63', '0.210378221717876286', '2.71', '2.08370035466092102', '4.13', '12.9344789654435931'],
+]
+oracle_by = 'followed in t'
+
+[[problem]]
+id = "leq016"
+latex = "y''+2y'+10y=\\delta(t-\\pi),\\ y(0)=1,\\ y'(0)=0"
+task = "auto"
+expect_status = "full_steps"
+category = "equation"
+oracle_runs = [
+  ['0.31', '0.634461416532698237', '0.87', '-0.290346782460455103', '1.63', '-0.0296658626090321055', '2.71', '0.00320635267252182745', '4.13', '0.0366593939914643511'],
+]
+oracle_by = 'followed in t'
+
+[[problem]]
+id = "leq017"
+latex = "y''+3y'+2y=\\begin{cases}1 & 0\\le t<2\\\\0 & t\\ge 2\\end{cases},\\ y(0)=0,\\ y'(0)=1"
+task = "auto"
+expect_status = "full_steps"
+category = "equation"
+oracle_runs = [
+  ['0.31', '0.231027781202662754', '0.87', '0.412239799691501564', '1.63', '0.480805800991223967', '2.71', '0.368573615688531124', '4.13', '0.11164681315171663'],
+]
+oracle_by = 'followed in t'
+
+[[problem]]
+id = "leq018"
+latex = "y''+4y=f(t),\\ f(t)=\\begin{cases}\\sin t & 0\\le t<\\pi\\\\0 & t\\ge\\pi\\end{cases},\\ y(0)=0,\\ y'(0)=0"
+task = "auto"
+expect_status = "full_steps"
+category = "equation"
+oracle_runs = [
+  ['0.31', '0.00484701872493032121', '0.87', '0.0904897825359094432', '1.63', '0.352437800774513749', '2.71', '0.266092134980479807', '4.13', '-0.306233555109908223'],
+]
+oracle_by = 'followed in t'
+
+[[problem]]
+id = "leq019"
+latex = "RCv'+v=V_0\\,u(t-T),\\ v(0)=0,\\ R>0,\\ C>0,\\ T>0"
+task = "auto"
+expect_status = "full_steps"
+category = "equation"
+oracle_letters = { C = '7/3', R = '2/3', T = '5/4', V_0 = '3/2' }
+oracle_runs = [
+  ['0.31', '0', '0.87', '0', '1.63', '0.325104281056327731', '2.71', '0.91322058913045764', '4.13', '1.26448094675994767'],
+]
+oracle_by = 'followed in t'
+
+[[problem]]
+id = "leq020"
+latex = "y'''+4y'=e^{-t}H(t-2)+\\delta(t-1),\\ y(0)=0,\\ y'(0)=0,\\ y''(0)=0"
+task = "auto"
+expect_status = "full_steps"
+category = "equation"
+oracle_runs = [
+  ['0.31', '0', '0.87', '0', '1.63', '0.173545772905427668', '2.71', '0.496503562020440559', '4.13', '0.045814422532468723'],
+]
+oracle_by = 'followed in t'
+
+[[problem]]
+id = "leq021"
+latex = 'y(t)+\int_0^t(t-\tau)y(\tau)\,d\tau=\cos(2t)'
+task = "auto"
+expect_status = "full_steps"
+category = "equation"
+oracle_runs = [
+  ['0.31', '0.767726752254807439', '0.87', '-0.439472113012103085', '1.63', '-1.30427435102607417', '2.71', '1.16946049014345911', '4.13', '-0.343265830100352771'],
+]
+oracle_by = 'followed in t'
+
+[[problem]]
+id = "leq022"
+latex = 'y(t)=e^{-t}+2\int_0^t\cos(t-\tau)y(\tau)\,d\tau'
+task = "auto"
+expect_status = "full_steps"
+category = "equation"
+oracle_runs = [
+  ['0.31', '1.47109782055920865', '0.87', '3.47954364395207855', '1.63', '10.9692179375466805', '2.71', '48.2772428061075497', '4.13', '287.891824627353806'],
+]
+oracle_by = 'followed in t'
+
+[[problem]]
+id = "leq023"
+latex = "y'(t)+2y(t)+5\\int_0^ty(\\tau)\\,d\\tau=u(t-1),\\ y(0)=0"
+task = "auto"
+expect_status = "full_steps"
+category = "equation"
+oracle_runs = [
+  ['0.31', '0', '0.87', '0', '1.63', '0.253537754874482371', '2.71', '-0.0248531909143655523', '4.13', '-0.000506759874235365071'],
+]
+oracle_by = 'followed in t'
+
+[[problem]]
+id = "leq024"
+latex = '\int_0^t\frac{y(\tau)}{\sqrt{t-\tau}}\,d\tau=3t+1'
+task = "auto"
+expect_status = "full_steps"
+category = "equation"
+oracle_runs = [
+  ['0.31', '1.63506609683983471', '0.87', '2.12266219780949814', '1.63', '2.68766469173590013', '2.71', '3.33738472018097657', '4.13', '4.0379228276303613'],
+]
+oracle_by = 'followed in t'
+
+[[problem]]
+id = "leq025"
+latex = "y'(t)=1-\\int_0^ty(t-v)e^{-2v}\\,dv,\\ y(0)=1"
+task = "auto"
+expect_status = "full_steps"
+category = "equation"
+oracle_runs = [
+  ['0.31', '1.26655304377571074', '0.87', '1.58104845075236102', '1.63', '1.80407042587309065', '2.71', '1.93346319328498315', '4.13', '1.98391712117741157'],
+]
+oracle_by = 'followed in t'
+
+[[problem]]
+id = "leq026"
+latex = 'y(t)=1+\frac16\int_0^t(t-\tau)^3y(\tau)\,d\tau'
+task = "auto"
+expect_status = "full_steps"
+category = "equation"
+oracle_runs = [
+  ['0.31', '1.00038480253197346', '0.87', '1.02387887431297951', '1.63', '1.29536652630883465', '2.71', '3.31980274721791969', '4.13', '15.273491121442635'],
+]
+oracle_by = 'followed in t'

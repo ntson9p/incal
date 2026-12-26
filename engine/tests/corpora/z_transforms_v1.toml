@@ -1,0 +1,786 @@
+# Phase 5 corpus v1 (P5.16): Z transforms, their inverses, and recurrences
+# (ADR-0021, ADR-0022). The problems were written by an agent that had not seen incal; the
+# exact prompt, the first measurement, the keys and the oracles are in transforms_v1.md.
+#
+# Keys besides id/latex/task (the loader ignores unknown keys):
+#   category              informational;
+#   expect_status         the gate that `incal corpus run` checks: "full_steps", or "unsolved"
+#                         for a known gap;
+#   circle, sides         for the reference tool only, written by hand: where the transform
+#                         exists, and "two" for a sequence that begins before 0;
+#   oracle_*              numbers that the answer is compared with (incal.corpus_transforms);
+#   oracle_by             informational: how they were found.
+#
+# The references are written by tools/transform_corpus_check.py, without a formula of incal.
+# `incal corpus run --check-answers` evaluates the answers at the same places.
+
+title = "Z transforms v1"
+family = "transform"
+
+[[problem]]
+id = "zt001"
+latex = '\mathcal{Z}\{4\cdot 3^n-2\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_radius = '3.0'
+oracle_values = ['4.589', '3.865', '2.83387574130409174', '-2.37801265725020542', '-5.141', '3.093', '0.971689709417019702', '-0.358540777027184138']
+oracle_by = 'sums'
+
+[[problem]]
+id = "zt002"
+latex = '\mathcal{Z}\{n^2\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_radius = '1.0'
+oracle_values = ['1.53', '1.289', '-1.5052266829765451', '-1.46198103770084943', '-1.715', '1.031', '-0.0937176320436117329', '0.0415100824633589444']
+oracle_by = 'sums'
+
+[[problem]]
+id = "zt003"
+latex = '\mathcal{Z}\left\{\left(-\frac12\right)^n\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_radius = '0.5'
+oracle_values = ['0.7648', '0.6442', '0.686109088269598819', '0.159873913137827673', '-0.8569', '0.5155', '1.4539351124876392', '0.655655787300022441']
+oracle_by = 'sums'
+
+[[problem]]
+id = "zt004"
+latex = '\mathcal{Z}\{n(n-1)3^n\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_radius = '3.001'
+oracle_values = ['4.591', '3.867', '-1.41171243486985652', '-0.436961696157041451', '-5.144', '3.094', '0.139508595825185677', '0.0850933711394594827']
+oracle_by = 'sums'
+
+[[problem]]
+id = "zt005"
+latex = '\mathcal{Z}\{\cos(\frac{\pi n}{3})\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_radius = '1.0'
+oracle_values = ['1.53', '1.288', '1.23686905309337279', '0.102135347129536481', '-1.714', '1.031', '0.740451040442848787', '-0.145878106207688139']
+oracle_by = 'sums'
+
+[[problem]]
+id = "zt006"
+latex = '\mathcal{Z}\{\sin(\omega_0n)\},\ \omega_0>0'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_letters = { omega_0 = '3/2' }
+oracle_radius = '1.0'
+oracle_values = ['1.53', '1.288', '0.434085309508357816', '-0.236765310583080531', '-1.714', '1.031', '-0.391831710196360085', '-0.132669497389101637']
+oracle_by = 'sums'
+
+[[problem]]
+id = "zt007"
+latex = '\mathcal{Z}\left\{2^n\sin\left(\frac{\pi n}{2}\right)\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_radius = '2.0'
+oracle_values = ['3.059', '2.577', '0.416608660500780156', '-0.210567560528095815', '-3.428', '2.062', '-0.412960609585679423', '-0.149056717244349691']
+oracle_by = 'sums'
+
+[[problem]]
+id = "zt008"
+latex = '\mathcal{Z}\{u[n-3]\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_radius = '1.0'
+oracle_values = ['1.53', '1.288', '-0.151922646428277007', '-0.0956091438951725577', '-1.714', '1.031', '-0.0107068375010487022', '-0.0854262769581081653']
+oracle_by = 'sums'
+
+[[problem]]
+id = "zt009"
+latex = '\mathcal{Z}\{\delta[n]-3\delta[n-2]+\delta[n-5]\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_radius = '0.0'
+oracle_values = ['0.7648', '0.6442', '-0.446502436860987646', '3.30754502555976057', '-0.8569', '0.5155', '0.501829743126241658', '-3.07047694437118867']
+oracle_by = 'sums'
+
+[[problem]]
+id = "zt010"
+latex = '\mathcal{Z}\left\{\left(\frac14\right)^{n-1}u[n-1]\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_radius = '0.25'
+oracle_values = ['0.3824', '0.3221', '1.09170512714695481', '-2.65587780554406453', '-0.4284', '0.2578', '-1.28805055902229672', '-0.489474401703932921']
+oracle_by = 'sums'
+
+[[problem]]
+id = "zt011"
+latex = '\mathcal{Z}\{u[n]-u[n-6]\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_radius = '0.0'
+oracle_values = ['0.7648', '0.6442', '-0.449168125073889105', '-2.47716990820534828', '-0.8569', '0.5155', '1.01201950096239882', '-0.222943540890943951']
+oracle_by = 'sums'
+
+[[problem]]
+id = "zt012"
+latex = '\mathcal{Z}\{e^{-anT}\},\ a>0,\ T>0'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_letters = { T = '5/4', a = '3/2' }
+oracle_radius = '0.1534'
+oracle_values = ['0.2346', '0.1976', '1.272952475194526', '-0.663861001761084802', '-0.2628', '0.1581', '0.677973313465658831', '-0.122340049253937652']
+oracle_by = 'sums'
+
+[[problem]]
+id = "zt013"
+latex = '\mathcal{Z}\{n^2(\frac12)^nu[n]\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_radius = '0.5002'
+oracle_values = ['0.7652', '0.6445', '-1.50427025818442518', '-1.46281734667509177', '-0.8573', '0.5157', '-0.0937335393072215552', '0.0415378655991731269']
+oracle_by = 'sums'
+
+[[problem]]
+id = "zt014"
+latex = '\mathcal{Z}\left\{\frac{3^n}{n!}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_radius = '0.0'
+oracle_values = ['0.7648', '0.6442', '-3.51303259713088564', '-9.27762576551390063', '-0.8569', '0.5155', '0.0018602458020666885', '-0.0764628754261278066']
+oracle_by = 'sums'
+
+[[problem]]
+id = "zt015"
+latex = '\mathcal{Z}\left\{\frac{1}{n+1}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_radius = '0.9998'
+oracle_values = ['1.529', '1.288', '1.17263283509861501', '-0.269612513362997168', '-1.713', '1.031', '0.82257977635522846', '-0.0782569934049467953']
+oracle_by = 'sums'
+
+[[problem]]
+id = "zt016"
+latex = '\mathcal{Z}\left\{\frac{1}{n}u[n-1]\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_radius = '0.9998'
+oracle_values = ['1.529', '1.288', '0.361714399862449945', '-0.481033787041093981', '-1.713', '1.031', '-0.372689299381588835', '-0.178625612526252944']
+oracle_by = 'sums'
+
+[[problem]]
+id = "zt017"
+latex = '\mathcal{Z}\left\{\left(\frac12\right)^{|n|}\cos\left(\frac{\pi n}{2}\right)\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+sides = 'two'
+oracle_radius = '0.5 2.0'
+oracle_values = ['0.7648', '0.6442', '0.817014737387187802', '0.0000306356936962376297', '-0.8569', '0.5155', '0.722953167521168466', '4.39822746019003345e-6']
+oracle_by = 'sums'
+
+[[problem]]
+id = "zt018"
+latex = '\mathcal{Z}\{-3^nu[-n-1]\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+sides = 'two'
+oracle_radius = '0.0 3.0'
+oracle_values = ['1.147', '0.9663', '-0.27285579558869213', '-0.663767164207961795', '-1.285', '0.7733', '0.321965701613654486', '-0.122362642460247605']
+oracle_by = 'sums'
+
+[[problem]]
+id = "zt019"
+latex = '\mathcal{Z}\left\{\left(\frac12\right)^nu[n]+2^nu[-n-1]\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+sides = 'two'
+oracle_radius = '0.5 2.0'
+oracle_values = ['0.7648', '0.6442', '1.54586071739829971', '-0.0000896234869167139083', '-0.8569', '0.5155', '0.355974523663427188', '7.77765981616709917e-7']
+oracle_by = 'sums'
+
+[[problem]]
+id = "zt020"
+latex = '\mathcal{Z}\{x[n]\},\ x[n]=\begin{cases}n & 0\le n\le 4\\0 & n\ge 5\end{cases}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_radius = '0.0'
+oracle_values = ['0.7648', '0.6442', '-4.17968664224005456', '-6.54522321937251991', '-0.8569', '0.5155', '-2.00180870753090299', '1.56707090817062474']
+oracle_by = 'sums'
+
+[[problem]]
+id = "zt021"
+latex = '\mathcal{Z}\{1+(-1)^n\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_radius = '1.0'
+oracle_values = ['1.53', '1.288', '1.95931598922599055', '-0.504166335423362699', '-1.714', '1.031', '2.13198694760133053', '0.533217401367182682']
+oracle_by = 'sums'
+
+[[problem]]
+id = "zt022"
+latex = '\mathcal{Z}\left\{\left(\frac13\right)^nu[n] * u[n]\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_radius = '1.0'
+oracle_values = ['1.53', '1.288', '1.34530158649271721', '-0.926506429513901675', '-1.714', '1.031', '0.581949251099792008', '-0.150777099307969446']
+oracle_by = 'sums'
+
+[[problem]]
+id = "zt023"
+latex = '\mathcal{Z}\left\{n\cos\left(\frac{\pi n}{2}\right)\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_radius = '1.0'
+oracle_values = ['1.53', '1.289', '-0.258182757257213093', '0.350795037416313523', '-1.714', '1.031', '-0.296637120227427859', '-0.24621821126426761']
+oracle_by = 'sums'
+
+[[problem]]
+id = "zt024"
+latex = '\mathcal{Z}\left\{\sum_{k=0}^{n}k2^k\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_radius = '2.0'
+oracle_values = ['3.06', '2.577', '-0.353611825000453266', '-1.19846942992033638', '-3.428', '2.062', '-0.193745424117757822', '-0.0153047749881527589']
+oracle_by = 'sums'
+
+[[problem]]
+id = "zt025"
+latex = '\mathcal{Z}\{\cosh(bn)\},\ b>0'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_letters = { b = '3/2' }
+oracle_radius = '4.482'
+oracle_values = ['6.856', '5.774', '1.14607343258280461', '-0.340290339461739514', '-7.681', '4.621', '0.828481443395420577', '-0.067318756458577929']
+oracle_by = 'sums'
+
+[[problem]]
+id = "zt026"
+latex = '\mathcal{Z}\{(2n-1)^2\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_radius = '1.0'
+oracle_values = ['1.53', '1.289', '-4.3757874541489235', '-2.40856441777684634', '-1.715', '1.031', '1.23612388322488843', '0.217964019662429369']
+oracle_by = 'sums'
+
+[[problem]]
+id = "zt027"
+latex = '\mathcal{Z}\{a^n\cos(bn)\},\ a>0'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_letters = { a = '5/4', b = '3/2' }
+oracle_radius = '1.25'
+oracle_values = ['1.912', '1.611', '0.940950845423533543', '0.214195838934381989', '-2.142', '1.289', '0.838203717212092065', '-0.167700813684657668']
+oracle_by = 'sums'
+
+[[problem]]
+id = "zt028"
+latex = '\mathcal{Z}\{\cos^2(\frac{\pi n}{4})\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_radius = '1.0'
+oracle_values = ['1.53', '1.288', '1.09081066652892391', '-0.224667697030203608', '-1.714', '1.031', '0.769749524805160695', '-0.146299257962809221']
+oracle_by = 'sums'
+
+[[problem]]
+id = "zt029"
+latex = '\mathcal{Z}\{n\,u[n-2]\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_radius = '1.0'
+oracle_values = ['1.53', '1.289', '-0.475334608933607963', '-0.703686070062310327', '-1.714', '1.031', '0.195143424427023652', '0.214153810400174732']
+oracle_by = 'sums'
+
+[[problem]]
+id = "zt030"
+latex = '\mathcal{Z}\left\{\sin\left(\frac{\pi n}{2}+\frac{\pi}{4}\right)\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_radius = '1.0'
+oracle_values = ['1.53', '1.288', '0.936914155812612782', '0.00298362424585110111', '-1.714', '1.031', '0.317159559671065422', '-0.225804574971345974']
+oracle_by = 'sums'
+
+[[problem]]
+id = "zt031"
+latex = '\mathcal{Z}\left\{\frac{(-1)^n}{(2n)!}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_radius = '0.0'
+oracle_values = ['0.7648', '0.6442', '0.625326267607614507', '0.282254570678283971', '-0.8569', '0.5155', '1.44787496926567799', '0.295962554442084794']
+oracle_by = 'sums'
+
+[[problem]]
+id = "zt032"
+latex = '\mathcal{Z}\{0.8^nu[n]-0.5^nu[n-1]\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_radius = '0.8'
+oracle_values = ['1.224', '1.031', '1.04486227500896747', '-0.338897662846069977', '-1.371', '0.8248', '0.901738630670751026', '-0.0237008373114299423']
+oracle_by = 'sums'
+
+[[problem]]
+id = "izt001"
+latex = '\mathcal{Z}^{-1}\{\frac{3z}{z+5}\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0', '3.0', '1', '-15.0', '2', '75.0', '3', '-375.0', '4', '1875.0', '5', '-9375.0', '6', '46875.0', '7', '-234375.0', '8', '1171875.0', '9', '-5859375.0', '10', '29296875.0', '11', '-146484375.0']
+oracle_by = 'circle'
+
+[[problem]]
+id = "izt002"
+latex = '\mathcal{Z}^{-1}\left\{\frac{z^2}{(z-\frac12)(z+\frac13)}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0', '1.0', '1', '0.166666666666666667', '2', '0.194444444444444444', '3', '0.0601851851851851852', '4', '0.0424382716049382716', '5', '0.0171039094650205761', '6', '0.00992369684499314129', '7', '0.0045046010516689529', '8', '0.00240471631611034903', '9', '0.00115155289462988366', '10', '0.000592711535123372115', '11', '0.000290710738292209295']
+oracle_by = 'circle'
+
+[[problem]]
+id = "izt003"
+latex = '\mathcal{Z}^{-1}\{\frac{5}{z-2}\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0', '0', '1', '5.0', '2', '10.0', '3', '20.0', '4', '40.0', '5', '80.0', '6', '160.0', '7', '320.0', '8', '640.0', '9', '1280.0', '10', '2560.0', '11', '5120.0']
+oracle_by = 'circle'
+
+[[problem]]
+id = "izt004"
+latex = '\mathcal{Z}^{-1}\left\{\frac{z(z+1)}{(z-1)^3}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0', '0', '1', '1.0', '2', '4.0', '3', '9.0', '4', '16.0', '5', '25.0', '6', '36.0', '7', '49.0', '8', '64.0', '9', '81.0', '10', '100.0', '11', '121.0']
+oracle_by = 'circle'
+
+[[problem]]
+id = "izt005"
+latex = '\mathcal{Z}^{-1}\{\frac{z}{(z-3)^2}\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0', '0', '1', '1.0', '2', '6.0', '3', '27.0', '4', '108.0', '5', '405.0', '6', '1458.0', '7', '5103.0', '8', '17496.0', '9', '59049.0', '10', '196830.0', '11', '649539.0']
+oracle_by = 'circle'
+
+[[problem]]
+id = "izt006"
+latex = '\mathcal{Z}^{-1}\left\{\frac{z^2+z}{z^2+4}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0', '1.0', '1', '1.0', '2', '-4.0', '3', '-4.0', '4', '16.0', '5', '16.0', '6', '-64.0', '7', '-64.0', '8', '256.0', '9', '256.0', '10', '-1024.0', '11', '-1024.0']
+oracle_by = 'circle'
+
+[[problem]]
+id = "izt007"
+latex = '\mathcal{Z}^{-1}\left\{\frac{z}{z^2-z+1}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0', '0', '1', '1.0', '2', '1.0', '3', '0', '4', '-1.0', '5', '-1.0', '6', '0', '7', '1.0', '8', '1.0', '9', '0', '10', '-1.0', '11', '-1.0']
+oracle_by = 'circle'
+
+[[problem]]
+id = "izt008"
+latex = '\mathcal{Z}^{-1}\left\{\frac{1-\frac12z^{-1}}{1+\frac34z^{-1}+\frac18z^{-2}}\right\},\ |z|>\frac12'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0', '1.0', '1', '-1.25', '2', '0.8125', '3', '-0.453125', '4', '0.23828125', '5', '-0.1220703125', '6', '0.061767578125', '7', '-0.03106689453125', '8', '0.0155792236328125', '9', '-0.007801055908203125', '10', '0.00390338897705078125', '11', '-0.00195240974426269531']
+oracle_by = 'circle'
+
+[[problem]]
+id = "izt009"
+latex = '\mathcal{Z}^{-1}\left\{\frac{1}{\left(1-\frac13z^{-1}\right)^2}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0', '1.0', '1', '0.666666666666666667', '2', '0.333333333333333333', '3', '0.148148148148148148', '4', '0.0617283950617283951', '5', '0.024691358024691358', '6', '0.00960219478737997257', '7', '0.00365797896662094193', '8', '0.00137174211248285322', '9', '0.000508052634252908601', '10', '0.000186285965892733154', '11', '0.0000677403512337211468']
+oracle_by = 'circle'
+
+[[problem]]
+id = "izt010"
+latex = '\mathcal{Z}^{-1}\{2-4z^{-1}+z^{-3}\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0', '2.0', '1', '-4.0', '2', '0', '3', '1.0', '4', '0', '5', '0', '6', '0', '7', '0', '8', '0', '9', '0', '10', '0', '11', '0']
+oracle_by = 'circle'
+
+[[problem]]
+id = "izt011"
+latex = '\mathcal{Z}^{-1}\left\{\frac{2z^2-3z}{z^2-3z-4}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0', '2.0', '1', '3.0', '2', '17.0', '3', '63.0', '4', '257.0', '5', '1023.0', '6', '4097.0', '7', '16383.0', '8', '65537.0', '9', '262143.0', '10', '1048577.0', '11', '4194303.0']
+oracle_by = 'circle'
+
+[[problem]]
+id = "izt012"
+latex = '\mathcal{Z}^{-1}\left\{\frac{z^3}{(z-1)^2(z-2)}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0', '1.0', '1', '4.0', '2', '11.0', '3', '26.0', '4', '57.0', '5', '120.0', '6', '247.0', '7', '502.0', '8', '1013.0', '9', '2036.0', '10', '4083.0', '11', '8178.0']
+oracle_by = 'circle'
+
+[[problem]]
+id = "izt013"
+latex = '\mathcal{Z}^{-1}\left\{\frac{z}{(z-\frac12)(z-3)}\right\},\ \frac12<|z|<3'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+circle = '1.2'
+oracle_values = ['-6', '-0.000548696844993141289', '-5', '-0.00164609053497942387', '-4', '-0.0049382716049382716', '-3', '-0.0148148148148148148', '-2', '-0.0444444444444444444', '-1', '-0.133333333333333333', '0', '-0.4', '1', '-0.2', '2', '-0.1', '3', '-0.05', '4', '-0.025', '5', '-0.0125', '6', '-0.00625', '7', '-0.003125', '8', '-0.0015625', '9', '-0.00078125', '10', '-0.000390625', '11', '-0.0001953125']
+oracle_by = 'circle'
+
+[[problem]]
+id = "izt014"
+latex = '\mathcal{Z}^{-1}\left\{\frac{1}{1-4z^{-1}}\right\},\ |z|<4'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+circle = '2'
+oracle_values = ['-6', '-0.000244140625', '-5', '-0.0009765625', '-4', '-0.00390625', '-3', '-0.015625', '-2', '-0.0625', '-1', '-0.25', '0', '0', '1', '0', '2', '0', '3', '0', '4', '0', '5', '0', '6', '0', '7', '0', '8', '0', '9', '0', '10', '0', '11', '0']
+oracle_by = 'circle'
+
+[[problem]]
+id = "izt015"
+latex = '\mathcal{Z}^{-1}\left\{\frac{z}{(z-1)(z-2)(z-3)}\right\},\ 2<|z|<3'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+circle = '2.4'
+oracle_values = ['-6', '-0.000685871056241426612', '-5', '-0.00205761316872427984', '-4', '-0.00617283950617283951', '-3', '-0.0185185185185185185', '-2', '-0.0555555555555555556', '-1', '-0.166666666666666667', '0', '-0.5', '1', '-1.5', '2', '-3.5', '3', '-7.5', '4', '-15.5', '5', '-31.5', '6', '-63.5', '7', '-127.5', '8', '-255.5', '9', '-511.5', '10', '-1023.5', '11', '-2047.5']
+oracle_by = 'circle'
+
+[[problem]]
+id = "izt016"
+latex = '\mathcal{Z}^{-1}\left\{\ln\left(1-\frac{a}{z}\right)\right\},\ |z|>a,\ a>0'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_letters = { a = '3/2' }
+oracle_values = ['0', '0', '1', '-1.5', '2', '-1.125', '3', '-1.125', '4', '-1.265625', '5', '-1.51875', '6', '-1.8984375', '7', '-2.44084821428571429', '8', '-3.20361328125', '9', '-4.271484375', '10', '-5.76650390625', '11', '-7.86341441761363636']
+oracle_by = 'circle'
+
+[[problem]]
+id = "izt017"
+latex = '\mathcal{Z}^{-1}\{e^{3/z}\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0', '1.0', '1', '3.0', '2', '4.5', '3', '4.5', '4', '3.375', '5', '2.025', '6', '1.0125', '7', '0.433928571428571429', '8', '0.162723214285714286', '9', '0.0542410714285714286', '10', '0.0162723214285714286', '11', '0.00443790584415584416']
+oracle_by = 'circle'
+
+[[problem]]
+id = "izt018"
+latex = '\mathcal{Z}^{-1}\left\{\frac{z^2}{z^2-2z+2}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0', '1.0', '1', '2.0', '2', '2.0', '3', '0', '4', '-4.0', '5', '-8.0', '6', '-8.0', '7', '0', '8', '16.0', '9', '32.0', '10', '32.0', '11', '0']
+oracle_by = 'circle'
+
+[[problem]]
+id = "izt019"
+latex = '\mathcal{Z}^{-1}\left\{\frac{z}{(z-1)(z^2+1)}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0', '0', '1', '0', '2', '1.0', '3', '1.0', '4', '0', '5', '0', '6', '1.0', '7', '1.0', '8', '0', '9', '0', '10', '1.0', '11', '1.0']
+oracle_by = 'circle'
+
+[[problem]]
+id = "izt020"
+latex = '\mathcal{Z}^{-1}\left\{\frac{z+2}{z^2(z-3)}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0', '0', '1', '0', '2', '1.0', '3', '5.0', '4', '15.0', '5', '45.0', '6', '135.0', '7', '405.0', '8', '1215.0', '9', '3645.0', '10', '10935.0', '11', '32805.0']
+oracle_by = 'circle'
+
+[[problem]]
+id = "izt021"
+latex = '\mathcal{Z}^{-1}\left\{\frac{1+z^{-6}}{1-z^{-1}}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0', '1.0', '1', '1.0', '2', '1.0', '3', '1.0', '4', '1.0', '5', '1.0', '6', '2.0', '7', '2.0', '8', '2.0', '9', '2.0', '10', '2.0', '11', '2.0']
+oracle_by = 'circle'
+
+[[problem]]
+id = "izt022"
+latex = '\mathcal{Z}^{-1}\left\{\frac{1-a^2}{(1-az^{-1})(1-az)}\right\},\ a<|z|<\frac{1}{a},\ 0<a<1'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+circle = '1'
+oracle_letters = { a = '2/3' }
+oracle_values = ['-6', '0.0877914951989026063', '-5', '0.131687242798353909', '-4', '0.197530864197530864', '-3', '0.296296296296296296', '-2', '0.444444444444444444', '-1', '0.666666666666666667', '0', '1.0', '1', '0.666666666666666667', '2', '0.444444444444444444', '3', '0.296296296296296296', '4', '0.197530864197530864', '5', '0.131687242798353909', '6', '0.0877914951989026063', '7', '0.0585276634659350709', '8', '0.0390184423106233806', '9', '0.0260122948737489204', '10', '0.0173415299158326136', '11', '0.0115610199438884091']
+oracle_by = 'circle'
+
+[[problem]]
+id = "izt023"
+latex = '\mathcal{Z}^{-1}\left\{\frac{z^2}{(z-a)(z-b)}\right\},\ a\ne b'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_letters = { a = '5/4', b = '3/2' }
+oracle_values = ['0', '1.0', '1', '2.75', '2', '5.6875', '3', '10.484375', '4', '18.16796875', '5', '30.3037109375', '6', '49.270263671875', '7', '78.67376708984375', '8', '123.971115112304687', '9', '193.407253265380859', '10', '299.424105644226074', '11', '460.777690649032593']
+oracle_by = 'circle'
+
+[[problem]]
+id = "izt024"
+latex = '\mathcal{Z}^{-1}\left\{\frac{z^{-1}}{1-z^{-1}-z^{-2}}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0', '0', '1', '1.0', '2', '1.0', '3', '2.0', '4', '3.0', '5', '5.0', '6', '8.0', '7', '13.0', '8', '21.0', '9', '34.0', '10', '55.0', '11', '89.0']
+oracle_by = 'circle'
+
+[[problem]]
+id = "izt025"
+latex = '\mathcal{Z}^{-1}\left\{\frac{2z^3+z}{z^3-z^2-8z+12}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0', '2.0', '1', '2.0', '2', '19.0', '3', '11.0', '4', '139.0', '5', '-1.0', '6', '979.0', '7', '-697.0', '8', '7147.0', '9', '-10177.0', '10', '55363.0', '11', '-111817.0']
+oracle_by = 'circle'
+
+[[problem]]
+id = "izt026"
+latex = '\mathcal{Z}^{-1}\left\{\frac{z(z-\cos 1)}{z^2-2z\cos 1+1}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0', '1.0', '1', '0.540302305868139717', '2', '-0.416146836547142387', '3', '-0.989992496600445457', '4', '-0.653643620863611915', '5', '0.283662185463226264', '6', '0.960170286650366021', '7', '0.753902254343304638', '8', '-0.145500033808613526', '9', '-0.911130261884676988', '10', '-0.839071529076452452', '11', '0.00442569798805078575']
+oracle_by = 'circle'
+
+[[problem]]
+id = "izt027"
+latex = '\mathcal{Z}^{-1}\left\{\frac{1}{(1-\frac12z^{-1})(1-2z^{-1})}\right\},\ |z|<\frac12'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+circle = '0.3'
+oracle_values = ['-6', '21.3125', '-5', '10.625', '-4', '5.25', '-3', '2.5', '-2', '1.0', '-1', '0', '0', '0', '1', '0', '2', '0', '3', '0', '4', '0', '5', '0', '6', '0', '7', '0', '8', '0', '9', '0', '10', '0', '11', '0']
+oracle_by = 'circle'
+
+[[problem]]
+id = "izt028"
+latex = '\mathcal{Z}^{-1}\left\{\frac{0.4z}{(z-1)(z-0.6)}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_values = ['0', '0', '1', '0.4', '2', '0.64', '3', '0.784', '4', '0.8704', '5', '0.92224', '6', '0.953344', '7', '0.9720064', '8', '0.98320384', '9', '0.989922304', '10', '0.9939533824', '11', '0.99637202944']
+oracle_by = 'circle'
+
+[[problem]]
+id = "zrec001"
+latex = 'y[n]-\frac13y[n-1]=2^nu[n],\ y[-1]=0'
+task = "auto"
+expect_status = "full_steps"
+category = "recurrence"
+oracle_values = ['0', '1', '1', '7/3', '2', '43/9', '3', '259/27', '4', '1555/81', '5', '9331/243', '6', '55987/729', '7', '335923/2187', '8', '2015539/6561', '9', '12093235/19683', '10', '72559411/59049', '11', '435356467/177147', '12', '2612138803/531441', '13', '15672832819/1594323']
+oracle_by = 'element by element'
+
+[[problem]]
+id = "zrec002"
+latex = 'y[n]-\frac56y[n-1]+\frac16y[n-2]=\delta[n],\ y[-1]=0,\ y[-2]=0'
+task = "auto"
+expect_status = "full_steps"
+category = "recurrence"
+oracle_values = ['0', '1', '1', '5/6', '2', '19/36', '3', '65/216', '4', '211/1296', '5', '665/7776', '6', '2059/46656', '7', '6305/279936', '8', '19171/1679616', '9', '58025/10077696', '10', '175099/60466176', '11', '527345/362797056', '12', '1586131/2176782336', '13', '4766585/13060694016']
+oracle_by = 'element by element'
+
+[[problem]]
+id = "zrec003"
+latex = 'y[n]+\frac14y[n-1]=u[n-2],\ y[-1]=4'
+task = "auto"
+expect_status = "full_steps"
+category = "recurrence"
+oracle_values = ['0', '-1', '1', '1/4', '2', '15/16', '3', '49/64', '4', '207/256', '5', '817/1024', '6', '3279/4096', '7', '13105/16384', '8', '52431/65536', '9', '209713/262144', '10', '838863/1048576', '11', '3355441/4194304', '12', '13421775/16777216', '13', '53687089/67108864']
+oracle_by = 'element by element'
+
+[[problem]]
+id = "zrec004"
+latex = 'y[n]-\frac12y[n-1]=x[n]-3x[n-1],\ x[n]=\left(\frac14\right)^nu[n],\ y[-1]=0'
+task = "auto"
+expect_status = "full_steps"
+category = "recurrence"
+oracle_values = ['0', '1', '1', '-9/4', '2', '-29/16', '3', '-69/64', '4', '-149/256', '5', '-309/1024', '6', '-629/4096', '7', '-1269/16384', '8', '-2549/65536', '9', '-5109/262144', '10', '-10229/1048576', '11', '-20469/4194304', '12', '-40949/16777216', '13', '-81909/67108864']
+oracle_by = 'element by element'
+
+[[problem]]
+id = "zrec005"
+latex = 'y[n+1]-2y[n]=\delta[n-3],\ y[0]=1'
+task = "auto"
+expect_status = "full_steps"
+category = "recurrence"
+oracle_values = ['0', '1', '1', '2', '2', '4', '3', '8', '4', '17', '5', '34', '6', '68', '7', '136', '8', '272', '9', '544', '10', '1088', '11', '2176', '12', '4352', '13', '8704']
+oracle_by = 'element by element'
+
+[[problem]]
+id = "zrec006"
+latex = 'y[n]=\frac34y[n-1]-\frac18y[n-2]+u[n],\ y[-1]=1,\ y[-2]=0'
+task = "auto"
+expect_status = "full_steps"
+category = "recurrence"
+oracle_values = ['0', '7/4', '1', '35/16', '2', '155/64', '3', '651/256', '4', '2667/1024', '5', '10795/4096', '6', '43435/16384', '7', '174251/65536', '8', '698027/262144', '9', '2794155/1048576', '10', '11180715/4194304', '11', '44731051/16777216', '12', '178940587/67108864', '13', '715795115/268435456']
+oracle_by = 'element by element'
+
+[[problem]]
+id = "zrec007"
+latex = 'y[n]-1.5y[n-1]+0.5y[n-2]=x[n],\ x[n]=u[n]-u[n-2],\ y[-1]=0,\ y[-2]=0'
+task = "auto"
+expect_status = "full_steps"
+category = "recurrence"
+oracle_values = ['0', '1', '1', '5/2', '2', '13/4', '3', '29/8', '4', '61/16', '5', '125/32', '6', '253/64', '7', '509/128', '8', '1021/256', '9', '2045/512', '10', '4093/1024', '11', '8189/2048', '12', '16381/4096', '13', '32765/8192']
+oracle_by = 'element by element'
+
+[[problem]]
+id = "zrec008"
+latex = 'y[n]+\frac14y[n-2]=u[n],\ y[-1]=0,\ y[-2]=0'
+task = "auto"
+expect_status = "full_steps"
+category = "recurrence"
+oracle_values = ['0', '1', '1', '1', '2', '3/4', '3', '3/4', '4', '13/16', '5', '13/16', '6', '51/64', '7', '51/64', '8', '205/256', '9', '205/256', '10', '819/1024', '11', '819/1024', '12', '3277/4096', '13', '3277/4096']
+oracle_by = 'element by element'
+
+[[problem]]
+id = "zrec009"
+latex = 'y[n]-ay[n-1]=b^nu[n],\ y[-1]=0,\ a\ne b'
+task = "auto"
+expect_status = "full_steps"
+category = "recurrence"
+oracle_letters = { a = '5/4', b = '3/2' }
+oracle_values = ['0', '1', '1', '11/4', '2', '91/16', '3', '671/64', '4', '4651/256', '5', '31031/1024', '6', '201811/4096', '7', '1288991/16384', '8', '8124571/65536', '9', '50700551/262144', '10', '313968931/1048576', '11', '1932641711/4194304', '12', '11839990891/16777216', '13', '72260648471/67108864']
+oracle_by = 'element by element'
+
+[[problem]]
+id = "zrec010"
+latex = 'y[n]-4y[n-1]+4y[n-2]=n\,u[n],\ y[-1]=0,\ y[-2]=0'
+task = "auto"
+expect_status = "full_steps"
+category = "recurrence"
+oracle_values = ['0', '0', '1', '1', '2', '6', '3', '23', '4', '72', '5', '201', '6', '522', '7', '1291', '8', '3084', '9', '7181', '10', '16398', '11', '36879', '12', '81936', '13', '180241']
+oracle_by = 'element by element'
+
+[[problem]]
+id = "zrec011"
+latex = 'y_{n+1}=1.05y_n+200,\ y_0=1000'
+task = "z_transform"
+expect_status = "full_steps"
+category = "recurrence"
+oracle_values = ['0', '1000', '1', '1250', '2', '3025/2', '3', '14305/8', '4', '66481/32', '5', '1524101/640', '6', '34566121/12800', '7', '777088541/256000', '8', '17342859361/5120000', '9', '384680046581/102400000', '10', '8487880978201/2048000000', '11', '186437500542221/40960000000', '12', '4079027511386641/819200000000', '13', '88936377739119461/16384000000000']
+oracle_by = 'element by element'
+
+[[problem]]
+id = "zrec012"
+latex = 'y[n+2]-6y[n+1]+9y[n]=0,\ y[0]=2,\ y[1]=3'
+task = "z_transform"
+expect_status = "full_steps"
+category = "recurrence"
+oracle_values = ['0', '2', '1', '3', '2', '0', '3', '-27', '4', '-162', '5', '-729', '6', '-2916', '7', '-10935', '8', '-39366', '9', '-137781', '10', '-472392', '11', '-1594323', '12', '-5314410', '13', '-17537553']
+oracle_by = 'element by element'
+
+[[problem]]
+id = "zrec013"
+latex = 'y_{n+2}+4y_n=0,\ y_0=1,\ y_1=2'
+task = "z_transform"
+expect_status = "full_steps"
+category = "recurrence"
+oracle_values = ['0', '1', '1', '2', '2', '-4', '3', '-8', '4', '16', '5', '32', '6', '-64', '7', '-128', '8', '256', '9', '512', '10', '-1024', '11', '-2048', '12', '4096', '13', '8192']
+oracle_by = 'element by element'
+
+[[problem]]
+id = "zrec014"
+latex = 'y_{n+2}=y_{n+1}+y_n,\ y_0=0,\ y_1=1'
+task = "z_transform"
+expect_status = "full_steps"
+category = "recurrence"
+oracle_values = ['0', '0', '1', '1', '2', '1', '3', '2', '4', '3', '5', '5', '6', '8', '7', '13', '8', '21', '9', '34', '10', '55', '11', '89', '12', '144', '13', '233']
+oracle_by = 'element by element'
+
+[[problem]]
+id = "zrec015"
+latex = 'y[n+1]-\frac12y[n]=n,\ y[0]=1'
+task = "z_transform"
+expect_status = "full_steps"
+category = "recurrence"
+oracle_values = ['0', '1', '1', '1/2', '2', '5/4', '3', '21/8', '4', '69/16', '5', '197/32', '6', '517/64', '7', '1285/128', '8', '3077/256', '9', '7173/512', '10', '16389/1024', '11', '36869/2048', '12', '81925/4096', '13', '180229/8192']
+oracle_by = 'element by element'
+
+[[problem]]
+id = "zrec016"
+latex = 'y[n+2]-3y[n+1]+2y[n]=2^n,\ y[0]=0,\ y[1]=0'
+task = "z_transform"
+expect_status = "full_steps"
+category = "recurrence"
+oracle_values = ['0', '0', '1', '0', '2', '1', '3', '5', '4', '17', '5', '49', '6', '129', '7', '321', '8', '769', '9', '1793', '10', '4097', '11', '9217', '12', '20481', '13', '45057']
+oracle_by = 'element by element'
+
+[[problem]]
+id = "zrec017"
+latex = 'y[n+2]-y[n+1]-6y[n]=4(-1)^n,\ y[0]=1,\ y[1]=0'
+task = "z_transform"
+expect_status = "full_steps"
+category = "recurrence"
+oracle_values = ['0', '1', '1', '0', '2', '10', '3', '6', '4', '70', '5', '102', '6', '526', '7', '1134', '8', '4294', '9', '11094', '10', '36862', '11', '103422', '12', '324598', '13', '945126']
+oracle_by = 'element by element'
+
+[[problem]]
+id = "zrec018"
+latex = 'y[n+2]+2y[n+1]+2y[n]=1,\ y[0]=0,\ y[1]=1'
+task = "z_transform"
+expect_status = "full_steps"
+category = "recurrence"
+oracle_values = ['0', '0', '1', '1', '2', '-1', '3', '1', '4', '1', '5', '-3', '6', '5', '7', '-3', '8', '-3', '9', '13', '10', '-19', '11', '13', '12', '13', '13', '-51']
+oracle_by = 'element by element'
+
+[[problem]]
+id = "zrec019"
+latex = 'y_{n+3}-2y_{n+2}-y_{n+1}+2y_n=0,\ y_0=0,\ y_1=1,\ y_2=1'
+task = "z_transform"
+expect_status = "full_steps"
+category = "recurrence"
+oracle_values = ['0', '0', '1', '1', '2', '1', '3', '3', '4', '5', '5', '11', '6', '21', '7', '43', '8', '85', '9', '171', '10', '341', '11', '683', '12', '1365', '13', '2731']
+oracle_by = 'element by element'
+
+[[problem]]
+id = "zrec020"
+latex = 'y[n+1]+y[n]=\cos\left(\frac{\pi n}{2}\right),\ y[0]=0'
+task = "z_transform"
+expect_status = "full_steps"
+category = "recurrence"
+oracle_values = ['0', '0', '1', '1', '2', '-1', '3', '0', '4', '0', '5', '1', '6', '-1', '7', '0', '8', '0', '9', '1', '10', '-1', '11', '0', '12', '0', '13', '1']
+oracle_by = 'element by element'

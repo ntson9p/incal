@@ -1,0 +1,655 @@
+# Phase 5 corpus v1 (P5.16): Fourier transforms and their inverses, in three definitions
+# (ADR-0021, ADR-0022). The problems were written by an agent that had not seen incal; the
+# exact prompt, the first measurement, the keys and the oracles are in transforms_v1.md.
+#
+# Keys besides id/latex/task (the loader ignores unknown keys):
+#   category              informational;
+#   expect_status         the gate that `incal corpus run` checks: "full_steps", or "unsolved"
+#                         for a known gap;
+#   same_as               for the reference tool only, written by hand: a formula for a convolution;
+#   oracle_*              numbers that the answer is compared with (incal.corpus_transforms);
+#   oracle_by             informational: how they were found.
+#
+# The references are written by tools/transform_corpus_check.py, without a formula of incal.
+# `incal corpus run --check-answers` evaluates the answers at the same places.
+
+title = "Fourier transforms v1"
+family = "transform"
+
+[[problem]]
+id = "fou001"
+latex = '\mathcal{F}\{e^{-3t}u(t)\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_weighed = ['0.3', '0.758345054947056173', '-0.0644532790681578032', '-1.7', '0.622593674673398667', '0.306169262993896549', '2.9', '0.450034413065110133', '-0.389548270515909382']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "fou002"
+latex = '\mathcal{F}\{5e^{-2|t|}\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_weighed = ['0.3', '10.4426386733187984', '0', '-1.7', '7.54197271127504892', '0', '2.9', '4.55900669280354284', '0']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "fou003"
+latex = '\mathcal{F}\{\operatorname{rect}(\frac{t}{4})\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_weighed = ['0.3', '5.79132819159530687', '0', '-1.7', '1.64372845365588364', '0', '2.9', '-0.085772955065471594', '0']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "fou004"
+latex = '\mathcal{F}\left\{\operatorname{tri}\left(\frac{t-1}{2}\right)\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_weighed = ['0.3', '2.78641415158964085', '-0.483099259115743555', '-1.7', '0.920231370428741158', '1.25671091045257691', '2.9', '0.0137942381481839707', '-0.409092776154641266']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "fou005"
+latex = '\mathcal{F}\{te^{-at}u(t)\},\ a>0'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_letters = { a = '3/2' }
+oracle_weighed = ['0.3', '0.546309525167937364', '-0.129895634454234437', '-1.7', '0.132755244262864587', '0.39625897029583565', '2.9', '-0.0828051873415538427', '-0.241700369158306631']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "fou006"
+latex = '\mathcal{F}\left\{e^{-\frac{t^2}{2\sigma^2}}\right\},\ \sigma>0'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_letters = { sigma = '3/2' }
+oracle_weighed = ['0.3', '5.06756704776995702', '0', '-1.7', '1.92250699515280329', '0', '2.9', '0.284466674372637729', '0']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "fou007"
+latex = '\mathcal{F}\{xe^{-3x^2}\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_weighed = ['0.3', '0', '-0.101125846488087541', '-1.7', '0', '0.469170762554761698', '2.9', '0', '-0.539565169271343727']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "fou008"
+latex = '\mathcal{F}\left\{\frac{2}{9+x^2}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_weighed = ['0.3', '1.22804080274444801', '0', '-1.7', '0.379730289352667689', '0', '2.9', '0.0413829639415131519', '0']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "fou009"
+latex = '\mathcal{F}\left\{\frac{x}{(x^2+1)^2}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_weighed = ['0.3', '0', '-0.288174243093022808', '-1.7', '0', '0.961918935557351644', '2.9', '0', '-0.681308223583530861']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "fou010"
+latex = '\mathcal{F}\left\{\frac{1}{x^2+2x+5}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_weighed = ['0.3', '1.126667675039196', '0.0813559415228744517', '-1.7', '0.340536652443673695', '-0.176855269846690779', '2.9', '0.0249924883811093274', '0.048342915982112669']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "fou011"
+latex = '\mathcal{F}\{2+\sin 5t\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_weighed = ['0.3', '12.013418663108834', '-0.0000476637553365517447', '-1.7', '2.96247256888207142', '0.013564893885777997', '2.9', '0.187500127601473858', '-0.346362240350898286']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "fou012"
+latex = '\mathcal{F}\{\cos^2(2t)\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_weighed = ['0.3', '3.00517892525012907', '0', '-1.7', '0.852153229416067172', '0', '2.9', '0.904646735494720799', '0']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "fou013"
+latex = '\mathcal{F}\{u(t-2)\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_weighed = ['0.3', '0.107690569979555056', '-0.0928815771681759002', '-1.7', '-0.0812460846074239677', '-0.0920436413756881173', '2.9', '0.0897615094331042614', '-0.0382824770446641529']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "fou014"
+latex = '\mathcal{F}\{\operatorname{sgn}(t)\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_weighed = ['0.3', '0', '-1.45965946506952455', '-1.7', '0', '3.59325875860607616', '2.9', '0', '-2.06473737589677079']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "fou015"
+latex = '\mathcal{F}\left\{\frac{1}{\pi t}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_weighed = ['0.3', '0', '-0.591120209521563636', '-1.7', '0', '2.28321017658584281', '2.9', '0', '-2.49727447388315007']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "fou016"
+latex = '\mathcal{F}\{\delta(t+2)+\delta(t-2)\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_weighed = ['0.3', '0.559965863215455205', '0', '-1.7', '-0.655944048315600398', '0', '2.9', '0.600798865019830487', '0']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "fou017"
+latex = '\mathcal{F}\{e^{3it}\operatorname{rect}(t)\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_weighed = ['0.3', '1.76004843480038688', '0', '-1.7', '0.776750435508422495', '0', '2.9', '2.40501888375032762', '0']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "fou018"
+latex = '\mathcal{F}\{e^{-2t}\cos(5t)u(t)\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_weighed = ['0.3', '0.190737378749023726', '0.0184458239988339351', '-1.7', '0.244789456171451992', '-0.0975829631657847576', '2.9', '0.362301328098050923', '0.122031524749253019']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "fou019"
+latex = '\mathcal{F}\{e^{-|t|}\sin 4t\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_weighed = ['0.3', '0', '-0.0616709873765564133', '-1.7', '0', '0.490870877182404255', '2.9', '0', '-1.1912953593277016']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "fou020"
+latex = '\mathcal{F}\{\operatorname{sinc}(\frac{t}{3})\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_weighed = ['0.3', '5.14036414043676074', '0', '-1.7', '1.90957305557691814', '0', '2.9', '0.240003169451102971', '0']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "fou021"
+latex = '\mathcal{F}\{\operatorname{sinc}^2(t)\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_weighed = ['0.3', '2.17410091407534111', '0', '-1.7', '1.81383503584156584', '0', '2.9', '1.34930037145847305', '0']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "fou022"
+latex = '\mathcal{F}\left\{\frac{\sin t}{t}\cos(10t)\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_weighed = ['0.3', '0', '0', '-1.7', '5.66528655495870969e-13', '0', '2.9', '2.08817011223064899e-9', '0']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "fou023"
+latex = '\mathcal{F}\{f(t)\},\ f(t)=\begin{cases}1-t^2 & |t|<1\\0 & |t|>1\end{cases}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_weighed = ['0.3', '3.0163254830952577', '0', '-1.7', '2.32800299732932036', '0', '2.9', '1.31213317311961156', '0']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "fou024"
+latex = '\mathcal{F}\{f(x)\},\ f(x)=\begin{cases}\cos x & |x|<\frac{\pi}{2}\\0 & |x|>\frac{\pi}{2}\end{cases}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_weighed = ['0.3', '4.02055747276407999', '0', '-1.7', '2.37057447254463631', '0', '2.9', '0.661294012936872303', '0']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "fou025"
+latex = '\mathcal{F}\{g(t)\},\ g(t)=\begin{cases}-1 & -1<t<0\\1 & 0<t<1\\0 & |t|>1\end{cases}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_weighed = ['0.3', '0', '-0.587710548169529792', '-1.7', '0', '2.67772745225354749', '2.9', '0', '-2.89855448332359009']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "fou026"
+latex = '\mathcal{F}\{f(t)\},\ f(t)=\begin{cases}A\left(1-\frac{|t|}{T}\right) & |t|\le T\\0 & |t|>T\end{cases},\ T>0'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_letters = { A = '5/4', T = '3/2' }
+oracle_weighed = ['0.3', '3.93118949881138514', '0', '-1.7', '2.58508351792742219', '0', '2.9', '1.06742664917373394', '0']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "fou027"
+latex = '\mathcal{F}\{e^{-2t}[u(t)-u(t-3)]\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_weighed = ['0.3', '1.04425620141338873', '-0.117119012899086812', '-1.7', '0.754189116918407115', '0.504134849157136862', '2.9', '0.455912132878690168', '-0.558634226011291704']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "fou028"
+latex = '\mathcal{F}\{e^{-3|t+1|}\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_weighed = ['0.3', '0.96113695935664978', '0.248337468927594408', '-1.7', '0.0828739757388590027', '-0.789306308371112706', '2.9', '-0.472109297040951705', '0.291375278266494493']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "fou029"
+latex = '\mathcal{F}\{|t|e^{-|t|}\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_weighed = ['0.3', '1.64264510523679481', '0', '-1.7', '0.156211958391423306', '0', '2.9', '-0.351805840910768408', '0']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "fou030"
+latex = '\mathcal{F}\{|t|\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_weighed = ['0.3', '4.57535870974114364', '0', '-1.7', '-1.09528334036832848', '0', '2.9', '-0.974481840838634291', '0']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "fou031"
+latex = '\mathcal{F}\{e^{-t}u(t) * e^{-2t}u(t)\}'
+task = "auto"
+expect_status = "full_steps"
+same_as = '(e^{-t}-e^{-2t})u(t)'
+category = "transform"
+oracle_weighed = ['0.3', '0.564626675234409454', '-0.137587397190107002', '-1.7', '0.125265753054078296', '0.407086243942940349', '2.9', '-0.08872679769058936', '-0.23976224798741638']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "fou032"
+latex = '\mathcal{F}\{\cos(\omega_0t)u(t)\},\ \omega_0>0'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_letters = { omega_0 = '3/2' }
+oracle_weighed = ['0.3', '1.07544720531908331', '0.0842671586006150166', '-1.7', '1.54907959037179965', '0.698614803837527164', '2.9', '0.58963550402960992', '-1.2578772443831584']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "fou033"
+latex = '\mathcal{F}\left\{\frac{1}{\cosh(\pi t)}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_weighed = ['0.3', '2.2430915808985295', '0', '-1.7', '1.77545226264436202', '0', '2.9', '1.18039201884893114', '0']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "fou034"
+latex = '\mathcal{F}\left\{\frac{\cos 2x}{x^2+4}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_weighed = ['0.3', '0.335194167829848951', '0', '-1.7', '0.648679543933984062', '0', '2.9', '0.491223015682666573', '0']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "fou035"
+latex = '\mathcal{F}\left\{\frac{1}{x^4+1}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_weighed = ['0.3', '4.17706523516030022', '0', '-1.7', '2.3943268870391969', '0', '2.9', '0.73131277462395264', '0']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "fou036"
+latex = '\mathcal{F}\left\{\frac{1}{\sqrt{|t|}}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_weighed = ['0.3', '10.5689091797052646', '0', '-1.7', '6.19513999444083062', '0', '2.9', '3.9682448299225834', '0']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "fou037"
+latex = '\mathcal{F}\{\cos(t^2)\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_weighed = ['0.3', '3.58108701854926992', '0', '-1.7', '3.1462751235198116', '0', '2.9', '0.775753671335897366', '0']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "fou038"
+latex = '\mathcal{F}\{t^2e^{-t}u(t-1)\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_weighed = ['0.3', '0.417123841303955655', '-0.210579227216819929', '-1.7', '-0.306196765225202835', '0.194850187968233567', '2.9', '-0.12458484377858769', '0.209248357812306847']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "ifou001"
+latex = '\mathcal{F}^{-1}\{\frac{3}{5+i\omega}-\frac{1}{1+i\omega}\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_weighed = ['0.3', '-0.155112370184015869', '0', '-1.7', '0.0249172884774681839', '0', '2.9', '-0.202685427139602848', '0']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "ifou002"
+latex = '\mathcal{F}^{-1}\left\{\frac{1}{(1+i\omega)(3+i\omega)}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_weighed = ['0.3', '0.211371369282160921', '0', '-1.7', '0.0151442301960377762', '0', '2.9', '0.10178452213552658', '0']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "ifou003"
+latex = '\mathcal{F}^{-1}\left\{\frac{j\omega}{(2+j\omega)^2}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_weighed = ['0.3', '0.081216176661292411', '0', '-1.7', '0.0310553385129252712', '0', '2.9', '-0.06644477150993222', '0']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "ifou004"
+latex = '\mathcal{F}^{-1}\{\frac{10}{25+\omega^2}\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_weighed = ['0.3', '0.369770608708327945', '0', '-1.7', '0.100609572481366417', '0', '2.9', '0.00792003496825778863', '0']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "ifou005"
+latex = '\mathcal{F}^{-1}\{e^{-3|\omega|}\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_weighed = ['0.3', '0.241388728128237933', '0', '-1.7', '0.198177721724037526', '0', '2.9', '0.143250402801544244', '0']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "ifou006"
+latex = '\mathcal{F}^{-1}\{e^{-\omega^2/8}\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_weighed = ['0.3', '0.862800508025444191', '0', '-1.7', '0.281514372559196058', '0', '2.9', '0.0309441356604689379', '0']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "ifou007"
+latex = '\mathcal{F}^{-1}\{\pi[\delta(\omega-4)+\delta(\omega+4)]\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_weighed = ['0.3', '0.000304699427785096592', '0', '-1.7', '0.000731059055738915501', '0', '2.9', '0.00047786344535826096', '0']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "ifou008"
+latex = '\mathcal{F}^{-1}\left\{\frac{2\sin(3\omega)}{\omega}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_weighed = ['0.3', '2.49672609544495537', '0', '-1.7', '2.26398218232998347', '0', '2.9', '1.35314771579568705', '0']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "ifou009"
+latex = '\mathcal{F}^{-1}\left\{\frac{e^{-2i\omega}}{1+i\omega}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_weighed = ['0.3', '0.0784311087386919137', '0', '-1.7', '0.000217440168049230727', '0', '2.9', '0.773201138245847066', '0']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "ifou010"
+latex = '\mathcal{F}^{-1}\left\{\frac{1}{\omega^2-2\omega+10}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_weighed = ['0.3', '0.0906191733889220107', '0.00393115991507393185', '-1.7', '0.0261195717714207414', '-0.00746574974376102068', '2.9', '0.00222228400908495312', '0.00156070415245375899']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "ifou011"
+latex = '\mathcal{F}^{-1}\left\{\operatorname{rect}\left(\frac{\omega}{2W}\right)\right\},\ W>0'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_letters = { W = '3/2' }
+oracle_weighed = ['0.3', '0.845071032088722927', '0', '-1.7', '0.344995426870227891', '0', '2.9', '-0.0341045567689720165', '0']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "ifou012"
+latex = '\mathcal{F}^{-1}\{F(\omega)\},\ F(\omega)=\begin{cases}1-|\omega| & |\omega|<1\\0 & |\omega|>1\end{cases}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_weighed = ['0.3', '0.366287129624914169', '0', '-1.7', '0.296336703477537324', '0', '2.9', '0.190683339952246902', '0']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "ifou013"
+latex = '\mathcal{F}^{-1}\left\{\frac{5+i\omega}{6+5i\omega-\omega^2}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_weighed = ['0.3', '0.722899936564366576', '0', '-1.7', '0.0831959503155716819', '0', '2.9', '0.102667785118986204', '0']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "ifou014"
+latex = '\mathcal{F}^{-1}\left\{\frac{i\omega}{1+\omega^2}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_weighed = ['0.3', '-0.100392507627905225', '0', '-1.7', '0.246936317199310603', '0', '2.9', '-0.108626844472490644', '0']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "ifou015"
+latex = '\mathcal{F}^{-1}\{(1+\omega^2)^{-2}\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_weighed = ['0.3', '0.493057617060735737', '0', '-1.7', '0.327768907897345778', '0', '2.9', '0.164969317519645355', '0']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "ifou016"
+latex = '\mathcal{F}^{-1}\{\frac{2}{i\omega}\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_weighed = ['0.3', '0.591120209521563636', '0', '-1.7', '-2.28321017658584281', '0', '2.9', '2.49727447388315007', '0']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "ifou017"
+latex = '\mathcal{F}^{-1}\left\{\frac{\sin^2\omega}{\omega^2}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_weighed = ['0.3', '0.744736111918775051', '0', '-1.7', '0.332260835743986167', '0', '2.9', '0.0622570514787687681', '0']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "ifou018"
+latex = '\mathcal{F}^{-1}\{\omega e^{-\omega^2}\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_weighed = ['0.3', '0', '0.0568754643511742586', '-1.7', '0', '-0.202107236515263012', '2.9', '0', '0.137397875333929881']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "ifou019"
+latex = '\mathcal{F}^{-1}\{\cos(2\omega)e^{-i\omega}\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_weighed = ['0.3', '0.227839384032328691', '0', '-1.7', '0.391360252512882986', '0', '2.9', '0.497755217307092794', '0']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "ifou020"
+latex = '\mathcal{F}^{-1}\left\{\frac{4}{5+2i\omega-\omega^2}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_weighed = ['0.3', '0.827632902503070747', '0', '-1.7', '0.0725346733886912008', '0', '2.9', '-0.0309241488986674601', '0']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "ifou021"
+latex = '\mathcal{F}^{-1}\left\{\frac{1}{i\omega(2+i\omega)}+\frac{\pi}{2}\delta(\omega)\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_weighed = ['0.3', '0.5479358550918351', '0', '-1.7', '0.0259409833431553562', '0', '2.9', '1.22809868752116481', '0']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "ifou022"
+latex = '\mathcal{F}^{-1}\left\{\frac{a-j\omega}{a+j\omega}\right\},\ a>0'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_letters = { a = '3/2' }
+oracle_weighed = ['0.3', '0.743501202202088035', '0', '-1.7', '-0.0319070497738630346', '0', '2.9', '0.259895190573905148', '0']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "ifou023"
+latex = '\mathcal{F}^{-1}\left\{\frac{\omega^2+10}{(\omega^2+1)(\omega^2+9)}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_weighed = ['0.3', '0.708239020300087644', '0', '-1.7', '0.362261107143240783', '0', '2.9', '0.125857575364393564', '0']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "ifou024"
+latex = '\mathcal{F}^{-1}\{G(\omega)\},\ G(\omega)=\begin{cases}i & -1<\omega<0\\-i & 0<\omega<1\\0 & |\omega|>1\end{cases}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+oracle_weighed = ['0.3', '0.0935370388484281265', '0', '-1.7', '-0.426173560279019236', '0', '2.9', '0.461319273842124069', '0']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "foud001"
+latex = 'xe^{-x^2/2}'
+task = "fourier_unitary"
+expect_status = "full_steps"
+category = "other"
+oracle_weighed = ['0.3', '0', '-0.259952841838644247', '-1.7', '0', '0.731502978636672504', '2.9', '0', '-0.313934315694421492']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "foud002"
+latex = 'f(x)=\begin{cases}1 & |x|<a\\0 & |x|>a\end{cases},\ a>0'
+task = "fourier_unitary"
+expect_status = "full_steps"
+category = "other"
+oracle_letters = { a = '3/2' }
+oracle_weighed = ['0.3', '2.11827894310519441', '0', '-1.7', '0.864775291611304849', '0', '2.9', '-0.0854874462908633349', '0']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "foud003"
+latex = '\frac{1}{(x-1)^2+4}'
+task = "fourier_unitary"
+expect_status = "full_steps"
+category = "other"
+oracle_weighed = ['0.3', '0.449475371534717162', '-0.0324563248353411394', '-1.7', '0.135854468686149296', '0.0705550446536495543', '2.9', '0.00997056030766606553', '-0.0192860331431588936']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "foud004"
+latex = '\frac{1}{(3+i\omega)^2}'
+task = "fourier_unitary"
+expect_status = "full_steps"
+category = "other"
+oracle_weighed = ['0.3', '0.177049058208624714', '0', '-1.7', '0.156993398227660142', '0', '2.9', '0.000992988559513030799', '0']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "foud005"
+latex = 'e^{-\pi x^2}\cos(2\pi x)'
+task = "fourier_frequency"
+expect_status = "full_steps"
+category = "other"
+oracle_weighed = ['0.3', '0.59996020241161213', '0', '-1.7', '0.395939455438003989', '0', '2.9', '0.0985224654046853409', '0']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "foud006"
+latex = 'e^{-2\pi|x|}'
+task = "fourier_frequency"
+expect_status = "full_steps"
+category = "other"
+oracle_weighed = ['0.3', '0.512125765486452766', '0', '-1.7', '0.279941775130092087', '0', '2.9', '0.116875073275399844', '0']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "foud007"
+latex = 'f(x)=\begin{cases}0 & x<0\\x & 0<x<1\\0 & x>1\end{cases}'
+task = "fourier_frequency"
+expect_status = "full_steps"
+category = "other"
+oracle_weighed = ['0.3', '0.0579475950673019588', '-0.0228227585638060629', '-1.7', '-0.0138719255496586471', '0.0318921305528191507', '2.9', '-0.0123419568460809293', '-0.00344333947485537432']
+oracle_by = 'quadrature with weights'
+
+[[problem]]
+id = "foud008"
+latex = '\frac{1}{1+2\pi i\xi}'
+task = "fourier_frequency"
+expect_status = "full_steps"
+category = "other"
+oracle_weighed = ['0.3', '0.540011552865245908', '0', '-1.7', '0.572303743137313119', '0', '2.9', '0.00361246158869727347', '0']
+oracle_by = 'quadrature with weights'

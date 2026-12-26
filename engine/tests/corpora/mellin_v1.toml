@@ -1,0 +1,530 @@
+# Phase 5 corpus v1 (P5.16): Mellin transforms and their inverses
+# (ADR-0021, ADR-0022). The problems were written by an agent that had not seen incal; the
+# exact prompt, the first measurement, the keys and the oracles are in transforms_v1.md.
+#
+# Keys besides id/latex/task (the loader ignores unknown keys):
+#   category              informational;
+#   expect_status         the gate that `incal corpus run` checks: "full_steps", or "unsolved"
+#                         for a known gap;
+#   strip, no_pole, omega, wave, letters
+#                         for the reference tool only, written by hand: the strip of an
+#                         inverse transform, the waves of a function, numbers for letters;
+#   oracle_*              numbers that the answer is compared with (incal.corpus_transforms);
+#   oracle_by             informational: how they were found.
+#
+# The references are written by tools/transform_corpus_check.py, without a formula of incal.
+# `incal corpus run --check-answers` evaluates the answers at the same places.
+
+title = "Mellin transforms v1"
+family = "transform"
+
+[[problem]]
+id = "mel001"
+latex = '\mathcal{M}\{e^{-3x}\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_strip = '0.0 +inf'
+oracle_values = ['0.7', '0.601600692327993192', '2.2', '0.0982736280311214357']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "mel002"
+latex = '\mathcal{M}\{e^{-x^2}\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_strip = '0.0 +inf'
+oracle_values = ['0.7', '1.27307348860614401', '2.2', '0.475675384933436592']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "mel003"
+latex = '\mathcal{M}\{x^2e^{-5x}+xe^{-x}\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_strip = '-1.0 +inf'
+oracle_values = ['-0.3', '1.3569589869039273', '1.2', '1.11585721796222393']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "mel004"
+latex = '\mathcal{M}\left\{\frac{1}{(1+x)^3}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_strip = '0.0 3.0'
+oracle_values = ['0.9', '0.55915240615467858', '1.86', '0.444182893561889906']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "mel005"
+latex = '\mathcal{M}\{\frac{1}{4+x}\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_strip = '0.0 1.0'
+oracle_values = ['0.3', '1.47146600855782588', '0.62', '1.99520956133127807']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "mel006"
+latex = '\mathcal{M}\{\frac{x}{1+x^4}\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_strip = '-1.0 3.0'
+oracle_values = ['0.2', '0.970805519362733289', '1.48', '0.844717171619076919']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "mel007"
+latex = '\mathcal{M}\{\sin(2x)\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+omega = '2'
+oracle_strip = '-1.0 1.0'
+oracle_values = ['-0.4', '2.88749645224133081', '0.24', '1.17997102186750928']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "mel008"
+latex = '\mathcal{M}\{\cos(ax)\},\ a>0'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+omega = '3/2'
+letters = { a = '3/2' }
+oracle_letters = { a = '3/2' }
+oracle_strip = '0.0 1.0'
+oracle_values = ['0.3', '2.36022023162524003', '0.62', '0.6316892441653069']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "mel009"
+latex = '\mathcal{M}\{\ln(1+x)\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_strip = '-1.0 0.0'
+oracle_values = ['-0.7', '5.54746011064419022', '-0.38', '8.89175970125344125']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "mel010"
+latex = '\mathcal{M}\{\arctan(3x)\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_strip = '-1.0 0.0'
+oracle_values = ['-0.7', '10.6649776698181053', '-0.38', '7.58742719046742485']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "mel011"
+latex = '\mathcal{M}\left\{\frac{\ln x}{x^2+1}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_strip = '0.0 2.0'
+oracle_values = ['0.6', '-2.21586424693106262', '1.24', '1.05069682806922255']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "mel012"
+latex = '\mathcal{M}\left\{\frac{1}{e^{x}-1}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_strip = '1.0 +inf'
+oracle_values = ['1.7', '1.86660633292781559', '3.2', '2.82821837417417079']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "mel013"
+latex = '\mathcal{M}\{\operatorname{erfc}(x)\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_strip = '0.0 +inf'
+oracle_values = ['0.7', '0.89664533750372323', '2.2', '0.229141842185522712']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "mel014"
+latex = '\mathcal{M}\{J_0(x)\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+omega = '1'
+oracle_strip = '0.0 1.5'
+oracle_values = ['0.4501', '2.31887894645116289', '0.9301', '1.09312276042736669']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "mel015"
+latex = '\mathcal{M}\{f(x)\},\ f(x)=\begin{cases}x^2 & 0<x<1\\0 & x>1\end{cases}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_strip = '-2.0 +inf'
+oracle_values = ['-1.3', '1.42857142857142857', '0.2', '0.454545454545454545']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "mel016"
+latex = '\mathcal{M}\{f(x)\},\ f(x)=\begin{cases}(1-x)^3 & 0<x<1\\0 & x>1\end{cases}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_strip = '0.0 +inf'
+oracle_values = ['0.7', '0.504706387059328236', '2.2', '0.0390234765234765235']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "mel017"
+latex = '\mathcal{M}\{e^{-x}\cos(2x)\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_strip = '0.0 +inf'
+oracle_values = ['0.7', '0.527966286976630423', '2.2', '-0.142774342644129719']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "mel018"
+latex = '\mathcal{M}\left\{\frac{1}{(x+1)(x+3)}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_strip = '0.0 2.0'
+oracle_values = ['0.6', '0.587330579717785485', '1.24', '0.692283636313418327']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "mel019"
+latex = '\mathcal{M}\left\{\frac{1}{x^2+2x\cos\theta+1}\right\},\ 0<\theta<\pi'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_letters = { theta = '3/2' }
+oracle_strip = '0.0 2.0'
+oracle_values = ['0.6', '1.86984827905410942', '1.24', '1.62075246464327567']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "mel020"
+latex = '\mathcal{M}\{(1+2x)^{-1/2}\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_strip = '0.0 0.5'
+oracle_values = ['0.15', '8.05310702942154101', '0.31', '6.37537772631167057']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "mel021"
+latex = '\mathcal{M}\{e^{-1/x}\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_strip = '-inf 0.0'
+oracle_values = ['-0.7', '1.29805533264755779', '-2.2', '1.10180249087971273']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "mel022"
+latex = '\mathcal{M}\{\delta(x-2)-u(x-1)x^{-3}\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_strip = '-inf 3.0'
+oracle_values = ['2.3', '1.033717398118404', '0.8', '0.416005108750669594']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "mel023"
+latex = '\mathcal{M}\{e^{-ax}-e^{-bx}\},\ a>0,\ b>0'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_letters = { a = '5/4', b = '3/2' }
+oracle_strip = '-1.0 +inf'
+oracle_values = ['-0.3', '0.260097125363695049', '1.2', '0.138040603323769959']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "mel024"
+latex = '\mathcal{M}\left\{\frac{x}{\sinh x}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_strip = '0.0 +inf'
+oracle_values = ['0.7', '2.58418168650647068', '2.2', '5.04090997365789839']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "mel025"
+latex = '\mathcal{M}\left\{\frac{\sin^2x}{x^2}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+omega = '2'
+oracle_strip = '0.0 2.0'
+oracle_values = ['0.6', '2.06249746588666486', '1.24', '1.55259344982567011']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "mel026"
+latex = '\mathcal{M}\left\{\ln\left|\frac{1+x}{1-x}\right|\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_strip = '-1.0 1.0'
+oracle_values = ['-0.4', '5.70625167125549594', '0.24', '5.18268551578898391']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "mel027"
+latex = '\mathcal{M}\{e^{-x}\ln x\}'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_strip = '0.0 +inf'
+oracle_values = ['0.7', '-1.58365807983322809', '2.2', '0.599703864370872955']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "mel028"
+latex = '\mathcal{M}\left\{\frac{x^a}{1+x^b}\right\},\ 0<a<b'
+task = "auto"
+expect_status = "full_steps"
+category = "transform"
+oracle_letters = { a = '5/4', b = '3/2' }
+oracle_strip = '-1.25 0.25'
+oracle_values = ['-0.8', '2.5888147183006221', '-0.32', '2.25257912431753845']
+oracle_by = 'quadrature'
+
+[[problem]]
+id = "imel001"
+latex = '\mathcal{M}^{-1}\{\Gamma(s+2)\},\ s>-2'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+strip = '-2 inf'
+oracle_values = ['0.35', '0.0863242909905423957', '0.8', '0.287570537035021819', '1.7', '0.527955384512403139', '3.6', '0.354115442916911588']
+oracle_by = 'two paths'
+
+[[problem]]
+id = "imel002"
+latex = '\mathcal{M}^{-1}\left\{\frac{\pi}{\sin(\pi s)}\right\},\ 0<s<1'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+strip = '0 1'
+oracle_values = ['0.35', '0.740740740740740741', '0.8', '0.555555555555555556', '1.7', '0.37037037037037037', '3.6', '0.217391304347826087']
+oracle_by = 'two paths'
+
+[[problem]]
+id = "imel003"
+latex = '\mathcal{M}^{-1}\{\frac{1}{s+3}\},\ s>-3'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+strip = '-3 inf'
+oracle_values = ['0.35', '0.042875', '0.8', '0.512', '1.7', '0', '3.6', '0']
+oracle_by = 'two paths'
+
+[[problem]]
+id = "imel004"
+latex = '\mathcal{M}^{-1}\left\{\frac{1}{s(s+1)}\right\},\ s>0'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+strip = '0 inf'
+oracle_values = ['0.35', '0.65', '0.8', '0.2', '1.7', '0', '3.6', '0']
+oracle_by = 'two paths'
+
+[[problem]]
+id = "imel005"
+latex = '\mathcal{M}^{-1}\left\{\frac{1}{(s-1)(s+2)}\right\},\ -2<s<1'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+strip = '-2 1'
+oracle_values = ['0.35', '-0.0408333333333333333', '0.8', '-0.213333333333333333', '1.7', '-0.19607843137254902', '3.6', '-0.0925925925925925926']
+oracle_by = 'two paths'
+
+[[problem]]
+id = "imel006"
+latex = '\mathcal{M}^{-1}\{\Gamma(s)\},\ -1<s<0'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+strip = '-1 0'
+oracle_values = ['0.35', '-0.295311910281286566', '0.8', '-0.550671035882778409', '1.7', '-0.81731647594726535', '3.6', '-0.972676277552707439']
+oracle_by = 'two paths'
+
+[[problem]]
+id = "imel007"
+latex = '\mathcal{M}^{-1}\left\{\Gamma(s)\cos\left(\frac{\pi s}{2}\right)\right\},\ 0<s<1'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+strip = '0 1'
+no_pole = 'true'
+oracle_values = ['0.35', '0.93937271284737892', '0.8', '0.696706709347165421', '1.7', '-0.128844494295524684', '3.6', '-0.896758416334147006']
+oracle_by = 'two paths'
+
+[[problem]]
+id = "imel008"
+latex = '\mathcal{M}^{-1}\{\Gamma(s)\Gamma(3-s)\},\ 0<s<3'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+strip = '0 3'
+oracle_values = ['0.35', '0.812884214804653762', '0.8', '0.342935528120713306', '1.7', '0.10161052685058172', '3.6', '0.0205473822634996301']
+oracle_by = 'two paths'
+
+[[problem]]
+id = "imel009"
+latex = '\mathcal{M}^{-1}\left\{\frac{\pi^2}{\sin^2(\pi s)}\right\},\ 0<s<1'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+strip = '0 1'
+oracle_values = ['0.35', '1.61511096076719644', '0.8', '1.11571775657104878', '1.7', '0.758040358660243423', '3.6', '0.492666863639255507']
+oracle_by = 'two paths'
+
+[[problem]]
+id = "imel010"
+latex = '\mathcal{M}^{-1}\left\{\frac{\pi}{s\sin(\pi s)}\right\},\ -1<s<0'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+strip = '-1 0'
+oracle_values = ['0.35', '0.300104592450338081', '0.8', '0.587786664902119008', '1.7', '0.99325177301028339', '3.6', '1.52605630349504932']
+oracle_by = 'two paths'
+
+[[problem]]
+id = "imel011"
+latex = '\mathcal{M}^{-1}\left\{\frac{\pi}{2\cos(\frac{\pi s}{2})}\right\},\ -1<s<1'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+strip = '-1 1'
+oracle_values = ['0.35', '0.311804008908685969', '0.8', '0.487804878048780488', '1.7', '0.437017994858611825', '3.6', '0.257879656160458453']
+oracle_by = 'two paths'
+
+[[problem]]
+id = "imel012"
+latex = '\mathcal{M}^{-1}\{2^{-s}\Gamma(s)\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+strip = '0 inf'
+oracle_values = ['0.35', '0.496585303791409515', '0.8', '0.201896517994655408', '1.7', '0.0333732699603260795', '3.6', '0.000746585808376679368']
+oracle_by = 'two paths'
+
+[[problem]]
+id = "imel013"
+latex = '\mathcal{M}^{-1}\{\Gamma(\frac{s}{2})\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+strip = '0 inf'
+oracle_values = ['0.35', '1.76941180988696712', '0.8', '1.05458484808609711', '1.7', '0.111152425222966137', '3.6', '4.70515040001954585e-6']
+oracle_by = 'two paths'
+
+[[problem]]
+id = "imel014"
+latex = '\mathcal{M}^{-1}\left\{\frac{3^s}{s}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+strip = '0 inf'
+oracle_values = ['0.35', '1.0', '0.8', '1.0', '1.7', '1.0', '3.6', '0']
+oracle_by = 'two paths'
+
+[[problem]]
+id = "imel015"
+latex = '\mathcal{M}^{-1}\left\{\frac{1}{(s+1)^2}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+strip = '-1 inf'
+oracle_values = ['0.35', '0.367437743574537191', '0.8', '0.178514841051367805', '1.7', '0', '3.6', '0']
+oracle_by = 'two paths'
+
+[[problem]]
+id = "imel016"
+latex = '\mathcal{M}^{-1}\left\{\frac{2s+5}{s^2+3s+2}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+strip = '-1 inf'
+oracle_values = ['0.35', '0.9275', '0.8', '1.76', '1.7', '0', '3.6', '0']
+oracle_by = 'two paths'
+
+[[problem]]
+id = "imel017"
+latex = '\mathcal{M}^{-1}\left\{\frac{\Gamma(s)}{\Gamma(s+4)}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+strip = '0 inf'
+oracle_values = ['0.35', '0.0457708333333333333', '0.8', '0.00133333333333333333', '1.7', '0', '3.6', '0']
+oracle_by = 'two paths'
+
+[[problem]]
+id = "imel018"
+latex = '\mathcal{M}^{-1}\left\{2^{s-1}\frac{\Gamma(\frac{s}{2})}{\Gamma(1-\frac{s}{2})}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+strip = '0 inf'
+oracle_values = ['0.35', '0.969608676323187384', '0.8', '0.846287352750480266', '1.7', '0.397984859446109491', '3.6', '-0.391768983700797769']
+oracle_by = 'two paths'
+
+[[problem]]
+id = "imel019"
+latex = '\mathcal{M}^{-1}\left\{\frac{1}{s^2+4}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+strip = '0 inf'
+no_pole = 'true'
+oracle_values = ['0.35', '0.431694455764809138', '0.8', '0.21580963799232996', '1.7', '0', '3.6', '0']
+oracle_by = 'two paths'
+
+[[problem]]
+id = "imel020"
+latex = '\mathcal{M}^{-1}\{\Gamma(1-s)\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+strip = '-inf 1'
+oracle_values = ['0.35', '0.164093197907478143', '0.8', '0.358130996075237625', '1.7', '0.326650807648206215', '3.6', '0.210406980110268446']
+oracle_by = 'two paths'
+
+[[problem]]
+id = "imel021"
+latex = '\mathcal{M}^{-1}\left\{\frac{\Gamma\left(\frac{s+1}{2}\right)}{\sqrt{\pi}\,s}\right\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+strip = '0 inf'
+oracle_values = ['0.35', '0.62061794643768968', '0.8', '0.257899035292339514', '1.7', '0.0162095414092254364', '3.6', '3.55862993007685299e-7']
+oracle_by = 'two paths'
+
+[[problem]]
+id = "imel022"
+latex = '\mathcal{M}^{-1}\{e^{s^2}\}'
+task = "auto"
+expect_status = "full_steps"
+category = "inverse"
+strip = '-inf inf'
+oracle_values = ['0.35', '0.214157458581286083', '0.8', '0.278604968326042065', '1.7', '0.262920464552651977', '3.6', '0.187175237388248031']
+oracle_by = 'two paths'

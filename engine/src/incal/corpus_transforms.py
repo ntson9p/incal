@@ -16,16 +16,13 @@ at the same places. What the reference says does not depend on the form of the a
 * ``oracle_cos``, ``oracle_sin``: the coefficients ``a_0, a_1, …`` and ``b_1, b_2, …`` of a Fourier
   series, ``oracle_ends`` its interval and ``oracle_jumps`` places at which it has another value
   than the function. The coefficients of the answer are measured on its first terms;
-* ``oracle_letters``: numbers for the letters of the problem;
-* ``oracle_none = true``: there is no transform, and the engine has to say so.
-
-Differential equations, recurrences and integral equations that are solved with a transform
-have the references of their own families (:mod:`incal.corpus_odes`,
-:mod:`incal.corpus_series`)."""
+* ``oracle_runs``: ``[t, y(t), …]`` on the solution of a differential or integral equation with all
+  its values, or ``[t, x(t), y(t), …]`` for a system. ``oracle_values`` of a recurrence are its
+  elements ``[n, y[n], …]``;
+* ``oracle_letters``: numbers for the letters of the problem."""
 
 from __future__ import annotations
 
-import re
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from itertools import pairwise
@@ -38,6 +35,7 @@ from incal.ir.nodes import (
     Add,
     And,
     Apply,
+    BigOperator,
     Const,
     ConstKind,
     Eq,
@@ -65,7 +63,10 @@ from incal.ir.transforms import is_inverse, opposite
 from incal.parse import ParseError, parse_latex
 from incal.present.schema import SolutionDoc
 from incal.router import route
+from incal.router.problem import Problem
 from incal.verify.evaluate import mp_piece, mp_value
+from incal.verify.odes import Ode
+from incal.verify.recurrences import Recurrence
 
 FAMILIES: Final = frozenset({"transform", "fourier_series"})
 DIGITS: Final = 30
@@ -106,8 +107,6 @@ class _Known:
 def answer_issue(oracle: Oracle, solution: SolutionDoc) -> str | None:
     """Why the answer is wrong, or ``None``."""
     answer = solution["answer"]
-    if oracle.get("oracle_none"):
-        return None if answer is None else f"{answer['latex']}, where there is no transform"
     if answer is None:
         return "no answer"
     where = [c["latex"] for c in solution["conditions"]]
@@ -117,7 +116,13 @@ def answer_issue(oracle: Oracle, solution: SolutionDoc) -> str | None:
             if "oracle_cos" in oracle:
                 _series(oracle, answer["latex"], where, known)
             else:
-                _transform(oracle, answer["latex"], where, known)
+                problem = _problem(oracle)
+                if problem.ode is not None:
+                    _equation(oracle, problem.ode, answer["latex"], known)
+                elif problem.recurrence is not None:
+                    _recurrence(oracle, problem.recurrence, answer["latex"], where, known)
+                else:
+                    _transform(oracle, problem.goal, answer["latex"], where, known)
     except _WrongError as error:
         return str(error)
     except ParseError as error:
@@ -138,20 +143,19 @@ def _known(oracle: Oracle) -> _Known:
     )
 
 
-def _plain(e: Expr) -> Expr:
-    """``n`` is the same letter as a whole number and as a real one."""
+def _plain(e: Expr, indices: frozenset[Sym] = frozenset()) -> Expr:
+    """``n`` is the same letter as a whole number and as a real one, but the index of a sum"""
     if isinstance(e, Sym):
-        return Sym(e.name)
-    kids = tuple(_plain(c) for c in e.children())
+        return e if e in indices else Sym(e.name)
+    if isinstance(e, BigOperator):
+        indices |= {e.var}
+    kids = tuple(_plain(c, indices) for c in e.children())
     return e if kids == e.children() else e.rebuild(kids)
 
 
-def _goal(oracle: Oracle) -> Transform:
+def _problem(oracle: Oracle) -> Problem:
     task = str(oracle.get("task", "auto"))
-    goal = route(parse_latex(str(oracle["latex"]), task=task).expr, task).goal
-    if not isinstance(goal, Transform):
-        raise _WrongError("the problem is not a transform")
-    return goal
+    return route(parse_latex(str(oracle["latex"]), task=task).expr, task)
 
 
 def _read(latex: str, goal: Transform) -> tuple[Expr, Sym]:
@@ -163,12 +167,11 @@ def _read(latex: str, goal: Transform) -> tuple[Expr, Sym]:
 
 
 # -- transforms ------------------------------------------------------------------------------------
-def _transform(oracle: Oracle, latex: str, where: Sequence[str], known: _Known) -> None:
-    goal = _goal(oracle)
+def _transform(oracle: Oracle, goal: Expr, latex: str, where: Sequence[str], known: _Known) -> None:
+    if not isinstance(goal, Transform):
+        raise _WrongError("the problem is not a transform")
     answer, x = _read(latex, goal)
-    others = {s.name for s in free_letters(answer) - {x} - set(known.env)}
-    if others:
-        raise _WrongError(f"{latex} has the letters {', '.join(sorted(others))}")
+    _no_others(answer, x, latex, known)
     claims = _claims(where)
     if "oracle_weighed" in oracle:
         _weighed(oracle["oracle_weighed"], answer, x, known)
@@ -184,6 +187,12 @@ def _transform(oracle: Oracle, latex: str, where: Sequence[str], known: _Known) 
             if not all(_holds(c, known, {x: at}) for c in claims if not c.free_of(x)):
                 raise _WrongError(f"the conditions leave out {x.name} = {_shown(at)}")
     _set(oracle, claims, x if not is_inverse(goal.kind) else Sym(goal.var.name), known)
+
+
+def _no_others(answer: Expr, x: Sym, latex: str, known: _Known) -> None:
+    others = {s.name for s in free_letters(answer) - {x} - set(known.env)}
+    if others:
+        raise _WrongError(f"{latex} has the letters {', '.join(sorted(others))}")
 
 
 def _values(
@@ -224,6 +233,46 @@ def _same(found: Number, wanted: Number, where: str) -> None:
 
 def _shown(v: Number) -> str:
     return "no value" if v is None else str(mpmath.nstr(v, 12))
+
+
+# -- equations -------------------------------------------------------------------------------------
+def _equation(oracle: Oracle, ode: Ode, latex: str, known: _Known) -> None:
+    found: dict[str, Expr] = {}
+    x = Sym(ode.x.name)
+    for part in latex.split(r"\text{ and }"):
+        name, equals, right = part.partition(" = ")
+        if not equals:
+            raise _WrongError(f"{latex} is not a formula for each function")
+        answer = _plain(parse_latex(right, task="laplace").expr)
+        _no_others(answer, x, latex, known)
+        found[name.strip().removesuffix(f"({x.name})")] = answer
+    if sorted(found) != sorted(ode.names):
+        raise _WrongError(f"{latex} is not a formula for {', '.join(ode.names)}")
+    size = 1 + len(ode.names)
+    for run in oracle["oracle_runs"]:
+        for k in range(0, len(run), size):
+            at, *wanted = (_stored(v) for v in run[k : k + size])
+            for name, value in zip(ode.names, wanted, strict=True):
+                _same(
+                    known.value(found[name], {x: at}), value, f"{name} at {x.name} = {_shown(at)}"
+                )
+
+
+def _recurrence(
+    oracle: Oracle, rule: Recurrence, latex: str, where: Sequence[str], known: _Known
+) -> None:
+    (name,), n = rule.names, Sym(rule.n.name)
+    left, _, right = latex.partition(" = ")
+    if left not in (f"{name}[{n.name}]", f"{name}_{{{n.name}}}"):
+        raise _WrongError(f"{latex} is not a formula for {name}")
+    answer = _plain(parse_latex(right, task="z_transform").expr)
+    _no_others(answer, n, latex, known)
+    stored = oracle["oracle_values"]
+    _values(stored, answer, n, known, sequence=True)
+    claims = _claims(where)
+    for at in map(_stored, stored[::2]):
+        if not all(_holds(c, known, {n: at}) for c in claims):
+            raise _WrongError(f"the conditions leave out {n.name} = {_shown(at)}")
 
 
 # -- impulses --------------------------------------------------------------------------------------
@@ -522,8 +571,9 @@ def _set(oracle: Oracle, claims: Sequence[Expr], s: Sym, known: _Known) -> None:
     if "oracle_from" in oracle:
         _ends(claims, s, [oracle["oracle_from"], "+inf"], known)
     elif "oracle_radius" in oracle:
-        radius = str(oracle["oracle_radius"]).split()
-        _ends(claims, s, [*radius, "+inf"][:2], known, circle=True)
+        low, *high = str(oracle["oracle_radius"]).split()
+        outer = [v for v in high if mpmath.mpf(v) != 0]  # 0: no outer circle
+        _ends(claims, s, [low, *(outer or ["+inf"])], known, circle=True)
     elif "oracle_strip" in oracle:
         _ends(claims, s, str(oracle["oracle_strip"]).split(), known)
     else:
@@ -652,11 +702,3 @@ def _where_equal(oracle: Oracle, claims: Sequence[Expr], x: Sym, known: _Known) 
         far = all(abs(at - j) > CLOSE for j in jumps)
         if far and not all(_holds(c, known, {x: at}) for c in claims):
             raise _WrongError(f"the conditions leave out {x.name} = {_shown(at)}")
-
-
-NO_TRANSFORM: Final = re.compile(r"There is no \w+ transform")
-
-
-def says_none(solution: SolutionDoc) -> bool:
-    """The engine shows that there is no transform."""
-    return NO_TRANSFORM.match(solution.get("error") or "") is not None

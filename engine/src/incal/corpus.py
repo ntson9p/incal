@@ -62,7 +62,8 @@ expansions and recurrences (ADR-0019) store numbers that follow from the
 problem, and the answer is evaluated at the same places
 (:mod:`incal.corpus_series`). Corpora of differential equations (ADR-0020)
 do the same with solutions that were followed by numbers
-(:mod:`incal.corpus_odes`).
+(:mod:`incal.corpus_odes`), and corpora of transforms and Fourier series
+(ADR-0021, ADR-0022) with integrals and sums (:mod:`incal.corpus_transforms`).
 
 Golden files are approved Solution documents, one JSON file per problem
 (``<golden dir>/<id>.json``), compared without volatile keys.
@@ -83,7 +84,7 @@ from typing import Final, cast
 
 import mpmath
 
-from incal import corpus_claims, corpus_odes, corpus_series
+from incal import corpus_claims, corpus_odes, corpus_series, corpus_transforms
 from incal.core.steps import Verification, VStatus
 from incal.ir.build import mul, unknowns_of
 from incal.ir.nodes import EMPTY_SET, REALS, Add, And, Approx, Domain, Eq, Expr, In, Or, Sym
@@ -101,6 +102,9 @@ from incal.verify.limits import NO_LIMIT
 from incal.verify.numeric import decimal_value, half_unit
 from incal.verify.relations import same_solutions
 from incal.verify.systems import same_system_solutions
+
+WITH_NUMBERS: Final = corpus_series.FAMILIES | corpus_odes.FAMILIES | corpus_transforms.FAMILIES
+"""The families whose references are numbers in the row of a problem."""
 
 NO_LIMIT_REFERENCE: Final = r"\text{DNE}"
 """How a limit corpus writes "the limit does not exist"."""
@@ -144,8 +148,7 @@ class CorpusProblem:
     """The value of an area, volume or arc length to 40 digits
     (``oracle_value``)."""
     numbers: Mapping[str, object] = field(default_factory=dict, hash=False)
-    """The row of a problem of :data:`incal.corpus_series.FAMILIES` or
-    :data:`incal.corpus_odes.FAMILIES`, when it has references."""
+    """The row of a problem of :data:`WITH_NUMBERS`, when it has references."""
 
 
 @dataclass(frozen=True)
@@ -216,7 +219,7 @@ def load_corpus(path: Path) -> Corpus:
 
 def _numbers(raw: Mapping[str, object], family: str) -> Mapping[str, object]:
     known = any(k.startswith("oracle_") for k in raw)
-    return raw if known and family in corpus_series.FAMILIES | corpus_odes.FAMILIES else {}
+    return raw if known and family in WITH_NUMBERS else {}
 
 
 def run_corpus(
@@ -332,8 +335,8 @@ def answer_issues(
     verifier cannot show equal to the problem's reference, numerical
     answers that do not match their reference roots, and ADR-0018 answers
     that are not their reference claim by claim, and answers of sums, series,
-    expansions, recurrences and differential equations with other numbers than
-    their references; returns how many problems were compared and the issues.
+    expansions, recurrences, differential equations and transforms with other
+    numbers than their references; returns how many problems were compared and the issues.
     Problems of other families, or without a reference, are skipped."""
     checked = 0
     issues: list[str] = []
@@ -356,6 +359,8 @@ def answer_issues(
         elif p.numbers and not (answer is None and p.expect_status == "unsolved"):
             if p.family in corpus_odes.FAMILIES:
                 issue = corpus_odes.answer_issue(p.numbers, e["solution"])
+            elif p.family in corpus_transforms.FAMILIES:
+                issue = corpus_transforms.answer_issue(p.numbers, e["solution"])
             else:
                 issue = corpus_series.answer_issue(p.numbers, p.family, p.task, e["solution"])
         else:

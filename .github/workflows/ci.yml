@@ -75,17 +75,17 @@ jobs:
             engine/corpus-v1-report.html
           if-no-files-found: ignore
 
-  # The test suite in ten parts side by side (it takes about 145 minutes in
+  # The test suite in 14 parts side by side (it takes about 215 minutes in
   # one process): tools/shard_tests.py puts every test file in exactly one
   # part. The coverage gate is on all parts together, in `coverage`.
   tests:
-    name: tests (${{ matrix.shard }}/10)
+    name: tests (${{ matrix.shard }}/14)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
     defaults:
       run:
         working-directory: engine
@@ -110,7 +110,7 @@ jobs:
         env:
           COVERAGE_FILE: coverage-data-${{ matrix.shard }}
         run: |
-          files=$(python tools/shard_tests.py ${{ matrix.shard }}/10)
+          files=$(python tools/shard_tests.py ${{ matrix.shard }}/14)
           pytest --cov=incal --cov-report= --cov-fail-under=0 $files
 
       - uses: actions/upload-artifact@v4
@@ -573,6 +573,89 @@ jobs:
             engine/corpus-ode-systems-report.html
             engine/corpus-ode-series-report.html
             engine/corpus-ode-tables-report.html
+          if-no-files-found: ignore
+
+  transforms:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      INCAL_ORACLE_ENGINES: none
+    defaults:
+      run:
+        working-directory: engine
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install
+        run: python -m pip install -e '.[dev]'
+
+      - name: Laplace transforms corpus v1 (status gates, references, 0 failures, 0 unknown steps, p95 < 4 s, deterministic)
+        run: |
+          PYTHONHASHSEED=0 incal corpus run tests/corpora/laplace_v1.toml \
+            --jobs "$(nproc)" --check-answers --no-unknown-steps --p95-ms 4000 \
+            --fingerprint laplace-a.json --html corpus-laplace-report.html
+          PYTHONHASHSEED=12345 incal corpus run tests/corpora/laplace_v1.toml \
+            --jobs "$(nproc)" --fingerprint laplace-b.json
+          cmp laplace-a.json laplace-b.json
+
+      - name: Fourier series corpus v1 (the same gates, p95 < 8 s)
+        run: |
+          PYTHONHASHSEED=0 incal corpus run tests/corpora/fourier_series_v1.toml \
+            --jobs "$(nproc)" --check-answers --no-unknown-steps --p95-ms 8000 \
+            --fingerprint fourier-series-a.json --html corpus-fourier-series-report.html
+          PYTHONHASHSEED=12345 incal corpus run tests/corpora/fourier_series_v1.toml \
+            --jobs "$(nproc)" --fingerprint fourier-series-b.json
+          cmp fourier-series-a.json fourier-series-b.json
+
+      - name: Fourier transforms corpus v1 (the same gates)
+        run: |
+          PYTHONHASHSEED=0 incal corpus run tests/corpora/fourier_transforms_v1.toml \
+            --jobs "$(nproc)" --check-answers --no-unknown-steps --p95-ms 4000 \
+            --fingerprint fourier-transforms-a.json --html corpus-fourier-transforms-report.html
+          PYTHONHASHSEED=12345 incal corpus run tests/corpora/fourier_transforms_v1.toml \
+            --jobs "$(nproc)" --fingerprint fourier-transforms-b.json
+          cmp fourier-transforms-a.json fourier-transforms-b.json
+
+      - name: Z transforms corpus v1 (the same gates)
+        run: |
+          PYTHONHASHSEED=0 incal corpus run tests/corpora/z_transforms_v1.toml \
+            --jobs "$(nproc)" --check-answers --no-unknown-steps --p95-ms 4000 \
+            --fingerprint z-transforms-a.json --html corpus-z-transforms-report.html
+          PYTHONHASHSEED=12345 incal corpus run tests/corpora/z_transforms_v1.toml \
+            --jobs "$(nproc)" --fingerprint z-transforms-b.json
+          cmp z-transforms-a.json z-transforms-b.json
+
+      - name: Mellin transforms corpus v1 (the same gates, p95 < 6 s)
+        run: |
+          PYTHONHASHSEED=0 incal corpus run tests/corpora/mellin_v1.toml \
+            --jobs "$(nproc)" --check-answers --no-unknown-steps --p95-ms 6000 \
+            --fingerprint mellin-a.json --html corpus-mellin-report.html
+          PYTHONHASHSEED=12345 incal corpus run tests/corpora/mellin_v1.toml \
+            --jobs "$(nproc)" --fingerprint mellin-b.json
+          cmp mellin-a.json mellin-b.json
+
+      - name: The stored references are recomputed without a formula
+        run: |
+          for corpus in laplace fourier_series fourier_transforms z_transforms mellin; do
+            python tools/transform_corpus_check.py "tests/corpora/${corpus}_v1.toml" \
+              --check --jobs "$(nproc)"
+          done
+
+      - name: Upload the review reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: corpus-transforms-report
+          path: |
+            engine/corpus-laplace-report.html
+            engine/corpus-fourier-series-report.html
+            engine/corpus-fourier-transforms-report.html
+            engine/corpus-z-transforms-report.html
+            engine/corpus-mellin-report.html
           if-no-files-found: ignore
 
   # HTTP service (service/, ADR-0014): lint, types and tests against the
