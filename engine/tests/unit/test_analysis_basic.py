@@ -378,11 +378,11 @@ def test_even_powers_halve_the_period(source: str) -> None:
     (t,) = result.items
     e = sympy.lambdify(SX, _sympy_body(d), "mpmath")
     period = sympy.N(to_sympy(t), 30)
-    mpmath.mp.dps = 30
-    points = [mpmath.mpf(a) / 7 for a in range(1, 6)]
-    assert all(abs(e(a + period) - e(a)) < 1e-20 for a in points)
-    for p in (2, 3):
-        assert any(abs(e(a + period / p) - e(a)) > 1e-5 for a in points)
+    with mpmath.workdps(30):
+        points = [mpmath.mpf(a) / 7 for a in range(1, 6)]
+        assert all(abs(e(a + period) - e(a)) < 1e-20 for a in points)
+        for p in (2, 3):
+            assert any(abs(e(a + period / p) - e(a)) > 1e-5 for a in points)
 
 
 def test_a_rational_function_is_not_periodic() -> None:

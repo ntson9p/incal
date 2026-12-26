@@ -118,13 +118,15 @@ def _fits(formula: Any, right: str, at: At) -> int:
     slope = with_numbers(parse_latex(right).expr, at)
 
     def value(v: Any) -> Any:
-        return mpmath.mpmathify(f.subs(x, sympy.Float(v, 40)).evalf(30))
+        return mpmath.mpmathify(f.subs(x, sympy.Float(v, 40)).evalf(40))
 
     for v in (mpmath.mpf(k) / 13 for k in range(-9, 10, 2)):
         near = [value(v + h) for h in (-0.05, 0, 0.05)]
         if any(abs(mpmath.im(w)) > 0 or abs(w) > 50 for w in near):
             continue
         expected = slope.subs({x: sympy.Float(v, 40), y: sympy.Float(near[1], 30)}).evalf(20)
-        assert abs(mpmath.diff(value, v) - mpmath.mpmathify(expected)) < mpmath.mpf(10) ** -6
+        with mpmath.workdps(15):  # the values have twice as many digits, as ``diff`` needs
+            found = mpmath.diff(value, v)
+        assert abs(found - mpmath.mpmathify(expected)) < mpmath.mpf(10) ** -6
         compared += 1
     return compared
