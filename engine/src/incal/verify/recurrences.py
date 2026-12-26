@@ -111,9 +111,14 @@ class Recurrence:
     """The elements are written ``T(n)``."""
     positive: bool = False
     """The elements are not negative (``a_n > 0`` is given)."""
+    square: bool = False
+    """The elements are written ``y[n]``."""
+    inputs: tuple[str, ...] = ()
+    """Sequences without a formula that the solution may contain: ``x`` in ``y[n] - y[n-1] =
+    x[n]``. Only the Z transform solves such a recurrence."""
 
     def element(self, name: str, index: Expr) -> Apply:
-        return element(name, index, call=self.call)
+        return element(name, index, call=self.call, square=self.square)
 
     @property
     def terms(self) -> tuple[Apply, ...]:

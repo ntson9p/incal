@@ -37,13 +37,16 @@ from incal.ir.nodes import (
     Tuple,
 )
 from incal.ir.normal import rational_value
-from incal.ir.sequences import CALL, elements
+from incal.ir.sequences import CALL, element, elements, is_element
 from incal.ir.subst import substitute
+from incal.ir.transforms import BRACKETS
 from incal.router.problem import Problem, RouteError
 from incal.verify.evaluate import exact_value
 from incal.verify.recurrences import Initial, Recurrence, shift
 
 TASKS: Final = ("generating_function",)
+BY_TRANSFORM: Final = ("z_transform",)
+"""Tasks that name a method for a recurrence"""
 MAX_SHIFT: Final = 12
 """The highest order of a recurrence."""
 MAX_PLACE: Final = 60
@@ -60,11 +63,13 @@ def has_elements(expr: Expr) -> bool:
 
 def recurrence_problem(expr: Expr, task: str) -> Problem:
     """The recurrences in ``expr`` with their first values."""
-    if task not in ("auto", "solve", *TASKS):
+    if task not in ("auto", "solve", *TASKS, *BY_TRANSFORM):
         raise RouteError(
             "route-recurrence-task",
-            "a sequence takes the task auto or solve (its closed form) or generating_function",
+            "a sequence takes the task auto or solve (its closed form), generating_function or "
+            "z_transform",
         )
+    expr = _as_elements(expr)
     sums = [e for _, e in expr.walk() if isinstance(e, _CALCULUS)]
     if task in TASKS:  # a_n = \sum_{k=1}^{n} \frac{1}{k} is a formula
         sums = [e for e in sums if not isinstance(e, Sum) or e.is_infinite or elements(e)]
@@ -104,9 +109,12 @@ def recurrence_problem(expr: Expr, task: str) -> Problem:
     for eq in relations:
         if all(e.args[0].free_of(n) for e in elements(eq)):
             raise _form()
+    if task not in TASKS and (task in BY_TRANSFORM or _in_brackets(relations)):
+        relations = _with_inputs(relations, n)
     names = tuple(dict.fromkeys(e.fn for eq in relations for e in elements(eq)))
+    names, inputs = _unknown_first(relations, names) if task not in TASKS else (names, ())
     _check_values(names, given)
-    if any(s.name in names for eq in relations for s in eq.free_symbols()):
+    if any(s.name in (*names, *inputs) for eq in relations for s in eq.free_symbols()):
         raise RouteError(
             "route-recurrence-letter", "a sequence and a number are written with the same letter"
         )
@@ -121,7 +129,10 @@ def recurrence_problem(expr: Expr, task: str) -> Problem:
         raise RouteError("route-recurrence-count", "each sequence needs one recurrence of its own")
     call = any(CALL in e.hints() for eq in relations for e in elements(eq))
     start = _start(relations, n, given, least, base)
-    rec = Recurrence(names, n, tuple(relations), tuple(given), start, base, call, positive)
+    square = any(BRACKETS in e.hints() for eq in relations for e in elements(eq))
+    rec = Recurrence(
+        names, n, tuple(relations), tuple(given), start, base, call, positive, square, inputs
+    )
     kind = "generating" if task in TASKS else "recurrence"
     if kind == "generating" and (len(names) > 1 or base > 1):
         raise RouteError(
@@ -130,6 +141,79 @@ def recurrence_problem(expr: Expr, task: str) -> Problem:
     goal = relations[0]
     shown = expr if expr != goal else None
     return Problem(task, goal, n, kind=kind, shown=shown, recurrence=rec)
+
+
+def is_recurrence(expr: Expr) -> bool:
+    """An equation with two elements of one sequence: ``y[n+1] = 2y[n]``"""
+    for item in _items(_as_elements(expr)):
+        if isinstance(item, Eq):
+            found = elements(item)
+            if any(a.fn == b.fn and a.args != b.args for a in found for b in found):
+                return True
+    return False
+
+
+def by_transform(rec: Recurrence) -> bool:
+    """Only the Z transform solves it: an input ``x[n]``, or steps and impulses"""
+    return bool(rec.inputs) or any(
+        isinstance(e, Apply) and e.fn in ("step", "impulse")
+        for eq in rec.equations
+        for _, e in eq.walk()
+    )
+
+
+def _as_elements(e: Expr) -> Expr:
+    """``y[0]`` and ``y(0)`` in a problem with ``y[n]`` are elements too."""
+    names = {x.fn for x in elements(e)} | {
+        x.fn
+        for _, x in e.walk()
+        if isinstance(x, Apply) and not x.is_known and BRACKETS in x.hints()
+    }
+
+    def read(x: Expr) -> Expr:
+        kids = x.children()
+        new = tuple(read(c) for c in kids)
+        if any(a is not b for a, b in zip(new, kids, strict=True)):  # equal, but other hints
+            x = x.rebuild(new)
+        if isinstance(x, Apply) and x.fn in names and len(x.args) == 1 and not is_element(x):
+            return element(x.fn, x.args[0], call=True, square=BRACKETS in x.hints())
+        return x
+
+    return read(e) if names else e
+
+
+def _in_brackets(relations: list[Eq]) -> bool:
+    return any(BRACKETS in e.hints() for eq in relations for e in elements(eq))
+
+
+def _with_inputs(relations: list[Eq], n: Sym) -> list[Eq]:
+    r"""``y[n] - y[n-1] = u[n]`` for ``y[n] - y[n-1] = x[n],\ x[n] = u[n]``"""
+    formulas = {
+        eq.lhs.fn: eq.rhs
+        for eq in relations
+        if isinstance(eq.lhs, Apply) and eq.lhs.args == (n,) and not elements(eq.rhs)
+    }
+    rest = [eq for eq in relations if not (isinstance(eq.lhs, Apply) and eq.lhs.fn in formulas)]
+    if not formulas or len(rest) != 1:
+        return relations
+    put: dict[Expr, Expr] = {
+        e: substitute(formulas[e.fn], {n: e.args[0]}) for e in elements(rest[0]) if e.fn in formulas
+    }
+    return [Eq(substitute(rest[0].lhs, put), substitute(rest[0].rhs, put))]
+
+
+def _unknown_first(
+    relations: list[Eq], names: tuple[str, ...]
+) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """``y`` and the input ``x`` of ``y[n] - y[n-1] = x[n]``: one equation gives one
+    sequence, the first one with two different indices."""
+    if len(relations) != 1 or len(names) == 1:
+        return names, ()
+    found = elements(relations[0])
+    for name in names:
+        if len({e.args for e in found if e.fn == name}) > 1:
+            return (name,), tuple(x for x in names if x != name)
+    return names, ()
 
 
 def _form() -> RouteError:
@@ -283,4 +367,11 @@ def _at(eq: Eq, found: tuple[Apply, ...], n: Sym, k: int, raised: int) -> Fracti
     return exact_value(substitute(sub(eq.lhs, eq.rhs), names), env)
 
 
-__all__ = ["TASKS", "has_elements", "recurrence_problem"]
+__all__ = [
+    "BY_TRANSFORM",
+    "TASKS",
+    "by_transform",
+    "has_elements",
+    "is_recurrence",
+    "recurrence_problem",
+]

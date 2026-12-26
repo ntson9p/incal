@@ -240,6 +240,17 @@ def first_values(rec: Recurrence) -> Note | None:
     return None
 
 
+def constant_notes(constants: Sequence[Sym]) -> list[Note]:
+    """``C_1`` and ``C_2`` are any numbers."""
+    if not constants:
+        return []
+    if len(constants) == 1:
+        return [("recurrence-one-constant", {"constant": _math(constants[0])})]
+    latex = ",\\ ".join(to_latex(c) for c in constants)
+    text = ", ".join(to_text(c) for c in constants)
+    return [("recurrence-constants", {"constants": MathValue(latex, text)})]
+
+
 def _no_formula(rec: Recurrence) -> Note:
     """No formula: at least the first elements."""
     orbit = None if rec.base > 1 or len(rec.names) > 1 else orbit_of(rec)
@@ -283,12 +294,7 @@ def _notes(rec: Recurrence, found: Solution) -> list[Note]:
         shown = MathValue(f"{listed}, \\ldots", f"{listed}, …")
         base = _math(Int(rec.base))
         notes.append(("recurrence-powers-only", {"n": _math(rec.n), "base": base, "places": shown}))
-    if len(found.constants) == 1:
-        notes.append(("recurrence-one-constant", {"constant": _math(found.constants[0])}))
-    elif found.constants:
-        latex = ",\\ ".join(to_latex(c) for c in found.constants)
-        text = ", ".join(to_text(c) for c in found.constants)
-        notes.append(("recurrence-constants", {"constants": MathValue(latex, text)}))
+    notes += constant_notes(found.constants)
     return notes
 
 
@@ -301,6 +307,7 @@ __all__ = [
     "Note",
     "conditions_of",
     "confirmed",
+    "constant_notes",
     "first_values",
     "solve_recurrence_problem",
     "symbolic_check",

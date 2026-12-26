@@ -154,10 +154,9 @@ _DEFINITIONS: Final[dict[str, tuple[str, ...]]] = {
     "inverse_fourier_unitary": ("assume-fourier-unitary",),
     "fourier_frequency": ("assume-fourier-frequency",),
     "inverse_fourier_frequency": ("assume-fourier-frequency",),
-    "z_transform": ("assume-z-one-sided",),
-    "inverse_z_transform": ("assume-z-one-sided",),
 }
-"""The definition that the solution uses, said with every answer."""
+"""The definition that the solution uses, said with every answer. For Z transforms the
+solver says it, because it depends on the sequence and the region."""
 
 
 def _signals(goal: Transform) -> tuple[str, ...]:

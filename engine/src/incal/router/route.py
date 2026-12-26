@@ -161,6 +161,8 @@ def route(expr: Expr, task: str = "auto") -> Problem:
             return replace(transforms.transform_problem(whole, "auto"), task=task, shown=expr)
     if task in ("auto", "solve", "laplace") and odes.is_ode(expr, task):
         return odes.ode_problem(expr, task)
+    if task in ("auto", "solve", *recurrences.BY_TRANSFORM) and recurrences.is_recurrence(expr):
+        return recurrences.recurrence_problem(expr, task)
     if task in transforms.TASKS:
         return transforms.transform_problem(expr, task)
     if task in fourier.TASKS or (task == "auto" and fourier.is_periodic_function(expr)):

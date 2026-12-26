@@ -125,10 +125,10 @@ from incal.parse.raw import (
     RTransform,
     RTuple,
     children,
-    map_children,
     strip,
 )
 from incal.parse.result import Assumption
+from incal.parse.signals import is_about_sequences, with_signals
 from incal.parse.switches import SHOWN, SWITCH_NAMES, unknown_letters, with_switches
 
 type Params = tuple[tuple[str, str], ...]
@@ -251,6 +251,9 @@ SEQUENCE_CALL = AssumptionRule("sequence-call", "assume-sequence-call", "sequenc
 """``T(n) = 2T(n-1) + 1``: ``T(n)`` is an element of the sequence ``T``, not
 ``T`` times ``n`` (ADR-0019 §3)."""
 
+_SQUARE_CALL: Final = replace(SEQUENCE_CALL, message_key="assume-sequence-call-square")
+"""``y[n]``, as in signal theory"""
+
 DIFFERENTIAL_FORM = AssumptionRule(
     "differential-form", "assume-differential-form", "equation", ("product",)
 )
@@ -367,13 +370,22 @@ def interpret(
     :func:`check_overrides`. ``task``: a transform that the client asked for, in which
     ``u(t)`` is the unit step function (ADR-0021 §3)."""
     chosen = dict(overrides or {})
+    of_sequences = is_about_sequences(raw, task)
+    if of_sequences and task not in TRANSFORMS and not _has_transforms(raw):
+        task = "z_transform"  # y[n+1] = 2y[n] is read as under this task
     raw, switches = with_switches(raw, chosen, task)
-    raw, signals = _with_signals(raw, task == "z_transform", [])
+    signals: dict[Span, str] = {}
+    if of_sequences:
+        raw = with_signals(raw, signals)
     _check_index_scope(raw)
     it = _Interpreter(raw, source, chosen, task)
-    it.discrete = signals
+    called = _called_sequences(raw, every=True) if of_sequences else {}
+    it.discrete = list(dict.fromkeys([*signals.values(), *called]))
+    it.square = set(signals)
     for r in switches:
         rule = UNIT_STEP if r.kind == "step" else UNIT_IMPULSE
+        if of_sequences:  # \delta[0] = 1
+            rule = replace(rule, message_key=f"{rule.message_key}-number")
         name = (("fn", SHOWN.get(r.letter, r.letter)),)
         it.assume(rule, name, r.span, chosen="product" if r.product else None)
     expr = it.top(raw)
@@ -561,12 +573,16 @@ SEQUENCE_LETTERS: Final = COUNTING | {"N"}
 """Letters that stand for whole numbers in ``\\lim_{n \\to \\infty}``."""
 
 
-def _called_sequences(root: Raw) -> dict[str, list[str]]:
+def _has_transforms(raw: Raw) -> bool:
+    return any(isinstance(r, RTransform) for r in walk(raw))
+
+
+def _called_sequences(root: Raw, *, every: bool = False) -> dict[str, list[str]]:
     """The letters that stand for sequences written as functions, each with
     the letters of its indices: ``T`` in ``T(n) = 2T(n-1) + 1``. Such a letter
     stands before brackets with a counting letter in them, on both sides of
     ``=``; or with two different brackets on one side, unless it is a letter
-    to solve for (``x(n+1) - x(n-1) = 4``)."""
+    to solve for (``x(n+1) - x(n-1) = 4``) and not ``every`` letter is meant."""
     top = strip(root)
     rows = top.rows if isinstance(top, RSystem) else (top,)
     if isinstance(top, RTuple) and top.bracket is None:
@@ -583,7 +599,7 @@ def _called_sequences(root: Raw) -> dict[str, list[str]]:
     for name in dict.fromkeys((*left, *right)):
         one, two = left.get(name, []), right.get(name, [])
         different = len({_written(index) for _, index in (*one, *two)}) > 1
-        if different and ((one and two) or name not in _SOLVED_FOR):
+        if different and (every or (one and two) or name not in _SOLVED_FOR):
             out[name] = [n for n, _ in (*one, *two)]
     return out
 
@@ -661,23 +677,6 @@ def _whole_variables(root: Raw, task: str) -> list[str]:
     if out:  # u[n-k], \delta[n-k]
         out += [name for r in walk(root) if isinstance(r, RSwitch) for name in _letters(r.arg)]
     return out
-
-
-def _with_signals(raw: Raw, active: bool, found: list[str]) -> tuple[Raw, list[str]]:
-    """``x[n-1]`` in a Z transform is a value of the signal ``x``, like ``x(n-1)``; the
-    letters of these signals."""
-    if isinstance(raw, RTransform):
-        active = raw.kind == "z_transform"
-    out = map_children(raw, lambda kid: _with_signals(kid, active, found)[0])
-    if active and isinstance(out, RProduct):
-        factors = list(out.factors)
-        for i, g in enumerate(factors[1:]):
-            name = _letter_name(factors[i])
-            if out.ops[i] == "juxt" and name and isinstance(g, RGroup) and g.bracket == "[":
-                factors[i + 1] = replace(g, bracket="(")
-                found.append(name)
-        out = replace(out, factors=tuple(factors))
-    return out, found
 
 
 def _defined(root: Raw) -> Raw:
@@ -800,6 +799,7 @@ class _Interpreter:
             *_whole_variables(raw, task),
         }
         self.discrete: list[str] = []  # x in \\mathcal{Z}\\{x[n]\\}
+        self.square: set[Span] = set()  # the places of its brackets; membership only
         self.functions: list[str] = []  # f in \\mathcal{L}\\{f\\}
         self.d_variable = False  # d read as a variable somewhere
         rows = rows_of(raw)
@@ -1029,9 +1029,24 @@ class _Interpreter:
             left = _RELATION_NODES[first.rel](self.ir(first.lhs), middle, Meta(span=first.span))
             right = node(middle, self.ir(r.rhs), Meta(span=(first.rhs.span[0], r.span[1])))
             return And((left, right), Meta(span=r.span))
+        if r.rel == "=" and isinstance(strip(r.rhs), RTransform):
+            return Eq(self._name(r.lhs), self.ir(r.rhs), Meta(span=r.span))
         if r.rel == "=":
             return Eq(self._side(r.lhs), self._side(r.rhs), Meta(span=r.span))
         return node(self.ir(r.lhs), self.ir(r.rhs), Meta(span=r.span))
+
+    def _name(self, raw: Raw) -> Expr:
+        """``Y(s)`` in ``Y(s) = \\mathcal{L}\\{y(t)\\}``: a name with its variable"""
+        found = value_call(raw)
+        name = _letter_name(found[0]) if found is not None else None
+        if found is None or name is None or _letter_name(strip(found[1].inner)) is None:
+            return self.ir(raw)
+        where = (found[0].span[0], found[1].span[1])
+        if self._as_product(name, (found[1].inner,), where):
+            return self.ir(raw)
+        call = self._apply(name, (found[1].inner,), where)
+        square = found[1].span in self.square
+        return replace(call, meta=Meta(hints=(BRACKETS,), span=where)) if square else call
 
     def _side(self, raw: Raw) -> Expr:
         """One side of an equation: in a list with a differential equation, ``y(0)``
@@ -1387,6 +1402,8 @@ class _Interpreter:
             if special is _PRODUCT:
                 return None
             call = special
+            if isinstance(call, Apply) and call.fn in self.called and self._in_square(group):
+                call = replace(call, meta=Meta(hints=(CALL, BRACKETS), span=where))
         elif isinstance(f, RPrime):
             name = _letter_name(f.base)
             if name is None or not self._prime_call(name, args):
@@ -1423,10 +1440,12 @@ class _Interpreter:
                 return None
             if not (self._is_call(name, args) or self._is_other_call(name, args, where)):
                 return None
-            if self._as_product(name, args, where):
+            if group.span in self.square:
+                self.assume(_SQUARE_CALL, (("fn", name),), where)
+            elif self._as_product(name, args, where):
                 return None
             call = self._apply(name, args, where)
-            if self._is_discrete() and isinstance(call, Apply):
+            if isinstance(call, Apply) and self._in_square(group):
                 call = replace(call, meta=Meta(hints=(BRACKETS,), span=where))
         for wrap in reversed(wraps):
             around = (f.span[0], wrap.span[1])
@@ -1441,7 +1460,10 @@ class _Interpreter:
         name = _letter_name(f)
         if name is None or name not in self.called or len(args) != 1:
             return None
-        self.assume(SEQUENCE_CALL, (("fn", name),), where)
+        if where[1] in {span[1] for span in self.square}:
+            self.assume(_SQUARE_CALL, (("fn", name),), where)
+        else:
+            self.assume(SEQUENCE_CALL, (("fn", name),), where)
         return Apply(name, (self.ir(args[0]),), Meta(hints=(CALL,), span=where))
 
     def _special_letter_call(self, f: Raw, group: RGroup | RTuple, where: Span) -> Expr | None:
@@ -1573,6 +1595,10 @@ class _Interpreter:
     def _is_discrete(self) -> bool:
         """The place is in a signal ``x[n]`` of a Z transform."""
         return (self.kinds[-1] if self.kinds else self.task) == "z_transform"
+
+    def _in_square(self, group: Raw) -> bool:
+        """``x[n]``, also for ``x(n)`` in a Z transform"""
+        return self._is_discrete() or group.span in self.square
 
     def _switch(self, raw: RSwitch) -> Expr:
         """The unit step function or the unit impulse (:mod:`incal.parse.switches`)."""

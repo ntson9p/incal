@@ -34,6 +34,7 @@ from incal.ir.transforms import family
 from incal.pipeline_analysis import unsolved
 from incal.pipeline_fourier_transforms import solve_fourier_transform
 from incal.pipeline_recurrence import Note
+from incal.pipeline_z_transforms import solve_z_transform
 from incal.present.document import math_doc
 from incal.present.latex import to_latex
 from incal.present.messages import Bundle, MathValue
@@ -74,6 +75,8 @@ def solve_transform_problem(source: str, problem: Problem, bundle: Bundle) -> So
     assert isinstance(goal, Transform)
     if family(goal.kind) == "fourier":
         return solve_fourier_transform(source, problem, bundle)
+    if family(goal.kind) == "z_transform":
+        return solve_z_transform(source, problem, bundle)
     if family(goal.kind) != "laplace":
         return unsolved(source, problem, bundle, "transform-later")
     try:

@@ -92,6 +92,7 @@ from incal.pipeline_series import solve_series_problem
 from incal.pipeline_transforms import KINDS as TRANSFORM_KINDS
 from incal.pipeline_transforms import solve_transform_problem
 from incal.pipeline_undefined import Refusal, answer_refusal, refusal
+from incal.pipeline_z_recurrences import is_for_z_transform, solve_with_z_transform
 from incal.present.document import (
     collect_conditions,
     math_doc,
@@ -265,6 +266,8 @@ def _solve_problem(
         return solve_analysis_problem(source, problem, bundle, use_oracle)
     if problem.kind == "generating":
         return solve_generating_problem(source, problem, bundle)
+    if is_for_z_transform(problem):
+        return solve_with_z_transform(source, problem, bundle)
     if problem.kind in RECURRENCE_KINDS:
         return solve_recurrence_problem(source, problem, bundle)
     if problem.kind in ODE_KINDS:

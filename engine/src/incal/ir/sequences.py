@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import Final
 
 from incal.ir.nodes import Apply, Expr, Meta
+from incal.ir.transforms import BRACKETS
 
 SUBSCRIPT: Final = "element"
 """Written ``a_{n}``."""
@@ -17,9 +18,10 @@ CALL: Final = "element_call"
 """Written ``T(n)``."""
 
 
-def element(name: str, index: Expr, *, call: bool = False) -> Apply:
-    """``a_{index}``, or ``a(index)`` with ``call``."""
-    return Apply(name, (index,), Meta(hints=(CALL if call else SUBSCRIPT,)))
+def element(name: str, index: Expr, *, call: bool = False, square: bool = False) -> Apply:
+    """``a_{index}``, ``a(index)`` with ``call``, or ``a[index]`` with ``square`` too."""
+    hints = (CALL, BRACKETS) if square else (CALL if call else SUBSCRIPT,)
+    return Apply(name, (index,), Meta(hints=hints))
 
 
 def is_element(e: Expr) -> bool:
