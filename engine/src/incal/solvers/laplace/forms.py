@@ -108,7 +108,8 @@ def whole_answer(v: Expr, t: Sym) -> Expr:
             groups.append((jumps, [rest]))
     out: list[Expr] = []
     for jumps, parts in sorted(groups, key=lambda group: _is_delayed(group[0])):
-        body = _with_fronts(one_line(_like_terms(_collected(total(*parts)), t), t), bool(jumps))
+        body = _over_time(_like_terms(_collected(total(*parts)), t), t)
+        body = _with_fronts(one_line(body, t), bool(jumps))
         if not jumps:
             out.append(minus(body.arg) if isinstance(body, Neg) else body)
         elif body == ONE:
@@ -119,6 +120,22 @@ def whole_answer(v: Expr, t: Sym) -> Expr:
             whole = product(*jumps) if body == ONE else product(body, *jumps)
             out.append(minus(whole) if sign else whole)
     return total(*out)
+
+
+def _over_time(v: Expr, t: Sym) -> Expr:
+    """``1 + \\frac{e^{-2t} - e^{-t}}{t}`` for ``1 + \\frac{e^{-2t}}{t} - \\frac{e^{-t}}{t}``"""
+    groups: list[tuple[Expr, list[Expr]]] = []
+    for x in terms_of(v):
+        below = _apart(x)[2]
+        for key, parts in groups:
+            if key == below and not below.free_of(t):
+                parts.append(x)
+                break
+        else:
+            groups.append((below, [x]))
+    if len(groups) == 1:
+        return v
+    return total(*(one_line(total(*xs), t) if len(xs) > 1 else xs[0] for _, xs in groups))
 
 
 def time_last(e: Expr, t: Sym) -> Expr:

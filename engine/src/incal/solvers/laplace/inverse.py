@@ -95,6 +95,7 @@ from incal.solvers.laplace.linear import linear
 from incal.verify.constants import UnsupportedError
 from incal.verify.positive import sign_where
 from incal.verify.signs import number_sign
+from incal.verify.transform_none import goes_to_zero
 from incal.verify.transform_terms import Reader
 from incal.verify.transforms import Answer
 
@@ -123,6 +124,9 @@ def _invert(w: Work, f: Expr, depth: int) -> Found:
         return _unknown(w, f, depth)
     c, g = split_constant(f, w.s)
     if isinstance(f, Add) and _has_logarithm(f):
+        apart = _logarithms_apart(w, f)
+        if apart is not None:
+            return _in_groups(w, f, apart, depth)
         got = _by_derivative(w, f, depth)
         if got is not None:
             return got
@@ -787,6 +791,28 @@ def _integral_of(w: Work, goal: Expr, inner: Found) -> Found:
     params: dict[str, Param] = {"inner": Eq(inner.start, inner.value)}
     only = step("integral-inverse", goal, value, params, inner.steps)
     return Found(goal, value, (only,))
+
+
+def _logarithms_apart(w: Work, f: Add) -> list[Expr] | None:
+    """The logarithms together, as only their sum may go to 0, and with them the number of
+    ``\\frac{\\pi}{2} - \\arctan s``. The derivative of the whole sum would lose the impulse
+    that another number gives."""
+    logs = [x for x in f.terms if _has_logarithm(x)]
+    others = [x for x in f.terms if not _has_logarithm(x)]
+    if goes_to_zero(total(*logs), w.s) is False:
+        logs = [x for x in f.terms if x in logs or x.free_of(w.s)]
+        others = [x for x in others if not x.free_of(w.s)]
+    return [total(*others), total(*logs)] if others else None
+
+
+def _in_groups(w: Work, f: Add, parts: list[Expr], depth: int) -> Found:
+    found = [invert(w, g, depth + 1) for g in parts]
+    split = total(*(w.back(g) for g in parts))
+    value = total(*(x.value for x in found))
+    children = [_as_child(x) for x in found if x.steps]
+    steps = [step("linear-inverse", w.back(f), split, {"f": f})]
+    steps.append(step("each", split, value, {}, children))
+    return Found(w.back(f), value, tuple(steps))
 
 
 def _has_logarithm(f: Expr) -> bool:

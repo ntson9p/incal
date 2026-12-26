@@ -443,6 +443,24 @@ def _states(said: tuple[Expr, ...], needs: Iterable[Expr]) -> Verification:
     return Verification(VStatus.PASSED, "the conditions are stated")
 
 
+def _without_impulses(e: Expr, t: Sym) -> tuple[dict[Expr, Expr], Expr]:
+    """The numbers in front of the impulses of a sum, and the sum without them."""
+    fronts: dict[Expr, Expr] = {}
+    rest: list[Expr] = []
+    for x in _terms(e):
+        found = [y for y in _factors(x) if isinstance(y, Apply) and y.fn == "impulse"]
+        front = times(*(y for y in _factors(x) if y not in found))
+        if any(isinstance(n, Apply) and n.fn == "impulse" for _, n in front.walk()):
+            raise UnsupportedError("an impulse inside a function")
+        if not found:
+            rest.append(x)
+            continue
+        if len(found) > 1 or not front.free_of(t):
+            raise UnsupportedError("an impulse times a function")
+        fronts[found[0]] = plus(fronts.get(found[0], _ZERO), front)
+    return fronts, plus(*rest)
+
+
 def _gap(c: Expr) -> Expr:
     children = c.children()
     return plus(children[0], minus(children[1])) if len(children) == 2 else _ONE
@@ -562,8 +580,18 @@ class Checker:
             left, right = self._lifted(a), self._lifted(b)
         except UnsupportedError:
             a, b = self._with_known(a), self._with_known(b)
-            return equivalent(a, b, conditions=(*self.conditions, Gt(self.t, _ZERO)))
+            return self._same_function(a, b)
         return self._compare(left, right)
+
+    def _same_function(self, a: Expr, b: Expr) -> Verification:
+        """The values for ``t > 0``, and the same impulses. An impulse has no values."""
+        where = (*self.conditions, Gt(self.t, _ZERO))
+        (left, f), (right, g) = (_without_impulses(e, self.t) for e in (a, b))
+        found = [equivalent(f, g, conditions=where)]
+        for x in dict.fromkeys((*left, *right)):
+            sides = left.get(x, _ZERO), right.get(x, _ZERO)
+            found.append(equivalent(*sides, conditions=self.conditions))
+        return worst(found)
 
     def _compare(self, a: Expr, b: Expr) -> Verification:
         found = equivalent(a, b, conditions=self._where())
@@ -801,6 +829,14 @@ def _without_zeros(e: Expr) -> Expr:
 
 def _has_inverse(e: Expr) -> bool:
     return any(isinstance(n, Transform) and n.kind == "inverse_laplace" for _, n in e.walk())
+
+
+def _terms(e: Expr) -> list[Expr]:
+    if isinstance(e, Add):
+        return [x for y in e.terms for x in _terms(y)]
+    if isinstance(e, Neg):
+        return [minus(x) for x in _terms(e.arg)]
+    return [e]
 
 
 def _factors(e: Expr) -> list[Expr]:

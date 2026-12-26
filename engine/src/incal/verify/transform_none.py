@@ -43,6 +43,8 @@ from incal.verify.transform_terms import Reader, is_zero
 
 BOUNDED: Final = frozenset({"sin", "cos", "arctan", "tanh", "erf", "erfc", "step"})
 SMOOTH: Final = frozenset({"sin", "cos", "sinh", "cosh"})
+_IMPULSES: Final = 4
+"""``1, s, s^2, s^3`` are the transforms of impulses that are looked at."""
 _E: Final = Const(ConstKind.E)
 _PI: Final = Const(ConstKind.PI)
 _PERIODIC: Final = {"tan": ("sin", "cos"), "sec": (None, "cos"), "csc": (None, "sin")} | {
@@ -74,17 +76,32 @@ def why_none(f: Expr, t: Sym) -> Pole | TooFast | None:
 
 
 # -- poles -----------------------------------------------------------------------------
-def has_no_function(f: Expr, s: Sym) -> bool:
-    """Is it proved that no function has the transform ``f(s)``? For large ``s``,
-    ``\\int_0^\\infty e^{-st}f(t)\\,dt`` goes to 0; so ``f(s)`` must do it too, also when ``s`` is
-    a whole number."""
+def goes_to_zero(f: Expr, s: Sym) -> bool | None:
+    """``f(s) \\to 0`` for ``s \\to \\infty`` over the whole numbers; ``None``: not known."""
     if any(x != s for x in f.free_symbols()):
-        return False
+        return None
     try:
         found = sequence_limit(f, s)
     except (UnsupportedError, UndecidedError, OscillationError):
+        return None
+    return found is not None and found[0] == 0 and found[1].sign() == 0
+
+
+def has_no_function(f: Expr, s: Sym) -> bool:
+    """Is it proved that no function has the transform ``f(s)``, and is an answer with
+    impulses out of the question? For large ``s``, ``\\int_0^\\infty e^{-st}f(t)\\,dt`` goes to
+    0; so ``f(s)`` must do it too, also when ``s`` is a whole number. An impulse has the
+    transform 1, and its derivatives have ``s``, ``s^2``, …"""
+    if goes_to_zero(f, s) is not False:
         return False
-    return found is None or found[0] != 0 or found[1].sign() != 0
+    for n in range(_IMPULSES):
+        try:
+            found = sequence_limit(Frac(f, Pow(s, Int(n))) if n else f, s)
+        except (UnsupportedError, UndecidedError, OscillationError):
+            return False
+        if found is not None and found[0] == 0 and found[1].sign() != 0:
+            return False
+    return True
 
 
 def _factors(e: Expr) -> Iterator[tuple[Expr, bool]]:
@@ -263,4 +280,4 @@ def _polynomial(e: Expr, t: Sym) -> dict[int, Fraction] | None:
     return out
 
 
-__all__ = ["Pole", "TooFast", "why_none"]
+__all__ = ["Pole", "TooFast", "goes_to_zero", "has_no_function", "why_none"]
