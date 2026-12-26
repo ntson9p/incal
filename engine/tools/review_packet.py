@@ -1,11 +1,12 @@
-r"""Review packet: random calculus solutions for a person to rate.
+r"""Review packet: random solutions of a phase for a person to rate.
 
 A development tool, not engine code. It prepares the human rating of
 docs/07 §3 (correct · clear · appropriate method · not too long) and the
 Phase 3 exit review of docs/10 ("the developer, optionally with a teacher,
 rates 50 random calculus solutions ≥ 4/5"):
 
-1. **Sample.** The derivative, integral and limit corpora get seats in
+1. **Sample.** The corpora of the phase (``--phase 3``: derivatives, integrals and
+   limits; ``--phase 5``: sums, series, differential equations and transforms) get seats in
    proportion to their size (largest remainder; ties go to the earlier
    corpus), and each corpus fills its seats with a simple random sample of
    its problems sorted by id. The generator is :class:`random.Random` seeded
@@ -29,7 +30,8 @@ rates 50 random calculus solutions ≥ 4/5"):
    ``incal.report`` with integrity hashes; the tool checks that the hashes
    are those of the vendored files, so the math renders as in the report.
 
-   and a Markdown manifest of the sample (``--manifest``).
+   and a Markdown manifest of the sample (``--manifest``), and with ``--text`` one plain
+   text file for each solution, with everything that a user reads and nothing else.
 
 Usage (from ``engine/``)::
 
@@ -58,17 +60,19 @@ from incal.present.schema import SolutionDoc, StepDoc
 from incal.report.diff import iter_steps
 
 ENGINE: Final = Path(__file__).resolve().parent.parent
-CORPORA: Final[tuple[Path, ...]] = (
-    ENGINE / "tests/corpora/derivatives_v1.toml",
-    ENGINE / "tests/corpora/integrals_v1.toml",
-    ENGINE / "tests/corpora/limits_v1.toml",
-)
+PHASES: Final[Mapping[int, tuple[str, ...]]] = {
+    3: ("derivatives", "integrals", "limits"),
+    5: (
+        *("sums", "series", "expansions", "recurrences"),
+        *("ode_first", "ode_higher", "ode_systems", "ode_series", "ode_tables"),
+        *("laplace", "fourier_series", "fourier_transforms", "z_transforms", "mellin"),
+    ),
+}
 PAGE_TEMPLATE: Final = ENGINE / "tools/review_page.html"
 KATEX: Final = ENGINE / "src/incal/report/vendor/katex"
 KATEX_CDN: Final = "https://cdnjs.cloudflare.com/ajax/libs/KaTeX/"
 KATEX_FILES: Final = ("katex.min.css", "katex.min.js", "contrib/auto-render.min.js")
 META_SLOT: Final = "{{PACKET_META}}"
-DEFAULT_LABEL: Final = "incal phase 3 exit review"
 DEFAULT_SIZE: Final = 50
 
 
@@ -181,6 +185,8 @@ def record(n: int, drawn: Drawn, doc: SolutionDoc) -> dict[str, Any]:
         "task": problem["task"],
         "status": doc["status"],
         "answer": None if answer is None else answer["latex"],
+        "note": "" if answer is None else str(answer.get("note") or ""),
+        "error": str(doc.get("error") or ""),
         "conditions": [c["latex"] for c in doc["conditions"]],
         "assumptions": [a["message"] for a in doc["assumptions"]],
         "check": dict(doc["verification"]),
@@ -231,6 +237,49 @@ def write_page(out: Path, records: Sequence[Mapping[str, Any]], meta: Mapping[st
     (out / "items.json").write_text("[\n" + ",\n".join(lines) + "\n]\n", encoding="utf-8")
 
 
+def _plain(latex: str | None) -> str:
+    """Without the colours of the page: ``\\htmlClass{hl-1}{x}`` is ``x``."""
+    out = latex or ""
+    while (at := out.find(r"\htmlClass{")) >= 0:
+        start = out.index("}{", at) + 2
+        depth, end = 1, start
+        while depth:
+            depth += {"{": 1, "}": -1}.get(out[end], 0) if out[end - 1] != "\\" else 0
+            end += 1
+        out = out[:at] + out[start : end - 1] + out[end:]
+    return out
+
+
+def as_text(r: Mapping[str, Any]) -> str:
+    """What a user reads: the problem, the steps with their substeps, and the answer."""
+    out = [f"PROBLEM (task: {r['task']})", f"  {r['input']}", ""]
+    if r["assumptions"]:
+        out += ["HOW THE PROBLEM WAS READ", *(f"  {a}" for a in r["assumptions"]), ""]
+    out.append("SOLUTION")
+
+    def write(steps: Sequence[Mapping[str, Any]], number: str) -> None:
+        for i, step in enumerate(steps, 1):
+            place = "    " * (number.count(".") + 1)
+            out.append(f"{place}{number}{i}. {step['title']}")
+            out.extend(f"{place}   {t}" for t in (step["expl"], step["note"]) if t)
+            before, after = _plain(step["before"]), _plain(step["after"])
+            if after and after != before:
+                out.extend((f"{place}   FROM  {before}", f"{place}   TO    {after}"))
+            elif after:
+                out.append(f"{place}   {after}")
+            if step["conditions"]:
+                out.append(f"{place}   IF    {', '.join(step['conditions'])}")
+            write(step["children"], f"{number}{i}.")
+
+    write(r["steps"], "")
+    out += ["", "ANSWER", f"  {r['answer'] or 'none: ' + r['error']}"]
+    if r["conditions"]:
+        out.append(f"  for {', '.join(r['conditions'])}")
+    if r["note"]:
+        out.append(f"  Note: {r['note']}")
+    return "\n".join(out) + "\n"
+
+
 def _cell(latex: str) -> str:
     # A code span in a GitHub table: "|" must be escaped, backticks avoided.
     return "`" + latex.replace("`", "'").replace("|", "\\|") + "`"
@@ -245,7 +294,7 @@ def manifest(records: Sequence[Mapping[str, Any]], meta: Mapping[str, Any]) -> s
         f"Drawn {meta['date']} by `engine/tools/review_packet.py` with the label "
         f"`{meta['label']}` (seed `{meta['seed']}`), solved at commit "
         f"`{meta['commit']}`. Seats in proportion to corpus size: "
-        + ", ".join(f"{f['seats']} of {f['size']} {f['family']}s" for f in families)
+        + ", ".join(f"{f['seats']} of {f['size']} in `{f['corpus']}`" for f in families)
         + ". Rubric (docs/07 §3): correct · clear · appropriate method · not too long; "
         "1 = wrong or useless … 5 = as good as a teacher's. Target: mean ≥ 4.",
         "",
@@ -260,7 +309,8 @@ def manifest(records: Sequence[Mapping[str, Any]], meta: Mapping[str, Any]) -> s
     tail = [
         "",
         "To make the same packet again (same label, same corpora, same commit): "
-        "`PYTHONPATH=src python tools/review_packet.py --out build/review-packet` "
+        f"`PYTHONPATH=src python tools/review_packet.py --phase {meta['phase']} "
+        "--out build/review-packet` "
         "from `engine/`. The page shows each solution's answer, the corpus "
         "reference, the answer check and the step tree as `incal.report` does.",
         "",
@@ -276,25 +326,36 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else None)
     parser.add_argument("--out", type=Path, required=True, help="folder for the page")
     parser.add_argument("--manifest", type=Path, help="Markdown file for the sample")
-    parser.add_argument("--label", default=DEFAULT_LABEL)
+    parser.add_argument("--text", type=Path, help="folder for the solutions as plain text")
+    parser.add_argument("--phase", type=int, choices=sorted(PHASES), default=3)
+    parser.add_argument("--label", help="default: incal phase N exit review")
     parser.add_argument("--size", type=int, default=DEFAULT_SIZE)
-    parser.add_argument("--title", default="Phase 3 exit review: 50 solutions")
+    parser.add_argument("--title", help="default: Phase N exit review: SIZE solutions")
     args = parser.parse_args(argv)
+    args.label = args.label or f"incal phase {args.phase} exit review"
+    args.title = args.title or f"Phase {args.phase} exit review: {args.size} solutions"
 
-    sample = draw(CORPORA, args.size, args.label)
+    corpora = [ENGINE / f"tests/corpora/{name}_v1.toml" for name in PHASES[args.phase]]
+    sample = draw(corpora, args.size, args.label)
     entries = run_corpus([d.problem for d in sample], complete=True)
     records = [
         record(n, drawn, entry["solution"])
         for n, (drawn, entry) in enumerate(zip(sample, entries, strict=True), start=1)
     ]
-    sizes = [len(load_corpus(path).problems) for path in CORPORA]
+    sizes = [len(load_corpus(path).problems) for path in corpora]
     families = [
-        {"family": load_corpus(path).problems[0].family, "size": size, "seats": count}
-        for path, size, count in zip(CORPORA, sizes, seats(sizes, args.size), strict=True)
+        {
+            "family": load_corpus(path).problems[0].family,
+            "corpus": path.stem,
+            "size": size,
+            "seats": count,
+        }
+        for path, size, count in zip(corpora, sizes, seats(sizes, args.size), strict=True)
     ]
     meta = {
         "title": args.title,
         "label": args.label,
+        "phase": args.phase,
         "seed": str(seed_of(args.label)),  # a 64-bit integer: text, for JavaScript
         "commit": _commit(),
         "engine": entries[0]["solution"]["engine_version"] if entries else "",
@@ -306,12 +367,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.manifest is not None:
         args.manifest.parent.mkdir(parents=True, exist_ok=True)
         args.manifest.write_text(manifest(records, meta), encoding="utf-8")
+    if args.text is not None:
+        args.text.mkdir(parents=True, exist_ok=True)
+        for r in records:
+            (args.text / f"{r['n']:02d}.txt").write_text(as_text(r), encoding="utf-8")
     statuses: dict[str, int] = {}
     for r in records:
         statuses[r["status"]] = statuses.get(r["status"], 0) + 1
     print(
         f"{len(records)} problems: "
-        + ", ".join(f"{f['seats']} {f['family']}" for f in families)
+        + ", ".join(f"{f['seats']} {f['corpus']}" for f in families)
         + "; "
         + ", ".join(f"{n} {s}" for s, n in sorted(statuses.items()))
     )

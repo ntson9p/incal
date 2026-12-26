@@ -159,7 +159,7 @@ Engines: see the oracle portfolio in [13](13-wolfram-alpha-parity.md).
 | Vector analysis | gradient, divergence, curl, line and surface integrals | own rules | SymPy | 6 |
 | Numbers | arbitrary precision (π to 1000 digits), repeating decimals, base conversion, continued fractions, closed-form recognition of decimals (PSLQ) | algorithmic steps (long division, Euclid) | mpmath, python-flint (Arb), PARI/GP | 7 |
 | Number theory | factorization, primality, nth prime, divisors, totient, modular inverses, CRT, linear and Pell Diophantine equations | own rules (Euclid, extended Euclid, CRT) | PARI/GP, SymPy `ntheory` | 7 |
-| Special functions | evaluation, identities, derivatives and integrals of Γ, ζ, Bessel, erf, elliptic, hypergeometric, polylog, Lambert W | rule tables | mpmath, SymPy, Maxima, FriCAS | 7 |
+| Special functions | evaluation, identities, derivatives and integrals of Γ, ζ, Bessel (`J_n` in derivatives, Laplace and Mellin transforms since P5.16), erf, elliptic, hypergeometric, polylog, Lambert W | rule tables | mpmath, SymPy, Maxima, FriCAS | 7 |
 | Discrete math | binomials, permutations, partitions, Stirling numbers, Frobenius number, sequence identification (finite differences, linear-recurrence guessing) | own rules | SymPy, PARI/GP, FriCAS `guess` | 7 |
 | Logic and sets | truth tables, CNF/DNF, Boolean simplification, set algebra | own rules (De Morgan, distributivity, …) | SymPy `logic`, `sets` | 7 |
 | Proof-style steps | verify a trig identity, induction for sum formulas, convergence proofs | own templates | SymPy | 4 / 5 |

@@ -138,12 +138,14 @@ region `|z| > R` stands next to the answer, and a ring for a two-sided transform
 
 **Inverses.** The sequence for `n \ge 0` when no region is given. Partial fractions of
 `\frac{X(z)}{z}`, delays `z^{-k}`, the table (`\cos`, `\sin`, `\frac{1}{n!}`, logarithms), and for a
-region the parts on the left side of it.
+region the parts on the left side of it. The ends of a region can be letters:
+`a < |z| < \frac1a` with `0 < a < 1`.
 
 **Recurrences.** `y[n] - \frac12 y[n-1] = u[n]` is solved by the transform under `auto` when it has
 a step, an impulse or an input `x[n]`; every other one keeps the methods of ADR-0019, and the task
 `z_transform` asks for this one. Without first values such a system is at rest before it
-starts, and a note says so.
+starts, and a note says so. Conditions on letters follow after a comma
+(`a \ne b`, `r > c > 0`), also for the methods of ADR-0019.
 
 **No transform:** `n^n` and `n!` grow too fast, and two parts can need regions that do not meet;
 both are proven. A function that grows for large `z` is no one-sided transform.
@@ -166,17 +168,32 @@ Gamma functions and sines have one normal form (`solvers.mellin.forms`), so that
 ### 8. References and tests
 | List | Problems | Reference |
 |---|---|---|
-| `fourier_series.toml` | 119 | coefficients by two rules of quadrature that have to agree |
-| `fourier_transforms.toml` | 286 | the integral of the transform times a bell curve, which needs only the function and also sees impulses |
-| `z_transforms.toml` | 250 | the sum added up, the integral over a circle |
-| `mellin_transforms.toml` | 225 | quadrature, and the strip measured on the function |
+| `fourier_series.toml` | 122 | coefficients by two rules of quadrature that have to agree |
+| `fourier_transforms.toml` | 288 | the integral of the transform times a bell curve, which needs only the function and also sees impulses |
+| `z_transforms.toml` | 257 | the sum added up, the integral over a circle |
+| `mellin_transforms.toml` | 238 | quadrature, and the strip measured on the function |
 
 The tools (`engine/tools/*_references.py`) use the parser of the engine and nothing else of
 it. For every list there is a test that changes the steps and the answers on purpose
 (numbers, signs, factors, strips) and requires that every change is refused.
 
-A collection of problems by an agent that has not seen incal, for these transforms and those
-of ADR-0021, has a CI gate (docs/06).
+**Corpora.** 370 problems by an agent that had not seen incal, for these transforms and those of
+ADR-0021 ([transforms_v1.md](../../engine/tests/corpora/transforms_v1.md)). At first 355 were
+right with full steps, 13 were unsolved, and 2 were misread: `J_0(3t)` as a letter times `3t`. The
+CI job `transforms` compares every answer with numbers that were found without the engine.
+
+### 9. Bessel functions
+`J_n(\ldots)` is the Bessel function of the first kind, with a stated assumption. It is a letter
+when some `J_k` of the problem stands without brackets (moments of inertia, `J_1\omega + J_2`), or
+when it is a function or a sequence of the problem. What is there:
+
+- the derivative, `J_0' = -J_1` and `J_n' = \frac{J_{n-1} - J_{n+1}}{2}`;
+- Laplace transforms of `J_n(at)`, also with `t`, `e^{-at}` and `J_n(2\sqrt{at})`, and their
+  inverses, such as `\frac{1}{\sqrt{s^2+9}}` and `\frac1s e^{-1/s}`;
+- Mellin transforms of `J_n(ax)` and their inverses.
+
+Values come from mpmath in the verifier. Integrals, limits, expansions and equations with these
+functions stay in Phase 7 (docs/01), and so do `Y_n`, `I_n` and `K_n`.
 
 ## Alternatives considered
 - **`\frac{1}{\sqrt{2\pi}}` as the default definition.** Symmetric, and the default of
@@ -194,6 +211,7 @@ of ADR-0021, has a CI gate (docs/06).
   not a type of incal yet (Phase 6).
 - Not solved yet, each with a clear message:
   - Fourier series of `\sin^{10}x`, `x^7`, `\sqrt{x}`, `\ln x`, and of functions with a pole;
+  - Fourier series of functions with complex values and of `\ln(2\cos\frac x2)`;
   - Fourier transforms of `\tanh t`, `\frac{1}{1+t^6}`, `\ln|t|`, `\arctan t`, Bessel functions, and
     of trains of impulses;
   - `y[n]` with coefficients that depend on `n`, systems, and sums such as

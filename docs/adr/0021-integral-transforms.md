@@ -180,7 +180,7 @@ solution (Volterra; Titchmarsh for equations of the first kind), so this is enou
 kernel that does not depend on `t - \tau` is refused with this reason.
 
 ### 8. References and tests
-- `tests/data/laplace.toml` has 381 textbook problems. Their numbers come from
+- `tests/data/laplace.toml` has 401 textbook problems. Their numbers come from
   `tools/laplace_references.py`: quadrature of the defining integral, two numerical
   inversions along different paths that have to agree, and solutions followed in time by
   collocation. The tool uses the parser of the engine and nothing else of it.

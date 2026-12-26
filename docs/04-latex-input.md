@@ -502,8 +502,9 @@ hint.
   A letter with an index that has a letter in it (`a_n`, `x_{k+1}`, `F_{n-2}`) is
   an element of a sequence; `x_1` is one only together with such an element.
   Several sequences stand in a list or in `\begin{cases}`. Also accepted after the
-  recurrence: a first index `n \ge 2`, and `a_n > 0`. `F_1 = F_2 = 1` gives two
-  first values.
+  recurrence: a first index `n \ge 2`, `a_n > 0`, and conditions on the letters that stand
+  for numbers (`a \ne b`, `r > c > 0`, `|r| < 1`; not for generating functions).
+  `F_1 = F_2 = 1` gives two first values.
 - **`T(n) = 2T(n-1) + 1`** is a sequence when the letter stands before brackets
   with `n` alone and with another index in one equation: `n-1`, `n+1`,
   `\frac{n}{2}`. The assumption `sequence-call` says so; its other reading is
@@ -587,6 +588,9 @@ values behind a `cases` system.
   itself `y(1-y)` and `y(x+1)` are products; for the second the assumption
   `value-product` says so (other reading `call`). When the function is written `y(x)`
   somewhere, `y(x-1)` is its value at another point.
+- **`h(L-x)`** beside `hx` is a product: a letter that is a factor somewhere, and is
+  never written `h(x)` or `h'`, stands for a number (assumption `value-product`, other
+  reading `call`).
 - **`\frac{d}{dx}(xy)=x`**: `y` is taken as a function although no derivative of its
   own is written; the solution says so (`assume-ode-function`).
 - **Values** are given at numbers or at letters that stand for numbers
@@ -728,13 +732,16 @@ a transform and words between the items holds here too.
   answer is the sequence for `n\ge 0`, or the function of the strip in the table, and a note
   says so.
 - **`\zeta(s)`** with brackets is Riemann's function; `\zeta` alone is a letter.
+- **`J_0(3t)`, `J_n(x)`** is the Bessel function of the first kind in every kind of problem
+  (assumption `bessel`, other reading `product`). `J_1` is a letter when some `J_k` stands
+  without brackets, or when it is a function or a sequence of the problem.
 - **Names.** `F(s)=\mathcal{M}\{e^{-x}\}` and `Y(z)=\mathcal{Z}\{2^n\}` ask for the right side.
 - Errors in the input: the keys of §4.9, `route-transform-form-fourier`,
   `route-transform-form-z-transform`, `route-transform-form-mellin`,
   `route-transform-laplace-only` (values at 0 or a period with another transform),
   `route-fourier-form`, `route-fourier-interval`, `route-fourier-half`, `route-fourier-period`,
   `route-fourier-order`, `route-fourier-pieces`, `route-fourier-overlap`,
-  `route-fourier-infinite`, `route-fourier-gap`, `route-fourier-impulse`, `z-region-form`,
+  `route-fourier-infinite`, `route-fourier-gap`, `route-fourier-impulse`, `route-fourier-real`, `z-region-form`,
   `mellin-strip-form`.
 - No transform, each with a proof: `fourier-none-growth`, `z-none-growth`, `z-none-ring`,
   `z-none-grows` (no sequence for this function), `z-region-pole`, `mellin-none-power`,

@@ -388,6 +388,12 @@ keys are open sets. The schema gets one optional field, `answer.values`.
 - Mellin transforms and their inverses with full steps (P5.16), `\mathcal{M}\{\frac{1}{1+x}\}` and
   `\mathcal{M}^{-1}\{\Gamma(s)\},\ -1<s<0`: new tasks `mellin` and `inverse_mellin`. The strip is a
   part of the answer. New function `\zeta(s)`.
+- `J_n(\ldots)` is read as the Bessel function of the first kind, with an assumption (P5.16): its
+  derivative, and Laplace and Mellin transforms with it and their inverses.
+- Conditions on letters after recurrences, `y[n]-ay[n-1]=b^nu[n],\ y[-1]=0,\ a\ne b`, and regions of
+  Z transforms with letters, `a<|z|<\frac1a`.
+- Corpora of 370 problems on transforms and Fourier series by an author that had not seen incal
+  ([transforms_v1.md](engine/tests/corpora/transforms_v1.md)), with a CI job.
 - New rule ids `fourier.*`, `z.*` and `mellin.*`; new assumptions `fourier-…`, `z-one-sided`,
   `z-two-sided` and `mellin`; new error keys `route-fourier-…`, `fourier-…`, `z-…` and
   `mellin-…` (docs/04 §4.10).
@@ -426,6 +432,10 @@ keys are open sets. The schema gets one optional field, `answer.values`.
 
 ### Fixed
 
+- `J_0(3t)` was read as a letter times `3t`: `\frac{d}{dt}J_0(3t)` was answered with `3J_0`, also in
+  integrals and limits.
+- `\frac{h(L-x)}{L-a}` beside `hx` was read as a value of a function `h`. A letter that is a factor
+  somewhere is a number now, with an assumption.
 - A step function in the definition of a function after a transform was read as a product:
   `\mathcal{L}\{f(t)\},\ f(t) = tu(t-2)`.
 - `\mathcal{L}\{te^{2t}f(t)\}` and `\mathcal{L}^{-1}\{F'(s-2)\}` have answers.
