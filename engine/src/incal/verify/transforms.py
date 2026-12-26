@@ -66,6 +66,7 @@ from incal.verify.transform_terms import (
     Term,
     image,
     is_zero,
+    largest,
     minus,
     over,
     plus,
@@ -128,6 +129,24 @@ class Answer:
 
 
 # -- integrals -------------------------------------------------------------------------
+def convolved(area: Integral, t: Sym, conditions: tuple[Expr, ...]) -> tuple[Expr, Expr] | None:
+    """``a(t)`` and ``b(t)`` for ``\\int_0^t a(v)b(t - v)\\,dv``"""
+    v = area.var
+    if area.lower != _ZERO or area.upper != t:
+        return None
+    inside = _factors(area.expr)
+    left = [substitute(x, {v: t}) for x in inside if t not in free_letters(x)]
+    right: list[Expr] = []
+    for x in (x for x in inside if t in free_letters(x)):
+        b = _without_zeros(substitute(x, {v: _ZERO}))  # b(t), for x = b(t - v)
+        later = substitute(b, {t: plus(t, minus(v))})
+        where = (*conditions, Gt(v, _ZERO), Gt(t, v))
+        if later != x and equivalent(x, later, conditions=where).status not in _GOOD:
+            return None
+        right.append(b)
+    return times(*left), times(*right)
+
+
 def growth(f: Expr, t: Sym) -> tuple[Expr, ...]:
     """Numbers ``a`` so that ``|f(t)| \\le C e^{(a + \\varepsilon) t}`` with the largest of
     them, for all large ``t``; none: ``f`` falls faster than every exponential
@@ -150,6 +169,10 @@ def growth(f: Expr, t: Sym) -> tuple[Expr, ...]:
         return _power_growth(f, t)
     if isinstance(f, Apply):
         return _function_growth(f, t)
+    if isinstance(f, Integral):  # not faster than the faster one of the two functions
+        pair = convolved(f, t, ())
+        if pair is not None:
+            return tuple(dict.fromkeys(r for x in pair for r in growth(x, t)))
     if f == t:
         return (_ZERO,)
     raise UnsupportedError(type(f).__name__)
@@ -522,6 +545,34 @@ class Checker:
             return Verification(VStatus.UNKNOWN, str(unknown))
         return worst([found, *self._status])
 
+    def answer(self, q: Question, a: Answer) -> Verification:
+        """The answer is right. A convolution with a function that has no exact transform
+        here is checked part by part: an integral of an integral takes too long."""
+        own = self._parts(q, a) if q.goal.kind == "laplace" and q.period is None else None
+        if own is None:
+            return check_answer(q, a)
+        conditions = tuple(dict.fromkeys((*q.conditions, *a.needs)))
+        same = _same(own, a.value, self.s, conditions)
+        region = same_region(a.above, own.above, conditions)
+        return worst([same, region, _states(conditions, own.needs), *self._status])
+
+    def _parts(self, q: Question, a: Answer) -> Image | None:
+        """The transform of a sum with convolutions that :func:`image` cannot read."""
+        conditions = tuple(dict.fromkeys((*q.conditions, *a.needs)))
+        if not any(isinstance(n, Integral) for _, n in q.goal.expr.walk()):
+            return None
+        try:
+            image(q.goal.expr, self.t, self.s, conditions)
+        except UnsupportedError:
+            self._status = []
+            try:
+                return self._folded(q.goal)
+            except _UNDECIDED:
+                return None
+        except UndecidedError:
+            return None
+        return None
+
     def _holds(self, a: Expr, b: Expr) -> Verification:
         if a == b:
             return Verification(VStatus.PASSED, "identical")
@@ -659,42 +710,22 @@ class Checker:
         if isinstance(f, (Neg, Add)):
             parts = [replace(e, expr=x) for x in f.children()]
             values = [self._image(x) for x in parts]
-            above = tuple(b for x in parts for b in self._values[x].above)
+            above = largest([b for x in parts for b in self._values[x].above])
             needs = tuple(c for x in parts for c in self._values[x].needs)
             return Image(minus(values[0]) if isinstance(f, Neg) else plus(*values), above, needs)
         constant = [x for x in _factors(f) if t not in free_letters(x)]
         areas = [x for x in _factors(f) if t in free_letters(x)]
         if len(areas) != 1 or not isinstance(areas[0], Integral):
             return None
-        pair = self._pair(areas[0], t)
+        pair = convolved(areas[0], t, self.conditions)
         if pair is None:
             return None
         (a, b), start = pair, times(*constant)
         images = [replace(e, expr=x) for x in (a, b)]
         value = times(start, *(self._image(x) for x in images))
-        above = tuple(b for x in images for b in self._values[x].above)
+        above = largest([b for x in images for b in self._values[x].above])
         needs = tuple(c for x in images for c in self._values[x].needs)
         return Image(value, above, needs)
-
-    def _pair(self, area: Integral, t: Sym) -> tuple[Expr, Expr] | None:
-        """``a(t)`` and ``b(t)`` for ``\\int_0^t a(v)b(t - v)\\,dv``"""
-        v = area.var
-        if area.lower != _ZERO or area.upper != t:
-            return None
-        inside = _factors(area.expr)
-        left = [substitute(x, {v: t}) for x in inside if t not in free_letters(x)]
-        right: list[Expr] = []
-        for x in (x for x in inside if t in free_letters(x)):
-            b = _without_zeros(substitute(x, {v: _ZERO}))  # b(t), for x = b(t - v)
-            later = substitute(b, {t: plus(t, minus(v))})
-            where = (*self.conditions, Gt(v, _ZERO), Gt(t, v))
-            if equivalent(x, later, conditions=where).status not in (
-                VStatus.PASSED,
-                VStatus.NUMERIC,
-            ):
-                return None
-            right.append(b)
-        return times(*left), times(*right)
 
     def _found(self, e: Transform) -> Image:
         """The value that the solution gives, after a check."""
@@ -864,6 +895,7 @@ __all__ = [
     "Question",
     "by_integral",
     "check_answer",
+    "convolved",
     "growth",
     "has_switch",
     "same_region",

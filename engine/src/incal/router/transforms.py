@@ -5,7 +5,9 @@ r"""Reading Laplace transforms (ADR-0021 §2).
 * An expression, or ``f(t) = …``, with the task ``laplace`` or ``inverse_laplace``.
 * A list: after the transform the definitions of its functions
   (``\mathcal{L}\{f(t)\},\ f(t) = \begin{cases}…\end{cases}``), a period
-  (``f(t+2) = f(t)``) and conditions on letters (``a > 0``).
+  (``f(t+2) = f(t)``) and conditions on letters (``a > 0``). The pieces of a function can
+  also follow one after the other: ``f(t) = t,\ 0 \le t < 1,\ f(t) = 1,\ t \ge 1``.
+  A function without a formula can have values at 0: ``\mathcal{L}\{y'' + y\},\ y(0) = 1``.
 * ``\mathcal{L}\{y\} = \frac{1}{s^2+1}``: the function ``y``.
 
 The unit step function, the unit impulse and functions in pieces belong to
@@ -30,6 +32,9 @@ from incal.ir.nodes import (
     Derivative,
     Eq,
     Expr,
+    Ge,
+    Gt,
+    Int,
     Piecewise,
     Sym,
     Transform,
@@ -38,7 +43,10 @@ from incal.ir.nodes import (
 from incal.ir.subst import free_letters, substitute
 from incal.ir.transforms import default_target, default_variable
 from incal.router import conditions
+from incal.router.odes import place_of
+from incal.router.pieces import is_everywhere, joined_pieces
 from incal.router.problem import Problem, RouteError, is_inequality
+from incal.verify.odes import Given
 
 TASKS: Final = ("laplace", "inverse_laplace")
 NAMES: Final = ("f", "g", "h", "y", "F", "G", "H", "X", "Y")
@@ -75,7 +83,10 @@ def transform_problem(expr: Expr, task: str) -> Problem:
     items = expr.items if isinstance(expr, Tuple) and "bare" in expr.hints() else (expr,)
     asked, *rest = items
     goal, lhs = _asked(asked, task)
+    values, rest = _values(goal, rest)
     definitions, period, given = _facts(goal, rest)
+    if any(g.name in definitions for g in values):
+        raise _form()
     periodic = None if period is None else goal.expr
     goal = _with_definitions(goal, definitions, period)
     _check(goal)
@@ -88,6 +99,7 @@ def transform_problem(expr: Expr, task: str) -> Problem:
         answer_lhs=lhs,
         period=period,
         periodic=periodic,
+        values=values,
     )
     if given:
         found = conditions.with_conditions(problem, given, expr)
@@ -164,7 +176,9 @@ def _facts(
     period: Expr | None = None
     others: list[Expr] = []
     called = _functions(goal.expr)
-    for item in items:
+    for item in joined_pieces(items, called):
+        if _is_region(item, goal):
+            continue
         if isinstance(item, Eq) and isinstance(item.lhs, Apply) and item.lhs.fn in called:
             found = _period(item, goal.var)
             if found is not None and period is None:
@@ -180,6 +194,45 @@ def _facts(
     if given is None:
         raise _form()
     return definitions, period, given
+
+
+def _values(goal: Transform, items: list[Expr]) -> tuple[tuple[Given, ...], list[Expr]]:
+    """``y(0) = 1`` and ``y'(0) = 2`` for functions without a formula, and the other items."""
+    called = _functions(goal.expr)
+    values: dict[tuple[str, int], Given] = {}
+    rest: list[Expr] = []
+    for item in items:
+        found = _value(item, goal.var) if isinstance(item, Eq) else None
+        if found is None or found.name not in called:
+            rest.append(item)
+            continue
+        letters = {goal.var, goal.target}
+        if (
+            found.at != Int(0)
+            or letters & set(free_letters(found.value))
+            or _functions(found.value)
+        ):
+            raise _form()
+        if (found.name, found.order) in values:
+            raise _form()
+        values[(found.name, found.order)] = found
+    return tuple(values.values()), rest
+
+
+def _value(item: Eq, t: Sym) -> Given | None:
+    """``y'(0) = 2``; the place is a number, so this is no definition."""
+    for side, value in ((item.lhs, item.rhs), (item.rhs, item.lhs)):
+        found = place_of(side, t)
+        if found is not None and not free_letters(found[2]):
+            return Given(*found, value)
+    return None
+
+
+def _is_region(item: Expr, goal: Transform) -> bool:
+    """``t > 0`` after a transform, ``s > 2`` after an inverse transform: known anyway"""
+    if goal.kind == "laplace":
+        return is_everywhere(item, goal.var)
+    return isinstance(item, (Gt, Ge)) and item.lhs == goal.var and not free_letters(item.rhs)
 
 
 def _period(item: Eq, t: Sym) -> Expr | None:
@@ -230,7 +283,7 @@ def _check(goal: Transform) -> None:
         )
     if has_transforms(goal.expr):
         raise RouteError("route-transform-inside", "write one transform at a time")
-    if goal.var in free_letters(goal.target):
+    if goal.var in free_letters(goal.target) or not isinstance(goal.target, Sym):
         raise _form()
     names = {x.name for x in free_letters(goal.expr)}
     if goal.kind == "inverse_laplace" and "t" in names and goal.var.name not in names:
@@ -244,7 +297,7 @@ def _form() -> RouteError:
     return RouteError(
         "route-transform-form",
         "write one transform such as \\mathcal{L}\\{t e^{2t}\\}, and after it only definitions "
-        "such as f(t)=... and conditions such as a > 0",
+        "such as f(t)=..., values such as y(0)=1 and conditions such as a > 0",
     )
 
 

@@ -2,11 +2,14 @@ r"""Solution documents for Laplace transforms and inverse Laplace transforms (AD
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import replace
+from fractions import Fraction
 from typing import Final
 
 from incal.core.rules import Context
 from incal.core.steps import Derivation, Verification, VStatus
+from incal.ir.build import num
 from incal.ir.nodes import (
     Add,
     Apply,
@@ -42,14 +45,16 @@ from incal.solvers.laplace.common import (
     with_time,
     worked_out,
 )
+from incal.solvers.laplace.equations import with_given_values
 from incal.solvers.laplace.forward import has_unknown, transform, transform_with_period
 from incal.solvers.laplace.pieces import in_pieces
 from incal.solvers.laplace.places import zeros_below
 from incal.verify.check import derivation_conditions
 from incal.verify.constants import UndecidedError, UnsupportedError
+from incal.verify.odes import Given
 from incal.verify.positive import sign_where
 from incal.verify.transform_none import Pole, TooFast, has_no_function, why_none
-from incal.verify.transform_terms import image
+from incal.verify.transform_terms import image, largest
 from incal.verify.transforms import Answer, Checker, Question, check_answer, growth, worst
 
 KINDS: Final = ("transform",)
@@ -94,6 +99,12 @@ def _solved(source: str, problem: Problem, bundle: Bundle, goal: Transform) -> S
         None if problem.period is None else goal.expr,
     )
     d = checker.derivation(Derivation(found.start, found.value, found.steps, 0.0))
+    if problem.values:
+        found = with_given_values(work, found, problem.values)
+        checker = with_first_values(checker, problem.values)
+        put_in = checker.steps(found.steps[len(d.steps) :])
+        d = replace(d, result=found.value, steps=(*d.steps, *put_in))
+        answer = replace(answer, value=found.value)
     own = _own_check(q, answer, checker)
     status = _status(d, own)
     if status is None:
@@ -161,7 +172,19 @@ def _own_check(q: Question, answer: Answer, checker: Checker) -> Verification:
     test functions."""
     if has_unknown(q.goal):
         return checker.holds(q.goal, answer.value)
-    return check_answer(q, answer)
+    return checker.answer(q, answer)
+
+
+def with_first_values(checker: Checker, given: Sequence[Given]) -> Checker:
+    """The checker with test functions that have these values at 0. A value that is not
+    given but belongs to a lower derivative is some number."""
+    first: dict[str, list[Expr]] = {}
+    for g in sorted(given, key=lambda g: (g.name, g.order)):
+        values = first.setdefault(g.name, [])
+        while len(values) < g.order:
+            values.append(num(Fraction(11 + 6 * len(values), 7)))
+        values.append(g.value)
+    return replace(checker, given={n: tuple(v) for n, v in first.items()}, _values={}, _status=[])
 
 
 def _status(d: Derivation, own: Verification) -> Verification | None:
@@ -178,7 +201,10 @@ def _region(w: Work, q: Question, found: Found) -> tuple[Answer, tuple[Expr, ...
     try:
         above = image(f, w.t, w.s, w.conditions, period=q.period).above
     except (UnsupportedError, UndecidedError):
-        above = growth(f, w.t)
+        try:
+            above = largest([tidy(a) for a in growth(f, w.t)])
+        except (UnsupportedError, UndecidedError):
+            raise LaplaceError("laplace-unknown") from None
     above = tuple(worked_out(a) for a in above)
     answer = Answer(found.value, above, tuple(w.needs))
     where: tuple[Expr, ...] = tuple(Gt(w.s, a) for a in _shown_bounds(above))

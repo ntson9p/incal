@@ -7,7 +7,7 @@ from fractions import Fraction
 
 from incal.ir.nodes import And, Apply, Eq, Expr, Ge, Gt, Le, Lt, Ne, Sym
 from incal.solvers.derivative.variants import Implicit, Line
-from incal.verify.odes import Ode
+from incal.verify.odes import Given, Ode
 from incal.verify.recurrences import Recurrence
 
 
@@ -157,6 +157,8 @@ class Problem:
     """``2`` for ``f(t + 2) = f(t)`` after the transform of ``f(t)`` (ADR-0021 §2)."""
     periodic: Expr | None = None
     """``f(t)``: the function with this period; the goal has its values on one period."""
+    values: tuple[Given, ...] = ()
+    """``y(0) = 1`` after a transform with a function without a formula."""
     edges: tuple[Ne, ...] = ()
     """``c \\ne 0`` for ``c \\le 0``: the places that ``given`` leaves out."""
 

@@ -816,7 +816,7 @@ def _bounds(terms: tuple[Term, ...]) -> tuple[Expr, ...]:
     for rate, members in _by_rate(terms):
         if not _cancel(members):
             kept.append(rate)
-    return _largest(kept)
+    return largest(kept)
 
 
 def _by_rate(terms: Iterable[Term]) -> list[tuple[Expr, list[Term]]]:
@@ -852,7 +852,7 @@ def _cancel(members: list[Term]) -> bool:
     return True
 
 
-def _largest(rates: list[Expr]) -> tuple[Expr, ...]:
+def largest(rates: Sequence[Expr]) -> tuple[Expr, ...]:
     """The rates without those that are known to be smaller than another one."""
     numbers = [r for r in rates if not r.free_symbols()]
     letters = [r for r in rates if r.free_symbols()]
@@ -888,6 +888,7 @@ __all__ = [
     "image",
     "in_order",
     "is_zero",
+    "largest",
     "minus",
     "over",
     "plus",

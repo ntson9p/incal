@@ -44,6 +44,7 @@ from incal.router.integral_equations import (
     is_integral_equation,
     is_unknown,
 )
+from incal.router.pieces import joined_pieces
 from incal.router.problem import Problem, RouteError
 from incal.verify.odes import Given, Ode
 
@@ -258,6 +259,8 @@ def _variable(equations: tuple[Eq, ...]) -> Sym:
 def _with_definitions(items: tuple[Expr, ...]) -> tuple[Expr, ...]:
     """``y' + y = f(t)`` with ``f(t) = \\sin t`` after it becomes ``y' + y = \\sin t``."""
     asked = _unknowns([item for item in items if isinstance(item, Eq)])
+    named = {n.fn for item in items for _, n in item.walk() if isinstance(n, Apply)}
+    items = tuple(joined_pieces(items, sorted(named - set(asked))))
     known: dict[str, tuple[Sym, Expr]] = {}
     rest: list[Expr] = []
     for i, item in enumerate(items):
@@ -326,7 +329,7 @@ def _check_functions(
 def _given(item: Eq, names: tuple[str, ...], orders: tuple[int, ...], x: Sym) -> Given:
     """``y'(0) = 1`` or ``1 = y'(0)``, also ``\\left. y \\right|_{x=0} = 1``."""
     for side, value in ((item.lhs, item.rhs), (item.rhs, item.lhs)):
-        found = _place(side, x)
+        found = place_of(side, x)
         if found is None:
             continue
         name, order, at = found
@@ -354,7 +357,7 @@ def _is_infinite(c: Const) -> bool:
     return c.kind in (ConstKind.INF, ConstKind.NEG_INF)
 
 
-def _place(e: Expr, x: Sym) -> tuple[str, int, Expr] | None:
+def place_of(e: Expr, x: Sym) -> tuple[str, int, Expr] | None:
     """The function, the order and the point of ``y'(0)``."""
     if isinstance(e, Apply) and is_unknown(e) and len(e.args) == 1:
         return e.fn, 0, e.args[0]
@@ -385,4 +388,4 @@ def _notation(equations: tuple[Eq, ...]) -> tuple[str, ...]:
     return tuple(h for h in found[0].hints() if h in ("prime", "dot")) if found else ("prime",)
 
 
-__all__ = ["MAX_FUNCTIONS", "MAX_ORDER", "is_ode", "ode_problem"]
+__all__ = ["MAX_FUNCTIONS", "MAX_ORDER", "is_ode", "ode_problem", "place_of"]

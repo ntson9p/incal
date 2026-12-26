@@ -65,6 +65,7 @@ from incal.ir.nodes import (
     Tuple,
 )
 from incal.ir.sequences import CALL, SUBSCRIPT
+from incal.ir.subst import substitute
 from incal.ir.transforms import INDEX, default_target, default_variable
 from incal.parse import vocab
 from incal.parse.areas import end_of, functions_inside, is_place
@@ -88,6 +89,7 @@ from incal.parse.raw import (
     RBig,
     RBinom,
     RCall,
+    RConvolution,
     RDeriv,
     RDifferential,
     RFactorial,
@@ -751,6 +753,10 @@ class _Interpreter:
         self.differential = bool(self.deps) and (
             bool(self.numbered or self.unknown) or any(has_derivative(r) for r in self.equations)
         )  # a differential equation, or an equation with a function under an integral
+        in_transform = bool(self.transforms) or task in TRANSFORMS
+        self.has_values = self.listed and (  # y(0) = 1 is a value of y
+            self.differential or (in_transform and bool(self.deps) and has_derivative(rows[0]))
+        )
 
     def assume(
         self,
@@ -956,7 +962,7 @@ class _Interpreter:
     def _side(self, raw: Raw) -> Expr:
         """One side of an equation: in a list with a differential equation, ``y(0)``
         is the value of ``y`` at 0, not a product (ADR-0020 §3)."""
-        found = value_call(raw) if self.listed and self.differential else None
+        found = value_call(raw) if self.has_values else None
         if found is None:
             return self.ir(raw)
         f, group = found
@@ -1058,6 +1064,8 @@ class _Interpreter:
             return self._prime(raw)
         if isinstance(raw, RTransform):
             return self._transform(raw)
+        if isinstance(raw, RConvolution):
+            return self._convolution(raw)
         if isinstance(raw, RSwitch):
             return self._switch(raw)
         if isinstance(raw, RPieces):
@@ -1441,6 +1449,21 @@ class _Interpreter:
         else:
             target = self._sym(default_target(raw.kind, [*names, variable]), None)
         return Transform(raw.kind, expr, self._sym(variable, None), target, meta)
+
+    def _convolution(self, raw: RConvolution) -> Expr:
+        """``f(t) * g(t)`` as ``\\int_0^t f(\\tau)g(t-\\tau)\\,d\\tau``"""
+        t = self._sym(self.inside[-1], None)
+        parts = []
+        for side in (raw.left, raw.right):
+            name = inner.name if isinstance(inner := strip(side), RLetter) else ""
+            is_function = name != t.name and name in (*FUNCTION_NAMES, *BARE_FUNCTIONS)
+            parts.append(Apply(name, (t,)) if is_function else self.ir(side))
+        f, g = parts
+        used = {x.name for e in (f, g) for _, x in e.walk() if isinstance(x, Sym)}
+        v = Sym(next(n for n in ("tau", "v", "w", "p", "q") if n not in used))
+        first, second = substitute(f, {t: v}), substitute(g, {t: Add((t, Neg(v)))})
+        inside = Mul((first, second), Meta(span=raw.span))
+        return Integral(inside, v, Int(0), t, Meta(span=raw.span))
 
     def _switch(self, raw: RSwitch) -> Expr:
         """The unit step function or the unit impulse (:mod:`incal.parse.switches`)."""

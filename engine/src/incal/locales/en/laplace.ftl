@@ -2,7 +2,7 @@
 route-pieces-later = Functions in pieces, the unit step function and the unit impulse are supported in Laplace transforms and differential equations; other problems with them come in a later version.
 route-transform-task = Choose the task laplace, inverse_laplace or auto for a transform.
 route-transform-twice = The input is a transform already: choose the task auto, or write only the function to transform.
-route-transform-form = Write one transform, for example \mathcal{ "{" }L{ "}" }\{ "{" }t e^{ "{" }2t{ "}" }\{ "}" }, and after it only definitions such as f(t)=t^2 and conditions such as a>0.
+route-transform-form = Write one transform, for example \mathcal{ "{" }L{ "}" }\{ "{" }t e^{ "{" }2t{ "}" }\{ "}" }, and after it only definitions such as f(t)=t^2, values such as y(0)=1 and conditions such as a>0.
 route-transform-period = For a periodic function, write the transform of the function alone, its values on one period, and f(t+T)=f(t).
 route-transform-real = Transforms with complex numbers are not supported yet.
 route-transform-letter = An inverse transform starts from an expression in s, for example \mathcal{ "{" }L{ "}" }^{ "{" }-1{ "}" }\{ "{" }\frac{ "{" }1{ "}" }{ "{" }s^2+1{ "}" }\{ "}" }. Here only the letter t occurs. For the transform of a function of t, write \mathcal{ "{" }L{ "}" } without the exponent.

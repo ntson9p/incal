@@ -47,6 +47,7 @@ from incal.parse.raw import (
     RBig,
     RBinom,
     RCall,
+    RConvolution,
     RDeriv,
     RDifferential,
     RFactorial,
@@ -85,6 +86,7 @@ BP_REL = 10
 BP_EVAL = 15
 BP_ADD = 20
 BP_NEG = 25
+BP_STAR = 27
 BP_MUL = 30
 BP_JUXT = 35
 BP_POW = 40
@@ -261,6 +263,8 @@ class Parser:
         self._pending_level = 0
         self._found: _Differential | None = None  # read inside a numerator
         self._flip_bar = flip_bar
+        self._convolves = False
+        """Inside ``\\mathcal{L}\\{…\\}``: ``*`` is a convolution."""
         self._runs = _differential_runs(tokens)
         self._braces = _brace_pairs(tokens)
         sizes = {i: _differential_size(tokens, i) for i, run in enumerate(self._runs) if run}
@@ -307,17 +311,34 @@ class Parser:
                 "parse-empty",
             )
         tree = self._expr(0)
-        if self._peek().is_char(","):
+        if self._at_link():
             items = [tree]
-            while self._peek().is_char(","):
-                self._note_comma(self._pos)
-                self._advance()
-                items.append(self._expr(0))
-            tree = RTuple(tuple(items), None, _span(items[0], items[-1]))
+            while self._at_link():
+                item = self._next_item()
+                if item is not None:
+                    items.append(item)
+            if len(items) > 1:
+                tree = RTuple(tuple(items), None, _span(items[0], items[-1]))
         t = self._peek()
         if t.kind is not Kind.EOF:
             raise self._stray(t)
         return tree
+
+    def _at_link(self) -> bool:
+        """A comma, or a word that links a condition: ``\\text{ for } 0 \\le t < 2``"""
+        t = self._peek()
+        return t.is_char(",") or (t.kind is Kind.TEXT and _words(t) in vocab.LINK_WORDS)
+
+    def _next_item(self) -> Raw | None:
+        """The item after a comma or a word; None for ``\\text{ for all } t``."""
+        if self._peek().is_char(","):
+            self._note_comma(self._pos)
+            self._advance()
+        words = ""
+        if self._peek().kind is Kind.TEXT and _words(self._peek()) in vocab.LINK_WORDS:
+            words = _words(self._advance())
+        item = self._expr(0)
+        return None if words in ("for all", "for every") and isinstance(item, RLetter) else item
 
     def _note_comma(self, i: int) -> None:
         """Record ``1,5`` (digits right before and after a top-level comma;
@@ -366,10 +387,16 @@ class Parser:
                         _span(last, t),
                         "parse-adjacent-numbers",
                     )
-                _extend(factors, ops, "juxt", self._expr(BP_JUXT, fn_arg=fn_arg))
+                after = self._expr(BP_JUXT, fn_arg=fn_arg)
+                if not _is_argument(last, after):  # (f * g)(t) is f * g
+                    _extend(factors, ops, "juxt", after)
             elif lbp == BP_MUL:
                 op = self._advance().text
                 _extend(factors, ops, _OP_NAMES.get(op, op), self._expr(BP_MUL))
+            elif lbp == BP_STAR:
+                self._advance()
+                left, right = _freeze_product(factors, ops), self._expr(BP_STAR)
+                factors, ops = [RConvolution(left, right, _span(left, right))], []
             elif lbp == BP_POW:  # len(factors) == 1, see above
                 if t.is_char("'"):
                     factors[-1] = self._prime(factors[-1])
@@ -496,7 +523,9 @@ class Parser:
                 raise self._bad_transform(head, _span(op, script))
         if not self._peek().is_char("([{"):
             raise self._bad_transform(head, head.span)
+        before, self._convolves = self._convolves, kind == "laplace"
         body = self._group(self._advance())
+        self._convolves = before
         target = None
         if self._peek().is_char("(") and not self._peek().space:
             target = self._group(self._advance())
@@ -1439,6 +1468,8 @@ class Parser:
         if self._delims and self._delims[-1] == PIECE and _ends_piece(t):
             return 0
         if k is Kind.TEXT:
+            if not self._delims and _words(t) in vocab.LINK_WORDS:
+                return 0
             raise self._misplaced_phrase(t)
         if k is Kind.LETTER:
             if self._is_differential(self._pos) or (fn_arg and self._pos in self._forms):
@@ -1461,6 +1492,8 @@ class Parser:
                 return 0
             if c == "/":
                 return BP_MUL
+            if c == "*" and self._convolves:
+                return 0 if fn_arg else BP_STAR
             if c == ";" and self._delims and self._delims[-1] == "(":
                 return 0  # \\Pi(n; \\varphi \\mid m): an argument separator
             if c == "|":
@@ -1470,6 +1503,8 @@ class Parser:
             elif c not in "([{":
                 raise self._reject(t)
         elif k is Kind.CMD:
+            if t.text == "ast" and self._convolves:
+                return 0 if fn_arg else BP_STAR
             if t.text in vocab.MULTIPLY:
                 return BP_MUL
             if t.text in vocab.RELATIONS:
@@ -1526,7 +1561,8 @@ class Parser:
     def _unsupported_text(self, t: Token) -> ParseError:
         return ParseError(
             f"`{self._show(t)}` is not supported: the only words the input reads are "
-            "`\\text{about }` before an axis, as in `y=x^2,\\ y=x,\\ \\text{about } y=-1`.",
+            "`\\text{about }` before an axis, as in `y=x^2,\\ y=x,\\ \\text{about } y=-1`, and "
+            "`\\text{ for }`, `\\text{ where }`, `\\text{ with }` and such before a condition.",
             t.span,
             "parse-unsupported-text",
         )
@@ -1808,6 +1844,16 @@ class Parser:
 def _words(t: Token) -> str:
     """The words of ``\\text{…}``, without spaces and punctuation around them."""
     return " ".join(t.text.split()).lower().strip(" ,.:;")
+
+
+def _is_argument(f: Raw, group: Raw) -> bool:
+    """``(t)`` after ``(f * g)``"""
+    return (
+        isinstance(f, RGroup)
+        and isinstance(strip(f), RConvolution)
+        and isinstance(group, RGroup)
+        and isinstance(strip(group), RLetter)
+    )
 
 
 def _is_separator(t: Token) -> bool:

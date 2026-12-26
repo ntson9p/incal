@@ -318,6 +318,15 @@ class RTransform:
 
 
 @dataclass(frozen=True, slots=True)
+class RConvolution:
+    """``f(t) * g(t)`` in a Laplace transform: ``\\int_0^t f(\\tau)g(t-\\tau)\\,d\\tau``."""
+
+    left: Raw
+    right: Raw
+    span: Span
+
+
+@dataclass(frozen=True, slots=True)
 class RSwitch:
     """The unit step function or the unit impulse (:mod:`incal.parse.switches`):
     ``kind`` is ``step`` or ``impulse``, ``style`` its notation, ``arg`` what stands
@@ -379,6 +388,7 @@ type Raw = (
     | RText
     | RSystem
     | RTransform
+    | RConvolution
     | RSwitch
     | RPieces
     | RJoined
@@ -420,6 +430,8 @@ def children(raw: Raw) -> tuple[Raw, ...]:
         return raw.rows
     if isinstance(raw, RTransform):
         return (raw.body,) if raw.target is None else (raw.body, raw.target)
+    if isinstance(raw, RConvolution):
+        return (raw.left, raw.right)
     if isinstance(raw, RSwitch):
         return (raw.arg,) if raw.index is None else (raw.index, raw.arg)
     if isinstance(raw, RPieces):

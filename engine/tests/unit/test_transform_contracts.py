@@ -300,7 +300,7 @@ def test_a_period_and_conditions() -> None:
         (r"\mathcal{L}\{\mathcal{L}\{t\}\}", "auto", "route-transform-inside"),
         (r"\mathcal{L}\{it\}", "auto", "route-transform-real"),
         (r"\mathcal{L}\{tf(t)\},\ f(t)=t,\ f(t+2)=f(t)", "auto", "route-transform-period"),
-        (r"\mathcal{L}\{e^{at}\},\ t>0", "auto", "route-conditions-variable"),
+        (r"\mathcal{L}\{e^{at}\},\ t>2", "auto", "route-conditions-variable"),
         (r"\begin{cases} t & t<2 \\ 0 & t\ge 2 \end{cases}", "auto", "route-pieces-later"),
         (r"\begin{cases} t & t<2 \\ 0 & t\ge 2 \end{cases}", "integrate", "route-pieces-later"),
         (r"\begin{cases} t & t<2 \\ 0 & t\ge 2 \end{cases}", "differentiate", "route-pieces-later"),

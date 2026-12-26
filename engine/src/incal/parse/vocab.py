@@ -285,6 +285,11 @@ CONDITION_WORDS: frozenset[str] = frozenset(
     {"if", "for", "when", "where", "on", "as", "for all", "whenever", "if and only if"}
 )
 """Words before the condition of a piece."""
+LINK_WORDS: frozenset[str] = frozenset(
+    {"for", "for all", "for every", "if", "when", "whenever", "where", "with", "on", "given"}
+    | {"given that", "such that", "provided", "provided that"}
+)
+"""``f(t) = t \\text{ for } 0 \\le t < 2``, ``\\text{ where } a > 0``: read as a comma."""
 
 # -- friendly errors --------------------------------------------------------
 UNSUPPORTED: dict[str, str] = {

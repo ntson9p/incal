@@ -44,6 +44,7 @@ from incal.solvers.laplace.answers import answer_of, in_short
 from incal.solvers.laplace.common import (
     ONE,
     ZERO,
+    Found,
     LaplaceError,
     Work,
     depends,
@@ -296,6 +297,21 @@ def _value_step(
         return step("ode-values-letters", before, after, {"letters": _listed(named)})
     params: dict[str, Param] = {"values": _listed(said), "letters": _listed(named)}
     return step("ode-values-some", before, after, params)
+
+
+def with_given_values(w: Work, found: Found, given: Sequence[Given]) -> Found:
+    """The transform with ``y(0) = 1`` and ``y'(0) = 2`` put in."""
+    places = {start_value(w, Apply(g.name, (w.t,)), g.order): g.value for g in given}
+    after = _put_in(found.value, places)
+    if after == found.value:
+        return found
+    is_name = is_transform_name(w.names)
+    parts = linear(after, is_name)
+    if parts is not None:
+        fronts = [product(coefficient(c, w.s), y) for y, c in parts.parts]
+        after = total(*fronts, *terms_of(facing(expand(neat(total(*parts.rest))), w.s)))
+    said = _listed([Eq(place, value) for place, value in places.items()])
+    return found.then(after, lambda a, b: step("ode-values", a, b, {"values": said}))
 
 
 # -- Y(s) ----------------------------------------------------------------------------------
@@ -594,4 +610,4 @@ def _value_at(w: Work, f: Expr, g: Given) -> Expr:
     return tidy(expand(worked_out(substitute(value, {w.t: g.at}))))
 
 
-__all__ = ["Solved", "by_laplace", "check_linear"]
+__all__ = ["Solved", "by_laplace", "check_linear", "with_given_values"]
