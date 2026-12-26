@@ -5,6 +5,7 @@ r"""Places on a line in order, and functions without bars between them.
 from __future__ import annotations
 
 from collections.abc import Iterator, Sequence
+from dataclasses import replace
 from fractions import Fraction
 from itertools import pairwise
 from typing import Final
@@ -27,6 +28,8 @@ PI: Final = Const(ConstKind.PI)
 MAX_TURNS: Final = 20
 """Zeros of ``\\sin ax`` that are looked for on each side of 0."""
 MAX_PARTS: Final = 12
+MAX_DEPTH: Final = 4
+"""Bars inside of bars"""
 SWITCHES: Final = ("abs", "step")
 
 
@@ -45,7 +48,40 @@ def order(a: Expr, b: Expr, given: Sequence[Expr]) -> int:
 
 
 def without_bars(parts: Sequence[Part], x: Sym, given: Sequence[Expr]) -> tuple[Part, ...]:
-    """The function on smaller parts, each without ``|u|`` and ``u(x - a)``."""
+    """The function on smaller parts, each without ``|u|`` and ``u(x - a)``: for ``|1 - |x||``
+    first the bars inside of the others"""
+    parts = [replace(p, f=with_bars(p.f)) for p in parts]
+    for _ in range(MAX_DEPTH):
+        parts = _once(parts, x, given)
+        if not any(_switches(p.f) for p in parts):
+            return tuple(_joined(parts))
+    raise UnsupportedError("bars inside of bars")
+
+
+def with_bars(e: Expr) -> Expr:
+    """``|x|`` for ``\\sqrt{x^2}``, and ``|x|^3`` for ``(x^2)^{3/2}``"""
+    children = e.children()
+    if not children:
+        return e
+    new = tuple(with_bars(c) for c in children)
+    e = e if new == children else e.rebuild(new)
+    if isinstance(e, Root):
+        base, exp = e.radicand, Fraction(1) / (rational_value(e.index) or 1)
+    elif isinstance(e, Pow):
+        base, exp = e.base, rational_value(e.exp) or Fraction(0)
+    else:
+        return e
+    if exp.denominator == 1 or not isinstance(base, Pow) or not free_letters(base.base):
+        return e
+    inner = rational_value(base.exp)
+    if inner is None or inner.denominator != 1 or inner % 2 or (inner * exp).denominator != 1:
+        return e
+    k = inner * exp
+    bar: Expr = Apply("abs", (base.base,))
+    return bar if k == 1 else Pow(base.base if k % 2 == 0 else bar, num(k))
+
+
+def _once(parts: Sequence[Part], x: Sym, given: Sequence[Expr]) -> list[Part]:
     out: list[Part] = []
     for p in parts:
         inside: list[Expr] = []
@@ -57,7 +93,7 @@ def without_bars(parts: Sequence[Part], x: Sym, given: Sequence[Expr]) -> tuple[
         out += [Part(a, b, _opened(p.f, x, (a, b), given)) for a, b in pairwise(ends)]
         if len(out) > MAX_PARTS:
             raise UnsupportedError("too many parts")
-    return tuple(_joined(out))
+    return out
 
 
 def _joined(parts: list[Part]) -> list[Part]:
@@ -72,8 +108,13 @@ def _joined(parts: list[Part]) -> list[Part]:
 
 
 def _switches(f: Expr) -> list[Expr]:
+    """The functions inside of bars and steps that have no bars or steps themselves"""
     found = (n.args[0] for _, n in f.walk() if isinstance(n, Apply) and n.fn in SWITCHES)
-    return [u for u in dict.fromkeys(found) if free_letters(u)]
+    return [u for u in dict.fromkeys(found) if free_letters(u) and not _has_switch(u)]
+
+
+def _has_switch(e: Expr) -> bool:
+    return any(isinstance(n, Apply) and n.fn in SWITCHES for _, n in e.walk())
 
 
 def _in_order(places: list[Expr], given: Sequence[Expr]) -> list[Expr]:
@@ -140,7 +181,7 @@ def _other_zeros(u: Expr, x: Sym) -> Iterator[Expr]:
 
 def _opened(f: Expr, x: Sym, ends: tuple[Expr, Expr], given: Sequence[Expr]) -> Expr:
     """``-x`` for ``|x|`` on the left of 0"""
-    if isinstance(f, Apply) and f.fn in SWITCHES:
+    if isinstance(f, Apply) and f.fn in SWITCHES and not _has_switch(f.args[0]):
         u = f.args[0]
         middle = quotient(total(*ends), Int(2))
         at = evaluated(neat(substitute(u, {x: neat(middle)})))
@@ -149,12 +190,11 @@ def _opened(f: Expr, x: Sym, ends: tuple[Expr, Expr], given: Sequence[Expr]) -> 
             raise UnsupportedError("a sign that is not known")
         if f.fn == "step":
             return Int(int(sign > 0))
-        inner = _opened(u, x, ends, given)
-        return inner if sign > 0 else minus(inner)
+        return u if sign > 0 else minus(u)
     if isinstance(f, Pow) and isinstance(f.base, Apply) and f.base.fn == "abs":
         q = rational_value(f.exp)
-        if q is not None and q.denominator == 1 and q % 2 == 0:
-            return Pow(_opened(f.base.args[0], x, ends, given), f.exp)
+        if q is not None and q.denominator == 1 and q % 2 == 0 and not _has_switch(f.base.args[0]):
+            return Pow(f.base.args[0], f.exp)
     children = f.children()
     if not children:
         return f
@@ -162,4 +202,4 @@ def _opened(f: Expr, x: Sym, ends: tuple[Expr, Expr], given: Sequence[Expr]) -> 
     return new if new == f else product(new)
 
 
-__all__ = ["is_nothing", "order", "without_bars"]
+__all__ = ["is_nothing", "order", "with_bars", "without_bars"]

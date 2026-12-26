@@ -189,3 +189,22 @@ def test_series_in_another_form(problem: str, series: str, *, right: bool) -> No
     q = question("fourier_series", "f(x)=" + problem)
     found = Checker(q).answer(parse_latex(series, task="fourier_series").expr)
     assert (found.status in GOOD) == right, found
+
+
+@pytest.mark.parametrize(
+    ("problem", "other"),
+    [
+        (r"|1-|x||,\ -3<x<3", r"|1-x|,\ -3<x<3"),
+        (r"|1-|x||,\ -3<x<3", r"\begin{cases}1-x & -3<x<1\\ x-1 & 1<x<3\end{cases}"),
+        (r"\sqrt{x^2},\ -2<x<2", r"x,\ -2<x<2"),
+        (r"x\sqrt{x^2},\ -2<x<2", r"x^2,\ -2<x<2"),
+        (r"u(1-|x|),\ -2<x<2", r"u(1-x),\ -2<x<2"),
+    ],
+)
+def test_functions_that_are_the_same_for_positive_x_only(problem: str, other: str) -> None:
+    """The first one was accepted once: ``1 - |x|`` has the values of a line at 0, 1 and 2."""
+    document = solve("f(x)=" + other, "fourier_series")
+    assert document["status"] == "full_steps"
+    series = parse_latex(document["answer"]["latex"], task="fourier_series").expr
+    assert Checker(question("fourier_series", "f(x)=" + other)).answer(series).status in GOOD
+    assert Checker(question("fourier_series", "f(x)=" + problem)).answer(series).status not in GOOD

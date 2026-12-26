@@ -53,10 +53,12 @@ from incal.ir.nodes import (
     Neg,
     Piecewise,
     Pow,
+    Root,
     Sum,
     Sym,
     Tuple,
 )
+from incal.ir.normal import rational_value
 from incal.ir.sequences import is_element
 from incal.ir.subst import free_letters, substitute
 from incal.verify.check import conditions_hold, seed_for, verify_step
@@ -155,6 +157,10 @@ def _switches(f: Expr, x: Sym) -> list[Expr]:
     for _, n in f.walk():
         if isinstance(n, Apply) and n.fn in ("abs", "step"):
             out.append(n.args[0])
+        elif isinstance(n, (Root, Pow)):
+            base = n.radicand if isinstance(n, Root) else n.base
+            if isinstance(base, Pow) and _has_root(n, x):  # \\sqrt{(x-1)^2}
+                out.append(base.base)
         elif isinstance(n, Piecewise):
             for _, c in n.pieces:
                 for _, r in c.walk():
@@ -170,9 +176,13 @@ def _zeros(g: Expr, x: Sym, low: Mpf, high: Mpf) -> list[Mpf]:
             raise UnsupportedError("a function without a value")
         return mpmath.re(v)
 
-    a, b, c = (value(mpmath.mpf(k)) for k in (0, 1, 2))
-    if abs(c - 2 * b + a) < mpmath.mpf(10) ** -30 and abs(b - a) > mpmath.mpf(10) ** -30:
-        return [-a / (b - a)]
+    if not any(isinstance(n, (Apply, Piecewise)) and not n.free_of(x) for _, n in g.walk()):
+        # 1 - |x| has the values of a line at 0, 1 and 2, so its form counts too
+        a, b, c = (value(mpmath.mpf(k)) for k in (0, 1, 2))
+        if abs(c - 2 * b + a) < mpmath.mpf(10) ** -30 and abs(b - a) > mpmath.mpf(10) ** -30:
+            other = value(mpmath.mpf("-1.7"))
+            if abs(other - a + (b - a) * mpmath.mpf("1.7")) < mpmath.mpf(10) ** -30:
+                return [-a / (b - a)]
     step = (high - low) / SAMPLES
     grid = [low + step * k for k in range(SAMPLES + 1)]
     values = [value(p) for p in grid]
@@ -181,6 +191,18 @@ def _zeros(g: Expr, x: Sym, low: Mpf, high: Mpf) -> list[Mpf]:
         if u * v < 0:
             out.append(mpmath.findroot(value, (p, q), solver="ridder", tol=mpmath.mpf(10) ** -70))
     return out
+
+
+def _has_root(f: Expr, x: Sym) -> bool:
+    """A power of a function of ``x`` that is not a whole number"""
+    for _, n in f.walk():
+        if isinstance(n, Root) and not n.radicand.free_of(x):
+            return True
+        if isinstance(n, Pow) and not n.base.free_of(x):
+            q = rational_value(n.exp)
+            if q is None or q.denominator != 1:
+                return True
+    return False
 
 
 def _opened(f: Expr, at: Mapping[Sym, Mpf]) -> Expr:
@@ -274,6 +296,8 @@ class Truth:
         """All terms with their ends; ``None`` when a part is no sum of known terms."""
         out = []
         for c in self.cells:
+            if c.low < 0 and _has_root(c.f, self.q.x):
+                return None  # the reader is made for x >= 0, where \\sqrt{x^2} is x
             try:
                 got = Reader(self.q.x).read(c.f)
             except UnsupportedError:
@@ -458,8 +482,8 @@ class Waves:
     def _number_of(self, u: Expr, env: dict[Sym, Mpf], *, turned: bool = False) -> int:
         """``m`` for ``u = mwx``"""
         x = self.truth.q.x
-        at = [self._value(u, {**env, x: mpmath.mpf(p)}) for p in (0, 1, 3)]
-        if abs(at[0]) > AGREE or abs(at[2] - 3 * at[1]) > AGREE:
+        at = [self._value(u, {**env, x: mpmath.mpf(p)}) for p in (0, 1, 3, -2)]
+        if max(abs(at[0]), abs(at[2] - 3 * at[1]), abs(at[3] + 2 * at[1])) > AGREE:
             raise UnsupportedError("a wave with a phase")
         m = at[1] / self.truth.speed
         if turned:
