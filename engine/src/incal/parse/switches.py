@@ -1,0 +1,253 @@
+r"""The unit step function and the unit impulse in the input (ADR-0021 §3).
+
+``u(t-2)`` is a product in ``5u(t-2) = 1`` and the unit step function in a Laplace
+transform and in a differential equation. This module finds the second kind and turns
+it into one node before letters get their meaning, so that ``u`` and ``\delta'(t)`` are
+never taken for unknown functions.
+
+A letter is read this way when
+
+* it is ``u``, ``U``, ``H`` or ``\theta`` (step) or ``\delta`` (impulse),
+* it stands in ``\mathcal{L}\{…\}``, in a differential equation for another letter, or
+  the client asked for a transform,
+* each time it occurs, brackets with the variable in them follow (``y'' + uy = u(t)``
+  keeps its product), and
+* it is not an unknown function itself (``u'' + u = 0``, ``\delta'' + \delta = 0``).
+
+``u_{2}(t)`` is ``u(t-2)``. The names ``\mathcal{U}``, ``\operatorname{Heaviside}``,
+``\operatorname{UnitStep}`` and ``\operatorname{DiracDelta}`` have no other meaning.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass, replace
+from typing import Final
+
+from incal.parse import vocab
+from incal.parse.differentials import numbered_order, walk
+from incal.parse.errors import Span
+from incal.parse.raw import (
+    RAtom,
+    Raw,
+    RCall,
+    RDeriv,
+    RGroup,
+    RIndexed,
+    RLetter,
+    RNum,
+    RPow,
+    RPrime,
+    RProduct,
+    RSwitch,
+    RTransform,
+    map_children,
+    strip,
+)
+
+STEP_LETTERS: Final[dict[str, str]] = {"u": "u", "U": "U", "H": "H", "theta": "theta"}
+"""The letters of the unit step function and the hint of their notation."""
+STEP_NAMES: Final[dict[str, str]] = {
+    vocab.SCRIPT_U: "script",
+    "Heaviside": "H",
+    "UnitStep": "u",
+}
+IMPULSE_LETTER: Final = "delta"
+IMPULSE_NAMES: Final = ("DiracDelta",)
+SWITCH_NAMES: Final = (*STEP_NAMES, *IMPULSE_NAMES)
+"""Names that always need brackets after them."""
+INDEXED: Final = ("u", vocab.SCRIPT_U, IMPULSE_LETTER)
+"""``u_{a}(t)`` and ``\\delta_{a}(t)``: the place as an index."""
+TIME_LETTERS: Final = ("t", "x", "tau", "z")
+"""Letters that a step function depends on when nothing names its variable."""
+SHOWN: Final[dict[str, str]] = {"theta": "θ", "delta": "δ"}
+
+
+@dataclass(frozen=True, slots=True)
+class Reading:
+    """A letter read as a step function or an impulse, where it first stands."""
+
+    kind: str
+    letter: str
+    span: Span
+    product: bool
+    """The client chose the product."""
+
+
+def with_switches(root: Raw, overrides: Mapping[str, str], task: str) -> tuple[Raw, list[Reading]]:
+    """``root`` with a node for each unit step and impulse, and what was read."""
+    finder = _Finder(root, overrides, task)
+    return finder.read(root, task == "laplace" or finder.differential), finder.found
+
+
+class _Finder:
+    def __init__(self, root: Raw, overrides: Mapping[str, str], task: str) -> None:
+        self.overrides = overrides
+        self.found: list[Reading] = []
+        self.unknown = unknown_letters(root)
+        others = [n for n in self.unknown if n != IMPULSE_LETTER]
+        if others or task == "laplace" or any(isinstance(r, RTransform) for r in walk(root)):
+            self.unknown = others  # \delta'(t) beside another function is an impulse
+        self.differential = bool(self.unknown)
+        self.bare = _bare_letters(root)
+
+    def read(self, raw: Raw, active: bool) -> Raw:
+        if isinstance(raw, RTransform):
+            body = self.read(raw.body, raw.kind == "laplace")
+            target = None if raw.target is None else self.read(raw.target, active)
+            return replace(raw, body=body, target=target)
+        out = map_children(raw, lambda kid: self.read(kid, active))
+        if isinstance(out, RProduct):
+            return self._product(_spliced(raw, out), active)
+        if isinstance(out, RCall) and isinstance(out.arg, RProduct):
+            return _cut(out)
+        return out
+
+    def _product(self, raw: RProduct, active: bool) -> Raw:
+        factors: list[Raw] = []
+        ops: list[str] = []
+        i, n = 0, len(raw.factors)
+        while i < n:
+            if i:
+                ops.append(raw.ops[i - 1])
+            joined = None
+            if i + 1 < n and raw.ops[i] == "juxt":
+                joined = self._joined(raw.factors[i], raw.factors[i + 1], active)
+            factors.append(raw.factors[i] if joined is None else joined)
+            i += 1 if joined is None else 2
+        return factors[0] if len(factors) == 1 else RProduct(tuple(factors), tuple(ops), raw.span)
+
+    def _joined(self, f: Raw, g: Raw, active: bool) -> Raw | None:
+        """``u(t-2)`` or ``u(t-2)^2`` for the factors ``u`` and ``(t-2)``."""
+        if isinstance(g, RPow):
+            inner = self._joined(f, g.base, active)
+            return None if inner is None else RPow(inner, g.exp, (f.span[0], g.span[1]))
+        if not (isinstance(g, RGroup) and g.bracket in ("(", "[")):
+            return None
+        order, base = _order(f)
+        name, index = _name_of(base)
+        if name is None:
+            return None
+        style = STEP_NAMES.get(name) or STEP_LETTERS.get(name)
+        impulse = name == IMPULSE_LETTER or name in IMPULSE_NAMES
+        if not impulse and (style is None or order):
+            return None
+        if index is not None and name not in INDEXED:
+            return None
+        span = (f.span[0], g.span[1])
+        kind = "impulse" if impulse else "step"
+        if name in STEP_LETTERS or name == IMPULSE_LETTER:
+            if not (active and self._fits(name, g, indexed=index is not None)):
+                return None
+            product = self.overrides.get(f"unit-{kind}") == "product"
+            if all(r.letter != name for r in self.found):
+                self.found.append(Reading(kind, name, span, product))
+            if product:
+                return None
+        return RSwitch(kind, style or "", g.inner, index, order, span)
+
+    def _fits(self, name: str, group: RGroup, *, indexed: bool) -> bool:
+        if any(n.partition("_")[0] == name for n in (*self.unknown, *self.bare)):
+            return False
+        letters = {r.name for r in walk(group.inner) if isinstance(r, (RLetter, RAtom))}
+        if letters & {*self.unknown} or not letters & {*TIME_LETTERS}:
+            return False
+        return not indexed or isinstance(strip(group), (RLetter, RAtom))
+
+
+def _order(f: Raw) -> tuple[int, Raw]:
+    """How often ``\\delta'`` or ``\\delta^{(3)}`` is differentiated, and the letter."""
+    if isinstance(f, RPrime) and not f.dots:
+        return f.order, f.base
+    if (order := numbered_order(f)) is not None and isinstance(f, RPow):
+        return order, f.base
+    return 0, f
+
+
+def _name_of(raw: Raw) -> tuple[str | None, Raw | None]:
+    """The letter and its index: ``u``, ``u_{2}``, ``u_{2\\pi}``."""
+    if isinstance(raw, RIndexed):
+        return raw.name, raw.index
+    if not isinstance(raw, (RLetter, RAtom)):
+        return None, None
+    name, _, index = raw.name.partition("_")
+    if not index:
+        return name, None
+    if index.isdigit():
+        return name, RNum(index, raw.span)
+    return name, RAtom(index, raw.span) if index in vocab.GREEK else RLetter(index, raw.span)
+
+
+def unknown_letters(root: Raw) -> list[str]:
+    """The letters that are differentiated somewhere in the input."""
+    out: list[str] = []
+    for raw in walk(root):
+        base: Raw | None = None
+        if isinstance(raw, RPrime) or numbered_order(raw) is not None:
+            assert isinstance(raw, (RPrime, RPow))
+            base = strip(raw.base)
+        elif isinstance(raw, RDeriv):
+            base = strip(raw.operand)
+            if isinstance(base, RProduct):  # \\frac{d}{dt}(y(t))
+                base = base.factors[0]
+        if isinstance(base, (RLetter, RAtom)) and base.name not in out:
+            out.append(base.name)
+    return out
+
+
+def _bare_letters(root: Raw) -> list[str]:
+    """The letters of :data:`STEP_LETTERS` that stand somewhere without brackets
+    after them."""
+    called = set()  # identities; membership only
+    for raw in walk(root):
+        if isinstance(raw, RProduct):
+            for i, (f, g) in enumerate(zip(raw.factors, raw.factors[1:], strict=False)):
+                core = g.base if isinstance(g, RPow) else g
+                if raw.ops[i] == "juxt" and isinstance(core, RGroup) and core.bracket in "([":
+                    called.add(id(_order(f)[1]))
+    names = (*STEP_LETTERS, IMPULSE_LETTER)
+    found = [r for r in walk(root) if isinstance(r, (RLetter, RAtom)) and id(r) not in called]
+    return [r.name for r in found if r.name in names]
+
+
+def _cut(call: RCall) -> Raw:
+    """``\\sin t u(t-2)`` is ``\\sin(t) u(t-2)``: a step function is not a part of the
+    argument before it."""
+    assert isinstance(call.arg, RProduct)
+    arg = call.arg
+    k = next((i for i, f in enumerate(arg.factors) if i and _is_switch(f)), None)
+    if k is None:
+        return call
+    first: Raw = arg.factors[0]
+    if k > 1:
+        first = RProduct(arg.factors[:k], arg.ops[: k - 1], _around(arg.factors[:k]))
+    rest = arg.factors[k:]
+    head = replace(call, arg=first, span=(call.span[0], first.span[1]))
+    return RProduct((head, *rest), ("juxt", *arg.ops[k:]), (call.span[0], arg.span[1]))
+
+
+def _is_switch(raw: Raw) -> bool:
+    return isinstance(raw, RSwitch) or (isinstance(raw, RPow) and isinstance(raw.base, RSwitch))
+
+
+def _around(factors: tuple[Raw, ...]) -> Span:
+    return (factors[0].span[0], factors[-1].span[1])
+
+
+def _spliced(before: Raw, after: RProduct) -> RProduct:
+    """The factors of a call that was cut stand in the product around it."""
+    assert isinstance(before, RProduct)
+    factors: list[Raw] = []
+    ops: list[str] = []
+    for i, (old, new) in enumerate(zip(before.factors, after.factors, strict=True)):
+        if i:
+            ops.append(after.ops[i - 1])
+        if isinstance(old, RCall) and isinstance(new, RProduct):
+            factors.extend(new.factors)
+            ops.extend(new.ops)
+        else:
+            factors.append(new)
+    return RProduct(tuple(factors), tuple(ops), after.span)
+
+
+__all__ = ["SHOWN", "SWITCH_NAMES", "Reading", "unknown_letters", "with_switches"]

@@ -54,13 +54,17 @@ MAX_LENGTH = 4096
 """Longest accepted input, in characters."""
 
 
-def parse_latex(source: str, overrides: Mapping[str, str] | None = None) -> ParseResult:
+def parse_latex(
+    source: str, overrides: Mapping[str, str] | None = None, *, task: str = ""
+) -> ParseResult:
     """Parse a LaTeX math string into IR plus the assumptions made.
 
     ``overrides`` maps an assumption id to one of its alternatives
     (``{"log-base-10": "natural"}``; docs/04 §3): the parser then takes that
     reading, and lists it as the assumption made. Unknown ids or readings
-    raise ``parse-bad-override``.
+    raise ``parse-bad-override``. ``task``: a transform that the client asked
+    for (``laplace``, ``inverse_laplace``): letters such as ``u`` in ``u(t-2)`` are
+    then read as in ``\\mathcal{L}\\{u(t-2)\\}`` (ADR-0021 §3).
 
     Raises :class:`ParseError` (with ``key``, ``message`` and a ``span`` into
     ``source``) for anything outside the supported subset.
@@ -81,7 +85,7 @@ def parse_latex(source: str, overrides: Mapping[str, str] | None = None) -> Pars
             extra.extend(
                 _comma(source, t.span, "decimal") for t in numbers if "," in _text(source, t.span)
             )
-        expr, assumptions = interpret(raw, source=source, overrides=chosen, extra=extra)
+        expr, assumptions = interpret(raw, source=source, overrides=chosen, extra=extra, task=task)
     except RecursionError:  # backstop; MAX_DEPTH normally triggers first
         raise ParseError(
             "The expression is nested too deeply.", (0, len(source)), "parse-too-deep"

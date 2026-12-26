@@ -38,12 +38,14 @@ from incal.ir.nodes import (
     Ne,
     Neg,
     Or,
+    Piecewise,
     Pow,
     Rat,
     Root,
     SetKind,
     Sym,
     Table,
+    Transform,
     Tuple,
     Union,
     Wild,
@@ -51,6 +53,7 @@ from incal.ir.nodes import (
     int_text,
 )
 from incal.ir.sequences import is_subscript
+from incal.ir.transforms import step_name
 from incal.present.latex import (
     MAX_PRIMES,
     PREC_ADD,
@@ -143,6 +146,11 @@ def _node(e: Expr) -> str:
             return f"{e.fn}_{_p(e.args[0], PREC_ATOM)}"
         if e.fn == "factorial":
             return f"{_p(e.args[0], PREC_ATOM)}!"
+        if e.fn == "step":
+            name = step_name(e).replace("script", "U")
+            return f"{name}({_p(e.args[0], 0)})"
+        if e.fn == "impulse" and len(e.args) > 1:
+            return f"delta^({_p(e.args[1], 0)})({_p(e.args[0], 0)})"
         name = _TEXT_NAMES.get(e.fn, e.fn)
         return f"{name}({', '.join(_p(a, 0) for a in e.args)})"
     if isinstance(e, Derivative) and primed_dependent(e) is not None:
@@ -173,6 +181,14 @@ def _node(e: Expr) -> str:
         return f"at({_p(e.expr, 0)}, {e.var.name} = {_p(e.point, 0)})"
     if isinstance(e, Bounds):
         return f"bounds({_p(e.expr, 0)}, {e.var.name}, {_p(e.lower, 0)}, {_p(e.upper, 0)})"
+    if isinstance(e, Transform):
+        name = "laplace" if e.kind == "laplace" else "inverse_laplace"
+        return f"{name}({_p(e.expr, 0)}, {e.var.name}, {_p(e.target, 0)})"
+    if isinstance(e, Piecewise):
+        parts = [f"{_p(v, 0)} for {_p(c, 0)}" for v, c in e.pieces]
+        return (
+            "piecewise(" + "; ".join(p.replace("for otherwise", "otherwise") for p in parts) + ")"
+        )
     if isinstance(e, Table):
         rows = [e.header, *e.rows]
         return "; ".join(" | ".join(_p(c, 0) for c in r) for r in rows)
@@ -255,6 +271,7 @@ def _claim(e: Claim) -> str:
 
 
 _TEXT_NAMES = {
+    "impulse": "delta",
     "Gamma": "gamma",
     "uppergamma": "gamma",  # gamma(a, x), as in Maxima and Giac
     "FresnelS": "fresnelS",

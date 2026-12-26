@@ -404,6 +404,7 @@ KNOWN_FUNCTIONS: frozenset[str] = (
             "polygamma",
         }
     )
+    | frozenset({"step", "impulse"})
 )
 """Built-in function names. ``log`` takes ``(base, x)`` and ``polylog``
 ``(s, z)``; the functions in :data:`ARITIES` take the numbers of arguments
@@ -438,6 +439,10 @@ and ``C(x)``, the polylogarithm ``\\operatorname{Li}_s(z)``, and:
 (ADR-0019 §4), with values for whole ``n \\ge 0`` and whole ``k \\ge 0``
 only (:data:`COMBINATORIAL`).
 
+``step(u)`` is the unit step function, 0 for ``u < 0`` and 1 for ``u \\ge 0``,
+and ``impulse(u)`` the unit impulse ``δ(u)``, ``impulse(u, n)`` its ``n``-th
+derivative (ADR-0021; :data:`SWITCHES`). The impulse has no values.
+
 Their values are mpmath's (:mod:`incal.verify.evaluate`)."""
 
 ARITIES: dict[str, tuple[int, ...]] = {
@@ -452,6 +457,8 @@ ARITIES: dict[str, tuple[int, ...]] = {
     "polygamma": (2,),
     "factorial": (1,),
     "binomial": (2,),
+    "step": (1,),
+    "impulse": (1, 2),
 }
 """Numbers of arguments of the built-in functions with more than one, or
 with a choice (``EllipticE(m)`` and ``EllipticE(φ, m)``); ``log`` and
@@ -461,10 +468,14 @@ COMBINATORIAL: frozenset[str] = frozenset({"factorial", "binomial"})
 """Functions of whole numbers with their own notation, ``n!`` and
 ``\\binom{n}{k}``: never read or written by their names."""
 
+SWITCHES: frozenset[str] = frozenset({"step", "impulse"})
+"""The unit step function and the unit impulse, written ``u(t - 2)`` and
+``\\delta(t - 2)`` (:mod:`incal.ir.switches`)."""
+
 SPECIAL_FUNCTIONS: frozenset[str] = frozenset(
     {"erf", "erfc", "erfi", "Si", "Ci", "Shi", "Chi", "Ei", "li", "Gamma"}
     | {"FresnelS", "FresnelC", "polylog"}
-    | (set(ARITIES) - COMBINATORIAL)
+    | (set(ARITIES) - COMBINATORIAL - SWITCHES)
 )
 """The special functions among :data:`KNOWN_FUNCTIONS`: always printed with
 brackets, ``\\operatorname{erf}(x)``."""
@@ -634,6 +645,64 @@ class Bounds(Expr):
         if not isinstance(var, Sym):
             raise TypeError("the variable of Bounds must be a Sym")
         return Bounds(expr, var, lower, upper, self.meta)
+
+
+TRANSFORMS: frozenset[str] = frozenset({"laplace", "inverse_laplace"})
+"""The kinds of :class:`Transform`."""
+
+
+@dataclass(frozen=True, slots=True)
+class Transform(Expr):
+    """An integral transform (ADR-0021): ``\\mathcal{L}\\{expr\\}(target)``.
+
+    ``laplace``: the number ``\\int_0^\\infty e^{-s t} f(t)\\,dt`` for ``expr`` ``=
+    f(t)``, ``var`` ``= t`` and ``target`` ``= s``. ``inverse_laplace``: the value at
+    ``target`` ``= t`` of the function on ``t \\ge 0`` whose transform is ``expr`` ``=
+    F(s)``. ``var`` is bound inside ``expr``; ``target`` is any expression
+    (``\\mathcal{L}\\{\\sin t\\}(s + 1)``)."""
+
+    kind: str
+    expr: Expr
+    var: Sym
+    target: Expr
+    meta: Meta | None = field(default=_NO_META, compare=False, hash=False, repr=False)
+
+    def __post_init__(self) -> None:
+        if self.kind not in TRANSFORMS:
+            raise ValueError(f"unknown transform {self.kind!r}")
+
+    def children(self) -> tuple[Expr, ...]:
+        return (self.expr, self.var, self.target)
+
+    def rebuild(self, children: tuple[Expr, ...]) -> Expr:
+        expr, var, target = children
+        if not isinstance(var, Sym):
+            raise TypeError("the variable of a Transform must be a Sym")
+        return Transform(self.kind, expr, var, target, self.meta)
+
+    def head(self) -> tuple[object, ...]:
+        return ("Transform", self.kind)
+
+
+@dataclass(frozen=True, slots=True)
+class Piecewise(Expr):
+    """A function given in pieces (ADR-0021): the first value whose condition
+    holds. ``pieces`` are ``(value, condition)``; the last condition may be the
+    claim ``otherwise``."""
+
+    pieces: tuple[tuple[Expr, Expr], ...]
+    meta: Meta | None = field(default=_NO_META, compare=False, hash=False, repr=False)
+
+    def __post_init__(self) -> None:
+        if not self.pieces:
+            raise ValueError("a Piecewise has at least one piece")
+
+    def children(self) -> tuple[Expr, ...]:
+        return tuple(e for piece in self.pieces for e in piece)
+
+    def rebuild(self, children: tuple[Expr, ...]) -> Expr:
+        pairs = tuple(zip(children[::2], children[1::2], strict=True))
+        return Piecewise(pairs, self.meta)
 
 
 @dataclass(frozen=True, slots=True)

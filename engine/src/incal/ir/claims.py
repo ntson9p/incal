@@ -48,6 +48,8 @@ def _listed(one: str, many: str, none: str) -> Phrase:
 
 
 PHRASES: Final[dict[str, Phrase]] = {
+    # the last piece of a function in pieces (ADR-0021)
+    "otherwise": Phrase("words", "otherwise"),
     # parity and period
     "even": Phrase("subject", " is even"),
     "odd": Phrase("subject", " is odd"),

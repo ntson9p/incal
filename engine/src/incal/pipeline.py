@@ -46,6 +46,7 @@ from incal.ir.nodes import (
     EMPTY_SET,
     INTEGERS,
     REALS,
+    TRANSFORMS,
     Add,
     And,
     Apply,
@@ -87,6 +88,8 @@ from incal.pipeline_recurrence import KINDS as RECURRENCE_KINDS
 from incal.pipeline_recurrence import solve_recurrence_problem
 from incal.pipeline_series import KINDS as SERIES_KINDS
 from incal.pipeline_series import solve_series_problem
+from incal.pipeline_transforms import KINDS as TRANSFORM_KINDS
+from incal.pipeline_transforms import solve_transform_problem
 from incal.pipeline_undefined import Refusal, answer_refusal, refusal
 from incal.present.document import (
     collect_conditions,
@@ -182,7 +185,7 @@ def solve(
     bundle = load_bundle(locale)
     clock = _Clock()
     try:
-        parsed = parse_latex(latex)
+        parsed = parse_latex(latex, task=task if task in TRANSFORMS else "")
     except ParseError as err:
         clock.lap("parse")
         # The parser's message names the exact problem ("unknown command
@@ -269,6 +272,8 @@ def _solve_problem(
         )
     if problem.kind in ODE_TABLE_KINDS:
         return solve_ode_table_problem(source, problem, bundle)
+    if problem.kind in TRANSFORM_KINDS:
+        return solve_transform_problem(source, problem, bundle)
     if problem.kind in SERIES_KINDS:
         return solve_series_problem(source, problem, bundle)
     outcome = _calculus_outcome(problem, bundle.locale, clock, use_oracle, complete=complete)

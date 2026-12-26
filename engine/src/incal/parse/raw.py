@@ -9,7 +9,9 @@ turns it into IR.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Callable
+from dataclasses import dataclass, fields, replace
+from typing import Any, cast, get_args
 
 from incal.parse.errors import Span
 
@@ -303,6 +305,52 @@ class RSystem:
     span: Span
 
 
+@dataclass(frozen=True, slots=True)
+class RTransform:
+    """``\\mathcal{L}\\{body\\}(target)`` (ADR-0021): ``kind`` is ``laplace`` or
+    ``inverse_laplace``; ``var`` is the letter in ``\\mathcal{L}_{t}``."""
+
+    kind: str
+    var: RLetter | RAtom | None
+    body: Raw
+    target: Raw | None
+    span: Span
+
+
+@dataclass(frozen=True, slots=True)
+class RSwitch:
+    """The unit step function or the unit impulse (:mod:`incal.parse.switches`):
+    ``kind`` is ``step`` or ``impulse``, ``style`` its notation, ``arg`` what stands
+    in the brackets, ``index`` the ``2`` of ``u_{2}(t)`` and ``order`` the number of
+    derivatives."""
+
+    kind: str
+    style: str
+    arg: Raw
+    index: Raw | None
+    order: int
+    span: Span
+
+
+@dataclass(frozen=True, slots=True)
+class RPieces:
+    """A function given in pieces: the values, and for each its condition
+    (``None``: otherwise)."""
+
+    values: tuple[Raw, ...]
+    conditions: tuple[Raw | None, ...]
+    span: Span
+
+
+@dataclass(frozen=True, slots=True)
+class RJoined:
+    """Conditions of a piece joined by ``and`` or ``or``."""
+
+    word: str
+    items: tuple[Raw, ...]
+    span: Span
+
+
 type Raw = (
     RNum
     | RLetter
@@ -330,6 +378,10 @@ type Raw = (
     | RRel
     | RText
     | RSystem
+    | RTransform
+    | RSwitch
+    | RPieces
+    | RJoined
 )
 
 
@@ -338,6 +390,21 @@ def strip(raw: Raw) -> Raw:
     while isinstance(raw, RGroup):
         raw = raw.inner
     return raw
+
+
+def map_children(raw: Raw, change: Callable[[Raw], Raw]) -> Raw:
+    """``raw`` with ``change`` applied to each node right below it."""
+
+    def mapped(value: Any) -> Any:
+        if isinstance(value, _NODES):
+            return change(cast(Raw, value))
+        return tuple(mapped(v) for v in value) if isinstance(value, tuple) else value
+
+    new = {f.name: mapped(getattr(raw, f.name)) for f in fields(raw)}
+    return replace(raw, **new)
+
+
+_NODES: tuple[type, ...] = get_args(Raw.__value__)
 
 
 def children(raw: Raw) -> tuple[Raw, ...]:
@@ -351,6 +418,15 @@ def children(raw: Raw) -> tuple[Raw, ...]:
         return raw.items
     if isinstance(raw, RSystem):
         return raw.rows
+    if isinstance(raw, RTransform):
+        return (raw.body,) if raw.target is None else (raw.body, raw.target)
+    if isinstance(raw, RSwitch):
+        return (raw.arg,) if raw.index is None else (raw.index, raw.arg)
+    if isinstance(raw, RPieces):
+        found = zip(raw.values, raw.conditions, strict=True)
+        return tuple(r for pair in found for r in pair if r is not None)
+    if isinstance(raw, RJoined):
+        return raw.items
     if isinstance(raw, RSum):
         return (raw.first, *(term for _, _, term in raw.rest))
     if isinstance(raw, RProduct):

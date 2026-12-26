@@ -48,6 +48,7 @@ LETTER: Final = Sym("y")
 """The letter that is a function even when no derivative of its own is written."""
 
 _CALCULUS: Final = (Bounds, Integral, Limit, BigOperator, Claim)
+_OTHERWISE: Final = Claim("otherwise", ())
 _RELATIONS: Final = (Lt, Le, Gt, Ge, Ne)
 
 
@@ -58,7 +59,7 @@ def is_ode(expr: Expr) -> bool:
 
 def ode_problem(expr: Expr, task: str) -> Problem:
     """The differential equations in ``expr`` with the values given for them."""
-    if any(isinstance(n, _CALCULUS) for _, n in expr.walk()):
+    if any(isinstance(n, _CALCULUS) and n != _OTHERWISE for _, n in expr.walk()):
         raise RouteError(
             "route-ode-calculus",
             "differential equations with integrals, limits or sums in them are not supported yet",

@@ -34,6 +34,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Final
 
 from incal.parse import vocab
 from incal.parse.differentials import differential_places, numbered_order
@@ -53,10 +54,12 @@ from incal.parse.raw import (
     RGroup,
     RIndexed,
     RIntegral,
+    RJoined,
     RLetter,
     RLimit,
     RNeg,
     RNum,
+    RPieces,
     RPow,
     RPrime,
     RProduct,
@@ -64,9 +67,17 @@ from incal.parse.raw import (
     RRoot,
     RSum,
     RText,
+    RTransform,
     RTuple,
     children,
     strip,
+)
+from incal.parse.system import (
+    MAX_ROWS,
+    environment_name,
+    has_pieces,
+    skip_columns,
+    skip_dimension,
 )
 from incal.parse.tokens import Kind, Token
 
@@ -77,6 +88,9 @@ BP_NEG = 25
 BP_MUL = 30
 BP_JUXT = 35
 BP_POW = 40
+
+PIECES: Final = ("cases", "dcases", "array")
+"""Environments of a function in pieces."""
 
 MAX_DEPTH = 64
 """Maximum nesting of sub-expressions (brackets, arguments, exponents, unary
@@ -106,6 +120,15 @@ type _Differential = tuple[_Var, Span]
 
 def _is_closer(t: Token) -> bool:
     return t.is_char(")]}") or t.is_cmd("rvert", "rdot")
+
+
+PIECE: Final = "cases"
+"""Inside a value or a condition of a function in pieces."""
+
+
+def _ends_piece(t: Token) -> bool:
+    """``&``, ``\\\\``, ``\\end`` and words end a value and a condition."""
+    return t.is_char("&.;") or t.is_cmd("\\", "end") or t.kind is Kind.TEXT
 
 
 def _is_infix(t: Token) -> bool:
@@ -428,6 +451,10 @@ class Parser:
                 return self._binom()
             if t.text in vocab.DOTS:
                 return self._dots()
+            if t.text == "laplace":
+                return self._transform()
+            if t.text == "begin" or (t.text == "{" and self._tok(self._pos + 1).is_cmd("begin")):
+                return self._pieces()
         elif t.kind is Kind.CHAR:
             if t.text in _CLOSER:
                 return self._group(self._advance(), tuples=t.text == "(")
@@ -447,6 +474,107 @@ class Parser:
                 self._advance()  # +\infty, as in \int_0^{+\infty}: the plus says nothing
                 return self._nud()
         raise self._no_operand(t)
+
+    # -- transforms and functions in pieces (ADR-0021) --------------------
+    def _transform(self) -> RTransform:
+        """``\\mathcal{L}\\{f(t)\\}``, ``\\mathcal{L}^{-1}\\{F(s)\\}``, with the variable
+        ``_{t}`` and the argument ``(s)`` if they are written."""
+        head = self._advance()
+        kind, var = "laplace", None
+        while self._peek().is_char("^_"):
+            op = self._advance()
+            script = strip(self._script_group(op))
+            if op.text == "^":
+                if not (isinstance(script, RNeg) and script.arg == RNum("1", script.arg.span)):
+                    raise self._bad_transform(head, _span(op, script))
+                kind = "inverse_laplace"
+            elif isinstance(script, RLetter) or (
+                isinstance(script, RAtom) and script.name in vocab.GREEK
+            ):
+                var = script
+            else:
+                raise self._bad_transform(head, _span(op, script))
+        if not self._peek().is_char("([{"):
+            raise self._bad_transform(head, head.span)
+        body = self._group(self._advance())
+        target = None
+        if self._peek().is_char("(") and not self._peek().space:
+            target = self._group(self._advance())
+        return RTransform(kind, var, body, target, _span(head, target or body))
+
+    def _bad_transform(self, head: Token, span: Span) -> ParseError:
+        return ParseError(
+            f"`{self._show(head)}` is the Laplace transform: write `\\mathcal{{L}}\\{{f(t)\\}}`, "
+            "or `\\mathcal{L}^{-1}\\{F(s)\\}` for the inverse transform.",
+            span,
+            "parse-transform-form",
+        )
+
+    def _pieces(self) -> RPieces:
+        """``\\begin{cases} t & 0 \\le t < 2 \\\\ 0 & \\text{otherwise} \\end{cases}``."""
+        first = self._peek()
+        braced = first.is_cmd("{")
+        begin = self._tok(self._pos + braced)
+        name, i = environment_name(self._toks, self._pos + braced + 1)
+        if name not in PIECES or not has_pieces(self._toks, i):
+            raise self._reject(begin)
+        self._pos = skip_columns(self._toks, i, "{", "}", begin) if name == "array" else i
+        values: list[Raw] = []
+        conditions: list[Raw | None] = []
+        while not self._peek().is_cmd("end"):
+            if self._peek().is_cmd("\\"):  # an empty line
+                self._pos = skip_dimension(self._toks, self._pos + 1)
+                continue
+            self._push(PIECE)
+            values.append(self._expr(0))
+            conditions.append(self._condition())
+            self._pop()
+            if len(values) > MAX_ROWS:
+                raise self._bad_piece(first, f"A function has at most {MAX_ROWS} pieces.")
+            if not self._peek().is_cmd("\\", "end"):
+                raise self._bad_piece(self._peek())
+        closed, after = environment_name(self._toks, self._pos + 1)
+        if closed != name:
+            raise self._bad_piece(self._peek())
+        self._pos = after
+        if self._peek().is_cmd("rdot") or (braced and self._peek().is_cmd("}")):
+            self._pos += 1
+        self._prev = self._toks[self._pos - 1]
+        return RPieces(tuple(values), tuple(conditions), _span(first, self._prev))
+
+    def _condition(self) -> Raw | None:
+        """``& 0 \\le t < 2``, ``\\text{if } t \\ge 2``; None for ``\\text{otherwise}``."""
+        while self._peek().is_char("&,"):
+            self._advance()
+        while self._peek().kind is Kind.TEXT:
+            words = _words(self._advance())
+            if words.startswith(vocab.OTHERWISE):
+                while not (self._peek().is_cmd("\\", "end") or self._peek().kind is Kind.EOF):
+                    self._advance()  # \text{for all other } t
+                return None
+            if words and words not in vocab.CONDITION_WORDS:
+                raise self._bad_piece(self._prev or self._peek())
+        items = [self._expr(0)]
+        word = ""
+        while (t := self._peek()).kind is Kind.TEXT and (found := _words(t)) in ("and", "or"):
+            if word and found != word:
+                raise self._bad_piece(t)
+            word = found
+            self._advance()
+            items.append(self._expr(0))
+        while self._peek().is_char(",.;"):
+            self._advance()
+        if len(items) == 1:
+            return items[0]
+        return RJoined(word, tuple(items), _span(items[0], items[-1]))
+
+    def _bad_piece(self, t: Token, why: str = "") -> ParseError:
+        why = why or "Each line of a function in pieces is a value and a condition."
+        return ParseError(
+            f"{why} Write it as `\\begin{{cases}} t & t<2 \\\\ 0 & t\\ge 2 \\end{{cases}}`.",
+            t.span,
+            "parse-piece-form",
+        )
 
     def _starts_operand(self, i: int) -> bool:
         """The token at ``i`` can start an operand (an evaluation bar cannot)."""
@@ -1308,6 +1436,8 @@ class Parser:
         if k is Kind.EOF:
             return 0
         lbp = BP_JUXT
+        if self._delims and self._delims[-1] == PIECE and _ends_piece(t):
+            return 0
         if k is Kind.TEXT:
             raise self._misplaced_phrase(t)
         if k is Kind.LETTER:
@@ -1673,6 +1803,11 @@ class Parser:
             return None
         name = "".join(self._tok(k).text for k in range(i + 2, j))
         return name, self._tok(j).end
+
+
+def _words(t: Token) -> str:
+    """The words of ``\\text{…}``, without spaces and punctuation around them."""
+    return " ".join(t.text.split()).lower().strip(" ,.:;")
 
 
 def _is_separator(t: Token) -> bool:

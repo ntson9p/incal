@@ -43,7 +43,7 @@ from incal.verify.given import (
 TASKS: Final = ("auto", "integrate", "limit", "differentiate")
 """The tasks that read conditions."""
 
-_KINDS: Final = ("integral", "definite", "limit", "derivative", "point")
+_KINDS: Final = ("integral", "definite", "limit", "derivative", "point", "transform")
 _CALCULUS: Final = (Derivative, At, Bounds, Integral, Limit, BigOperator)
 
 
@@ -65,7 +65,7 @@ def asked(expr: Expr, task: str) -> Asked | None:
     if task == "auto" and not calculus:
         return None
     problem, rest = _at_its_value(problem, rest, task)
-    conditions = _conditions(rest)
+    conditions = read(rest)
     if conditions is None:
         if task == "auto" or (task == "integrate" and calculus):
             raise form()
@@ -89,7 +89,8 @@ def _at_its_value(problem: Expr, items: list[Expr], task: str) -> tuple[Expr, li
     return problem, items
 
 
-def _conditions(items: list[Expr]) -> tuple[Expr, ...] | None:
+def read(items: list[Expr]) -> tuple[Expr, ...] | None:
+    """The conditions in the items, or ``None`` when one of them is something else."""
     out: list[Expr] = []
     for item in for_each_letter(items):
         if isinstance(item, Eq) and isinstance(item.lhs, Sym):
@@ -144,7 +145,7 @@ def with_conditions(problem: Problem, conditions: tuple[Expr, ...], shown: Expr)
             "route-conditions-task",
             "conditions after a comma are read for integrals, limits and derivatives",
         )
-    if problem.kind in ("definite", "limit") and any(
+    if problem.kind in ("definite", "limit", "transform") and any(
         problem.variable in free_letters(c) for c in conditions
     ):
         raise RouteError(
@@ -185,4 +186,4 @@ def form() -> RouteError:
     )
 
 
-__all__ = ["TASKS", "Asked", "asked", "for_each_letter", "form", "with_conditions"]
+__all__ = ["TASKS", "Asked", "asked", "for_each_letter", "form", "read", "with_conditions"]

@@ -94,6 +94,13 @@ SEPARATORS: dict[str, str] = {",": ",", ";": ";", "mid": "|"}
 records them: ``;`` and ``\\mid`` only in the special functions
 ``\\Pi(n; \\varphi \\mid m)``, ``{}_2F_1(a, b; c; z)``, ``F(\\varphi \\mid m)``."""
 
+SCRIPT_LETTERS: tuple[str, ...] = ("mathcal", "mathscr", "mathfrak")
+"""``\\mathcal{L}``: transforms are written with a letter in one of these fonts
+(ADR-0021 §3)."""
+SCRIPT_U = "mathcalU"
+"""The letter of ``\\mathcal{U}(t-2)``, the unit step function."""
+LATER_TRANSFORMS: dict[str, str] = {"F": "Fourier", "Z": "Z", "M": "Mellin", "H": "Hankel"}
+
 MULTIPLY: tuple[str, ...] = ("cdot", "times", "div")
 """Product-level operator commands; ``\\div`` is division, like ``/``."""
 
@@ -113,6 +120,8 @@ FACTOR_COMMANDS: tuple[str, ...] = (
     "dot",
     "ddot",
     "dddot",
+    "laplace",
+    "begin",
 )
 """Commands that start an operand (besides atoms and functions). ``ldot``
 is ``\\left.`` after normalization."""
@@ -263,6 +272,20 @@ PHRASES: dict[str, str] = {"about": "about"}
 (ADR-0018 §2: ``\\text{about } y = -1``, the axis of a volume of
 revolution); spaces around the words and their case do not matter."""
 
+OTHERWISE: tuple[str, ...] = (
+    "otherwise",
+    "else",
+    "for all other",
+    "for other",
+    "in all other",
+    "if otherwise",
+)
+"""How the last piece of a function may begin (``\\text{for all other } t``)."""
+CONDITION_WORDS: frozenset[str] = frozenset(
+    {"if", "for", "when", "where", "on", "as", "for all", "whenever", "if and only if"}
+)
+"""Words before the condition of a piece."""
+
 # -- friendly errors --------------------------------------------------------
 UNSUPPORTED: dict[str, str] = {
     "oint": "Line integrals come in a later version (Phase 6).",
@@ -278,7 +301,8 @@ UNSUPPORTED: dict[str, str] = {
     "its equations with commas.",
     "text": "",
     "begin": "Environments such as matrices come in a later version; a system "
-    "(`\\begin{cases}`) must be the whole input.",
+    "(`\\begin{cases}`) must be the whole input. A function in pieces needs a value and a "
+    "condition in each line, as in `\\begin{cases} t & t<2 \\\\ 0 & t\\ge 2 \\end{cases}`.",
     "end": "Environments such as matrices come in a later version; a system "
     "(`\\begin{cases}`) must be the whole input.",
     "choose": "Write a binomial coefficient as `\\binom{n}{k}`.",

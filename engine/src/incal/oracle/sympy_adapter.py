@@ -27,6 +27,7 @@ from incal.ir.nodes import (
     At,
     BigOperator,
     Bounds,
+    Claim,
     Const,
     ConstKind,
     Dec,
@@ -49,12 +50,14 @@ from incal.ir.nodes import (
     Ne,
     Neg,
     Or,
+    Piecewise,
     Pow,
     Product,
     Rat,
     Root,
     Sum,
     Sym,
+    Transform,
     Union,
 )
 from incal.oracle.errors import NoLimitError, OracleError
@@ -180,6 +183,10 @@ def to_sympy(e: Expr) -> SympyExpr:
         if e.fn == "hyp2f1":
             a, b, c, z = args
             return sympy.hyper([a, b], [c], z)
+        if e.fn == "step":
+            return sympy.Heaviside(args[0], 1)
+        if e.fn == "impulse":
+            return sympy.DiracDelta(*args)
         if e.fn == "digamma":
             return sympy.polygamma(0, args[0])  # SymPy's digamma is polygamma(0, ·)
         if e.fn == "tan" and any(s.domain is Domain.INTEGER for s in e.args[0].free_symbols()):
@@ -202,6 +209,18 @@ def to_sympy(e: Expr) -> SympyExpr:
         if e.lower is None or e.upper is None:
             return sympy.Integral(f, x)
         return sympy.Integral(f, (x, to_sympy(e.lower), to_sympy(e.upper)))
+    if isinstance(e, Transform):
+        laplace = e.kind == "laplace"
+        kind = sympy.LaplaceTransform if laplace else sympy.InverseLaplaceTransform
+        args = [to_sympy(e.expr), _symbol(e.var), to_sympy(e.target)]
+        return kind(*args) if laplace else kind(*args, None)
+    if isinstance(e, Piecewise):
+        return sympy.Piecewise(*[(to_sympy(v), to_sympy(c)) for v, c in e.pieces])
+    if isinstance(e, Claim) and e.kind == "otherwise":
+        return sympy.true
+    if isinstance(e, (And, Or)):
+        joined = sympy.And if isinstance(e, And) else sympy.Or
+        return joined(*[to_sympy(i) for i in e.items])
     if isinstance(e, BigOperator):
         make = sympy.Sum if isinstance(e, Sum) else sympy.Product
         return make(to_sympy(e.expr), (_symbol(e.var), to_sympy(e.lower), to_sympy(e.upper)))

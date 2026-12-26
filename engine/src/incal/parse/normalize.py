@@ -65,7 +65,52 @@ def normalize(tokens: Sequence[Token]) -> list[Token]:
             out[before] = replace(out[before], space=True)
             space = False
     out.append(tokens[i])
-    return _currents(_special_names(out))
+    return _transforms(_currents(_special_names(out)))
+
+
+def _transforms(tokens: list[Token]) -> list[Token]:
+    """``L\\{…\\}`` → the command of ``\\mathcal{L}\\{…\\}``; the braces ``\\{ \\}``
+    after it → ``{ }``, which group (elsewhere they would be a set)."""
+    out = list(tokens)
+    for k, t in enumerate(out):
+        letter = t.kind is Kind.LETTER and t.text == "L"
+        if not (letter or t.is_cmd("laplace")):
+            continue
+        j = _after_scripts(out, k + 1)
+        if out[j].is_cmd("{"):
+            end = _closing_brace(out, j)
+            out[j] = replace(out[j], kind=Kind.CHAR)
+            if end is not None:
+                out[end] = replace(out[end], kind=Kind.CHAR)
+            if letter:
+                out[k] = Token(Kind.CMD, "laplace", t.start, t.end, t.space)
+    return out
+
+
+def _after_scripts(tokens: list[Token], j: int) -> int:
+    """The index after ``^{-1}`` and ``_{t}`` from ``j`` on."""
+    while tokens[j].is_char("^_"):
+        j += 1
+        if not tokens[j].is_char("{"):
+            j += tokens[j].kind is not Kind.EOF
+            continue
+        depth = 0
+        while tokens[j].kind is not Kind.EOF:
+            depth += tokens[j].is_char("{") - tokens[j].is_char("}")
+            j += 1
+            if depth == 0:
+                break
+    return j
+
+
+def _closing_brace(tokens: list[Token], i: int) -> int | None:
+    """The ``\\}`` that closes the ``\\{`` at ``i``."""
+    depth = 0
+    for j in range(i, len(tokens)):
+        depth += tokens[j].is_cmd("{") - tokens[j].is_cmd("}")
+        if depth == 0:
+            return j
+    return None
 
 
 def _special_names(tokens: list[Token]) -> list[Token]:
@@ -199,6 +244,8 @@ def _command(tokens: Sequence[Token], i: int, out: list[Token]) -> int:
         return _skip_group(tokens, i)
     if name in vocab.NAMED:
         return _named(tokens, i, out)
+    if name in vocab.SCRIPT_LETTERS:
+        return _script_letter(tokens, i, out)
     if name == "differentialD":
         out.append(Token(Kind.LETTER, "d", t.start, t.end))
     elif name in vocab.FUNCTIONS:
@@ -210,6 +257,34 @@ def _command(tokens: Sequence[Token], i: int, out: list[Token]) -> int:
     else:
         out.append(t)
     return i + 1
+
+
+def _script_letter(tokens: Sequence[Token], i: int, out: list[Token]) -> int:
+    """``\\mathcal{L}`` → the command ``laplace``; ``\\mathcal{U}`` → the letter of
+    the unit step function; other letters are rejected by the parser."""
+    cmd = tokens[i]
+    braced = tokens[i + 1].is_char("{")
+    letter = tokens[i + 1 + braced]
+    if letter.kind is not Kind.LETTER or (braced and not tokens[i + 3].is_char("}")):
+        out.append(cmd)
+        return i + 1
+    after = i + 2 + 2 * braced
+    end = tokens[after - 1].end
+    if letter.text == "L":
+        out.append(Token(Kind.CMD, "laplace", cmd.start, end))
+    elif letter.text == "U":
+        out.append(Token(Kind.LETTER, vocab.SCRIPT_U, cmd.start, end))
+    elif letter.text in vocab.LATER_TRANSFORMS:
+        raise ParseError(
+            f"{vocab.LATER_TRANSFORMS[letter.text]} transforms come in a later version; "
+            "`\\mathcal{L}\\{f(t)\\}` is the Laplace transform.",
+            (cmd.start, end),
+            "parse-unsupported",
+        )
+    else:
+        out.append(cmd)
+        return i + 1
+    return after
 
 
 def _delimiter(tokens: Sequence[Token], i: int, out: list[Token]) -> int:
@@ -305,7 +380,7 @@ def _name_token(cmd: Token, name: str, end: int) -> Token:
         return Token(Kind.CMD, "imaginaryI", cmd.start, end)
     if cmd.text == "operatorname" and name in vocab.OPERATOR_LETTERS:
         return Token(Kind.FN, vocab.OPERATOR_LETTERS[name], cmd.start, end)
-    if len(name) == 1:
+    if len(name) == 1 or name in ("Heaviside", "UnitStep", "DiracDelta"):
         return Token(Kind.LETTER, name, cmd.start, end)
     if name in vocab.FUNCTIONS:
         return Token(Kind.FN, vocab.FUNCTION_ALIASES.get(name, name), cmd.start, end)

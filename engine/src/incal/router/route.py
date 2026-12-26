@@ -88,7 +88,7 @@ from incal.ir.nodes import (
 )
 from incal.ir.normal import rational_value
 from incal.ir.subst import substitute
-from incal.router import analysis, conditions, ode_tables, odes, recurrences, series
+from incal.router import analysis, conditions, ode_tables, odes, recurrences, series, transforms
 from incal.router.problem import (
     Iteration,
     Problem,
@@ -122,6 +122,7 @@ TASKS = (
     *series.TASKS,
     *recurrences.TASKS,
     *ode_tables.TASKS,
+    *transforms.TASKS,
 )
 """Task names the API accepts."""
 
@@ -138,10 +139,15 @@ def route(expr: Expr, task: str = "auto") -> Problem:
     """The problem to solve for ``expr`` and the requested ``task``."""
     if task not in TASKS:
         raise RouteError("route-unknown-task", f"unknown task {task!r}")
+    if transforms.has_transforms(expr):
+        return transforms.transform_problem(expr, task)
+    if task in ("auto", "solve", "laplace") and odes.is_ode(expr):
+        return odes.ode_problem(expr, task)
+    if task in transforms.TASKS:
+        return transforms.transform_problem(expr, task)
+    transforms.check_switches(expr)
     if task in ode_tables.TASKS:
         return ode_tables.ode_table_problem(expr, task)
-    if task in ("auto", "solve") and odes.is_ode(expr):
-        return odes.ode_problem(expr, task)
     if recurrences.has_elements(expr) or task in recurrences.TASKS:
         return recurrences.recurrence_problem(expr, task)
     if task in series.TASKS:

@@ -47,35 +47,47 @@ and the check cannot use it.
 from __future__ import annotations
 
 import functools
+import operator
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from fractions import Fraction
 from itertools import pairwise
 from math import comb, factorial
-from typing import Any
+from typing import Any, Final
 
 import mpmath
 
 from incal.ir.nodes import (
     COMBINATORIAL,
+    SWITCHES,
     Add,
+    And,
     Apply,
     At,
     BigOperator,
     Bounds,
+    Claim,
     Const,
     ConstKind,
     Dec,
     Derivative,
     Domain,
+    Eq,
     Expr,
     Frac,
+    Ge,
+    Gt,
     Int,
     Integral,
+    Le,
     Limit,
+    Lt,
     Mul,
+    Ne,
     Neg,
+    Or,
+    Piecewise,
     Pow,
     Rat,
     Root,
@@ -155,6 +167,12 @@ def exact_value(expr: Expr, env: Mapping[Sym, Fraction]) -> Fraction | None:
     if isinstance(expr, Apply) and expr.fn == "abs" and len(expr.args) == 1:
         v = exact_value(expr.args[0], env)
         return None if v is None else abs(v)
+    if isinstance(expr, Apply) and expr.fn == "step":
+        v = exact_value(expr.args[0], env)
+        return None if v is None else Fraction(int(v >= 0))
+    if isinstance(expr, Piecewise):
+        chosen = piece_at(expr, env)
+        return None if chosen is None else exact_value(chosen, env)
     if isinstance(expr, Apply) and expr.fn in COMBINATORIAL:
         args = [exact_value(a, env) for a in expr.args]
         return _combinatorial(expr.fn, args)
@@ -415,7 +433,7 @@ _SPECIAL: dict[str, Callable[..., Mpc]] = {
 conventions, which are the IR's (:data:`incal.ir.nodes.KNOWN_FUNCTIONS`):
 parameter ``m = k^2`` for the elliptic integrals, principal branches."""
 
-KNOWN_FUNCTIONS = frozenset({*_FUNCTIONS, *_SPECIAL, *COMBINATORIAL, "log", "polylog"})
+KNOWN_FUNCTIONS = frozenset({*_FUNCTIONS, *_SPECIAL, *COMBINATORIAL, *SWITCHES, "log", "polylog"})
 """Functions with a value; any other name is an unknown function."""
 
 
@@ -535,6 +553,9 @@ def _mp(e: Expr, env: Mapping[Sym, Mpc], fns: Functions = _NO_FUNCTIONS) -> Mpc 
         return mpmath.power(r, 1 / k)
     if isinstance(e, Apply):
         return _apply(e, env, fns)
+    if isinstance(e, Piecewise):
+        chosen = _mp_piece(e, env, fns)
+        return None if chosen is None else _mp(chosen, env, fns)
     if isinstance(e, Derivative):
         return _derivative(e, env, fns)
     if isinstance(e, At):
@@ -769,6 +790,9 @@ def _apply(e: Apply, env: Mapping[Sym, Mpc], fns: Functions) -> Mpc | None:
         return None
     if e.fn not in SCALE_FREE and any(_huge(a) for a in args):
         return None
+    if e.fn == "step":
+        (u,) = args
+        return None if mpmath.im(u) else mpmath.mpf(int(mpmath.re(u) >= 0))
     if e.fn in COMBINATORIAL:
         return _mp_combinatorial(e.fn, args)
     if e.fn == "log":
@@ -796,6 +820,58 @@ def _apply(e: Apply, env: Mapping[Sym, Mpc], fns: Functions) -> Mpc | None:
     if e.fn in _WAVES and mpmath.im(args[0]) == 0:
         return _without_noise(args[0], value)
     return value if mpmath.isfinite(value) else None
+
+
+_ORDER: Final[dict[type[Expr], Callable[[Any, Any], bool]]] = {
+    Lt: operator.lt,
+    Le: operator.le,
+    Gt: operator.gt,
+    Ge: operator.ge,
+    Eq: operator.eq,
+    Ne: operator.ne,
+}
+
+
+def _condition(c: Expr, value: Callable[[Expr], Any | None]) -> bool | None:
+    """Whether a condition such as ``0 \\le t < 2`` holds for numbers."""
+    if isinstance(c, Claim):
+        return True if c.kind == "otherwise" else None
+    if isinstance(c, (And, Or)):
+        found = [_condition(i, value) for i in c.items]
+        if None in found:
+            return None
+        return all(found) if isinstance(c, And) else any(found)
+    compare = _ORDER.get(type(c))
+    if compare is None:
+        return None
+    a, b = (value(side) for side in c.children())
+    if a is None or b is None:
+        return None
+    return compare(a, b)
+
+
+def piece_at(e: Piecewise, env: Mapping[Sym, Fraction]) -> Expr | None:
+    """The piece of a function that holds at rational numbers; ``None``: none
+    does, or this is not decided."""
+    return _piece(e, lambda side: exact_value(side, env))
+
+
+def _mp_piece(e: Piecewise, env: Mapping[Sym, Mpc], fns: Functions) -> Expr | None:
+    def real(side: Expr) -> Mpc | None:
+        v = _mp(side, env, fns)
+        return None if v is None or mpmath.im(v) else mpmath.re(v)
+
+    return _piece(e, real)
+
+
+def _piece(e: Piecewise, value: Callable[[Expr], Any | None]) -> Expr | None:
+    for piece, condition in e.pieces:
+        holds = _condition(condition, value)
+        if holds is None:
+            return None
+        if holds:
+            return piece
+    return None
 
 
 def _without_noise(t: Mpc, value: Mpc) -> Mpc | None:

@@ -28,6 +28,7 @@ from typing import Final
 
 from incal.ir.nodes import (
     ARITIES,
+    TRANSFORMS,
     Add,
     And,
     Apply,
@@ -53,14 +54,18 @@ from incal.ir.nodes import (
     Mul,
     Ne,
     Neg,
+    Or,
+    Piecewise,
     Pow,
     Product,
     Root,
     Sum,
     Sym,
+    Transform,
     Tuple,
 )
 from incal.ir.sequences import CALL, SUBSCRIPT
+from incal.ir.transforms import INDEX, default_target, default_variable
 from incal.parse import vocab
 from incal.parse.differentials import (
     MAX_DOTS,
@@ -71,6 +76,7 @@ from incal.parse.differentials import (
     numbered_order,
     rows_of,
     value_call,
+    walk,
 )
 from incal.parse.errors import ParseError, Span
 from incal.parse.raw import (
@@ -88,23 +94,28 @@ from incal.parse.raw import (
     RGroup,
     RIndexed,
     RIntegral,
+    RJoined,
     RLetter,
     RLimit,
     RNeg,
     RNum,
+    RPieces,
     RPow,
     RPrime,
     RProduct,
     RRel,
     RRoot,
     RSum,
+    RSwitch,
     RSystem,
     RText,
+    RTransform,
     RTuple,
     children,
     strip,
 )
 from incal.parse.result import Assumption
+from incal.parse.switches import SHOWN, SWITCH_NAMES, unknown_letters, with_switches
 
 type Params = tuple[tuple[str, str], ...]
 type _Factor = tuple[Expr, Span]
@@ -235,6 +246,16 @@ DERIVATIVE_ORDER = AssumptionRule(
 VALUE_PRODUCT = AssumptionRule("value-product", "assume-value-product", "product", ("call",))
 """``y(x - 1)`` in a differential equation written with a bare ``y``: a product,
 not the value of ``y`` at ``x - 1``."""
+UNIT_STEP = AssumptionRule("unit-step", "assume-unit-step", "step", ("product",))
+"""``u(t - 2)`` in a transform or a differential equation is the unit step function
+(ADR-0021 §3)."""
+UNIT_IMPULSE = AssumptionRule("unit-impulse", "assume-unit-impulse", "impulse", ("product",))
+"""``\\delta(t - 2)`` there is the unit impulse."""
+TRANSFORM_FUNCTION = AssumptionRule(
+    "transform-function", "assume-transform-function", "call", ("product",)
+)
+"""``y(t)`` in ``\\mathcal{L}\\{y(t)\\}`` and ``Y(s)`` in ``\\mathcal{L}^{-1}\\{Y(s)\\}`` are
+functions."""
 RULES_V1: tuple[AssumptionRule, ...] = (
     FN_CALL,
     FN_POWER,
@@ -249,6 +270,9 @@ RULES_V1: tuple[AssumptionRule, ...] = (
     DIFFERENTIAL_FORM,
     DERIVATIVE_ORDER,
     VALUE_PRODUCT,
+    UNIT_STEP,
+    UNIT_IMPULSE,
+    TRANSFORM_FUNCTION,
 )
 """The rules of later phases."""
 
@@ -318,12 +342,20 @@ def interpret(
     source: str = "",
     overrides: Mapping[str, str] | None = None,
     extra: Iterable[Assumption] = (),
+    task: str = "",
 ) -> tuple[Expr, tuple[Assumption, ...]]:
     """The IR of ``raw`` and the assumptions made (``extra``: assumptions the
     parser made, such as ``abs-bars``). ``overrides`` must be checked with
-    :func:`check_overrides`."""
+    :func:`check_overrides`. ``task``: a transform that the client asked for, in which
+    ``u(t)`` is the unit step function (ADR-0021 §3)."""
+    chosen = dict(overrides or {})
+    raw, switches = with_switches(raw, chosen, task)
     _check_index_scope(raw)
-    it = _Interpreter(raw, source, dict(overrides or {}))
+    it = _Interpreter(raw, source, chosen, task)
+    for r in switches:
+        rule = UNIT_STEP if r.kind == "step" else UNIT_IMPULSE
+        name = (("fn", SHOWN.get(r.letter, r.letter)),)
+        it.assume(rule, name, r.span, chosen="product" if r.product else None)
     expr = it.top(raw)
     it.finish(expr)
     return expr, ordered([*extra, *it.assumptions])
@@ -570,6 +602,34 @@ def _written(raw: Raw) -> str:
     return f"({type(raw).__name__}{signs} {inner})"
 
 
+FUNCTION_NAMES: Final = ("x", "y", "z", "w", "X", "Y", "Z", "W")
+"""Letters of functions in a transform beside ``f g h F G``."""
+BARE_FUNCTIONS: Final = ("f", "g", "h", "F", "G", "H")
+"""``\\mathcal{L}\\{f\\}``: letters that are functions when the variable is not written."""
+
+
+def _variable_of(raw: RTransform) -> str:
+    """The variable of the function inside a transform."""
+    if raw.var is not None:
+        return raw.var.name
+    unknown = unknown_letters(raw.body)
+    return default_variable(raw.kind, [n for n in _letters(raw.body) if n not in unknown])
+
+
+def _transform_variables(root: Raw) -> list[str]:
+    """The variables of the Laplace transforms in the input."""
+    found = (r for r in walk(root) if isinstance(r, RTransform) and r.kind == "laplace")
+    return [_variable_of(r) for r in found]
+
+
+def _defined(root: Raw) -> Raw:
+    """The right side of ``F(s) = …``, or the whole input."""
+    top = rows_of(root)[0]
+    if isinstance(top, RRel) and top.rel == "=" and value_call(top.lhs) is not None:
+        return top.rhs
+    return root
+
+
 def _letters(raw: Raw | None) -> list[str]:
     """The names of the variables in ``raw``, in written order."""
     out: list[str] = []
@@ -659,7 +719,11 @@ def _tex(name: str) -> str:
 
 # -- interpreter -----------------------------------------------------------------
 class _Interpreter:
-    def __init__(self, raw: Raw, source: str, overrides: dict[str, str]) -> None:
+    def __init__(self, raw: Raw, source: str, overrides: dict[str, str], task: str = "") -> None:
+        self.inside: list[str] = []  # the variables of the transforms around a place
+        self.transforms = _transform_variables(raw)
+        if task in TRANSFORMS and not self.transforms:
+            self.inside.append(default_variable(task, _letters(_defined(raw))))
         self.source = source
         self.overrides = overrides
         self.assumptions: list[Assumption] = []
@@ -672,6 +736,7 @@ class _Interpreter:
             *self.survey.indices,
             *(n for names in self.called.values() for n in names),
         }
+        self.functions: list[str] = []  # f in \\mathcal{L}\\{f\\}
         self.d_variable = False  # d read as a variable somewhere
         rows = rows_of(raw)
         self.listed = len(rows) > 1
@@ -776,8 +841,11 @@ class _Interpreter:
 
     def _prime_variable(self, letter: str, dependent: list[str], where: Span) -> str:
         """The variable of ``y'`` when nothing names it: ``x`` if it occurs,
-        else ``t`` if it occurs, else ``x`` (``t`` for ``x'`` and ``x_1'``). Records
-        ``prime-variable`` when both ``x`` and ``t`` occur."""
+        else ``t`` if it occurs, else ``x`` (``t`` for ``x'`` and ``x_1'``); the variable of
+        the transform ``\\mathcal{L}\\{y''\\}``. Records ``prime-variable`` when both ``x`` and
+        ``t`` occur."""
+        if self.transforms:
+            return self.transforms[0]
         others = [n for n in self.survey.names if n not in dependent and self._is_variable(n)]
         present: list[str] = [c for c in ("x", "t") if c in others]
         if not present:
@@ -982,6 +1050,12 @@ class _Interpreter:
             )
         if isinstance(raw, RPrime):
             return self._prime(raw)
+        if isinstance(raw, RTransform):
+            return self._transform(raw)
+        if isinstance(raw, RSwitch):
+            return self._switch(raw)
+        if isinstance(raw, RPieces):
+            return self._pieces(raw)
         if isinstance(raw, RAt):
             return At(self.ir(raw.expr), self._var(raw.var), self.ir(raw.point), meta)
         if isinstance(raw, RIntegral):
@@ -1023,6 +1097,16 @@ class _Interpreter:
         name = raw.name
         if name in self.deps:
             return self._dependent(name, raw.span)
+        if name in self.functions:  # \\mathcal{L}\\{f\\}
+            hints = ("dependent",)
+            return Apply(name, (self._sym(self.inside[-1], None),), Meta(hints, raw.span))
+        if name in SWITCH_NAMES:
+            shown = self.source[raw.span[0] : raw.span[1]]
+            raise ParseError(
+                f"Write what `{shown}` depends on in brackets, as in `{shown}(t-2)`.",
+                raw.span,
+                "parse-missing-operand",
+            )
         letter, _, number = name.partition("_")
         if number.isdigit() and letter in self.survey.indexed:  # a_0 next to a_n
             written = Meta(hints=(SUBSCRIPT,), span=raw.span)
@@ -1292,6 +1376,8 @@ class _Interpreter:
         """In a differential equation, ``P(x)`` is a function of the variable, and
         ``y(x-1)`` a value of ``y`` when ``y`` is written ``y(x)`` everywhere else;
         beside a bare ``y`` it is a product (assumption ``value-product``)."""
+        if len(args) == 1 and self.inside and self._is_transformed(name, args[0], where):
+            return True
         if not self.differential or len(args) != 1:
             return False
         if name not in self.deps:
@@ -1307,6 +1393,77 @@ class _Interpreter:
         written = (("fn", name), ("argument", self._written(args[0])))
         self.assume(VALUE_PRODUCT, written, where, chosen="call" if call else None)
         return call
+
+    def _is_transformed(self, name: str, arg: Raw, where: Span) -> bool:
+        """``y(t)`` inside ``\\mathcal{L}\\{…\\}`` is a function, and ``y(t-2)`` for the usual
+        letters of functions; ``k(t-2)`` is a product."""
+        variable = self.inside[-1]
+        if name == variable or name in self.deps:
+            return False
+        if _letter_name(strip(arg)) != variable and not (
+            name in FUNCTION_NAMES and variable in _letters(arg)
+        ):
+            return False
+        product = self.override(TRANSFORM_FUNCTION, "product")
+        self.assume(
+            TRANSFORM_FUNCTION, (("fn", name),), where, chosen="product" if product else None
+        )
+        return not product
+
+    def _transform(self, raw: RTransform) -> Expr:
+        """``\\mathcal{L}\\{f(t)\\}(s)``; the letters that are not written are the usual ones
+        (:mod:`incal.ir.transforms`)."""
+        variable = _variable_of(raw)
+        body, meta = strip(raw.body), Meta(span=raw.span)
+        self.inside.append(variable)
+        names = _letters(body)
+        if variable not in names and not any(n in self.deps for n in names):
+            self.functions = [n for n in names if n in FUNCTION_NAMES or n in BARE_FUNCTIONS]
+        expr = self.ir(body)
+        self.functions = []
+        self.inside.pop()
+        if raw.target is not None:
+            target = self.ir(raw.target)
+        else:
+            target = self._sym(default_target(raw.kind, [*names, variable]), None)
+        return Transform(raw.kind, expr, self._sym(variable, None), target, meta)
+
+    def _switch(self, raw: RSwitch) -> Expr:
+        """The unit step function or the unit impulse (:mod:`incal.parse.switches`)."""
+        arg = self.ir(raw.arg)
+        hints: tuple[str, ...] = ()
+        if raw.index is not None:
+            place = self.ir(raw.index)
+            if place != Int(0):
+                arg = Add((arg, Neg(place)))
+            hints = (INDEX,)
+        if raw.kind == "impulse":
+            args = (arg, Int(raw.order)) if raw.order else (arg,)
+            return Apply("impulse", args, Meta(hints=hints, span=raw.span))
+        return Apply("step", (arg,), Meta(hints=(f"step-{raw.style}", *hints), span=raw.span))
+
+    def _pieces(self, raw: RPieces) -> Expr:
+        pieces = [
+            (self.ir(value), self._condition(condition))
+            for value, condition in zip(raw.values, raw.conditions, strict=True)
+        ]
+        return Piecewise(tuple(pieces), Meta(span=raw.span))
+
+    def _condition(self, raw: Raw | None) -> Expr:
+        if raw is None:
+            return Claim("otherwise", ())
+        r = strip(raw)
+        if isinstance(r, RJoined):
+            items = tuple(self._condition(i) for i in r.items)
+            meta = Meta(span=r.span)
+            return And(items, meta) if r.word == "and" else Or(items, meta)
+        if not (isinstance(r, RRel) and r.rel not in ("===", "~=") and r.side is None):
+            raise ParseError(
+                "The condition of a piece is an equation or an inequality, such as `t \\ge 2`.",
+                r.span,
+                "parse-piece-form",
+            )
+        return self._relation(r)
 
     def _written(self, raw: Raw) -> str:
         return self.source[raw.span[0] : raw.span[1]]
@@ -1515,11 +1672,12 @@ class _Interpreter:
     def _primed(self, raw: RPrime, where: Span) -> Meta:
         """A differential equation written with primes or dots is printed that way
         (``y'(t) = y(t)`` as ``\\frac{dy}{dt} = y``, to show the variable; not next to
-        ``x'``, which shows it)."""
+        ``x'``, which shows it), and so is a transform."""
         name = _letter_name(raw.base)
         var = None if name is None else self.deps.get(name)
         shown = raw.dots or var is None or var in map(_usual_variable, self.deps)
-        if not self.differential or not shown:
+        shown = shown or bool(self.inside)  # \\mathcal{L}\\{y''\\}
+        if not (self.differential or self.inside) or not shown:
             return Meta(span=where)
         hint = "dot" if raw.dots and raw.order <= MAX_DOTS else "prime"
         return Meta(hints=(hint,), span=where)

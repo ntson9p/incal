@@ -153,7 +153,7 @@ def test_one_line_is_that_relation_and_a_line_keeps_its_bars() -> None:
 @pytest.mark.parametrize(
     ("source", "key"),
     [
-        ("\\begin{cases} x^2 & x > 0 \\\\ -x & x \\le 0 \\end{cases}", "parse-system-cell"),
+        ("\\begin{cases} x^2 & x > 0 \\\\ -x & y \\end{cases}", "parse-system-cell"),
         ("\\begin{cases} x + y \\\\ x - y = 1 \\end{cases}", "parse-system-row"),
         ("\\begin{cases} x + y = 5 \\\\ x - y = 1 \\end{array}", "parse-system-form"),
         ("\\begin{cases} x + y = 5 \\\\ x - y = 1", "parse-system-form"),

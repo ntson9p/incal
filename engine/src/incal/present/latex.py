@@ -22,6 +22,7 @@ from incal.ir.claims import PARTS_LATEX, PHRASES
 from incal.ir.nodes import (
     COMBINATORIAL,
     SPECIAL_FUNCTIONS,
+    SWITCHES,
     Add,
     And,
     Apply,
@@ -55,12 +56,14 @@ from incal.ir.nodes import (
     Neg,
     Or,
     Path,
+    Piecewise,
     Pow,
     Rat,
     Root,
     SetKind,
     Sym,
     Table,
+    Transform,
     Tuple,
     Union,
     Wild,
@@ -68,6 +71,7 @@ from incal.ir.nodes import (
     int_text,
 )
 from incal.ir.sequences import is_subscript
+from incal.ir.transforms import INDEX, STEPS, shown_letters, step_name
 
 PREC_REL = 1
 PREC_ADD = 10
@@ -292,7 +296,7 @@ def precedence(expr: Expr) -> int:
     if isinstance(expr, Bounds):  # \left[ … \right]_{0}^{1} is bracketed already
         return PREC_ATOM
     if isinstance(expr, Apply):
-        own = expr.fn in ("abs", "binomial") or not expr.is_known
+        own = expr.fn in ("abs", "binomial", *SWITCHES) or not expr.is_known
         return PREC_ATOM if own else PREC_APPLY
     if isinstance(expr, Pow):
         return PREC_POW
@@ -401,6 +405,12 @@ class _Printer:
             lo = self.p(e.lower, (*path, 2), 0)
             hi = self.p(e.upper, (*path, 3), 0)
             return f"\\left[ {body} \\right]_{{{lo}}}^{{{hi}}}"
+        if isinstance(e, Transform):
+            return self._transform(e, path)
+        if isinstance(e, Piecewise):
+            items = [self.p(c, (*path, i), 0) for i, c in enumerate(e.children())]
+            lines = [f"{v} & {c}" for v, c in zip(items[::2], items[1::2], strict=True)]
+            return f"\\begin{{cases}} {' \\\\ '.join(lines)} \\end{{cases}}"
         if isinstance(e, Table):
             cells = [self.p(c, (*path, i), 0) for i, c in enumerate(e.children())]
             n = len(e.header)
@@ -586,6 +596,21 @@ class _Printer:
         base = self.p(e.base, (*path, 0), PREC_POW + 1)
         return f"{base}^{{{exp}}}"
 
+    def _transform(self, e: Transform, path: Path) -> str:
+        """``\\mathcal{L}\\{f\\}``, with the letters that are not the usual ones
+        (:mod:`incal.ir.transforms`)."""
+        variable, target = shown_letters(e)
+        body = self.p(e.expr, (*path, 0), 0)
+        tall = any(t in body for t in (*_TALL, "\\begin"))
+        left, right = ("\\left\\{", "\\right\\}") if tall else ("\\{", "\\}")
+        name = "\\mathcal{L}"
+        if variable:
+            name += f"_{{{self.p(e.var, (*path, 1), 0)}}}"
+        if e.kind == "inverse_laplace":
+            name += "^{-1}"
+        after = paren(self.p(e.target, (*path, 2), 0)) if target else ""
+        return f"{name}{left}{body}{right}{after}"
+
     def _claim(self, e: Claim, path: Path) -> str:
         """A claim in its words (:mod:`incal.ir.claims`)."""
         phrase = PHRASES[e.kind]
@@ -626,6 +651,16 @@ class _Printer:
             return f"e^{{{args[0]}}}"
         if e.fn == "log":
             return f"\\log_{{{args[0]}}}{paren(args[1])}"
+        if e.fn == "step" and INDEX in e.hints() and (place := _switched_at(e.args[0])):
+            var, at = place
+            return f"{STEPS[step_name(e)]}_{{{self.p(at, path, 0)}}}({_symbol(var.name)})"
+        if e.fn == "step":
+            return f"{STEPS[step_name(e)]}{paren(args[0])}"
+        if e.fn == "impulse":
+            primes = f"^{{({args[1]})}}" if len(e.args) > 1 else ""
+            if primes and isinstance(e.args[1], Int):
+                primes = _primes(e.args[1].value)
+            return f"\\delta{primes}{paren(args[0])}"
         if e.fn == "polylog":
             return f"\\operatorname{{Li}}_{{{args[0]}}}{paren(args[1])}"
         if e.fn == "expint":
@@ -649,6 +684,17 @@ class _Printer:
         if _bare_argument(arg) and not force_parens:
             return f"{fn} {args[0]}"
         return f"{fn}{paren(args[0])}"
+
+
+def _switched_at(u: Expr) -> tuple[Sym, Expr] | None:
+    """``t`` and ``2`` for ``t - 2``, ``t`` and ``0`` for ``t``."""
+    if isinstance(u, Sym):
+        return u, Int(0)
+    if isinstance(u, Add) and len(u.terms) == 2:
+        var, last = u.terms
+        if isinstance(var, Sym) and isinstance(last, Neg) and last.arg.free_of(var):
+            return var, last.arg
+    return None
 
 
 def _bare_argument(a: Expr) -> bool:
@@ -676,9 +722,10 @@ def _leads_with_function(e: Expr) -> bool:
     return isinstance(e, Pow) and _is_fn_power(e)
 
 
-_NOT_FUNCTION_TOKENS = frozenset({"abs", "exp", "digamma", "polygamma", *COMBINATORIAL})
+_NOT_FUNCTION_TOKENS = frozenset({"abs", "exp", "digamma", "polygamma", *COMBINATORIAL, *SWITCHES})
 """Known functions whose printed form does not start with a function name:
-``|x|``, ``e^{x}``, ``n!``, ``\\binom{n}{k}``, and ``\\psi(x)``, which the parser reads as a call of
+``|x|``, ``e^{x}``, ``n!``, ``\\binom{n}{k}``, ``u(t - 2)``, and ``\\psi(x)``,
+which the parser reads as a call of
 the letter ψ (``\\sin x\\psi(x)`` is ``\\sin(x\\psi(x))``)."""
 
 
@@ -766,6 +813,7 @@ def _is_fn_power(e: Pow) -> bool:
         and base.is_known
         and base.fn not in ("abs", "digamma")  # |x|^{2}; \\psi^{2}(x) is ψ²·x
         and base.fn not in COMBINATORIAL  # (n!)^{2}
+        and base.fn not in SWITCHES
         and len(base.args) == 1
         and "fn_power" in e.hints()
         and not _is_minus_one(e.exp)
@@ -813,6 +861,8 @@ def _needs_cdot(prev: Expr, prev_plain: str, nxt_plain: str) -> bool:
         return nxt_plain.startswith(("(", "\\left("))
     if isinstance(prev, (Derivative, Limit)):
         return True
+    if isinstance(prev, Transform) and prev_plain.endswith("}"):
+        return nxt_plain.startswith(("(", "\\left("))  # not \\mathcal{L}\\{f\\} at (s + 1)
     head = prev.base if isinstance(prev, Pow) else prev
     calls = isinstance(head, Sym) and (head.name in _FUNCTION_LETTERS or head.name == "psi")
     if calls and nxt_plain.startswith(("(", "\\left(")):

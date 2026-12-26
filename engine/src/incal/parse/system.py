@@ -56,15 +56,17 @@ def system_rows(
         i = 1
     if not tokens[i].is_cmd("begin"):
         return None
-    name, i = _name(tokens, i + 1)
+    name, i = environment_name(tokens, i + 1)
     if name is None or name.rstrip("*") not in SYSTEM_ENVIRONMENTS:
         return None
     base = name.rstrip("*")
+    if has_pieces(tokens, i):
+        return None
     begin = tokens[0]
     if base == "array":
-        i = _skip_group(tokens, i, "{", "}", begin)
+        i = skip_columns(tokens, i, "{", "}", begin)
     elif base in ("aligned", "gathered") and tokens[i].is_char("["):
-        i = _skip_group(tokens, i, "[", "]", begin)
+        i = skip_columns(tokens, i, "[", "]", begin)
     end = _find_end(tokens, i, name, source, begin)
     after, last = _end_of(tokens, end)
     if tokens[after].is_cmd("rdot") or (opener and tokens[after].is_cmd("}", "rbrace")):
@@ -83,7 +85,41 @@ def system_rows(
     return rows, (begin.start, last), rest if rest[0].kind is not Kind.EOF else []
 
 
-def _name(tokens: Sequence[Token], i: int) -> tuple[str | None, int]:
+def has_pieces(tokens: Sequence[Token], i: int) -> bool:
+    """The lines after ``\\begin{cases}`` (whose body starts at ``i``) are a value and
+    a condition each: ``t & 0 < t < 2``, ``0, & t \\ge 2``, ``1 & \\text{otherwise}``."""
+    if tokens[i].is_char("{") or tokens[i].is_char("["):  # the columns of an array
+        while not tokens[i].is_char("}]") and tokens[i].kind is not Kind.EOF:
+            i += 1
+        i += 1
+    rows: list[list[Token]] = [[]]
+    while i < len(tokens) and tokens[i].kind is not Kind.EOF and not tokens[i].is_cmd("end"):
+        if tokens[i].is_cmd("\\"):
+            rows.append([])
+        else:
+            rows[-1].append(tokens[i])
+        i += 1
+    kept = [row for row in rows if any(not t.is_char("&,;.") for t in row)]
+    return bool(kept) and all(_is_piece(row) for row in kept)
+
+
+def _is_piece(row: Sequence[Token]) -> bool:
+    depth = 0
+    for k, t in enumerate(row):
+        depth += t.is_char("([{") - t.is_char(")]}")
+        if depth == 0 and (t.is_char("&,") or t.kind is Kind.TEXT):
+            after = [u for u in row[k:] if not u.is_char("&,")]
+            if k == 0 or not after or _is_relation(after[0]) or after[0].is_char("+-"):
+                return False
+            if any(u.is_char("&") for u in row[k + 1 :]) and t.is_char("&"):
+                return False
+            return after[0].kind is Kind.TEXT or any(_is_relation(u) for u in after)
+        if _is_relation(t):
+            return False
+    return False
+
+
+def environment_name(tokens: Sequence[Token], i: int) -> tuple[str | None, int]:
     """``{name}`` or ``{name*}`` at ``i``: the name and the index after ``}``."""
     if not tokens[i].is_char("{"):
         return None, i
@@ -101,7 +137,7 @@ def _name(tokens: Sequence[Token], i: int) -> tuple[str | None, int]:
     return name, j + 1
 
 
-def _skip_group(tokens: Sequence[Token], i: int, open_: str, close: str, begin: Token) -> int:
+def skip_columns(tokens: Sequence[Token], i: int, open_: str, close: str, begin: Token) -> int:
     """The index after a group ``{…}`` or ``[…]`` at ``i`` (the column
     specification of ``array``, the position of ``aligned``)."""
     if not tokens[i].is_char(open_):
@@ -128,14 +164,14 @@ def _find_end(tokens: Sequence[Token], i: int, name: str, source: str, begin: To
     while tokens[j].kind is not Kind.EOF:
         t = tokens[j]
         if t.is_cmd("begin"):
-            inner, _ = _name(tokens, j + 1)
+            inner, _ = environment_name(tokens, j + 1)
             raise ParseError(
                 f"`\\begin{{{inner or ''}}}` inside a system is not supported.",
                 t.span,
                 "parse-system-form",
             )
         if t.is_cmd("end"):
-            found, _ = _name(tokens, j + 1)
+            found, _ = environment_name(tokens, j + 1)
             if found != name:
                 raise ParseError(
                     f"`\\begin{{{name}}}` is closed by `\\end{{{found or ''}}}`.",
@@ -153,7 +189,7 @@ def _find_end(tokens: Sequence[Token], i: int, name: str, source: str, begin: To
 
 def _end_of(tokens: Sequence[Token], end: int) -> tuple[int, int]:
     """The index after ``\\end{name}`` at ``end``, and its end offset."""
-    _, after = _name(tokens, end + 1)
+    _, after = environment_name(tokens, end + 1)
     return after, tokens[after - 1].end
 
 
@@ -167,7 +203,7 @@ def _rows(body: Sequence[Token], source: str) -> list[list[Token]]:
         if t.is_cmd("\\"):
             rows.append(current)
             current = []
-            j = _skip_dimension(body, j + 1)
+            j = skip_dimension(body, j + 1)
             continue
         current.append(t)
         j += 1
@@ -183,7 +219,7 @@ def _rows(body: Sequence[Token], source: str) -> list[list[Token]]:
     return kept
 
 
-def _skip_dimension(body: Sequence[Token], j: int) -> int:
+def skip_dimension(body: Sequence[Token], j: int) -> int:
     """After ``\\\\``: skip a spacing such as ``[2pt]`` or ``[1.5ex]``."""
     if j + 3 < len(body) and body[j].is_char("["):
         number, unit = body[j + 1], body[j + 2 : j + 4]
@@ -233,4 +269,12 @@ def _is_relation(t: Token) -> bool:
     return (t.kind in (Kind.CHAR, Kind.CMD)) and t.text in vocab.RELATIONS
 
 
-__all__ = ["MAX_ROWS", "SYSTEM_ENVIRONMENTS", "system_rows"]
+__all__ = [
+    "MAX_ROWS",
+    "SYSTEM_ENVIRONMENTS",
+    "environment_name",
+    "has_pieces",
+    "skip_columns",
+    "skip_dimension",
+    "system_rows",
+]

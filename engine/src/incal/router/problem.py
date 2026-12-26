@@ -121,7 +121,7 @@ class Problem:
     ``inequality``, ``system``, ``iteration``, ``analysis``,
     ``optimization``, ``application``, ``identity``, ``sum``,
     ``convergence``, ``taylor``, ``expansion``, ``recurrence``,
-    ``generating``, ``ode`` or ``ode_table``."""
+    ``generating``, ``ode``, ``ode_table`` or ``transform``."""
     shown: Expr | None = None
     """The problem as the reader wrote it, when that differs from ``goal``."""
     answer_lhs: Expr | None = None
@@ -153,6 +153,8 @@ class Problem:
     given: tuple[Expr, ...] = ()
     """The conditions on the letters of an integral, limit or derivative that the question
     states after a comma (docs/04 §4.2), as ``c < 0`` also for ``c \\le 0``."""
+    period: Expr | None = None
+    """``2`` for ``f(t + 2) = f(t)`` after the transform of ``f(t)`` (ADR-0021 §2)."""
     edges: tuple[Ne, ...] = ()
     """``c \\ne 0`` for ``c \\le 0``: the places that ``given`` leaves out."""
 

@@ -62,10 +62,12 @@ from incal.ir.nodes import (
     Mul,
     Ne,
     Neg,
+    Piecewise,
     Pow,
     Rat,
     Root,
     Sym,
+    Transform,
     Tuple,
 )
 from incal.ir.normal import canonical_key, rational_value
@@ -278,7 +280,7 @@ def _nonzero(e: Expr) -> bool:
 # ---------------------------------------------------------------------------
 # Normalization
 # ---------------------------------------------------------------------------
-_UNTOUCHED = (Derivative, Integral, Limit, At, Bounds, BigOperator)
+_UNTOUCHED = (Derivative, Integral, Limit, At, Bounds, BigOperator, Transform, Piecewise)
 _SIDE_BY_SIDE = (Eq, Ne, Lt, Le, Gt, Ge, Tuple)
 
 

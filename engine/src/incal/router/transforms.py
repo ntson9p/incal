@@ -1,0 +1,249 @@
+r"""Reading Laplace transforms (ADR-0021 §2).
+
+* ``\mathcal{L}\{f(t)\}`` and ``\mathcal{L}^{-1}\{F(s)\}``, with the variables written
+  or not; with a name for the answer, ``F(s) = \mathcal{L}\{…\}``.
+* An expression, or ``f(t) = …``, with the task ``laplace`` or ``inverse_laplace``.
+* A list: after the transform the definitions of its functions
+  (``\mathcal{L}\{f(t)\},\ f(t) = \begin{cases}…\end{cases}``), a period
+  (``f(t+2) = f(t)``) and conditions on letters (``a > 0``).
+* ``\mathcal{L}\{y\} = \frac{1}{s^2+1}``: the function ``y``.
+
+The unit step function, the unit impulse and functions in pieces belong to
+transforms and to differential equations. Every other problem with one of them is
+answered with "not supported yet" (:func:`check_switches`).
+"""
+
+from __future__ import annotations
+
+from dataclasses import replace
+from typing import Final
+
+from incal.ir.nodes import (
+    SWITCHES,
+    TRANSFORMS,
+    Add,
+    Apply,
+    At,
+    Claim,
+    Const,
+    ConstKind,
+    Derivative,
+    Eq,
+    Expr,
+    Piecewise,
+    Sym,
+    Transform,
+    Tuple,
+)
+from incal.ir.subst import free_letters, substitute
+from incal.ir.transforms import default_target, default_variable
+from incal.router import conditions
+from incal.router.problem import Problem, RouteError, is_inequality
+
+TASKS: Final = ("laplace", "inverse_laplace")
+NAMES: Final = ("f", "g", "h", "y", "F", "G", "H", "X", "Y")
+"""Letters that name a function without its variable, as in ``F = \\frac{1}{s}``."""
+
+
+def has_transforms(expr: Expr) -> bool:
+    """``expr`` has a Laplace transform in it."""
+    return any(isinstance(n, Transform) for _, n in expr.walk())
+
+
+def has_switches(expr: Expr) -> bool:
+    """``expr`` has a unit step function, a unit impulse or a function in pieces in it."""
+    return any(
+        isinstance(n, Piecewise) or (isinstance(n, Apply) and n.fn in SWITCHES)
+        for _, n in expr.walk()
+    )
+
+
+def check_switches(expr: Expr) -> None:
+    """Refuse these functions in the problems that cannot use them yet."""
+    if has_switches(expr):
+        raise RouteError(
+            "route-pieces-later",
+            "functions in pieces, the unit step function and the unit impulse are supported in "
+            "Laplace transforms and differential equations only",
+        )
+
+
+def transform_problem(expr: Expr, task: str) -> Problem:
+    """The transform that ``expr`` asks for."""
+    if task not in ("auto", *TASKS):
+        raise RouteError("route-transform-task", "choose the task laplace or auto for a transform")
+    items = expr.items if isinstance(expr, Tuple) and "bare" in expr.hints() else (expr,)
+    asked, *rest = items
+    goal, lhs = _asked(asked, task)
+    definitions, period, given = _facts(goal, rest)
+    goal = _with_definitions(goal, definitions, period)
+    _check(goal)
+    problem = Problem(
+        task,
+        goal,
+        goal.var,
+        kind="transform",
+        shown=None if expr == goal else expr,
+        answer_lhs=lhs,
+        period=period,
+    )
+    if given:
+        found = conditions.with_conditions(problem, given, expr)
+        if not isinstance(found.goal, Transform):  # pragma: no cover - keeps the node
+            raise AssertionError("a transform stays a transform")
+        problem = replace(found, variable=found.goal.var)
+    return problem
+
+
+# -- what is asked -------------------------------------------------------------------
+def _asked(e: Expr, task: str) -> tuple[Transform, Expr | None]:
+    """The transform and the name of its value."""
+    if isinstance(e, Transform):
+        if task in TRANSFORMS and task != e.kind:
+            raise RouteError(
+                "route-transform-twice",
+                "the input is a transform already: choose the task auto, or write only "
+                "the function",
+            )
+        return e, None
+    if isinstance(e, Eq):
+        if isinstance(e.rhs, Transform) and _is_name(e.lhs):
+            return _asked(e.rhs, task)[0], e.lhs
+        if isinstance(e.lhs, Transform) and _is_name(e.rhs):
+            return _asked(e.lhs, task)[0], None
+        if isinstance(e.lhs, Transform) and not has_transforms(e.rhs):
+            return _inverse_of(e.lhs, e.rhs)
+        if task in TRANSFORMS and _is_name(e.lhs) and not has_transforms(e.rhs):
+            assert isinstance(e.lhs, (Apply, Sym))
+            var = e.lhs.args[0] if isinstance(e.lhs, Apply) else None
+            return _of_task(e.rhs, task, var if isinstance(var, Sym) else None), None
+    if has_transforms(e) or isinstance(e, (Eq, Claim, Tuple)) or is_inequality(e):
+        raise _form()
+    if task not in TRANSFORMS:
+        raise _form()
+    return _of_task(e, task, None), None
+
+
+def _of_task(f: Expr, task: str, var: Sym | None) -> Transform:
+    """The transform of the expression ``f``."""
+    names = [s.name for s in free_letters(f)] + _functions(f)
+    if var is None:
+        var = Sym(default_variable(task, names))
+    return Transform(task, f, var, Sym(default_target(task, [*names, var.name])))
+
+
+def _functions(f: Expr) -> list[str]:
+    return [n.fn for _, n in f.walk() if isinstance(n, Apply) and not n.is_known]
+
+
+def _is_name(e: Expr) -> bool:
+    """``F(s)``, ``F``: a name, not an expression."""
+    if isinstance(e, Apply):
+        return not e.is_known and len(e.args) == 1 and isinstance(e.args[0], Sym)
+    return isinstance(e, Sym) and e.name in NAMES
+
+
+def _inverse_of(left: Transform, value: Expr) -> tuple[Transform, Expr | None]:
+    """``\\mathcal{L}\\{y\\} = F(s)`` asks for ``y(t)``, ``\\mathcal{L}^{-1}\\{Y\\} = f(t)`` for
+    ``Y(s)``."""
+    if not (_is_name(left.expr) and isinstance(left.target, Sym)):
+        raise _form()
+    other = "inverse_laplace" if left.kind == "laplace" else "laplace"
+    return Transform(other, value, left.target, left.var), left.expr
+
+
+# -- what is known ---------------------------------------------------------------------
+def _facts(
+    goal: Transform, items: list[Expr]
+) -> tuple[dict[str, tuple[Sym, Expr]], Expr | None, tuple[Expr, ...]]:
+    """The functions that are defined after the transform, the period of the
+    function and the conditions."""
+    definitions: dict[str, tuple[Sym, Expr]] = {}
+    period: Expr | None = None
+    others: list[Expr] = []
+    called = _functions(goal.expr)
+    for item in items:
+        if isinstance(item, Eq) and isinstance(item.lhs, Apply) and item.lhs.fn in called:
+            found = _period(item, goal.var)
+            if found is not None and period is None:
+                period = found
+                continue
+            arg = item.lhs.args[0]
+            if not isinstance(arg, Sym) or item.lhs.fn in definitions:
+                raise _form()
+            definitions[item.lhs.fn] = (arg, item.rhs)
+            continue
+        others.append(item)
+    given = conditions.read(others)
+    if given is None:
+        raise _form()
+    return definitions, period, given
+
+
+def _period(item: Eq, t: Sym) -> Expr | None:
+    """``2`` for ``f(t + 2) = f(t)``."""
+    a, b = item.lhs, item.rhs
+    if not (isinstance(a, Apply) and isinstance(b, Apply) and a.fn == b.fn):
+        return None
+    for one, other in ((a, b), (b, a)):
+        whole, plain = one.args[0], other.args[0]
+        if isinstance(plain, Sym) and isinstance(whole, Add) and len(whole.terms) == 2:
+            rest = [u for u in whole.terms if u != plain]
+            if len(rest) == 1 and plain not in free_letters(rest[0]):
+                return rest[0]
+    return None
+
+
+def _with_definitions(
+    goal: Transform, definitions: dict[str, tuple[Sym, Expr]], period: Expr | None
+) -> Transform:
+    """The transform with ``f(t-2)`` replaced by its value."""
+    if period is not None and not (
+        isinstance(goal.expr, Apply) and goal.expr.args == (goal.var,) and definitions
+    ):
+        raise RouteError(
+            "route-transform-period",
+            "write the transform of the periodic function alone and define it on one period",
+        )
+
+    def replaced(e: Expr) -> Expr:
+        if isinstance(e, Apply) and e.fn in definitions and len(e.args) == 1:
+            var, body = definitions[e.fn]
+            return substitute(body, {var: replaced(e.args[0])})
+        if isinstance(e, (Derivative, At)) and any(
+            isinstance(n, Apply) and n.fn in definitions for _, n in e.walk()
+        ):
+            raise _form()
+        return e.rebuild(tuple(replaced(c) for c in e.children())) if e.children() else e
+
+    if not definitions:
+        return goal
+    return Transform(goal.kind, replaced(goal.expr), goal.var, goal.target, goal.meta)
+
+
+def _check(goal: Transform) -> None:
+    if any(isinstance(n, Const) and n.kind is ConstKind.I for _, n in goal.walk()):
+        raise RouteError(
+            "route-transform-real", "transforms with complex numbers are not supported yet"
+        )
+    if has_transforms(goal.expr):
+        raise RouteError("route-transform-inside", "write one transform at a time")
+    if goal.var in free_letters(goal.target):
+        raise _form()
+
+
+def _form() -> RouteError:
+    return RouteError(
+        "route-transform-form",
+        "write one transform such as \\mathcal{L}\\{t e^{2t}\\}, and after it only definitions "
+        "such as f(t)=... and conditions such as a > 0",
+    )
+
+
+__all__ = [
+    "TASKS",
+    "check_switches",
+    "has_switches",
+    "has_transforms",
+    "transform_problem",
+]

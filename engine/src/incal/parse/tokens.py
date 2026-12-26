@@ -177,7 +177,7 @@ def _command(source: str, i: int, tokens: list[Token]) -> int:
     if is_letter(source[j]):
         while j < len(source) and is_letter(source[j]):
             j += 1
-        if source[i + 1 : j] == "text":
+        if source[i + 1 : j] in ("text", "mbox", "textrm"):
             end = _text_end(source, j)
             if end is not None:
                 start = source.index("{", j) + 1
