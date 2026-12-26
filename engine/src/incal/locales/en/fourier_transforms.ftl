@@ -5,7 +5,6 @@ assume-fourier-frequency = We use the definition \(F(\xi) = \int_{ "{" }-\infty{
 assume-fourier-rect = \(\operatorname{ "{" }rect{ "}" }(t)\) is the rectangular pulse: 1 for \(|t| < \frac{ "{" }1{ "}" }{ "{" }2{ "}" }\) and 0 for \(|t| > \frac{ "{" }1{ "}" }{ "{" }2{ "}" }\).
 assume-fourier-tri = \(\operatorname{ "{" }tri{ "}" }(t)\) is the triangular pulse: \(1 - |t|\) for \(|t| < 1\) and 0 for \(|t| > 1\).
 assume-fourier-sinc = We use \(\operatorname{ "{" }sinc{ "}" }(t) = \frac{ "{" }\sin \pi t{ "}" }{ "{" }\pi t{ "}" }\), as in signal theory. For the other definition write \(\frac{ "{" }\sin t{ "}" }{ "{" }t{ "}" }\).
-transform-later = Z transforms and Mellin transforms come in a later version.
 fourier-unknown = We could not find a formula for this transform.
 fourier-no-letter = There is no free letter for the name of the transform.
 fourier-none-growth = There is no Fourier transform: { $f } grows exponentially, so the integral has no value, and there is no generalized function for it either.

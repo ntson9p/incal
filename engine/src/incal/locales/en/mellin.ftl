@@ -226,3 +226,5 @@ mellin-convolution-product = This is the second form of the convolution. With \(
     .title = Use the convolution rule
 mellin-inverse-convolution-product = A product of two transforms belongs to a convolution. The second factor is a function of \(1-s\), so we use the form \(\mathcal{ "{" }M{ "}" }\left\{ "{" }\int_0^{ "{" }\infty{ "}" } f(xv)\,g(v)\,dv\right\{ "}" } = F(s)\,G(1-s)\). Here { $one } and { $two }.
     .title = Use the convolution rule
+mellin-inverse-gamma = The gamma functions cancel in part, because \(\Gamma(z+1) = z\,\Gamma(z)\): { $claim }.
+    .title = Use \(\Gamma(z+1) = z\,\Gamma(z)\)

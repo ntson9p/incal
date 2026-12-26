@@ -26,9 +26,11 @@ is in progress on the branch `phase-5`. The engine in
   ones, with starting and boundary values; by power series and decimal values when there is
   no simple formula, and by Euler's and the Runge–Kutta method;
 - Laplace transforms and their inverses, also of functions in pieces, step functions and
-  impulses, and the differential and integral equations that they solve.
+  impulses, and the differential and integral equations that they solve;
+- Fourier series; Fourier, Z and Mellin transforms and their inverses, with the region or strip
+  to which they belong, and recurrences with an input such as `y[n]-\frac12y[n-1]=u[n]`.
 
-Next are Fourier series and Fourier, Mellin and Z transforms. The [changelog](CHANGELOG.md) has the
+Next are linear algebra and functions of several variables. The [changelog](CHANGELOG.md) has the
 details, and [`service/`](service/README.md) serves the engine over HTTP.
 
 - Start here: [executive summary](docs/00-executive-summary.md)

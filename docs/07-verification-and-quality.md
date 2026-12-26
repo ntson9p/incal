@@ -121,6 +121,15 @@ Verification status per step: `passed` (exact or symbolic), `numeric`
 - **Test functions with special values hide mistakes.** A step with `y(0)` in it, checked for
   a function with `y(0) = 0`, passes with a wrong sign. Steps are checked with general
   functions, and only the step that puts the given values in is checked with these.
+- **A formula that is right for all but one `n`.** `\int_0^\pi \sin x\cos nx\,dx` has the
+  denominator `1-n^2`. A coefficient of a Fourier series is compared for every `n` up to a
+  limit, and `n = 1` gets a value of its own (ADR-0022 §3).
+- **Corners that nobody listed.** The first check of Fourier series cut a function at the zeros of
+  `u` in `|u|`, but not at those inside: `|1-|x||` was accepted with the series of another
+  function. Now the parts are found from the inside out, and a test compares them with values
+  of the function.
+- **An engine's strip or region.** SymPy's strip for `\cos x - 1` is wrong. The strip of a
+  Mellin transform is measured on the function itself, next to 0 and for large `x`.
 
 ### 1.5 Policy
 

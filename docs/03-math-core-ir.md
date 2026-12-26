@@ -31,7 +31,7 @@ object, so structural equality and hashing are cheap and memoization is easy).
 | Calculus | `Derivative(expr, (var, order)…)`, `Integral(expr, var, lower?, upper?)`, `Limit(expr, var, point, side)`, `Sum(expr, var, lo, hi)`, `Product(…)` | Unevaluated "task" nodes and also intermediate results (an integral still to be done is an `Integral` node). |
 | Relations & logic | `Eq`, `Ne`, `Lt`, `Le`, `Gt`, `Ge`, chained relations, `And`, `Or`, `Not` | Chained `a < x < b` kept as one node. |
 | Sets | `Interval`, `FiniteSet`, `Union`, `Reals`, `Complement`, `EmptySet` | For domains and solution sets. |
-| Transforms | `Transform(kind, expr, var, target)` with `kind ∈ {laplace, inverse_laplace}`; `Apply(step, x)`, `Apply(impulse, x, order)` | `\mathcal{L}\{f(t)\}(s)` binds `t` in `expr`; `target` is `s`. The step function keeps its written name (`u`, `H`, `\theta`, `u_2`) as a printing hint ([ADR-0021](adr/0021-integral-transforms.md)). |
+| Transforms | `Transform(kind, expr, var, target)` with `kind` one of `laplace`, `fourier` (three definitions), `z_transform`, `mellin` and their inverses; `Apply(step, x)`, `Apply(impulse, x, order)` | `\mathcal{L}\{f(t)\}(s)` binds `t` in `expr`; `target` is `s`. The step function keeps its written name (`u`, `H`, `\theta`, `u_2`) as a printing hint ([ADR-0021](adr/0021-integral-transforms.md)). |
 | Structures | `Tuple`, `Matrix(rows)`, `Vector`, `Piecewise((expr, cond)…)` | `Piecewise` since P5.15, in transforms and differential equations; the condition `otherwise` is a `Claim`. |
 | Special | `ConstOfIntegration(C, index)`, `Hole` (placeholder used in templates) | |
 

@@ -651,6 +651,27 @@ problem = '\mathcal{M}\{f(x)\}, f(x)=xe^{-2x}'
 strip = '-1.0 +inf'
 values = ['-0.3', '0.799046785500808844', '1.2', '0.23979369476910165']
 
+[[transform]]
+problem = '\mathcal{M}\{e^{-ax}e^{-bx}\}'
+strip = '0.0 +inf'
+letters = { a = '1', b = '2' }
+values = ['0.7', '0.601600692327993192', '2.2', '0.0982736280311214357']
+
+[[transform]]
+problem = '\mathcal{M}\{\ln(1+x)+e^{-x}-e^{-2x}\}'
+strip = '-1.0 0.0'
+values = ['-0.7', '8.21638749713118398', '-0.38', '10.0376820298010321']
+
+[[transform]]
+problem = '\mathcal{M}\{2^{-x}3^{-x}\}'
+strip = '0.0 +inf'
+values = ['0.7', '0.86297340092253173', '2.2', '0.305413613589768959']
+
+[[transform]]
+problem = '\mathcal{M}\{\frac{x^2}{(2+2x)^3}\}'
+strip = '-2.0 1.0'
+values = ['-1.1', '0.0698940507693348225', '-0.14', '0.0555228616952362382']
+
 [[inverse]]
 problem = '\mathcal{M}^{-1}\{\Gamma(s)\}'
 
@@ -916,6 +937,33 @@ with = { f = ['e^{-x}', '\Gamma(s)'] }
 [[inverse]]
 problem = '\mathcal{M}^{-1}\{sF(s)\}'
 with = { f = ['e^{-x}', '\Gamma(s)'] }
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\frac{(s+3)\Gamma(s)}{\Gamma(s+4)}\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\frac{\Gamma(s+4)}{s+2}\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\frac{\Gamma(s)}{\Gamma(s+4)}(s+1)\cdot 2^s\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\frac{\Gamma(3-s)}{1-s}\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\frac{\Gamma(s+2)}{\Gamma(s)}F(s)\}'
+with = { f = ['e^{-x}', '\Gamma(s)'] }
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{s^2F(s)\}'
+with = { f = ['e^{-x}', '\Gamma(s)'] }
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\frac{s+3}{s^2+3}\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\Gamma(s)(a+b)^{-s}\}'
+letters = { a = '1', b = '2' }
 
 [[none]]
 problem = '\mathcal{M}\{1\}'

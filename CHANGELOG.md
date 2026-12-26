@@ -11,8 +11,9 @@ version is a new `/vN/` and `incal.solution/N`).
 ## [Unreleased] — Phase 5, on the branch `phase-5`
 
 Sums and series ([ADR-0019](docs/adr/0019-sums-and-series.md)), differential
-equations ([ADR-0020](docs/adr/0020-differential-equations.md)) and Laplace transforms
-([ADR-0021](docs/adr/0021-integral-transforms.md)). These are
+equations ([ADR-0020](docs/adr/0020-differential-equations.md)), and integral
+transforms and Fourier series ([ADR-0021](docs/adr/0021-integral-transforms.md),
+[ADR-0022](docs/adr/0022-fourier-z-and-mellin.md)). These are
 additions to `incal.solution/1`: tasks, rule ids, message keys and error
 keys are open sets. The schema gets one optional field, `answer.values`.
 
@@ -370,11 +371,34 @@ keys are open sets. The schema gets one optional field, `answer.values`.
   equations with the unknown function under an integral
   (`y(t)=t+\int_0^t y(\tau)\sin(t-\tau)\,d\tau`). New rule ids `laplace.*`; new
   error keys `laplace-…`, `route-transform-…`.
+- Fourier series with full steps (P5.16): new tasks `fourier_series`, `fourier_sine_series`,
+  `fourier_cosine_series` and `complex_fourier_series`. The answer has only the terms that are
+  not 0, `|x| = \frac{\pi}{2} - \frac{4}{\pi}\sum_{k=0}^\infty \frac{\cos((2k+1)x)}{(2k+1)^2}`, the first
+  terms as a note, and says where the series is equal to the function.
+- Fourier transforms and their inverses with full steps (P5.16), `\mathcal{F}\{e^{-|t|}\}` and
+  integrals with `e^{-i\omega t}`: new tasks `fourier`, `inverse_fourier`, and
+  `fourier_unitary` and `fourier_frequency` with their inverses for two other definitions. Every
+  solution states its definition. Impulses `\delta(\omega)` for `\cos t`, `1` and `u(t)`, with a
+  note. New functions `\operatorname{rect}`, `\operatorname{tri}`, `\operatorname{sinc}` and
+  `\operatorname{sgn}`.
+- Z transforms and their inverses with full steps (P5.16), `\mathcal{Z}\{n2^n\}` and
+  `\mathcal{Z}^{-1}\{\frac{z}{(z-1)(z-2)}\},\ 1<|z|<2`: new tasks `z_transform` and
+  `inverse_z_transform`. Sequences in square brackets are read, and recurrences with a step, an
+  impulse or an input, `y[n] - \frac12y[n-1] = u[n],\ y[-1] = 0`, are solved with this transform.
+- Mellin transforms and their inverses with full steps (P5.16), `\mathcal{M}\{\frac{1}{1+x}\}` and
+  `\mathcal{M}^{-1}\{\Gamma(s)\},\ -1<s<0`: new tasks `mellin` and `inverse_mellin`. The strip is a
+  part of the answer. New function `\zeta(s)`.
+- New rule ids `fourier.*`, `z.*` and `mellin.*`; new assumptions `fourier-…`, `z-one-sided`,
+  `z-two-sided` and `mellin`; new error keys `route-fourier-…`, `fourier-…`, `z-…` and
+  `mellin-…` (docs/04 §4.10).
 - Words between the items of a list are read as commas:
   `\int e^{-ax}\,dx \text{ for } a>0`, `y'=y \text{ with } y(0)=1`.
 
 ### Changed
 
+- `\Gamma(s)^2` prints with the exponent behind the brackets, also for `\psi` and `\zeta`; it was
+  `\Gamma^2 s`.
+- `F(s) = \mathcal{L}\{…\}` with any name on the left side asks for the transform.
 - `x^2 = a^2` with letters gives `x = a` or `x = -a`, and `x^2-6ax+9a^2 = b^2` gives
   `x = 3a + b` or `x = 3a - b`. Both had `\sqrt{a^2}` in them.
 - `\int \frac{dx}{-x^2+x-2}` and others with a quadratic that is always negative have full
@@ -402,6 +426,9 @@ keys are open sets. The schema gets one optional field, `answer.values`.
 
 ### Fixed
 
+- A step function in the definition of a function after a transform was read as a product:
+  `\mathcal{L}\{f(t)\},\ f(t) = tu(t-2)`.
+- `\mathcal{L}\{te^{2t}f(t)\}` and `\mathcal{L}^{-1}\{F'(s-2)\}` have answers.
 - An integral with a condition after a comma was answered with a list,
   `\left(\frac{\arctan(\ldots)}{\ldots},\ a > 0\right) + C`. Lists of problems and equations with an
   integral in them have an error of their own now.

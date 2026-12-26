@@ -58,7 +58,7 @@ from incal.solvers.mellin.common import (
 )
 from incal.solvers.mellin.forms import Form, Name, read_form
 from incal.solvers.mellin.fractions import from_fractions, is_rational
-from incal.solvers.mellin.functions import gathered, slope
+from incal.solvers.mellin.functions import fronted, gathered, slope
 from incal.solvers.mellin.matching import Match, fits, function_of, matches, scaled
 from incal.solvers.mellin.poles import REACH, number_ends, poles, residue
 from incal.solvers.mellin.settled import line, ordered, settled
@@ -98,9 +98,9 @@ def invert(w: Work, f: Expr, strip: Strip | None, depth: int = 0) -> Back:
         goal = w.back(f)
         first = step("constant", goal, product(c, w.back(g)), {"c": c})
         rest = inner.inside(lambda e: product(c, e))
-        value = tidy(product(c, inner.value))
+        value = fronted(c, inner.value)
         return Found(goal, value, (first, *_ended(rest.steps, value))), own
-    for way in (_logarithm, _expanded, _line_above, _line_below, _convolution):
+    for way in (_logarithm, _cancelled, _expanded, _line_above, _line_below, _convolution):
         out = way(w, f, strip, depth)
         if out is not None:
             return out
@@ -124,6 +124,32 @@ def _logarithm(w: Work, f: Expr, strip: Strip | None, depth: int) -> Back | None
     value = tidy(product(ln(w.x), inner.value))
     params: dict[str, Param] = {"image": Eq(inner.start, inner.value)}
     return Found(goal, value, (step("inverse-log", goal, value, params, inner.steps),)), own
+
+
+def _cancelled(w: Work, f: Expr, strip: Strip | None, depth: int) -> Back | None:
+    """``\frac{(s+3)\\Gamma(s)}{\\Gamma(s+4)} = \frac{1}{s(s+1)(s+2)}``"""
+    core: list[Expr] = []
+    rest: list[Expr] = []
+    size = (0, 0)
+    for x, under in factors(f):
+        e = quotient(ONE, x) if under else x
+        own = read_form(w, e)
+        if own is None or own.others or own.square != ZERO:
+            rest.append(e)
+            continue
+        core.append(e)
+        size = (size[0] + own.shown(e)[0], size[1] + own.shown(e)[1])
+    form = read_form(w, product(*core)) if core else None
+    if form is None or size == (0, 0):
+        return None
+    short, left = form.shortest(w.s)
+    if left >= size:
+        return None
+    new = tidy(product(short, *rest))
+    inner, own_strip = invert(w, new, strip, depth + 1)
+    goal = w.back(f)
+    first = step("inverse-gamma", goal, inner.start, {"claim": Eq(f, new)})
+    return Found(goal, inner.value, (first, *inner.steps)), own_strip
 
 
 def _ended(steps: Sequence[Step], value: Expr) -> tuple[Step, ...]:

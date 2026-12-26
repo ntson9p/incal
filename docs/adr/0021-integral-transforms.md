@@ -4,7 +4,8 @@
 functions look, when a differential equation is solved with the Laplace transform, and
 where functions in pieces work in this phase (§3, §6), each the recommended option.
 Built in P5.15: Laplace transforms and their inverses, differential equations and integral
-equations with them. Fourier series, Fourier, Mellin and Z transforms follow in P5.16.
+equations with them. Fourier series, Fourier,
+Z and Mellin transforms are in [ADR-0022](0022-fourier-z-and-mellin.md).
 
 ## Context
 The Laplace transform turns `f(t)` into `F(s) = \int_0^\infty e^{-st}f(t)\,dt`. Students meet
@@ -36,8 +37,8 @@ So no engine is asked at runtime, and no engine is the measure of a right answer
   differential equation solves it by the Laplace transform (§6).
 - Functions of a real variable `t \ge 0` and real `s`. Transforms with complex numbers are
   refused (`route-transform-real`).
-- `\mathcal{F}`, `\mathcal{Z}` and `\mathcal{M}` are read and answered with "comes in a later
-  version" (P5.16).
+- `\mathcal{F}`, `\mathcal{Z}` and `\mathcal{M}` follow in
+  [ADR-0022](0022-fourier-z-and-mellin.md).
 
 ### 2. Inputs (docs/04 §4.9)
 - The letters need not be written: `\mathcal{L}\{t^2\}` is a function of `t` and its
@@ -187,8 +188,9 @@ kernel that does not depend on `t - \tau` is refused with this reason.
   the verifier; none was accepted. The tests repeat this for a part of them.
 - Random problems: about 600 compared with quadrature, with the way back, or with the
   methods of ADR-0020; none was wrong. The tests repeat a part with fixed seeds.
-- A collection written by an agent that has not seen incal, with a CI gate, follows with
-  the other transforms (P5.16).
+- A collection written by an agent that has not seen incal has a CI gate, together with
+  the other transforms
+  ([transforms_v1.md](../../engine/tests/corpora/transforms_v1.md)).
 
 ## Alternatives considered
 - **Ask an engine and check its answer.** The checks of §4 would allow it. The measurement shows

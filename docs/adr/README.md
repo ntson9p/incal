@@ -27,3 +27,4 @@ Short records of the decisions that shape `incal`. Each has a status:
 | [0019](0019-sums-and-series.md) | Sums, products and series: value or verdict, convergence proven before any value, `taylor`, `series` and `convergence` tasks | Accepted |
 | [0020](0020-differential-equations.md) | Differential equations: a formula for `y` when it is simple, every solution in the answer, a check for missing solutions that asks no engine | Accepted |
 | [0021](0021-integral-transforms.md) | Integral transforms: Laplace transforms with their region, step functions and impulses in the answer, differential and integral equations, a certificate that asks no engine | Accepted |
+| [0022](0022-fourier-z-and-mellin.md) | Fourier series, Fourier, Z and Mellin transforms: definitions and forms of the answers, regions and strips in the answer, certificates from the definitions | Accepted |

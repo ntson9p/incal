@@ -38,6 +38,8 @@ from incal.solvers.mellin.common import (
     total,
 )
 from incal.solvers.mellin.forms import read_form
+from incal.solvers.mellin.functions import short_root
+from incal.solvers.mellin.settled import ordered
 from incal.solvers.odes.common import evaluated, terms_of
 
 
@@ -162,7 +164,7 @@ def _rows(w: Work, b: Expr, p: Simple, strip: Strip) -> list[Part]:
     turn = tidy(product(size, ln(u)))
     wave = total(
         product(c1, Apply("cos", (turn,))),
-        minus(product(neat(quotient(rest, size)), Apply("sin", (turn,)))),
+        minus(product(short_root(neat(quotient(rest, size))), Apply("sin", (turn,)))),
     )
     value = tidy(product(shift, wave, jump))
     return [Part(f, value if is_right else tidy(minus(value)), "waves", at, is_right, b)]
@@ -238,7 +240,7 @@ def _joined(rows: list[Part]) -> Expr:
             groups.setdefault(jump, []).append(quotient(product(*rest), product(*below)))
     out = []
     for jump, items in groups.items():
-        inside = tidy(total(*items))
+        inside = ordered(tidy(total(*items)))
         out.append(inside if jump is None else product(inside, jump))
     return total(*out)
 

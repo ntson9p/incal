@@ -627,9 +627,8 @@ values behind a `cases` system.
 
 ### 4.9 Integral transforms: input conventions (Phase 5, [ADR-0021](adr/0021-integral-transforms.md))
 
-Laplace transforms, their inverses, and the equations that they solve, since P5.15. Fourier,
-Mellin and Z transforms come in P5.16; until then `\mathcal{F}`, `\mathcal{M}` and
-`\mathcal{Z}` get a message that says so.
+Laplace transforms, their inverses, and the equations that they solve, since P5.15. The other
+transforms are in §4.10.
 
 | Problem | LaTeX (examples) | `task` |
 |---|---|---|
@@ -684,6 +683,64 @@ Mellin and Z transforms come in P5.16; until then `\mathcal{F}`, `\mathcal{M}` a
 - An equation that the Laplace transform does not solve (task `laplace`): `laplace-ode-linear`,
   `laplace-ode-constant`, `laplace-ode-kernel`, `laplace-ode-no-formula`,
   `laplace-ode-values-count`, `laplace-ode-values-not-one`.
+
+### 4.10 Fourier series, Fourier, Z and Mellin transforms: input conventions (Phase 5, [ADR-0022](adr/0022-fourier-z-and-mellin.md))
+
+Since P5.16. What §4.9 says about letters, step functions, impulses, pieces, definitions after
+a transform and words between the items holds here too.
+
+| Problem | LaTeX (examples) | `task` |
+|---|---|---|
+| a Fourier series | `f(x)=x,\ -\pi<x<\pi,\ f(x+2\pi)=f(x)` | `auto`, `fourier_series` |
+| … of a function on an interval | `x^2,\ -1<x<1`, `\lvert x\rvert,\ x\in[-\pi,\pi]`, `x,\ 0<x<2\pi` | `fourier_series`, `complex_fourier_series` |
+| … of a function in pieces | `f(x)=\begin{cases}-1&-\pi<x<0\\1&0<x<\pi\end{cases}` | `fourier_series` |
+| a sine or cosine series | `x(L-x),\ 0<x<L` | `fourier_sine_series`, `fourier_cosine_series` |
+| a Fourier transform | `\mathcal{F}\{e^{-\lvert t\rvert}\}`, `\mathcal{F}\{\operatorname{rect}(t)\}(\omega)`, `\int_{-\infty}^\infty f(t)e^{-i\omega t}\,dt` | `auto`, `fourier` |
+| its inverse | `\mathcal{F}^{-1}\{\frac{1}{2+i\omega}\}` | `auto`, `inverse_fourier` |
+| … with another definition | `e^{-x^2}` | `fourier_unitary`, `fourier_frequency` and `inverse_…` |
+| a Z transform | `\mathcal{Z}\{n2^n\}`, `\mathcal{Z}\{(\frac12)^nu[n-1]\}` | `auto`, `z_transform` |
+| its inverse | `\mathcal{Z}^{-1}\{\frac{z}{(z-1)(z-2)}\},\ 1<\lvert z\rvert<2` | `auto`, `inverse_z_transform` |
+| a recurrence with an input | `y[n]-\frac12y[n-1]=u[n],\ y[-1]=0` | `auto`, `z_transform` |
+| … that has another method too | `y[n+2]-3y[n+1]+2y[n]=0,\ y[0]=1,\ y[1]=0` | `z_transform` |
+| a Mellin transform | `\mathcal{M}\{\frac{1}{1+x}\}` | `auto`, `mellin` |
+| … as an integral | `\int_0^\infty x^{s-1}e^{-x}\,dx` | `mellin` |
+| its inverse | `\mathcal{M}^{-1}\{\Gamma(s)\},\ -1<s<0` | `auto`, `inverse_mellin` |
+
+- **Letters.** Without other names the pairs are `t` and `\omega` (`x` and `\omega`; `\xi` for
+  `fourier_frequency`), `n` and `z`, `x` and `s`.
+- **Fourier series.** The interval is one period. It can be written with inequalities, as
+  `[-\pi,\pi]` or `x\in[-\pi,\pi]`, or follows from the pieces; the period as `f(x+2\pi)=f(x)`,
+  `T=2\pi` or `\text{period } 2\pi`. Without both the interval is `[-\pi,\pi]`, and the
+  solution says so. `L` or `a` as an end gives the condition that it is positive.
+- **Fourier transforms.** `i` and `j` are the imaginary unit. `\operatorname{rect}`,
+  `\operatorname{tri}`, `\operatorname{sinc}` and `\operatorname{sgn}` can also be written with
+  `\text{…}`; `\Pi(t)` and `\Lambda(t)` are `rect` and `tri` in Fourier transforms only.
+  `\operatorname{sinc}(t)` is `\frac{\sin\pi t}{\pi t}`, and the solution says so. A Fourier
+  integral with another factor or sign is read as the definition that it is.
+- **Sequences.** Square brackets (`x[n-1]`, `u[n]`, `\delta[n]`) are read in Z transforms, and in
+  an equation in which the same letter stands before two different brackets. `x_n` and
+  `x(n)` are the same. A list such as `\{1,2,3\}` is not read. An equation for `y[n]` whose
+  right side has no step, impulse or input is a recurrence of §4.7.
+- **One-sided or two-sided.** The Z transform is one-sided, except when the sequence begins before
+  0 (`a^{\lvert n\rvert}`, `u[-n-1]`, `u[n+2]`). The solution says which one it is.
+- **Regions and strips** follow after a comma: `\lvert z\rvert>2`, `1<\lvert z\rvert<2`; `s>0`,
+  `0<s<1`, `s<-1`, also with `\operatorname{Re}(s)`, `\Re(s)` or `\text{Re}(s)`. Without one the
+  answer is the sequence for `n\ge 0`, or the function of the strip in the table, and a note
+  says so.
+- **`\zeta(s)`** with brackets is Riemann's function; `\zeta` alone is a letter.
+- **Names.** `F(s)=\mathcal{M}\{e^{-x}\}` and `Y(z)=\mathcal{Z}\{2^n\}` ask for the right side.
+- Errors in the input: the keys of §4.9, `route-transform-form-fourier`,
+  `route-transform-form-z-transform`, `route-transform-form-mellin`,
+  `route-transform-laplace-only` (values at 0 or a period with another transform),
+  `route-fourier-form`, `route-fourier-interval`, `route-fourier-half`, `route-fourier-period`,
+  `route-fourier-order`, `route-fourier-pieces`, `route-fourier-overlap`,
+  `route-fourier-infinite`, `route-fourier-gap`, `route-fourier-impulse`, `z-region-form`,
+  `mellin-strip-form`.
+- No transform, each with a proof: `fourier-none-growth`, `z-none-growth`, `z-none-ring`,
+  `z-none-grows` (no sequence for this function), `z-region-pole`, `mellin-none-power`,
+  `mellin-none-strip`, `mellin-none-pole`, `mellin-strip-pole`. No formula found:
+  `fourier-unknown`, `z-unknown`, `z-unknown-inverse`, `mellin-unknown`,
+  `mellin-unknown-inverse`.
 
 ## 5. Errors
 

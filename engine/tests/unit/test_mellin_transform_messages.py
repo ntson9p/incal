@@ -88,6 +88,7 @@ PROBLEMS = [
     ("auto", r"\mathcal{M}\{\frac{1}{\cosh^2 x}\}"),
     ("inverse_mellin", r"\mathcal{M}^{-1}\{\frac{s}{s^2+4}\}"),
     ("auto", r"\mathcal{M}^{-1}\{\Gamma(s)\psi(s)\}"),
+    ("inverse_mellin", r"\frac{(s+3)\Gamma(s)}{\Gamma(s+4)}"),
     ("mellin", r"\mathcal{M}\{\operatorname{arccot} x\}"),
     ("mellin", r"\int_0^\infty f(\frac xv)g(v)\frac{dv}{v}"),
     ("mellin", r"\mathcal{M}\{\ln\left|\frac{1+x}{1-x}\right|\}"),

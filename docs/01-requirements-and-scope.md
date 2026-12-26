@@ -105,7 +105,7 @@ Difficulty: ★ easy to give human-like steps, ★★ medium, ★★★ hard.
 | Double / triple integrals (iterated) | `\int_0^1\int_0^x xy\,dy\,dx` | repeated single-integral steps | SymPy | ★★ | 6 |
 | Gradient, divergence, curl, directional derivative | `\nabla f` | own rules | SymPy | ★ | 6 |
 | Multivariable limits | `\lim_{(x,y)\to(0,0)}` | path tests + polar | SymPy, numeric | ★★★ | 6 |
-| Fourier series | task | coefficient integrals | SymPy | ★★★ | 5 |
+| Fourier series | task, or `f(x)=x,\ -\pi<x<\pi,\ f(x+2\pi)=f(x)` | coefficient integrals | own check, no engine ([ADR-0022](adr/0022-fourier-z-and-mellin.md)) | ★★★ | 5 |
 
 ### 6.2 Algebra and pre-calculus (sub-steps for calculus first, standalone later)
 
@@ -152,7 +152,7 @@ Engines: see the oracle portfolio in [13](13-wolfram-alpha-parity.md).
 | Series and asymptotics | Laurent, Puiseux and asymptotic expansions at any point and order | own rules (known-series composition) | SymPy `series`, Maxima, Giac | 3 / 5 |
 | Sums and products | closed forms (Gosper, Zeilberger), infinite sums to constants (ζ, Catalan), infinite products, convergence | own rules (telescoping, known series, partial fractions) + convergence tests | SymPy `summation`, Maxima `simplify_sum`, Giac, FriCAS | 5 |
 | Recurrences | linear recurrences (characteristic equation), generating functions | own rules | SymPy `rsolve`, Maxima `solve_rec` | 5 |
-| Integral transforms | Laplace, Fourier, Mellin, Z-transform and inverses | table + properties + partial fractions | Laplace: own check ([ADR-0021](adr/0021-integral-transforms.md)); others: SymPy, Maxima | 5 |
+| Integral transforms | Laplace, Fourier, Mellin, Z-transform and inverses | table + properties + partial fractions | own checks, no engine ([ADR-0021](adr/0021-integral-transforms.md), [ADR-0022](adr/0022-fourier-z-and-mellin.md)) | 5 |
 | Optimization | extrema of one/several variables, constrained (Lagrange multipliers), linear programming | own rules (critical points, Hessian test, Lagrange system) | SymPy, Giac | 4 |
 | Named numerical methods | Newton, bisection, secant, trapezoid, Simpson, Euler, Runge–Kutta — with iteration tables | own implementations (mpmath), every iteration a step | mpmath | 4 / 5 |
 | Complex analysis | poles, residues, Laurent series, residue-theorem integrals, harmonic conjugates | own rules | SymPy, Maxima | 6 |

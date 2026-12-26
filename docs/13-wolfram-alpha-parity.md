@@ -46,7 +46,7 @@ The phases are those of the [roadmap](10-roadmap.md).
 | Sums, products, recurrences | moderate | own rules (telescoping, known series); Maxima `simplify_sum`/`zeilberger`, SymPy, Giac; FriCAS `guess` | 5 |
 | ODEs | **large** (71.5% vs 95.4%; nonlinear 2nd order 18% vs 76%) | own methods (Kovacic, symmetry, Bessel/hypergeometric recognition) on top of SymPy; validated numeric solution as fallback | 5 / later |
 | PDEs | very large | separable and first-order linear only; numeric otherwise | later |
-| Integral transforms | moderate | tables + properties + partial fractions; Laplace is built with its own check ([ADR-0021](adr/0021-integral-transforms.md)); SymPy, Maxima for the others | 5 |
+| Integral transforms | moderate | tables + properties + partial fractions, each with its own check and no engine ([ADR-0021](adr/0021-integral-transforms.md), [ADR-0022](adr/0022-fourier-z-and-mellin.md)) | 5 |
 | Linear algebra | none | own rules (row operations etc.); SymPy | 6 |
 | Complex analysis, vector analysis | small–moderate | own rules; SymPy, Maxima | 6 |
 | Number theory | none | own rules for steps; PARI/GP for answers | 7 |
@@ -175,7 +175,7 @@ correct numeric one. Every one was caught (§9).
 | Finite sum, recurrence | induction: `S(n) - S(n-1)` is the n-th term, and the first value; exact check for many *n* when the terms depend on *n* | initial terms |
 | Equation, system, inequality | exact substitution | completeness: root isolation for polynomials; sign-change scan otherwise; "may be incomplete" flag |
 | ODE | substitution (`checkodesol`), initial conditions | numeric solution comparison |
-| Transform | exact transform of the parts, else the integral at sample points and a bound for its growth; an inverse by the transform of the function ([ADR-0021](adr/0021-integral-transforms.md) §4) | table identities |
+| Transform | exact transform of the parts, else the integral at sample points and a bound for its growth; an inverse by the transform of the function ([ADR-0021](adr/0021-integral-transforms.md) §4); sums, contour means and strips for the others ([ADR-0022](adr/0022-fourier-z-and-mellin.md) §3) | table identities |
 | Number theory | product of factors = N; primality certificates | — |
 | Simplification, alternate form | equivalence test ([07](07-verification-and-quality.md)) | — |
 

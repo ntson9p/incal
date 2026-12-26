@@ -3,7 +3,7 @@ without a formula, and like terms put together."""
 
 from __future__ import annotations
 
-from incal.ir.nodes import Add, Apply, At, Derivative, Expr, Frac, Int, Mul, Neg, Pow, Sym
+from incal.ir.nodes import Add, Apply, At, Derivative, Expr, Frac, Int, Mul, Neg, Pow, Root, Sym
 from incal.ir.normal import rational_value
 from incal.solvers.integral.common import derivative
 from incal.solvers.mellin.common import (
@@ -94,6 +94,30 @@ def gathered(e: Expr, x: Sym) -> Expr:
     return tidy(total(*out))
 
 
+def fronted(c: Expr, h: Expr) -> Expr:
+    """``c h`` where a minus sign goes into a sum of terms with minus signs"""
+    if (
+        isinstance(h, Add)
+        and isinstance(h.terms[0], Neg)
+        and (isinstance(c, Neg) or (rational_value(c) or 0) < 0)
+    ):
+        inside = total(*(minus(t) for t in h.terms))
+        return tidy(inside if c == Int(-1) else product(neat(minus(c)), inside))
+    return tidy(product(c, h))
+
+
+def short_root(c: Expr) -> Expr:
+    """``\\sqrt3`` for ``\frac{3}{\\sqrt3}``"""
+    if isinstance(c, Neg):
+        return minus(short_root(c.arg))
+    if not (isinstance(c, Frac) and isinstance(c.num, Int) and isinstance(c.den, Root)):
+        return c
+    n = c.den.radicand
+    if c.den.index != Int(2) or not isinstance(n, Int) or c.num.value % n.value:
+        return c
+    return product(Int(c.num.value // n.value), c.den)
+
+
 def _parted(t: Expr, x: Sym) -> tuple[int, Expr, Expr]:
     """``n``, ``c`` and ``g`` for ``cx^n g(x)``"""
     n = 0
@@ -116,4 +140,4 @@ def _parted(t: Expr, x: Sym) -> tuple[int, Expr, Expr]:
     )
 
 
-__all__ = ["gathered", "slope"]
+__all__ = ["fronted", "gathered", "short_root", "slope"]

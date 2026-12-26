@@ -268,6 +268,37 @@ class Form:
             for j in range(n):
                 self.gamma(k / n, _times(_plus(m, Int(j)), num(Fraction(1, n))), e)
 
+    def shown(self, e: Expr) -> tuple[int, int]:
+        """How many gammas ``e`` shows, and how many lines in a denominator"""
+        gammas = sum(isinstance(n, Apply) and n.fn == "Gamma" for _, n in e.walk())
+        return gammas, 0 if gammas else sum(-n for n in self.lines.values() if n < 0)
+
+    def shortest(self, s: Expr) -> tuple[Expr, tuple[int, int]]:
+        """The product with ``z\\Gamma(z)`` and ``\frac{\\Gamma(z)}{z-1}`` as one gamma, and its
+        :meth:`shown`. No other factors are there."""
+        lines = dict(self.lines)
+        sign, gammas, under = 1, 0, 0
+        out: list[Expr] = [self.constant(), Pow(self.base(), s)]
+        for (k, start), n in self.gammas.items():
+            m = start
+            gammas += abs(n)
+            if abs(k) == 1 and n in (1, -1):
+                m, turns = _absorbed(lines, k, m, n)
+                sign *= turns
+            z = neat(total(product(num(k), s), m))
+            out.append(Pow(Apply("Gamma", (z,)), Int(n)) if n != 1 else Apply("Gamma", (z,)))
+        for r, n in lines.items():
+            under += max(-n, 0)
+            out.append(Pow(neat(less(s, r)), Int(n)) if n != 1 else neat(less(s, r)))
+        above = [e for e in out if not (isinstance(e, Pow) and _is_negative(e.exp))]
+        below = [
+            e.base if e.exp == Int(-1) else Pow(e.base, neat(minus(e.exp)))
+            for e in out
+            if isinstance(e, Pow) and _is_negative(e.exp)
+        ]
+        value = quotient(product(*above), product(*below))
+        return tidy(value if sign > 0 else minus(value)), (gammas, under)
+
     def is_plain(self) -> bool:
         """Only ``c\\,B^s``"""
         return not self.gammas and not self.lines and not self.others and self.square == ZERO
@@ -300,6 +331,27 @@ class Form:
             else:
                 above.append(Pow(b, k))
         return tidy(quotient(product(*above), product(*below)))
+
+
+def _is_negative(e: Expr) -> bool:
+    q = rational_value(e)
+    return q is not None and q < 0
+
+
+def _absorbed(lines: dict[Expr, int], k: Slope, m: Expr, n: int) -> tuple[Expr, int]:
+    """``m`` of the gamma that takes in the lines ``z``, ``z+1``, … or ``z-1``, ``z-2``, …,
+    and the sign that comes out of ``m - s = -(s - m)``"""
+    sign = 1
+    for step_, use in ((1, n), (-1, -n)):
+        while True:
+            at = m if step_ > 0 else _plus(m, Int(-1))
+            r = at if k < 0 else neat(minus(at))
+            if lines.get(r, 0) * use <= 0:
+                break
+            _add(lines, r, -use)
+            sign *= -1 if k < 0 else 1
+            m = _plus(m, Int(step_))
+    return m, sign
 
 
 def _plus(a: Expr, b: Expr) -> Expr:
