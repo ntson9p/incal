@@ -110,8 +110,11 @@ def test_overrides_span_and_alternatives_pass_through(
     ``alternatives`` (work in progress in the engine), they flow through."""
     seen: dict[str, Any] = {}
 
-    def future_parse(source: str, overrides: dict[str, str] | None = None) -> ParseResult:
+    def future_parse(
+        source: str, overrides: dict[str, str] | None = None, *, task: str = "auto"
+    ) -> ParseResult:
         seen["overrides"] = overrides
+        seen["task"] = task
         real = parse_latex(source)
         future = _FutureAssumption("const-e", "assume-const-e", "variable")
         return ParseResult(real.expr, (future,))  # type: ignore[arg-type]
@@ -123,7 +126,7 @@ def test_overrides_span_and_alternatives_pass_through(
         json={"latex": r"\frac{d}{dx}e^x", "options": {"overrides": {"const-e": "variable"}}},
     )
     assert r.status_code == 200, r.text
-    assert seen["overrides"] == {"const-e": "variable"}
+    assert seen == {"overrides": {"const-e": "variable"}, "task": "auto"}
     (assumption,) = r.json()["assumptions"]
     assert assumption["span"] == [0, 1]
     assert assumption["alternatives"] == ["constant", "variable"]
