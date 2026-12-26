@@ -1,4 +1,5 @@
-r"""Solution documents for Laplace transforms and inverse Laplace transforms (ADR-0021)."""
+r"""Solution documents for transforms: the Laplace transform and its inverse (ADR-0021), and
+the way to the other ones (ADR-0022)."""
 
 from __future__ import annotations
 
@@ -29,7 +30,9 @@ from incal.ir.nodes import (
 )
 from incal.ir.normal import rational_value
 from incal.ir.subst import free_letters
+from incal.ir.transforms import family
 from incal.pipeline_analysis import unsolved
+from incal.pipeline_fourier_transforms import solve_fourier_transform
 from incal.pipeline_recurrence import Note
 from incal.present.document import math_doc
 from incal.present.latex import to_latex
@@ -69,6 +72,10 @@ def solve_transform_problem(source: str, problem: Problem, bundle: Bundle) -> So
     """The transform with its steps and where it exists."""
     goal = problem.goal
     assert isinstance(goal, Transform)
+    if family(goal.kind) == "fourier":
+        return solve_fourier_transform(source, problem, bundle)
+    if family(goal.kind) != "laplace":
+        return unsolved(source, problem, bundle, "transform-later")
     try:
         return _solved(source, problem, bundle, goal)
     except LaplaceError as gone:
