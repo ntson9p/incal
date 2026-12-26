@@ -85,7 +85,8 @@ def default_target(kind: str, letters: Iterable[str]) -> str:
     order = _letters_of(kind)[1]
     if is_inverse(kind) and family(kind) == "fourier" and default_variable(kind, known) in _PLACES:
         order = ("x", *(n for n in order if n != "x"))
-    return next(n for n in (*order, "q", "v", "b") if n not in known)
+    more = (f"{order[0]}_{k}" for k in range(1, len(known) + 2))  # every letter is taken
+    return next(n for n in (*order, "q", "v", "b", *more) if n not in known)
 
 
 def transform(kind: str, expr: Expr, var: Sym, target: Expr) -> Transform:

@@ -43,6 +43,7 @@ from incal.solvers.fourier.exact import area
 from incal.solvers.fourier.forms import settled
 from incal.solvers.fourier.forward import transform
 from incal.solvers.fourier.table import line, quadratic
+from incal.solvers.laplace.common import LaplaceError
 from incal.solvers.laplace.forward import has_unknown
 from incal.solvers.laplace.fractions import square_root
 from incal.solvers.odes.common import factors_of, neat, terms_of
@@ -78,8 +79,8 @@ def solve_fourier_transform(source: str, problem: Problem, bundle: Bundle) -> So
     checker = Checker(goal.kind, time, wave, given)
     try:
         found = transform(work, goal.expr)
-    except FourierError as gone:
-        key = gone.key
+    except LaplaceError as gone:
+        key = "fourier-no-letter" if gone.key == "laplace-no-letter" else gone.key
         if key == "fourier-unknown" and _grows(checker, goal):
             return unsolved(source, problem, bundle, "fourier-none-growth", {"f": _math(goal.expr)})
         return unsolved(source, problem, bundle, key)

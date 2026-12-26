@@ -49,6 +49,7 @@ from incal.solvers.z.common import (
     Found,
     Work,
     ZError,
+    at_place,
     depends,
     factors,
     is_row,
@@ -66,7 +67,7 @@ from incal.solvers.z.common import (
     total,
 )
 from incal.solvers.z.forms import settled
-from incal.solvers.z.members import angle_at, is_step, power_of, short
+from incal.solvers.z.members import angle_at, is_step, power_of, same_elements, short
 from incal.solvers.z.named import named, product_of
 from incal.solvers.z.table import wave_image
 from incal.verify.signs import number_sign
@@ -146,7 +147,8 @@ def _linear(w: Work, f: Expr, depth: int) -> Found:
         key = "each-table-inverse" if plain else "each-inverse"
         steps.append(step(key, apart, total(*values), {}, children))
     out = Found(goal, total(*values), tuple(steps))
-    return out.then(short(w, out.value), lambda a, b: step("simplify", a, b, {}))
+    new = short(w, same_elements(w, out.value))
+    return out.then(new, lambda a, b: step("simplify", a, b, {}))
 
 
 def _as_child(x: Found) -> Step:
@@ -172,12 +174,9 @@ def _row(w: Work, f: Expr) -> Found | None:
     params: dict[str, Param] = {"rule": Eq(w.back(found.rule[0]), found.rule[1]), "n": w.t}
     key = "table-inverse"
     if found.where:
-        key = "table-inverse-with" if len(found.where) == 1 else "table-inverse-with-two"
-        for (letter, special), (name, said) in zip(
-            found.where, (("a", "value"), ("b", "other")), strict=False
-        ):
-            params[name] = letter
-            params[said] = special
+        key = "table-inverse-with"
+        ((letter, special),) = found.where
+        params["a"], params["value"] = letter, special
     return Found(goal, found.value, (step(key, goal, found.value, params),))
 
 
@@ -518,22 +517,6 @@ def _delayed(w: Work, f: Expr, depth: int) -> Found | None:
     return out.then(short(w, _switches_out(w, later)), lambda a, b: step("simplify", a, b, {}))
 
 
-def at_place(e: Expr, n: Sym, u: Expr) -> Expr:
-    """``g[n-2]``"""
-
-    def tidied(x: Expr) -> Expr:
-        children = x.children()
-        new = tuple(tidied(c) for c in children)
-        x = x if new == children else x.rebuild(new)
-        return neat(x) if isinstance(x, Add) and _is_line(x) else x
-
-    return tidied(substitute(e, {n: u}))
-
-
-def _is_line(e: Add) -> bool:
-    return all(isinstance(t, (Sym, Int, Neg, Mul, Frac)) for t in e.terms)
-
-
 def _switches_out(w: Work, e: Expr) -> Expr:
     """``u[n-3]`` for ``u[n-1]u[n-3]``, ``\\delta[n-2]`` for ``\\delta[n-2]u[n-2]``"""
     out: list[Expr] = []
@@ -845,9 +828,17 @@ def _below(e: Expr) -> Expr:
 def _height(a: Expr, b: Expr, odd: str, x: Factor) -> Expr:
     """``a\\sin b``, the distance of the two places from the real line"""
     assert x.gamma is not None
-    if free_letters(x.gamma):
-        return neat(product(a, Apply(odd, (b,)))) if _is_wave_place(x) else root(x.gamma)
-    return surd(x.gamma)
+    if not free_letters(x.gamma):
+        return surd(x.gamma)
+    if not free_letters(b):
+        return neat(product(a, surd(neat(quotient(x.gamma, product(a, a))))))
+    return neat(product(a, Apply(odd, (b,)))) if _is_wave_place(x) else _plain_root(x.gamma)
+
+
+def _plain_root(e: Expr) -> Expr:
+    r"""``b`` for ``\sqrt{b^2}``; ``b > 0`` is a condition of the answer here."""
+    found = square_root(e)
+    return root(e) if found is None else found
 
 
 def _is_wave_place(x: Factor) -> bool:
@@ -932,6 +923,12 @@ def _size_and_angle(w: Work, x: Factor) -> tuple[Expr, Expr, str] | None:
             if neat(total(product(a, waves[0]), x.at)) == ZERO and fn == "cos":
                 return minus(a), u, fn
         return None
+    own = _root(w, square)
+    if own is not None and free_letters(own):  # z^2 - az + a^2: the angle is a number
+        cosine = neat(quotient(x.at, own))
+        sine = neat(less(ONE, product(cosine, cosine)))
+        if not free_letters(cosine) and (up := number_sign(sine)) is not None and up[0] > 0:
+            return own, _angle(cosine, _slope_of(sine, cosine)), "cos"
     if free_letters(x.gamma) and not w.is_positive(x.gamma):
         return None
     if not free_letters(x.gamma):
@@ -949,12 +946,19 @@ def _size_and_angle(w: Work, x: Factor) -> tuple[Expr, Expr, str] | None:
 def _root(w: Work, e: Expr) -> Expr | None:
     if e == ONE:
         return ONE
+    if isinstance(e, Pow) and e.base == E:  # e^{-2a}
+        return Pow(E, neat(quotient(e.exp, TWO)))
     found = square_root(e)
     if found is None or not free_letters(found):
         return found
     if isinstance(found, Sym) and not w.is_positive_now(found):
         return found  # a^n\cos bn is right for a < 0 too
     return found
+
+
+def _slope_of(sine: Expr, cosine: Expr) -> Expr:
+    """``\tan b`` from ``\\sin^2 b`` and ``\\cos b``"""
+    return ZERO if cosine == ZERO else neat(quotient(surd(sine), cosine))
 
 
 def _angle(cosine: Expr, slope: Expr) -> Expr:
@@ -1042,6 +1046,10 @@ def _special(w: Work, f: Expr, depth: int) -> Found | None:
         goal = w.back(f)
         params: dict[str, Param] = {"f": f, "n": n}
         return Found(goal, value, (step("series-in-one-over-z", goal, value, params),))
+    if isinstance(f, Apply) and f.fn in ("sinh", "cosh"):
+        back = Pow(E, tidy(minus(f.args[0])))
+        ends = total(Pow(E, f.args[0]), back if f.fn == "cosh" else minus(back))
+        return _again(w, f, quotient(ends, TWO), ("exponentials-inverse", {}), depth)
     if isinstance(f, (Mul, Frac)):
         return _with_factor(w, f, depth)
     return None

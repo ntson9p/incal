@@ -153,6 +153,21 @@ def is_recurrence(expr: Expr) -> bool:
     return False
 
 
+def is_definition(expr: Expr) -> bool:
+    """``y[n] = x[n] + x[n-1]``: one element of ``y`` alone, so ``y`` is what stands on the
+    right, and nothing follows from earlier elements"""
+    items = _items(_as_elements(expr))
+    if len(items) != 1 or not isinstance(items[0], Eq):
+        return False
+    y, body = items[0].lhs, items[0].rhs
+    return (
+        is_element(y)
+        and isinstance(y, Apply)
+        and isinstance(y.args[0], Sym)
+        and all(x.fn != y.fn for x in elements(body))
+    )
+
+
 def by_transform(rec: Recurrence) -> bool:
     """Only the Z transform solves it: an input ``x[n]``, or steps and impulses"""
     return bool(rec.inputs) or any(

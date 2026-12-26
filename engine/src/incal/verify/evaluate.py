@@ -432,6 +432,7 @@ _SPECIAL: dict[str, Callable[..., Mpc]] = {
     "expint": mpmath.expint,  # (n, x): E_n(x)
     "digamma": mpmath.digamma,  # (x)
     "polygamma": mpmath.psi,  # (n, x): ψ^{(n)}(x)
+    "zeta": mpmath.zeta,  # (s)
 }
 """The special functions of more than one argument (and ψ), with mpmath's
 conventions, which are the IR's (:data:`incal.ir.nodes.KNOWN_FUNCTIONS`):

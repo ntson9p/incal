@@ -33,7 +33,7 @@ from incal.algebra.mpoly import (
     quotient,
 )
 from incal.algebra.simplify import tidy
-from incal.algebra.terms import Options, normalize
+from incal.algebra.terms import Options, normalize, place_of
 from incal.ir.build import add, mul, num
 from incal.ir.nodes import (
     Add,
@@ -334,7 +334,7 @@ def letters_of(e: Expr) -> tuple[Sym, ...]:
     def rank(s: Sym) -> tuple[int, int, str]:
         if s.domain is Domain.INTEGER:
             return 1, -ord(s.name[0]), s.name
-        return (2 if s.name[0] in "tuvwxyz" else 0), 0, s.name
+        return (2 if s.name[0] in "tuvwxyz" else 0), 0, place_of(s.name)
 
     return tuple(sorted({s for _, s in e.walk() if isinstance(s, Sym)}, key=rank))
 

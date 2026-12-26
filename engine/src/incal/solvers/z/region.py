@@ -99,6 +99,14 @@ def _below(v: Expr, z: Sym) -> Iterator[Expr]:
         elif isinstance(x, Apply) and x.fn == "ln":
             u = x.args[0]
             yield u.num if isinstance(u, Frac) else u
+        elif isinstance(x, Apply) and x.fn == "arctan" and depends(x, z):  # u^2 = -1
+            u = x.args[0]
+            top, low = (u.num, u.den) if isinstance(u, Frac) else (u, ONE)
+            yield tidy(total(_squared(top), _squared(low)))
+
+
+def _squared(e: Expr) -> Expr:
+    return e.radicand if isinstance(e, Root) and e.index == TWO else Pow(e, TWO)
 
 
 def _distances(w: Work, below: Expr) -> list[Expr] | None:
@@ -107,6 +115,7 @@ def _distances(w: Work, below: Expr) -> list[Expr] | None:
     out: list[Expr] = []
     for x in parts:
         base = x.base if isinstance(x, Pow) and depends(x.base, z) else x
+        base = base.radicand if isinstance(base, Root) else base
         if not depends(base, z):
             continue
         found = _of_polynomial(w, base)

@@ -61,8 +61,9 @@ from incal.ir.nodes import (
 from incal.ir.normal import rational_value
 from incal.ir.sequences import is_element
 from incal.ir.subst import free_letters, substitute
-from incal.verify.check import conditions_hold, seed_for, verify_step
+from incal.verify.check import seed_for, verify_step
 from incal.verify.constants import UndecidedError, UnsupportedError
+from incal.verify.draws import Draws
 from incal.verify.evaluate import mp_value
 from incal.verify.transform_terms import Reader, Term
 
@@ -920,16 +921,22 @@ def _draws(q: Question) -> Iterable[Truth]:
         yield Truth(q, {})
         return
     rng = random.Random(seed_for(q.f, q.high))
+    draws = Draws(tuple(c for c in q.conditions if not isinstance(c, Claim)), rng)
     found = 0
     whole = [c.items[0] for c in q.conditions if isinstance(c, Claim) and c.kind == "not_whole"]
-    plain = tuple(c for c in q.conditions if not isinstance(c, Claim))
+
+    def size(_: Sym) -> Fraction:
+        while True:
+            v = Fraction(rng.randint(3, 40), rng.randint(7, 11))
+            if v.denominator > 1:
+                return v  # a letter can be a number that is not whole
+
     for _ in range(MAX_DRAWS):
-        point = {s: Fraction(rng.randint(3, 40), rng.randint(7, 11)) for s in letters}
-        if any(v.denominator == 1 for v in point.values()):
-            continue  # a letter can be a number that is not whole
-        if rng.random() < 0.4:
-            point = {s: v if rng.random() < 0.5 else -v for s, v in point.items()}
-        if not conditions_hold(plain, point) or _is_a_whole_number(whole, point):
+        point = draws.row(letters, size)
+        if point is None:
+            return
+        if _is_a_whole_number(whole, point):
+            draws.rows -= 1  # the same signs again
             continue
         yield Truth(q, point)
         found += 1

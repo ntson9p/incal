@@ -37,10 +37,11 @@ from incal.ir.normal import rational_value
 from incal.ir.subst import free_letters, substitute
 from incal.solvers.fourier_series.moments import as_sum
 from incal.solvers.integral.common import derivative
-from incal.solvers.laplace.common import facing, is_letter_free, whole
-from incal.solvers.laplace.forward import has_unknown
+from incal.solvers.laplace.common import facing, is_letter_free, moved_to, whole
+from incal.solvers.laplace.forward import has_unknown, minus_each, next_slope
 from incal.solvers.laplace.fractions import polynomial, written
 from incal.solvers.laplace.fractions import times as times_
+from incal.solvers.laplace.linear import collected, is_transform_slope, linear
 from incal.solvers.odes.common import evaluated, neat, terms_of
 from incal.solvers.z.common import (
     MAX_DEPTH,
@@ -345,7 +346,7 @@ def _ends(w: Work, f: Expr, g: Expr, b: Expr, jump: Apply, *, depth: int) -> Fou
         raise ZError("z-unknown")
     if k is not None and k < 0:
         return one_step(w, f, ZERO, "zero")
-    if k is not None and k < WRITTEN and not has_unknown(g):
+    if k is not None and k < WRITTEN:
         return written_out(w, f, [(j, _number(w, f, Int(j))) for j in range(k + 1)])
     new = total(g, minus(product(g, w.switch(less(w.t, tidy(total(b, ONE)))))))
     return rewritten(
@@ -469,14 +470,15 @@ def _scaled(w: Work, f: Expr, x: Parts, depth: int) -> Found | None:
     if isinstance(x.base, Pow):
         place = product(w.s, Pow(x.base.base, tidy(minus(x.base.exp))))
     goal = w.goal(f)
-    formal = substitute(inner.value, {w.s: place})
+    formal = moved_to(inner.value, w.s, place)
     value = (
-        formal
+        _units_last(_inner_tidied(formal))
         if has_unknown(formal)
         else stretched(inner.value, x.base, w.s) or settled(formal, w.s)
     )
     params: dict[str, Param] = {
         "a": x.base,
+        "n": w.t,
         "z": w.s,
         "inner": Eq(inner.start, inner.value),
         "place": place,
@@ -484,6 +486,19 @@ def _scaled(w: Work, f: Expr, x: Parts, depth: int) -> Found | None:
     first = step("scale", goal, formal, params, inner.steps)
     out = Found(goal, formal, (first,))
     return out.then(value, lambda a, b: step("simplify", a, b, {}))
+
+
+def _units_last(e: Expr) -> Expr:
+    """``\frac{a}{z}X\\left(\frac za\right)`` for ``\frac{aX(z/a)}{z}``"""
+    out: list[Expr] = []
+    for t in terms_of(e):
+        units = [x for x, below in factors(t) if not below and has_unknown(x)]
+        if len(units) != 1 or any(has_unknown(x) for x, below in factors(t) if below):
+            return e
+        above = [x for x, below in factors(t) if not below and x is not units[0]]
+        rest = quotient(product(*above), product(*(x for x, below in factors(t) if below)))
+        out.append(product(rest, units[0]))
+    return total(*out)
 
 
 def stretched(v: Expr, a: Expr, z: Sym) -> Expr | None:
@@ -542,7 +557,10 @@ def _times_n(w: Work, f: Expr, x: Parts, depth: int) -> Found | None:
     }
     first = step("times-n", goal, formal, params, inner.steps)
     if has_unknown(inner.value):
-        return Found(goal, _unknown_slope(w, inner.value), (first,))
+        so_far = Found(goal, _unknown_slope(w, inner.value), (first,))
+        return so_far.then(
+            _product_rule(w, inner.value), lambda a, b: step("product-rule", a, b, {})
+        )
     d = derivative(inner.value, w.s)
     if d is None:
         raise ZError("z-unknown")
@@ -552,6 +570,29 @@ def _times_n(w: Work, f: Expr, x: Parts, depth: int) -> Found | None:
 
 def _unknown_slope(w: Work, v: Expr) -> Expr:
     return minus(product(w.s, Derivative(v, w.s, 1)))
+
+
+def _product_rule(w: Work, v: Expr) -> Expr:
+    """``z^2X''(z) + zX'(z)`` for ``-z\frac{d}{dz}(-zX'(z))``"""
+    is_unit = is_transform_slope(w.names, w.s)
+    form = None if isinstance(v, Apply) else linear(v, is_unit)
+    if form is None:
+        return _unknown_slope(w, v)
+    parts: list[Expr] = []
+    for unit, c in form.parts:
+        dc = derivative(c, w.s)
+        if dc is None:
+            return _unknown_slope(w, v)
+        parts += [
+            product(w.s, c, next_slope(unit, w.s)),
+            product(w.s, neat(dc.result), unit),
+        ]
+    if form.rest:
+        rest = derivative(total(*form.rest), w.s)
+        if rest is None:
+            return _unknown_slope(w, v)
+        parts.append(product(w.s, neat(rest.result)))
+    return minus_each(collected(total(*parts), w.s, is_unit))
 
 
 # sequences without a formula
@@ -569,8 +610,10 @@ def _unknown(w: Work, f: Expr, x: Parts, depth: int) -> Found | None:
     ahead = whole(found[1])
     if found[1] == ZERO:
         return one_step(w, f, image, "name", {"rule": name})
-    if ahead is None or w.two_sided:
+    if w.two_sided:
         raise ZError("z-unknown")
+    if ahead is None:
+        return _late_by_letter(w, f, tidy(minus(found[1])), image, name)
     if ahead < 0 and f.fn in w.earlier:
         return _with_earlier(w, f, -ahead, name)
     if ahead < 0:
@@ -593,6 +636,17 @@ def _unknown(w: Work, f: Expr, x: Parts, depth: int) -> Found | None:
     return one_step(
         w, f, value, "early", {"delay": power(z, Int(ahead)), "k": Int(ahead), "rule": name}
     )
+
+
+def _late_by_letter(w: Work, f: Apply, k: Expr, image: Expr, name: Eq) -> Found:
+    """``z^{-k}X(z)`` for ``x[n-k]``"""
+    if not isinstance(k, Sym) or f.fn in w.earlier:
+        raise ZError("z-unknown")
+    w.need_place(k)
+    w.causal = True
+    delay = power(w.s, minus(k))
+    params: dict[str, Param] = {"delay": delay, "k": k, "rule": name, "x": w.call(f.fn, w.t)}
+    return one_step(w, f, product(delay, image), "late", params)
 
 
 def _with_earlier(w: Work, f: Apply, k: int, name: Eq) -> Found:

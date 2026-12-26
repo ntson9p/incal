@@ -30,6 +30,7 @@ from incal.ir.normal import rational_value
 from incal.ir.subst import substitute
 from incal.solvers.laplace.common import whole
 from incal.solvers.laplace.forward import has_unknown
+from incal.solvers.laplace.fractions import gone
 from incal.solvers.odes.common import neat, terms_of
 from incal.solvers.z.common import (
     FORWARD,
@@ -45,6 +46,7 @@ from incal.solvers.z.common import (
     minus,
     power,
     product,
+    quotient,
     split_constant,
     step,
     tidy,
@@ -182,7 +184,7 @@ def two_sided(w: Work, f: Expr) -> Sides:
         steps.append(step("each", apart, total(*values), {}, children))
     out = Found(goal, total(*values), tuple(steps))
     out = out.then(combined(w, out.value), lambda a, b: step("simplify", a, b, {}))
-    right = [v for v, (_, _, is_left) in zip(values, found, strict=True) if not is_left]
+    right = _right(w, pieces, values)
     left = [v for v, (_, _, is_left) in zip(values, found, strict=True) if is_left]
     return Sides(
         out,
@@ -190,6 +192,19 @@ def two_sided(w: Work, f: Expr) -> Sides:
         combined(w, total(*left)) if left else None,
         found,
     )
+
+
+def _right(w: Work, pieces: list[tuple[Expr, Expr, bool]], values: list[Expr]) -> list[Expr]:
+    """The values of the parts for ``n \\ge 0`` that have no end"""
+    all_ = [
+        (product(c, g), v) for (c, g, is_left), v in zip(pieces, values, strict=True) if not is_left
+    ]
+    if not all_:
+        return []
+    kept = terms_of(lasting(w, total(*(g for g, _ in all_))))
+    out = [v for g, v in all_ if g in kept]
+    late = any(depends(v, w.s) for _, v in all_)
+    return out or ([quotient(ONE, w.s)] if late else [ONE])  # z \\ne 0
 
 
 def _halves(w: Work, f: Expr) -> list[tuple[Expr, bool]]:
@@ -299,6 +314,38 @@ def _of_shifted(w: Work, m: Expr) -> Found:
     else:
         steps.append(step("each", apart, values, {}, [_as_child(x) for x in found]))
     return Found(goal, values, tuple(steps))
+
+
+# -- sequences that end --------------------------------------------------------------------------
+def lasting(w: Work, f: Expr) -> Expr:
+    """``f`` without what is 0 from some place on: 0 for ``2^n(u[n] - u[n-5])``. The end does
+    not change where the sum converges."""
+    if isinstance(f, Piecewise):
+        try:
+            f = _as_steps(w, f)
+        except ZError:
+            return f
+    groups: dict[Expr, list[tuple[Expr, Expr]]] = {}
+    ended = False
+    terms = terms_of(_opened(w, f))
+    for x in terms:
+        ends = [line(w, s.args[0]) for s in parts_of(w, x).steps]
+        ways = [None if e is None else rational_value(e[0]) for e in ends]
+        if parts_of(w, x).spikes or -1 in ways:
+            ended = True
+            continue
+        if ways not in ([], [1]):
+            return f
+        g = x if not ways else tidy(quotient(x, parts_of(w, x).steps[0]))
+        c, inner = split_constant(g, w.t)
+        groups.setdefault(inner, []).append((c, x))
+    kept: list[Expr] = []
+    for rows in groups.values():
+        if len(rows) > 1 and gone(neat(total(*(c for c, _ in rows)))):
+            ended = True
+        else:
+            kept += [x for _, x in rows]
+    return total(*kept) if ended else f
 
 
 # -- pieces --------------------------------------------------------------------------------------

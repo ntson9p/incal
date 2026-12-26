@@ -24,6 +24,7 @@ from __future__ import annotations
 
 from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, field, replace
+from itertools import pairwise
 from typing import Final
 
 from incal.ir.fourier import SERIES_TASKS
@@ -129,7 +130,13 @@ from incal.parse.raw import (
 )
 from incal.parse.result import Assumption
 from incal.parse.signals import is_about_sequences, with_signals
-from incal.parse.switches import SHOWN, SWITCH_NAMES, unknown_letters, with_switches
+from incal.parse.switches import (
+    SHOWN,
+    SWITCH_NAMES,
+    bare_letters,
+    unknown_letters,
+    with_switches,
+)
 
 type Params = tuple[tuple[str, str], ...]
 type _Factor = tuple[Expr, Span]
@@ -382,6 +389,7 @@ def interpret(
     called = _called_sequences(raw, every=True) if of_sequences else {}
     it.discrete = list(dict.fromkeys([*signals.values(), *called]))
     it.square = set(signals)
+    it.of_signals = of_sequences
     for r in switches:
         rule = UNIT_STEP if r.kind == "step" else UNIT_IMPULSE
         if of_sequences:  # \delta[0] = 1
@@ -391,6 +399,9 @@ def interpret(
     expr = it.top(raw)
     it.finish(expr)
     return expr, ordered([*extra, *it.assumptions])
+
+
+_OF_Z: Final = "inverse_z_transform"
 
 
 def ordered(assumptions: Iterable[Assumption]) -> tuple[Assumption, ...]:
@@ -654,9 +665,9 @@ def _variable_of(raw: RTransform) -> str:
     return default_variable(raw.kind, [n for n in _letters(raw.body) if n not in unknown])
 
 
-def _transform_variables(root: Raw) -> list[str]:
-    """The variables of the transforms in the input (not of the inverse ones)."""
-    found = (r for r in walk(root) if isinstance(r, RTransform) and not is_inverse(r.kind))
+def _transform_variables(root: Raw, *, inverse: bool = False) -> list[str]:
+    """The variables of the transforms in the input, or of the inverse ones"""
+    found = (r for r in walk(root) if isinstance(r, RTransform) and is_inverse(r.kind) == inverse)
     return [_variable_of(r) for r in found]
 
 
@@ -674,8 +685,25 @@ def _whole_variables(root: Raw, task: str) -> list[str]:
         letters = _letters(_defined(root))
         name = default_variable(task, letters)
         out.append(default_target(task, [*letters, name]) if is_inverse(task) else name)
-    if out:  # u[n-k], \delta[n-k]
+    if out:  # u[n-k], \delta[n-k], x[n-k]
         out += [name for r in walk(root) if isinstance(r, RSwitch) for name in _letters(r.arg)]
+        out += _letters_of_places(root, out)
+    return out
+
+
+def _letters_of_places(root: Raw, counting: Collection[str]) -> list[str]:
+    """``k`` in ``x[n-k]`` and ``x(n-k)``"""
+    out: list[str] = []
+    for r in walk(root):
+        if not isinstance(r, RProduct):
+            continue
+        for f, g in pairwise(r.factors):
+            core = _call_core(g)
+            if core is None or _letter_name(f) not in (*FUNCTION_NAMES, *BARE_FUNCTIONS):
+                continue
+            inside = _letters(core[0])
+            if any(n in counting for n in inside):
+                out += inside
     return out
 
 
@@ -780,6 +808,7 @@ class _Interpreter:
         self.inside: list[str] = []  # the variables of the transforms around a place
         self.kinds: list[str] = []  # and their kinds
         self.transforms = _transform_variables(raw)
+        self.inverses = _transform_variables(raw, inverse=True)
         if task in TRANSFORMS and not self.transforms:
             self.inside.append(default_variable(task, _letters(_defined(raw))))
         self.source = source
@@ -789,6 +818,7 @@ class _Interpreter:
         self.overrides = overrides
         self.assumptions: list[Assumption] = []
         self.survey = _survey(raw)
+        self.damping = bool(bare_letters(raw, ("zeta",)))  # ζ is a letter
         self.sequences = self._sequences()
         self.called = self._called(raw)
         self.whole = {  # membership only
@@ -799,7 +829,9 @@ class _Interpreter:
             *_whole_variables(raw, task),
         }
         self.discrete: list[str] = []  # x in \\mathcal{Z}\\{x[n]\\}
+        self.of_signals = False  # a problem about sequences
         self.square: set[Span] = set()  # the places of its brackets; membership only
+        self.transformed: set[str] = set()  # x in \\mathcal{F}\\{x(t)\\}; membership only
         self.functions: list[str] = []  # f in \\mathcal{L}\\{f\\}
         self.d_variable = False  # d read as a variable somewhere
         rows = rows_of(raw)
@@ -917,8 +949,10 @@ class _Interpreter:
         else ``t`` if it occurs, else ``x`` (``t`` for ``x'`` and ``x_1'``); the variable of
         the transform ``\\mathcal{L}\\{y''\\}``. Records ``prime-variable`` when both ``x`` and
         ``t`` occur."""
-        if self.transforms:
-            return self.transforms[0]
+        around = self.transforms or self.inverses or self.inside[: not self.equations]
+        around = [n for n in around if n not in dependent]
+        if around:
+            return around[0]
         others = [n for n in self.survey.names if n not in dependent and self._is_variable(n)]
         present: list[str] = [c for c in ("x", "t") if c in others]
         if not present:
@@ -1029,11 +1063,20 @@ class _Interpreter:
             left = _RELATION_NODES[first.rel](self.ir(first.lhs), middle, Meta(span=first.span))
             right = node(middle, self.ir(r.rhs), Meta(span=(first.rhs.span[0], r.span[1])))
             return And((left, right), Meta(span=r.span))
-        if r.rel == "=" and isinstance(strip(r.rhs), RTransform):
+        if r.rel == "=" and (isinstance(strip(r.rhs), RTransform) or self._is_definition(r.lhs)):
             return Eq(self._name(r.lhs), self.ir(r.rhs), Meta(span=r.span))
         if r.rel == "=":
             return Eq(self._side(r.lhs), self._side(r.rhs), Meta(span=r.span))
         return node(self.ir(r.lhs), self.ir(r.rhs), Meta(span=r.span))
+
+    def _is_definition(self, raw: Raw) -> bool:
+        """``x[n]`` in ``x[n] = 2^n``, after a transform or a recurrence with ``x[n]``, and
+        ``x(t)`` after a transform with ``x(t)``"""
+        found = value_call(raw)
+        name = None if found is None else _letter_name(found[0])
+        if found is None or name in self.called:
+            return False
+        return found[1].span in self.square or name in self.transformed
 
     def _name(self, raw: Raw) -> Expr:
         """``Y(s)`` in ``Y(s) = \\mathcal{L}\\{y(t)\\}``: a name with its variable"""
@@ -1468,7 +1511,8 @@ class _Interpreter:
 
     def _special_letter_call(self, f: Raw, group: RGroup | RTuple, where: Span) -> Expr | None:
         """``F(\\varphi \\mid m)``, ``E(\\varphi \\mid m)`` (italic letters, with the
-        bar), ``\\psi(x)`` (digamma) and ``\\psi^{(n)}(x)`` (polygamma); the
+        bar), ``\\psi(x)`` (digamma) and ``\\psi^{(n)}(x)`` (polygamma), and ``\\zeta(s)``
+        when ζ is not a letter somewhere else (``2\\zeta\\omega``); the
         :data:`_PRODUCT` marker when the client chose the product reading of
         ``\\psi(x)``; None for anything else."""
         if isinstance(group, RTuple):
@@ -1484,11 +1528,15 @@ class _Interpreter:
             if not (isinstance(braced, RGroup) and braced.bracket == "("):
                 return None
             order, f = braced.inner, f.base
-        if not (isinstance(f, RAtom) and f.name == "psi") or "psi" in self.deps:
+        if not isinstance(f, RAtom) or f.name not in ("psi", "zeta") or f.name in self.deps:
             return None
-        if self._as_product("psi", (group.inner,), where):
+        if f.name == "zeta" and (order is not None or self.damping):
+            return None
+        if self._as_product(f.name, (group.inner,), where):
             return _PRODUCT
         arg = self.ir(group.inner)
+        if f.name == "zeta":
+            return Apply("zeta", (arg,), Meta(span=where))
         if order is None:
             return Apply("digamma", (arg,), Meta(span=where))
         return Apply("polygamma", (self.ir(order), arg), Meta(span=where))
@@ -1528,7 +1576,11 @@ class _Interpreter:
         """``y(t)`` inside ``\\mathcal{L}\\{…\\}`` is a function, and ``y(t-2)`` for the usual
         letters of functions; ``k(t-2)`` is a product."""
         variable = self.inside[-1]
-        if name == variable or name in self.deps:
+        if name == variable:
+            return False
+        if name in self.deps and (  # y(t-2) beside y'(t)
+            self.equations or self.deps[name] != variable or name in _letters(arg)
+        ):
             return False
         if name in self.discrete:
             return True
@@ -1537,6 +1589,8 @@ class _Interpreter:
         ):
             return False
         product = self.override(TRANSFORM_FUNCTION, "product")
+        if not product:
+            self.transformed.add(name)
         self.assume(
             TRANSFORM_FUNCTION, (("fn", name),), where, chosen="product" if product else None
         )
@@ -1593,8 +1647,10 @@ class _Interpreter:
         return Integral(inside, v, Int(0), t, meta)
 
     def _is_discrete(self) -> bool:
-        """The place is in a signal ``x[n]`` of a Z transform."""
-        return (self.kinds[-1] if self.kinds else self.task) == "z_transform"
+        """The place is in a signal ``x[n]`` of a Z transform, or in its definition."""
+        if self.kinds:
+            return self.kinds[-1] == "z_transform"
+        return self.task == "z_transform" or (self.of_signals and self.task != _OF_Z)
 
     def _in_square(self, group: Raw) -> bool:
         """``x[n]``, also for ``x(n)`` in a Z transform"""
@@ -1643,12 +1699,14 @@ class _Interpreter:
     def _prime_call(self, name: str, args: tuple[Raw, ...]) -> bool:
         """``y'(…)`` is a value of the derivative: ``f'`` before anything,
         another letter before a variable or a constant (``y'(1+x)`` is a
-        product)."""
+        product, but not in ``\\mathcal{L}\\{y'(1+x)\\}``)."""
         if name in vocab.FUNCTION_LETTERS:
             return True
         if len(args) != 1:
             return False
         arg = strip(args[0])
+        if self.inside and name in FUNCTION_NAMES and self.inside[-1] in _letters(arg):
+            return True  # X'(z/2) inside a transform
         return _letter_name(arg) is not None or not _has_variables(arg)
 
     def _as_product(self, name: str, args: tuple[Raw, ...], where: Span) -> bool:

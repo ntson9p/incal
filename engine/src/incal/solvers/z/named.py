@@ -17,6 +17,7 @@ from incal.solvers.z.common import (
     Found,
     Work,
     ZError,
+    at_place,
     depends,
     factors,
     less,
@@ -99,15 +100,41 @@ def _name(w: Work, g: Apply) -> Found:
 
 
 def _slope(w: Work, g: Expr, solve: Invert) -> Found | None:
-    """``-zX'(z)`` belongs to ``nx[n]``."""
-    slopes = [x for x in factors_of(g) if isinstance(x, Derivative)]
-    if len(slopes) != 1 or slopes[0].order != 1 or tidy(quotient(g, slopes[0])) != w.s:
+    """``-zX'(z)`` belongs to ``nx[n]``, ``z^2X''(z)`` to ``n(n+1)x[n]``."""
+    n, z = w.t, w.s
+    slopes = [x for x in factors_of(g) if isinstance(x, Derivative) and x.var == z]
+    if len(slopes) != 1 or not isinstance(slopes[0].expr, Apply):
         return None
-    inner = solve(slopes[0].expr)
+    (one,) = slopes
+    k = one.order
+    front = tidy(quotient(g, one))
+    if front != ONE and (depends(tidy(quotient(front, z)), z) and not power_in(front, z)):
+        return None
+    have = power_in(front, z) if front not in (ONE, z) else int(front == z)
     goal = w.back(g)
-    value = minus(product(w.t, inner.value))
-    params: dict[str, Param] = {"n": w.t, "inner": Eq(inner.start, inner.value), "z": w.s}
-    return Found(goal, value, (step("slope-inverse", goal, value, params, inner.steps),))
+    if have < k:  # X'(z) = z^{-1}(zX'(z))
+        whole_ = product(power(z, Int(k)), one)
+        inner = _slope(w, whole_, solve)
+        if inner is None:
+            return None
+        late = Int(k - have)
+        value = product(at_place(inner.value, n, less(n, late)), w.switch(less(n, late)))
+        params: dict[str, Param] = {
+            "k": late,
+            "n": n,
+            "inner": Eq(inner.start, inner.value),
+            "z": z,
+            "delay": power(z, minus(late)),
+        }
+        return Found(goal, value, (step("shift-inverse", goal, value, params, inner.steps),))
+    if have > k:
+        return None
+    inner = solve(one.expr)
+    value = product(*(total(n, Int(j)) if j else n for j in range(k)), inner.value)
+    value = minus(value) if k % 2 else value
+    params = {"n": n, "inner": Eq(inner.start, inner.value), "z": z, "k": Int(k)}
+    key = "slope-inverse" if k == 1 else "slopes-inverse"
+    return Found(goal, value, (step(key, goal, value, params, inner.steps),))
 
 
 def _has_delay(w: Work, g: Expr) -> bool:
@@ -155,7 +182,11 @@ def product_of(w: Work, f: Expr, solve: Invert) -> Found:
     ]
     if not chosen or has_unknown(below):
         raise ZError("z-unknown-inverse")
-    rest = quotient(product(*(x for x in factors_of(top) if x is not chosen[0])), below)
+    others = [x for x in factors_of(top) if x is not chosen[0]]
+    one = chosen[0]
+    if isinstance(one, Pow) and isinstance(one.exp, Int) and one.exp.value > 1:  # X(z)^2
+        chosen, others = [one.base], [power(one.base, Int(one.exp.value - 1)), *others]
+    rest = quotient(product(*others), below)
     left = solve(chosen[0])
     k = Sym(w.new_letter("k m j p").name, Domain.INTEGER)
     w.used.add(k.name)

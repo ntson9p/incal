@@ -37,8 +37,9 @@ from incal.ir.nodes import (
 )
 from incal.ir.subst import free_letters, substitute
 from incal.ir.transforms import is_inverse
-from incal.verify.check import conditions_hold, seed_for, verify_step
+from incal.verify.check import seed_for, verify_step
 from incal.verify.constants import UndecidedError, UnsupportedError
+from incal.verify.draws import Draws
 from incal.verify.intervals import UnsupportedError as NoDerivativeError
 from incal.verify.intervals import derivative
 from incal.verify.spectra import DIGITS, GrowsError, NoValueError, Signal, Spike, meaning, signal
@@ -49,7 +50,6 @@ ROUGH: Final = mpmath.mpf(10) ** -10
 SPIKES: Final = mpmath.mpf(10) ** -7
 DRAWS: Final = 2
 """The number of choices for the letters and for functions without a formula."""
-MAX_DRAWS: Final = 200
 IN_EACH_PART: Final = 2
 LEAST: Final = 6
 """The number of places at which two functions are compared, at least."""
@@ -119,7 +119,7 @@ class Checker:
         letters = sorted(free_letters(goal) - {self.t, self.w}, key=lambda s: s.name)
         try:
             with mpmath.workdps(DIGITS):
-                env = self._draw(letters, random.Random(seed_for(goal, goal)))
+                env = self._draw(letters, self._draws(goal, goal))
                 outer = self.t if is_inverse(self.kind) else self.w
                 signal(goal, outer, env).value(mpmath.mpf("0.37"))
         except GrowsError:
@@ -132,7 +132,7 @@ class Checker:
         """Why the integral of the definition has no value (:func:`~.spectra.meaning`)"""
         letters = sorted(free_letters(goal.expr) - {goal.var}, key=lambda s: s.name)
         with mpmath.workdps(DIGITS):
-            env = self._draw(letters, random.Random(seed_for(goal, goal)))
+            env = self._draw(letters, self._draws(goal, goal))
             return meaning(goal.expr, goal.var, env)
 
     def _holds(self, a: Expr, b: Expr) -> int:
@@ -145,7 +145,8 @@ class Checker:
         found = free_letters(a) | free_letters(b)
         x = self.w if self.w in found else self.t
         seen = 0
-        rng = random.Random(seed_for(a, b))
+        draws = self._draws(a, b)
+        rng = draws.rng
         unknown = self._unknown(a, b)
         for number in range(DRAWS):
             bodies = {name: _body(rng, self.inner) for name in unknown}
@@ -153,7 +154,7 @@ class Checker:
             letters = sorted(
                 {s for e in sides for s in free_letters(e)} - {x}, key=lambda s: s.name
             )
-            env = self._draw(letters, rng)
+            env = self._draw(letters, draws)
             seen += self._same(signal(sides[0], x, env), signal(sides[1], x, env), rng)
             if not letters and not bodies:
                 break
@@ -168,27 +169,24 @@ class Checker:
             slope = derivative(value, x)
         except NoDerivativeError as why:
             raise UnsupportedError(str(why)) from None
-        rng = random.Random(seed_for(area, value))
+        draws = self._draws(area, value)
         env = self._draw(
             sorted((free_letters(slope) | free_letters(area.expr)) - {x}, key=lambda s: s.name),
-            rng,
+            draws,
         )
-        return self._same(signal(slope, x, env), signal(area.expr, x, env), rng)
+        return self._same(signal(slope, x, env), signal(area.expr, x, env), draws.rng)
 
     # numbers for letters
-    def _draw(self, letters: Sequence[Sym], rng: random.Random) -> dict[Sym, Mpf]:
-        free = [s for s in letters if s in (self.t, self.w)]
-        names = set(letters)
-        said = tuple(c for c in self.conditions if free_letters(c) <= names)
-        for _ in range(MAX_DRAWS):
-            point = {s: Fraction(rng.randint(3, 40), rng.randint(7, 13)) for s in letters}
-            for s in free:
-                point[s] *= rng.choice((1, -1))
-            if rng.random() < 0.4:
-                point = {s: v if rng.random() < 0.6 else -v for s, v in point.items()}
-            if not said or conditions_hold(said, point):
-                return {s: mpmath.mpf(v.numerator) / v.denominator for s, v in point.items()}
-        raise UnsupportedError("no numbers for the letters")
+    def _draws(self, a: Expr, b: Expr) -> Draws:
+        return Draws(self.conditions, random.Random(seed_for(a, b)))
+
+    @staticmethod
+    def _draw(letters: Sequence[Sym], draws: Draws) -> dict[Sym, Mpf]:
+        rng = draws.rng
+        point = draws.row(letters, lambda _: Fraction(rng.randint(3, 40), rng.randint(7, 13)))
+        if point is None:
+            raise UnsupportedError("no numbers for the letters")
+        return {s: mpmath.mpf(v.numerator) / v.denominator for s, v in point.items()}
 
     # comparing
     def _same(self, a: Signal, b: Signal, rng: random.Random) -> int:

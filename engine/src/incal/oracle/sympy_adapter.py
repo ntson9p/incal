@@ -111,10 +111,12 @@ _FUNCS: dict[str, Any] = {
     "EllipticPi": sympy.elliptic_pi,
     "EllipticK": sympy.elliptic_k,
     "uppergamma": sympy.uppergamma,
+    "zeta": sympy.zeta,
     "expint": sympy.expint,
     "polygamma": sympy.polygamma,
 }
-_BACK: dict[Any, str] = {v: k for k, v in _FUNCS.items()}
+_BACK: dict[Any, str] = {v: k for k, v in _FUNCS.items() if k != "zeta"}
+"""``\\zeta(3)`` is not an answer of an engine: the solver of Mellin transforms uses it."""
 
 INTEGRATE_SECONDS = 8.0
 SYMBOLIC_SECONDS = 3.0

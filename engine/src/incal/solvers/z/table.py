@@ -16,6 +16,9 @@ r"""The table of Z transforms, with the general rule for each use of it.
 ``\frac{a^n}{n!}``        ``e^{a/z}``                                ``z \ne 0``
 ``\frac1n u[n-1]``        ``\ln\frac{z}{z-1}``                       ``|z| > 1``
 ``\binom nk``             ``\frac{z}{(z-1)^{k+1}}``                  ``|z| > 1``
+``\frac{a^n}{(2n)!}``     ``\cosh\sqrt{\frac az}``                   ``z \ne 0``
+``\frac{a^n}{(2n+1)!}``   ``\sqrt{\frac za}\sinh\sqrt{\frac az}``    ``z \ne 0``
+``\frac{(-1)^n}{2n+1}``   ``\sqrt z\arctan\frac{1}{\sqrt z}``       ``|z| > 1``
 ========================  =========================================  ===============
 """
 
@@ -26,9 +29,23 @@ from typing import Final
 
 from incal.algebra.terms import expand
 from incal.core.steps import Param
-from incal.ir.nodes import Add, Apply, Const, ConstKind, Domain, Expr, Frac, Int, Pow, Sym
+from incal.ir.nodes import (
+    Add,
+    Apply,
+    Const,
+    ConstKind,
+    Domain,
+    Expr,
+    Frac,
+    Int,
+    Neg,
+    Pow,
+    Root,
+    Sym,
+)
 from incal.ir.normal import rational_value
 from incal.solvers.laplace.common import exponential, square, whole
+from incal.solvers.laplace.fractions import square_root
 from incal.solvers.odes.common import evaluated, neat, terms_of
 from incal.solvers.z.common import (
     ONE,
@@ -345,7 +362,37 @@ def _below_row(w: Work, x: Parts) -> Entry | None:
         g = product(quotient(power(a, n) if a != ONE else ONE, n), x.steps[0])
         said = (g, Apply("ln", (quotient(z, less(z, a)),)))
         return Entry(log, said, ((a, x.base),) if other and isinstance(a, Sym) else ())
-    return None
+    return None if x.steps else _root_row(w, x, d)
+
+
+def _root_row(w: Work, x: Parts, d: Expr) -> Entry | None:
+    """``\frac{a^n}{(2n)!}``, ``\frac{a^n}{(2n+1)!}`` and ``\frac{(-1)^n}{2n+1}``: functions of
+    ``\\sqrt{\frac az}``"""
+    n, z = w.t, w.s
+    if isinstance(x.base, Pow) or depends(x.base, n):
+        return None
+    turned = _is_negative(x.base)
+    size = neat(minus(x.base)) if turned else x.base
+    plain = square_root(size)
+    root = quotient(plain, Root(z, TWO)) if plain else Root(quotient(size, z), TWO)
+    front = quotient(Root(z, TWO), plain) if plain else Root(quotient(z, size), TWO)
+    even, odd = ("cos", "sin") if turned else ("cosh", "sinh")
+    twice = product(TWO, n)
+    if d == Apply("factorial", (twice,)):
+        value: Expr = Apply(even, (root,))
+    elif d == Apply("factorial", (total(twice, ONE),)):
+        value = product(front, Apply(odd, (root,)))
+    elif d == total(twice, ONE) and turned:
+        value = product(front, Apply("arctan", (root,)))
+    else:
+        return None
+    top = ONE if x.base == ONE else power(x.base, n)
+    return Entry(value, (quotient(top, d), value))
+
+
+def _is_negative(a: Expr) -> bool:
+    k = rational_value(a)
+    return k < 0 if k is not None else isinstance(a, Neg)
 
 
 def _binomial_row(w: Work, g: Apply, n: Sym, z: Sym) -> Entry | None:

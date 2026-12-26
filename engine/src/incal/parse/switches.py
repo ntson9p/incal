@@ -20,7 +20,7 @@ A letter is read this way when
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass, replace
 from typing import Final
 
@@ -29,7 +29,7 @@ from incal.ir.nodes import TRANSFORMS
 from incal.ir.transforms import family, is_inverse
 from incal.parse import vocab
 from incal.parse.areas import functions_inside
-from incal.parse.differentials import numbered_order, walk
+from incal.parse.differentials import numbered_order, value_call, walk
 from incal.parse.errors import Span
 from incal.parse.raw import (
     RAtom,
@@ -43,8 +43,10 @@ from incal.parse.raw import (
     RPow,
     RPrime,
     RProduct,
+    RRel,
     RSwitch,
     RTransform,
+    RTuple,
     map_children,
     strip,
 )
@@ -75,6 +77,19 @@ def _has_switches(kind: str) -> bool:
     return kind in TRANSFORMS and (not is_inverse(kind) or family(kind) == "fourier")
 
 
+def _is_call(side: Raw) -> bool:
+    """``f(t)`` or ``x[n]`` alone on the left of a definition"""
+    whole = strip(side)
+    return isinstance(whole, RProduct) and value_call(_rounded(whole)) is not None
+
+
+def _rounded(side: RProduct) -> RProduct:
+    last = side.factors[-1]
+    if isinstance(last, RGroup) and last.bracket == "[":
+        return replace(side, factors=(*side.factors[:-1], replace(last, bracket="(")))
+    return side
+
+
 def _in_task(task: str) -> bool:
     """Tasks in which ``u(t-2)`` is a step function"""
     return task in SERIES_TASKS or _has_switches(task)
@@ -94,7 +109,8 @@ class Reading:
 def with_switches(root: Raw, overrides: Mapping[str, str], task: str) -> tuple[Raw, list[Reading]]:
     """``root`` with a node for each unit step and impulse, and what was read."""
     finder = _Finder(root, overrides, task)
-    return finder.read(root, _in_task(task) or finder.differential), finder.found
+    active = _in_task(task) or finder.differential
+    return finder.with_definitions(root, active), finder.found
 
 
 class _Finder:
@@ -108,7 +124,24 @@ class _Finder:
         self.differential = bool(self.unknown)
         self.kind = task if task in TRANSFORMS else ""
         """The transform around a place"""
-        self.bare = _bare_letters(root)
+        self.bare = bare_letters(root, (*STEP_LETTERS, IMPULSE_LETTER))
+
+    def with_definitions(self, root: Raw, active: bool) -> Raw:
+        r"""In ``\mathcal{L}\{f(t)\}, f(t) = u(t-2)`` the definition is read like the inside
+        of the transform."""
+        kinds = [r.kind for r in walk(root) if isinstance(r, RTransform)]
+        if active or not isinstance(root, RTuple) or not any(map(_has_switches, kinds)):
+            return self.read(root, active)
+        items: list[Raw] = []
+        for item in root.items:
+            whole = strip(item)
+            defines = isinstance(whole, RRel) and _is_call(whole.lhs)
+            before = self.kind
+            if defines:
+                self.kind = next(k for k in kinds if _has_switches(k))
+            items.append(self.read(item, defines))
+            self.kind = before
+        return replace(root, items=tuple(items))
 
     def read(self, raw: Raw, active: bool) -> Raw:
         if isinstance(raw, RTransform):
@@ -224,9 +257,8 @@ def unknown_letters(root: Raw) -> list[str]:
     return list(dict.fromkeys([*out, *functions_inside(root)]))
 
 
-def _bare_letters(root: Raw) -> list[str]:
-    """The letters of :data:`STEP_LETTERS` that stand somewhere without brackets
-    after them."""
+def bare_letters(root: Raw, names: Collection[str]) -> list[str]:
+    """The letters among ``names`` that stand somewhere without brackets after them."""
     called = set()  # identities; membership only
     for raw in walk(root):
         if isinstance(raw, RProduct):
@@ -234,7 +266,6 @@ def _bare_letters(root: Raw) -> list[str]:
                 core = g.base if isinstance(g, RPow) else g
                 if raw.ops[i] == "juxt" and isinstance(core, RGroup) and core.bracket in "([":
                     called.add(id(_order(f)[1]))
-    names = (*STEP_LETTERS, IMPULSE_LETTER)
     found = [r for r in walk(root) if isinstance(r, (RLetter, RAtom)) and id(r) not in called]
     return [r.name for r in found if r.name in names]
 
@@ -287,4 +318,11 @@ def _spliced(before: Raw, after: RProduct) -> RProduct:
     return RProduct(tuple(factors), tuple(ops), after.span)
 
 
-__all__ = ["SHOWN", "SWITCH_NAMES", "Reading", "unknown_letters", "with_switches"]
+__all__ = [
+    "SHOWN",
+    "SWITCH_NAMES",
+    "Reading",
+    "bare_letters",
+    "unknown_letters",
+    "with_switches",
+]

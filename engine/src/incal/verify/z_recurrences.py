@@ -24,6 +24,7 @@ from incal.ir.sequences import elements
 from incal.ir.subst import free_letters, substitute
 from incal.verify.check import equivalent, seed_for
 from incal.verify.constants import UndecidedError, UnsupportedError
+from incal.verify.draws import Draws
 from incal.verify.recurrences import Recurrence, satisfied, shift, worst
 from incal.verify.z_transforms import DIGITS, Checker, DiffersError, Env, Number, Reader, same
 
@@ -178,21 +179,32 @@ def _at_places(rec: Recurrence, answer: Answer, conditions: tuple[Expr, ...]) ->
     first = -low if not answer.at_rest and not any(k < 0 for k in answer.earlier) else 0
     first = max(first, 0) if low < 0 else first
     seen = 0
+    draws = Draws(checker.conditions, rng, whole=True)
     for _ in range(2):
         bodies = {x: checker._body(rng, x) for x in rec.inputs}
         parts = [eq, answer.formula, *answer.earlier.values(), *(i.value for i in rec.initial)]
         letters = sorted({s for p in parts for s in free_letters(p)} - {n}, key=lambda s: s.name)
-        env = checker._draw(letters, rng)
+        env = checker._draw(letters, draws)
         values = _Values(answer, checker, bodies, env, n)
-        for k in range(first, last + 1):
-            sides = [values.of(side, k, name) for side in _both(eq)]
-            same(sides[0], sides[1], f"{n.name} = {k}")
-        for i in rec.initial:
-            u = values.of(i.value, 0, name)
-            same(values.element(i.place), u, f"the given value at {i.place}")
-        _fixes_all(rec, answer, values, high - low)
+        with mpmath.workdps(DIGITS + _places_before_the_point(values, last + max(high, 0))):
+            values = _Values(answer, checker, bodies, env, n)
+            for k in range(first, last + 1):
+                sides = [values.of(side, k, name) for side in _both(eq)]
+                same(sides[0], sides[1], f"{n.name} = {k}")
+            for i in rec.initial:
+                u = values.of(i.value, 0, name)
+                same(values.element(i.place), u, f"the given value at {i.place}")
+            _fixes_all(rec, answer, values, high - low)
         seen += last + 1 - first
     return seen
+
+
+def _places_before_the_point(values: _Values, last: int) -> int:
+    """How many digits large elements need: ``3^{46}`` has 22 before the point."""
+    size = max(abs(values.element(k)) for k in (last // 2, last))
+    if not mpmath.isfinite(size):
+        raise UnsupportedError("an element without a value")
+    return max(0, int(mpmath.log10(size)) + 1) if size > 1 else 0
 
 
 @dataclass
@@ -271,7 +283,7 @@ def fixes_one(
     try:
         with mpmath.workdps(DIGITS):
             letters = sorted({*free_letters(general), *constants} - {n}, key=lambda s: s.name)
-            env = checker._draw(letters, rng)
+            env = checker._draw(letters, Draws(conditions, rng, whole=True))
             values = _Values(Answer(general), checker, {}, env, n)
             rows = [_change(values, c, places) for c in constants]
             return _rank(rows) == len(constants)

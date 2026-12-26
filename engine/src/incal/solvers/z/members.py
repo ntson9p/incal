@@ -8,6 +8,7 @@ from fractions import Fraction
 from math import gcd, lcm
 from typing import Final
 
+from incal.algebra.terms import expand
 from incal.ir.build import num
 from incal.ir.nodes import Add, Apply, Expr, Frac, Int, Neg, Pow, Sym
 from incal.ir.normal import rational_value
@@ -124,6 +125,31 @@ def short(w: Work, e: Expr) -> Expr:
         else:
             out.append(product(body, jump))
     return angles(w, total(*_turned(out)))
+
+
+def same_elements(w: Work, e: Expr) -> Expr:
+    """``n^2x[n]`` for ``n(n+1)x[n] - nx[n]``"""
+    order: list[Expr] = []
+    groups: dict[Expr, list[Expr]] = {}
+    for i, t in enumerate(terms_of(e)):
+        plain = t.arg if isinstance(t, Neg) else t
+        own = [x for x in factors_of(plain) if isinstance(x, Apply) and not x.is_known]
+        key: Expr = own[0] if len(own) == 1 and not isinstance(plain, Frac) else Int(i)
+        if key not in groups:
+            order.append(key)
+            groups[key] = []
+        groups[key].append(t)
+    if all(len(ts) == 1 for ts in groups.values()):
+        return e
+    out: list[Expr] = []
+    for key in order:
+        ts = groups[key]
+        if len(ts) == 1:
+            out += ts
+            continue
+        fronts = [tidy(quotient(t, key)) for t in ts]
+        out.append(product(neat(total(*(expand(x) for x in fronts))), key))
+    return total(*out)
 
 
 def _without_steps(
@@ -395,4 +421,4 @@ def _fraction(e: Expr) -> tuple[Expr, Expr]:
     return product(*above), product(*below)
 
 
-__all__ = ["angle_at", "angles", "is_step", "power_of", "sequence", "short"]
+__all__ = ["angle_at", "angles", "is_step", "power_of", "same_elements", "sequence", "short"]

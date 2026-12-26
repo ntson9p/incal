@@ -404,6 +404,7 @@ KNOWN_FUNCTIONS: frozenset[str] = (
             "expint",
             "digamma",
             "polygamma",
+            "zeta",
         }
     )
     | frozenset({"step", "impulse", "sgn", "rect", "tri", "sinc"})
@@ -435,7 +436,8 @@ and ``C(x)``, the polylogarithm ``\\operatorname{Li}_s(z)``, and:
 * ``expint(n, x)``: the generalized exponential integral
   ``E_n(x) = \\int_1^∞ e^{-xt}t^{-n}\\,dt``;
 * ``digamma(x)``: ``ψ(x) = Γ'(x)/Γ(x)``, and ``polygamma(n, x)``: its
-  ``n``-th derivative ``ψ^{(n)}(x)``.
+  ``n``-th derivative ``ψ^{(n)}(x)``;
+* ``zeta(s)``: the Riemann zeta function, ``\\sum_{n=1}^∞ n^{-s}`` for ``s > 1``.
 
 ``factorial(n)`` is ``n!`` and ``binomial(n, k)`` is ``\\binom{n}{k}``
 (ADR-0019 §4), with values for whole ``n \\ge 0`` and whole ``k \\ge 0``
@@ -460,6 +462,7 @@ ARITIES: dict[str, tuple[int, ...]] = {
     "expint": (2,),
     "digamma": (1,),
     "polygamma": (2,),
+    "zeta": (1,),
     "factorial": (1,),
     "binomial": (2,),
     "step": (1,),

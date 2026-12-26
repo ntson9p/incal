@@ -743,11 +743,13 @@ def _leads_with_function(e: Expr) -> bool:
     return isinstance(e, Pow) and _is_fn_power(e)
 
 
-_NOT_FUNCTION_TOKENS = frozenset({"abs", "exp", "digamma", "polygamma", *COMBINATORIAL, *SWITCHES})
+_NOT_FUNCTION_TOKENS = frozenset(
+    {"abs", "exp", "digamma", "polygamma", "zeta", *COMBINATORIAL, *SWITCHES}
+)
 """Known functions whose printed form does not start with a function name:
-``|x|``, ``e^{x}``, ``n!``, ``\\binom{n}{k}``, ``u(t - 2)``, and ``\\psi(x)``,
-which the parser reads as a call of
-the letter ψ (``\\sin x\\psi(x)`` is ``\\sin(x\\psi(x))``)."""
+``|x|``, ``e^{x}``, ``n!``, ``\\binom{n}{k}``, ``u(t - 2)``, and ``\\psi(x)`` and
+``\\zeta(x)``, which the parser reads as a call of
+the letter (``\\sin x\\psi(x)`` is ``\\sin(x\\psi(x))``)."""
 
 
 def is_dependent(e: Expr) -> bool:
@@ -760,6 +762,7 @@ _SPECIAL_NAMES = {
     "Gamma": "\\Gamma",
     "uppergamma": "\\Gamma",
     "digamma": "\\psi",
+    "zeta": "\\zeta",
     "EllipticF": "\\operatorname{F}",
     "EllipticE": "\\operatorname{E}",
     "EllipticK": "\\operatorname{K}",
@@ -832,7 +835,7 @@ def _is_fn_power(e: Pow) -> bool:
     return (
         isinstance(base, Apply)
         and base.is_known
-        and base.fn not in ("abs", "digamma")  # |x|^{2}; \\psi^{2}(x) is ψ²·x
+        and base.fn not in ("abs", "digamma", "zeta")  # |x|^{2}; \\psi^{2}(x) is ψ²·x
         and base.fn not in COMBINATORIAL  # (n!)^{2}
         and base.fn not in SWITCHES
         and len(base.args) == 1

@@ -33,7 +33,7 @@ import argparse
 import json
 import sys
 import tomllib
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import ProcessPoolExecutor
 from functools import partial
 from itertools import pairwise
@@ -268,13 +268,17 @@ def goal_of(row: dict[str, Any]) -> Transform:
     return goal
 
 
-def numbered(e: Any, row: dict[str, Any]) -> Any:
+def read(latex: str) -> Any:
+    return to_sympy(parse_latex(latex).expr)
+
+
+def numbered(e: Any, row: dict[str, Any], read: Callable[[str], Any] = read) -> Any:
     """``e`` with numbers for the letters and functions for the unknown ones"""
     letters = {n: sympy.Rational(x) for n, x in row.get("letters", {}).items()}
     known: dict[str, Any] = {}
     for name, (f, image) in row.get("with", {}).items():
-        known[name] = to_sympy(parse_latex(f).expr)
-        known[name.capitalize()] = to_sympy(parse_latex(image).expr)
+        known[name] = read(f)
+        known[name.capitalize()] = read(image)
     for call in sorted(e.atoms(AppliedUndef), key=str):
         body = known[call.func.__name__]
         (var,) = body.free_symbols
@@ -298,7 +302,7 @@ def reference(kind: str, new: bool, row: dict[str, Any]) -> dict[str, Any] | str
             for place in row.get("at", PLACES):
                 c = mpmath.mpf(place)
                 found = of_function(f, x, goal.kind, c)
-                values += [place, *(_shown(v) for v in (found.real, found.imag))]
+                values += [place, *(shown(v) for v in (found.real, found.imag))]
             return {"values": values}
     except (
         NoReferenceError,
@@ -311,7 +315,7 @@ def reference(kind: str, new: bool, row: dict[str, Any]) -> dict[str, Any] | str
         return f"{type(error).__name__}: {error}"
 
 
-def _shown(v: Num) -> str:
+def shown(v: Num) -> str:
     return "0" if abs(v) < CLOSE else str(mpmath.nstr(v, SHOWN))
 
 
@@ -341,7 +345,7 @@ def _growth(f: Any, x: Any) -> str:
 def same(row: dict[str, Any], found: dict[str, Any]) -> bool:
     for key, new in found.items():
         old = row.get(key)
-        if key == "rate" or old is None or len(old) != len(new):
+        if isinstance(new, str) or old is None or len(old) != len(new):
             if new != old:
                 return False
             continue
@@ -362,7 +366,7 @@ def written(kind: str, row: dict[str, Any], found: dict[str, Any]) -> Iterator[s
     yield f"[[{kind}]]"
     row = {**row, **found}
     yield f"problem = {_text(row['problem'])}"
-    for key in ("task", "rate"):
+    for key in ("task", "sides", "rate", "circle", "radius"):
         if key in row:
             yield f"{key} = '{row[key]}'"
     if "letters" in row:
@@ -375,20 +379,24 @@ def written(kind: str, row: dict[str, Any], found: dict[str, Any]) -> Iterator[s
             yield f"{key} = [" + ", ".join(f"'{x}'" for x in row[key]) + "]"
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
+type Finder = Callable[[str, bool, dict[str, Any]], dict[str, Any] | str]
+
+
+def run(about: str | None, file: Path, kinds: Sequence[str], reference: Finder) -> int:
+    """The command line of a tool that fills or checks a file of references."""
+    parser = argparse.ArgumentParser(description=(about or "").split("\n")[0])
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--new", action="store_true", help="only rows without a reference")
     parser.add_argument("--only", default="")
-    parser.add_argument("--file", type=Path, default=FILE)
+    parser.add_argument("--file", type=Path, default=file)
     args = parser.parse_args()
     text = args.file.read_text()
     data = tomllib.loads(text)
     bad, many = 0, 0
     lines = [text.partition("[[")[0].rstrip() + "\n"]
     with ProcessPoolExecutor(args.jobs) as pool:
-        for kind in KINDS:
+        for kind in kinds:
             rows = [r for r in data.get(kind, []) if args.only in r["problem"]]
             many += len(rows)
             work = partial(reference, kind, args.new)
@@ -408,4 +416,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(run(__doc__, FILE, KINDS, reference))

@@ -1562,6 +1562,11 @@ def _display_power(base: Expr, exp: Exponent) -> Expr:
     return Pow(base, exp)
 
 
+def place_of(name: str) -> str:
+    """The alphabetical place of a letter in a product: ``aT`` and ``nT``, not ``Ta``"""
+    return "tT" if name == "T" else name
+
+
 def _rank(f: tuple[Expr, Exponent]) -> tuple[int, str]:
     """Display order of factors: constants, variables (alphabetical),
     exponentials, brackets and roots, functions, the rest
@@ -1573,7 +1578,7 @@ def _rank(f: tuple[Expr, Exponent]) -> tuple[int, str]:
         return (1, "")  # π, e, \sqrt{2}
     name = _variable_name(base)
     if name is not None:
-        return (2, name)
+        return (2, place_of(name))
     if isinstance(base, (Add, Root)):
         return (4, "")
     if isinstance(base, Apply):

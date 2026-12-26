@@ -69,6 +69,7 @@ from incal.solvers.laplace.common import (
     less,
     like_joined,
     minus,
+    moved_to,
     neat,
     power,
     product,
@@ -483,7 +484,7 @@ def _shifted(w: Work, f: Expr, a: Expr, g: Expr, depth: int) -> Found:
     goal = w.forward(f)
     inner = transform(w, g, depth + 1)
     there = less(w.s, a)
-    value = tidy(gathered(substitute(inner.value, {w.s: there})))
+    value = tidy(gathered(moved_to(inner.value, w.s, there)))
     params: dict[str, Param] = {
         "a": a,
         "g": g,
@@ -707,7 +708,7 @@ def _slope_of_unknown(w: Work, so_far: Found, g: Expr, n: int) -> Found:
             dc = derivative(c, w.s)
             if dc is None:
                 return so_far
-            parts += [product(c, _next_slope(unit, w.s)), product(neat(dc.result), unit)]
+            parts += [product(c, next_slope(unit, w.s)), product(neat(dc.result), unit)]
         rest = derivative(total(*form.rest), w.s) if form.rest else None
         if form.rest and rest is None:
             return so_far
@@ -717,7 +718,7 @@ def _slope_of_unknown(w: Work, so_far: Found, g: Expr, n: int) -> Found:
     return so_far.then(value, lambda a, b: step("product-rule", a, b, {}))
 
 
-def _next_slope(unit: Expr, s: Sym) -> Expr:
+def next_slope(unit: Expr, s: Sym) -> Expr:
     if isinstance(unit, Derivative):
         return Derivative(unit.expr, s, unit.order + 1, unit.meta)
     return Derivative(unit, s, 1, Meta(hints=("prime",)))

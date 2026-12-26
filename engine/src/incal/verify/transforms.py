@@ -52,9 +52,10 @@ from incal.ir.nodes import (
 )
 from incal.ir.normal import rational_value
 from incal.ir.subst import free_letters, substitute
-from incal.verify.check import conditions_hold, equivalent, seed_for, verify_step
+from incal.verify.check import equivalent, seed_for, verify_step
 from incal.verify.constants import UndecidedError, UnsupportedError
 from incal.verify.convergence import sequence_limit
+from incal.verify.draws import Draws
 from incal.verify.evaluate import mp_value
 from incal.verify.growth import OscillationError
 from incal.verify.intervals import UnsupportedError as NoIntervalError
@@ -372,14 +373,12 @@ def _draws(
     letters: Sequence[Sym], conditions: tuple[Expr, ...], rng: random.Random
 ) -> Iterator[dict[Sym, Mpf]]:
     """Values of the letters for which the conditions hold."""
-    names = set(letters)
-    said = tuple(c for c in conditions if set(_letters(c)) <= names)
+    draws = Draws(conditions, rng)
     for _ in range(MAX_DRAWS):
-        point = {x: Fraction(rng.randint(1, 30), rng.randint(7, 11)) for x in letters}
-        if rng.random() < 0.3:
-            point = {x: v if rng.random() < 0.6 else -v for x, v in point.items()}
-        if not said or conditions_hold(said, point):
-            yield {x: mpmath.mpf(v.numerator) / v.denominator for x, v in point.items()}
+        point = draws.row(letters, lambda _: Fraction(rng.randint(1, 30), rng.randint(7, 11)))
+        if point is None:
+            return
+        yield {x: mpmath.mpf(v.numerator) / v.denominator for x, v in point.items()}
 
 
 def _maximum(values: Sequence[Expr], env: Mapping[Sym, Mpf]) -> Mpf | None:

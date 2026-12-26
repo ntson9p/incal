@@ -67,8 +67,11 @@ FUNCTION_ALIASES: dict[str, str] = {
 ``\\operatorname{name}`` and read as the IR name (``\\operatorname{arcsinh}``
 → ``arsinh``)."""
 
-FUNCTIONS: frozenset[str] = (KNOWN_FUNCTIONS - COMBINATORIAL) | {"lg"} | frozenset(FUNCTION_ALIASES)
-"""Function names: ``\\sin`` … and ``\\operatorname{…}`` of a known name.
+FUNCTIONS: frozenset[str] = (
+    (KNOWN_FUNCTIONS - COMBINATORIAL - {"zeta"}) | {"lg"} | frozenset(FUNCTION_ALIASES)
+)
+"""``\\zeta`` is a letter, and ``\\zeta(s)`` a function (:mod:`incal.parse.interpret`).
+Function names: ``\\sin`` … and ``\\operatorname{…}`` of a known name.
 ``\\lg`` is base-10 log.
 
 Accepted spellings, as ``\\name`` or ``\\operatorname{name}``: ``sin cos tan

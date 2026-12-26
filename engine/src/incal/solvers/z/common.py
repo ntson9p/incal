@@ -18,6 +18,7 @@ from typing import Final
 
 from incal.core.steps import Level, Param, Step
 from incal.ir.nodes import (
+    Add,
     Apply,
     Const,
     ConstKind,
@@ -56,6 +57,7 @@ from incal.solvers.laplace.common import (
     total,
 )
 from incal.solvers.laplace.common import Work as LaplaceWork
+from incal.solvers.odes.common import neat
 
 I: Final = Const(ConstKind.I)  # noqa: E741 - its usual name
 TWO: Final[Expr] = Int(2)
@@ -193,6 +195,22 @@ def at(e: Expr, x: Sym, value: Expr) -> Expr:
     return tidy(substitute(e, {x: value}))
 
 
+def at_place(e: Expr, n: Sym, u: Expr) -> Expr:
+    """``g[n-2]``"""
+
+    def tidied(x: Expr) -> Expr:
+        children = x.children()
+        new = tuple(tidied(c) for c in children)
+        x = x if new == children else x.rebuild(new)
+        return neat(x) if isinstance(x, Add) and _is_line(x) else x
+
+    return tidied(substitute(e, {n: u}))
+
+
+def _is_line(e: Add) -> bool:
+    return all(isinstance(t, (Sym, Int, Neg, Mul, Frac, Add)) for t in e.terms)
+
+
 __all__ = [
     "FORWARD",
     "INF",
@@ -208,6 +226,7 @@ __all__ = [
     "Work",
     "ZError",
     "at",
+    "at_place",
     "depends",
     "factors",
     "has_ends",

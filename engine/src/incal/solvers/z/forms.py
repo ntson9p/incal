@@ -5,7 +5,7 @@ from __future__ import annotations
 from fractions import Fraction
 from math import gcd, lcm
 
-from incal.algebra.terms import expand
+from incal.algebra.terms import expand, place_of
 from incal.core.rules import Context
 from incal.ir.build import num
 from incal.ir.nodes import Add, Apply, Const, Expr, Frac, Int, Mul, Neg, Pow, Root, Sym
@@ -59,8 +59,10 @@ def _rank(x: Expr, z: Sym) -> tuple[int, str]:
         return 0, ""
     if isinstance(x, Root) and not free_letters(x):
         return 1, ""
+    if base == E and isinstance(x, Pow) and free_letters(x.exp) and not depends(x, z):
+        return 4, ""  # Tze^{-aT}
     if isinstance(base, (Sym, Const)) and base != z:
-        return 2, base.name if isinstance(base, Sym) else ""
+        return 2, place_of(base.name) if isinstance(base, Sym) else ""
     if base == z:
         return 3, ""
     if isinstance(base, Apply) and not depends(base, z):

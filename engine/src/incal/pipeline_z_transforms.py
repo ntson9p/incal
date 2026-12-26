@@ -7,7 +7,7 @@ from typing import Final
 
 from incal.core.rules import Context
 from incal.core.steps import Derivation, Step, Verification, VStatus
-from incal.ir.nodes import And, Apply, Eq, Expr, Ge, Gt, Int, Le, Lt, Sym, Transform
+from incal.ir.nodes import And, Apply, Eq, Expr, Ge, Gt, Int, Le, Lt, Ne, Sym, Transform
 from incal.ir.subst import free_letters
 from incal.ir.transforms import is_inverse
 from incal.pipeline_analysis import unsolved
@@ -21,11 +21,11 @@ from incal.router.problem import Problem
 from incal.solvers.laplace.common import LaplaceError
 from incal.solvers.laplace.forward import has_unknown
 from incal.solvers.odes.common import neat
-from incal.solvers.z.common import ZERO, Found, Work, ZError, less
+from incal.solvers.z.common import ZERO, Found, Work, ZError, depends, less
 from incal.solvers.z.forward import transform
 from incal.solvers.z.inverse import invert
 from incal.solvers.z.region import between, outside, singular
-from incal.solvers.z.sides import is_two_sided, two_sided
+from incal.solvers.z.sides import is_two_sided, lasting, two_sided
 from incal.verify.signs import number_sign
 from incal.verify.z_transforms import Checker
 
@@ -88,7 +88,7 @@ def _forward(
             where = between(w, sides.right, sides.left)
         else:
             found = transform(w, goal.expr)
-            where = () if has_unknown(goal.expr) else outside(w, found.value)
+            where = _where(w, goal.expr, found.value)
     except ZError as gone:
         checker = Checker(goal.kind, n, z, given, two_sided=w.two_sided)
         if gone.key == "z-unknown" and checker.none(goal):
@@ -114,6 +114,17 @@ def _forward(
     if w.causal:
         notes.append(("z-note-causal", {}))
     return _document(source, problem, bundle, (found, own, checker), (where, w, notes))
+
+
+def _where(w: Work, f: Expr, value: Expr) -> tuple[Expr, ...] | None:
+    """Where a one-sided transform exists"""
+    if has_unknown(f):
+        return ()
+    rest = lasting(w, f)
+    if rest is f:
+        return outside(w, value)
+    late = (Ne(w.s, ZERO),) if depends(value, w.s) else ()
+    return late if rest == ZERO else outside(w, transform(w, rest).value) or late
 
 
 # -- the inverse transform -----------------------------------------------------------------------

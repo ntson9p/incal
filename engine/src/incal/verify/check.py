@@ -887,7 +887,7 @@ REAL_WHERE_DEFINED = frozenset(
     {
         "sin", "cos", "tan", "cot", "sec", "csc", "arctan", "arccot",
         "sinh", "cosh", "tanh", "coth", "sech", "csch", "arsinh", "exp", "abs",
-        "digamma",
+        "digamma", "zeta",
     }
 )  # fmt: skip
 """Functions that are real at every real point where they are defined

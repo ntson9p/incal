@@ -15,6 +15,7 @@ table of transforms is used here.
 
 from __future__ import annotations
 
+import math
 import random
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
@@ -24,7 +25,7 @@ from typing import Any, Final
 import mpmath
 
 from incal.core.steps import Derivation, Step, Verification, VStatus
-from incal.ir.build import num
+from incal.ir.build import add, mul, num
 from incal.ir.nodes import (
     Add,
     And,
@@ -52,8 +53,9 @@ from incal.ir.nodes import (
 )
 from incal.ir.subst import free_letters, substitute
 from incal.ir.transforms import impulse, is_inverse, step
-from incal.verify.check import conditions_hold, seed_for, verify_step
+from incal.verify.check import seed_for, verify_step
 from incal.verify.constants import UndecidedError, UnsupportedError
+from incal.verify.draws import Draws, rows_for
 from incal.verify.evaluate import mp_piece, mp_value
 from incal.verify.fourier_transforms import DiffersError
 
@@ -70,7 +72,8 @@ ON_CIRCLE: Final = 96
 CLOSE: Final = mpmath.mpf(10) ** -18
 ROUGH: Final = mpmath.mpf(10) ** -4
 DRAWS: Final = 2
-MAX_DRAWS: Final = 200
+MORE_DRAWS: Final = 4
+"""Other numbers for the letters, when a pole is too far away for the first ones"""
 PLACES: Final = 5
 """Complex numbers at which two functions of ``z`` are compared, for every draw"""
 LAST: Final = 24
@@ -82,6 +85,11 @@ type Number = Any
 type Env = Mapping[Sym, Any]
 
 INFINITE: Final = (ConstKind.INF, ConstKind.NEG_INF)
+
+
+class FarPoleError(UnsupportedError):
+    """The circle for ``x[n]`` does not go round all places without a value; with other
+    numbers for the letters it may."""
 
 
 class NoTransformError(UnsupportedError):
@@ -215,13 +223,21 @@ class Reader:
         if isinstance(e, (Transform, Derivative, At, Sum)):
             letter = Sym(f"~{len(found)}", Domain.COMPLEX)
             found[letter] = mpmath.mpc(0)  # keeps the name
-            found[letter] = self._structure(e, env)
+            found[letter] = self._remembered(e, env)
             return letter
         children = e.children()
         if not children or isinstance(e, Piecewise):
             return e
         new = tuple(self._without(c, env, found) for c in children)
         return e if new == children else e.rebuild(new)
+
+    def _remembered(self, e: Expr, env: Env) -> Number:
+        """The value of ``e``, worked out once for the same numbers and the same precision"""
+        letters = sorted(free_letters(e), key=lambda s: s.name)
+        key = (e, mpmath.mp.prec, tuple((s, env[s]) for s in letters if s in env))
+        if key not in self._values:
+            self._values[key] = self._structure(e, env)
+        return self._values[key]
 
     def _structure(self, e: Expr, env: Env) -> Number:
         if isinstance(e, Transform):
@@ -272,10 +288,21 @@ class Reader:
         return out
 
     def _slope(self, e: Derivative, env: Env) -> Number:
-        """The derivative for ``z``, from the values on a small circle"""
+        """The derivative for ``z``, term by term or from the values on a small circle"""
         at = env.get(e.var)
         if at is None or not at:
             raise UnsupportedError("a derivative at an unknown place")
+        x = e.expr
+        if (
+            isinstance(x, Transform)
+            and x.target == e.var
+            and not is_inverse(x.kind)
+            and e.var not in free_letters(x.expr)
+        ):  # z^{-n} becomes -nz^{-n-1}
+            falls = (add(x.var, num(j)) for j in range(e.order))
+            inner = {s: v for s, v in env.items() if s != x.var}
+            new = self.transformed(mul(x.expr, *falls), x.var, at, inner)
+            return new * (-1) ** e.order / at**e.order
         rho, many = abs(at) / 4000, 16  # a pole may be near
         places = [mpmath.unitroots(many)[k] for k in range(many)]
         rows = (self.value(e.expr, {**env, e.var: at + rho * w}) * w ** (-e.order) for w in places)
@@ -302,6 +329,7 @@ class Reader:
 
     _known: dict[Any, dict[int, Number]] = field(default_factory=dict)
     _terms: dict[Any, dict[int, Number]] = field(default_factory=dict)
+    _values: dict[Any, Number] = field(default_factory=dict)
 
     def _from_circle(self, f: Expr, z: Sym, env: Env) -> dict[int, Number]:
         if not self.two_sided:
@@ -315,7 +343,7 @@ class Reader:
                     raise UnsupportedError("a function that grows, or a pole that is far away")
             for k in range(-20, 60):
                 if abs(inner[k] - outer[k]) > CLOSE * max(1, abs(inner[k])):
-                    raise UnsupportedError("a transform with a pole that is far away")
+                    raise FarPoleError("a transform with a pole that is far away")
             return {k: v if k >= 0 else mpmath.mpc(0) for k, v in inner.items()}
         if self.ring is None:
             raise UnsupportedError("a two-sided transform without its region")
@@ -409,11 +437,11 @@ class Checker:
 
     def none(self, goal: Transform) -> bool:
         """The sum converges nowhere (``n!``), or no sequence has this transform (``z^2``)."""
-        rng = random.Random(seed_for(goal, goal))
+        draws = Draws(self.conditions, random.Random(seed_for(goal, goal)), whole=True)
         letters = self._letters([goal])
         try:
             with mpmath.workdps(DIGITS):
-                env = self._draw(letters, rng)
+                env = self._draw(letters, draws)
                 if is_inverse(goal.kind):
                     return self._grows(goal, env)
                 slow = radius(goal.expr, goal.var, env, start=300)
@@ -466,21 +494,27 @@ class Checker:
         if isinstance(a, Eq) or isinstance(b, Eq):
             raise UnsupportedError("an equation next to an expression")
         rng = random.Random(seed_for(a, b))
+        draws = Draws(self.conditions, rng, whole=True)
         unknown = self._unknown(a, b)
         found = free_letters(a) | free_letters(b)
-        seen = 0
-        for number in range(DRAWS):
+        seen = done = 0
+        for number in range(DRAWS + MORE_DRAWS):
             bodies = {name: self._body(rng, name) for name in unknown}
             sides = [self._with_bodies(e, bodies) for e in (a, b)]
             letters = self._letters(sides)
-            env = self._draw(letters, rng)
-            if self.z in found:
-                seen += self._same_functions(sides, env, rng)
-            else:
-                seen += self._same_sequences(sides, env)
-            if not letters and not bodies:
+            env = self._draw(letters, draws)
+            try:
+                if self.z in found:
+                    seen += self._same_functions(sides, env, rng)
+                else:
+                    seen += self._same_sequences(sides, env)
+            except FarPoleError:
+                if number + 1 - done > MORE_DRAWS or not letters:
+                    raise
+                continue
+            done += 1
+            if done == DRAWS or not (letters or bodies):
                 break
-            assert number < DRAWS
         return seen
 
     def _same_functions(self, sides: Sequence[Expr], env: Env, rng: random.Random) -> int:
@@ -533,12 +567,12 @@ class Checker:
     # where the transform exists
     def _region(self, goal: Transform, said: tuple[Expr, ...]) -> int:
         """The said region is the largest one."""
-        rng = random.Random(seed_for(goal, goal.target))
+        draws = Draws(self.conditions, random.Random(seed_for(goal, goal.target)), whole=True)
         circles = [c for c in said if not c.free_of(self.z)]
         checked = 0
-        for _ in range(DRAWS):
-            letters = [s for s in self._letters([goal.expr, *said]) if s != self.z]
-            env = self._draw(letters, rng)
+        letters = [s for s in self._letters([goal.expr, *said]) if s != self.z]
+        for _ in range(rows_for(letters)):
+            env = self._draw(letters, draws)
             low, high = self._claimed(circles, env)
             r = radius(goal.expr, goal.var, env)
             if not _near(low, r):
@@ -571,19 +605,19 @@ class Checker:
         found = {s for e in parts for s in free_letters(e)} - {self.z, self.n}
         return sorted(found, key=lambda s: s.name)
 
-    def _draw(self, letters: Sequence[Sym], rng: random.Random) -> dict[Sym, Number]:
-        names = set(letters)
-        said = tuple(c for c in self.conditions if free_letters(c) <= names)
-        for _ in range(MAX_DRAWS):
-            point = {
-                s: Fraction(rng.randint(-3, 5))
-                if s.domain is Domain.INTEGER
-                else Fraction(rng.randint(3, 22), rng.randint(7, 13)) * rng.choice((1, 1, -1))
-                for s in letters
-            }
-            if not said or conditions_hold(said, point):
-                return {s: mpmath.mpf(v.numerator) / v.denominator for s, v in point.items()}
-        raise UnsupportedError("no numbers for the letters")
+    @staticmethod
+    def _draw(letters: Sequence[Sym], draws: Draws) -> dict[Sym, Number]:
+        rng = draws.rng
+
+        def size(s: Sym) -> Fraction:
+            if s.domain is Domain.INTEGER:
+                return Fraction(rng.randint(-3, 5))
+            return Fraction(rng.randint(3, 22), rng.randint(7, 13))
+
+        point = draws.row(letters, size)
+        if point is None:
+            raise UnsupportedError("no numbers for the letters")
+        return {s: mpmath.mpf(v.numerator) / v.denominator for s, v in point.items()}
 
     def _unknown(self, *parts: Expr) -> list[str]:
         found = {
@@ -611,10 +645,10 @@ class Checker:
     def _with_bodies(self, e: Expr, bodies: Mapping[str, Expr]) -> Expr:
         if not bodies:
             return e
-        if isinstance(e, Derivative) and is_inverse(self.kind) and e.order == 1:
+        if isinstance(e, Derivative) and is_inverse(self.kind):
             y = e.expr
             if isinstance(y, Apply) and y.fn in bodies and y.args == (self.z,):
-                return _slope_of(bodies[y.fn])
+                return _slope_of(bodies[y.fn], e.order)
         if isinstance(e, Apply) and not e.is_known:
             (u,) = e.args
             u = self._with_bodies(u, bodies)
@@ -627,9 +661,9 @@ class Checker:
         return e if new == children else e.rebuild(new)
 
 
-def _slope_of(body: Expr) -> Expr:
-    """The derivative of ``\\frac{az}{z-c} + \\frac{b}{z+c}``: ``-\\frac{ac}{(z-c)^2} -
-    \\frac{b}{(z+c)^2}``"""
+def _slope_of(body: Expr, k: int) -> Expr:
+    """The derivative of order ``k`` of ``\frac{az}{z-c} + \frac{b}{z+c}``: ``(-1)^kk!\\left(
+    \frac{ac}{(z-c)^{k+1}} + \frac{b}{(z+c)^{k+1}}\right)``"""
     assert isinstance(body, Add)
     first, second = body.terms
     assert isinstance(first, Frac)
@@ -637,10 +671,16 @@ def _slope_of(body: Expr) -> Expr:
     assert isinstance(first.num, Mul)
     assert isinstance(first.den, Add)
     a, c = first.num.factors[0], first.den.terms[1]  # c has its sign
-    return Add(
+    front = num((-1) ** k * math.factorial(k))
+    return Mul(
         (
-            Frac(Mul((a, c)), Pow(first.den, Int(2))),
-            Neg(Frac(second.num, Pow(second.den, Int(2)))),
+            front,
+            Add(
+                (
+                    Neg(Frac(Mul((a, c)), Pow(first.den, Int(k + 1)))),
+                    Frac(second.num, Pow(second.den, Int(k + 1))),
+                )
+            ),
         )
     )
 

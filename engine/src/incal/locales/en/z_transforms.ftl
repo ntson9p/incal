@@ -54,6 +54,10 @@ z-scale = A factor \({ $a }^{ "{" }{ $n }{ "}" }\) puts \({ $place }\) in the pl
     .title = Use the rule for a power as a factor
 z-times-n = A factor { $n } means a derivative: \(\mathcal{ "{" }Z{ "}" }\{ "{" }n\,g[n]\{ "}" } = -z\,G'(z)\). We need the transform without this factor: { $inner }.
     .title = Use the rule for the factor n
+z-product-rule = We use the product rule for every term and put the terms together.
+    .title = Work out the derivative
+z-exponentials-inverse = We write the function with exponentials: \(\cosh u = \frac{ "{" }e^u + e^{ "{" }-u{ "}" }{ "}" }{ "{" }2{ "}" }\) and \(\sinh u = \frac{ "{" }e^u - e^{ "{" }-u{ "}" }{ "}" }{ "{" }2{ "}" }\). They have a row in the table.
+    .title = Write with exponentials
 z-work-out-slope = We work out the derivative and simplify.
     .title = Differentiate
 z-name = We give the transform of the unknown sequence a name: { $rule }.
@@ -114,8 +118,6 @@ z-table-inverse = This is a row of the table, read from right to left: { $rule }
     .title = Read the sequence from the table
 z-table-inverse-with = This is a row of the table, read from right to left: { $rule }. Here \({ $a } = { $value }\).
     .title = Read the sequence from the table
-z-table-inverse-with-two = This is a row of the table, read from right to left: { $rule }. Here \({ $a } = { $value }\) and \({ $b } = { $other }\).
-    .title = Read the sequence from the table
 z-positive-powers = We multiply the numerator and the denominator by a power of { $z }, so that only positive powers are left: { $f }.
     .title = Write with positive powers of z
 z-delay-inverse = The factor { $delay } means a delay of { $k }. We need the sequence of the rest: { $inner }. Then we put \({ $n }-{ $k }\) in the place of { $n }, and before \({ $n } = { $k }\) the sequence is 0.
@@ -170,6 +172,8 @@ z-name-inverse = { $f } is the transform of { $value }.
     .title = Name the sequence
 z-scale-inverse = In the place of { $z } stands { $z } divided by { $a }. This gives a factor \(a^n\): \(\mathcal{ "{" }Z{ "}" }^{ "{" }-1{ "}" }\left\{ "{" }X\left(\frac{ "{" }z{ "}" }{ "{" }a{ "}" }\right)\right\{ "}" } = a^n x[n]\). Here \(a = { $a }\) and { $rule }.
     .title = Use the rule for a power as a factor
+z-slopes-inverse = Every derivative gives a factor: \(\mathcal{ "{" }Z{ "}" }^{ "{" }-1{ "}" }\{ "{" }(-1)^k z^k X^{ "{" }(k){ "}" }(z)\{ "}" } = n(n+1)\cdots(n+k-1)\,x[n]\). Here \(k = { $k }\) and { $inner }.
+    .title = Use the rule for the derivative
 z-slope-inverse = A derivative gives a factor { $n }: \(\mathcal{ "{" }Z{ "}" }^{ "{" }-1{ "}" }\{ "{" }-z\,X'(z)\{ "}" } = n\,x[n]\). Here { $inner }.
     .title = Use the rule for the derivative
 z-early-inverse = We know the rule for a shift to the left by { $k }. The function { $f } is just the transform of { $value }.

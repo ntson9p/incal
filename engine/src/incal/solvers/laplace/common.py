@@ -430,6 +430,13 @@ def combined(e: Expr) -> Expr:
     return neat(e)
 
 
+def moved_to(e: Expr, s: Sym, place: Expr) -> Expr:
+    """``e`` at another place: ``F'(s-2)`` for ``F'(s)``"""
+    slopes = {x for _, x in e.walk() if isinstance(x, Derivative) and x.var == s}
+    put: dict[Expr, Expr] = {x: At(x, s, place) for x in slopes}  # looked up only
+    return substitute(e, {**put, s: place})
+
+
 def facing(e: Expr, s: Sym) -> Expr:
     """The highest power of ``s`` first: ``\\frac{s^2-a^2}{(s^2+a^2)^2}`` for
     ``-\\frac{a^2-s^2}{(a^2+s^2)^2}``."""
@@ -640,6 +647,7 @@ __all__ = [
     "listed",
     "member",
     "minus",
+    "moved_to",
     "neat",
     "num",
     "power",

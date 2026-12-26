@@ -24,6 +24,7 @@ from incal.ir.build import num
 from incal.ir.nodes import (
     Add,
     Apply,
+    At,
     Derivative,
     Eq,
     Expr,
@@ -882,6 +883,8 @@ def _unknown(w: Work, f: Expr, depth: int) -> Found:
         value = product(power(w.t, Int(g.order)), inner.value)
         value = minus(value) if g.order % 2 else value
         return Found(goal, value, (step("slope-inverse", goal, value, {"n": g.order}),))
+    if isinstance(g, At) and isinstance(g.expr, Derivative) and g.expr.expr.free_of(s):
+        return _slope_moved(w, goal, g, g.expr, depth)
     if isinstance(g, Apply):
         return _named(w, goal, g)
     if isinstance(g, Frac):
@@ -890,6 +893,22 @@ def _unknown(w: Work, f: Expr, depth: int) -> Found:
         if below == -1 and all(is_free(x, s) for x in others):
             return _integral_of(w, goal, invert(w, g.num, depth + 1))
     return _convolution(w, f, depth)
+
+
+def _slope_moved(w: Work, goal: Expr, g: At, slope: Derivative, depth: int) -> Found:
+    """``-te^{2t}f(t)`` for ``F'(s-2)``"""
+    a = tidy(expand(less(w.s, g.point)))
+    if not a.free_of(w.s):
+        raise LaplaceError("laplace-unknown-inverse")
+    here = Derivative(
+        substitute(slope.expr, {slope.var: w.s}), w.s, slope.order, Meta(hints=("prime",))
+    )
+    inner = invert(w, here, depth + 1)
+    e = exponential(a, w.t)
+    params: dict[str, Param] = {"a": a, "g": here, "s": w.s, "t": w.t}
+    first = step("shift-s-inverse", goal, product(e, inner.start), params)
+    way = inner.inside(lambda y: product(e, y))
+    return Found(goal, way.value, (first, *way.steps))
 
 
 def _pair_names(w: Work, f: Expr) -> None:
