@@ -482,7 +482,7 @@ def joined(parts: Parts) -> list[Term]:
             continue
         for i, z in enumerate(out):
             if _alike(y, z):
-                out[i] = replace(z, c=tidy(total(z.c, y.c)))
+                out[i] = replace(z, c=like_joined(total(z.c, y.c)))
                 break
         else:
             out.append(y)
@@ -499,8 +499,10 @@ def worked_out(e: Expr) -> Expr:
 
 
 def like_joined(e: Expr) -> Expr:
-    """``2a`` for ``a + a``, 0 for ``a - a``"""
-    return shortest(tidy(e), tidy(expand(e))) if free_letters(e) else tidy(e)
+    """``2a`` for ``a + a``, 0 for ``a - a``, 1 for ``\\frac{1}{4} + \\frac{3}{4}``"""
+    if free_letters(e):
+        return shortest(tidy(e), tidy(expand(e)))
+    return worked_out(e) if isinstance(e, Add) else tidy(e)
 
 
 def _tidied(x: Term) -> Term | None:

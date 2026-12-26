@@ -63,6 +63,7 @@ from incal.solvers.laplace.forms import factors_of
 from incal.solvers.laplace.forward import start_value, transform
 from incal.solvers.laplace.fractions import gone, solve_rows
 from incal.solvers.laplace.linear import coefficient, is_transform_name, linear
+from incal.solvers.odes.common import shortest
 from incal.verify.check import equivalent
 from incal.verify.intervals import derivative
 from incal.verify.odes import Given, Ode
@@ -442,7 +443,7 @@ def _grouped(w: Work, parts: Iterable[Expr]) -> Expr:
 
 def _one_fraction(w: Work, e: Expr) -> Expr:
     if not isinstance(e, Add) or not _has_fraction_in(e, w.s):
-        return facing(tidy(e), w.s)
+        return facing(shortest(tidy(e), neat(e)), w.s)
     return neat(e)
 
 

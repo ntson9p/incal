@@ -99,3 +99,29 @@ def test_another_letter_for_the_result_is_stated(latex: str, answer: str, start:
 def test_the_usual_letter_needs_no_words() -> None:
     for latex in (r"\mathcal{L}\{x^2\}", r"\mathcal{L}\{t^2\}(p)", r"\mathcal{L}^{-1}\{\frac1p\}"):
         assert solve(latex)["assumptions"] == []
+
+
+@pytest.mark.parametrize(
+    ("latex", "task", "rule", "after"),
+    [
+        (
+            r"\mathcal{L}\{t\sinh^2 t\}",
+            "auto",
+            "laplace.expand-hyperbolic",
+            r"\mathcal{L}\left\{\frac{te^{2t}}{4} - \frac{t}{2} + \frac{te^{-2t}}{4}\right\}",
+        ),
+        (
+            r"\begin{cases}x''+10x-4y=0\\y''-4x+4y=0\end{cases},"
+            r" x(0)=0, x'(0)=1, y(0)=0, y'(0)=-1",
+            "laplace",
+            "laplace.ode-eliminate",
+            r"(s^{4} + 14s^{2} + 24)X(s) = s^{2}",
+        ),
+    ],
+)
+def test_numbers_in_steps_are_added_up(latex: str, task: str, rule: str, after: str) -> None:
+    def all_steps(steps: list[Any]) -> list[Any]:
+        return [x for s in steps for x in (s, *all_steps(s["children"]))]
+
+    found = [s["after"] for s in all_steps(solve(latex, task)["steps"]) if s["rule_id"] == rule]
+    assert after in found
