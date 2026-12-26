@@ -36,7 +36,7 @@ from incal.verify.constants import UnsupportedError as NoConstantError
 from incal.verify.intervals import UnsupportedError
 from incal.verify.ode_areas import solves_with_areas
 from incal.verify.ode_laplace import OdeChecker, same_in_another_time
-from incal.verify.ode_pieces import solves_in_pieces, values_fix_one
+from incal.verify.ode_pieces import changes_of, solves_in_pieces, values_fix_one
 from incal.verify.odes import Ode
 from incal.verify.transforms import worst
 
@@ -97,6 +97,9 @@ def _solved(source: str, problem: Problem, bundle: Bundle) -> SolutionDoc:
     return doc
 
 
+type _Note = tuple[str, dict[str, MathValue | str | int]]
+
+
 @dataclass(frozen=True)
 class _Way:
     """The checked steps to the answer."""
@@ -105,7 +108,7 @@ class _Way:
     found: Solved
     derivation: Derivation
     status: Verification
-    notes: list[tuple[str, dict[str, MathValue | str | int]]]
+    notes: list[_Note]
 
 
 def _way(ode: Ode, bundle: Bundle) -> _Way | None:
@@ -146,7 +149,7 @@ def _with_shift(ode: Ode, bundle: Bundle) -> _Way | None:
     """All values are at another place: this place becomes 0. Not with step functions, whose
     places could be before it, and not with integrals from 0."""
     place = common_place(ode)
-    if place is None or any(has_switches(eq) or areas(eq) for eq in ode.equations):
+    if place is None or changes_of(ode.equations, ode.x).some or any(map(areas, ode.equations)):
         return None
     used = {*ode.names, *(x.name for x in ode.letters), ode.x.name, "e"}
     other = moved(ode, place, used)
@@ -216,10 +219,21 @@ def _status(d: Derivation, own: Verification | None) -> Verification | None:
     return whole if own is None else Verification(whole.status, own.method)
 
 
-def _notes(
-    w: Work, ode: Ode, found: Solved, where: tuple[Expr, ...]
-) -> list[tuple[str, dict[str, MathValue | str | int]]]:
-    """The same functions in pieces, for answers with step functions."""
+def _notes(w: Work, ode: Ode, found: Solved, where: tuple[Expr, ...]) -> list[_Note]:
+    """The same functions in pieces, for answers with step functions, and where they hold."""
+    changes = changes_of(ode.equations, ode.x)
+    out: list[_Note] = []
+    text = _in_pieces(w, ode, found, where)
+    if text is not None:
+        out.append(("laplace-in-pieces", {"f": text}))
+    if changes.early:
+        out.append(("laplace-after-zero", {"t": _math(ode.x)}))
+    if changes.impulse and ode.given:
+        out.append(("laplace-ode-impulse-first", {"t": _math(ode.x)}))
+    return out
+
+
+def _in_pieces(w: Work, ode: Ode, found: Solved, where: tuple[Expr, ...]) -> MathValue | None:
     shown: list[Expr] = []
     pieces: dict[str, Expr] = {}
     for name, f in zip(ode.names, found.formulas, strict=True):
@@ -228,16 +242,15 @@ def _notes(
         if short is not None:
             shown.append(short if len(ode.names) == 1 else Eq(ode.function(name), short))
     if not shown:
-        return []
+        return None
     try:
         check = solves_with_areas if any(map(areas, ode.equations)) else solves_in_pieces
         same = check(ode, pieces, found.at_zero, where)
     except (UnsupportedError, UndecidedError, NoConstantError):
-        return []
+        return None
     if same.status not in _SHOWN:
-        return []
-    text = MathValue(r",\quad ".join(map(to_latex, shown)), ", ".join(map(to_text, shown)))
-    return [("laplace-in-pieces", {"f": text})]
+        return None
+    return MathValue(r",\quad ".join(map(to_latex, shown)), ", ".join(map(to_text, shown)))
 
 
 def _math(e: Expr) -> MathValue:

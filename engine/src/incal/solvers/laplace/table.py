@@ -36,6 +36,7 @@ from incal.solvers.laplace.common import (
     exponential,
     fraction,
     gamma_value,
+    is_before_zero,
     less,
     minus,
     power,
@@ -111,6 +112,8 @@ def entry(w: Work, f: Expr) -> Entry | None:
         if k != ONE:
             return None
         place = tidy(minus(b))
+        if is_before_zero(w, place):
+            return None
         w.need_place(place)
         a, other = _general(w, place, "a c b")
         shifted = Apply("step", (less(t, a),), f.meta)
@@ -124,6 +127,8 @@ def entry(w: Work, f: Expr) -> Entry | None:
         if k != ONE:
             return None
         place = tidy(minus(b))
+        if is_before_zero(w, place):
+            return None
         if place == ZERO:
             return Entry(ONE, key="table-impulse-zero")
         w.need_place(place)

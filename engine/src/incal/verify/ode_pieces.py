@@ -14,7 +14,7 @@ values for which the conditions hold; everything else is exact."""
 from __future__ import annotations
 
 from collections.abc import Iterator, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from fractions import Fraction
 from itertools import pairwise
 from typing import Final
@@ -48,6 +48,7 @@ TESTS: Final = 3
 """The number of random values for the letters."""
 DIGITS: Final = 40
 _ZERO, _ONE = Int(0), Int(1)
+_NEAR: Final = mpmath.mpf(10) ** -30
 _SHOWN: Final = (VStatus.PASSED, VStatus.NUMERIC)
 
 
@@ -176,21 +177,49 @@ def middle_of(low: Place, high: Place | None) -> mpmath.mpf:
 def places_of(parts: Sequence[Expr], t: Sym) -> list[Place]:
     """0 and the positive places where something changes, in order."""
     found = [Place(_ZERO, mpmath.mpf(0))]
+    for place, _ in _changes(parts, t):
+        if place.value >= 0 and all(abs(place.value - x.value) > _NEAR for x in found):
+            found.append(place)
+    return sorted(found, key=lambda x: x.value)
+
+
+@dataclass(frozen=True)
+class Changes:
+    """What is known about the places where the right sides change their rule."""
+
+    some: bool = False
+    early: bool = False
+    """At 0 or before: a formula for ``t \\ge 0`` does not hold on the other side."""
+    impulse: bool = False
+    """There is an impulse at 0."""
+
+
+def changes_of(parts: Sequence[Expr], t: Sym) -> Changes:
+    """A place with letters is not before 0: that is a condition of the answer."""
+    out = Changes()
+    try:
+        for place, name in _changes(parts, t):
+            early = place.value <= _NEAR
+            at_zero = name == "impulse" and abs(place.value) <= _NEAR
+            out = Changes(True, out.early or early, out.impulse or at_zero)
+    except UnsupportedError:
+        return replace(out, some=True)
+    return out
+
+
+def _changes(parts: Sequence[Expr], t: Sym) -> Iterator[tuple[Place, str]]:
     for p in parts:
         for _, n in p.walk():
             if isinstance(n, Apply) and n.fn in {"step", "impulse", "abs"}:
-                edges = [n.args[0]]
+                name, edges = n.fn, [n.args[0]]
             elif isinstance(n, Piecewise):
-                edges = [e for _, c in n.pieces for e in _edges(c)]
+                name, edges = "cases", [e for _, c in n.pieces for e in _edges(c)]
             else:
                 continue
             for u in edges:
                 place = _root(u, t)
-                if place is None or place.value < 0:
-                    continue
-                if all(abs(place.value - x.value) > mpmath.mpf(10) ** -30 for x in found):
-                    found.append(place)
-    return sorted(found, key=lambda x: x.value)
+                if place is not None:
+                    yield place, name
 
 
 def _edges(c: Expr) -> list[Expr]:
@@ -393,8 +422,10 @@ def values_fix_one(
 
 __all__ = [
     "DIGITS",
+    "Changes",
     "Place",
     "at_place",
+    "changes_of",
     "derivatives",
     "given_values",
     "middle_of",

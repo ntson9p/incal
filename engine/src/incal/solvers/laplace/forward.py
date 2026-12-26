@@ -64,7 +64,7 @@ from incal.solvers.laplace.common import (
     fraction,
     gamma_value,
     gathered,
-    is_letter_free,
+    is_before_zero,
     joined,
     less,
     minus,
@@ -96,8 +96,6 @@ from incal.solvers.laplace.pieces import in_order
 from incal.solvers.laplace.special import letters_under_roots, special
 from incal.solvers.laplace.table import from_table, single
 from incal.verify.constants import UnsupportedError
-from incal.verify.positive import sign_where
-from incal.verify.signs import number_sign
 from incal.verify.transform_terms import NotIntegrableError, Term, image
 from incal.verify.transforms import Answer, growth
 
@@ -373,7 +371,7 @@ def _sifted(w: Work, f: Expr, x: Split) -> Found:
     value = worked_out(own.value)
     rest = split_without(w, f, spike)
     params: dict[str, Param] = {"a": place, "g": rest, "t": w.t}
-    if _is_before_zero(w, place):
+    if is_before_zero(w, place):
         return Found(goal, ZERO, (step("impulse-before", goal, ZERO, params),))
     if order:
         params["n"] = order
@@ -413,7 +411,7 @@ def _delayed(w: Work, f: Expr, x: Split, depth: int) -> Found | None:
     a = tidy(minus(b))
     g = split_without(w, f, jump)
     goal = w.forward(f)
-    if _is_before_zero(w, a) or a == ZERO:
+    if is_before_zero(w, a) or a == ZERO:
         inner = transform(w, g, depth + 1)
         first = step("step-is-one", goal, inner.start, {"step": jump, "t": w.t})
         return Found(goal, inner.value, (first, *inner.steps))
@@ -429,13 +427,6 @@ def _delayed(w: Work, f: Expr, x: Split, depth: int) -> Found | None:
     whole_way = inner.inside(lambda e: product(front, e))
     out = Found(goal, whole_way.value, (*steps, *whole_way.steps))
     return out.then(_short(w, out.value), lambda p, q: step("simplify", p, q, {}))
-
-
-def _is_before_zero(w: Work, a: Expr) -> bool:
-    if is_letter_free(a):
-        found = number_sign(a)
-        return found is not None and found[0] < 0
-    return sign_where(a, w.conditions) < 0
 
 
 def moved(w: Work, g: Expr, a: Expr) -> Expr:

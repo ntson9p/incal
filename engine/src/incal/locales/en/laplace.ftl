@@ -184,6 +184,7 @@ laplace-none-advance = There is no function with this transform: for large \(s\)
 laplace-none-limit = There is no function with this transform: for large \(s\) the expression { $f } does not go to 0, but \(\int_0^\infty e^{ "{" }-st{ "}" }f(t)\,dt\) does.
 laplace-in-pieces = The same function in pieces: { $f }.
 laplace-after-zero = The result holds for \({ $t } \ge 0\).
+laplace-ode-impulse-first = The given values are those just before \({ $t } = 0\); the impulse at \({ $t } = 0\) comes after them.
 
 # -- differential equations
 laplace-ode-transform = We take the Laplace transform of both sides. We write { $names }.

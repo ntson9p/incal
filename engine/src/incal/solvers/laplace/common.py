@@ -576,6 +576,14 @@ def is_letter_free(e: Expr) -> bool:
     return not free_letters(e)
 
 
+def is_before_zero(w: Work, a: Expr) -> bool:
+    """A place that is known to be left of 0"""
+    if is_letter_free(a):
+        found = number_sign(a)
+        return found is not None and found[0] < 0
+    return sign_where(a, w.conditions) < 0
+
+
 def at(e: Expr, x: Sym, value: Expr) -> Expr:
     return substitute(e, {x: value})
 
@@ -607,6 +615,7 @@ __all__ = [
     "fraction",
     "gamma_value",
     "gathered",
+    "is_before_zero",
     "is_half",
     "is_letter_free",
     "joined",
