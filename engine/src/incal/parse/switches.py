@@ -25,6 +25,7 @@ from dataclasses import dataclass, replace
 from typing import Final
 
 from incal.parse import vocab
+from incal.parse.areas import functions_inside
 from incal.parse.differentials import numbered_order, walk
 from incal.parse.errors import Span
 from incal.parse.raw import (
@@ -179,7 +180,8 @@ def _name_of(raw: Raw) -> tuple[str | None, Raw | None]:
 
 
 def unknown_letters(root: Raw) -> list[str]:
-    """The letters that are differentiated somewhere in the input."""
+    """The letters that are differentiated somewhere in the input, or are functions under
+    an integral of an equation."""
     out: list[str] = []
     for raw in walk(root):
         base: Raw | None = None
@@ -192,7 +194,7 @@ def unknown_letters(root: Raw) -> list[str]:
                 base = base.factors[0]
         if isinstance(base, (RLetter, RAtom)) and base.name not in out:
             out.append(base.name)
-    return out
+    return list(dict.fromkeys([*out, *functions_inside(root)]))
 
 
 def _bare_letters(root: Raw) -> list[str]:

@@ -618,9 +618,55 @@ class Checker:
             try:
                 found = image(f, e.var, e.target, self.conditions, period=period)
             except UnsupportedError:
-                found = self._found(e)
+                found = self._folded(e) or self._found(e)
             self._values[e] = found
         return found.value
+
+    def _folded(self, e: Transform) -> Image | None:
+        """A sum with convolutions: ``\\mathcal{L}\\{\\int_0^t a(v)b(t - v)\\,dv\\}`` is
+        ``A(s)B(s)``, for the kernel ``\\frac{1}{\\sqrt{t - v}}`` too."""
+        f, t = e.expr, e.var
+        if not any(isinstance(n, Integral) for _, n in f.walk()):
+            return None
+        if isinstance(f, (Neg, Add)):
+            parts = [replace(e, expr=x) for x in f.children()]
+            values = [self._image(x) for x in parts]
+            above = tuple(b for x in parts for b in self._values[x].above)
+            needs = tuple(c for x in parts for c in self._values[x].needs)
+            return Image(minus(values[0]) if isinstance(f, Neg) else plus(*values), above, needs)
+        constant = [x for x in _factors(f) if t not in free_letters(x)]
+        areas = [x for x in _factors(f) if t in free_letters(x)]
+        if len(areas) != 1 or not isinstance(areas[0], Integral):
+            return None
+        pair = self._pair(areas[0], t)
+        if pair is None:
+            return None
+        (a, b), start = pair, times(*constant)
+        images = [replace(e, expr=x) for x in (a, b)]
+        value = times(start, *(self._image(x) for x in images))
+        above = tuple(b for x in images for b in self._values[x].above)
+        needs = tuple(c for x in images for c in self._values[x].needs)
+        return Image(value, above, needs)
+
+    def _pair(self, area: Integral, t: Sym) -> tuple[Expr, Expr] | None:
+        """``a(t)`` and ``b(t)`` for ``\\int_0^t a(v)b(t - v)\\,dv``"""
+        v = area.var
+        if area.lower != _ZERO or area.upper != t:
+            return None
+        inside = _factors(area.expr)
+        left = [substitute(x, {v: t}) for x in inside if t not in free_letters(x)]
+        right: list[Expr] = []
+        for x in (x for x in inside if t in free_letters(x)):
+            b = _without_zeros(substitute(x, {v: _ZERO}))  # b(t), for x = b(t - v)
+            later = substitute(b, {t: plus(t, minus(v))})
+            where = (*self.conditions, Gt(v, _ZERO), Gt(t, v))
+            if equivalent(x, later, conditions=where).status not in (
+                VStatus.PASSED,
+                VStatus.NUMERIC,
+            ):
+                return None
+            right.append(b)
+        return times(*left), times(*right)
 
     def _found(self, e: Transform) -> Image:
         """The value that the solution gives, after a check."""
@@ -740,6 +786,17 @@ class Checker:
         children = e.children()
         new = tuple(self._with_bodies(c, bodies) for c in children)
         return e if new == children else e.rebuild(new)
+
+
+def _without_zeros(e: Expr) -> Expr:
+    """``t`` for ``t - 0``"""
+    children = e.children()
+    new = tuple(_without_zeros(c) for c in children)
+    if isinstance(e, Add):
+        return plus(*new)
+    if isinstance(e, Neg) and new[0] == _ZERO:
+        return _ZERO
+    return e if new == children else e.rebuild(new)
 
 
 def _has_inverse(e: Expr) -> bool:

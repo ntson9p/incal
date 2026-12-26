@@ -22,6 +22,7 @@ from incal.present.latex import to_latex
 from incal.present.messages import Bundle, MathValue
 from incal.present.schema import SolutionDoc
 from incal.present.text import to_text
+from incal.router.integral_equations import areas
 from incal.router.problem import Problem
 from incal.router.transforms import has_switches
 from incal.solvers.laplace.common import LaplaceError, Work, less
@@ -33,6 +34,7 @@ from incal.verify.check import equivalent
 from incal.verify.constants import UndecidedError
 from incal.verify.constants import UnsupportedError as NoConstantError
 from incal.verify.intervals import UnsupportedError
+from incal.verify.ode_areas import solves_with_areas
 from incal.verify.ode_laplace import OdeChecker, same_in_another_time
 from incal.verify.ode_pieces import solves_in_pieces, values_fix_one
 from incal.verify.odes import Ode
@@ -42,10 +44,10 @@ _SHOWN: Final = (VStatus.PASSED, VStatus.NUMERIC)
 
 
 def is_for_laplace(problem: Problem) -> bool:
-    """The task ``laplace``, or a right side that only this method can use."""
+    """The task ``laplace``, or an equation that only this method can solve."""
     ode = problem.ode
     assert ode is not None
-    return problem.task == "laplace" or any(has_switches(eq) for eq in ode.equations)
+    return problem.task == "laplace" or any(has_switches(eq) or areas(eq) for eq in ode.equations)
 
 
 def solve_by_laplace(source: str, problem: Problem, bundle: Bundle) -> SolutionDoc:
@@ -120,9 +122,9 @@ def _way(ode: Ode, bundle: Bundle) -> _Way | None:
 
 def _with_shift(ode: Ode, bundle: Bundle) -> _Way | None:
     """All values are at another place: this place becomes 0. Not with step functions, whose
-    places could be before it."""
+    places could be before it, and not with integrals from 0."""
     place = common_place(ode)
-    if place is None or any(has_switches(eq) for eq in ode.equations):
+    if place is None or any(has_switches(eq) or areas(eq) for eq in ode.equations):
         return None
     used = {*ode.names, *(x.name for x in ode.letters), ode.x.name, "e"}
     other = moved(ode, place, used)
@@ -174,6 +176,8 @@ def _own_check(
             general = dict(zip(ode.names, found.general, strict=True))
             if not values_fix_one(ode, general, tuple(found.fixed), where):
                 return Verification(VStatus.UNKNOWN, "the values do not fix the constants")
+        if any(areas(eq) for eq in ode.equations):
+            return solves_with_areas(ode, formulas, found.at_zero, where)
         first = found.at_zero if at_zero else None
         return solves_in_pieces(ode, formulas, first, where)
     except (UnsupportedError, UndecidedError, NoConstantError):
@@ -204,7 +208,8 @@ def _notes(
     if not shown:
         return []
     try:
-        same = solves_in_pieces(ode, pieces, found.at_zero, where)
+        check = solves_with_areas if any(map(areas, ode.equations)) else solves_in_pieces
+        same = check(ode, pieces, found.at_zero, where)
     except (UnsupportedError, UndecidedError, NoConstantError):
         return []
     if same.status not in _SHOWN:

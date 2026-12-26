@@ -992,7 +992,7 @@ def _convolved(w: Work, f: Integral) -> tuple[Expr, Expr] | None:
         inner, c = f.expr, ONE
     left: list[Expr] = [c]
     right: list[Expr] = []
-    for x in inner.factors if isinstance(inner, Mul) else (inner,):
+    for x in _all_factors(inner):
         if x.free_of(t):
             left.append(substitute(x, {v: t}))
             continue
@@ -1001,6 +1001,16 @@ def _convolved(w: Work, f: Integral) -> tuple[Expr, Expr] | None:
             return None
         right.append(substitute(at, {v: t}))
     return (product(*left), product(*right)) if right else None
+
+
+def _all_factors(e: Expr) -> list[Expr]:
+    """``y(v)`` and ``\\frac{1}{\\sqrt{t - v}}`` for ``\\frac{y(v)}{\\sqrt{t - v}}``"""
+    if isinstance(e, Frac):
+        below = [quotient(ONE, x) for x in factors_of(e.den)]
+        return [*(x for x in _all_factors(e.num) if x != ONE), *below]
+    if isinstance(e, Mul):
+        return [y for x in e.factors for y in _all_factors(x)]
+    return [e]
 
 
 def is_free(e: Expr, x: Sym) -> bool:

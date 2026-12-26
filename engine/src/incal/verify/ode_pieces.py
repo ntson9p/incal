@@ -71,7 +71,7 @@ def solves_in_pieces(
     parts += [v for values in (first or {}).values() for v in values]
     parts += [e for g in ode.given for e in (g.at, g.value)]
     found: list[Verification] = []
-    for point in _points(ode, parts, conditions):
+    for point in points_for(ode, parts, conditions):
         put: dict[Expr, Expr] = {s: num(q) for s, q in point.items()}
         found.append(_with_numbers(ode, formulas, first, put))
         if found[-1].status not in _SHOWN:
@@ -81,7 +81,7 @@ def solves_in_pieces(
     return worst(found)
 
 
-def _points(
+def points_for(
     ode: Ode, parts: Sequence[Expr], conditions: tuple[Expr, ...]
 ) -> Iterator[Mapping[Sym, Fraction]]:
     letters = {s for p in parts for s in free_letters(p)} - {ode.x}
@@ -113,15 +113,15 @@ def _with_numbers(
         for eq in ode.equations
     ]
     answers = {name: substitute(f, put) for name, f in formulas.items()}
-    places = _places([*gaps, *answers.values()], t)
+    places = places_of([*gaps, *answers.values()], t)
     found: list[Verification] = []
     slopes: list[dict[str, list[Expr]]] = []
     for low, high in pairwise([*places, None]):
         assert low is not None
-        middle = _middle(low, high)
-        smooth = {name: _on_piece(f, t, middle) for name, f in answers.items()}
+        middle = middle_of(low, high)
+        smooth = {name: on_piece(f, t, middle) for name, f in answers.items()}
         one = {
-            name: _derivatives(smooth[name], t, order)
+            name: derivatives(smooth[name], t, order)
             for name, order in zip(ode.names, ode.orders, strict=True)
         }
         slopes.append(one)
@@ -130,19 +130,19 @@ def _with_numbers(
         }
         inside = (Gt(t, low.at), *(() if high is None else (Lt(t, high.at),)))
         for gap in gaps:
-            value = substitute(_on_piece(gap, t, middle), jets)
+            value = substitute(on_piece(gap, t, middle), jets)
             everywhere = _is_zero(value)  # most formulas make sense outside the interval, too
             found.append(everywhere if everywhere.status in _SHOWN else _is_zero(value, inside))
     for i, place in enumerate(places):
-        right = _at(slopes[i], t, place.at)
+        right = at_place(slopes[i], t, place.at)
         if i:
-            left = _at(slopes[i - 1], t, place.at)
+            left = at_place(slopes[i - 1], t, place.at)
         elif first is not None:
             left = {n: [*(substitute(v, put) for v in first[n]), _ZERO] for n in ode.names}
         else:
             continue
         found += _jumps(ode, gaps, place, left, right)
-    found += _given(ode, places, slopes, put)
+    found += given_values(ode, places, slopes, put)
     bad = [v for v in found if v.status not in _SHOWN]
     if bad:
         return bad[0]
@@ -156,24 +156,24 @@ def _is_zero(value: Expr, conditions: tuple[Expr, ...] = ()) -> Verification:
     return equivalent(value, _ZERO, conditions=conditions)
 
 
-def _derivatives(f: Expr, t: Sym, order: int) -> list[Expr]:
+def derivatives(f: Expr, t: Sym, order: int) -> list[Expr]:
     out = [f]
     for _ in range(order):
         out.append(derivative(out[-1], t))
     return out
 
 
-def _at(slopes: Mapping[str, Sequence[Expr]], t: Sym, place: Expr) -> dict[str, list[Expr]]:
+def at_place(slopes: Mapping[str, Sequence[Expr]], t: Sym, place: Expr) -> dict[str, list[Expr]]:
     return {name: [substitute(f, {t: place}) for f in row] for name, row in slopes.items()}
 
 
-def _middle(low: Place, high: Place | None) -> mpmath.mpf:
+def middle_of(low: Place, high: Place | None) -> mpmath.mpf:
     with mpmath.workdps(DIGITS):
         return low.value + 1 if high is None else (low.value + high.value) / 2
 
 
 # -- the places --------------------------------------------------------------------------------
-def _places(parts: Sequence[Expr], t: Sym) -> list[Place]:
+def places_of(parts: Sequence[Expr], t: Sym) -> list[Place]:
     """0 and the positive places where something changes, in order."""
     found = [Place(_ZERO, mpmath.mpf(0))]
     for p in parts:
@@ -220,7 +220,7 @@ def _root(u: Expr, t: Sym) -> Place | None:
     return Place(at, mpmath.re(value))
 
 
-def _on_piece(e: Expr, t: Sym, middle: mpmath.mpf) -> Expr:
+def on_piece(e: Expr, t: Sym, middle: mpmath.mpf) -> Expr:
     """``e`` with the values of step functions and pieces around ``middle``; an impulse is 0
     away from its place."""
     if isinstance(e, Apply) and e.fn == "impulse":
@@ -228,15 +228,15 @@ def _on_piece(e: Expr, t: Sym, middle: mpmath.mpf) -> Expr:
     if isinstance(e, Apply) and e.fn == "step":
         return _ONE if _number(e.args[0], t, middle) > 0 else _ZERO
     if isinstance(e, Apply) and e.fn == "abs" and not e.free_of(t):
-        inner = _on_piece(e.args[0], t, middle)
+        inner = on_piece(e.args[0], t, middle)
         return inner if _number(inner, t, middle) > 0 else neg(inner)
     if isinstance(e, Piecewise):
         for value, condition in e.pieces:
             if _holds(condition, t, middle):
-                return _on_piece(value, t, middle)
+                return on_piece(value, t, middle)
         raise UnsupportedError("a place without a value")
     children = e.children()
-    new = tuple(_on_piece(c, t, middle) for c in children)
+    new = tuple(on_piece(c, t, middle) for c in children)
     return e if new == children else e.rebuild(new)
 
 
@@ -279,7 +279,7 @@ def _jumps(
             yield equivalent(right[name][k], left[name][k])
         jumps[name] = sub(right[name][order - 1], left[name][order - 1])
     for gap in gaps:
-        parts = [_weight(gap, ode.x, place)]
+        parts = [weight_at(gap, ode.x, place)]
         for name, order in zip(ode.names, ode.orders, strict=True):
             front = derivative(_without_switches(gap), jet(name, order))
             if not front.free_of(ode.x):
@@ -297,18 +297,20 @@ def _without_switches(e: Expr) -> Expr:
     return e if new == children else e.rebuild(new)
 
 
-def _weight(gap: Expr, t: Sym, place: Place) -> Expr:
+def weight_at(gap: Expr, t: Sym, place: Place) -> Expr:
     """The weight of the impulses at this place: ``-3`` for ``… - 3\\delta(t - 2)``."""
     parts: list[Expr] = []
     for n in dict.fromkeys(n for _, n in gap.walk() if isinstance(n, Apply) and n.fn == "impulse"):
         at = _root(n.args[0], t)
         if at is None or abs(at.value - place.value) > mpmath.mpf(10) ** -30:
             continue
+        if len(n.args) > 1:
+            raise UnsupportedError("a derivative of an impulse")
         speed = derivative(n.args[0], t)
         fronts = []
         for side in (-1, 1):
             near = place.value + side * mpmath.mpf(10) ** -12
-            on, off = (_on_piece(substitute(gap, {n: x}), t, near) for x in (_ONE, _ZERO))
+            on, off = (on_piece(substitute(gap, {n: x}), t, near) for x in (_ONE, _ZERO))
             fronts.append(substitute(sub(on, off), {t: place.at}))
         if equivalent(fronts[0], fronts[1]).status not in _SHOWN:
             raise UnsupportedError("an impulse at a jump")
@@ -316,7 +318,7 @@ def _weight(gap: Expr, t: Sym, place: Place) -> Expr:
     return add(*parts) if parts else _ZERO
 
 
-def _given(
+def given_values(
     ode: Ode,
     places: Sequence[Place],
     slopes: Sequence[Mapping[str, Sequence[Expr]]],
@@ -362,18 +364,18 @@ def values_fix_one(
     one solution: their determinant is not 0."""
     parts = [*general.values(), *(e for g in ode.given for e in (g.at, g.value))]
     seen = False
-    for point in _points(ode, parts, conditions):
+    for point in points_for(ode, parts, conditions):
         put: dict[Expr, Expr] = {s: num(q) for s, q in point.items() if s not in constants}
         formulas = {name: substitute(f, put) for name, f in general.items()}
-        places = _places(list(formulas.values()), ode.x)
+        places = places_of(list(formulas.values()), ode.x)
         rows: list[list[mpmath.mpf]] = []
         for g in ode.given:
             at, i = _interval_of(ode, g, places, put)
             if i is None:
                 continue
             high = places[i + 1] if i + 1 < len(places) else None
-            f = _on_piece(formulas[g.name], ode.x, _middle(places[i], high))
-            value = substitute(_derivatives(f, ode.x, g.order)[-1], {ode.x: at})
+            f = on_piece(formulas[g.name], ode.x, middle_of(places[i], high))
+            value = substitute(derivatives(f, ode.x, g.order)[-1], {ode.x: at})
             with mpmath.workdps(DIGITS):
                 row = [mp_value(derivative(value, c), {}) for c in constants]
             if any(x is None for x in row):
@@ -389,4 +391,17 @@ def values_fix_one(
     return seen
 
 
-__all__ = ["solves_in_pieces", "values_fix_one"]
+__all__ = [
+    "DIGITS",
+    "Place",
+    "at_place",
+    "derivatives",
+    "given_values",
+    "middle_of",
+    "on_piece",
+    "places_of",
+    "points_for",
+    "solves_in_pieces",
+    "values_fix_one",
+    "weight_at",
+]

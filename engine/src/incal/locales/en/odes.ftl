@@ -9,6 +9,7 @@ route-ode-variable = All functions of a differential equation have the same vari
 route-ode-unknown = One of the functions is not known. Write the function itself, for example \(x^2\) in place of \(P(x)\).
 route-ode-delay = Equations with the value of a function at another point, such as \(y(x-1)\), are not supported yet.
 route-ode-letter = The function and a number are written with the same letter. Use another letter for one of them.
+route-ode-integral = The integral of an unknown function must go from 0 to the variable, for example \(\int_0^t y(\tau)\,d\tau\).
 route-ode-count = Each unknown function needs one differential equation: one for y, two for x and y.
 route-ode-system = Systems of more than two differential equations are not supported yet.
 route-ode-order = Differential equations of order higher than 10 are not supported yet.

@@ -67,6 +67,7 @@ from incal.ir.nodes import (
 from incal.ir.sequences import CALL, SUBSCRIPT
 from incal.ir.transforms import INDEX, default_target, default_variable
 from incal.parse import vocab
+from incal.parse.areas import end_of, functions_inside, is_place
 from incal.parse.differentials import (
     MAX_DOTS,
     TIME,
@@ -743,10 +744,13 @@ class _Interpreter:
         self.equations = [r for r in rows if isinstance(r, RRel) and r.rel == "="]
         self.form = form_letters(raw) if has_differentials(raw) else None
         self.numbered = self._numbered()
+        under = functions_inside(raw)  # y(\\tau) under \\int_0^t
+        self.unknown = {n: found for n, found in under.items() if n not in vocab.FUNCTION_LETTERS}
+        self.areas: list[tuple[str, str]] = []  # \\tau and t of the integrals around a place
         self.deps = self._dependents()
         self.differential = bool(self.deps) and (
-            bool(self.numbered) or any(has_derivative(r) for r in self.equations)
-        )  # a differential equation
+            bool(self.numbered or self.unknown) or any(has_derivative(r) for r in self.equations)
+        )  # a differential equation, or an equation with a function under an integral
 
     def assume(
         self,
@@ -772,6 +776,8 @@ class _Interpreter:
             names, var = self.form
             for name in names:
                 s.declared.setdefault(name, []).append((var, (0, len(self.source))))
+        for letter, found in self.unknown.items():
+            s.declared.setdefault(letter, []).append(found)
         for letter in self.numbered:
             s.primed.setdefault(letter, s.numbered[letter][1])
         letters = [n for n in s.names if n in s.declared or n in s.primed]
@@ -1061,7 +1067,13 @@ class _Interpreter:
         if isinstance(raw, RIntegral):
             lower = self.ir(raw.lower) if raw.lower is not None else None
             upper = self.ir(raw.upper) if raw.upper is not None else None
-            return Integral(self.ir(raw.body), self._var(raw.var), lower, upper, meta)
+            end = end_of(raw)
+            if end is not None:
+                self.areas.append((raw.var.name, end))
+            body = self.ir(raw.body)
+            if end is not None:
+                self.areas.pop()
+            return Integral(body, self._var(raw.var), lower, upper, meta)
         if isinstance(raw, RLimit):
             point = self.ir(raw.point)
             return Limit(self.ir(raw.body), self._var(raw.var), point, raw.side, meta)
@@ -1383,6 +1395,8 @@ class _Interpreter:
         if name not in self.deps:
             variables = self.deps.values()
             return name not in variables and _letter_name(strip(args[0])) in variables
+        if name in self.unknown and any(is_place(name, args[0], v, t) for v, t in self.areas):
+            return True
         used = _letters(args[0])
         if self.deps[name] not in used or name in used:
             return False

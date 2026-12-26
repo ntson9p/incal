@@ -35,6 +35,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import replace
+from itertools import pairwise
 
 from incal.parse import vocab
 from incal.parse.errors import ParseError
@@ -138,9 +139,10 @@ def _special_names(tokens: list[Token]) -> list[Token]:
 
 def _currents(tokens: list[Token]) -> list[Token]:
     """``i`` is a function when its derivative stands in the input: ``\\frac{di}{dt}``,
-    ``\\frac{d^2i}{dt^2}``, ``di/dt``, ``i'`` or ``\\dot{i}``, a current."""
+    ``\\frac{d^2i}{dt^2}``, ``di/dt``, ``i'`` or ``\\dot{i}``, a current, or when it stands
+    under an integral of an equation, ``\\int_0^t i(\\tau)\\,d\\tau``."""
     here = [k for k, t in enumerate(tokens) if t.kind is Kind.LETTER and t.text == "i"]
-    if not any(_is_derived(tokens, k) for k in here):
+    if not any(_is_derived(tokens, k) or _is_integrated(tokens, k) for k in here):
         return tokens
     return [replace(t, function=True) if k in here else t for k, t in enumerate(tokens)]
 
@@ -158,6 +160,19 @@ def _is_derived(tokens: list[Token], k: int) -> bool:
     behind = tokens[k + 2] if after.is_char("}") else after
     split = behind.is_char("{/")
     return split and j >= 0 and tokens[j].kind is Kind.LETTER and tokens[j].text == "d"
+
+
+def _is_integrated(tokens: list[Token], k: int) -> bool:
+    """``i(\\tau)`` between ``\\int`` and ``d\\tau`` in an equation"""
+    if len(tokens) < k + 4 or not tokens[k + 1].is_char("(") or not tokens[k + 3].is_char(")"):
+        return False
+    v = tokens[k + 2]
+    rest = tokens[k + 4 :]
+    ends = any(
+        d.kind is Kind.LETTER and d.text == "d" and (t.kind, t.text) == (v.kind, v.text)
+        for d, t in pairwise(rest)
+    )
+    return ends and any(t.is_cmd("int") for t in tokens[:k]) and any(t.is_char("=") for t in tokens)
 
 
 def _is_order(tokens: list[Token], i: int) -> bool:

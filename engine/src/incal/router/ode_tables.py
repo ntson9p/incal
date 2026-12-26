@@ -33,6 +33,7 @@ from incal.ir.nodes import (
     Tuple,
 )
 from incal.ir.normal import rational_value
+from incal.router.integral_equations import areas
 from incal.router.odes import is_ode, ode_problem
 from incal.router.problem import OdeSteps, Problem, RouteError
 from incal.verify.odes import Given, Ode, real_value
@@ -61,6 +62,11 @@ def ode_table_problem(expr: Expr, task: str) -> Problem:
     if not is_ode(expr) or not about:
         raise _form()
     whole = about[0] if len(about) == 1 else Tuple(tuple(about), Meta(hints=("bare",)))
+    if areas(whole):
+        raise RouteError(
+            "route-ode-calculus",
+            "differential equations with integrals, limits or sums in them are not supported yet",
+        )
     found = ode_problem(whole, "solve")
     ode = found.ode
     assert ode is not None

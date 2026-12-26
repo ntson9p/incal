@@ -141,7 +141,7 @@ def route(expr: Expr, task: str = "auto") -> Problem:
         raise RouteError("route-unknown-task", f"unknown task {task!r}")
     if transforms.has_transforms(expr):
         return transforms.transform_problem(expr, task)
-    if task in ("auto", "solve", "laplace") and odes.is_ode(expr):
+    if task in ("auto", "solve", "laplace") and odes.is_ode(expr, task):
         return odes.ode_problem(expr, task)
     if task in transforms.TASKS:
         return transforms.transform_problem(expr, task)

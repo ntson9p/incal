@@ -20,7 +20,7 @@ from dataclasses import dataclass, field, replace
 
 from incal.algebra.simplify import tidy
 from incal.algebra.terms import expand
-from incal.core.steps import Step
+from incal.core.steps import Step, VStatus
 from incal.ir.nodes import (
     Add,
     Apply,
@@ -62,10 +62,13 @@ from incal.solvers.laplace.forms import factors_of
 from incal.solvers.laplace.forward import start_value, transform
 from incal.solvers.laplace.fractions import gone, solve_rows
 from incal.solvers.laplace.linear import coefficient, is_transform_name, linear
+from incal.verify.check import equivalent
 from incal.verify.intervals import derivative
 from incal.verify.odes import Given, Ode
 
 PRIME = Meta(hints=("prime",))
+_LATER = Frac(Int(7), Int(5))
+"""A function of ``t - v`` stays the same when both are later by any time."""
 
 
 type Param = Expr | str | int
@@ -155,28 +158,45 @@ def by_laplace(w: Work, ode: Ode, new_constant: Callable[[int], Sequence[Sym]]) 
 
 # -- the equation --------------------------------------------------------------------------
 def check_linear(ode: Ode) -> None:
-    """The method needs a linear equation with constant coefficients."""
+    """The method needs a linear equation with constant coefficients; an integral of the
+    function counts as one more function."""
 
     def is_unit(e: Expr) -> bool:
         inner = e.expr if isinstance(e, Derivative) else e
-        return isinstance(inner, Apply) and inner in ode.functions
+        return inner in ode.functions or _is_area(e, ode)
 
     for eq in ode.equations:
         for side in (eq.lhs, eq.rhs):
-            found = linear(_without_integrals(side), is_unit)
+            found = linear(side, is_unit)
             if found is None:
                 raise LaplaceError("laplace-ode-linear")
             if any(depends(c, ode.x) for _, c in found.parts):
                 raise LaplaceError("laplace-ode-constant", {"t": ode.x})
+            for area in (u for u, _ in found.parts if isinstance(u, Integral)):
+                _check_area(area, ode)
 
 
-def _without_integrals(e: Expr) -> Expr:
-    """An integral of the function has a transform of its own."""
-    if isinstance(e, Integral):
-        return ZERO
-    children = e.children()
-    new = tuple(_without_integrals(c) for c in children)
-    return e if new == children else e.rebuild(new)
+def _is_area(e: Expr, ode: Ode) -> bool:
+    return isinstance(e, Integral) and _has_functions(e.expr, ode)
+
+
+def _has_functions(e: Expr, ode: Ode) -> bool:
+    return any(isinstance(n, Apply) and n.fn in ode.names for _, n in e.walk())
+
+
+def _check_area(area: Integral, ode: Ode) -> None:
+    """``\\int_0^t y(\\tau)k(t - \\tau)\\,d\\tau``: linear, and a convolution."""
+    inside = linear(area.expr, lambda e: isinstance(e, Apply) and e.fn in ode.names)
+    if inside is None:
+        raise LaplaceError("laplace-ode-linear")
+    v, t = area.var, ode.x
+    for f, k in inside.parts:
+        assert isinstance(f, Apply)
+        # y(t - v)k(v) becomes y(v)k(t - v)
+        at = k if f.args == (v,) else substitute(k, {v: total(t, minus(v))})
+        later = substitute(at, {v: total(v, _LATER), t: total(t, _LATER)})
+        if equivalent(later, at).status is VStatus.FAILED:
+            raise LaplaceError("laplace-ode-kernel", {"t": t, "v": v})
 
 
 def _together(equations: Sequence[Eq]) -> Expr:
@@ -313,7 +333,7 @@ def _one(w: Work, y: Apply, eq: Eq, front: Expr, right: Expr) -> tuple[list[Expr
         raise LaplaceError("laplace-ode-no-formula")
     front = facing(neat(front), w.s) if isinstance(front, Add) and _has_fraction(front) else front
     before = Eq(product(front, y), right)
-    value = _divided(w, right, front)
+    value = _divided(w, right, _with_plain_roots(front, w.s))
     after = Eq(y, value)
     children = []
     if before not in (eq, after):
@@ -322,6 +342,15 @@ def _one(w: Work, y: Apply, eq: Eq, front: Expr, right: Expr) -> tuple[list[Expr
             children.append(step("ode-divide", before, after, {"front": front}))
     said: dict[str, Param] = {"image": y, "front": front}
     return [value], [step("ode-solve", eq, after, said, children if len(children) > 1 else ())]
+
+
+def _with_plain_roots(e: Expr, s: Sym) -> Expr:
+    """``\\frac{\\sqrt{\\pi}}{\\sqrt{s}}`` for ``\\sqrt{\\frac{\\pi}{s}}``"""
+    if isinstance(e, Root) and isinstance(e.radicand, Frac) and depends(e.radicand.den, s):
+        return quotient(replace(e, radicand=e.radicand.num), replace(e, radicand=e.radicand.den))
+    children = e.children()
+    new = tuple(_with_plain_roots(c, s) for c in children)
+    return e if new == children else e.rebuild(new)
 
 
 def _has_fraction(e: Expr) -> bool:

@@ -8,6 +8,7 @@ any order. A function named at the end (``y' = y,\ y``) is what is asked for.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Final
 
 from incal.ir.nodes import (
@@ -36,6 +37,13 @@ from incal.ir.nodes import (
 )
 from incal.ir.subst import free_letters, substitute
 from incal.router.conditions import for_each_letter
+from incal.router.integral_equations import (
+    areas,
+    check_areas,
+    functions_inside,
+    is_integral_equation,
+    is_unknown,
+)
 from incal.router.problem import Problem, RouteError
 from incal.verify.odes import Given, Ode
 
@@ -52,14 +60,21 @@ _OTHERWISE: Final = Claim("otherwise", ())
 _RELATIONS: Final = (Lt, Le, Gt, Ge, Ne)
 
 
-def is_ode(expr: Expr) -> bool:
-    """An equation in the input has a derivative of an unknown function."""
-    return any(isinstance(item, Eq) and _differentiated(item) for item in _read(expr)[0])
+def is_ode(expr: Expr, task: str = "auto") -> bool:
+    """An equation in the input has a derivative of an unknown function, or such a function
+    under an integral."""
+    items = _read(expr)[0]
+    if any(isinstance(item, Eq) and _differentiated(item) for item in items):
+        return True
+    return is_integral_equation(items, task)
 
 
 def ode_problem(expr: Expr, task: str) -> Problem:
     """The differential equations in ``expr`` with the values given for them."""
-    if any(isinstance(n, _CALCULUS) and n != _OTHERWISE for _, n in expr.walk()):
+    inside = areas(expr)
+    if any(
+        isinstance(n, _CALCULUS) and n != _OTHERWISE and n not in inside for _, n in expr.walk()
+    ):
         raise RouteError(
             "route-ode-calculus",
             "differential equations with integrals, limits or sums in them are not supported yet",
@@ -70,14 +85,16 @@ def ode_problem(expr: Expr, task: str) -> Problem:
         )
     items, letter = _read(expr)
     equations, values, conditions = _sorted_items(for_each_letter(_with_definitions(items)))
-    names = tuple(dict.fromkeys(f.fn for eq in equations for f, _, _ in _differentiated(eq)))
+    names = _unknowns(equations)
     x = _variable(equations)
     if x.name in names:
         raise _form()
     orders = tuple(
-        max(k for eq in equations for f, k, _ in _differentiated(eq) if f.fn == name)
+        max((k for eq in equations for f, k, _ in _differentiated(eq) if f.fn == name), default=0)
         for name in names
     )
+    for eq in equations:
+        check_areas(eq, x)
     _check_functions(equations, names, x, inputs=task == "laplace")
     if len(equations) != len(names):
         raise RouteError(
@@ -108,6 +125,13 @@ def ode_problem(expr: Expr, task: str) -> Problem:
     return Problem(task, equations[0], x, kind="ode", shown=shown, notes=notes, ode=ode)
 
 
+def _unknowns(equations: Sequence[Eq]) -> tuple[str, ...]:
+    """The functions that are asked for: under a derivative or an integral."""
+    found = [f.fn for eq in equations for f, _, _ in _differentiated(eq)]
+    found += [f.fn for eq in equations for f, _ in functions_inside(eq)]
+    return tuple(dict.fromkeys(found))
+
+
 def _is_step(item: Expr) -> bool:
     """``h = 0.1`` or ``n = 5``, the step size and the number of steps of a numerical method"""
     return (
@@ -130,7 +154,7 @@ def _read(expr: Expr) -> tuple[tuple[Expr, ...], bool]:
     in ``\\frac{d}{dx}(xy) = x`` no derivative of ``y`` itself is written, so the
     parser leaves ``y`` a letter (and ``y(0)`` a product)."""
     items = _items(expr)
-    if any(isinstance(n, Apply) and _is_unknown(n) for _, n in expr.walk()):
+    if any(isinstance(n, Apply) and is_unknown(n) for _, n in expr.walk()):
         return items, False
     found = [
         d.var
@@ -175,7 +199,7 @@ def _differentiated(e: Expr) -> tuple[tuple[Apply, int, Sym], ...]:
         if isinstance(node, Derivative):
             walk(node.expr, order + node.order, node.var)
             return
-        if _is_unknown(node) and order and var is not None:
+        if is_unknown(node) and order and var is not None:
             assert isinstance(node, Apply)
             out.append((node, order, var))
             return
@@ -186,10 +210,6 @@ def _differentiated(e: Expr) -> tuple[tuple[Apply, int, Sym], ...]:
     return tuple(out)
 
 
-def _is_unknown(e: Expr) -> bool:
-    return isinstance(e, Apply) and not e.is_known
-
-
 def _sorted_items(
     items: tuple[Expr, ...],
 ) -> tuple[tuple[Eq, ...], tuple[Eq, ...], tuple[Expr, ...]]:
@@ -198,15 +218,15 @@ def _sorted_items(
     values: list[Eq] = []
     conditions: list[Expr] = []
     for i, item in enumerate(items):
-        if isinstance(item, Eq) and _differentiated(item):
+        if isinstance(item, Eq) and (_differentiated(item) or functions_inside(item)):
             equations.append(item)
-        elif isinstance(item, Eq) and any(_is_unknown(n) for _, n in item.walk()):
+        elif isinstance(item, Eq) and any(is_unknown(n) for _, n in item.walk()):
             values.append(item)
         elif isinstance(item, _RELATIONS) or (
             isinstance(item, And) and all(isinstance(c, _RELATIONS) for c in item.items)
         ):
             conditions.append(item)
-        elif not (i == len(items) - 1 and i and _is_unknown(item)):  # "…, y": what is asked for
+        elif not (i == len(items) - 1 and i and is_unknown(item)):  # "…, y": what is asked for
             if any(map(_is_step, items)):
                 raise RouteError(
                     "route-ode-table-task",
@@ -220,27 +240,28 @@ def _sorted_items(
 def _variable(equations: tuple[Eq, ...]) -> Sym:
     """The one variable of all functions."""
     found = [(f, v) for eq in equations for f, _, v in _differentiated(eq)]
+    ends = [v for eq in equations for _, v in functions_inside(eq)]
     derivatives = [n for eq in equations for _, n in eq.walk() if isinstance(n, Derivative)]
     partial = any("partial" in d.hints() for d in derivatives)
     if partial or any(len(f.args) != 1 for f, _ in found):
         raise RouteError(
             "route-ode-partial", "equations with partial derivatives are not supported yet"
         )
-    variables = {v for _, v in found} | {f.args[0] for f, _ in found}
+    variables = {v for _, v in found} | {f.args[0] for f, _ in found} | set(ends)
     if len(variables) != 1:
         raise RouteError(
             "route-ode-variable", "all functions of a differential equation have the same variable"
         )
-    return found[0][1]
+    return found[0][1] if found else ends[0]
 
 
 def _with_definitions(items: tuple[Expr, ...]) -> tuple[Expr, ...]:
     """``y' + y = f(t)`` with ``f(t) = \\sin t`` after it becomes ``y' + y = \\sin t``."""
-    asked = {f.fn for item in items if isinstance(item, Eq) for f, _, _ in _differentiated(item)}
+    asked = _unknowns([item for item in items if isinstance(item, Eq)])
     known: dict[str, tuple[Sym, Expr]] = {}
     rest: list[Expr] = []
     for i, item in enumerate(items):
-        if isinstance(item, Eq) and isinstance(item.lhs, Apply) and _is_unknown(item.lhs):
+        if isinstance(item, Eq) and isinstance(item.lhs, Apply) and is_unknown(item.lhs):
             f, body = item.lhs, item.rhs
             used = any(
                 isinstance(n, Apply) and n.fn == f.fn
@@ -248,7 +269,7 @@ def _with_definitions(items: tuple[Expr, ...]) -> tuple[Expr, ...]:
                 if j != i
                 for _, n in other.walk()
             )
-            inner = {n.fn for _, n in body.walk() if isinstance(n, Apply) and _is_unknown(n)}
+            inner = {n.fn for _, n in body.walk() if isinstance(n, Apply) and is_unknown(n)}
             is_var = len(f.args) == 1 and isinstance(f.args[0], Sym)
             if f.fn not in asked and f.fn not in known and used and is_var and not inner:
                 var = f.args[0]
@@ -275,13 +296,16 @@ def _check_functions(
     """Every function in the equations is one of ``names``, taken at ``x``; with ``inputs``
     there may be other functions without a formula, ``y'' + y = g(t)``."""
     for eq in equations:
+        inside = {n for area in areas(eq) for _, n in area.expr.walk()}
         for _, n in eq.walk():
             if isinstance(n, At):
                 raise RouteError(
                     "route-ode-delay", "the value of a function at another point is not supported"
                 )
-            if not isinstance(n, Apply) or not _is_unknown(n):
+            if not isinstance(n, Apply) or not is_unknown(n):
                 continue
+            if n in inside and n.fn in names:
+                continue  # looked at by check_areas
             if n.fn not in names and inputs and n.args == (x,):
                 continue
             if n.fn not in names:
@@ -311,7 +335,7 @@ def _given(item: Eq, names: tuple[str, ...], orders: tuple[int, ...], x: Sym) ->
         letters = free_letters(at) | free_letters(value)
         if x in letters or any(s.name in names for s in letters):
             raise _form()
-        if any(_is_unknown(n) for e in (at, value) for _, n in e.walk()):
+        if any(is_unknown(n) for e in (at, value) for _, n in e.walk()):
             raise _form()
         if any(isinstance(n, Const) and _is_infinite(n) for e in (at, value) for _, n in e.walk()):
             raise RouteError(
@@ -332,7 +356,7 @@ def _is_infinite(c: Const) -> bool:
 
 def _place(e: Expr, x: Sym) -> tuple[str, int, Expr] | None:
     """The function, the order and the point of ``y'(0)``."""
-    if isinstance(e, Apply) and _is_unknown(e) and len(e.args) == 1:
+    if isinstance(e, Apply) and is_unknown(e) and len(e.args) == 1:
         return e.fn, 0, e.args[0]
     if not isinstance(e, At) or e.var != x:
         return None
@@ -340,7 +364,7 @@ def _place(e: Expr, x: Sym) -> tuple[str, int, Expr] | None:
     while isinstance(inner, Derivative) and inner.var == x:
         order += inner.order
         inner = inner.expr
-    if isinstance(inner, Apply) and _is_unknown(inner) and inner.args == (x,):
+    if isinstance(inner, Apply) and is_unknown(inner) and inner.args == (x,):
         return inner.fn, order, e.point
     return None
 
@@ -350,15 +374,15 @@ def _check_conditions(conditions: tuple[Expr, ...], names: tuple[str, ...], x: S
     for c in conditions:
         for _, n in c.walk():
             if isinstance(n, (Derivative, At)) or (
-                isinstance(n, Apply) and _is_unknown(n) and (n.fn not in names or n.args != (x,))
+                isinstance(n, Apply) and is_unknown(n) and (n.fn not in names or n.args != (x,))
             ):
                 raise _form()
 
 
 def _notation(equations: tuple[Eq, ...]) -> tuple[str, ...]:
     """How the first derivative in the input is written."""
-    first = next(n for eq in equations for _, n in eq.walk() if isinstance(n, Derivative))
-    return tuple(h for h in first.hints() if h in ("prime", "dot"))
+    found = [n for eq in equations for _, n in eq.walk() if isinstance(n, Derivative)]
+    return tuple(h for h in found[0].hints() if h in ("prime", "dot")) if found else ("prime",)
 
 
 __all__ = ["MAX_FUNCTIONS", "MAX_ORDER", "is_ode", "ode_problem"]

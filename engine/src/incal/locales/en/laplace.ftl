@@ -215,6 +215,7 @@ laplace-ode-inverse = The solution { $y } is the inverse transform of { $image }
 laplace-ode-constants = The other given values fix the constants: { $constants }.
     .title = Find the constants
 laplace-ode-linear = The Laplace transform solves linear equations only: the function and its derivatives may not be multiplied with each other or be inside another function.
+laplace-ode-kernel = The Laplace transform needs a convolution under the integral, as in \(\int_0^t y(\tau)\,k(t-\tau)\,d\tau\). Here the function next to the unknown one does not depend on \({ $t } - { $v }\) alone.
 laplace-ode-constant = The Laplace transform solves linear equations with constant coefficients. Here a coefficient depends on { $t }.
 laplace-ode-no-formula = We do not find a formula for the solution with the Laplace transform.
 laplace-ode-move = The values are given at { $place }, not at 0. So we use { $time } and { $functions }. The derivatives stay the same.

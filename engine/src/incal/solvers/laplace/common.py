@@ -318,6 +318,11 @@ def rooted(e: Expr) -> Expr:
     inside = neat(quotient(product(*top), product(*low)))
     sign = sum(isinstance(x, Neg) for x in out) % 2
     out = [x.arg if isinstance(x, Neg) else x for x in out]
+    above, inside_top = _squares_out(inside.num if isinstance(inside, Frac) else inside)
+    under, inside_low = _squares_out(inside.den if isinstance(inside, Frac) else ONE)
+    if above or under:
+        out, below = [*above, *out], [*under, *below]
+        inside = quotient(inside_top, inside_low)
     if isinstance(inside, Frac) and inside.num == ONE:
         below, inside = [*below, root(inside.den)], ONE
     whole = tidy(quotient(product(*(x for x in out if x != ONE)), product(*below)))
@@ -327,6 +332,21 @@ def rooted(e: Expr) -> Expr:
         both = (top_part, root(inside)) if number else (root(inside), top_part)
         whole = quotient(product(*both), below_part)
     return minus(whole) if sign else whole
+
+
+def _squares_out(e: Expr) -> tuple[list[Expr], Expr]:
+    """``\\pi`` and ``t`` for ``\\pi^2 t`` under a root"""
+    out: list[Expr] = []
+    rest: list[Expr] = []
+    for x in e.factors if isinstance(e, Mul) else (e,):
+        if isinstance(x, Pow) and isinstance(x.base, Const) and isinstance(x.exp, Int):
+            half, odd = divmod(x.exp.value, 2)
+            if half:
+                out.append(power(x.base, Int(half)))
+                rest += [x.base] if odd else []
+                continue
+        rest.append(x)
+    return out, product(*rest)
 
 
 def gathered(e: Expr) -> Expr:

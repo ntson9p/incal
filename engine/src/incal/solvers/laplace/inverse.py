@@ -72,7 +72,7 @@ from incal.solvers.laplace.common import (
     worked_out,
 )
 from incal.solvers.laplace.forms import factors_of, short_part, short_sum, surd_below
-from incal.solvers.laplace.forward import has_unknown, slope_image
+from incal.solvers.laplace.forward import has_unknown, is_free, slope_image
 from incal.solvers.laplace.fractions import (
     Factor,
     Rational,
@@ -846,7 +846,8 @@ def _unknown(w: Work, f: Expr, depth: int) -> Found:
         return _named(w, goal, g)
     if isinstance(g, Frac):
         below = _power_of(quotient(ONE, g.den), s)
-        if below == -1:
+        others = [x for x in factors_of(g.num) if not has_unknown(x)]
+        if below == -1 and all(is_free(x, s) for x in others):
             return _integral_of(w, goal, invert(w, g.num, depth + 1))
     return _convolution(w, f, depth)
 
