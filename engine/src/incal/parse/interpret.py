@@ -79,6 +79,7 @@ from incal.ir.transforms import (
 )
 from incal.parse import vocab
 from incal.parse.areas import end_of, functions_inside, is_place
+from incal.parse.bessel import is_letter_somewhere, order_of
 from incal.parse.differentials import (
     MAX_DOTS,
     TIME,
@@ -272,7 +273,7 @@ DERIVATIVE_ORDER = AssumptionRule(
 """``y^{(4)}`` in an equation is the fourth derivative, not a power."""
 VALUE_PRODUCT = AssumptionRule("value-product", "assume-value-product", "product", ("call",))
 """``y(x - 1)`` in a differential equation written with a bare ``y``: a product,
-not the value of ``y`` at ``x - 1``."""
+not the value of ``y`` at ``x - 1``. So is ``h(L - x)`` beside ``hx``."""
 UNIT_STEP = AssumptionRule("unit-step", "assume-unit-step", "step", ("product",))
 """``u(t - 2)`` in a transform or a differential equation is the unit step function
 (ADR-0021 §3)."""
@@ -283,6 +284,8 @@ TRANSFORM_FUNCTION = AssumptionRule(
 )
 """``y(t)`` in ``\\mathcal{L}\\{y(t)\\}`` and ``Y(s)`` in ``\\mathcal{L}^{-1}\\{Y(s)\\}`` are
 functions."""
+BESSEL = AssumptionRule("bessel", "assume-bessel", "function", ("product",))
+"""``J_0(x)`` is the Bessel function of the first kind, not ``J_0`` times ``x``."""
 RULES_V1: tuple[AssumptionRule, ...] = (
     FN_CALL,
     FN_POWER,
@@ -301,6 +304,7 @@ RULES_V1: tuple[AssumptionRule, ...] = (
     UNIT_IMPULSE,
     TRANSFORM_FUNCTION,
     CONST_J,
+    BESSEL,
 )
 """The rules of later phases."""
 
@@ -433,6 +437,7 @@ class _Survey:
     powers: list[str] = field(default_factory=list)  # y^{(4)} without brackets after it
     explicit: list[str] = field(default_factory=list)  # y(x), y'(x)
     bare: list[str] = field(default_factory=list)  # y without brackets after it
+    factors: list[str] = field(default_factory=list)  # h in hx, without brackets after it
 
 
 def _letter_name(raw: Raw) -> str | None:
@@ -513,6 +518,13 @@ def _survey(root: Raw) -> _Survey:
             if letter is not None and id(raw) not in called:
                 s.powers.append(letter)
         elif isinstance(raw, RProduct):
+            before = {
+                i
+                for i, g in enumerate(raw.factors[1:])
+                if raw.ops[i] == "juxt" and _call_core(g) is not None
+            }
+            lone = [_letter_name(f) for i, f in enumerate(raw.factors) if i not in before]
+            s.factors.extend(letter for letter in lone if letter is not None)
             for i, (f, g) in enumerate(zip(raw.factors, raw.factors[1:], strict=False)):
                 core = _call_core(g)
                 if raw.ops[i] != "juxt" or core is None:
@@ -819,6 +831,7 @@ class _Interpreter:
         self.assumptions: list[Assumption] = []
         self.survey = _survey(raw)
         self.damping = bool(bare_letters(raw, ("zeta",)))  # ζ is a letter
+        self.has_j = not is_letter_somewhere(raw)  # J_0(x) is a Bessel function
         self.sequences = self._sequences()
         self.called = self._called(raw)
         self.whole = {  # membership only
@@ -1439,6 +1452,7 @@ class _Interpreter:
         f = _numbered_prime(f, (*vocab.FUNCTION_LETTERS, *self.numbered)) or f
         call: Expr
         special = self._element_call(f, args, where) or self._special_letter_call(f, group, where)
+        special = special or self._bessel_call(f, args, where)
         if isinstance(group, RTuple) and not group.commas and special is None:
             _check_commas(group)
         if special is not None:
@@ -1540,6 +1554,29 @@ class _Interpreter:
         if order is None:
             return Apply("digamma", (arg,), Meta(span=where))
         return Apply("polygamma", (self.ir(order), arg), Meta(span=where))
+
+    def _bessel_call(self, f: Raw, args: tuple[Raw, ...], where: Span) -> Expr | None:
+        """``J_0(3t)``, ``J_n^2(x)`` and ``J_0'(x)`` (:mod:`incal.parse.bessel`)"""
+        base = f.base if isinstance(f, (RPow, RPrime)) else f
+        order = order_of(base)
+        if order is None or not self.has_j or len(args) != 1:
+            return None
+        product = self.override(BESSEL, "product")
+        written = (("fn", self._written(base)),)
+        self.assume(BESSEL, written, where, chosen="product" if product else None)
+        if product:
+            return _PRODUCT
+        n, u = self.ir(order), self.ir(args[0])
+        if isinstance(f, RPrime):
+            letter = _letter_name(strip(args[0]))
+            x = self._sym(letter or "x", None)
+            slope = Derivative(Apply("besselj", (n, x)), x, f.order, self._primed(f, where))
+            return slope if letter else At(slope, x, u, Meta(span=where))
+        call = Apply("besselj", (n, u), Meta(span=where))
+        if isinstance(f, RPow):
+            self.assume(FN_POWER, (("fn", self._written(base)),), where)
+            return Pow(call, self.ir(f.exp), Meta(span=where))
+        return call
 
     def _is_call(self, name: str, args: tuple[Raw, ...]) -> bool:
         if name in vocab.FUNCTION_LETTERS:
@@ -1714,9 +1751,22 @@ class _Interpreter:
         ``f(x, y)`` is always a call."""
         if len(args) > 1:
             return False
+        if self._is_number(name) and _has_variables(args[0]):  # h(L - x) beside hx
+            product = not self.override(VALUE_PRODUCT, "call")
+            written = (("fn", name), ("argument", self._written(args[0])))
+            chosen = None if product else "call"
+            self.assume(VALUE_PRODUCT, written, where, chosen=chosen)
+            return product
         product = self.override(FN_CALL, "product")
         self.assume(FN_CALL, (("fn", name),), where, chosen="product" if product else None)
         return product
+
+    def _is_number(self, name: str) -> bool:
+        """The letter is a factor somewhere, ``hx``, and never written as a function:
+        ``h(x)``, ``h'``"""
+        s = self.survey
+        as_function = (*s.explicit, *s.primed, *s.numbered, *s.declared, *self.deps)
+        return name in s.factors and name not in as_function and not self.inside
 
     def _apply(self, name: str, args: tuple[Raw, ...], where: Span) -> Apply:
         own = name in self.deps and name not in vocab.FUNCTION_LETTERS

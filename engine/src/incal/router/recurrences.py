@@ -3,7 +3,7 @@ r"""Routing of recurrences (ADR-0019 §2–3, P5.7).
 * ``auto`` and ``solve``: one or more recurrences, their first values and a
   condition on the index, in any order: ``a_{n+1} = 2a_n + 1,\ a_0 = 0``,
   ``a_{n+1} = a_n + b_n,\ b_{n+1} = a_n``, ``T(n) = 2T(n/2) + n,\ n \ge 2``. Kind
-  ``recurrence``: the closed form.
+  ``recurrence``: the closed form. Conditions on other letters (``a \ne b``) go along with it.
 * ``generating_function``: the same with one sequence, or its formula
   (``a_n = n^2``). Kind ``generating``: ``G(x) = \sum a_n x^n``.
 """
@@ -40,8 +40,10 @@ from incal.ir.normal import rational_value
 from incal.ir.sequences import CALL, element, elements, is_element
 from incal.ir.subst import substitute
 from incal.ir.transforms import BRACKETS
+from incal.router import conditions
 from incal.router.problem import Problem, RouteError
 from incal.verify.evaluate import exact_value
+from incal.verify.given import RELATIONS, inside, never_together, signs, with_signs
 from incal.verify.recurrences import Initial, Recurrence, shift
 
 TASKS: Final = ("generating_function",)
@@ -83,11 +85,12 @@ def recurrence_problem(expr: Expr, task: str) -> Problem:
             "route-recurrence-real", "recurrences with complex numbers are not supported yet"
         )
     n = _index(expr)
+    items, known = _with_known_letters(_items(expr), n)
     relations: list[Eq] = []
     given: list[Initial] = []
     least: int | None = None
     positive = False
-    for item in _items(expr):
+    for item in items:
         if isinstance(item, Apply) and item.args == (n,):  # "…, a_n": what is asked for
             continue
         if _is_positive(item, n):
@@ -134,13 +137,38 @@ def recurrence_problem(expr: Expr, task: str) -> Problem:
         names, n, tuple(relations), tuple(given), start, base, call, positive, square, inputs
     )
     kind = "generating" if task in TASKS else "recurrence"
+    if kind == "generating" and known:
+        raise _form()
     if kind == "generating" and (len(names) > 1 or base > 1):
         raise RouteError(
             "route-generating-form", "a generating function belongs to one sequence a_0, a_1, …"
         )
     goal = relations[0]
     shown = expr if expr != goal else None
-    return Problem(task, goal, n, kind=kind, shown=shown, recurrence=rec)
+    return Problem(task, goal, n, kind=kind, shown=shown, given=known, recurrence=rec)
+
+
+def _with_known_letters(items: tuple[Expr, ...], n: Sym) -> tuple[list[Expr], tuple[Expr, ...]]:
+    """The items without the conditions on other letters, and these conditions: ``a \\ne b``.
+    Letters with a known sign are positive or negative letters."""
+    written = conditions.for_each_letter(items)  # r, c > 0
+
+    def is_condition(c: Expr) -> bool:
+        parts = c.items if isinstance(c, And) else (c,)
+        return all(isinstance(p, RELATIONS) for p in parts) and c.free_of(n) and not elements(c)
+
+    said = [c for c in written if is_condition(c)]
+    if not said:
+        return list(items), ()
+    given = conditions.read(said)
+    if given is None:
+        raise _form()
+    given = inside(given)
+    if never_together(given):
+        raise RouteError("route-conditions-never", "the conditions do not hold together")
+    known = signs(given)
+    rest = [with_signs(c, known) for c in written if c not in said]
+    return rest, tuple(with_signs(c, known) for c in given)
 
 
 def is_recurrence(expr: Expr) -> bool:

@@ -179,7 +179,7 @@ class _Finder:
         if not (isinstance(g, RGroup) and g.bracket in ("(", "[")):
             return None
         order, base = _order(f)
-        name, index = _name_of(base)
+        name, index = name_and_index(base)
         if name is None:
             return None
         style = STEP_NAMES.get(name) or STEP_LETTERS.get(name)
@@ -225,7 +225,7 @@ def _order(f: Raw) -> tuple[int, Raw]:
     return 0, f
 
 
-def _name_of(raw: Raw) -> tuple[str | None, Raw | None]:
+def name_and_index(raw: Raw) -> tuple[str | None, Raw | None]:
     """The letter and its index: ``u``, ``u_{2}``, ``u_{2\\pi}``."""
     if isinstance(raw, RIndexed):
         return raw.name, raw.index

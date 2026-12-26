@@ -334,7 +334,15 @@ class Numbers:
         under += [] if mpoly.as_number(below) == 1 else [self.field._with_power(below)]
         shown = substitute(tidy(quotient(product(*number, *above), product(*under))), up)
         shown = self.back(shown)
-        return minus(shown) if c < 0 else shown
+        return _minus(shown) if c < 0 else shown
+
+    def without_powers_below(self, a: Quotient) -> tuple[Quotient, Lift]:
+        """``2\\pi`` for ``2\\pi e^{-1}``, and the power that goes to the terms of a sum"""
+        low, _ = _taken_out(a.below)
+        lift = tuple((i, -low[i]) for i in self.towers if low[i])
+        down = tuple(k if i in self.towers else 0 for i, k in enumerate(low))
+        below = {tuple(x - y for x, y in zip(m, down, strict=True)): v for m, v in a.below.items()}
+        return Quotient(a.top, below), lift
 
     def polynomial(self, p: MPoly, n: Expr, lift: Lift = ()) -> list[Expr]:
         """The factors of a polynomial, ``n`` first: ``n``, ``n^2 - 1``"""
@@ -355,6 +363,16 @@ class Numbers:
                 c = self.written(Quotient(parts[j], self.field.one), lift)
                 terms.append(_times_power(c, _power(n, j) if j else ONE))
         return [*out, _power(total(*terms), k)]
+
+
+def _minus(e: Expr) -> Expr:
+    """``\\frac{1 - \\cos\\pi a}{\\pi a}`` for ``-\\frac{\\cos\\pi a - 1}{\\pi a}``"""
+    top, below = (e.num, e.den) if isinstance(e, Frac) else (e, ONE)
+    if isinstance(top, Add) and len(top.terms) == 2:
+        first, second = top.terms
+        if isinstance(first, Apply) and isinstance(second, Neg):
+            return quotient(total(second.arg, Neg(first)), below)
+    return minus(e)
 
 
 def _times_power(c: Expr, power: Expr) -> Expr:

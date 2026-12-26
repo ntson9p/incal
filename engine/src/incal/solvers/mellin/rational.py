@@ -3,7 +3,7 @@ r"""Rational functions: partial fractions, and ``\frac{1}{x^2+bx+c}`` without re
 from __future__ import annotations
 
 from incal.core.steps import Param
-from incal.ir.nodes import Apply, Expr, Int, Pow
+from incal.ir.nodes import Apply, Expr, Int, Neg, Pow
 from incal.solvers.laplace.common import Work as LaplaceWork
 from incal.solvers.laplace.fractions import Rational, read_fraction, simple_fractions
 from incal.solvers.mellin.common import (
@@ -28,6 +28,7 @@ from incal.solvers.mellin.common import (
     total,
 )
 from incal.solvers.odes.common import evaluated
+from incal.verify.given import sign_given
 
 
 def _of(w: Work) -> LaplaceWork:
@@ -86,8 +87,13 @@ def quadratic(w: Work, f: Expr) -> Image | None:
     s = w.s
     size = root_of(neat(total(Pow(x.at, TWO), x.gamma)))
     cosine = neat(minus(quotient(x.at, size)))
-    theta = neat(evaluated(Apply("arccos", (cosine,))))
-    sine = root_of(neat(quotient(x.gamma, Pow(size, TWO))))
+    named = _angle_of(w, cosine)
+    if named is None:
+        theta = neat(evaluated(Apply("arccos", (cosine,))))
+        sine = root_of(neat(quotient(x.gamma, Pow(size, TWO))))
+    else:
+        theta = less(PI, named) if isinstance(cosine, Neg) else named
+        sine = Apply("sin", (named,))
     top = Apply("sin", (tidy(product(theta, less(ONE, s))),))
     front = tidy(quotient(quotient(r.top[0], r.lead), sine))
     scale = ONE if size == ONE else Pow(size, less(s, TWO))
@@ -96,6 +102,18 @@ def quadratic(w: Work, f: Expr) -> Image | None:
     params: dict[str, Param] = {"r": size, "theta": theta}
     found = Found(goal, value, (step("table-quadratic", goal, value, params),))
     return Image(found, Strip((ZERO,), (TWO,)))
+
+
+def _angle_of(w: Work, cosine: Expr) -> Expr | None:
+    """``\\theta`` for ``\\cos\\theta`` and ``-\\cos\\theta`` where ``0 < \\theta < \\pi`` is
+    known"""
+    wave = cosine.arg if isinstance(cosine, Neg) else cosine
+    if not (isinstance(wave, Apply) and wave.fn == "cos"):
+        return None
+    (theta,) = wave.args
+    if sign_given(theta, w.conditions) <= 0 or sign_given(less(PI, theta), w.conditions) <= 0:
+        return None
+    return theta
 
 
 __all__ = ["apart", "quadratic"]

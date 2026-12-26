@@ -114,6 +114,7 @@ _FUNCS: dict[str, Any] = {
     "zeta": sympy.zeta,
     "expint": sympy.expint,
     "polygamma": sympy.polygamma,
+    "besselj": sympy.besselj,
 }
 _BACK: dict[Any, str] = {v: k for k, v in _FUNCS.items() if k != "zeta"}
 """``\\zeta(3)`` is not an answer of an engine: the solver of Mellin transforms uses it."""

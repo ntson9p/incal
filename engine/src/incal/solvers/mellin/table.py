@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from fractions import Fraction
 from typing import Final
 
 from incal.ir.build import num
@@ -267,6 +268,20 @@ def part_after_row(b: Expr) -> Row:
     )
 
 
+def bessel_row(n: Expr) -> Row:
+    """``J_n(x)``"""
+    half = neat(quotient(n, TWO))
+    return Row(
+        "bessel",
+        lambda x: Apply("besselj", (n, x)),
+        lambda s: quotient(
+            product(_two_to(less(s, ONE)), gamma(tidy(total(half, quotient(s, TWO))))),
+            gamma(tidy(total(neat(total(ONE, half)), minus(quotient(s, TWO))))),
+        ),
+        Strip((neat(minus(n)),), (num(Fraction(3, 2)),)),
+    )
+
+
 def gauss_row(c: Expr) -> Row:
     """``e^{-c(\\ln x)^2}``"""
     return Row(
@@ -355,6 +370,11 @@ def _named(w: Work, f: Expr) -> Read | None:
         return None
     if f.fn in ("arctan", "arccot", "erfc", "erf"):
         return _scaled(w, ROWS[f.fn], f.args[0])
+    if f.fn == "besselj":
+        n = f.args[0]
+        if not n.free_of(w.x) or not (n == ZERO or w.is_positive(n)):
+            return None
+        return _scaled(w, bessel_row(n), f.args[1])
     if f.fn == "expint" and f.args[0] == ONE:
         return _scaled(w, ROWS["exp-integral"], f.args[1])
     if f.fn == "Ei":

@@ -213,7 +213,7 @@ def _spread(e: Expr, n: Sym) -> list[Expr]:
         if len(brackets) == 1 and not isinstance(g, Frac):
             rest = [x for x in factors_of(g) if x is not brackets[0]]
             if all(is_step(x) for x in rest):
-                return [product(c, x, *rest) for x in brackets[0].terms]
+                return [tidy(product(c, x, *rest)) for x in brackets[0].terms]
     return [e]
 
 

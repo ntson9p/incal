@@ -506,7 +506,10 @@ def _alike(a: Term, b: Term) -> bool:
 
 
 def worked_out(e: Expr) -> Expr:
-    """``-1`` for ``\\cos\\pi``, ``\\frac{3}{2}`` for ``\\frac{1}{2} + 1``"""
+    """``-1`` for ``\\cos\\pi`` and for ``\\cos(\\omega\\frac{\\pi}{\\omega})``,
+    ``\\frac{3}{2}`` for ``\\frac{1}{2} + 1``"""
+    if any(isinstance(n, Apply) and free_letters(n) for _, n in e.walk()):
+        e = tidy(e)
     return neat(evaluated(e))
 
 

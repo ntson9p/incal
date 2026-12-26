@@ -92,6 +92,7 @@ PROBLEMS = [
     ("mellin", r"\mathcal{M}\{\operatorname{arccot} x\}"),
     ("mellin", r"\int_0^\infty f(\frac xv)g(v)\frac{dv}{v}"),
     ("mellin", r"\mathcal{M}\{\ln\left|\frac{1+x}{1-x}\right|\}"),
+    ("mellin", r"\mathcal{M}\{J_1(2x)\}"),
 ]
 
 

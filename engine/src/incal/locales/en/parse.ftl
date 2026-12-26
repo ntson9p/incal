@@ -49,4 +49,6 @@ assume-unit-impulse = We read { $fn } with t in the brackets after it as the uni
     .product = We read { $fn } before brackets as a factor, as you chose.
 assume-transform-function = We read { $fn } before brackets in the transform as a function.
     .product = We read { $fn } before brackets in the transform as a factor, as you chose.
+assume-bessel = We read { $fn }(…) as the Bessel function of the first kind, not as a product.
+    .product = We read { $fn }(…) as { $fn } times the brackets, as you chose.
 assume-differential = We read d{ $var } at the end of the integral as the differential, although d is also used as a variable.

@@ -13,6 +13,9 @@ ones. Each value is checked with a quadrature of the defining integral.
 ``\sin(c\sqrt t)``                  ``\frac{c\sqrt\pi e^{-c^2/(4s)}}{2s^{3/2}}``
 ``\frac{e^{-c/t}}{\sqrt t}``        ``\sqrt{\frac{\pi}{s}}e^{-2\sqrt{cs}}``
 ``\frac{e^{-c/t}}{t\sqrt t}``       ``\sqrt{\frac{\pi}{c}}e^{-2\sqrt{cs}}``
+``J_n(ct)``                         ``\frac{(\sqrt{s^2+c^2}-s)^n}{c^n\sqrt{s^2+c^2}}``
+``\frac{J_n(ct)}{t}``               ``\frac{(\sqrt{s^2+c^2}-s)^n}{nc^n}``
+``J_0(c\sqrt t)``                   ``\frac{e^{-c^2/(4s)}}{s}``
 ==================================  ====================================================
 """  # noqa: E501 - a table
 
@@ -55,6 +58,8 @@ def special(w: Work, p: Expr, g: Expr) -> Expr | None:
         return None
     if isinstance(g, Apply) and len(g.args) == 1:
         return _function(w, q, g)
+    if isinstance(g, Apply) and g.fn == "besselj" and g.args[0].free_of(w.t):
+        return _bessel(w, q, *g.args)
     if isinstance(g, Pow) and g.base == E:
         return _exponential(w, q, g.exp)
     if isinstance(g, Frac) and g.num == ONE and q in (0, 1):
@@ -115,6 +120,28 @@ def _function(w: Work, q: Fraction, g: Apply) -> Expr | None:
             return minus(quotient(total(log, EULER), s))
         case _:
             return None
+
+
+def _bessel(w: Work, q: Fraction, n: Expr, u: Expr) -> Expr | None:
+    s = w.s
+    found = _inside(w, u)
+    if found is None or not w.is_positive(found[0]):
+        return None
+    c, p = found
+    order = rational_value(n)
+    if order is None and not w.is_positive(n):
+        return None
+    if p == HALF and q == 0 and order == 0:
+        up = tidy(minus(quotient(square(c), product(Int(4), s))))
+        return quotient(Pow(E, up), s)
+    if p != 1 or q not in (0, -1):
+        return None
+    if order is not None and (order < 0 or (order == 0 and q == -1)):
+        return None
+    wide = root(tidy(total(Pow(s, Int(2)), square(c))))
+    top = ONE if order == 0 else tidy(Pow(total(wide, minus(s)), n))
+    front = ONE if order == 0 else tidy(Pow(c, n))
+    return quotient(top, tidy(product(front, wide)) if q == 0 else tidy(product(n, front)))
 
 
 def _bell(c: Expr, s: Expr) -> Expr:

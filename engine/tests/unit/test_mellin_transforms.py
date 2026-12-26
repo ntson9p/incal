@@ -1,11 +1,10 @@
-r"""Mellin transforms and inverse transforms of a textbook's kind (work package P5.16).
+r"""Mellin transforms of a textbook's kind (work package P5.16).
 
 The numbers were found without the engine (``tools/mellin_references.py``, stored in
 ``tests/data/mellin_transforms.toml``): integrals ``\int_0^\infty x^{s-1}f(x)\,dx`` and the
 strip in which they exist. The printed answer is read again and gives the same numbers, and
-its conditions are the strip. For an inverse transform the printed function is integrated:
-that gives ``F(s)`` back in the printed strip, and the strip is the whole strip in which the
-integral exists."""
+its conditions are the strip. The inverse transforms of the list are in
+``test_mellin_inverses.py``: CI splits the suite by files."""
 
 from __future__ import annotations
 
@@ -91,23 +90,6 @@ def test_the_answer_has_the_integrals_of_the_definition(row: dict[str, Any]) -> 
             assert tool.close(mpmath.mpmathify(quick(mpmath.mpf(s))), mpmath.mpf(value)), s
     if "with" not in row:  # the strip depends on the unknown function
         is_strip(document["conditions"], row, row["strip"].split())
-
-
-@pytest.mark.parametrize("row", DATA["inverse"], ids=lambda r: r["problem"])
-def test_the_answer_has_the_given_transform(row: dict[str, Any]) -> None:
-    document = solved(row)
-    with mpmath.workdps(tool.DIGITS):
-        goal = tool.goal_of(row)
-        given = tool.numbered(to_sympy(goal.expr), row)
-        image = sympy.lambdify(to_sympy(goal.var), given, "mpmath")
-        answer = tool.numbered(tool.read_function(document["answer"]["latex"]), row)
-        (x,) = answer.free_symbols
-        f = tool.Function(answer, x, row)
-        strip = tool.strip_of(f)
-        for s in tool.places(strip):
-            assert tool.close(tool.integral(f, s, strip), mpmath.mpmathify(image(s))), s
-        if "with" not in row:
-            is_strip(document["conditions"], row, [tool.end_of(v) for v in strip])
 
 
 @pytest.mark.parametrize("row", DATA["none"], ids=lambda r: r["problem"])

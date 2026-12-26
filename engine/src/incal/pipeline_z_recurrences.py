@@ -28,6 +28,7 @@ from incal.solvers.laplace.common import LaplaceError
 from incal.solvers.recurrences.common import Names, problem_of
 from incal.solvers.z.common import Work, ZError
 from incal.solvers.z.equations import Solved, by_z_transform
+from incal.verify.given import is_settled
 from incal.verify.recurrences import Recurrence, worst
 from incal.verify.z_recurrences import Answer, RecurrenceChecker, fixes_one, solves
 
@@ -70,7 +71,8 @@ def _solved(source: str, problem: Problem, bundle: Bundle) -> SolutionDoc:
     doc = _document(source, problem, bundle, d, status, None)
     doc["assumptions"] = [definition(problem, bundle)]
     begin = max(0, rec.start)
-    doc["conditions"] = [math_doc(c) for c in (Ge(rec.n, Int(begin)), *minimal(list(where)))]
+    said = [*problem.given, *(c for c in minimal(w.needs) if not is_settled(c, problem.given))]
+    doc["conditions"] = [math_doc(c) for c in (Ge(rec.n, Int(begin)), *said)]
     notes = _notes(w, rec, found)
     if notes and doc["answer"] is not None:
         doc["answer"]["note"] = " ".join(bundle.format(key, said) for key, said in notes)

@@ -6,9 +6,10 @@ h\left(\left(\frac xB\right)^{1/k}\right)`` where ``H`` is the transform of ``h`
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, replace
 from fractions import Fraction
+from math import isqrt
 from typing import Any, Final
 
 import mpmath
@@ -42,6 +43,7 @@ from incal.solvers.mellin.settled import line, without_gammas
 from incal.solvers.mellin.table import (
     ROWS,
     Row,
+    bessel_row,
     beta_row,
     cosine,
     gauss_row,
@@ -245,7 +247,7 @@ def matches(w: Work, f: Expr, form: Form) -> list[Match]:
     gammas, waves = written_parts(w, f)
     rows = [*ROWS.values(), *_rows_with_letters(w, gammas, waves)]
     kinds = _kinds(form)
-    places = list(_places(form))
+    places = [*_places(form), *_places_of_bessel(gammas)]
     numbers = _Numbers.of(w, f)
     out: list[Match] = []
     before = list(w.needs)
@@ -277,6 +279,19 @@ def _strip(w: Work, strip: Strip, k: Slope, m: Expr) -> Strip | None:
     return None if is_empty(w, found) else found
 
 
+def _bessel_pairs(gammas: Sequence[Gammas]) -> Iterator[tuple[Gammas, Gammas]]:
+    """``\\frac{\\Gamma(ks+a)}{\\Gamma(b-ks)}``: the order of the Bessel function is ``a+b-1``."""
+    for a in gammas:
+        for b in gammas:
+            if a.above and not b.above and a.k == -b.k:
+                yield a, b
+
+
+def _places_of_bessel(gammas: Sequence[Gammas]) -> Iterator[tuple[Slope, Expr]]:
+    for a, b in _bessel_pairs(gammas):
+        yield 2 * a.k, neat(total(less(a.m, b.m), ONE))
+
+
 def _rows_with_letters(
     w: Work, gammas: list[Gammas], waves: list[tuple[Expr, Expr]]
 ) -> Iterator[Row]:
@@ -297,6 +312,10 @@ def _rows_with_letters(
         if w.side(size) >= 0:
             yield replace(part_row(size), needs=(size,))
             yield replace(part_after_row(size), needs=(size,))
+    orders = [neat(total(a.m, b.m, Int(-1))) for a, b in _bessel_pairs(gammas)]
+    for n in dict.fromkeys(orders):
+        if n == ZERO or w.side(n) >= 0:
+            yield replace(bessel_row(n), needs=() if n == ZERO else (n,))
     angles: list[Expr] = []
     for theta, _ in waves:
         turn = theta if w.side(theta) > 0 else neat(minus(theta))
@@ -320,6 +339,14 @@ def _gauss(w: Work, form: Form) -> Match | None:
 
 
 # -- the function ---------------------------------------------------------------------------------
+def _square_in(n: int) -> tuple[int, int]:
+    """``12 = 2^2 \\cdot 3``: 2 and 3"""
+    for k in range(min(isqrt(n), 1000), 1, -1):
+        if n % k**2 == 0:
+            return k, n // k**2
+    return 1, n
+
+
 def scaled(x: Expr, b: Expr, p: Fraction) -> Expr:
     """``\\left(\\frac xB\\right)^p``"""
     if p < 0:
@@ -328,7 +355,12 @@ def scaled(x: Expr, b: Expr, p: Fraction) -> Expr:
     if p == 1:
         return inner
     if p == Fraction(1, 2):
-        return root(inner)
+        n = rational_value(b)
+        if n is None:
+            return root(inner)
+        (a, above), (c, below) = _square_in(n.denominator), _square_in(n.numerator)
+        rest = root(tidy(quotient(product(Int(above), x), Int(below))))
+        return tidy(product(num(Fraction(a, c)), rest))
     if b == ONE:
         return Pow(x, num(p))
     front = neat(Pow(b, num(-p)))

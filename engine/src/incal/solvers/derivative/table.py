@@ -172,6 +172,15 @@ def _expint_derivative(args: tuple[Expr, ...]) -> Expr:
     return Neg(Apply("expint", (_shifted(n, -1), u)))
 
 
+def _bessel_derivative(args: tuple[Expr, ...]) -> Expr:
+    """``J_0'(x) = -J_1(x)``, ``J_n'(x) = \\frac{J_{n-1}(x) - J_{n+1}(x)}{2}``"""
+    n, u = args
+    if rational_value(n) == 0:
+        return Neg(Apply("besselj", (Int(1), u)))
+    before, after = (Apply("besselj", (_shifted(n, k), u)) for k in (-1, 1))
+    return Frac(Add((before, Neg(after))), Int(2))
+
+
 @dataclass(frozen=True)
 class Special:
     """A derivative formula of a special function: by the argument at
@@ -228,6 +237,7 @@ SPECIAL_TABLE: dict[tuple[str, int], tuple[Special, ...]] = {
         ),
     ),
     ("expint", 2): (Special("expint", 1, _expint_derivative),),
+    ("besselj", 2): (Special("besselj", 1, _bessel_derivative),),
 }
 """``\\frac{∂}{∂u}`` of the special functions by one argument ``u``, keyed by
 the function and its number of arguments. ``Π(n|m)`` (complete, third

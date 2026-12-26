@@ -99,6 +99,12 @@ GIVEN: list[Row] = [
     Row(r"F_{n+2}=F_{n+1}+F_n, F_0=0, F_1=1", {0: 0, 1: 1}, lambda y, x, n: y(n - 1) + y(n - 2), Z),
     Row(r"y[n]-ay[n-1]=u[n], y[-1]=0", {-1: 0}, lambda y, x, n: A * y(n - 1) + 1, Z),
     Row(r"y[n]-ay[n-1]=0, y[-1]=b", {-1: B}, lambda y, x, n: A * y(n - 1), Z),
+    Row(
+        r"y[n]-ay[n-1]=b^nu[n], y[-1]=0, a\ne b",
+        {-1: 0},
+        lambda y, x, n: A * y(n - 1) + B**n,
+        Z,
+    ),
     Row(r"y[n]-\frac12y[n-1]=u[n], y[-1]=a", {-1: A}, lambda y, x, n: H * y(n - 1) + 1, Z),
     Row(r"y[n+2]+4y[n]=0, y[0]=1, y[1]=0", {0: 1, 1: 0}, lambda y, x, n: -4 * y(n - 2), Z),
     Row(r"y[n+1]-y[n]=n, y[0]=0", {0: 0}, lambda y, x, n: y(n - 1) + n - 1, Z),

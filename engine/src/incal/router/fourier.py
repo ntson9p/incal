@@ -25,6 +25,7 @@ from typing import Final
 from incal.ir.build import num
 from incal.ir.fourier import COSINE, FULL, SERIES_TASKS, SINE
 from incal.ir.nodes import (
+    Add,
     And,
     Apply,
     Claim,
@@ -152,7 +153,7 @@ def _body(first: Expr, head: Apply | None) -> Expr:
             )
         if isinstance(n, Const) and n.kind is ConstKind.I:
             raise RouteError(
-                "route-transform-real", "Fourier series of complex functions are not supported yet"
+                "route-fourier-real", "Fourier series of complex functions are not supported yet"
             )
     return body
 
@@ -504,9 +505,9 @@ def _with_signs(q: Question) -> Question:
 
 
 def _condition(gap: Expr, p: Part) -> Expr:
-    """``L > 0`` for ``2L > 0``"""
+    """``L > 0`` for ``2L > 0``, and ``a < \\pi`` for ``\\pi - a > 0``"""
     letters = free_letters(gap)
-    if len(letters) == 1:
+    if len(letters) == 1 and not isinstance(gap, Add):
         (s,) = letters
         for positive in (Gt(s, Int(0)), Lt(s, Int(0))):
             if sign_given(gap, (positive,)) > 0:

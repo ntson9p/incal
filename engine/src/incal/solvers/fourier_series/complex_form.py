@@ -28,6 +28,7 @@ from incal.ir.nodes import (
     Neg,
     Pow,
     Sum,
+    Sym,
     Tuple,
 )
 from incal.ir.normal import rational_value
@@ -40,6 +41,7 @@ from incal.solvers.fourier_series.common import (
     joined,
     row,
     step,
+    together,
     with_sign,
 )
 from incal.solvers.fourier_series.numbers import (
@@ -79,6 +81,8 @@ def times_i(e: Expr) -> Expr:
         return total(*(times_i(t) for t in e.terms))
     known = [f for f in factors_of(e) if f == PI or (rational_value(f) is not None and f != ONE)]
     others = [f for f in factors_of(e) if f not in known and f != ONE]
+    if any(isinstance(f, Sym) for f in others):  # in\\pi, and 2\\pi i
+        return product(*(f for f in known if f != PI), I, *others, *(f for f in known if f == PI))
     return product(*known, I, *others)
 
 
@@ -88,6 +92,19 @@ def turned_angle(u: Expr) -> Expr:
         return quotient(turned_angle(u.num), u.den)
     numbers = [f for f in factors_of(u) if isinstance(f, Int) and f != ONE]
     return product(*numbers, I, *(f for f in factors_of(u) if not isinstance(f, Int)))
+
+
+def without_constants(e: Expr, n: Sym) -> tuple[Expr, Expr]:
+    """``-\\frac{2}{\\pi}`` and ``\\frac{1}{4n^2-1}`` for ``-\\frac{2}{\\pi(4n^2-1)}``"""
+    sign = isinstance(e, Neg)
+    e = e.arg if isinstance(e, Neg) else e
+    top, below = (e.num, e.den) if isinstance(e, Frac) else (e, ONE)
+    (front, rest), (low, rest_low) = (
+        [product(*(f for f in factors_of(x) if f.free_of(n) == free)) for free in (True, False)]
+        for x in (top, below)
+    )
+    c = quotient(front, low)
+    return minus(c) if sign else c, quotient(rest, rest_low)
 
 
 def with_conditions(e: Expr, there: tuple[Expr, ...]) -> Expr:
@@ -152,7 +169,9 @@ class ComplexForm:
             not special and at_zero[0] == mean and at_zero[1] is not None and not at_zero[1].top
         )
         if everywhere:
-            series: Expr = Sum(product(shown, self.power(self.n)), self.n, Neg(INF), INF)
+            front, rest = without_constants(shown, self.n)
+            body = Sum(product(rest, self.power(self.n)), self.n, Neg(INF), INF)
+            series: Expr = product(front, body)
             w.steps.append(step("together-all", general, Eq(name, series), {"n": self.n}))
             return series, ()
         if (one := self._kept(general, cosines, sines, mean, special)) is not None:
@@ -263,7 +282,7 @@ class ComplexForm:
         numbers = self.numbers
         turned = {w: numbers.negative(a) for w, a in sines.items()}
         if cosines and turned:
-            found = joined(numbers, cosines, turned)
+            found = joined(numbers, cosines, turned) or together(numbers, cosines, turned)
             if found is not None:
                 front, turn, below, (a, b) = found
                 inner = Add((a, times_i(b)))

@@ -123,8 +123,9 @@ def test_phase_0_rules_are_unchanged_and_new_rules_are_separate() -> None:
         "unit-impulse",
         "transform-function",
         "const-j",
+        "bessel",
     ]
-    assert len(RULES_BY_ID) == len(ALL_RULES) == 22
+    assert len(RULES_BY_ID) == len(ALL_RULES) == 23
 
 
 def test_every_rule_has_message_keys_for_each_reading() -> None:
@@ -166,6 +167,34 @@ def test_override_takes_the_alternative_and_reports_it(
 
 def test_override_of_a_rule_that_does_not_occur_has_no_effect() -> None:
     assert p("x^2", {"const-e": "variable", "fn-call": "product"}) == power(x, 2)
+
+
+@pytest.mark.parametrize(
+    ("source", "chosen"),
+    [
+        (r"hx+h(L-x)", ("value-product", "product")),
+        (r"\frac{hx}{a}-\frac{h(L-x)}{L-a}", ("value-product", "product")),
+        (r"g(1-t)+gt", ("value-product", "product")),
+        # written as a function somewhere, or never as a factor
+        (r"\frac{h(L-x)-h(x)}{2h}", ("fn-call", "call")),
+        (r"\frac{f(x+h)-f(x)}{h}", ("fn-call", "call")),
+        (r"h'(x)+xh(x+1)", ("fn-call", "call")),
+        (r"h(L-x)", ("fn-call", "call")),
+        (r"h(2)+3h", ("fn-call", "call")),
+    ],
+)
+def test_a_letter_that_is_a_factor_elsewhere_stands_for_a_number(
+    source: str, chosen: tuple[str, str]
+) -> None:
+    found = [(a.id, a.chosen) for a in parse_latex(source).assumptions]
+    assert found[0] == chosen
+
+
+def test_such_a_letter_can_still_be_read_as_a_function() -> None:
+    source = "hx+h(L-x)"
+    h = parse_latex(source, {"value-product": "call"}).expr
+    assert any(isinstance(n, Apply) and n.fn == "h" for _, n in h.walk())
+    assert not any(isinstance(n, Apply) for _, n in parse_latex(source).expr.walk())
 
 
 def test_override_with_the_default_reading_changes_nothing() -> None:

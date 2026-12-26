@@ -15,7 +15,7 @@ from test_wrong_laplace_steps import GOOD, numbers_changed
 
 from incal.core.steps import Verification
 from incal.ir.build import E, add, mul, num, power
-from incal.ir.nodes import Eq, Expr, Int, Neg
+from incal.ir.nodes import Eq, Expr, Int, Neg, Rat
 from incal.ir.subst import free_letters
 from incal.parse import parse_latex
 from incal.pipeline import solve
@@ -43,6 +43,7 @@ PROBLEMS = [
     r"@mellin:e^{-2x}\cos(3x)",
     r"@mellin:\frac{1}{e^{2x}-1}",
     r"@mellin:\tanh x",
+    r"@mellin:xJ_0(2x)",
     # steps, impulses and pieces
     r"@mellin:u(x-1)-u(x-2)",
     r"@mellin:(1-x)^2u(1-x)",
@@ -134,6 +135,9 @@ ANSWERS = [
     ("u(x-1)", r"\frac1s", False),
     (r"\delta(x-2)", "2^{s-1}", True),
     (r"\delta(x-2)", "2^s", False),
+    ("J_0(x)", r"\frac{2^{s-1}\Gamma(s/2)}{\Gamma(1-s/2)}", True),
+    ("J_0(x)", r"\frac{2^s\Gamma(s/2)}{\Gamma(1-s/2)}", False),
+    ("J_1(x)", r"\frac{2^{s-1}\Gamma(s/2)}{\Gamma(1-s/2)}", False),
 ]
 
 
@@ -157,6 +161,9 @@ STRIPS = [
     (r"\frac{1}{1+x}", ["s>0"], False),
     ("u(2-x)-u(1-x)", [], True),
     ("u(2-x)-u(1-x)", ["s>0"], False),
+    ("J_1(x)", ["s>-1", r"s<\frac32"], True),
+    ("J_1(x)", ["s>-1", "s<1"], False),
+    ("J_1(x)", ["s>0", r"s<\frac32"], False),
 ]
 
 
@@ -179,6 +186,8 @@ INVERSE = [
     (r"\frac1s", "s<0", "-u(x-1)", True),
     (r"\frac{\pi}{\sin(\pi s)}", "0<s<1", r"\frac{1}{1+x}", True),
     (r"\frac{\pi}{\sin(\pi s)}", "1<s<2", r"\frac{1}{1+x}", False),
+    (r"\frac{\Gamma(s)}{\Gamma(1-s)}", r"0<s<\frac34", r"J_0(2\sqrt x)", True),
+    (r"\frac{\Gamma(s)}{\Gamma(1-s)}", r"0<s<\frac34", r"J_0(\sqrt x)", False),
 ]
 
 
@@ -193,6 +202,7 @@ def test_a_function_belongs_to_its_strip(
         "-1<s<0": (Int(-1), Int(0)),
         "0<s<1": (Int(0), Int(1)),
         "1<s<2": (Int(1), Int(2)),
+        r"0<s<\frac34": (Int(0), Rat(3, 4)),
     }[strip]
     checker = Checker("inverse_mellin", goal.target, goal.var, (), {}, (low, high))  # type: ignore[attr-defined]
     value = parse_latex(answer, task="mellin").expr

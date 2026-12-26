@@ -355,6 +355,7 @@ class Reader:
         elif mpmath.isinf(high):
             high = 4 * low
         many = 125 + int(58 / mpmath.log(high / low) * 2)  # the next copy is 10^{-25} of x[n]
+        many += -many % 64  # halves of halves: see _waves
         r = mpmath.sqrt(low * high)
         return _mean(lambda w: self.value(f, {**env, z: w}), r, min(many, 1024), RING_DIGITS)
 
@@ -366,11 +367,22 @@ def _mean(
     first = -20 if digits == CONTOUR_DIGITS else -60
     with mpmath.workdps(digits):
         turn = [mpmath.expjpi(mpmath.mpf(2 * k) / many) for k in range(many)]
-        heights = [f(r * w) for w in turn]
-        return {
-            n: mpmath.fsum(h * turn[(k * n) % many] for k, h in enumerate(heights)) * r**n / many
-            for n in range(first, 61)
-        }
+        waves = _waves([f(r * w) for w in turn], turn)
+        return {n: waves[n % many] * r**n / many for n in range(first, 61)}
+
+
+def _waves(heights: Sequence[Number], turn: Sequence[Number]) -> list[Number]:
+    """``\\sum_k h_kw^{kn}`` for every ``n``, from the same sums of the even and the odd ``k``"""
+    many, step = len(heights), len(turn) // len(heights)
+    if many % 2:
+        return [
+            mpmath.fsum(h * turn[k * n % many * step] for k, h in enumerate(heights))
+            for n in range(many)
+        ]
+    even, odd = _waves(heights[::2], turn), _waves(heights[1::2], turn)
+    half = many // 2
+    far = [turn[n * step] * odd[n] for n in range(half)]  # w^{half} = -1
+    return [even[n] + far[n] for n in range(half)] + [even[n] - far[n] for n in range(half)]
 
 
 def _is_infinite(e: Expr) -> bool:

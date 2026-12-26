@@ -227,6 +227,7 @@ _SPECIAL_NAMES = {
     ("EllipticPi", 3): "elliptic_pi",
     ("uppergamma", 2): "gamma_incomplete",
     ("expint", 2): "expintegral_e",
+    ("besselj", 2): "bessel_j",
 }
 """Special functions with the same arguments in Maxima and IR."""
 
@@ -304,6 +305,7 @@ DIALECT = Dialect(
         "gamma_incomplete_generalized": _generalized_gamma,
         "expintegral_e": special("expint", "expintegral_e"),
         "expintegral_e1": _e1,
+        "bessel_j": special("besselj", "bessel_j"),
     },
     subscripted={"li": _polylog, "psi": _psi},
     unevaluated=frozenset({"integrate", "limit", "sum", "diff", "und", "ind"}),

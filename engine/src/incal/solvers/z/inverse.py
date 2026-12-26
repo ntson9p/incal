@@ -969,6 +969,8 @@ def _angle(cosine: Expr, slope: Expr) -> Expr:
         if gap == ZERO:
             return angle
     q = rational_value(slope)
+    if q in {1, -1}:
+        return neat(quotient(product(Int(1 if q == 1 else 3), PI), Int(4)))
     fn, value = ("arccos", cosine) if q is None else ("arctan", slope)
     sign = number_sign(value)
     if sign is not None and sign[0] < 0:

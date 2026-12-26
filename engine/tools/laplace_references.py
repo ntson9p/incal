@@ -123,8 +123,11 @@ def growth(f: Any, period: Num | None) -> str:
     return "0" if float(out) == 0 else out.removesuffix(".0")
 
 
-def _weighted(value: Any, at: Num, shift: Num, x: Num) -> Num:
-    return mpmath.exp(-at * x) * value(x - shift)
+def _weighted(value: Any, at: Num, period: Num | None, shift: Num, x: Num) -> Num:
+    place = x - shift
+    if period is not None:  # inside of the first period, also after rounding
+        place = max(min(place, period - CLOSE), mpmath.mpf(0))
+    return mpmath.exp(-at * x) * value(place)
 
 
 def image(f: Any, at: Num, low: Num, period: Num | None = None) -> Num:
@@ -134,7 +137,7 @@ def image(f: Any, at: Num, low: Num, period: Num | None = None) -> Num:
     far = 75 / (at - low if low != -mpmath.inf else mpmath.mpf(3))
     cuts = {mpmath.mpf(0), far, *(number(c) for c in places_in(rest, t) if 0 < float(c) < far)}
     if period is not None:
-        inside = sorted(c for c in cuts if c < period)
+        inside = sorted(c for c in cuts if c < period - CLOSE)
         far = period * mpmath.ceil(far / period)
         many = int(far / period)
         cuts = {k * period + c for k in range(many) for c in inside} | {far}
@@ -143,7 +146,7 @@ def image(f: Any, at: Num, low: Num, period: Num | None = None) -> Num:
     for a, b in pairwise(points):
         pieces = max(1, int(mpmath.ceil(b - a)))
         shift = period * mpmath.floor((a + b) / 2 / period) if period is not None else 0
-        inner = partial(_weighted, value, at, shift)
+        inner = partial(_weighted, value, at, period, shift)
         for i in range(pieces):
             ends = [a + (b - a) * i / pieces, a + (b - a) * (i + 1) / pieces]
             if i == 0:  # t^{-1/2} at the start of a piece
@@ -202,6 +205,20 @@ def delays(f: Any) -> dict[Any, Any]:
     return out
 
 
+def _is_root_of_quadratic(n: Any) -> bool:
+    if not (isinstance(n, sympy.Pow) and n.exp.is_Rational and not n.exp.is_Integer):
+        return False
+    return bool(n.base.is_polynomial(s) and sympy.degree(n.base, s) == 2)
+
+
+def _with_cuts_to_the_left(n: Any) -> Any:
+    """``\\sqrt{s-3i}\\sqrt{s+3i}`` for ``\\sqrt{s^2+9}``, whose own cut goes from ``3i`` up"""
+    base = sympy.Poly(n.base, s)
+    roots = sympy.roots(base)
+    ways = [(s - r) ** (n.exp * m) for r, m in roots.items()]
+    return sympy.Mul(base.LC() ** n.exp, *ways)
+
+
 def inverted(g: Any, x: Num) -> Num:
     """The value at ``x`` of the function with the transform ``g``, by two ways that agree"""
     low = sympy.Integer(0)
@@ -209,6 +226,7 @@ def inverted(g: Any, x: Num) -> Num:
         lambda n: isinstance(n, sympy.atan) and n.args[0].is_polynomial(s),
         lambda n: sympy.pi / 2 - sympy.atan(1 / n.args[0]),
     )
+    g = g.replace(_is_root_of_quadratic, _with_cuts_to_the_left)
     if g.is_rational_function(s):
         below = sympy.Poly(sympy.fraction(sympy.together(g))[1], s)
         poles = below.sqf_part().nroots(n=20, maxsteps=200)

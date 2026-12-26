@@ -58,6 +58,7 @@ from incal.solvers.fourier_series.common import (
     joined,
     middle_of,
     named,
+    one_fraction,
     over,
     row,
     split,
@@ -293,7 +294,11 @@ class Work:
 
     @cached_property
     def needs(self) -> tuple[Expr, ...]:
-        whole = [Claim("not_whole", (r,)) for r in self.moments.special if not isinstance(r, Int)]
+        whole = [
+            Claim("not_whole", (r,))
+            for r in self.moments.special
+            if not isinstance(r, Int) and not _is_between_whole_numbers(r, self.q.conditions)
+        ]
         return (*self._rates, *whole)
 
     @cached_property
@@ -603,6 +608,11 @@ class Work:
             sign, middle = middle_of(found[0].waves, sign, self.n)
             inner = product(over(ONE, [*top, middle], below), wave)
             return with_sign(sign, product(front, Sum(inner, self.n, Int(start), INF)))
+        one = one_fraction(numbers, c.values)
+        if one is not None:
+            sign, factor, top, below = one
+            terms = Sum(product(over(ONE, top, below), wave), self.n, Int(start), INF)
+            return with_sign(sign, product(numbers.written(factor), terms))
         shown = formula(numbers, c.values)
         return Sum(product(shown, wave), self.n, Int(start), INF)
 
@@ -715,6 +725,14 @@ class Work:
             rows.pop()
         terms = [*front, *chain(*rows)]
         return Claim("expansion", (self.name, total(*terms)))
+
+
+def _is_between_whole_numbers(e: Expr, given: Sequence[Expr]) -> bool:
+    """``a`` for ``0 < a < 1``"""
+    return any(
+        sign_given(total(e, Int(-m)), given) > 0 and sign_given(total(e, Int(-m - 1)), given) < 0
+        for m in range(-3, 3)
+    )
 
 
 def in_exponentials(e: Expr) -> Expr:

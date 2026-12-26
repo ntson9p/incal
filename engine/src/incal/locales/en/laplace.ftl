@@ -5,6 +5,7 @@ route-transform-twice = The input is a transform already: choose the task auto, 
 route-transform-form = Write one transform, for example \mathcal{ "{" }L{ "}" }\{ "{" }t e^{ "{" }2t{ "}" }\{ "}" }, and after it only definitions such as f(t)=t^2, values such as y(0)=1 and conditions such as a>0.
 route-transform-period = For a periodic function, write the transform of the function alone, its values on one period, and f(t+T)=f(t).
 route-transform-real = Laplace and Mellin transforms with complex numbers are not supported yet.
+route-fourier-real = Fourier series of functions with complex values are not supported yet.
 route-transform-laplace-only = Values such as y(0)=1 and a period f(t+T)=f(t) are read for Laplace transforms only. For a periodic function there is the task fourier_series.
 route-transform-form-fourier = Write one transform, for example \mathcal{ "{" }F{ "}" }\{ "{" }e^{ "{" }-|t|{ "}" }\{ "}" }, and after it only definitions such as f(t)=e^{ "{" }-|t|{ "}" } and conditions such as a>0.
 route-transform-form-mellin = Write one transform, for example \mathcal{ "{" }M{ "}" }\{ "{" }e^{ "{" }-x{ "}" }\{ "}" }, and after it only definitions such as f(x)=e^{ "{" }-x{ "}" } and conditions such as a>0. An inverse transform can have its strip after a comma, such as 0<s<1.
@@ -146,6 +147,8 @@ laplace-divide = The numerator has at least the degree of the denominator. So we
 laplace-fractions = We split the fraction into simple fractions of the form { $ansatz }. We multiply by { $below }: { $equation }. Both sides are the same for every \(s\), and this gives { $values }.
     .title = Split into partial fractions
 laplace-square = We complete the square in the denominator: { $square }. We write the numerator with the same bracket.
+    .title = Complete the square
+laplace-square-root = We complete the square under the root: { $square }.
     .title = Complete the square
 laplace-shift-s-inverse = Every { $s } stands in the bracket \({ $s } - a\) with \(a = { $a }\). This shift gives the factor \(e^{ "{" }at{ "}" }\): \(\mathcal{ "{" }L{ "}" }^{ "{" }-1{ "}" }\{ "{" }G(s-a)\{ "}" } = e^{ "{" }at{ "}" }g(t)\).
     .title = Use the shift for the exponential factor

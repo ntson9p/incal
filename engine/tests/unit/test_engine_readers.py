@@ -337,6 +337,12 @@ T = 0.3
         ),
         (
             maxima_mod,
+            "bessel_j(2,incalr0)",
+            complex(mpmath.besselj(2, T)),
+        ),
+        (fricas_mod, "besselJ(2,incalr0)", complex(mpmath.besselj(2, T))),
+        (
+            maxima_mod,
             "expintegral_e(2,incalr0)+expintegral_e1(incalr0)",
             complex(mpmath.expint(2, T) + mpmath.e1(T)),
         ),
@@ -534,6 +540,12 @@ def test_printed_forms(e: Expr, giac: str, maxima: str, fricas: str) -> None:
     assert fricas_mod.FricasPrinter(names).print(e) == fricas
 
 
+def test_bessel_printing() -> None:
+    names, e = {x: "incalr0"}, Apply("besselj", (Int(2), x))
+    assert maxima_mod.MaximaPrinter(names).print(e) == "bessel_j(2,incalr0)"
+    assert fricas_mod.FricasPrinter(names).print(e) == "besselJ(2,incalr0)"
+
+
 def test_polylog_printing() -> None:
     names = {x: "incalr0"}
     li2 = Apply("polylog", (Int(2), x))
@@ -564,6 +576,7 @@ def test_polylog_printing() -> None:
         (fricas_mod.FricasPrinter, Apply("EllipticF", (x, Int(2)))),  # not arcsin(z)
         (fricas_mod.FricasPrinter, Apply("expint", (Int(2), x))),
         (giac_mod.GiacPrinter, Apply("EllipticK", (x,))),
+        (giac_mod.GiacPrinter, Apply("besselj", (Int(2), x))),
         (giac_mod.GiacPrinter, Apply("hyp2f1", (x, x, x, x))),
     ],
 )

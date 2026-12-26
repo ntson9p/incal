@@ -69,6 +69,11 @@ def test_the_form_of_the_answer(latex: str, said: str) -> None:
         (r"\frac{a_{n+1}}{a_n}=2", [r"C \neq 0"]),
         (r"\frac{a_{n+1}-1}{a_n}=2", [r"a_{n} \neq 0"]),
         (r"a_{n+1}=\sqrt{a_n^2+1}", [r"C \ge 0"]),
+        # what is given comes first, and what follows from it is not said again
+        (r"a_{n+1}=ra_n+b,a_0=c,r\ne 1", [r"r \neq 1"]),
+        ("a_{n+1}=ra_n+b,a_0=c,r>1", ["r > 1"]),
+        (r"a_{n+1}=pa_n+q^n,a_0=1,p\ne q", [r"p \neq q", r"p \neq 0"]),
+        (r"a_{n+1}=\frac{a_n}{1+a_n},a_0=c,c>0", ["c > 0"]),
         # a power of 2, which the note says
         ("T(n)=2T(n/2)+n,T(1)=1", []),
     ],
@@ -126,6 +131,7 @@ def test_first_values_with_a_gap_and_values_that_say_nothing_new() -> None:
         ("a_{n+1}^2=a_n^2+1,a_0=1", "recurrence-sign", "a_n > 0"),
         ("T(n)=2T(n/2)+n,T(3)=2", "recurrence-power-start", "2"),
         ("a_{n+1}=2a_n,a_{n+1}=3a_n", "route-recurrence-count", ""),
+        ("a_{n+1}=ra_n+1,r>1,r<0", "route-conditions-never", ""),
     ],
 )
 def test_reasons(latex: str, key: str, said: str) -> None:

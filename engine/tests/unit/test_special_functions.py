@@ -17,7 +17,7 @@ from incal import oracle
 from incal.core.rules import Context
 from incal.core.steps import Derivation, VStatus
 from incal.ir.build import add, deriv, mul, power, sym
-from incal.ir.nodes import Apply, Derivative, Expr, Frac, Int, Neg
+from incal.ir.nodes import Apply, Derivative, Domain, Expr, Frac, Int, Neg, Sym
 from incal.oracle.sympy_adapter import from_sympy, to_sympy
 from incal.parse import ParseError, parse_latex
 from incal.present.latex import to_latex
@@ -27,6 +27,7 @@ from incal.verify import equivalent, verify_derivation, worst_status
 from incal.verify.evaluate import mp_value
 
 x, m, n, a = sym("x"), sym("m"), sym("n"), sym("a")
+WHOLE = Sym("n", Domain.INTEGER)  # the index in ``J_n(x)``
 HALF, THIRD = Frac(Int(1), Int(2)), Frac(Int(1), Int(3))
 INNER = add(power(x, 2), Int(1))
 
@@ -46,6 +47,7 @@ def ap(fn: str, *args: Expr) -> Apply:
         ("hyp2f1", 3),
         ("uppergamma", 1),
         ("expint", 1),
+        ("besselj", 1),
         ("digamma", 2),
         ("polygamma", 1),
         ("zeta", 2),
@@ -69,6 +71,8 @@ VALUES: list[tuple[Expr, object]] = [
     (ap("hyp2f1", HALF, THIRD, Int(2), x), lambda: mpmath.hyp2f1(0.5, mpmath.mpf(1) / 3, 2, T)),
     (ap("uppergamma", HALF, x), lambda: mpmath.gammainc(0.5, T)),
     (ap("expint", Int(3), x), lambda: mpmath.expint(3, T)),
+    (ap("besselj", Int(0), x), lambda: mpmath.besselj(0, T)),
+    (ap("besselj", THIRD, x), lambda: mpmath.besselj(mpmath.mpf(1) / 3, T)),
     (ap("digamma", x), lambda: mpmath.digamma(T)),
     (ap("polygamma", Int(2), x), lambda: mpmath.psi(2, T)),
     (ap("zeta", x), lambda: mpmath.zeta(T)),
@@ -137,6 +141,7 @@ SYMPY: list[Expr] = [
     ap("hyp2f1", HALF, a, Int(3), x),  # SymPy orders a and b (2F1 is symmetric in them)
     ap("uppergamma", a, x),
     ap("expint", n, x),
+    ap("besselj", n, x),
     ap("digamma", x),
     ap("polygamma", Int(2), x),
 ]
@@ -181,6 +186,9 @@ DERIVATIVES: list[tuple[Expr, str]] = [
     (ap("uppergamma", a, x), "diff.uppergamma"),
     (ap("expint", Int(1), x), "diff.expint"),
     (ap("expint", n, x), "diff.expint"),
+    (ap("besselj", Int(0), x), "diff.besselj"),
+    (ap("besselj", Int(3), x), "diff.besselj"),
+    (ap("besselj", n, x), "diff.besselj"),
     (ap("digamma", x), "diff.digamma"),
     (ap("polygamma", Int(2), x), "diff.polygamma"),
     (ap("Gamma", x), "diff.gamma"),
@@ -250,6 +258,9 @@ LATEX: list[tuple[str, Expr]] = [
     ("\\zeta(x)", ap("zeta", x)),
     ("\\Gamma(x)\\zeta(x + 1)", mul(ap("Gamma", x), ap("zeta", add(x, Int(1))))),
     ("\\zeta \\cdot (x + 1)", mul(sym("zeta"), add(x, Int(1)))),
+    ("J_{0}(x)", ap("besselj", Int(0), x)),
+    ("J_{n + 1}(2x)", ap("besselj", add(WHOLE, Int(1)), mul(Int(2), x))),
+    ("xJ_{1}(x)^{2}", mul(x, power(ap("besselj", Int(1), x), 2))),
     ("2E_{1}(x)", mul(Int(2), ap("expint", Int(1), x))),
     (
         "\\operatorname{F}(\\operatorname{F}(x \\mid m) \\mid m)",
@@ -271,6 +282,11 @@ def test_latex_round_trip(source: str, e: Expr) -> None:
         ("E(\\varphi \\mid m)", ap("EllipticE", sym("varphi"), m)),
         ("{}_2F_1(a, b; c; z)", ap("hyp2f1", a, sym("b"), sym("c"), sym("z"))),
         ("E_n(x)", ap("expint", n, x)),
+        ("J_n(x)", ap("besselj", WHOLE, x)),
+        ("J_0^2(x)", power(ap("besselj", Int(0), x), 2)),
+        ("J_1 x", mul(sym("J_1"), x)),
+        # a letter in the whole problem when it stands alone somewhere
+        ("J_1(x+1)+J_1", add(mul(sym("J_1"), add(x, Int(1))), sym("J_1"))),
         ("\\Gamma(a, x)", ap("uppergamma", a, x)),
         ("\\psi^{(n)}(x)", ap("polygamma", n, x)),
         ("\\operatorname{polygamma}(1, x)", ap("polygamma", Int(1), x)),

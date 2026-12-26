@@ -42,7 +42,7 @@ from incal.present.messages import Bundle, MathValue
 from incal.present.schema import SolutionDoc
 from incal.present.text import to_text
 from incal.router.problem import Problem
-from incal.solvers.laplace.answers import answer_of
+from incal.solvers.laplace.answers import answer_of, image_of
 from incal.solvers.laplace.common import (
     Found,
     LaplaceError,
@@ -55,7 +55,7 @@ from incal.solvers.laplace.common import (
     worked_out,
 )
 from incal.solvers.laplace.equations import with_given_values
-from incal.solvers.laplace.forward import has_unknown, transform, transform_with_period
+from incal.solvers.laplace.forward import has_unknown, transform_with_period
 from incal.solvers.laplace.pieces import in_pieces
 from incal.solvers.laplace.places import zeros_below
 from incal.verify.check import derivation_conditions
@@ -144,7 +144,7 @@ def _no_answer(goal: Transform) -> str:
 def _forward(work: Work, problem: Problem, goal: Transform) -> Found:
     try:
         if problem.period is None or problem.periodic is None:
-            return transform(work, goal.expr)
+            return image_of(work, goal.expr)
         return transform_with_period(work, problem.periodic, goal.expr, problem.period)
     except LaplaceError as gone:
         raise _reason(goal, gone) from None

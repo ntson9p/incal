@@ -22,7 +22,9 @@ from incal.algebra.closed_form import closed_form
 from incal.core.rules import Context
 from incal.core.steps import Derivation, Step, Verification, VStatus
 from incal.ir.build import neg, num
-from incal.ir.nodes import Add, Expr, Frac, Ge, Int, Mul, Ne, Neg, Pow, Sym
+from incal.ir.nodes import Add, Expr, Frac, Ge, Gt, Int, Mul, Ne, Neg, Pow, Sym
+from incal.ir.normal import rational_value
+from incal.ir.subst import substitute
 from incal.pipeline_analysis import unsolved
 from incal.present.document import math_doc
 from incal.present.latex import to_latex
@@ -42,6 +44,7 @@ from incal.solvers.recurrences.solver import is_linear, solve_recurrence
 from incal.verify.check import SymbolicCheck, worst_status
 from incal.verify.constants import UnsupportedError
 from incal.verify.denominators import denominators
+from incal.verify.given import is_settled
 from incal.verify.recurrence_steps import verify_recurrence
 from incal.verify.recurrences import (
     MAX_SHOWN,
@@ -86,12 +89,17 @@ def solve_recurrence_problem(source: str, problem: Problem, bundle: Bundle) -> S
         params = {k: _math(v) if isinstance(v, Expr) else v for k, v in gone.params.items()}
         return unsolved(source, problem, bundle, gone.key, params)
     if found is not None:
+        found = replace(found, conditions=(*problem.given, *found.conditions))
         wrong = wrong_values(rec, found)
         if wrong is not None:
             return unsolved(source, problem, bundle, *wrong)
     shown = None if found is None else confirmed(rec, found)
     notes = [] if found is None else _notes(rec, found)
     conditions: Sequence[Expr] = () if found is None else conditions_of(rec, found)
+    conditions = (
+        *problem.given,
+        *(c for c in conditions if not _is_said(c, rec, problem.given)),
+    )
     if shown is None:
         shown, conditions = repeats or _repeating(rec, MAX_PERIOD), ()
         notes = []
@@ -140,6 +148,17 @@ def conditions_of(rec: Recurrence, found: Solution) -> tuple[Expr, ...]:
             if letters and d.n == rec.n and _can_be_zero(d.e):
                 out.extend(_not_zero(d.e))
     return tuple(dict.fromkeys(out))
+
+
+def _is_said(c: Expr, rec: Recurrence, given: tuple[Expr, ...]) -> bool:
+    """The condition follows from the given ones: ``cn + 1 \\neq 0`` for ``c > 0``"""
+    if c.free_of(rec.n):
+        return bool(is_settled(c, given))
+    later = is_settled(c, (*given, Gt(rec.n, Int(0))))
+    at_0 = substitute(c, {rec.n: Int(0)})
+    assert isinstance(at_0, (Ne, Ge, Gt))
+    first = closed_form(at_0.lhs)
+    return rec.start >= 0 and bool(later) and rational_value(first) not in {None, 0}
 
 
 def _not_zero(e: Expr) -> list[Expr]:

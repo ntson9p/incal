@@ -29,6 +29,8 @@ PROBLEMS = [
     (r"\mathcal{L}\{t^2\sin 3t\}", ""),
     (r"\mathcal{L}\{\sin^2 t+\sqrt{t}\}", ""),
     (r"\mathcal{L}\{\frac{1-\cos t}{t}\}", ""),
+    (r"\mathcal{L}\{e^{-t}J_1(2t)\}", ""),
+    (r"\mathcal{L}^{-1}\{\frac{1}{\sqrt{s^2+2s+5}}\}", ""),
     (r"\mathcal{L}\{t^2u(t-1)+\delta(t-2)\}", ""),
     (r"\mathcal{L}\{\begin{cases}t&0\le t<2\\3&t\ge 2\end{cases}\}", ""),
     (r"\mathcal{L}\{\int_0^t \tau e^{-(t-\tau)}\,d\tau\}", ""),

@@ -3,7 +3,8 @@ r"""Random numbers for the letters of a problem, with both signs for every lette
 ``\sqrt{a^2} = a`` and the region ``|z| > a`` for ``a^n`` are right for every ``a > 0``. A check
 with a few random numbers must not depend on luck to find the wrong ones: the second row of
 numbers has the opposite signs of the first, and rows 3 and 4 the other pairs of signs. A sign
-that the conditions of the problem rule out (``a > 0``) is not used.
+that the conditions of the problem rule out (``a > 0``) is not used, also where a step has only
+some of the letters: ``b > 0`` for ``0 < a < b``.
 """
 
 from __future__ import annotations
@@ -38,6 +39,7 @@ class Draws:
     ) -> dict[Sym, Fraction] | None:
         """``size``: a positive number for a letter. ``None``: no numbers were found for which
         the conditions hold."""
+        asked, letters = letters, self._with_others(letters)
         names = set(letters)
         said = tuple(c for c in self.conditions if free_letters(c) <= names)
         bound = {s for c in said for s in free_letters(c)}  # membership only
@@ -55,8 +57,22 @@ class Draws:
                 free = 2 * i >= TRIES and s in bound
                 point[s] *= self.rng.choice((1, -1)) if free else wanted[s]
             if not said or conditions_hold(said, point):
-                return point
+                return {s: point[s] for s in asked}
         return None
+
+    def _with_others(self, letters: Sequence[Sym]) -> list[Sym]:
+        """These letters, and the ones that a condition ties to them"""
+        out = list(letters)
+        grew = bool(out)
+        while grew:
+            grew = False
+            for c in self.conditions:
+                own = free_letters(c)
+                more = sorted(own - set(out), key=lambda s: s.name)
+                if more and own & set(out):
+                    out += more
+                    grew = True
+        return out
 
 
 def rows_for(letters: Sequence[Sym]) -> int:

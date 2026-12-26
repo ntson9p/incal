@@ -83,6 +83,7 @@ PROBLEMS = [
     ("auto", r"\mathcal{F}\{e^{iat}\}"),
     ("auto", r"\mathcal{F}^{-1}\{(1+|\omega|)e^{-|\omega|}\}"),
     ("auto", r"\mathcal{F}\{e^{-t^2}e^{-3t^2}\}"),
+    ("auto", r"\mathcal{F}\{u(t+1)-u(t-1)+u(t+2)-u(t-2)\}"),
 ]
 NO_LETTER = "fourier-no-letter"  # when a problem uses f, g, h, q and r
 

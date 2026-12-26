@@ -765,7 +765,7 @@ def _is_function_of(e: Expr, x: Sym) -> bool:
 
 
 def _has_waves(e: Expr) -> bool:
-    return any(isinstance(n, Apply) and n.fn in ("sin", "cos") for _, n in e.walk())
+    return any(isinstance(n, Apply) and n.fn in ("sin", "cos", "besselj") for _, n in e.walk())
 
 
 def _number(e: Expr, env: Env) -> Number:

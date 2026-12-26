@@ -214,6 +214,8 @@ mellin-inverse-name-rules = We use the rules \(\mathcal{ "{" }M{ "}" }\{ "{" }x^
     .title = Use the rules for the given transform
 mellin-table-log-poles = This is a row of the table: \(\mathcal{ "{" }M{ "}" }\left\{ "{" }\ln\left|\frac{ "{" }1+x{ "}" }{ "{" }1-x{ "}" }\right|\right\{ "}" } = \frac{ "{" }\pi{ "}" }{ "{" }s{ "}" }\tan\frac{ "{" }\pi s{ "}" }{ "{" }2{ "}" }\) for { $strip }. It is the difference of the rows for \(\ln(1+x)\) and \(\ln|1-x|\).
     .title = Read the transform from the table
+mellin-table-bessel = This is a row of the table: \(\mathcal{ "{" }M{ "}" }\{ "{" }J_n(x)\{ "}" } = 2^{ "{" }s-1{ "}" }\,\frac{ "{" }\Gamma\left(\frac{ "{" }n+s{ "}" }{ "{" }2{ "}" }\right){ "}" }{ "{" }\Gamma\left(1+\frac{ "{" }n-s{ "}" }{ "{" }2{ "}" }\right){ "}" }\) for \(-n < s < \frac{ "{" }3{ "}" }{ "{" }2{ "}" }\). It comes from the power series \(J_n(x) = \sum_{ "{" }k=0{ "}" }^{ "{" }\infty{ "}" } \frac{ "{" }(-1)^k{ "}" }{ "{" }k!\,\Gamma(n+k+1){ "}" }\left(\frac{ "{" }x{ "}" }{ "{" }2{ "}" }\right)^{ "{" }n+2k{ "}" }\). The upper end is \(\frac{ "{" }3{ "}" }{ "{" }2{ "}" }\) because \(J_n(x)\) is a wave whose size falls like \(\frac{ "{" }1{ "}" }{ "{" }\sqrt{ "{" }x{ "}" }{ "}" }\).
+    .title = Read the transform from the table
 mellin-inverse-front = The given transform is { $c } times the last one: { $claim }. So the function has the factor { $c }, too.
     .title = Put in the constant factor
 mellin-inverse-same = This is the given transform, written in another way.

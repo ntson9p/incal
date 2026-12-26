@@ -89,40 +89,43 @@ def limit(f: Callable[[Num], Num], at: Num, side: int) -> Num:
 
 def reference(row: dict[str, Any]) -> dict[str, list[str]]:
     with mpmath.workdps(DIGITS):
-        parts = parts_of(row)
-        task = row.get("task", "fourier_series")
-        half = task in ("fourier_sine_series", "fourier_cosine_series")
-        low, high = parts[0][0], parts[-1][1]
-        length = high if half else (high - low) / 2
-        front = (2 if half else 1) / length
-        cos, sin = [], []
-        for n in range(WAVES + 1):
-            for fn, out in ((mpmath.cos, cos), (mpmath.sin, sin)):
-                total = mpmath.mpf(0)
-                for a, b, f in parts:
-                    speed = n * mpmath.pi / length
-                    total += area(lambda x, f=f, w=speed, g=fn: f(x) * g(w * x), a, b, 1 + n)  # type: ignore[misc]
-                out.append(total * front)
-        if task == "fourier_sine_series":
-            cos = [mpmath.mpf(0)] * len(cos)
-        if task == "fourier_cosine_series":
-            sin = [mpmath.mpf(0)] * len(sin)
-        jumps: list[Num] = []
-        first, last = limit(parts[0][2], low, 1), limit(parts[-1][2], high, -1)
-        ends = {"fourier_sine_series": (-first, -last), "fourier_cosine_series": (first, last)}
-        before, after = ends.get(task, (last, first))
-        sides = [(low, before, first)]
-        for (_, at, f), (_, _, g) in pairwise(parts):
-            sides.append((at, limit(f, at, -1), limit(g, at, 1)))
-        sides.append((high, last, after))
-        for at, below, above in sides:
-            if abs(below - above) > CLOSE:
-                jumps += [at, (below + above) / 2]
-        return {
-            "cos": [shown(v) for v in cos],
-            "sin": [shown(v) for v in sin[1:]],
-            "jumps": [shown(v) for v in jumps],
-        }
+        return of_parts(parts_of(row), row.get("task", "fourier_series"))
+
+
+def of_parts(parts: list[tuple[Num, Num, Callable[[Num], Num]]], task: str) -> dict[str, list[str]]:
+    """The coefficients and the jumps, at the working precision of the caller"""
+    half = task in ("fourier_sine_series", "fourier_cosine_series")
+    low, high = parts[0][0], parts[-1][1]
+    length = high if half else (high - low) / 2
+    front = (2 if half else 1) / length
+    cos, sin = [], []
+    for n in range(WAVES + 1):
+        for fn, out in ((mpmath.cos, cos), (mpmath.sin, sin)):
+            total = mpmath.mpf(0)
+            for a, b, f in parts:
+                speed = n * mpmath.pi / length
+                total += area(lambda x, f=f, w=speed, g=fn: f(x) * g(w * x), a, b, 1 + n)  # type: ignore[misc]
+            out.append(total * front)
+    if task == "fourier_sine_series":
+        cos = [mpmath.mpf(0)] * len(cos)
+    if task == "fourier_cosine_series":
+        sin = [mpmath.mpf(0)] * len(sin)
+    jumps: list[Num] = []
+    first, last = limit(parts[0][2], low, 1), limit(parts[-1][2], high, -1)
+    ends = {"fourier_sine_series": (-first, -last), "fourier_cosine_series": (first, last)}
+    before, after = ends.get(task, (last, first))
+    sides = [(low, before, first)]
+    for (_, at, f), (_, _, g) in pairwise(parts):
+        sides.append((at, limit(f, at, -1), limit(g, at, 1)))
+    sides.append((high, last, after))
+    for at, below, above in sides:
+        if abs(below - above) > CLOSE:
+            jumps += [at, (below + above) / 2]
+    return {
+        "cos": [shown(v) for v in cos],
+        "sin": [shown(v) for v in sin[1:]],
+        "jumps": [shown(v) for v in jumps],
+    }
 
 
 def shown(v: Num) -> str:

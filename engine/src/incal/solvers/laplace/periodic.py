@@ -9,6 +9,7 @@ and the integral is the transform of ``f`` on its first period, 0 after it.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from fractions import Fraction
 from math import lcm
 from typing import Final
@@ -53,6 +54,10 @@ from incal.verify.signs import number_sign
 from incal.verify.transform_terms import Reader
 
 OTHERWISE: Final = Claim("otherwise", ())
+
+
+class _NoCommonStepError(Exception):
+    """The places where the rule changes are not known parts of the period."""
 
 
 def one_period(w: Work, f: Expr, period: Expr) -> Expr:
@@ -119,13 +124,52 @@ Q: Final = Sym("q")
 def shortened(w: Work, value: Expr, period: Expr) -> Expr:
     """``\\frac{N}{1 - e^{-Ts}}`` as one fraction without common factors:
     ``\\frac{1-e^{-s}}{s(1+e^{-s})}``."""
-    powers, n = _powers(w, value, period)
+    try:
+        powers, n = _powers(w, value, period)
+    except _NoCommonStepError:
+        return _over_the_period(w, value, period)
     if any(k < 0 for k in powers) or not free_letters(value).isdisjoint({Q}):
         raise UnsupportedError("a power of another kind")
     top = total(*(product(c, power(Q, Int(k))) for k, c in powers.items()))
     short = neat(quotient(top, total(ONE, minus(power(Q, Int(n))))))
     hop = tidy(quotient(period, Int(n)))
     return _with_exponentials(w, _rising(short), hop)
+
+
+def _over_the_period(w: Work, value: Expr, period: Expr) -> Expr:
+    """``\\frac{1-e^{-as}}{s(1-e^{-Ts})}`` for places like ``a`` that are not a known part of
+    ``T``"""
+    terms: list[Expr] = []
+    delays: list[Expr] = []
+    for x in terms_of(_flat(value)):
+        delay, rest = _delay(w, x)
+        if delay != ZERO and delay not in delays:
+            delays.append(delay)
+        terms.append(rest if delay == ZERO else product(rest, _place(delays.index(delay))))
+    if not free_letters(value).isdisjoint({_place(i) for i in range(len(delays))}):
+        raise UnsupportedError("a letter that is in use")
+    back = {_place(i): exponential(minus(d), w.s) for i, d in enumerate(delays)}
+    whole = _rising(neat(total(*terms)), tuple(back))
+    turned, whole = isinstance(whole, Neg), whole.arg if isinstance(whole, Neg) else whole
+    top, below = (whole.num, whole.den) if isinstance(whole, Frac) else (whole, ONE)
+    value = quotient(_with_places(top, back), product(below, factor_of(w, period)))
+    return minus(value) if turned else value
+
+
+def _place(i: int) -> Sym:
+    return Sym(f"q_{i + 1}")
+
+
+def _with_places(e: Expr, back: Mapping[Sym, Expr]) -> Expr:
+    """The exponential functions for their letters, last in a product"""
+    if isinstance(e, Mul):
+        last = [x for x in e.factors if x in back]
+        first = [x for x in e.factors if x not in last]
+        return product(*(_with_places(x, back) for x in (*first, *last)))
+    if isinstance(e, Sym):
+        return back.get(e, e)
+    children = e.children()
+    return e.rebuild(tuple(_with_places(c, back) for c in children)) if children else e
 
 
 def _with_exponentials(w: Work, e: Expr, hop: Expr) -> Expr:
@@ -142,7 +186,7 @@ def _with_exponentials(w: Work, e: Expr, hop: Expr) -> Expr:
     return e.rebuild(tuple(_with_exponentials(w, c, hop) for c in children)) if children else e
 
 
-def _rising(e: Expr) -> Expr:
+def _rising(e: Expr, letters: tuple[Sym, ...] = (Q,)) -> Expr:
     """``\\frac{1-q}{1+q}`` for ``-\\frac{q-1}{q+1}``"""
     sign = isinstance(e, Neg)
     e = e.arg if isinstance(e, Neg) else e
@@ -152,7 +196,7 @@ def _rising(e: Expr) -> Expr:
     for side in (e.num, e.den):
         factors: list[Expr] = []
         for x in factors_of(side):
-            y, turned = _rising_sum(x)
+            y, turned = _rising_sum(x, letters)
             sign = sign != turned
             factors.append(y)
         parts.append(product(*factors))
@@ -160,21 +204,21 @@ def _rising(e: Expr) -> Expr:
     return minus(whole) if sign else whole
 
 
-def _rising_sum(x: Expr) -> tuple[Expr, bool]:
+def _rising_sum(x: Expr, letters: tuple[Sym, ...]) -> tuple[Expr, bool]:
     """The terms with rising powers of ``q``, and whether the sign was turned."""
-    if not isinstance(x, Add) or x.free_of(Q):
+    if not isinstance(x, Add) or all(x.free_of(q) for q in letters):
         return x, False
-    terms = sorted(x.terms, key=_power_of_q)
+    terms = sorted(x.terms, key=lambda y: _power_of(y, letters))
     turned = isinstance(terms[0], Neg)
     return total(*(minus(y) for y in terms) if turned else terms), turned
 
 
-def _power_of_q(e: Expr) -> Fraction:
+def _power_of(e: Expr, letters: tuple[Sym, ...]) -> Fraction:
     found = Fraction(0)
     for x in factors_of(e.arg if isinstance(e, Neg) else e):
-        if x == Q:
+        if x in letters:
             found += 1
-        elif isinstance(x, Pow) and x.base == Q:
+        elif isinstance(x, Pow) and x.base in letters:
             found += rational_value(x.exp) or 0
     return found
 
@@ -186,7 +230,7 @@ def _powers(w: Work, value: Expr, period: Expr) -> tuple[dict[int, Expr], int]:
         delay, rest = _delay(w, x)
         ratio = rational_value(neat(quotient(delay, period)))
         if ratio is None:
-            raise UnsupportedError("places without a common step")
+            raise _NoCommonStepError
         found.append((ratio, rest))
     n = lcm(*(r.denominator for r, _ in found))
     out: dict[int, Expr] = {}

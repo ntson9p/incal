@@ -7,7 +7,8 @@ from typing import Final
 
 from incal.core.rules import Context
 from incal.core.steps import Derivation, Step, Verification, VStatus
-from incal.ir.nodes import And, Apply, Eq, Expr, Ge, Gt, Int, Le, Lt, Ne, Sym, Transform
+from incal.ir.nodes import And, Apply, Eq, Expr, Frac, Ge, Gt, Int, Le, Lt, Ne, Sym, Transform
+from incal.ir.normal import rational_value
 from incal.ir.subst import free_letters
 from incal.ir.transforms import is_inverse
 from incal.pipeline_analysis import unsolved
@@ -21,10 +22,10 @@ from incal.router.problem import Problem
 from incal.solvers.laplace.common import LaplaceError
 from incal.solvers.laplace.forward import has_unknown
 from incal.solvers.odes.common import neat
-from incal.solvers.z.common import ZERO, Found, Work, ZError, depends, less
+from incal.solvers.z.common import ONE, ZERO, Found, Work, ZError, depends, less, product
 from incal.solvers.z.forward import transform
 from incal.solvers.z.inverse import invert
-from incal.solvers.z.region import between, outside, singular
+from incal.solvers.z.region import between, need_ring, outside, singular
 from incal.solvers.z.sides import is_two_sided, lasting, two_sided
 from incal.verify.signs import number_sign
 from incal.verify.z_transforms import Checker
@@ -191,6 +192,11 @@ def _check_ring(w: Work, f: Expr, ring: Ring) -> Ring:
     there is a pole at 0"""
     if has_unknown(f):
         raise ZError("z-unknown-inverse")
+    for r in (ring.low, ring.high):  # a circle has a positive radius
+        if r is not None and free_letters(r) and not _is_size(r) and not w.is_positive_now(r):
+            w.needs.append(Gt(r, ZERO))
+    if ring.low is not None and ring.high is not None:
+        need_ring(w, ring.low, ring.high)
     places = singular(w, f) or []
     if ring.low is None and ZERO in places:
         ring = replace(ring, low=ZERO)
@@ -202,6 +208,13 @@ def _check_ring(w: Work, f: Expr, ring: Ring) -> Ring:
                 raise ZError("z-unknown-inverse")
             raise ZError("z-region-pole", {"r": r})
     return ring
+
+
+def _is_size(r: Expr) -> bool:
+    """``|a|``, ``\\frac{1}{|a|}``"""
+    if isinstance(r, Frac):
+        return all(_is_size(x) or rational_value(x) is not None for x in (r.num, r.den))
+    return isinstance(r, Apply) and r.fn == "abs"
 
 
 def _is_at_most(w: Work, a: Expr, b: Expr) -> bool:
@@ -236,13 +249,21 @@ def _document(
     if problem.answer_lhs is not None:
         d = Derivation(d.start, Eq(problem.answer_lhs, d.result), d.steps, d.cost)
     doc = document(source, problem, bundle, d, own, None)
-    doc["conditions"] = [
-        math_doc(c) for c in (*where, *problem.given, *minimal(w.needs)) if c != Int(1)
-    ]
+    needs = [c for c in minimal(w.needs) if not _is_clear(w, c)]
+    doc["conditions"] = [math_doc(c) for c in (*where, *problem.given, *needs) if c != Int(1)]
     if notes and doc["answer"] is not None:
         doc["answer"]["note"] = " ".join(bundle.format(key, said) for key, said in notes)
         doc["answer"]["note_key"] = notes[0][0]
     return doc
+
+
+def _is_clear(w: Work, c: Expr) -> bool:
+    """``a \\ne \\frac{1}{a}`` where ``|a| < 1`` is known"""
+    if not isinstance(c, Ne) or neat(product(c.lhs, c.rhs)) != ONE:
+        return False
+    known = (*w.conditions, *w.needs)
+    a = c.lhs
+    return Lt(Apply("abs", (a,)), ONE) in known or (Lt(a, ONE) in known and w.is_positive_now(a))
 
 
 def _merged(steps: tuple[Step, ...]) -> tuple[Step, ...]:

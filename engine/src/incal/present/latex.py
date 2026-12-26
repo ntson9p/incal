@@ -688,6 +688,8 @@ class _Printer:
             return f"\\operatorname{{Li}}_{{{args[0]}}}{paren(args[1])}"
         if e.fn == "expint":
             return f"E_{{{args[0]}}}{paren(args[1])}"
+        if e.fn == "besselj":
+            return f"J_{{{args[0]}}}{paren(args[1])}"
         if e.fn == "polygamma":
             return f"\\psi^{{({args[0]})}}{paren(args[1])}"
         if e.fn == "hyp2f1":
@@ -746,7 +748,7 @@ def _leads_with_function(e: Expr) -> bool:
 
 
 _NOT_FUNCTION_TOKENS = frozenset(
-    {"abs", "exp", "digamma", "polygamma", "zeta", *COMBINATORIAL, *SWITCHES}
+    {"abs", "exp", "digamma", "polygamma", "zeta", "besselj", *COMBINATORIAL, *SWITCHES}
 )
 """Known functions whose printed form does not start with a function name:
 ``|x|``, ``e^{x}``, ``n!``, ``\\binom{n}{k}``, ``u(t - 2)``, and ``\\psi(x)`` and
@@ -829,7 +831,7 @@ def _symbol(name: str) -> str:
     return f"\\mathrm{{{name}}}"
 
 
-WITH_BRACKETS = ("Gamma", "digamma", "zeta")
+WITH_BRACKETS = ("Gamma", "digamma", "zeta", "besselj")
 """``\\Gamma(s)``: the name is a letter, and the brackets are always there."""
 
 

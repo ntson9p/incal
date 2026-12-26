@@ -114,7 +114,7 @@ MAX_FACTORIAL = 2000
 ``\\binom{n}{k}``) is computed exactly."""
 
 Mpc = Any  # mpmath numbers are untyped
-Functions = Mapping[str, Callable[[Mpc], Mpc]]
+Functions = Mapping[str, Callable[..., Mpc]]
 _NO_FUNCTIONS: Functions = {}
 _NO_LETTERS: Mapping[Sym, Mpc] = {}
 
@@ -433,6 +433,7 @@ _SPECIAL: dict[str, Callable[..., Mpc]] = {
     "digamma": mpmath.digamma,  # (x)
     "polygamma": mpmath.psi,  # (n, x): ψ^{(n)}(x)
     "zeta": mpmath.zeta,  # (s)
+    "besselj": mpmath.besselj,  # (n, x): J_n(x)
 }
 """The special functions of more than one argument (and ψ), with mpmath's
 conventions, which are the IR's (:data:`incal.ir.nodes.KNOWN_FUNCTIONS`):
@@ -833,11 +834,11 @@ def _apply(e: Apply, env: Mapping[Sym, Mpc], fns: Functions) -> Mpc | None:
             return None  # a series that mpmath cannot sum to the working precision
         return value if mpmath.isfinite(value) else None
     fn = _FUNCTIONS.get(e.fn) or fns.get(e.fn)
-    if fn is None or len(args) != 1:
+    if fn is None or (len(args) != 1 and e.fn not in fns):
         return None  # an unknown function without a test function: no value
     if e.fn in ("ln", "Ci", "Chi", "Ei") and args[0] == 0:
         return None  # logarithmic singularities at 0 (li(0) = 0; li at 1 is caught by mpmath)
-    value = fn(args[0])
+    value = fn(*args)
     if e.fn in _WAVES and mpmath.im(args[0]) == 0:
         return _without_noise(args[0], value)
     return value if mpmath.isfinite(value) else None

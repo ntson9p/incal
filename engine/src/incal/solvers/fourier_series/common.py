@@ -129,7 +129,80 @@ def _grouped(numbers: Numbers, values: Mapping[Wave, Quotient]) -> list[Group]:
 def formula(numbers: Numbers, values: Values) -> Expr:
     """The coefficient as it is written: ``\\frac{2(1 - (-1)^n)}{\\pi n}``"""
     found = groups(numbers, values)
+    one = one_fraction(numbers, values)
+    if one is not None:
+        sign, front, top, below = one
+        return with_sign(sign, over(numbers.written(front), top, below))
     return total(*(_written_group(numbers, g) for g in found)) if found else ZERO
+
+
+def one_fraction(
+    numbers: Numbers, values: Values
+) -> tuple[int, Quotient, list[Expr], list[Expr]] | None:
+    """Sign, front factor, the factors above and below of a coefficient with several quotients
+    over the same denominator: ``\\frac{4}{\\pi^2}``, ``5(-1)^n - 1`` and ``n^2``"""
+    found = groups(numbers, values)
+    if len(found) < 2:
+        return None
+    parts = [numbers.apart(g.value) for g in found]
+    if any(p.below != parts[0].below for p in parts) or mpoly.as_number(parts[0].below) is not None:
+        return None
+    front, left = numbers.common([p.front for p in parts])
+    if all(mpoly.as_number(c.top) is not None for c in left):  # 1 + 2\\cos nu - 3(-1)^n
+        found = [Group(a, ((1, w),)) for w, a in sorted(values.items(), key=lambda x: x[0].rank)]
+        parts = [numbers.apart(g.value) for g in found]
+        front, left = numbers.common([p.front for p in parts])
+    front, lift = numbers.without_powers_below(front)
+    n = numbers.n
+    same = all(p.top == parts[0].top for p in parts) and not any(p.lift for p in parts)
+    terms: list[Expr] = []
+    for g, p, c in zip(found, parts, left, strict=True):
+        sign, middle = middle_of(g.waves, 1, n)
+        if len(g.waves) == 1 and g.waves[0][1] == TURNS:
+            sign, middle = g.waves[0][0], turns(n, 0)  # -(-1)^n in a sum
+        shown = numbers.written(c, lift)
+        if isinstance(shown, Neg):
+            sign, shown = -sign, shown.arg
+        known = [f for f in factors_of(shown) if isinstance(f, Int) and f != ONE]
+        others = [f for f in factors_of(shown) if not isinstance(f, Int)]
+        tops = [] if same else numbers.polynomial(p.top, n, p.lift)
+        terms.append(with_sign(sign, product(*known, *tops, *others, middle)))
+    ordered = sorted(terms, key=lambda e: isinstance(e, Neg))
+    turned = all(isinstance(e, Neg) for e in ordered)
+    inner = total(*(minus(e) for e in ordered) if turned else ordered)
+    top = [*(numbers.polynomial(parts[0].top, n) if same else []), inner]
+    below = numbers.polynomial(parts[0].below, n)
+    return -1 if turned else 1, front, top, below
+
+
+def together(numbers: Numbers, a: Values, b: Values) -> Joint | None:
+    """Two coefficients with the same bracket ``1 - e^{-1}(-1)^n`` over the same denominator:
+    front factor, the bracket, the factors below and what is left of each"""
+    one, two = one_fraction(numbers, a), one_fraction(numbers, b)
+    if one is None or two is None or one[3] != two[3]:
+        return None
+    (*first, inner), (*second, other) = one[2], two[2]
+    signs = [one[0], two[0]]
+    if other == turned_sum(inner):
+        signs[1] = -signs[1]
+    elif other != inner:
+        return None
+    front, left = numbers.common([one[1], two[1]])
+    rest = [
+        with_sign(sign, with_factor(numbers.written(c), more))
+        for sign, c, more in zip(signs, left, (first, second), strict=True)
+    ]
+    if all(isinstance(e, Neg) for e in rest):
+        front, rest = numbers.negative(front), [minus(e) for e in rest]
+    return numbers.written(front), [inner], one[3], (rest[0], rest[1])
+
+
+def turned_sum(e: Expr) -> Expr:
+    """``e^{-1}(-1)^n - 1`` for ``1 - e^{-1}(-1)^n``"""
+    if not isinstance(e, Add):
+        return minus(e)
+    terms = [minus(t) for t in e.terms]
+    return total(*sorted(terms, key=lambda t: isinstance(t, Neg)))
 
 
 def _written_group(numbers: Numbers, g: Group) -> Expr:

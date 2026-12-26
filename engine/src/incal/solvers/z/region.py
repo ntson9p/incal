@@ -224,7 +224,7 @@ def outside(w: Work, value: Expr) -> tuple[Expr, ...] | None:
     return tuple(Gt(size, arranged(r, w.s)) for r in kept)
 
 
-def _ring(w: Work, low: Expr, high: Expr) -> None:
+def need_ring(w: Work, low: Expr, high: Expr) -> None:
     """``|a| < |b|`` when the transform exists only then; :class:`ZError` when no ``z`` is
     left"""
     if low == ZERO:
@@ -253,7 +253,7 @@ def between(w: Work, right: Expr | None, left: Expr | None) -> tuple[Expr, ...] 
     outer = extreme(w, [r for r in high if r != ZERO], largest=False)
     inner, outer = ([arranged(r, w.s) for r in side] for side in (inner, outer))
     if len(inner) == 1 and len(outer) == 1:
-        _ring(w, inner[0], outer[0])
+        need_ring(w, inner[0], outer[0])
     if len(inner) > 1 or len(outer) > 1:
         return (*(Gt(size, r) for r in inner), *(Lt(size, r) for r in outer))
     if not outer:
@@ -263,4 +263,4 @@ def between(w: Work, right: Expr | None, left: Expr | None) -> tuple[Expr, ...] 
     return (And((Lt(inner[0], size), Lt(size, outer[0]))),)
 
 
-__all__ = ["between", "extreme", "modulus", "outside", "singular"]
+__all__ = ["between", "extreme", "modulus", "need_ring", "outside", "singular"]

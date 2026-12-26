@@ -34,6 +34,8 @@ def nice(e: Expr, y: Sym) -> Expr:
     """The value as an answer shows it: the same number, with its terms in order"""
     if isinstance(e, Pow) and e.base == E:
         return _power_apart(Pow(E, _exponent(e.exp, y)), y)
+    if isinstance(e, Pow) and isinstance(e.base, Int) and isinstance(e.exp, Int):
+        return tidy(num(Fraction(e.base.value) ** e.exp.value)) if abs(e.exp.value) < 10 else e
     children = e.children()
     if children and not (isinstance(e, Apply) and e.fn in SWITCHES):
         new = tuple(nice(c, y) for c in children)
@@ -48,6 +50,7 @@ def nice(e: Expr, y: Sym) -> Expr:
         return in_order(e, y)
     if isinstance(e, (Frac, Mul)):
         e = lowest(e) if isinstance(e, Frac) else e
+        e = _without_pi(e) if isinstance(e, Frac) else e
         e = number_before_signals(one_root(e), y)
     if isinstance(e, (Neg, Frac, Mul)):
         return signs(e)
@@ -60,6 +63,7 @@ def one_root(e: Expr) -> Expr:
     ``\\frac{\\sqrt2}{\\sqrt\\pi}`` and ``\\frac{1}{2\\sqrt{3\\pi}}``"""
     above, below = (e.num, e.den) if isinstance(e, Frac) else (e, ONE)
     up, low = [*factors_of(above)], [*factors_of(below)]
+    up, low = _roots_apart(up, low)
     if root(PI) not in (*up, *low):
         return e
     q, r = Fraction(1), Fraction(1)
@@ -76,7 +80,30 @@ def one_root(e: Expr) -> Expr:
                 others.append(f)
     if r == 1:
         return e
+    for k in range(9, 1, -1):  # \\sqrt{\\frac{8}{\\pi}} = 2\\sqrt{\\frac{2}{\\pi}}
+        while not r.numerator % k**2:
+            q, r = q * k, r / k**2
+        while not r.denominator % k**2:
+            q, r = q / k, r * k**2
     return _with_root(q, r, root(PI) in up, rest)
+
+
+def _roots_apart(up: list[Expr], low: list[Expr]) -> tuple[list[Expr], list[Expr]]:
+    """``\\sqrt{8}`` above and ``\\sqrt\\pi`` below for ``\\sqrt{\\frac{8}{\\pi}}``"""
+    out: tuple[list[Expr], list[Expr]] = ([], [])
+    for side, i in ((up, 0), (low, 1)):
+        for f in side:
+            inside = f.radicand if isinstance(f, Root) and f.index == TWO else ONE
+            top, below = (inside.num, inside.den) if isinstance(inside, Frac) else (inside, ONE)
+            parts = [*((x, i) for x in factors_of(top)), *((x, 1 - i) for x in factors_of(below))]
+            plain = all(x == PI or isinstance(x, Int) for x, _ in parts)
+            if [x for x, _ in parts].count(PI) != 1 or len(parts) < 2 or not plain:
+                out[i].append(f)
+                continue
+            for x, at in parts:
+                if x != ONE:
+                    out[at].append(root(x))
+    return out
 
 
 def _with_root(
@@ -146,6 +173,30 @@ def lowest(e: Frac) -> Expr:
             low[j] = Add(tuple(tidy(quotient(x, Int(g))) for x in f.terms), f.meta)
             return quotient(product(*up), product(*low))
     return e
+
+
+def _without_pi(e: Frac) -> Expr:
+    """``\\frac{1}{\\pi(1 + \\xi^2)}`` for ``\\frac{\\pi}{\\pi^2 + \\pi^2\\xi^2}``"""
+    low = [*factors_of(e.den)]
+    for j, f in enumerate(low):
+        if not isinstance(f, Add):
+            continue
+        k = min(_times_pi(x) for x in f.terms)
+        if k and PI in factors_of(e.num):
+            taken = Pow(PI, Int(k)) if k > 1 else PI
+            low[j] = Add(tuple(tidy(quotient(x, taken)) for x in f.terms), f.meta)
+            return tidy(quotient(e.num, product(taken, *low)))
+    return e
+
+
+def _times_pi(e: Expr) -> int:
+    """2 for ``\\pi^2\\xi^2``"""
+    e = e.arg if isinstance(e, Neg) else e
+    if isinstance(e, Frac):
+        return 0
+    powers = [f.exp for f in factors_of(e) if isinstance(f, Pow) and f.base == PI]
+    whole = sum(p.value for p in powers if isinstance(p, Int) and p.value > 0)
+    return whole + factors_of(e).count(PI)
 
 
 def _whole(e: Expr) -> int:

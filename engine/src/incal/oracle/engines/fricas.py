@@ -163,6 +163,8 @@ class FricasPrinter(Printer):
             return f"Gamma({args[0]},{args[1]})"
         if e.fn == "polygamma":
             return f"polygamma({args[0]},{args[1]})"
+        if e.fn == "besselj":
+            return f"besselJ({args[0]},{args[1]})"
         return None
 
     def odd_root(self, e: Root) -> str:
@@ -246,6 +248,7 @@ DIALECT = Dialect(
         "fresnelC": unary("FresnelC"),
         "dilog": _dilog,
         "polylog": _polylog,
+        "besselJ": special("besselj", "besselJ"),
     },
     unevaluated=frozenset({"integral", "limit", "summation", "sum", "failed"}),
     unsupported={
@@ -260,7 +263,6 @@ DIALECT = Dialect(
         "atan2": "atan2 has no IR form",
         "sign": "sign has no IR form in FriCAS output",
         "Beta": "the beta function has no IR form",
-        "besselJ": "Bessel functions have no IR form",
         "besselY": "Bessel functions have no IR form",
         "besselI": "Bessel functions have no IR form",
         "besselK": "Bessel functions have no IR form",

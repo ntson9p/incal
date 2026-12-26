@@ -287,6 +287,33 @@ def test_the_formula_gives_the_elements(
     assert (rf"n \ge {start}" in stated) == (start != 0)
 
 
+R, B, C = F(7, 5), F(-2, 3), F(3, 4)
+WITH_LETTERS: list[Row] = [
+    (r"a_{n+1}=ra_n+b,a_0=c,r\ne 1", 0, [C], lambda n, a: R * a + B),
+    (r"T(n)=rT(n-1)+1,T(0)=0,r>1", 0, [F(0)], lambda n, a: R * a + 1),
+    (r"a_{n+1}=ra_n+b,a_0=0", 0, [F(0)], lambda n, a: R * a + B),
+    (r"a_{n+1}=ra_n-c,a_1=0", 1, [F(0)], lambda n, a: R * a - C),
+    (r"a_{n+1}=ra_n+b^n,a_0=1,r\ne b", 0, [F(1)], lambda n, a: R * a + B ** (n - 1)),
+    (r"a_{n+1}=ra_n+c^n,a_0=1,r>c>0", 0, [F(1)], lambda n, a: R * a + C ** (n - 1)),
+    (r"a_{n+1}=\frac{a_n}{1+a_n},a_0=c,c>0", 0, [C], lambda n, a: a / (1 + a)),
+]
+
+
+@pytest.mark.parametrize(
+    ("latex", "start", "first", "step"), WITH_LETTERS, ids=[r[0] for r in WITH_LETTERS]
+)
+def test_other_letters_with_conditions(
+    latex: str, start: int, first: Sequence[Any], step: Callable[..., Any]
+) -> None:
+    formulas, _ = formulas_of(latex)
+    (formula,) = formulas.values()
+    numbers = {
+        k: sympy.Rational(q.numerator, q.denominator) for k, q in zip("rbc", (R, B, C), strict=True)
+    }
+    for n, known in elements(start, first, step, 6).items():
+        assert same(at(formula, n, **numbers), known), n
+
+
 @pytest.mark.parametrize(
     ("latex", "base", "start", "first", "step"), HALVING, ids=[r[0] for r in HALVING]
 )

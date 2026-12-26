@@ -90,6 +90,9 @@ def test_what_is_assumed_is_said(problem: str, task: str, notes: tuple[str, ...]
         (r"f(x)=x,\ -L<x<L", FULL, ["L > 0"]),
         (r"f(x)=x,\ -L<x<L,\ L>0", FULL, ["L > 0"]),
         (r"f(t)=\begin{cases}V&0<t<d\\0&d<t<T\end{cases}", FULL, ["d > 0", "d < T"]),
+        # \pi - a > 0 is no condition on the sign of a
+        (r"f(x)=\begin{cases}1&|x|<a\\0&a<|x|<\pi\end{cases}", FULL, ["a > 0", r"a < \pi"]),
+        (r"f(x)=\begin{cases}1&0<x<a\\0&a<x<\pi\end{cases}", SINE, ["a > 0", r"a < \pi"]),
         (r"f(x)=\cos ax,\ -\pi<x<\pi", FULL, [r"a \text{ is not a whole number}"]),
         (r"f(x)=e^{ax},\ -\pi<x<\pi", FULL, [r"a \neq 0"]),
         (r"f(t)=\sin\omega t", FULL, [r"\omega > 0"]),
@@ -116,7 +119,7 @@ def test_what_has_to_hold_for_the_letters(problem: str, task: str, conditions: l
         (r"f(x)=\begin{cases}1&0<x<1\\2&2<x<3\end{cases}", FULL, "route-fourier-gap"),
         (r"f(x)=\begin{cases}1&0<x<2\\2&1<x<3\end{cases}", FULL, "route-fourier-overlap"),
         (r"f(x)=\delta(x),\ -\pi<x<\pi", FULL, "route-fourier-impulse"),
-        (r"f(x)=ix,\ -\pi<x<\pi", FULL, "route-transform-real"),
+        (r"f(x)=ix,\ -\pi<x<\pi", FULL, "route-fourier-real"),
         (r"\int x\,dx", FULL, "route-fourier-form"),
         ("x^2+1=0", FULL, "route-fourier-form"),
         (r"f(x)=\lim_{t\to 0}xt,\ -\pi<x<\pi", FULL, "route-fourier-form"),

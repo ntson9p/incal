@@ -5,8 +5,9 @@ A development tool, not engine code. It fills ``tests/data/mellin_transforms.tom
 * ``[[transform]]``: ``values = [s, F(s), ...]`` are the integrals
   ``\int_0^\infty x^{s-1}f(x)\,dx`` at two places of the strip, and ``strip`` is the strip:
   measured on the sizes of ``f`` next to 0 and for large ``x``. The part with waves
-  (``omega``: ``\sin(\omega x^p)`` with the power ``wave``) has an integral up to infinity
-  when ``x^{s-1}`` times its size falls after the change of variable ``u = x^p``.
+  (``omega``: ``\sin(\omega x^p)`` or ``J_n(\omega x^p)`` with the power ``wave``) has an
+  integral up to infinity when ``x^{s-1}`` times its size falls after the change of variable
+  ``u = x^p``.
 * ``[[inverse]]``: the problem gives ``F(s)`` itself. The tests take the answer, integrate it
   with the functions of this tool and compare with ``F(s)``. The tool checks here only that
   ``F`` can be worked out in numbers.
@@ -76,12 +77,14 @@ class Function:
         own = {
             "Heaviside": lambda u, _=1: mpmath.mpf(1 if u > 0 else 0),
             "Ei": mpmath.ei,
+            "exp": lambda u: mpmath.mpf(0) if mpmath.re(u) < -(10**100) else mpmath.exp(u),
+            "erfc": lambda u: mpmath.mpf(0) if mpmath.re(u) > 10**50 else mpmath.erfc(u),
         }
         self.at = sympy.lambdify(x_, self.f, [own, "mpmath"])
         apart = [self.f]
         if self.omega is not None:  # \sin^2 x = \frac12 - \frac12\cos 2x
             apart = list(sympy.Add.make_args(sympy.expand(TR8(self.f))))
-        waves = sympy.Add(*(t for t in apart if t.has(sympy.sin, sympy.cos)))
+        waves = sympy.Add(*(t for t in apart if t.has(sympy.sin, sympy.cos, sympy.besselj)))
         self.wavy = sympy.lambdify(x_, waves, "mpmath")
         self.calm = sympy.lambdify(x_, sympy.Add(*apart) - waves, "mpmath")
 

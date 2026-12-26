@@ -13,6 +13,11 @@ transform of the function that is found.
 ``\frac{\ln s}{s}``                ``-\ln t - \gamma``
 ``\frac{\ln(s-a)}{s}``            ``\ln|a| - \operatorname{Ei}(at)``
 ``\frac{\ln(s^2+a^2)}{s}``        ``2\ln a - 2\operatorname{Ci}(at)``
+``\frac{1}{\sqrt{s^2+a^2}}``       ``J_0(at)``
+``\frac{s}{(s^2+a^2)^{3/2}}``      ``tJ_0(at)``
+``\frac{1}{(s^2+a^2)^{3/2}}``      ``\frac{tJ_1(at)}{a}``
+``\frac{e^{-a/s}}{s}``             ``J_0(2\sqrt{at})``
+``\frac{(\sqrt{s^2+a^2}-s)^n}{\sqrt{s^2+a^2}}``  ``a^nJ_n(at)``
 =================================  ======================================================
 """
 
@@ -77,18 +82,56 @@ def special(w: Work, f: Expr) -> Expr | None:
             p += n
         else:
             rest.append((x, n))
+    if len(rest) == 2:
+        return _bessel(w, p, rest)
     if len(rest) != 1:
         return None
     (x, n) = rest[0]
     if isinstance(x, Pow) and x.base == E and n == 1:
         return _exponential(w, p, x.exp)
     if isinstance(x, Add):
-        return _root_of_line(w, p, x, n)
+        return _root_of_line(w, p, x, n) or _root_of_square(w, p, x, n)
     if isinstance(x, Apply) and x.fn == "ln" and n == 1 and p == -1:
         return _logarithm(w, x.args[0])
     if isinstance(x, Apply) and x.fn == "arctan" and n == 1 and p == -1:
         a = _over_s(w, x.args[0])
         return None if a is None else Apply("Si", (tidy(product(a, w.t)),))
+    return None
+
+
+def _square_and(w: Work, x: Expr) -> Expr | None:
+    """``a`` for ``s^2 + a^2``"""
+    if not isinstance(x, Add):
+        return None
+    left = [t for t in x.terms if t != Pow(w.s, Int(2))]
+    if len(left) != len(x.terms) - 1 or any(not t.free_of(w.s) for t in left):
+        return None
+    c = tidy(total(*left))
+    return positive_root(c) if w.is_positive(c) else None
+
+
+def _root_of_square(w: Work, p: Fraction, x: Expr, n: Fraction) -> Expr | None:
+    a = _square_and(w, x)
+    if a is None or p not in (0, 1) or n not in (-HALF, -3 * HALF) or (p == 1 and n == -HALF):
+        return None
+    at = tidy(product(a, w.t))
+    if n == -HALF:
+        return Apply("besselj", (Int(0), at))
+    if p == 1:
+        return product(w.t, Apply("besselj", (Int(0), at)))
+    return quotient(product(w.t, Apply("besselj", (Int(1), at))), a)
+
+
+def _bessel(w: Work, p: Fraction, rest: list[tuple[Expr, Fraction]]) -> Expr | None:
+    """``\\frac{(\\sqrt{s^2+a^2}-s)^n}{\\sqrt{s^2+a^2}}``"""
+    for (x, n), (y, m) in (rest, rest[::-1]):
+        a = _square_and(w, x)
+        if a is None or p != 0 or n != -HALF or m < 1 or m.denominator != 1:
+            continue
+        if isinstance(y, Add) and set(y.terms) == {root(x), minus(w.s)}:
+            order = Int(int(m))
+            wave = Apply("besselj", (order, tidy(product(a, w.t))))
+            return product(tidy(Pow(a, order)), wave)
     return None
 
 
@@ -177,6 +220,8 @@ def _exponential(w: Work, p: Fraction, u: Expr) -> Expr | None:
         if not falling and not w.is_positive(c):
             return None
         angle = tidy(product(Int(2), positive_root(a), root(t)))
+        if p == -1 and falling:
+            return Apply("besselj", (Int(0), angle))
         if p == -HALF:
             return quotient(Apply("cos" if falling else "cosh", (angle,)), root(product(PI, t)))
         if p == -3 * HALF:

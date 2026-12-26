@@ -20,6 +20,7 @@ from bisect import bisect_left
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from fractions import Fraction
+from functools import lru_cache
 from itertools import pairwise
 from math import lcm
 from typing import Any, Final
@@ -43,6 +44,7 @@ from incal.ir.nodes import (
     Mul,
     Neg,
     Piecewise,
+    Pow,
     Sym,
 )
 from incal.ir.subst import free_letters, substitute
@@ -57,6 +59,8 @@ FAR: Final = (20, 40, 80)
 give ``p`` for ``x^p(\\ln x)^q``."""
 NEARER: Final = (10, 20, 40)
 """… and here, when its size falls or grows faster than a power"""
+TINY: Final = mpmath.mpf(10) ** 300
+"""``e^{-10^{300}}`` counts as 0; numbers of this size have no value elsewhere."""
 GRIDS: Final = (
     (Fraction(1, 4), mpmath.mpf("0.37")),
     (Fraction(1, 8), mpmath.mpf("0.21")),
@@ -96,15 +100,63 @@ AREAS: Final = Sym("~areas")
 """The letter whose value is the :class:`Areas` of a problem"""
 
 
+@lru_cache(maxsize=256)
+def _hankel(n: Number, u: Number, digits: int) -> tuple[Number, Number] | None:
+    """``P`` and ``Q`` with ``J_n(u) = \\sqrt{\\frac{2}{\\pi u}}(P\\cos\\chi - Q\\sin\\chi)`` and
+    ``\\chi = u - \\frac{(2n+1)\\pi}{4}``, for a large ``u``"""
+    term, parts = mpmath.mpf(1), [mpmath.mpf(1), mpmath.mpf(0)]
+    for k in range(1, 4 * digits):
+        new = term * (4 * n**2 - (2 * k - 1) ** 2) / (8 * k * u)
+        if abs(new) > abs(term):
+            return None
+        term = new
+        parts[k % 2] += -term if k % 4 > 1 else term
+        if abs(term) < mpmath.mpf(10) ** (-digits - 5):
+            return parts[0], parts[1]
+    return None
+
+
+def _turned(n: Number, u: Number, angle: Number) -> Number:
+    """``J_n(u)\\cos(a-u) - Y_n(u)\\sin(a-u)``: the wave ``J_n(u)`` with the angle ``a`` in the
+    place of ``u``"""
+    parts = _hankel(n, u, mpmath.mp.dps)
+    if parts is None:
+        more = angle - u
+        return mpmath.besselj(n, u) * mpmath.cos(more) - mpmath.bessely(n, u) * mpmath.sin(more)
+    a = angle - mpmath.pi * (2 * n + 1) / 4
+    wave = parts[0] * mpmath.cos(a) - parts[1] * mpmath.sin(a)
+    return mpmath.sqrt(2 / (mpmath.pi * u)) * wave
+
+
+TURNED: Final = {"~besselj": _turned}
+
+
 def _value(f: Expr, env: Env) -> Number:
     if AREAS in env and any(isinstance(n, Integral) for _, n in f.walk()):
         found: dict[Sym, Number] = {}
         f = _without_areas(f, env, found)
         env = {**env, **found}
-    v = mp_value(f, env)
+    v = mp_value(f, env, TURNED)
+    if v is None:
+        v = mp_value(_faded(f, env), env, TURNED)
     if v is None:
         raise UnsupportedError("a function without a value")
     return v
+
+
+def _faded(f: Expr, env: Env) -> Expr:
+    """``f`` with 0 for values that are too small for a number: ``e^{-2x^3}`` at ``10^{150}``"""
+    if isinstance(f, Pow):
+        b, p = mp_value(f.base, env), mp_value(f.exp, env)
+        if b is not None and p is not None and mpmath.im(b) == 0 == mpmath.im(p) and b > 0:
+            return Int(0) if p * mpmath.log(b) < -TINY else f
+    if isinstance(f, Apply) and f.fn == "erfc":
+        u = mp_value(f.args[0], env)
+        if u is not None and mpmath.im(u) == 0 and u > mpmath.sqrt(TINY):
+            return Int(0)
+    children = f.children()
+    new = tuple(_faded(c, env) for c in children)
+    return f if new == children else f.rebuild(new)
 
 
 # -- integrals up to x ------------------------------------------------------------------------
@@ -217,7 +269,8 @@ class Areas:
 # -- waves ------------------------------------------------------------------------------------
 @dataclass(frozen=True)
 class Waves:
-    """``f`` with waves that do not end: ``\\sin(cx^p + d)`` for one ``p``"""
+    """``f`` with waves that do not end: ``\\sin(cx^p + d)`` and ``J_n(cx^p + d)`` for one
+    ``p``"""
 
     apart: Expr
     """``f`` with the letter :data:`PHASE` for ``x^p`` in the waves"""
@@ -231,15 +284,21 @@ class Waves:
 PHASE: Final = Sym("~phase")
 
 
+def angle_in(e: Expr, x: Sym) -> Expr | None:
+    """``u`` for ``\\sin u``, ``\\cos u`` and ``J_n(u)``"""
+    if not isinstance(e, Apply) or e.fn not in ("sin", "cos", "besselj"):
+        return None
+    u = e.args[-1]
+    return None if u.free_of(x) or not all(a.free_of(x) for a in e.args[:-1]) else u
+
+
 def waves(f: Expr, x: Sym, env: Env, end: int) -> Waves | None:
     """``end`` 1: for large ``x``; -1: next to 0"""
     found: dict[Expr, tuple[Number, Number]] = {}
     powers: list[Number] = []
     for _, n in f.walk():
-        if not (isinstance(n, Apply) and n.fn in ("sin", "cos")) or n.args[0].free_of(x):
-            continue
-        u = n.args[0]
-        if u in found:
+        u = angle_in(n, x)
+        if u is None or u in found:
             continue
         p = _slope([_size(u, {**env, x: mpmath.mpf(10) ** (end * k)}) for k in FAR], FAR, end)
         if end * p <= mpmath.mpf(1) / 1000:
@@ -292,6 +351,12 @@ def _with_phase(f: Expr, angles: Mapping[Expr, _Angle]) -> Expr:
     if isinstance(f, Apply) and f.fn in ("sin", "cos") and f.args[0] in angles:
         a = angles[f.args[0]]
         return Apply(f.fn, (Add((Mul((_exact(a.c), PHASE)), _exact(a.d))),))
+    if isinstance(f, Apply) and f.fn == "besselj" and f.args[1] in angles:
+        n, u = f.args
+        a = angles[u]
+        if a.c < 0:
+            raise UnsupportedError("a Bessel function of a negative number")
+        return Apply("~besselj", (n, u, Add((Mul((_exact(a.c), PHASE)), _exact(a.d)))))
     children = f.children()
     new = tuple(_with_phase(c, angles) for c in children)
     return f if new == children else f.rebuild(new)
@@ -526,10 +591,7 @@ class Values:
             return []
         groups: tuple[list[Expr], list[Expr]] = ([], [])
         for t in f.terms:
-            wavy = any(
-                isinstance(n, Apply) and n.fn in ("sin", "cos") and not n.free_of(self.x)
-                for _, n in t.walk()
-            )
+            wavy = any(angle_in(n, self.x) is not None for _, n in t.walk())
             groups[wavy].append(t)
         if not all(groups):
             return []

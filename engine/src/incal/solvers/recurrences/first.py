@@ -342,15 +342,41 @@ def _fixed_point(f: _First) -> Solution | None:
 def _less(e: Expr, value: Expr) -> Expr:
     """``a_n + 1`` for ``a_n - (-1)``"""
     minus = worked(neg(value))
-    return add(e, *(minus.terms if isinstance(minus, Add) else (minus,)))
+    own = () if e == Int(0) else (e,)
+    return add(*own, *(minus.terms if isinstance(minus, Add) else (minus,)))
 
 
 def _back(inner: Expr, value: Expr, n: Sym) -> Expr:
     """``b_n + L``"""
     whole = flat(inner, value)
     if any(s != n for s in whole.free_symbols()) or value_is_root(value, n):
-        return positive_first(whole)
+        return _in_one_fraction(positive_first(whole))
     return shortest(whole)
+
+
+def _in_one_fraction(e: Expr) -> Expr:
+    """``\\frac{r^n - 1}{r - 1}`` for ``r^n\\frac{1}{r - 1} - \\frac{1}{r - 1}``"""
+    if not isinstance(e, Add):
+        return e
+    tops: list[Expr] = []
+    below: set[Expr] = set()
+    for t in e.terms:
+        u = t.arg if isinstance(t, Neg) else t
+        parts = u.factors if isinstance(u, Mul) else (u,)
+        inner = [x.arg if isinstance(x, Neg) else x for x in parts]
+        fractions = [x for x in inner if isinstance(x, Frac)]
+        if len(fractions) != 1 or not fractions[0].den.free_symbols():
+            return e
+        (one,) = fractions
+        below.add(one.den)
+        kept = [one.num if x is one else x for x in inner]
+        kept = [x for x in kept if x != Int(1)] or [Int(1)]
+        top = mul(*kept) if len(kept) > 1 else kept[0]
+        turns = isinstance(t, Neg) != (sum(isinstance(x, Neg) for x in parts) % 2 == 1)
+        tops.append(neg(top) if turns else top)
+    if len(below) != 1:
+        return e
+    return Frac(positive_first(add(*tops)), below.pop())
 
 
 def value_is_root(value: Expr, n: Sym) -> bool:

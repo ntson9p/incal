@@ -144,7 +144,7 @@ def _invert(w: Work, f: Expr, depth: int) -> Found:
     fraction = read_fraction(w, g) or read_fraction(w, neat(g))
     if fraction is not None:
         return _fraction(w, f, fraction, depth)
-    for way in (_long_table, _shifted, _by_derivative, _apart, _divided_by_s):
+    for way in (_long_table, _shifted, _completed, _by_derivative, _apart, _divided_by_s):
         got_ = way(w, f, depth)
         if got_ is not None:
             return got_
@@ -755,6 +755,31 @@ def _shifted(w: Work, f: Expr, depth: int) -> Found | None:
         way = inner.inside(lambda y, e=e: product(e, y))  # type: ignore[misc]
         out = Found(goal, way.value, (first, *way.steps))
         return out.then(short_sum(way.value, w.t), lambda p, q: step("simplify", p, q, {}))
+    return None
+
+
+def _completed(w: Work, f: Expr, depth: int) -> Found | None:
+    """``\\frac{1}{\\sqrt{(s+1)^2+4}}`` for ``\\frac{1}{\\sqrt{s^2+2s+5}}``"""
+    for _, n in f.walk():
+        if not isinstance(n, Add) or n.free_of(w.s) or Pow(w.s, Int(2)) not in n.terms:
+            continue
+        r = read_fraction(w, quotient(ONE, n))
+        if r is None or len(r.factors) != 1 or r.factors[0].gamma is None:
+            continue
+        x = r.factors[0]
+        if gone(x.at) or x.times != 1 or neat(r.lead) != ONE:
+            continue
+        square_ = Factor(x.at, x.gamma, 1).base(w.s)
+        new = substitute(f, {n: square_})
+        try:
+            got = _shifted(w, new, depth + 1)
+        except LaplaceError:
+            continue
+        if got is None:
+            continue
+        goal = w.back(f)
+        first = step("square-root", goal, got.start, {"square": Eq(n, square_)})
+        return Found(goal, got.value, (first, *got.steps))
     return None
 
 

@@ -255,6 +255,8 @@ def _function_growth(f: Apply, t: Sym) -> tuple[Expr, ...]:
         return _power_growth(Pow(_E, f.args[0]), t)
     if f.fn in _BOUNDED and len(f.args) == 1:
         return (_ZERO,)
+    if f.fn == "besselj" and f.args[0].free_of(t):  # for t > 0, with an order of 0 or more
+        return (_ZERO,)
     if f.fn == "abs":
         return growth(f.args[0], t)
     if f.fn in {"sinh", "cosh", "Ei", "Shi", "Chi"}:

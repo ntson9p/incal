@@ -28,6 +28,8 @@ fourier-integrals = We work out every integral on its own. Here \(i\) is a const
     .title = Work out the integrals
 fourier-integral-real = We work out the integral.
     .title = Work out the integral
+fourier-integrals-real = We work out every integral on its own.
+    .title = Work out the integrals
 fourier-one-denominator = We write everything over one denominator and use \(i^2 = -1\).
     .title = Put the fractions together
 fourier-one-integral = The result is { $value }.

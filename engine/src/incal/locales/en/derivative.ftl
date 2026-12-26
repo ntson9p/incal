@@ -165,6 +165,9 @@ diff-hyp2f1 = Differentiating the hypergeometric series term by term raises each
 diff-uppergamma = The upper incomplete gamma function is an integral from its argument to infinity, so its derivative is minus the integrand there: { $formula }.
     .title = Derivative of the incomplete gamma function
 
+diff-besselj = The derivative of the Bessel function of order 0 is minus the one of order 1. For the order n it is half of the difference of the ones of order n − 1 and n + 1: { $formula }.
+    .title = Derivative of the Bessel function
+
 diff-expint = The derivative of the exponential integral of order n is minus the one of order n − 1, which for n = 1 is an exponential divided by the variable: { $formula }.
     .title = Derivative of the exponential integral
 

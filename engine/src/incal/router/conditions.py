@@ -164,6 +164,8 @@ def with_conditions(problem: Problem, conditions: tuple[Expr, ...], shown: Expr)
         variable=None if variable is None else known.get(variable, variable),
         shown=shown,
         given=tuple(with_signs(c, known) for c in given),
+        exists=tuple(with_signs(c, known) for c in problem.exists),
+        period=None if problem.period is None else with_signs(problem.period, known),
         values=tuple(replace(g, value=with_signs(g.value, known)) for g in problem.values),
         edges=tuple(
             Ne(with_signs(c.lhs, known), with_signs(c.rhs, known)) for c in edges(conditions)

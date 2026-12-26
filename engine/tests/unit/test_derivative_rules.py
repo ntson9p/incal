@@ -119,6 +119,7 @@ SPECIAL: list[Expr] = [
     Apply("hyp2f1", (_HALF, _THIRD, Int(2), x)),
     Apply("uppergamma", (_HALF, x)),
     Apply("expint", (Int(2), x)),
+    Apply("besselj", (Int(2), x)),
 ]
 """One problem for each special-function entry (tested in depth in
 test_special_functions.py)."""
