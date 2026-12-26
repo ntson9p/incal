@@ -20,11 +20,14 @@ from incal.ir.nodes import (
     Ge,
     Gt,
     Int,
+    Lt,
+    Mul,
     Ne,
     Neg,
     Sym,
     Transform,
 )
+from incal.ir.normal import rational_value
 from incal.ir.subst import free_letters
 from incal.pipeline_analysis import unsolved
 from incal.pipeline_recurrence import Note
@@ -40,6 +43,7 @@ from incal.solvers.laplace.common import (
     LaplaceError,
     Work,
     minus,
+    product,
     tidy,
     total,
     with_time,
@@ -54,7 +58,7 @@ from incal.verify.constants import UndecidedError, UnsupportedError
 from incal.verify.odes import Given
 from incal.verify.positive import sign_where
 from incal.verify.transform_none import Pole, TooFast, has_no_function, why_none
-from incal.verify.transform_terms import image, largest
+from incal.verify.transform_terms import image, is_zero, largest
 from incal.verify.transforms import Answer, Checker, Question, check_answer, growth, worst
 
 KINDS: Final = ("transform",)
@@ -207,7 +211,8 @@ def _region(w: Work, q: Question, found: Found) -> tuple[Answer, tuple[Expr, ...
             raise LaplaceError("laplace-unknown") from None
     above = tuple(worked_out(a) for a in above)
     answer = Answer(found.value, above, tuple(w.needs))
-    where: tuple[Expr, ...] = tuple(Gt(w.s, a) for a in _shown_bounds(above))
+    known = (*w.conditions, *w.needs)
+    where: tuple[Expr, ...] = tuple(Gt(w.s, a) for a in _shown_bounds(above, known))
     if not above:
         where = tuple(Ne(w.s, z) for z in _holes(found.value, w.s))
     return answer, where
@@ -226,12 +231,38 @@ def minimal(needs: list[Expr]) -> list[Expr]:
     return found
 
 
-def _shown_bounds(above: tuple[Expr, ...]) -> tuple[Expr, ...]:
-    """``|a|`` for ``a`` and ``-a``"""
-    if len(above) == 2 and tidy(total(*above)) == Int(0):
-        letters = [b for b in above if not isinstance(b, Neg)]
-        return (Apply("abs", (letters[0],)),) if letters else above
-    return above
+def _shown_bounds(above: tuple[Expr, ...], conditions: tuple[Expr, ...]) -> tuple[Expr, ...]:
+    """The numbers that can be the largest where the conditions hold: ``a`` for ``a`` and
+    ``-a`` with ``a > 0``, and ``|a|`` without a condition."""
+    letters = {x for b in above for x in free_letters(b)}
+    if len(letters) == 1:
+        (a,) = letters
+        cases = [(*conditions, Gt(a, Int(0))), (*conditions, Lt(a, Int(0)))]
+        if sign_where(a, conditions) != 0:
+            cases = [conditions]
+    else:
+        cases = [conditions]
+    largest_ones = {b for case in cases for b in _largest_where(above, case)}
+    kept = [b for b in above if b in largest_ones]
+    if len(kept) == 2 and is_zero(total(*kept)):
+        plain = [b for b in kept if not isinstance(b, Neg)]
+        return (_size(plain[0]),) if plain else tuple(kept)
+    return tuple(kept)
+
+
+def _largest_where(above: tuple[Expr, ...], conditions: tuple[Expr, ...]) -> list[Expr]:
+    kept = [*above]
+    for b in above:
+        if any(sign_where(total(c, minus(b)), conditions) > 0 for c in kept if c != b):
+            kept.remove(b)
+    return kept
+
+
+def _size(e: Expr) -> Expr:
+    """``2|a|`` for ``2a``"""
+    if isinstance(e, Mul) and rational_value(e.factors[0]) is not None:
+        return product(e.factors[0], Apply("abs", (product(*e.factors[1:]),)))
+    return Apply("abs", (e,))
 
 
 def _holes(value: Expr, s: Sym) -> list[Expr]:

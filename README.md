@@ -24,9 +24,11 @@ is in progress on the branch `phase-5`. The engine in
   other expansions, recurrences and generating functions;
 - differential equations of the first and of a higher order, and systems of two linear
   ones, with starting and boundary values; by power series and decimal values when there is
-  no simple formula, and by Euler's and the Runge–Kutta method.
+  no simple formula, and by Euler's and the Runge–Kutta method;
+- Laplace transforms and their inverses, also of functions in pieces, step functions and
+  impulses, and the differential and integral equations that they solve.
 
-Next are transforms (Laplace, Fourier). The [changelog](CHANGELOG.md) has the
+Next are Fourier series and Fourier, Mellin and Z transforms. The [changelog](CHANGELOG.md) has the
 details, and [`service/`](service/README.md) serves the engine over HTTP.
 
 - Start here: [executive summary](docs/00-executive-summary.md)

@@ -1,4 +1,4 @@
-r"""Inverse Laplace transforms with steps (ADR-0021 §6).
+r"""Inverse Laplace transforms with steps (ADR-0021 §5).
 
 The rules, in the order in which they are tried:
 

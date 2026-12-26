@@ -10,8 +10,9 @@ version is a new `/vN/` and `incal.solution/N`).
 
 ## [Unreleased] — Phase 5, on the branch `phase-5`
 
-Sums and series ([ADR-0019](docs/adr/0019-sums-and-series.md)) and differential
-equations ([ADR-0020](docs/adr/0020-differential-equations.md)). These are
+Sums and series ([ADR-0019](docs/adr/0019-sums-and-series.md)), differential
+equations ([ADR-0020](docs/adr/0020-differential-equations.md)) and Laplace transforms
+([ADR-0021](docs/adr/0021-integral-transforms.md)). These are
 additions to `incal.solution/1`: tasks, rule ids, message keys and error
 keys are open sets. The schema gets one optional field, `answer.values`.
 
@@ -351,6 +352,26 @@ keys are open sets. The schema gets one optional field, `answer.values`.
 - A name in front of a problem: `I = \int x\,dx` is answered `I = \frac{x^2}{2} + C`.
 - `\int \frac{dx}{ax^2+bx+c}` and other quadratics with letters have full steps
   (`int.complete_square`), also with several letters in the constant (`x^2+a^2+b^2`).
+- Laplace transforms and inverse Laplace transforms with full steps (P5.15):
+  `\mathcal{L}\{te^{2t}\}`, `\mathcal{L}^{-1}\{\frac{s+3}{s^2+2s+5}\}`, new tasks `laplace` and
+  `inverse_laplace` for the function alone. The condition says for which `s` the transform
+  exists. When there is none, the answer is why (`laplace-none-…`). Also products with
+  `e^{at}` and `t^n`, quotients by `t`, derivatives, integrals and convolutions
+  (`\mathcal{L}\{t*e^t\}`), periodic functions, `\mathcal{L}\{y''-3y'+2y\},\ y(0)=1,\ y'(0)=2`, and
+  letters with their conditions.
+- The unit step function `u(t-a)`, the unit impulse `\delta(t-a)` and functions in pieces
+  (`cases`) in Laplace transforms and in differential equations. An answer such as
+  `(t-2)u(t-2)` has the same function in pieces as a note (`laplace-in-pieces`). New
+  assumptions `unit-step` and `unit-impulse`, with the other reading `product`. In other
+  problems these functions are refused by name (`route-pieces-later`).
+- Differential equations by the Laplace transform: under `auto` when the right side has a
+  step function, an impulse or pieces (`y''+4y=u(t-2),\ y(0)=0,\ y'(0)=1`), and for every linear
+  equation with constant coefficients under the task `laplace`; systems of two equations;
+  equations with the unknown function under an integral
+  (`y(t)=t+\int_0^t y(\tau)\sin(t-\tau)\,d\tau`). New rule ids `laplace.*`; new
+  error keys `laplace-…`, `route-transform-…`.
+- Words between the items of a list are read as commas:
+  `\int e^{-ax}\,dx \text{ for } a>0`, `y'=y \text{ with } y(0)=1`.
 
 ### Changed
 

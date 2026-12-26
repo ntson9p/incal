@@ -48,6 +48,7 @@ from incal.solvers.odes.common import (
     neat,
     product,
     quotient,
+    shortest,
     terms_of,
     total,
 )
@@ -497,8 +498,13 @@ def worked_out(e: Expr) -> Expr:
     return neat(evaluated(e))
 
 
+def like_joined(e: Expr) -> Expr:
+    """``2a`` for ``a + a``, 0 for ``a - a``"""
+    return shortest(tidy(e), tidy(expand(e))) if free_letters(e) else tidy(e)
+
+
 def _tidied(x: Term) -> Term | None:
-    c, p, rate, speed = worked_out(x.c), neat(x.p), tidy(x.rate), tidy(x.speed)
+    c, p, rate, speed = worked_out(x.c), neat(x.p), like_joined(x.rate), like_joined(x.speed)
     wave = x.wave
     if wave and isinstance(speed, Neg):
         speed = speed.arg
@@ -510,7 +516,7 @@ def _tidied(x: Term) -> Term | None:
         if wave == "sin":
             return None
         wave = ""
-    start = None if x.start is None else tidy(x.start)
+    start = None if x.start is None else like_joined(x.start)
     return Term(c, p, rate, wave, speed if wave else ZERO, start)
 
 

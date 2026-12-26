@@ -67,6 +67,7 @@ from incal.solvers.laplace.common import (
     is_before_zero,
     joined,
     less,
+    like_joined,
     minus,
     neat,
     power,
@@ -187,7 +188,7 @@ def _linear(w: Work, f: Expr, depth: int) -> Found:
     if has_unknown(out.value):
         after = collected(out.value, w.s, is_transform_name(w.names))
         return out.then(after, lambda a, b: step("collect", a, b, {}))
-    short = total(*(rooted(_short(w, v)) for v in values))
+    short = _like_terms(w, [x for v in values for x in terms_of(rooted(_short(w, v)))])
     return out.then(short, lambda a, b: step("simplify", a, b, {}))
 
 
@@ -205,6 +206,21 @@ def _short(w: Work, v: Expr) -> Expr:
                 body = g if c == ONE else total(*(tidy(product(c, x)) for x in g.terms))
                 return product(*fronts, body)
     return tidy(v)
+
+
+def _like_terms(w: Work, terms: Sequence[Expr]) -> Expr:
+    """``\\frac{1}{s}`` for ``\\frac{1}{2s} + \\frac{1}{2s}``"""
+    parts = [split_constant(x, w.s) for x in terms]
+    out: list[tuple[Expr, Expr, Expr | None]] = []
+    for x, (c, g) in zip(terms, parts, strict=True):
+        for i, (d, h, _) in enumerate(out):
+            if g == h:
+                out[i] = (like_joined(total(d, c)), h, None)
+                break
+        else:
+            out.append((c, g, x))
+    kept = [tidy(product(c, g)) if x is None else x for c, g, x in out if c != ZERO]
+    return total(*kept)
 
 
 def _is_delay(e: Expr, s: Sym) -> bool:
@@ -299,7 +315,7 @@ def _collect(w: Work, f: Expr, out: Split, *, below: bool) -> None:
     one = single(w, f) if isinstance(f, (Sym, Pow, Root, Apply)) else None
     if one is not None and one.c == ONE and not one.wave and one.start is None:
         p, rate = (minus(one.p), minus(one.rate)) if below else (one.p, one.rate)
-        out.p, out.rate = tidy(total(out.p, p)), tidy(total(out.rate, rate))
+        out.p, out.rate = like_joined(total(out.p, p)), like_joined(total(out.rate, rate))
         return
     if f == ONE or not depends(f, t):
         if f != ONE:

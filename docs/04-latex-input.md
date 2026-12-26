@@ -122,6 +122,7 @@ The parser yields an IR; the router decides **what to do** with it.
 | `Sum` / `Product` | evaluate / convergence test (infinite) | partial sums |
 | Equation with one unknown | solve | numeric roots |
 | Equation containing `y'`, `\frac{dy}{dx}`, `\dot{x}` or differentials (`x\,dy = y\,dx`) | solve the differential equation (§4.8) | — |
+| `Transform(…)` (`\mathcal{L}\{…\}`) | the transform or its inverse (§4.9) | — |
 | Inequality | solve | — |
 | Set of equations (`cases`) | solve system | — |
 | Plain expression without relations | simplify | factor, expand, derivative, integral, decimal value, (for polynomials) roots |
@@ -623,6 +624,66 @@ values behind a `cases` system.
   letter that is a function and a number), `route-ode-count` (not one equation for
   each function), `route-ode-system` (more than two functions), `route-ode-order`
   (above 10), `route-ode-place`, `route-ode-value-order`, `route-ode-twice`.
+
+### 4.9 Integral transforms: input conventions (Phase 5, [ADR-0021](adr/0021-integral-transforms.md))
+
+Laplace transforms, their inverses, and the equations that they solve, since P5.15. Fourier,
+Mellin and Z transforms come in P5.16; until then `\mathcal{F}`, `\mathcal{M}` and
+`\mathcal{Z}` get a message that says so.
+
+| Problem | LaTeX (examples) | `task` |
+|---|---|---|
+| a transform | `\mathcal{L}\{te^{2t}\}`, `\mathcal{L}[\sin 3t](s)`, `F(s)=\mathcal{L}\{t^2\}` | `auto`, `laplace` |
+| the function alone | `t^2e^{-t}`, `f(t)=\cos 2t` | `laplace` |
+| an inverse transform | `\mathcal{L}^{-1}\{\frac{1}{s^2+4}\}`, `\mathcal{L}\{y\}=\frac{1}{s^2+1}` | `auto`, `inverse_laplace` |
+| the transform alone | `\frac{e^{-2s}}{s^2}`, `Y(s)=\frac{1}{s-1}` | `inverse_laplace` |
+| step functions and impulses | `\mathcal{L}\{(t-1)u(t-1)\}`, `\mathcal{L}\{H(t-2)\}`, `\mathcal{L}\{\delta(t-\pi)\sin t\}` | `auto`, `laplace` |
+| a function in pieces | `\mathcal{L}\{f(t)\},\ f(t)=\begin{cases}t & 0\le t<1\\1 & t\ge 1\end{cases}` | `auto` |
+| a periodic function | `\mathcal{L}\{f(t)\},\ f(t)=t,\ 0\le t<2,\ f(t+2)=f(t)` | `auto` |
+| a function without a formula | `\mathcal{L}\{y''-3y'+2y\},\ y(0)=1,\ y'(0)=2`, `\mathcal{L}\{e^{2t}f(t)\}`, `\mathcal{L}\{(f*g)(t)\}` | `auto` |
+| a differential equation | `y''+4y=u(t-2),\ y(0)=0,\ y'(0)=1`, `y''+y=\delta(t-\pi)` | `auto`, `solve`, `laplace` |
+| … that has another method too | `y''+3y'+2y=e^{-t},\ y(0)=1,\ y'(0)=0` | `laplace` |
+| an integral equation | `y(t)=t+\int_0^t y(\tau)\sin(t-\tau)\,d\tau` | `auto`, `solve`, `laplace` |
+
+- **Letters.** The function has the letter `t` and its transform `s` when nothing else is
+  written. `\mathcal{L}\{x^2\}` is a function of `x`. `\mathcal{L}_t\{…\}` and `(s)` or `(p)`
+  after the brackets name them. All other letters are numbers. When `s` is one of these numbers
+  (`\mathcal{L}\{st\}`), or `t` in an inverse transform, the result has another letter, and the
+  solution lists the assumption `assume-transform-letter`.
+- **Step functions.** `u`, `U`, `H` and `\theta` are step functions, and `\delta` is the unit
+  impulse, in a transform and in a differential equation for another letter, when brackets
+  with the variable follow each time. The solution lists the assumption `unit-step` or
+  `unit-impulse` (other reading: `product`). `\mathcal{U}(t-2)`,
+  `\operatorname{Heaviside}(t-2)`, `\operatorname{UnitStep}(t-2)`,
+  `\operatorname{DiracDelta}(t-2)` and `u_{2}(t)` need no assumption. The answer uses the name
+  in the question.
+- **Pieces** stand in `cases`, or one after the other: `f(t)=t,\ 0\le t<1,\ f(t)=1,\ t\ge 1`.
+  The last condition can be `\text{otherwise}`. Without a period there must be a rule for
+  every `t \ge 0` (`laplace-gap`).
+- **After the transform** may follow, in any order: definitions, a period, values at 0 of
+  functions without a formula, conditions on letters, and `t > 0`. After an inverse
+  transform `s > 2` says nothing new.
+- **Words between the items** of a list are read as commas, in every kind of problem:
+  `\text{for}`, `\text{for all}`, `\text{if}`, `\text{when}`, `\text{where}`, `\text{with}`,
+  `\text{given}`, `\text{such that}`, `\text{provided}`. `\text{and}` and `\text{or}` between
+  statements are not (`parse-unsupported-text`).
+- **A star** in `\mathcal{L}\{…\}` is a convolution. It binds like a product, and
+  `(f*g)(t)` is `f*g`. Everywhere else `*` is refused with the hint to write `\cdot`.
+- **Derivatives.** `\mathcal{L}\{y''\}` is `s^2Y(s)-sy(0)-y'(0)`; `Y` is the name for the
+  transform of `y`.
+- **`y(\tau)` under an integral** from 0 to the variable makes `y` an unknown function, without
+  a derivative of its own.
+- Errors in the input: `route-transform-form`, `route-transform-period`,
+  `route-transform-task`, `route-transform-twice` (the task `laplace` for an input that is a
+  transform of the other kind), `route-transform-inside` (a transform in a transform),
+  `route-transform-letter` (`t` in an inverse transform), `route-transform-real` (complex
+  numbers), `route-pieces-later` (step functions, impulses and pieces in other problems).
+- No transform, or no function: `laplace-none-zero`, `laplace-none-pole`,
+  `laplace-none-growth`, `laplace-none-advance`, `laplace-none-limit`, each with a proof.
+  No formula found: `laplace-unknown`, `laplace-unknown-inverse`.
+- An equation that the Laplace transform does not solve (task `laplace`): `laplace-ode-linear`,
+  `laplace-ode-constant`, `laplace-ode-kernel`, `laplace-ode-no-formula`,
+  `laplace-ode-values-count`, `laplace-ode-values-not-one`.
 
 ## 5. Errors
 

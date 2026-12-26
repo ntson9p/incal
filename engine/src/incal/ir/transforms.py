@@ -41,13 +41,21 @@ def transform(kind: str, expr: Expr, var: Sym, target: Expr) -> Transform:
 
 
 def shown_letters(e: Transform) -> tuple[bool, bool]:
-    """Whether the variable and the target have to be written."""
+    """Whether the variable and the target have to be written. A target that is not the
+    usual letter, because the function has that one in it, is written too."""
     inside = {s.name for s in free_letters(e.expr)} | {
         n.fn for _, n in e.expr.walk() if isinstance(n, Apply) and not n.is_known
     }
     variable = default_variable(e.kind, inside)
     target = default_target(e.kind, inside | {variable})
-    return e.var != Sym(variable), e.target != Sym(target)
+    usual = default_target(e.kind, ())
+    return e.var != Sym(variable), e.target != Sym(target) or target != usual
+
+
+def usual_letter_taken(e: Transform) -> bool:
+    r"""``s`` is a number in ``\mathcal{L}\{st\}``, so the transform is a function of ``p``."""
+    usual = Sym(default_target(e.kind, ()))
+    return e.target != usual and usual in free_letters(e.expr)
 
 
 STEPS: Final[dict[str, str]] = {
@@ -100,4 +108,5 @@ __all__ = [
     "step_name",
     "style_of",
     "transform",
+    "usual_letter_taken",
 ]

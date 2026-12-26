@@ -115,6 +115,12 @@ Verification status per step: `passed` (exact or symbolic), `numeric`
   ([13 §3.2](13-wolfram-alpha-parity.md#32-adapter-contract)).
 - **Engines' own mixed output.** Giac can return `[exact, numeric]` pairs
   whose exact part is wrong. Never take the first element blindly.
+- **A formula for something that does not exist.** Giac and Maxima give a Laplace transform
+  of `e^{t^2}`. A formula alone is no answer: the integral must be shown to exist, and the
+  region belongs to the claim ([ADR-0021](adr/0021-integral-transforms.md) §4).
+- **Test functions with special values hide mistakes.** A step with `y(0)` in it, checked for
+  a function with `y(0) = 0`, passes with a wrong sign. Steps are checked with general
+  functions, and only the step that puts the given values in is checked with these.
 
 ### 1.5 Policy
 

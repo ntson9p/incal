@@ -101,7 +101,7 @@ Difficulty: ★ easy to give human-like steps, ★★ medium, ★★★ hard.
 | Finite/infinite sums | `\sum_{k=1}^{n}k^2` | own rules (telescoping, geometric, formulas) | SymPy `summation` | ★★ | 5 |
 | First-order ODEs (separable, linear, exact, Bernoulli, homogeneous) | `\frac{dy}{dx}=xy` | own rules, one method per form ([ADR-0020](adr/0020-differential-equations.md)) | own check of the equation and of missing solutions; engines | ★★ | 5 |
 | Second-order linear ODEs (const. coeff., undetermined coeff., variation of parameters, Cauchy–Euler) | `y''+3y'+2y=0` | same | same | ★★★ | 5 |
-| Laplace / inverse Laplace transform | `\mathcal{L}\{t e^{t}\}` | table + properties + partial fractions | SymPy | ★★ | 5 |
+| Laplace / inverse Laplace transform | `\mathcal{L}\{t e^{t}\}` | table + properties + partial fractions | own check, no engine ([ADR-0021](adr/0021-integral-transforms.md)) | ★★ | 5 |
 | Double / triple integrals (iterated) | `\int_0^1\int_0^x xy\,dy\,dx` | repeated single-integral steps | SymPy | ★★ | 6 |
 | Gradient, divergence, curl, directional derivative | `\nabla f` | own rules | SymPy | ★ | 6 |
 | Multivariable limits | `\lim_{(x,y)\to(0,0)}` | path tests + polar | SymPy, numeric | ★★★ | 6 |
@@ -152,7 +152,7 @@ Engines: see the oracle portfolio in [13](13-wolfram-alpha-parity.md).
 | Series and asymptotics | Laurent, Puiseux and asymptotic expansions at any point and order | own rules (known-series composition) | SymPy `series`, Maxima, Giac | 3 / 5 |
 | Sums and products | closed forms (Gosper, Zeilberger), infinite sums to constants (ζ, Catalan), infinite products, convergence | own rules (telescoping, known series, partial fractions) + convergence tests | SymPy `summation`, Maxima `simplify_sum`, Giac, FriCAS | 5 |
 | Recurrences | linear recurrences (characteristic equation), generating functions | own rules | SymPy `rsolve`, Maxima `solve_rec` | 5 |
-| Integral transforms | Laplace, Fourier, Mellin, Z-transform and inverses | table + properties + partial fractions | SymPy, Maxima | 5 |
+| Integral transforms | Laplace, Fourier, Mellin, Z-transform and inverses | table + properties + partial fractions | Laplace: own check ([ADR-0021](adr/0021-integral-transforms.md)); others: SymPy, Maxima | 5 |
 | Optimization | extrema of one/several variables, constrained (Lagrange multipliers), linear programming | own rules (critical points, Hessian test, Lagrange system) | SymPy, Giac | 4 |
 | Named numerical methods | Newton, bisection, secant, trapezoid, Simpson, Euler, Runge–Kutta — with iteration tables | own implementations (mpmath), every iteration a step | mpmath | 4 / 5 |
 | Complex analysis | poles, residues, Laurent series, residue-theorem integrals, harmonic conjugates | own rules | SymPy, Maxima | 6 |

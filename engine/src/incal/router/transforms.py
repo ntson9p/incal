@@ -41,7 +41,7 @@ from incal.ir.nodes import (
     Tuple,
 )
 from incal.ir.subst import free_letters, substitute
-from incal.ir.transforms import default_target, default_variable
+from incal.ir.transforms import default_target, default_variable, usual_letter_taken
 from incal.router import conditions
 from incal.router.odes import place_of
 from incal.router.pieces import is_everywhere, joined_pieces
@@ -100,6 +100,7 @@ def transform_problem(expr: Expr, task: str) -> Problem:
         period=period,
         periodic=periodic,
         values=values,
+        notes=("assume-transform-letter",) if usual_letter_taken(goal) else (),
     )
     if given:
         found = conditions.with_conditions(problem, given, expr)

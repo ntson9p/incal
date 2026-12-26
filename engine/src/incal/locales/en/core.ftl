@@ -54,3 +54,4 @@ solve-out-of-memory = Solving this problem needs more memory than the solver may
 ## Routing assumptions
 
 assume-explicit-function = We read the equation as y given as a function of x and find dy/dx.
+assume-transform-letter = The usual letter for the result, s for a transform and t for an inverse transform, stands for a number in this problem. So the result is a function of another letter, written in brackets after the transform.
