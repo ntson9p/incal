@@ -888,7 +888,9 @@ def _needs_cdot(prev: Expr, prev_plain: str, nxt_plain: str) -> bool:
     if isinstance(prev, Transform) and prev_plain.endswith("}"):
         return nxt_plain.startswith(("(", "\\left("))  # not \\mathcal{L}\\{f\\} at (s + 1)
     head = prev.base if isinstance(prev, Pow) else prev
-    calls = isinstance(head, Sym) and (head.name in _FUNCTION_LETTERS or head.name == "psi")
+    calls = isinstance(head, Sym) and (
+        head.name in _FUNCTION_LETTERS or head.name in ("psi", "zeta")
+    )
     if calls and nxt_plain.startswith(("(", "\\left(")):
         return True
     if nxt_plain[:1].isdigit() or nxt_plain.startswith("."):

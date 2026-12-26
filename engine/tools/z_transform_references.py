@@ -185,7 +185,7 @@ def check_pairs(row: dict[str, Any]) -> None:
 
 def read(latex: str) -> Any:
     """A sequence with steps in square brackets, or a function of ``z``"""
-    if "[" not in latex or "X" in latex or "Y" in latex:  # zX(z)-zx[0]
+    if "[" not in latex or "z" in latex:  # zX(z)-zx[0]
         return to_sympy(parse_latex(latex, task="inverse_z_transform").expr)
     found = parse_latex(rf"\mathcal{{Z}}\{{{latex}\}}").expr
     assert isinstance(found, Transform)

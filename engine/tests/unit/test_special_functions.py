@@ -1,5 +1,6 @@
 """The special functions of Phase 2.5 (ADR-0016): elliptic integrals,
-``{}_2F_1``, ``Γ(a, x)``, ``E_n``, ``ψ`` and ``ψ^{(n)}``.
+``{}_2F_1``, ``Γ(a, x)``, ``E_n``, ``ψ`` and ``ψ^{(n)}``; and the zeta function
+(ADR-0022 §7).
 
 Expected numbers come from mpmath (the IR's reference, docs/03) or from
 SymPy, never from here; expected derivatives from the SymPy oracle.
@@ -47,6 +48,7 @@ def ap(fn: str, *args: Expr) -> Apply:
         ("expint", 1),
         ("digamma", 2),
         ("polygamma", 1),
+        ("zeta", 2),
     ],
 )
 def test_arity_is_checked(fn: str, count: int) -> None:
@@ -69,6 +71,9 @@ VALUES: list[tuple[Expr, object]] = [
     (ap("expint", Int(3), x), lambda: mpmath.expint(3, T)),
     (ap("digamma", x), lambda: mpmath.digamma(T)),
     (ap("polygamma", Int(2), x), lambda: mpmath.psi(2, T)),
+    (ap("zeta", x), lambda: mpmath.zeta(T)),
+    (ap("zeta", Neg(x)), lambda: mpmath.zeta(-T)),
+    (ap("zeta", add(x, Int(2))), lambda: mpmath.zeta(T + 2)),
 ]
 
 
@@ -97,6 +102,7 @@ def test_quasi_periodic_amplitude() -> None:
     [
         ap("EllipticK", Int(1)),  # logarithmic singularity
         ap("digamma", Neg(Int(2))),  # pole
+        ap("zeta", Int(1)),  # pole
         ap("uppergamma", Int(0), Int(0)),
         ap("expint", Int(1), Int(0)),
         ap("hyp2f1", Int(1), Int(1), Neg(Int(2)), x),  # c a non-positive integer
@@ -240,6 +246,9 @@ LATEX: list[tuple[str, Expr]] = [
     ("\\psi \\cdot (x + 1)", mul(sym("psi"), add(x, Int(1)))),
     ("\\psi^{2} \\cdot (x + 1)", mul(power(sym("psi"), 2), add(x, Int(1)))),
     ("(\\psi(x))^{2}", power(ap("digamma", x), 2)),
+    ("\\zeta(x)", ap("zeta", x)),
+    ("\\Gamma(x)\\zeta(x + 1)", mul(ap("Gamma", x), ap("zeta", add(x, Int(1))))),
+    ("\\zeta \\cdot (x + 1)", mul(sym("zeta"), add(x, Int(1)))),
     ("2E_{1}(x)", mul(Int(2), ap("expint", Int(1), x))),
     (
         "\\operatorname{F}(\\operatorname{F}(x \\mid m) \\mid m)",
@@ -265,6 +274,14 @@ def test_latex_round_trip(source: str, e: Expr) -> None:
         ("\\psi^{(n)}(x)", ap("polygamma", n, x)),
         ("\\operatorname{polygamma}(1, x)", ap("polygamma", Int(1), x)),
         ("\\operatorname{digamma}(x)", ap("digamma", x)),
+        ("\\operatorname{zeta}(x)", ap("zeta", x)),
+        ("\\zeta x", mul(sym("zeta"), x)),
+        ("\\zeta^2(x+1)", mul(power(sym("zeta"), 2), add(x, Int(1)))),
+        # a damping ratio stays a letter in the whole problem
+        (
+            "2\\zeta n x + \\zeta(x+1)",
+            add(mul(Int(2), sym("zeta"), n, x), mul(sym("zeta"), add(x, Int(1)))),
+        ),
     ],
 )
 def test_other_spellings(source: str, e: Expr) -> None:

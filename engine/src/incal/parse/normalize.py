@@ -399,7 +399,7 @@ def _name_token(cmd: Token, name: str, end: int) -> Token:
         return Token(Kind.FN, vocab.OPERATOR_LETTERS[name], cmd.start, end)
     if len(name) == 1 or name in ("Heaviside", "UnitStep", "DiracDelta"):
         return Token(Kind.LETTER, name, cmd.start, end)
-    if name in vocab.FUNCTIONS:
+    if name in vocab.FUNCTIONS or name == "zeta":  # \zeta alone is a letter
         return Token(Kind.FN, vocab.FUNCTION_ALIASES.get(name, name), cmd.start, end)
     if cmd.text == "operatorname":
         raise ParseError(f"Unknown function `{name}`.", (cmd.start, end), "parse-unknown-function")
