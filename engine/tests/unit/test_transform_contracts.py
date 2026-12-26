@@ -201,7 +201,8 @@ def test_values_of_steps_and_pieces(source: str, at: int, value: int | None) -> 
         r"\begin{cases} t, & \text{for } t<2 \\[4pt] 0, & t\ge 2 \end{cases}",
         r"\begin{dcases} t & t<2 \\ 0 & t\ge 2 \\ \end{dcases}",
         r"\left\{\begin{array}{ll} t, & t<2 \\ 0, & t\ge 2 \end{array}\right.",
-        r"\left\{\begin{array}{ll} t, & \mbox{if } t<2 \\ 0, & \mbox{if } t\ge 2 \end{array}\right.",
+        r"\left\{\begin{array}{ll} t, & \mbox{if } t<2 \\ 0, "
+        r"& \mbox{if } t\ge 2 \end{array}\right.",
     ],
 )
 def test_forms_of_functions_in_pieces(source: str) -> None:
