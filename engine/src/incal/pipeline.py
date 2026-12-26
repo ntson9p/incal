@@ -114,6 +114,7 @@ from incal.solvers.derivative import has_derivative, solve_derivative_partial
 from incal.solvers.derivative.variants import solve_implicit, solve_line, solve_point
 from incal.solvers.equation import solve_equation
 from incal.solvers.equation.literal import negated
+from incal.solvers.given import where_given
 from incal.solvers.inequality import inequality_form, is_set_answer, solve_inequality
 from incal.solvers.inequality.forms import is_number
 from incal.solvers.integral import integrate_partial, realify
@@ -130,8 +131,10 @@ from incal.verify import (
     worst_status,
 )
 from incal.verify.check import SymbolicCheck, algebraic_view, derivation_conditions
+from incal.verify.given import in_new_letters, is_settled
 from incal.verify.limits import NO_LIMIT, is_no_limit
 from incal.verify.numeric import numeric_certificate
+from incal.verify.real_values import undefined_part
 from incal.verify.relations import (
     difference,
     domain_conditions,
@@ -315,11 +318,12 @@ def _calculus_outcome(
     integral or limit problem."""
     ctx = Context(
         variable=problem.variable,
+        assumptions=problem.given,
         locale=locale,
         notation=problem.notation,
         fallback=_gap_closer(complete) if use_oracle else None,
     )
-    derivation = _steps(problem, ctx)
+    derivation = where_given(_steps(problem, ctx), ctx)
     clock.lap("steps")
 
     # An integral the rules finish without gaps is decided by its own check
@@ -334,7 +338,7 @@ def _calculus_outcome(
     symbolic = _symbolic_check(integral) if use_oracle else None
     clock.lap("oracle")
 
-    derivation = verify_derivation(derivation, symbolic)
+    derivation = verify_derivation(derivation, symbolic, given=problem.given)
     checker = _checker(problem, ctx)
     outcome = _decide(
         _goal_value(problem),
@@ -343,6 +347,7 @@ def _calculus_outcome(
         symbolic,
         _comparator(problem, symbolic),
         checker=checker,
+        given=problem.given,
     )
     if native and use_oracle and outcome.verification["status"] == VStatus.UNKNOWN.value:
         # Quadrature could not check the answer (an oscillating or slowly
@@ -356,10 +361,36 @@ def _calculus_outcome(
                 symbolic,
                 _comparator(problem, symbolic),
                 checker=checker,
+                given=problem.given,
             )
+    outcome = _with_edges(problem, outcome)
     if problem.kind == "integral":
         outcome = _with_constant(problem, outcome, symbolic)
     return outcome
+
+
+def _with_edges(problem: Problem, outcome: _Outcome) -> _Outcome:
+    """For ``c \\le 0`` the answer was found with ``c < 0``. Where it is not the answer at
+    ``c = 0`` too, ``c \\ne 0`` is stated."""
+    answer = outcome.answer
+    goal = _goal_value(problem)
+    if answer is None or goal is None or not problem.edges:
+        return outcome
+    compare = _comparator(problem, None)
+
+    def holds_at_edge(edge: Ne) -> bool:
+        if not isinstance(edge.lhs, Sym) or edge.rhs.contains(edge.lhs):
+            return False
+        place: dict[Expr, Expr] = {edge.lhs: edge.rhs}
+        there = substitute(answer, place)
+        if undefined_part(there) is not None:
+            return False
+        where = tuple(substitute(c, place) for c in problem.given if c.free_of(edge.lhs))
+        check = compare(substitute(goal, place), there, where)
+        return check.status in (VStatus.PASSED, VStatus.NUMERIC)
+
+    missing = tuple(e for e in problem.edges if not holds_at_edge(e))
+    return replace(outcome, conditions=(*outcome.conditions, *missing))
 
 
 @dataclass(frozen=True)
@@ -531,7 +562,7 @@ def _with_constant(problem: Problem, outcome: _Outcome, symbolic: SymbolicCheck 
             focus_after=((),),
         )
         # The whole result holds where the solution's conditions do.
-        where = (*derivation_conditions(steps), *outcome.conditions)
+        where = (*problem.given, *derivation_conditions(steps), *outcome.conditions)
         steps = (*steps, verify_step(last, symbolic, where))
     return replace(outcome, steps=steps, answer=answer, alt=alt)
 
@@ -570,6 +601,7 @@ def _decide(
     compare: Compare | None = None,
     *,
     checker: Checker | None = None,
+    given: tuple[Expr, ...] = (),
 ) -> _Outcome:
     if compare is None:
 
@@ -583,7 +615,7 @@ def _decide(
         found = found if is_no_limit(d.result) else None
     stated = derivation_conditions(d.steps)
     extra = () if found is None else tuple(c for c in found.conditions if c not in stated)
-    where = (*stated, *extra)
+    where = (*given, *stated, *extra)
     step_status = worst_status(d.steps) if d.steps else None
     steps_ok = step_status is not None and step_status != VStatus.FAILED
     # A part closed by the oracle (a gap step inside a sub-problem) makes the
@@ -610,7 +642,7 @@ def _decide(
                 # The oracle's conditions leave too little room next to the
                 # steps' own (``ab > 0`` against ``-ab > 0``): judge the
                 # steps on their own.
-                whole = compare(goal, d.result, stated)
+                whole = compare(goal, d.result, (*given, *stated))
                 if whole.status != VStatus.FAILED:
                     doc = _vdoc(
                         _weakest(step_status, whole.status), f"steps; {whole.method}{gap_note}"
@@ -648,11 +680,11 @@ def _decide(
             )
 
     if found is not None and oracle_answer is not None and goal is not None:
-        check = compare(goal, oracle_answer, found.conditions)
+        check = compare(goal, oracle_answer, (*given, *found.conditions))
         if check.status != VStatus.FAILED:
             return _Outcome(
                 "answer_only",
-                _checked(goal, oracle_answer, found, symbolic, checker),
+                _checked(goal, oracle_answer, found, symbolic, checker, given),
                 oracle_answer,
                 None,
                 _vdoc(check.status, f"{found.source} answer; {check.method}"),
@@ -675,12 +707,13 @@ def _checker(problem: Problem, ctx: Context) -> Checker | None:
     return lambda answer: antiderivative_check(answer, integral.expr, integral.var, ctx)
 
 
-def _checked(
+def _checked(  # noqa: PLR0917 - the answer and what its check needs
     goal: Expr,
     answer: Expr,
     found: _Found,
     symbolic: SymbolicCheck | None,
     checker: Checker | None,
+    given: tuple[Expr, ...] = (),
 ) -> tuple[Step, ...]:
     """An engine's answer shown alone, as one gap step with its check
     derivation under it; no steps when there is no check that verifies."""
@@ -688,7 +721,9 @@ def _checked(
     if check is None:
         return ()
     gap = verify_step(
-        _gap_step(goal, answer, found.engine, found.conditions, check), symbolic, found.conditions
+        _gap_step(goal, answer, found.engine, found.conditions, check),
+        symbolic,
+        (*given, *found.conditions),
     )
     ok = gap.verification is not None and gap.verification.status != VStatus.FAILED
     return (gap,) if ok and gap.children else ()
@@ -711,7 +746,7 @@ def _oracle_gap(expr: Expr, complete: bool, ctx: Context) -> Derivation | None:
     from incal import oracle  # noqa: PLC0415 - SymPy loads lazily
 
     if isinstance(expr, Integral) and expr.lower is None:
-        found = _oracle_antiderivative(expr, complete)
+        found = _oracle_antiderivative(expr, complete, ctx.assumptions)
         if found is None:
             return None
         check = antiderivative_check(found.value, expr.expr, expr.var, ctx)
@@ -779,18 +814,23 @@ def _oracle_answer(problem: Problem, complete: bool) -> _Found | None:
     from incal.oracle import answers  # noqa: PLC0415 - engines start lazily
 
     goal = problem.goal
+    letters = _Letters.of(problem.given)
     if problem.kind == "integral":
-        return _oracle_integrals(goal, complete)
+        return _oracle_integrals(goal, complete, problem.given)
     if problem.kind == "definite" and isinstance(goal, Integral):
-        assert goal.lower is not None and goal.upper is not None
+        asked = letters.new(goal)
+        assert isinstance(asked, Integral)
+        assert asked.lower is not None and asked.upper is not None
         definite = answers.definite_integral(
-            goal.expr, goal.var, goal.lower, goal.upper, complete=complete
+            asked.expr, asked.var, asked.lower, asked.upper, complete=complete
         )
         if definite is None:
             return None
-        return _Found(definite.value, definite.engine, definite.conditions)
+        return letters.old(_Found(definite.value, definite.engine, definite.conditions))
     if problem.kind == "limit" and isinstance(goal, Limit):
-        return _oracle_limit(goal, complete)
+        asked = letters.new(goal)
+        assert isinstance(asked, Limit)
+        return letters.old(_oracle_limit(asked, complete))
     try:
         if problem.kind == "line" and problem.line is not None:
             ln = problem.line
@@ -810,6 +850,42 @@ def _oracle_answer(problem: Problem, complete: bool) -> _Found | None:
     except (oracle.OracleError, TypeError, ValueError, NotImplementedError):
         return None
     return None
+
+
+@dataclass(frozen=True)
+class _Letters:
+    """What the question gives, told to the engines: they get ``p = 1 + p_1`` with ``p_1 > 0``
+    for ``p > 1``, and their answer is written with ``p`` again."""
+
+    given: tuple[Expr, ...] = ()
+    values: Mapping[Expr, Expr] = field(default_factory=dict)
+    meaning: Mapping[Expr, Expr] = field(default_factory=dict)
+
+    @staticmethod
+    def of(given: tuple[Expr, ...], *variables: Sym) -> _Letters:
+        """Conditions on ``variables`` are left out: only the check of the answer has them."""
+        if not given:
+            return _Letters()
+        letters = in_new_letters(given, variables)
+        return _Letters(given, letters.values, letters.meaning)
+
+    def new(self, e: Expr) -> Expr:
+        return substitute(e, self.values)
+
+    def old(self, found: _Found | None) -> _Found | None:
+        """The answer in the letters of the question, without the conditions it gives. An
+        answer for another case is none."""
+        if found is None or not self.given:
+            return found
+        conditions = [substitute(c, self.meaning) for c in found.conditions]
+        settled = [is_settled(c, self.given) for c in conditions]
+        if False in settled:
+            return None
+        value = found.value
+        if any(value.contains(s) for s in self.meaning):
+            value = simplified(substitute(value, self.meaning))
+        rest = tuple(c for c, known in zip(conditions, settled, strict=True) if not known)
+        return replace(found, value=value, conditions=rest)
 
 
 def _oracle_limit(goal: Limit, complete: bool) -> _Found | None:
@@ -858,7 +934,7 @@ def _sympy(value: Expr) -> _Found:
     return _Found(value, ORACLE_NAME)
 
 
-def _oracle_integrals(goal: Expr, complete: bool) -> _Found | None:
+def _oracle_integrals(goal: Expr, complete: bool, given: tuple[Expr, ...] = ()) -> _Found | None:
     """``goal`` with every indefinite integral replaced by the oracle's
     antiderivative."""
     out = goal
@@ -871,7 +947,7 @@ def _oracle_integrals(goal: Expr, complete: bool) -> _Found | None:
         if at is None:
             return _Found(out, ", ".join(engines) or ORACLE_NAME, tuple(conditions))
         path, node = at
-        found = _oracle_antiderivative(node, complete)
+        found = _oracle_antiderivative(node, complete, given)
         if found is None:
             return None
         engines[found.engine] = None
@@ -879,19 +955,25 @@ def _oracle_integrals(goal: Expr, complete: bool) -> _Found | None:
         out = out.replace_at(path, found.value)
 
 
-def _oracle_antiderivative(node: Integral, complete: bool) -> _Found | None:
+def _oracle_antiderivative(
+    node: Integral, complete: bool, given: tuple[Expr, ...] = ()
+) -> _Found | None:
     """The portfolio's antiderivative, made real where the integrand is real
     (``\\ln x`` → ``\\ln|x|``) when it is not already, else ``None``."""
     from incal.oracle import answers  # noqa: PLC0415 - engines start lazily
 
-    found = answers.antiderivative(node.expr, node.var, complete=complete)
+    letters = _Letters.of(given, node.var)
+    answer = answers.antiderivative(letters.new(node.expr), node.var, complete=complete)
+    if answer is None:
+        return None
+    found = letters.old(_Found(answer.value, answer.engine, answer.conditions))
     if found is None:
         return None
-    where = found.conditions
+    where = (*given, *found.conditions)
     for candidate in dict.fromkeys((found.value, realify(found.value))):
         check = equivalent_up_to_constant(node, candidate, node.var, None, where)
         if check.status != VStatus.FAILED:
-            return _Found(candidate, found.engine, where)
+            return replace(found, value=candidate)
     return None
 
 

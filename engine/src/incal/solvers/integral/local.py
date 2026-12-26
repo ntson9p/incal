@@ -20,10 +20,10 @@ from incal.solvers.integral.table import table_entry
 _f, _g, _c = Sym("f"), Sym("g"), Sym("c")
 
 
-def table(node: Integral, _ctx: Context) -> Step | None:
+def table(node: Integral, ctx: Context) -> Step | None:
     """A table entry, for ``x`` or a linear argument."""
     x, f = node.var, node.expr
-    entry = table_entry(f, x)
+    entry = table_entry(f, x, ctx.assumptions)
     if entry is None:
         return None
     if entry.linear:

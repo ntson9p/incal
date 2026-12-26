@@ -25,6 +25,10 @@ Phase 3 adds limits (docs/04 §4.3):
 * ``auto`` and ``limit``: ``\\lim_{x\\to a} f``, one-sided
   (``a^{+}``, ``a^{-}``) or at ``\\pm\\infty``.
 
+Integrals, limits and derivatives take conditions on their letters after a comma,
+``\\int \\frac{dx}{x^2+a^2},\\ a > 0`` (:mod:`incal.router.conditions`), and an integral or a
+limit can have a name, ``I = \\int x\\,dx``.
+
 Phase 4 adds equations (ADR-0017):
 
 * ``auto`` and ``solve``: an equation in one unknown, solved for it over
@@ -53,6 +57,7 @@ Phase 5 adds sums and series (ADR-0019, :mod:`incal.router.series`):
 
 from __future__ import annotations
 
+from dataclasses import replace
 from fractions import Fraction
 from typing import Final
 
@@ -70,18 +75,20 @@ from incal.ir.nodes import (
     Expr,
     Ge,
     Gt,
+    In,
     Integral,
     Le,
     Limit,
     Lt,
     Meta,
     Ne,
+    Or,
     Sym,
     Tuple,
 )
 from incal.ir.normal import rational_value
 from incal.ir.subst import substitute
-from incal.router import analysis, ode_tables, odes, recurrences, series
+from incal.router import analysis, conditions, ode_tables, odes, recurrences, series
 from incal.router.problem import (
     Iteration,
     Problem,
@@ -90,6 +97,7 @@ from incal.router.problem import (
 )
 from incal.solvers.derivative.variants import Implicit, Line, dependent
 from incal.verify import equivalent
+from incal.verify.evaluate import KNOWN_FUNCTIONS
 
 MAX_DERIVATIVE_ORDER = 10
 """The highest order of a derivative the solvers take on. Each order is a
@@ -120,6 +128,8 @@ TASKS = (
 METHODS: Final = ("newton", "bisection", "secant", "fixed_point")
 """Named numerical methods (ADR-0017 §9): each a task."""
 
+_STATEMENTS: Final = (And, Claim, Eq, Ge, Gt, In, Le, Lt, Ne, Or)
+
 MAX_ITERATIONS: Final = 60
 """The most iterations a method takes (``n = 4`` asks for 4)."""
 
@@ -138,6 +148,10 @@ def route(expr: Expr, task: str = "auto") -> Problem:
         return series.series_problem(expr, task)
     if series.has_sums(expr):
         return series.sum_problem(expr, task)
+    asked = conditions.asked(expr, task)
+    if asked is not None:
+        problem = route(asked.problem, task)
+        return conditions.with_conditions(problem, asked.conditions, expr)
     if (
         isinstance(expr, Limit)
         and expr.var.domain is Domain.INTEGER
@@ -202,6 +216,10 @@ def route(expr: Expr, task: str = "auto") -> Problem:
         return _equation_problem(expr)
     if task == "auto" and is_inequality(expr):
         return _equation_problem(expr)
+    said = _named_value(expr) if task in ("auto", "integrate", "limit") else None
+    if said is not None:
+        name, value = said
+        return replace(route(value, task), answer_lhs=name, shown=expr)
     if isinstance(expr, Limit) and task in ("auto", "limit"):
         return Problem("limit", expr, expr.var, kind="limit")
     if task == "limit":
@@ -262,11 +280,31 @@ def _integral_problem(expr: Expr, task: str) -> Problem | None:
             for _, n in expr.walk()
         ):
             return None
+        if any(isinstance(n, Tuple) for _, n in expr.walk()):
+            raise conditions.form()
+        if any(isinstance(n, _STATEMENTS) for _, n in expr.walk()):
+            raise RouteError(
+                "route-solve-calculus", "equations with integrals in them are not supported yet"
+            )
         return Problem("integrate", expr, first.var, kind="integral")
     if task != "integrate" or isinstance(expr, (Eq, Tuple)) or _has_calculus(expr):
         return None
     var = choose_variable(expr)
     return Problem("integrate", Integral(expr, var), var, kind="integral")
+
+
+def _named_value(expr: Expr) -> tuple[Expr, Expr] | None:
+    """``(I, \\int x\\,dx)`` for ``I = \\int x\\,dx``: a name for an integral or a limit."""
+    if not isinstance(expr, Eq) or not any(
+        isinstance(n, (Integral, Limit)) for _, n in expr.rhs.walk()
+    ):
+        return None
+    name, value = expr.lhs, expr.rhs
+    if isinstance(name, Sym):
+        return (name, value) if value.free_of(name) else None
+    if isinstance(name, Apply) and name.fn not in KNOWN_FUNCTIONS:
+        return (name, value) if name.fn not in _names(value) else None
+    return None
 
 
 def _has_calculus(e: Expr) -> bool:

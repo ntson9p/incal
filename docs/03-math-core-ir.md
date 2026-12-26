@@ -25,7 +25,7 @@ object, so structural equality and hashing are cheap and memoization is easy).
 | Group | Nodes | Notes |
 |---|---|---|
 | Numbers | `Int(n)`, `Rat(p, q)`, `Dec("2.50")`, `Approx(mpf)` | Exact by default. `Dec` keeps the user's digits. `Approx` only for numeric results, always labelled. |
-| Atoms | `Sym(name, domain)`, `Const(E \| PI \| I \| INF \| NEG_INF \| UNDEFINED)` | `domain`: complex/real/positive/integer/…; default real for single-letter variables in calculus tasks. |
+| Atoms | `Sym(name, domain)`, `Const(E \| PI \| I \| INF \| NEG_INF \| UNDEFINED)` | `domain`: complex/real/positive/negative/integer/…; default real for single-letter variables in calculus tasks; positive or negative where the question says so (`a > 0`, docs/04 §4.2). |
 | Arithmetic | `Add(terms…)`, `Mul(factors…)`, `Neg(x)`, `Frac(num, den)`, `Pow(base, exp)`, `Root(x, n)` | n-ary `Add`/`Mul` keep the **written order**. Subtraction is `Add(a, Neg(b))`; written division is `Frac`, not `Mul(…, Pow(…, -1))`. `Root` keeps `\sqrt{}` / `\sqrt[n]{}` distinct from fractional powers. |
 | Functions | `Apply(fn, args…)` with `fn ∈ {sin, cos, …, ln, log(base), exp, abs, floor, …}` or a user function `f` | `Abs` is `Apply(abs, x)`; `\sin^2 x` is `Pow(Apply(sin, x), 2)` with a printing hint to render as `\sin^2 x`. |
 | Calculus | `Derivative(expr, (var, order)…)`, `Integral(expr, var, lower?, upper?)`, `Limit(expr, var, point, side)`, `Sum(expr, var, lo, hi)`, `Product(…)` | Unevaluated "task" nodes and also intermediate results (an integral still to be done is an `Integral` node). |

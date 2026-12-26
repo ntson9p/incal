@@ -81,6 +81,12 @@ lim-exp-infinity = The exponent { $u } tends to { $inner }, so { $f } tends to {
 lim-exp-minus-infinity = The exponent { $u } tends to { $inner }, so { $f } tends to { $value }.
     .title = Limit of the exponential
 
+lim-exp-above-one = The base { $a } is greater than 1, and the exponent { $u } tends to { $inner }, so { $f } tends to { $value }.
+    .title = Limit of the exponential
+
+lim-exp-below-one = The base { $a } is between 0 and 1, and the exponent { $u } tends to { $inner }, so { $f } tends to { $value }.
+    .title = Limit of the exponential
+
 lim-ln-infinity = { $u } tends to { $inner }, and the logarithm grows without bound (slowly), so { $f } tends to { $value }.
     .title = Limit of the logarithm
 

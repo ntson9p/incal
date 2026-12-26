@@ -39,6 +39,12 @@ route-implicit-variables = Implicit differentiation needs an equation in two var
 
 route-ambiguous-variable = The expression has several variables; we cannot tell which one to differentiate by. Write the derivative explicitly, for example with d/dx.
 
+route-conditions-form = Write one problem, and after it only conditions on its letters, for example \int x^n\,dx,\ n > 0.
+route-conditions-task = Conditions after a comma are read for integrals, limits and derivatives only.
+route-conditions-variable = The variable of a limit, or of an integral between bounds, has no value of its own. Give conditions on the other letters only.
+route-conditions-never = The given conditions exclude each other, or leave single numbers only, so there is nothing to work out.
+route-conditions-value = To give a letter a value, write the value in the problem itself, for example \int x^{ "{" }-1{ "}" }\,dx for \int x^n\,dx with n = -1.
+
 route-order-too-high = Derivatives of order higher than 10 are not supported yet.
 
 solve-too-deep = The expression is nested too deeply for the solver.

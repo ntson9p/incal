@@ -34,8 +34,8 @@ from incal.ir.nodes import (
 )
 from incal.ir.normal import rational_value
 from incal.ir.subst import substitute
-from incal.solvers.odes.common import ONE, ZERO, minus, neat, product, quotient, size, total
-from incal.solvers.odes.series_linear import NoSeriesError, times
+from incal.solvers.odes.common import ONE, ZERO, neat, product, quotient, size, total
+from incal.solvers.odes.series_linear import NoSeriesError, times, with_minus
 from incal.solvers.odes.waves import worked
 from incal.verify.intervals import UnsupportedError, derivative
 from incal.verify.real_values import undefined_at
@@ -283,7 +283,7 @@ def in_front(c: Number, e: Expr) -> Expr:
     if isinstance(c, Fraction):
         return times(c, e)
     if isinstance(c, Neg):
-        return minus(in_front(c.arg, e))
+        return with_minus(in_front(c.arg, e))
     if isinstance(c, Frac):
         return quotient(e if c.num == ONE else product(c.num, e), c.den)
     return product(c, e)

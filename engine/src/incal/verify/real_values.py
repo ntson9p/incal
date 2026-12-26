@@ -255,14 +255,15 @@ def _places(e: Expr) -> Iterator[dict[Sym, Fraction]]:
         yield {s: v if s.domain in _SIGNED else -v for s, v in env.items()}
 
 
-_SIGNED: Final = (Domain.POSITIVE, Domain.INTEGER, Domain.NATURAL)
+_SIGNED: Final = (Domain.POSITIVE, Domain.NEGATIVE, Domain.INTEGER, Domain.NATURAL)
 """Letters whose values are not turned to the other side of 0."""
 
 
 def _place(rng: random.Random, s: Sym) -> Fraction:
     if s.domain in (Domain.INTEGER, Domain.NATURAL):
         return Fraction(rng.randint(1, 12))
-    return Fraction(rng.randint(7, 40), rng.choice((7, 9, 11)))
+    v = Fraction(rng.randint(7, 40), rng.choice((7, 9, 11)))
+    return -v if s.domain is Domain.NEGATIVE else v
 
 
 # -- what each node needs ------------------------------------------------------------------------

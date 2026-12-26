@@ -41,6 +41,21 @@ def test_an_equation_with_its_values(task: str) -> None:
     assert to_latex(found.derivative("y", 0)) == "y"
 
 
+def test_one_condition_for_several_letters() -> None:
+    """``k, M > 0`` says ``k > 0`` and ``M > 0``."""
+    short, long = (
+        route(parse_latex(rf"y'=ky(M-y),\ {c},\ y(0)=1").expr, "auto").ode
+        for c in ("k, M>0", r"k>0,\ M>0")
+    )
+    assert short is not None
+    assert long is not None
+    assert short.conditions == long.conditions
+    assert len(short.conditions) == 2
+    with pytest.raises(RouteError) as error:
+        route(parse_latex(r"y'=ky,\ k").expr, "auto")
+    assert error.value.key == "route-ode-form"
+
+
 def test_the_order_of_the_items_does_not_matter() -> None:
     first = ode("y'=ky,y(0)=y_0,k>0")
     assert ode("k>0,y_0=y(0),y'=ky") == first

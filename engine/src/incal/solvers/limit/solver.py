@@ -355,7 +355,7 @@ def _is_continuous_at(f: Expr, place: int, limit: Expr) -> bool:
 
 def _direct(goal: Limit, ctx: Context) -> Derivation | None:
     """By continuity, or by the facts of :mod:`.analysis` about the body."""
-    at = approach_of(goal)
+    at = approach_of(goal, ctx.assumptions)
     if at is None:
         return _two_sided(goal, ctx)
     return _from_facts(goal, ctx, at)
@@ -392,7 +392,8 @@ def _two_sided(goal: Limit, ctx: Context) -> Derivation | None:
     facts from the right and from the left give the same steps (every
     part shown has the same limit from both sides, so its two-sided limit
     is that value)."""
-    facts = [analyze(goal.expr, Approach(goal.var, goal.point, d)) for d in (1, -1)]
+    sides = [Approach(goal.var, goal.point, d, ctx.assumptions) for d in (1, -1)]
+    facts = [analyze(goal.expr, at) for at in sides]
     if all(f is not None and f.continuous for f in facts):
         conditions = tuple(dict.fromkeys(c for f in facts if f is not None for c in f.conditions))
         if not depends(goal.expr, goal.var):
@@ -400,7 +401,7 @@ def _two_sided(goal: Limit, ctx: Context) -> Derivation | None:
         return _substitute(goal, ctx, conditions)
     if any(f is None or f.value is None for f in facts):
         return None
-    right, left = (_from_facts(goal, ctx, Approach(goal.var, goal.point, d)) for d in (1, -1))
+    right, left = (_from_facts(goal, ctx, at) for at in sides)
     return right if right is not None and right == left else None
 
 

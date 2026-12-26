@@ -238,6 +238,9 @@ int-minus-in-front = The denominator { $q } is negative for every value of the v
 int-complete-square = We complete the square, { $q } = { $square }, to get a form from the table of integrals.
     .title = Complete the square
 
+int-complete-square-letters = We complete the square. To avoid fractions we multiply by { $four } first: \( { $four }({ $q }) = { $square } \). This gives a form from the table of integrals.
+    .title = Complete the square
+
 int-clear-fractions = There is a fraction inside the denominator. We multiply the numerator and the denominator by { $d }: { $f } = { $g }.
     .title = Clear the fraction in the denominator
 

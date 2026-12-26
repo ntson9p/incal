@@ -184,7 +184,13 @@ def _in_powers(p: Poly, u: Expr) -> Expr:
 def times(c: Fraction, e: Expr) -> Expr:
     """``\\frac{3x^5}{40}``"""
     out = quotient(product(num(abs(c.numerator)), e), num(c.denominator))
-    return minus(out) if c < 0 else out
+    return with_minus(out) if c < 0 else out
+
+
+def with_minus(e: Expr) -> Expr:
+    """``-e``, and ``-(x - 1)``: as a power of ``x - 1`` it keeps its brackets."""
+    is_power = isinstance(e, Add) and len(e.terms) == 2 and isinstance(e.terms[0], Sym)
+    return Neg(e) if is_power else minus(e)
 
 
 def in_one_sum(parts: Sequence[Expr]) -> Expr:

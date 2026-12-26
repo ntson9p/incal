@@ -35,6 +35,7 @@ from incal.ir.nodes import (
     Tuple,
 )
 from incal.ir.subst import free_letters, substitute
+from incal.router.conditions import for_each_letter
 from incal.router.problem import Problem, RouteError
 from incal.verify.odes import Given, Ode
 
@@ -67,7 +68,7 @@ def ode_problem(expr: Expr, task: str) -> Problem:
             "route-ode-real", "differential equations with complex numbers are not supported yet"
         )
     items, letter = _read(expr)
-    equations, values, conditions = _sorted_items(items)
+    equations, values, conditions = _sorted_items(for_each_letter(items))
     names = tuple(dict.fromkeys(f.fn for eq in equations for f, _, _ in _differentiated(eq)))
     x = _variable(equations)
     if x.name in names:

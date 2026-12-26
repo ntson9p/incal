@@ -58,7 +58,7 @@ Oracle: SymPy `diff`. Verification: numeric comparison at random points.
 
 | Tier | Source | Coverage expectation | Status in design |
 |---|---|---|---|
-| T0 | table of standard integrals + linearity | basics | native rules |
+| T0 | table of standard integrals + linearity | basics | native rules; also with letters: `\int \frac{dx}{ax^2+bx+c}` by `4a(ax^2+bx+c) = (2ax+b)^2+4ac-b^2` (`incal.solvers.integral.quadratic_letters`) |
 | T1 | textbook methods: derivative-divides, u-substitution, parts (LIATE, tabular, cyclic), trig powers, product-to-sum, partial fractions, completing the square, trig substitution, rationalizing substitutions, Weierstrass, Euler substitutions | all of a standard Calculus II course | **wrap** SymPy 1.15 `manualintegrate` (81/81 in the spike), then port to native rules |
 | T2 | Rubi (~7,500 rules, MIT) | ≈93% of the 106k-integral benchmark | **measured, not used at runtime for now** ([ADR-0016](adr/0016-no-runtime-rubi-provider.md)); the provider interface stays |
 | T3 | oracle answer only (SymPy Risch/Meijer-G/heurisch, Giac, FriCAS) | whatever they solve | `gap` step: "computed by algorithm X" + verified answer |

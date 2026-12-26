@@ -341,6 +341,17 @@ keys are open sets. The schema gets one optional field, `answer.values`.
 - Factorials and binomials of numbers are worked out like other numbers
   (`3!x^2` is `6x^2`), and quotients of factorials cancel.
 
+- Conditions after a comma for integrals, limits and derivatives:
+  `\int \frac{dx}{x^2+c},\ c<0`, `\lim_{n\to\infty} r^n,\ |r|<1`,
+  `\int_0^\infty e^{-ax}\,dx,\ a>0` (docs/04 §4.2). The steps and the answer use them, and
+  what follows from them is not repeated in `conditions`. New error keys:
+  `route-conditions-form`, `route-conditions-value`, `route-conditions-never`,
+  `route-conditions-variable` and `route-conditions-task`. New rule ids
+  `val.abs_given_positive` and `val.abs_given_negative`.
+- A name in front of a problem: `I = \int x\,dx` is answered `I = \frac{x^2}{2} + C`.
+- `\int \frac{dx}{ax^2+bx+c}` and other quadratics with letters have full steps
+  (`int.complete_square`), also with several letters in the constant (`x^2+a^2+b^2`).
+
 ### Changed
 
 - `x^2 = a^2` with letters gives `x = a` or `x = -a`, and `x^2-6ax+9a^2 = b^2` gives
@@ -369,6 +380,17 @@ keys are open sets. The schema gets one optional field, `answer.values`.
   (`undefined-complex-answer`).
 
 ### Fixed
+
+- An integral with a condition after a comma was answered with a list,
+  `\left(\frac{\arctan(\ldots)}{\ldots},\ a > 0\right) + C`. Lists of problems and equations with an
+  integral in them have an error of their own now.
+- Answers of differential equations that are too long to read:
+  `y' = y + \frac{1}{1+y^2},\ y(1) = 1` had more than 30,000 characters and took about a minute. Such
+  an equation has an open integral, or first terms and decimal values, in a few seconds.
+- `\frac{d}{dx}x^2,\ x=3` is the derivative at 3, so 6. The task `differentiate` answered 2, and
+  `auto` refused it.
+- A series about another place keeps its brackets: `y = 1 - (x-1) + \ldots`, not `y = 1 - x + 1 + \ldots`.
+- Conditions of integrals with letters are short: `a \ne 0` and `a > 0`, not `9a^2 > 0` and `4a > 0`.
 
 - Differential equations with a wrong or an incomplete answer (P5.14).
   `\frac{dh}{dt} = -k\sqrt{h},\ h(0) = h_0` had a second solution that does not start at `h_0`;

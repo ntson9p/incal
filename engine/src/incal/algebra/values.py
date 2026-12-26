@@ -22,7 +22,7 @@ from fractions import Fraction
 from math import gcd, isqrt, lcm
 
 from incal.algebra.simplify import simplify
-from incal.algebra.terms import Term, is_positive, read_sum, write_sum
+from incal.algebra.terms import Term, is_positive, read_sum, sign_of, write_sum
 from incal.core.rules import Context, RewriteRule, RuleRegistry
 from incal.core.steps import Level, Param
 from incal.core.strategy import Strategy, attempt, first_rule, label, repeat, seq, somewhere
@@ -33,6 +33,7 @@ from incal.ir.nodes import (
     Apply,
     Const,
     ConstKind,
+    Domain,
     Eq,
     Expr,
     Frac,
@@ -472,6 +473,26 @@ def _abs_negative(e: Expr) -> Expr | None:
     return write_sum([Term(-t.coef, t.factors) for t in terms]) if terms else None
 
 
+def _abs_given_positive(e: Expr) -> Expr | None:
+    """``|x| = x`` where the question gives ``x > 0`` (a letter with a sign)."""
+    if not (isinstance(e, Apply) and e.fn == "abs" and len(e.args) == 1):
+        return None
+    return e.args[0] if _has_given_letters(e) and sign_of(e.args[0]) > 0 else None
+
+
+def _abs_given_negative(e: Expr) -> Expr | None:
+    """``|x| = -x`` where the question gives ``x < 0``."""
+    if not (isinstance(e, Apply) and e.fn == "abs" and len(e.args) == 1):
+        return None
+    if not _has_given_letters(e) or sign_of(e.args[0]) >= 0:
+        return None
+    return write_sum([Term(-t.coef, t.factors) for t in read_sum(e.args[0])])
+
+
+def _has_given_letters(e: Expr) -> bool:
+    return any(s.domain in (Domain.POSITIVE, Domain.NEGATIVE) for s in e.free_symbols())
+
+
 def _abs_argument(e: Expr) -> Expr | None:
     if not (isinstance(e, Apply) and e.fn == "abs" and len(e.args) == 1):
         return None
@@ -843,6 +864,12 @@ HYPERBOLIC = _value_rule("val.hyperbolic", "val-hyperbolic", _hyperbolic_value)
 ABS = _value_rule("val.abs", "val-abs", _abs_value)
 ABS_POSITIVE = _value_rule("val.abs_positive", "val-abs-positive", _abs_positive)
 ABS_NEGATIVE = _value_rule("val.abs_negative", "val-abs-negative", _abs_negative)
+ABS_GIVEN_POSITIVE = _value_rule(
+    "val.abs_given_positive", "val-abs-given-positive", _abs_given_positive
+)
+ABS_GIVEN_NEGATIVE = _value_rule(
+    "val.abs_given_negative", "val-abs-given-negative", _abs_given_negative
+)
 SPECIAL = _value_rule("val.special", "val-special", _special_value)
 ELLIPTIC = _value_rule("val.elliptic", "val-elliptic", _elliptic_value)
 SURD = _value_rule("val.surd", "val-surd", _surd_value)
@@ -865,6 +892,8 @@ VALUE_RULES: tuple[RewriteRule, ...] = (
     ABS,
     ABS_POSITIVE,
     ABS_NEGATIVE,
+    ABS_GIVEN_POSITIVE,
+    ABS_GIVEN_NEGATIVE,
     SPECIAL,
     ELLIPTIC,
 )
@@ -873,6 +902,11 @@ _some_value = somewhere(first_rule(*VALUE_RULES))
 
 exact_values: Strategy = seq(_some_value, repeat(_some_value, limit=500))
 """Every exact value that occurs in an expression put in, and nothing else."""
+
+_given_sign = somewhere(first_rule(ABS_GIVEN_POSITIVE, ABS_GIVEN_NEGATIVE))
+
+known_signs: Strategy = seq(_given_sign, repeat(_given_sign), attempt(simplify))
+"""``|x| = x`` for a letter that the question gives as positive, wherever it occurs."""
 
 evaluate: Strategy = label(
     "evaluate",
@@ -911,6 +945,7 @@ __all__ = [
     "constant_sign",
     "evaluate",
     "exact_values",
+    "known_signs",
     "log_ratio",
     "one_root",
     "pi_multiple",

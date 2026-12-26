@@ -95,6 +95,8 @@ Verification status per step: `passed` (exact or symbolic), `numeric`
   An answer real only for some parameter values (`arctan(x√(ab)/a)/√(ab)`
   for `ab > 0`) is verified under conditions derived from it and shown
   with them ([ADR-0015](adr/0015-answers-under-parameter-conditions.md)).
+  Conditions in the question (`a > 0` after a comma) restrict the values
+  that are drawn in the same way, in every check of the solution.
 - **Numerical cancellation** and points on special sets: use enough precision
   and several points. For a limit, one evaluation per stage is not enough:
   `\frac{\cos t - 1 + t^2/2}{t^4}` loses 512 digits at `t = 10^{-128}`,

@@ -18,6 +18,7 @@ from incal.solvers.integral import (
     hyperbolic,
     local,
     parts,
+    quadratic_letters,
     rational,
     rewrite,
     special,
@@ -41,6 +42,7 @@ configure(
     [*local.LOCAL_RULES, special.special],
     [
         *rewrite.METHODS,
+        *quadratic_letters.METHODS,
         *exponential.METHODS,
         *hyperbolic.METHODS,
         *special.METHODS,

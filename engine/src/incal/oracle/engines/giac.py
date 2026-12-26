@@ -183,6 +183,14 @@ DIALECT = Dialect(
 )
 
 _PAIR_WARNING = "returning both"
+_KNOWN = {
+    Domain.POSITIVE: ">0",
+    Domain.NEGATIVE: "<0",
+    Domain.INTEGER: ",integer",
+    Domain.NATURAL: ",integer",
+}
+"""What ``assume`` is told about a letter."""
+
 _SIDES = "Unidirectional limits are distinct"
 
 
@@ -240,9 +248,9 @@ class GiacEngine(ProcessEngine):
             else:
                 call = f"integrate({f},{v})"
         assumptions = [
-            f"assume({name}>0):;" if s.domain is Domain.POSITIVE else f"assume({name},integer):;"
+            f"assume({name}{_KNOWN[s.domain]}):;"
             for s, name in sorted(names.items(), key=lambda kv: kv[1])
-            if s.domain in (Domain.POSITIVE, Domain.INTEGER, Domain.NATURAL)
+            if s.domain in _KNOWN
         ]
 
         def script(m: Markers) -> str:

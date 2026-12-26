@@ -185,6 +185,45 @@ def factor(d: Poly) -> tuple[Fraction, list[_Factor]] | None:
     return d[-1] / total[-1], factors
 
 
+def is_beyond_roots(f: Expr, x: Sym) -> bool:
+    """``\\frac{1}{x^3 + x + 1}``: the formula of the antiderivative needs the root of a cubic
+    written with square roots inside cube roots, and is some 10,000 characters long.
+    ``x^3 - 2`` has a short root."""
+    found = _quotient(f, x)
+    if found is None or poly.degree(found[1]) < 1:
+        return False
+    n, d = found
+    rest = poly.squarefree(poly.divide(d, poly.gcd(n, d))[0])
+    for r in _rational_roots(rest) if poly.degree(rest) >= 1 else ():
+        rest = poly.divide(rest, (-r, Fraction(1)))[0]
+    if poly.degree(rest) != 3:
+        return False
+    c = poly.monic(rest)  # (x + h)^3 + k has 3h^2 where x^3 + 3hx^2 + px + q has p
+    return c[1] != c[2] ** 2 / 3
+
+
+def _quotient(f: Expr, x: Sym) -> tuple[Poly, Poly] | None:
+    """``N`` and ``D`` with ``f = \\frac{N}{D}``, for a sum of fractions as well."""
+    if isinstance(f, Neg):
+        found = _quotient(f.arg, x)
+        return None if found is None else (poly.scale(found[0], Fraction(-1)), found[1])
+    if isinstance(f, Add):
+        n: Poly = ()
+        d: Poly = (Fraction(1),)
+        for t in f.terms:
+            found = _quotient(t, x)
+            if found is None:
+                return None
+            n = poly.add(poly.mul(n, found[1]), poly.mul(found[0], d))
+            d = poly.mul(d, found[1])
+        return n, d
+    if isinstance(f, Frac):
+        above, below = as_poly(f.num, x), as_poly(f.den, x)
+        return None if above is None or not below else (above, below)
+    whole = as_poly(f, x)
+    return None if whole is None else (whole, (Fraction(1),))
+
+
 def _square_of_quadratic(p: Poly) -> list[_Factor] | None:
     """``p = λ g^2`` with ``g`` quadratic."""
     g = poly.gcd(p, _derivative(p))

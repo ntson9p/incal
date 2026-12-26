@@ -47,6 +47,7 @@ from incal.ir.normal import rational_value
 from incal.ir.subst import free_letters, substitute
 from incal.present.latex import to_latex
 from incal.solvers.analysis import common as analysis
+from incal.solvers.given import under
 from incal.solvers.integral import integrate
 from incal.solvers.integral.common import (
     constant_coefficients,
@@ -54,7 +55,9 @@ from incal.solvers.integral.common import (
     split_constant,
     subproblem,
 )
+from incal.solvers.integral.rational import is_beyond_roots
 from incal.verify.check import equivalent
+from incal.verify.given import one_by_one
 from incal.verify.intervals import UnsupportedError
 from incal.verify.intervals import derivative as rate_of
 from incal.verify.odes import Ode, in_letters, jet
@@ -68,6 +71,10 @@ SURE: Final = (VStatus.PASSED, VStatus.NUMERIC)
 PM: Final = Meta(hints=("pm",))
 MAX_OPEN: Final = 60
 """Longer functions do not stay in an answer as an integral."""
+MAX_FORMULA: Final = 300
+"""Antiderivatives of an engine with more parts are not readable: an answer without a formula
+is better. (The longest ones in the textbook problems have about 130, those with the root of a
+cubic in them some 7,000.)"""
 
 type Found = tuple[Expr, tuple[Step, ...]] | None
 type Integrals = dict[tuple[str, Sym, bool], Found]
@@ -326,13 +333,23 @@ class Question:
             v == known and (same(left, e) or same(minus(left), e)) for e, known in self.missing
         )
 
+    @cached_property
+    def given(self) -> tuple[Expr, ...]:
+        """What the question says about its letters: ``c < 0``."""
+        letters = {*self.ode.letters}
+        return tuple(c for c in one_by_one(self.ode.conditions) if free_letters(c) <= letters)
+
     def _antiderivative(self, f: Expr, v: Sym) -> Found:
         goal = Integral(f, v)
         ctx = replace(self.ctx, variable=v)
-        found = integrate(goal, ctx)
+        found = under(self.given, goal, ctx, integrate) if self.given else integrate(goal, ctx)
         if found is None and self.ctx.fallback is not None:
-            found = self.ctx.fallback(goal, ctx)
-            if found is not None and _is_not_real(found.result):
+            if is_beyond_roots(one_fraction(f, v), v):
+                return None
+            found = self.ctx.fallback(goal, replace(ctx, assumptions=self.given))
+            if found is not None and (
+                size(found.result) > MAX_FORMULA or _is_not_real(found.result)
+            ):
                 return None
         if found is None:
             return None

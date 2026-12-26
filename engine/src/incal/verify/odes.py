@@ -605,6 +605,8 @@ def draw(rng: random.Random, s: Sym, scale: int = 1) -> Fraction:
     if s.domain in (Domain.INTEGER, Domain.NATURAL):
         return Fraction(rng.randint(-6, 6))
     q = Fraction(rng.randint(1, 40), rng.randint(7, 13)) * scale
+    if s.domain is Domain.NEGATIVE:
+        return -q
     return q if s.domain is Domain.POSITIVE or rng.random() < 0.6 else -q
 
 

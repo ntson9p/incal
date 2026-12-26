@@ -107,7 +107,9 @@ hold `\htmlClass{hl-N}{…}` highlights; text fields are localized for the
 requested locale, with inline math between `\(` and `\)`, and their message
 keys (`title_key`, `explanation_key`, `message_key`) are there for clients
 that localize themselves. `conditions` (of the answer and of a step) are
-LaTeX conditions on parameters under which it holds (`b \neq 0`). For a
+LaTeX conditions on parameters under which it holds (`b \neq 0`). A condition
+that the question gives (`a > 0` after a comma, docs/04 §4.2) is in `problem`
+and not repeated here. For a
 differential equation with starting values the answer can have `values`, a list
 of decimal values of the solution (`y(1) \approx 0.9388`), when a number cannot be
 read off the answer itself: next to an integral without a closed form and next to a

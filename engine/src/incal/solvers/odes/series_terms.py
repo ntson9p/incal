@@ -76,6 +76,7 @@ from incal.solvers.odes.series_linear import (
     LAST_END,
     TERMS,
     NoSeriesError,
+    added,
     in_one_sum,
     listed_letters,
     power_of,
@@ -363,7 +364,7 @@ class Plan:
     def series(self, row: Sequence[Factor], end: int) -> Expr:
         """``1 + a_2x^2 + O(x^3)``"""
         out = [self.term(e, k) for k, e in enumerate(row[:end]) if e]
-        return in_one_sum([*out, Apply("O", (power_of(self.u, end),))])
+        return _by_powers([*out, Apply("O", (power_of(self.u, end),))], row[0])
 
     def term(self, f: Factor, k: int) -> Expr:
         c = constant_of(f)
@@ -504,6 +505,14 @@ def _is_polynomial(e: Expr, x: Sym) -> bool:
     )
 
 
+def _by_powers(terms: Sequence[Expr], first: Factor) -> Expr:
+    """``1 - (x - 1) + (x - 1)^2``: only the term without a power is no bracket."""
+    if not terms or not first:
+        return added(terms)
+    front = terms[0]
+    return added([*(front.terms if isinstance(front, Add) else (front,)), *terms[1:]])
+
+
 def formula_of(known: Taylor, u: Sym) -> Expr:
     """``\\sin u = u - \\frac{u^3}{6} + O(u^5)``"""
     w = u if known.start == ZERO else total(u, minus(known.start))
@@ -513,7 +522,7 @@ def formula_of(known: Taylor, u: Sym) -> Expr:
         if c != 0
     ]
     last = Apply("O", (power_of(w, len(known.numbers)),))
-    return Eq(substitute(known.f, {known.t: u}), in_one_sum([*terms, last]))
+    return Eq(substitute(known.f, {known.t: u}), added([*terms, last]))
 
 
 __all__ = ["first_coefficients"]

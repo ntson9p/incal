@@ -629,8 +629,9 @@ def _call(task: Task, names: Mapping[Sym, str]) -> _Call:
         call, logabs = f"integrate({f},{v})", "true"
     declarations: list[str] = []
     for s, name in sorted(names.items(), key=lambda kv: kv[1]):
-        if s.domain is Domain.POSITIVE:
-            declarations += [f"declare({name},real)$", f"assume({name}>0)$"]
+        if s.domain in (Domain.POSITIVE, Domain.NEGATIVE):
+            side = ">" if s.domain is Domain.POSITIVE else "<"
+            declarations += [f"declare({name},real)$", f"assume({name}{side}0)$"]
         elif s.domain in (Domain.INTEGER, Domain.NATURAL):
             declarations.append(f"declare({name},integer)$")
             if s.domain is Domain.NATURAL:

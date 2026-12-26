@@ -62,7 +62,7 @@ class _Form:
     conditions: tuple[Expr, ...]
 
 
-def _forms(f: Expr, x: Sym) -> list[_Form]:
+def _forms(f: Expr, x: Sym, given: tuple[Expr, ...]) -> list[_Form]:
     found: dict[str, _Form] = {}
     for _, n in f.walk():
         q: Expr | None = None
@@ -74,7 +74,7 @@ def _forms(f: Expr, x: Sym) -> list[_Form]:
                 q = n.base
         if q is None or canonical_key(q) in found:
             continue
-        split = _square_plus_constant(q, x)
+        split = _square_plus_constant(q, x, given)
         if split is None:
             continue
         u, sign, c = split
@@ -190,7 +190,7 @@ def trig_substitution(node: Integral, search: Search) -> Iterator[Derivation]:
     """``u = a\\sin θ``, ``a\\tan θ`` or ``a\\sec θ`` for each square root."""
     x, f = node.var, node.expr
     t = fresh_symbol(node, ("theta", "phi", "t"))
-    for form in _forms(f, x):
+    for form in _forms(f, x, search.ctx.assumptions):
         parts = linear_parts(form.u, x)
         assert parts is not None
         s, h = parts

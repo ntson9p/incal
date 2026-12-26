@@ -104,6 +104,10 @@ val-abs-positive = The number inside is positive, so the absolute value leaves i
     .title = Evaluate the absolute value
 val-abs-negative = The number inside is negative, so the absolute value changes its sign: { $formula }.
     .title = Evaluate the absolute value
+val-abs-given-positive = Here the inside is positive, so the absolute value leaves it as it is: { $formula }.
+    .title = Use the given condition
+val-abs-given-negative = Here the inside is negative, so the absolute value changes its sign: { $formula }.
+    .title = Use the given condition
 
 val-factorial = A factorial is the product of all whole numbers from 1 up to it: { $formula }.
     .title = Work out { $of }

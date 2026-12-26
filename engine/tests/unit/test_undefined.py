@@ -48,7 +48,7 @@ EXAMPLES = {
     "undefined-between": r"\int_{-2}^{-1} \ln x dx",
     "undefined-power-negative": r"\lim_{x\to -8} x^{1/3}",
     "undefined-complex-answer": r"\lim_{x\to 0} \sqrt{x^2-a^2}",
-    "undefined-answer": r"\lim_{x\to 0} \sqrt{x-1-a^2}",
+    "undefined-answer": r"\lim_{x\to 0} \sqrt{x+2a-a^2-2}",
     "undefined-at-point": r"\left.\frac{d}{dx} \ln x\right|_{x=-1}",
     "undefined-derivative-at-point": r"\left.\frac{d}{dx} |x|\right|_{x=0}",
 }
@@ -62,6 +62,11 @@ def test_each_reason_has_its_message(key: str, source: str) -> None:
     assert doc["answer"] is None
     assert doc["steps"] == []
     assert doc["error"].count(r"\(") == doc["error"].count(r"\)")
+
+
+def test_the_sign_is_seen_for_every_value_of_a_letter() -> None:
+    """``x - 1 - a^2`` is negative near 0, whatever ``a`` is: no limit has to be found first."""
+    assert solve(r"\lim_{x\to 0} \sqrt{x-1-a^2}")["error_key"] == "undefined-near"
 
 
 def test_no_message_without_an_example() -> None:

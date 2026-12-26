@@ -23,7 +23,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from fractions import Fraction
 
-from incal.algebra.terms import is_positive, read_sum
+from incal.algebra.terms import Term, is_positive, read_sum, write_sum
 from incal.algebra.values import Surd, surd_expr, times_sqrt
 from incal.ir.build import E, add, mul, num
 from incal.ir.nodes import (
@@ -31,7 +31,6 @@ from incal.ir.nodes import (
     Apply,
     Const,
     ConstKind,
-    Domain,
     Eq,
     Expr,
     Frac,
@@ -47,6 +46,7 @@ from incal.ir.nodes import (
     Sym,
 )
 from incal.solvers.integral.common import depends, linear_parts, rational, tidy
+from incal.verify.given import sign_given
 
 _FN_POWER = Meta(hints=("fn_power",))
 
@@ -135,9 +135,9 @@ _RECIPROCALS = {"tan": "cot", "cot": "tan"}
 """``∫ \\frac{du}{\\tan u} = \\ln|\\sin u|``"""
 
 
-def table_entry(f: Expr, x: Sym) -> Entry | None:
+def table_entry(f: Expr, x: Sym, given: tuple[Expr, ...] = ()) -> Entry | None:
     """The table antiderivative of ``f``, or ``None``."""
-    quadratic = _nonzero_slope(_quadratic(f, x))
+    quadratic = _nonzero_slope(_quadratic(f, x, given))
     for found in (_power(f, x), _of_absolute(f, x), _exponential(f, x), _function(f, x), quadratic):
         if found is not None:
             return found
@@ -441,7 +441,7 @@ def _pair(a: str, b: str) -> Builder:
 
 
 # -- quadratic forms ------------------------------------------------------------
-def _quadratic(f: Expr, x: Sym) -> Entry | None:
+def _quadratic(f: Expr, x: Sym, given: tuple[Expr, ...] = ()) -> Entry | None:
     """``\\frac{1}{u^2 + c}``, ``\\frac{1}{c - u^2}``, ``\\frac{1}{\\sqrt{c - u^2}}``,
     ``\\frac{1}{\\sqrt{u^2 + c}}`` with ``u`` linear (leading coefficient 1)."""
     if not (isinstance(f, Frac) and f.num == Int(1)):
@@ -449,7 +449,7 @@ def _quadratic(f: Expr, x: Sym) -> Entry | None:
     den = f.den
     if isinstance(den, Root) and rational(den.index) == 2:
         radicand = den.radicand
-        split = _square_plus_constant(radicand, x)
+        split = _square_plus_constant(radicand, x, given)
         if split is None:
             return None
         u, sign, c = split
@@ -479,7 +479,7 @@ def _quadratic(f: Expr, x: Sym) -> Entry | None:
             lambda v: Frac(Int(1), Root(add(c, Neg(Pow(v, Int(2)))), Int(2))),
             conditions,
         )
-    split = _square_plus_constant(den, x)
+    split = _square_plus_constant(den, x, given)
     if split is None:
         return None
     u, sign, c = split
@@ -515,30 +515,34 @@ def _quadratic(f: Expr, x: Sym) -> Entry | None:
     )
 
 
-def _square_plus_constant(e: Expr, x: Sym) -> tuple[Expr, int, Expr] | None:
-    """``e = ±(u^2) + c`` or ``c ± u^2`` with ``u`` linear in ``x``, ``c`` free
-    of ``x`` (and not zero): ``(u, s, |c|)`` where ``s`` is ``+1`` for
+def _square_plus_constant(
+    e: Expr, x: Sym, given: tuple[Expr, ...] = ()
+) -> tuple[Expr, int, Expr] | None:
+    """``e = ±(u^2) + c`` or ``c ± u^2`` with ``u`` linear in ``x``, ``c`` (one term or
+    more) free of ``x`` (and not zero): ``(u, s, |c|)`` where ``s`` is ``+1`` for
     ``u^2 + c`` (``c > 0``), ``-1`` for ``u^2 - c`` or ``c - u^2``. A
     coefficient of the square is taken into ``u``: ``4x^2 = (2x)^2``,
     ``2x^2 = (\\sqrt{2}x)^2``. The sign of ``u^2`` is recorded by
-    :func:`_leading_negative`."""
-    if not isinstance(e, Add) or len(e.terms) != 2:
+    :func:`_leading_negative`. With conditions of the question in ``given``,
+    ``u^2 + c`` is ``u^2 - (-c)`` for ``c < 0``."""
+    if not isinstance(e, Add):
         return None
     square: Expr | None = None
-    constant: Expr | None = None
+    constants: list[Expr] = []
     negative_square = False
     for t in e.terms:
         core, neg = (t.arg, True) if isinstance(t, Neg) else (t, False)
         if not depends(t, x):
-            constant = t
+            constants.append(t)
             continue
         found = _square_of(core, x)
         if found is None or square is not None:
             return None
         square, flip = found
         negative_square = neg != flip
-    if square is None or constant is None:
+    if square is None or not constants:
         return None
+    constant = constants[0] if len(constants) == 1 else Add(tuple(constants))
     c_value = rational(constant)
     c_negative = c_value is not None and c_value < 0
     if isinstance(constant, Neg):
@@ -548,11 +552,19 @@ def _square_plus_constant(e: Expr, x: Sym) -> tuple[Expr, int, Expr] | None:
         constant = num(-c_value)
     if c_value == 0:
         return None
+    if constant.free_symbols() and sign_given(constant, given) < 0:
+        c_negative, constant = not c_negative, opposite(constant)
     if not negative_square and not c_negative:
         return square, 1, constant
     if negative_square != c_negative:
         return square, -1, constant
     return None  # -(u^2) - c: no real values
+
+
+def opposite(e: Expr) -> Expr:
+    """``b^2 - 4c`` for ``4c - b^2``, a positive term first."""
+    terms = [Term(-t.coef, t.factors) for t in read_sum(e)]
+    return write_sum(sorted(terms, key=lambda t: t.coef < 0))
 
 
 def _square_of(t: Expr, x: Sym) -> tuple[Expr, bool] | None:
@@ -598,13 +610,27 @@ def _nonzero_slope(entry: Entry | None) -> Entry | None:
     ``x`` that is not a number (``\\frac{1}{a}\\arctan(ax)``)."""
     if entry is None or rational(entry.slope) is not None:
         return entry
-    return replace(entry, conditions=(*entry.conditions, *_stated(Ne(entry.slope, Int(0)))))
+    slope = is_not_zero(entry.slope)
+    return replace(entry, conditions=tuple(dict.fromkeys((*entry.conditions, *slope))))
+
+
+def is_not_zero(e: Expr) -> tuple[Expr, ...]:
+    """The condition ``a \\ne 0`` for ``-2a``, ``\\sqrt{3}a`` or ``a^2``; none for ``\\sqrt 2``."""
+    terms = read_sum(e)
+    if len(terms) == 1 and terms[0].coef:
+        whole = tuple(
+            (base, Fraction(1) if isinstance(exp, Fraction) and exp > 0 else exp)
+            for base, exp in terms[0].factors
+            if base.free_symbols()
+        )
+        e = write_sum([Term(Fraction(1), whole)])
+    return _stated(Ne(e, Int(0)))
 
 
 def _stated(condition: Ne | Gt) -> tuple[Expr, ...]:
-    """``a ≠ 0`` and ``a > 0`` are said for letters, not for ``\\sqrt 2`` or ``e``."""
+    """``a ≠ 0`` and ``a > 0`` are said for letters, not for ``\\sqrt 2`` or ``1 + a^2``."""
     a = condition.lhs
-    return () if not a.free_symbols() and is_positive(a) else (condition,)
+    return () if is_positive(a) else (condition,)
 
 
 def sqrt_rational(v: Fraction) -> Surd:
@@ -627,11 +653,48 @@ def _square_root(c: Expr) -> tuple[Expr, tuple[Expr, ...]] | None:
         if value <= 0:
             return None
         return surd_expr(sqrt_rational(value)), ()
-    if isinstance(c, Pow) and rational(c.exp) == 2:
-        return c.base, _stated(Ne(c.base, Int(0)))
-    if isinstance(c, (Sym, Mul, Frac)) or (isinstance(c, Const) and is_positive(c)):
-        return Root(c, Int(2)), _stated(Gt(c, Int(0)))
+    base = whole_root(c)
+    if base is not None:
+        return base, is_not_zero(base)
+    if isinstance(c, (Sym, Mul, Frac)) or (
+        is_positive(c) if isinstance(c, (Const, Neg)) else isinstance(c, Add) and c.free_symbols()
+    ):
+        return _root(c), _stated(Gt(_without_number(c), Int(0)))
     return None
+
+
+def _root(c: Expr) -> Expr:
+    """``2\\sqrt{a}`` for ``\\sqrt{4a}``"""
+    terms = read_sum(c)
+    if len(terms) == 1 and terms[0].coef > 0:
+        number, inside = sqrt_rational(terms[0].coef)
+        if number != 1:
+            root = Root(write_sum([Term(Fraction(inside), terms[0].factors)]), Int(2))
+            return tidy(mul(num(number), root))
+    return Root(c, Int(2))
+
+
+def whole_root(c: Expr) -> Expr | None:
+    """``a`` for ``a^2``, ``2ab`` for ``4a^2b^2``, and ``\\sqrt{3}a`` for ``3a^2``"""
+    if isinstance(c, Pow) and rational(c.exp) == 2:
+        return c.base
+    terms = read_sum(c)
+    if len(terms) != 1 or not terms[0].factors or terms[0].coef <= 0:
+        return None
+    halves: list[Expr] = []
+    for base, exp in terms[0].factors:
+        if not isinstance(exp, Fraction) or exp <= 0 or exp % 2 != 0:
+            return None
+        halves.append(base if exp == 2 else Pow(base, num(exp / 2)))
+    return tidy(mul(surd_expr(sqrt_rational(terms[0].coef)), *halves))
+
+
+def _without_number(e: Expr) -> Expr:
+    """``a`` for ``2a``: they are 0 together, and positive together."""
+    terms = read_sum(e)
+    if len(terms) != 1 or not terms[0].factors or terms[0].coef <= 0:
+        return e
+    return write_sum([Term(Fraction(1), terms[0].factors)])
 
 
 def positive_root(c: Expr) -> tuple[Expr, tuple[Expr, ...]] | None:
@@ -642,14 +705,22 @@ def positive_root(c: Expr) -> tuple[Expr, tuple[Expr, ...]] | None:
     if found is None:
         return None
     root, conditions = found
-    if (
-        isinstance(c, Pow)
-        and rational(c.exp) == 2
-        and not is_positive(root)
-        and not (isinstance(root, Sym) and root.domain is Domain.POSITIVE)
-    ):
-        return fn("abs", root), conditions
+    if whole_root(c) is not None and not is_positive(root):
+        return _size(root), conditions
     return found
+
+
+def _size(e: Expr) -> Expr:
+    """``\\sqrt{3}|a|`` for ``|\\sqrt{3}a|``"""
+    terms = read_sum(e)
+    if len(terms) != 1:
+        return fn("abs", e)
+    numbers = tuple(f for f in terms[0].factors if not f[0].free_symbols())
+    letters = tuple(f for f in terms[0].factors if f[0].free_symbols())
+    if terms[0].coef < 0 or not is_positive(write_sum([Term(Fraction(1), numbers)])):
+        return fn("abs", e)
+    rest = fn("abs", write_sum([Term(Fraction(1), letters)]))
+    return tidy(mul(write_sum([Term(terms[0].coef, numbers)]), rest))
 
 
 def _over(v: Expr, a: Expr) -> Expr:

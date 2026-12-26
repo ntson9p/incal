@@ -50,6 +50,7 @@ class Domain(Enum):
     COMPLEX = "complex"
     REAL = "real"
     POSITIVE = "positive"
+    NEGATIVE = "negative"
     INTEGER = "integer"
     NATURAL = "natural"
 

@@ -150,6 +150,11 @@ class Problem:
     """The differential equations with the values given for them (ADR-0020)."""
     ode_steps: OdeSteps | None = None
     """The steps of ``euler``, ``improved_euler`` or ``runge_kutta`` (kind ``ode_table``)."""
+    given: tuple[Expr, ...] = ()
+    """The conditions on the letters of an integral, limit or derivative that the question
+    states after a comma (docs/04 §4.2), as ``c < 0`` also for ``c \\le 0``."""
+    edges: tuple[Ne, ...] = ()
+    """``c \\ne 0`` for ``c \\le 0``: the places that ``given`` leaves out."""
 
 
 def is_inequality(e: Expr) -> bool:

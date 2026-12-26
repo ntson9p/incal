@@ -130,6 +130,7 @@ def _symbol(s: Sym) -> SympyExpr:
     flags = {
         Domain.REAL: {"real": True},
         Domain.POSITIVE: {"positive": True},
+        Domain.NEGATIVE: {"negative": True},
         Domain.INTEGER: {"integer": True},
         Domain.NATURAL: {"integer": True, "positive": True},
         Domain.COMPLEX: {},
@@ -327,6 +328,8 @@ def _signed_frac(p: int, q: int) -> Expr:
 def _domain(s: SympyExpr) -> Domain:
     if s.is_positive:
         return Domain.POSITIVE
+    if s.is_negative:
+        return Domain.NEGATIVE
     if s.is_integer:
         return Domain.INTEGER
     if s.is_real:

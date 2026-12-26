@@ -64,12 +64,12 @@ from functools import total_ordering
 import mpmath
 
 from incal.algebra import poly
-from incal.algebra.terms import normalize
+from incal.algebra.terms import normalize, sign_of
 from incal.algebra.values import evaluate
 from incal.core.rules import Context
 from incal.core.search import best
 from incal.core.steps import Param
-from incal.ir.build import PI, mul, num
+from incal.ir.build import PI, add, mul, num, sub
 from incal.ir.nodes import (
     Add,
     Apply,
@@ -91,6 +91,7 @@ from incal.ir.subst import substitute
 from incal.solvers.integral.common import FULL, as_poly, depends, rational
 from incal.solvers.limit.standard import standard
 from incal.verify.evaluate import mp_value
+from incal.verify.given import sign_given
 from incal.verify.limits import infinity_sign
 
 INF = Const(ConstKind.INF)
@@ -114,6 +115,8 @@ class Approach:
     var: Sym
     point: Expr
     direction: int
+    given: tuple[Expr, ...] = ()
+    """What the question gives for its letters: ``a > 1``."""
 
     @property
     def infinite(self) -> bool:
@@ -1156,9 +1159,9 @@ class _Analyzer:
         a, u = g.base, g.exp
         if _sign(a) != 1:
             return self._small_negative_base(g)
-        big = _compare_one(a) is None  # a > 1 (a ≠ 1 is checked below)
-        if _compare_one(a) == 1:
+        if rational(a) == 1:
             return None
+        big = self._above_one(a)
         inner = self.fact(u)
         if inner is None or inner.value is None:
             return None
@@ -1168,13 +1171,15 @@ class _Analyzer:
                 g,
                 _exact(rebuilt),
                 combo=rebuilt,
-                side=inner.side if big else -inner.side,
+                side=0 if big is None else inner.side if big else -inner.side,
                 order=FLAT,
                 continuous=inner.continuous,
                 skeleton=True,
                 parts=_parts_of(inner),
                 shown=False,
             )
+        if big is None:
+            return None
         grows = inner.infinite > 0 if big else inner.infinite < 0
         value: Expr = INF if grows else Int(0)
         order: Order | None = None
@@ -1183,33 +1188,58 @@ class _Analyzer:
         rate = None if r is None else Rate.log(r)
         if line is not None and poly.degree(line) == 1 and rate is not None:
             order = Order(a=rate * (line[1] * self.at.direction))  # a^u = e^{u \ln a}
+        message = "lim-exp-infinity" if grows else "lim-exp-minus-infinity"
+        named: dict[str, Expr] = {}
+        if a.free_symbols():  # only what is given for them decides
+            message, named = "lim-exp-above-one" if big else "lim-exp-below-one", {"a": a}
         return Fact(
             g,
             value,
             side=0 if grows else 1,
             order=order,
             rule="lim.exp_infinity" if grows else "lim.exp_minus_infinity",
-            message="lim-exp-infinity" if grows else "lim-exp-minus-infinity",
-            params=_params({"u": u, "f": g, "value": value, "inner": inner.value}),
+            message=message,
+            params=_params({"u": u, "f": g, "value": value, "inner": inner.value, **named}),
             parts=_shown(inner),
         )
+
+    def _above_one(self, a: Expr) -> bool | None:
+        """``a > 1``, for a positive ``a`` (``None`` for 1, and when it is not seen)."""
+        if a.free_symbols():
+            sign = sign_given(sub(a, Int(1)), self.at.given)
+            return sign > 0 if sign else None
+        compared = _compare_one(a)
+        return None if compared == 1 else compared is None
 
     def _small_negative_base(self, g: Pow) -> Fact | None:
         r = rational(g.base)
         line = as_poly(g.exp, self.at.var)
-        if not self.sequence or r is None or not -1 < r < 0 or line is None:
+        if not self.sequence or line is None:
             return None
         if poly.degree(line) != 1 or line[1] <= 0 or any(c.denominator != 1 for c in line):
             return None
-        params = _params({"u": g.exp, "f": g, "r": num(-r), "value": Int(0)})
+        rate: Rate | None = None
+        size: Expr = Apply("abs", (g.base,))
+        if r is not None:
+            if not -1 < r < 0:
+                return None
+            size, rate = num(-r), Rate.log(-r)
+        elif not self._between_ones(g.base):
+            return None
+        params = _params({"u": g.exp, "f": g, "r": size, "value": Int(0)})
         return Fact(
             g,
             Int(0),
-            order=Order(a=rate) if (rate := Rate.log(-r)) is not None else None,
+            order=None if rate is None else Order(a=rate),
             rule="lim.small_power",
             message="lim-small-power",
             params=params,
         )
+
+    def _between_ones(self, r: Expr) -> bool:
+        """``-1 < r < 1`` follows from what is given."""
+        given = self.at.given
+        return all(sign_given(e, given) > 0 for e in (sub(Int(1), r), add(Int(1), r)))
 
     # -- sequences -----------------------------------------------------------------------------
     @property
@@ -1469,15 +1499,15 @@ class _Analyzer:
 
 
 # -- helpers ---------------------------------------------------------------------------------------
-def approach_of(goal: Limit) -> Approach | None:
+def approach_of(goal: Limit, given: tuple[Expr, ...] = ()) -> Approach | None:
     """The approach of a one-sided limit or a limit at ``±∞`` (``None`` for
     a two-sided limit at a finite point)."""
     sign = infinity_sign(goal.point)
     if sign:
-        return Approach(goal.var, goal.point, sign)
+        return Approach(goal.var, goal.point, sign, given)
     if goal.side is None:
         return None
-    return Approach(goal.var, goal.point, 1 if goal.side == "+" else -1)
+    return Approach(goal.var, goal.point, 1 if goal.side == "+" else -1, given)
 
 
 def positive_near(e: Expr, at: Approach) -> bool:
@@ -1616,6 +1646,8 @@ def _sign(e: Expr) -> int | None:
         return (v > 0) - (v < 0)
     if infinity_sign(e):
         return infinity_sign(e)
+    if e.free_symbols():  # letters with a sign that the question gives
+        return sign_of(e) or None
     with mpmath.workdps(DIGITS):
         x = mp_value(e, {})
         if x is None or not mpmath.isfinite(x) or mpmath.im(x) != 0:

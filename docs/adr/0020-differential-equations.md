@@ -659,13 +659,20 @@ the end of the domain, and `(y'-3)(y'+e^x) = 0`, which is now split by its facto
     at the start.
   - Bessel equations with a letter `\nu`, and rounded roots with values at several places or
     for systems.
-  - A condition on a letter does not reach the integrals: `y' = y^2 + c,\ c < 0` has first terms
-    only, while `y' = y^2 + c` is answered for `c > 0` and `y' = y^2 - c` has a formula.
   - `4 - C^2 > 0` is shown as it is, not as `-2 < C < 2`.
-  - A formula can be too long to read: the one of `y' = y + \frac{1}{1+y^2},\ y(1) = 1` has
-    more than 30,000 characters, because `y^3 + y + 1` has no simple root.
   - Slow: `yy'' = (y')^2 + yy'\cos x` takes 40 seconds, `y'' - 2y' + 10y = \sec x` 28,
     `y^3y'' + 4 = 0` 16 and `y'' = e^y` 13.
+- **Formulas that can be read (2026-12-26).** An antiderivative of an engine is used only when a
+  person can read it. `y' = y + \frac{1}{1+y^2},\ y(1) = 1` had a formula with more than 30,000
+  characters, because the root of `y^3 + y + 1` needs square roots inside of cube roots. Now no
+  engine is asked for an integral whose denominator has such a factor
+  (`rational.is_beyond_roots`), and a formula with more than 300 nodes is not taken
+  (`MAX_FORMULA`; in the 580 equations measured, the readable ones have at most 134, the others
+  7,000 and more). Such an equation is answered like one without a formula: an open integral, or
+  the first terms and decimal values. It also takes seconds, not a minute.
+- **Conditions on letters reach the integrals (2026-12-26).** `y' = y^2 + c,\ c < 0` has a formula
+  with full steps, and `y' = \sqrt{a^2-y^2},\ a > 0` is answered with `a`, not with `|a|`
+  (`incal.solvers.given.under`; the conditions are read as in docs/04 §4.2).
 - New modules of P5.13: in `incal.solvers.odes` `series_linear`, `series_general`,
   `series_frobenius`, `series_names`, `series_letters`, `series_terms`, `decimal_roots`, `change`,
   `known_shapes`, `both_signs` and `resting`; `incal.solvers.iteration.odes`; `incal.router.ode_tables`;

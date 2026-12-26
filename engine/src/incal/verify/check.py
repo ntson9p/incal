@@ -141,8 +141,10 @@ def seed_for(a: Expr, b: Expr) -> int:
 def _draw(rng: random.Random, sym: Sym) -> Fraction:
     q = rng.randint(2, 9)
     p = rng.randint(1, 4 * q)
-    if sym.domain in (Domain.POSITIVE,):
+    if sym.domain is Domain.POSITIVE:
         return Fraction(p, q)
+    if sym.domain is Domain.NEGATIVE:
+        return Fraction(-p, q)
     if sym.domain in (Domain.INTEGER, Domain.NATURAL):
         return Fraction(rng.randint(1, 12))
     return Fraction(p if rng.random() < 0.6 else -p, q)

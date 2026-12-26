@@ -5,11 +5,12 @@ finds nothing, that says nothing about the sign."""
 from __future__ import annotations
 
 from collections.abc import Iterable
+from dataclasses import dataclass, field
 from fractions import Fraction
 
-from incal.algebra.terms import Term, expand, is_positive, read_sum, write_sum
+from incal.algebra.terms import Term, expand, is_positive, read_sum, sign_of, write_sum
 from incal.ir.build import num, sub
-from incal.ir.nodes import Add, Apply, Expr, Frac, Gt, Int, Lt, Neg, Pow, Root, Sym
+from incal.ir.nodes import Add, Apply, Domain, Expr, Frac, Gt, Int, Lt, Neg, Pow, Root, Sym
 from incal.ir.subst import free_letters, substitute
 
 
@@ -42,28 +43,55 @@ def sign_where(e: Expr, conditions: Iterable[Expr]) -> int:
             return 1 if times > 0 else -1
     if (whole := _of_squares(e, gaps)) != 0:
         return whole
-    positive: set[Expr] = set()
-    put: dict[Expr, Expr] = {}
+    letters = _in_positive_letters(gaps)
+    terms = [
+        _sign_of_term(t, letters.positive) for t in read_sum(expand(substitute(e, letters.values)))
+    ]
+    signs = {sign for sign, _ in terms}
+    return signs.pop() if len(signs) == 1 and any(sure for _, sure in terms) else 0
+
+
+@dataclass
+class PositiveLetters:
+    r"""Letters written with letters that are any positive number where some conditions hold:
+    ``p = 1 + p_1`` for ``p > 1``."""
+
+    positive: set[Expr] = field(default_factory=set)
+    """The positive letters, old and new."""
+    values: dict[Expr, Expr] = field(default_factory=dict)
+    """``p``: ``1 + p_1``"""
+    meaning: dict[Expr, Expr] = field(default_factory=dict)
+    """``p_1``: ``p - 1``"""
+
+
+def in_positive_letters(conditions: Iterable[Expr]) -> PositiveLetters:
+    """The letters where the conditions hold. A condition without such a form is left out."""
+    return _in_positive_letters([g for c in conditions if (g := _above_zero(c)) is not None])
+
+
+def _in_positive_letters(gaps: Iterable[Expr]) -> PositiveLetters:
+    out = PositiveLetters()
+    positive, put = out.positive, out.values
     for gap in sorted(gaps, key=lambda g: len(free_letters(g))):
         g = expand(substitute(gap, put))
-        if g in positive or not free_letters(g) - positive:
-            positive |= {g} if isinstance(g, Sym) else set()
+        if g in positive or isinstance(g, Sym):
+            positive.add(g)
             continue
-        found = _letter_of(g, positive)
+        found = _larger_letter(g, positive) or _letter_of(g, positive)
         if found is None:
             continue
         letter, k, rest = found
         if rest == Int(0) and k > 0:
             positive.add(letter)
             continue
-        more = Sym(f"{letter.name}#more")
+        more = Sym(f"{letter.name}#more", Domain.POSITIVE)
         value = expand(Frac(sub(more, rest), num(k)))
-        put = {v: expand(substitute(w, {letter: value})) for v, w in put.items()}
+        put.update({v: expand(substitute(w, {letter: value})) for v, w in put.items()})
         put[letter] = value
+        out.meaning[more] = gap
+        positive.discard(letter)
         positive.add(more)
-    terms = [_sign_of_term(t, positive) for t in read_sum(expand(substitute(e, put)))]
-    signs = {sign for sign, _ in terms}
-    return signs.pop() if len(signs) == 1 and any(sure for _, sure in terms) else 0
+    return out
 
 
 def _of_squares(e: Expr, gaps: Iterable[Expr]) -> int:
@@ -103,13 +131,30 @@ def _multiple(e: Expr, g: Expr) -> Fraction | None:
     return ratios.pop() if len(ratios) == 1 else None
 
 
-def _letter_of(g: Expr, positive: set[Expr]) -> tuple[Sym, Fraction, Expr] | None:
+def _larger_letter(g: Expr, positive: set[Expr]) -> tuple[Sym, Fraction, Expr] | None:
+    r"""``\omega`` for ``\omega - \gamma`` with ``\gamma > 0``: written as ``\gamma + s`` it
+    is still seen to be positive."""
+    for t in read_sum(g):
+        if t.coef <= 0 or len(t.factors) != 1:
+            continue
+        letter = t.factors[0][0]
+        found = _letter_of(g, positive - {letter}, letter)
+        if found is not None and all(_sign_of_term(s, positive)[0] < 0 for s in read_sum(found[2])):
+            return found
+    return None
+
+
+def _letter_of(
+    g: Expr, positive: set[Expr], wanted: Expr | None = None
+) -> tuple[Sym, Fraction, Expr] | None:
     """``(v, k, r)`` for ``g = kv + r`` with a number ``k`` and a letter that is only there"""
     terms = read_sum(g)
     for t in terms:
         if len(t.factors) == 1 and t.factors[0][1] == 1:
             v = t.factors[0][0]
             rest = write_sum([s for s in terms if s is not t]) if len(terms) > 1 else Int(0)
+            if wanted is not None and v != wanted:
+                continue
             if isinstance(v, Sym) and v not in positive and rest.free_of(v):
                 return v, t.coef, rest
     return None
@@ -124,16 +169,19 @@ def _is_real(e: Expr) -> bool:
 
 def _sign_of_term(t: Term, positive: set[Expr]) -> tuple[int, bool]:
     """The sign, and whether the term cannot be 0: ``b^2`` can be."""
-    sure = True
+    sure, sign = True, 1 if t.coef > 0 else -1 if t.coef < 0 else 0
     for base, power in t.factors:
         if base in positive or is_positive(base):
+            continue
+        if sign_of(base) < 0 and isinstance(power, Fraction) and power.denominator == 1:
+            sign = -sign if power % 2 else sign
             continue
         if not _is_real(base) or not isinstance(power, Fraction):
             return 0, False
         if power <= 0 or power % 2:
             return 0, False
         sure = False
-    return (1 if t.coef > 0 else -1 if t.coef < 0 else 0), sure
+    return sign, sure
 
 
-__all__ = ["never_real", "sign_where"]
+__all__ = ["PositiveLetters", "in_positive_letters", "never_real", "sign_where"]

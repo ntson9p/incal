@@ -176,10 +176,15 @@ def expand(expr: Expr, opts: Options | None = None) -> Expr:
 
 def is_positive(e: Expr) -> bool:
     """A cheap, sound test for ``e > 0`` at every real point: positive
-    numbers, ``π``, ``e``, ``e^u`` and products/quotients/powers of those."""
+    numbers, ``π``, ``e``, ``e^u``, letters given as positive and
+    products/quotients/powers of those."""
     v = rational_value(e)
     if v is not None:
         return v > 0
+    if isinstance(e, Sym):
+        return e.domain is Domain.POSITIVE
+    if isinstance(e, Neg):
+        return _is_negative(e.arg)
     if isinstance(e, Const):
         return e.kind in (ConstKind.E, ConstKind.PI)
     if isinstance(e, Apply) and e.fn == "exp":
@@ -192,13 +197,51 @@ def is_positive(e: Expr) -> bool:
     if isinstance(e, Root):
         return is_positive(e.radicand)
     if isinstance(e, Mul):
-        return all(is_positive(c) for c in e.factors)
+        return _has_sign(e.factors, 1)
     if isinstance(e, Add):
         # x^2 + 1: nonnegative terms, one of them positive
         return all(is_nonnegative(c) for c in e.terms) and any(is_positive(c) for c in e.terms)
     if isinstance(e, Frac):
-        return is_positive(e.num) and is_positive(e.den)
+        return _has_sign((e.num, e.den), 1)
     return False
+
+
+def _is_negative(e: Expr) -> bool:
+    """The same for ``e < 0``: a letter given as negative, and what has its sign."""
+    v = rational_value(e)
+    if v is not None:
+        return v < 0
+    if isinstance(e, Sym):
+        return e.domain is Domain.NEGATIVE
+    if isinstance(e, Neg):
+        return is_positive(e.arg)
+    if isinstance(e, Pow):
+        q = rational_value(e.exp)
+        return q is not None and q.denominator == 1 and q % 2 == 1 and _is_negative(e.base)
+    if isinstance(e, Mul):
+        return _has_sign(e.factors, -1)
+    if isinstance(e, Frac):
+        return _has_sign((e.num, e.den), -1)
+    if isinstance(e, Add):
+        minus = [t.arg if isinstance(t, Neg) else Neg(t) for t in e.terms]
+        return all(is_nonnegative(t) for t in minus) and any(is_positive(t) for t in minus)
+    return False
+
+
+def _has_sign(factors: Sequence[Expr], sign: int) -> bool:
+    """The product of the factors is known to have the sign."""
+    for f in factors:
+        if is_positive(f):
+            continue
+        if not _is_negative(f):
+            return False
+        sign = -sign
+    return sign > 0
+
+
+def sign_of(e: Expr) -> int:
+    """``1`` or ``-1`` for an expression with a known sign, else 0."""
+    return 1 if is_positive(e) else -1 if _is_negative(e) else 0
 
 
 def is_nonnegative(e: Expr) -> bool:
@@ -227,9 +270,9 @@ def is_nonnegative(e: Expr) -> bool:
 
 
 def _nonzero(e: Expr) -> bool:
-    """``e`` is a nonzero number or positive (so an even power is positive)."""
+    """``e`` is a nonzero number or has a sign (so an even power is positive)."""
     v = rational_value(e)
-    return (v is not None and v != 0) or is_positive(e)
+    return (v is not None and v != 0) or sign_of(e) != 0
 
 
 # ---------------------------------------------------------------------------

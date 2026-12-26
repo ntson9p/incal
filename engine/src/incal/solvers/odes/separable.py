@@ -129,7 +129,8 @@ def separable(q: Question) -> Iterator[Solution]:
     right = q.antiderivative(h, q.x)
     if left is None or right is None:
         return
-    if lost and _never_together(_conditions(found), _conditions((*left[1], *right[1])), q):
+    needed = (*q.given, *_conditions((*left[1], *right[1])))
+    if lost and _never_together(_conditions(found), needed, q):
         lost, found = (), ()
     steps += found
     apart = q.eq(product(f, q.slope), h)

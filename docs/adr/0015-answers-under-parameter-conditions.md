@@ -62,6 +62,27 @@ Options considered:
 - The native rules still have no case analysis on parameter signs
   (docs/06 §2); this ADR covers oracle answers only.
 
+### Addendum (2026-12-26): conditions given in the question
+
+`\int \frac{dx}{x^2+c},\ c < 0` was read as a list and answered with a list. Now the conditions
+belong to the problem (docs/04 §4.2), and four parts use them:
+
+- **Letters with a sign.** A letter whose sign follows from the conditions gets the domain
+  `positive` or `negative`. The verifier draws only such values for it, so an answer for the
+  other sign is refused, and `\sqrt{a^2} = a` is accepted for `a > 0`.
+- **Other conditions** (`b^2 < 4c`) restrict the values that are drawn, as in the Decision.
+  `incal.verify.given` decides whether a stated condition follows from the given ones (it is not
+  repeated), can never hold with them (these steps are no answer) or neither (it is stated).
+  The proof is exact and shares its method with the signs of ADR-0020 §4.
+- **Rules.** The table of integrals takes `u^2 + c` as `u^2 - (-c)` for `c < 0`; limits compare the
+  base of a power with 1.
+- **Engines** can only be told that a letter is positive. So they get new letters that are any
+  positive number, `p = 1 + p_1` for `p > 1` and `a = \frac{1}{1+a_1}` for `0 < a < 1`, and the
+  answer is translated back.
+
+A definite or improper integral with letters is still answered without steps, because
+continuity between the bounds and limits with letters are not shown by the rules.
+
 ### Addendum (2026-12-20): Maxima's questions, answered case by case
 - Maxima asks when `integrate` needs a fact about a parameter ("Is a*b
   positive or negative?", "Is k zero or nonzero?", "Is m equal to -1?").

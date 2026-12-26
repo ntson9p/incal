@@ -72,6 +72,7 @@ from incal.oracle.engines.syntax import Dialect, Reader, ReadError
 _DOMAIN_LETTER = {
     Domain.REAL: "r",
     Domain.POSITIVE: "p",
+    Domain.NEGATIVE: "m",
     Domain.COMPLEX: "c",
     Domain.INTEGER: "i",
     Domain.NATURAL: "n",

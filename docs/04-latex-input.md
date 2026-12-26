@@ -149,7 +149,7 @@ hint.
 | prime notation | `(x^3+2x)'`, `\left(\sin x\right)''` | `auto` | `Derivative` w.r.t. the main variable (assumption when there was a choice) |
 | higher order | `\frac{d^3}{dx^3}x^5` | `auto` | `Derivative(f, x, 3)` |
 | partial | `\frac{\partial}{\partial x}\left(x^2y\right)`, `\frac{\partial^2}{\partial x\partial y}(x^2y^3)`, `\frac{\partial f}{\partial x}` with `f` written out | `auto` | nested `Derivative` with the `partial` hint; ∂²/∂x∂y = ∂/∂x(∂/∂y ·) |
-| at a point | `\left.\frac{d}{dx}(x^2)\right\|_{x=3}`, `\frac{d}{dx}(x^2)\Big\|_{x=3}`, `x^2,\ x=3` with `differentiate` | `auto` / `differentiate` | `At(Derivative(f, x), x, 3)` |
+| at a point | `\left.\frac{d}{dx}(x^2)\right\|_{x=3}`, `\frac{d}{dx}(x^2)\Big\|_{x=3}`, `\frac{d}{dx}x^2,\ x=3`; `x^2,\ x=3` with `differentiate` | `auto` / `differentiate` | `At(Derivative(f, x), x, 3)` |
 | tangent / normal line | `x^2,\ x=1`; `y=x^2,\ x=1`; `x^2,\ (1, 1)` | `tangent_line`, `normal_line` | `Tuple(f, Eq(x, a))` or `Tuple(f, Tuple(a, b))` |
 | implicit | `x^2+y^2=25`; `\frac{dy}{dx},\ x^2+y^2=25` | `implicit_differentiate` (or `differentiate` on an equation with `y` on both sides) | `Eq` with `y` read as `y(x)` |
 
@@ -170,6 +170,8 @@ hint.
 | definite integral | `\int_0^1 x^2\,dx`, `\int_{1}^{e}\frac{\ln x}{x}\,dx`, `\int_{-\pi/2}^{\pi/2}\cos x\,dx` | `auto` / `integrate` | `Integral(f, x, a, b)` |
 | improper integral | `\int_{0}^{\infty} e^{-x}\,dx`, `\int_{-\infty}^{\infty}\frac{dx}{1+x^2}`, `\int_0^1 \frac{dx}{\sqrt{x}}` | `auto` / `integrate` | bounds may be `\infty`, `-\infty`; singular endpoints are detected by the solver |
 | integral with parameters | `\int \frac{dx}{x^2+a^2}`, `\int e^{kx}\,dx` | `auto` | other letters are constants (real); conditions such as `a ≠ 0` are stated by the steps |
+| integral with conditions | `\int \frac{dx}{x^2+c},\ c<0`, `\int_0^\infty e^{-ax}\,dx,\ a>0`, `\int |x|\,dx,\ x<0` | `auto` / `integrate` | the integral; the conditions go into `Problem.given` |
+| a name in front | `I = \int x\,dx`, `F(x) = \int \cos x\,dx`, `L = \lim_{x\to 0} \frac{\sin x}{x}` | `auto` | the problem on the right; the answer repeats the name: `I = \frac{x^2}{2} + C` |
 
 - The differential is required (`\,dx`, `dx`, `\mathrm{d}x`, `d x`); the
   **last** differential that matches an open integral closes it (§2).
@@ -180,6 +182,26 @@ hint.
   letter is a real constant.
 - Multiple integrals (`\int\int … \,dy\,dx`) parse but are solved from
   Phase 6.
+- **Conditions after a comma** hold for integrals, limits (§4.3) and
+  derivatives (`\frac{d}{dx}|x|,\ x<0`), with the tasks `auto`, `integrate`,
+  `limit` and `differentiate`:
+  - A condition is `<`, `>`, `\le`, `\ge` or `\ne`, or a chain
+    (`0<a<1`, `x>a>0`), between expressions in letters (`b^2<4c`). `a,b>0`
+    is `a>0,\ b>0`, and `|r|<1` is `-1<r<1`.
+  - The steps and the answer use them: `\int \frac{dx}{x^2+c}` is an
+    arctangent for `c>0` and a logarithm for `c<0`, and `\sqrt{a^2}` is `a`
+    for `a>0`. A condition that follows from them is not repeated in
+    `conditions`; the problem shows what was given.
+  - With `\le` and `\ge` the answer may not hold at the edge. Then the edge
+    is left out in `conditions`: `\int x^n\,dx,\ n \ge -1` says `n \ne -1`.
+  - The variable can have conditions in an indefinite integral and in a
+    derivative. In a limit and between bounds it has no value of its own
+    (`route-conditions-variable`).
+  - Other errors: `route-conditions-value` (`n = -1`: write the value into the
+    problem), `route-conditions-never` (`a>0,\ a<0`),
+    `route-conditions-form` (a list that is no problem with conditions, such
+    as two integrals) and `route-conditions-task` (a kind of problem that
+    reads none). `\int x\,dx = 5` is an equation (`route-solve-calculus`).
 
 ### 4.3 Limit problems: input conventions (Phase 3)
 
@@ -190,6 +212,7 @@ hint.
 | limit at infinity | `\lim_{x\to\infty}\frac{1}{x}`, `\lim_{x\to +\infty} e^{-x}`, `\lim_{x\to -\infty} e^{x}` | `auto` / `limit` | point `∞` or `-∞` (approached from inside) |
 | limit of a sequence | `\lim_{n\to\infty}\frac{n}{n+1}`, `\lim_{n\to\infty} (-1)^n` | `auto` / `limit` | `Limit(f, n, ∞)`; `n`, `m` and `k` are whole numbers there (assumption `sequence`, §4.7) |
 | limit with parameters | `\lim_{x\to a} x^2`, `\lim_{x\to 0}\frac{\sin kx}{x}` | `auto` | other letters are real constants |
+| limit with conditions | `\lim_{x\to\infty} e^{-ax},\ a>0`, `\lim_{x\to\infty} a^x,\ 0<a<1`, `\lim_{n\to\infty} r^n,\ |r|<1` | `auto` / `limit` | the limit; the conditions go into `Problem.given` (§4.2) |
 
 - The limit operator applies to the product of factors that follows it,
   with the divisions in it: `\lim_{x\to 0}\sin x/x` is the limit of
@@ -542,7 +565,7 @@ values behind a `cases` system.
 | with differentials | `x\,dy=y\,dx`, `(2xy+3)dx+(x^2-1)dy=0`, `\frac{dy}{y}=x\,dx` | `auto`, `solve` |
 | a derivative of an expression | `\frac{d}{dx}\left(x\frac{dy}{dx}\right)=0`, `(xy)'=x` | `auto`, `solve` |
 | with values | `y''+y=0,\ y(0)=1,\ y'(0)=2`, `y'=y,\ \left.y\right\|_{x=0}=1`, `y''=-y,\ y(0)=y'(0)=1` | `auto`, `solve` |
-| with conditions | `xy'=y\ln x,\ x>0`, `y'=ky,\ k>0` | `auto`, `solve` |
+| with conditions | `xy'=y\ln x,\ x>0`, `y'=ky,\ k>0`, `y'=ky(M-y),\ k,M>0` | `auto`, `solve` |
 | two equations | `x'=y,\ y'=-x`, `\begin{cases}\frac{dx}{dt}=x+y\\\frac{dy}{dt}=x-y\end{cases}` | `auto`, `solve` |
 | Euler's method | `y'=x+y,\ y(0)=1,\ h=0.1,\ y(0.5)` | `euler` |
 | improved Euler method (Heun) | `y'=x+y,\ y(0)=1,\ n=5,\ y(0.5)` | `improved_euler` |
