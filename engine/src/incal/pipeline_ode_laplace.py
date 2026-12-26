@@ -12,7 +12,7 @@ from typing import Final
 
 from incal.core.rules import Context
 from incal.core.steps import Derivation, Verification, VStatus
-from incal.ir.nodes import And, Apply, Eq, Expr, Sym
+from incal.ir.nodes import And, Apply, Derivative, Eq, Expr, Meta, Sym
 from incal.ir.subst import free_letters, substitute
 from incal.ir.transforms import default_target
 from incal.pipeline_analysis import unsolved
@@ -40,6 +40,7 @@ from incal.verify.ode_pieces import solves_in_pieces, values_fix_one
 from incal.verify.odes import Ode
 from incal.verify.transforms import worst
 
+_PRIME: Final = Meta(hints=("prime",))
 _SHOWN: Final = (VStatus.PASSED, VStatus.NUMERIC)
 
 
@@ -52,11 +53,32 @@ def is_for_laplace(problem: Problem) -> bool:
 
 def solve_by_laplace(source: str, problem: Problem, bundle: Bundle) -> SolutionDoc:
     """The solutions with their steps, or the reason why the method does not find them."""
+    problem = _with_primes(problem)
     try:
         return _solved(source, problem, bundle)
     except LaplaceError as gone:
         why = {k: _math(v) if isinstance(v, Expr) else v for k, v in gone.params.items()}
         return unsolved(source, problem, bundle, gone.key, why)
+
+
+def _with_primes(problem: Problem) -> Problem:
+    """``y''`` as the reader wrote it: ``s^2Y(s) - sy(0) - y'(0)`` is about the same letters,
+    and ``Y(s)`` shows the variable."""
+    ode = problem.ode
+    assert ode is not None
+    slopes = [n for eq in ode.equations for _, n in eq.walk() if isinstance(n, Derivative)]
+    if not slopes or "written-prime" not in slopes[0].hints():
+        return problem
+
+    def primed(e: Expr) -> Expr:
+        children = e.children()
+        new = e.rebuild(tuple(primed(c) for c in children)) if children else e
+        return replace(new, meta=_PRIME) if isinstance(new, Derivative) else new
+
+    equations = tuple(Eq(primed(eq.lhs), primed(eq.rhs), eq.meta) for eq in ode.equations)
+    ode = replace(ode, equations=equations, notation=("prime",))
+    shown = None if problem.shown is None else primed(problem.shown)
+    return replace(problem, goal=primed(problem.goal), shown=shown, ode=ode)
 
 
 def _solved(source: str, problem: Problem, bundle: Bundle) -> SolutionDoc:

@@ -1691,8 +1691,10 @@ class _Interpreter:
         var = None if name is None else self.deps.get(name)
         shown = raw.dots or var is None or var in map(_usual_variable, self.deps)
         shown = shown or bool(self.inside)  # \\mathcal{L}\\{y''\\}
-        if not (self.differential or self.inside) or not shown:
+        if not (self.differential or self.inside):
             return Meta(span=where)
+        if not shown:
+            return Meta(hints=("written-prime",), span=where)
         hint = "dot" if raw.dots and raw.order <= MAX_DOTS else "prime"
         return Meta(hints=(hint,), span=where)
 

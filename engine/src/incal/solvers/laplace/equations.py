@@ -220,23 +220,12 @@ def _transformed(w: Work, ode: Ode, eq: Eq) -> tuple[Eq, list[Step]]:
             sides.append(ZERO)
             continue
         found = transform(w, side)
-        sides.append(_with_primes(w, ode, found.value))
+        sides.append(found.value)
         if len(found.steps) == 1:
             steps += found.steps
         else:
             steps.append(step("one", found.start, found.value, {"value": found.value}, found.steps))
     return Eq(sides[0], sides[1]), steps
-
-
-def _with_primes(w: Work, ode: Ode, e: Expr) -> Expr:
-    """``y'(0)`` for ``\\left.\\frac{dy}{dt}\\right|_{t=0}``"""
-    if ode.notation:
-        return e
-    put: dict[Expr, Expr] = {}
-    for _, n in e.walk():
-        if isinstance(n, At) and isinstance(n.expr, Derivative):
-            put[n] = replace(n, expr=replace(n.expr, meta=PRIME))
-    return substitute(e, put) if put else e
 
 
 # -- the values at 0 ---------------------------------------------------------------------

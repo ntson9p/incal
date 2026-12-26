@@ -542,6 +542,8 @@ def _fraction(w: Work, f: Expr, r: Rational, depth: int) -> Found:
     g = total(*(x.expression(w.s) for x in simple))
     if g == f:
         raise LaplaceError("laplace-unknown-inverse")
+    if len(r.factors) == 1 and r.factors[0].degree == 1 and gone(r.factors[0].at):
+        return _then_linear(w, goal, "split", g, {}, depth)  # \\frac{s^2+1}{s^4}
     params = _ansatz(w, r, simple)
     return _then_linear(w, goal, "fractions", g, params, depth)
 
@@ -581,7 +583,9 @@ def _ansatz(w: Work, r: Rational, simple: list[Simple]) -> dict[str, Param]:
     ]
     parts: list[Expr] = []
     values: list[Expr] = []
+    multiplied: list[Expr] = []
     s = w.s
+    whole = [(_plain(x, s), x.times) for x in r.factors]
     found = {(x.factor, x.j): x.top for x in simple}
     count = 0
     for x in r.factors:
@@ -590,7 +594,7 @@ def _ansatz(w: Work, r: Rational, simple: list[Simple]) -> dict[str, Param]:
         for j in range(1, x.times + 1):
             top = found.get((x, j), (ZERO,) * x.degree)
             if count + x.degree > len(names):
-                return {"ansatz": w.back(ONE), "values": ONE}
+                return {"ansatz": w.back(ONE), "values": ONE, "equation": ONE, "below": ONE}
             letters = [Sym(n) for n in names[count : count + x.degree]]
             count += x.degree
             if x.degree == 1:
@@ -600,7 +604,16 @@ def _ansatz(w: Work, r: Rational, simple: list[Simple]) -> dict[str, Param]:
                 line = total(product(letters[0], s), letters[1])
                 values += [Eq(letters[0], tidy(top[1])), Eq(letters[1], tidy(top[0]))]
             parts.append(quotient(line, power(below, Int(j))))
-    return {"ansatz": total(*parts), "values": listed(values)}
+            left = [(b, n - j if b == _plain(x, s) else n) for b, n in whole]
+            others = [power(b, Int(n)) for b, n in left if n]
+            multiplied.append(product(line, *others))
+    top_ = quotient(written(r.top, s), r.lead)
+    return {
+        "ansatz": total(*parts),
+        "values": listed(values),
+        "equation": Eq(tidy(top_), total(*multiplied)),
+        "below": product(*(power(b, Int(n)) for b, n in whole)),
+    }
 
 
 def _one_factor(w: Work, f: Expr, r: Rational, depth: int) -> Found:

@@ -138,7 +138,7 @@ laplace-normal = We take the numbers out of the fraction, so that it looks like 
     .title = Take out the numbers
 laplace-divide = The numerator has at least the degree of the denominator. So we divide first: { $f }. The part without a fraction gives impulses at \(t = 0\).
     .title = Divide the polynomials
-laplace-fractions = We split the fraction into simple fractions of the form { $ansatz }. The letters are { $values }.
+laplace-fractions = We split the fraction into simple fractions of the form { $ansatz }. We multiply by { $below }: { $equation }. Both sides are the same for every \(s\), and this gives { $values }.
     .title = Split into partial fractions
 laplace-square = We complete the square in the denominator: { $square }. We write the numerator with the same bracket.
     .title = Complete the square

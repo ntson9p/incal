@@ -92,6 +92,7 @@ from incal.solvers.laplace.linear import (
     linear,
 )
 from incal.solvers.laplace.periodic import factor_of, one_period, own_period, shortened
+from incal.solvers.laplace.pieces import in_order
 from incal.solvers.laplace.special import letters_under_roots, special
 from incal.solvers.laplace.table import from_table, single
 from incal.verify.constants import UnsupportedError
@@ -804,15 +805,29 @@ def _with_steps(w: Work, terms: Sequence[Term], style: tuple[str, ...]) -> Expr:
                 break
         else:
             groups.append((x.start, [x]))
+    order = in_order([start for start, _ in groups if start is not None])
+    if order is not None:
+        groups.sort(key=lambda g: -1 if g[0] is None else order.index(g[0]))
     out: list[Expr] = []
     for start, found in groups:
-        body = written([replace(x, start=None) for x in found], w.t)
+        body = _readable(written([replace(x, start=None) for x in found], w.t), w.t)
         if start is None:
             out.append(body)
             continue
         jump = unit_step(less(w.t, start), style)
         out.append(jump if body == ONE else product(body, jump))
     return total(*out)
+
+
+def _readable(body: Expr, t: Sym) -> Expr:
+    """``4 - 2t`` for ``(-1-1)t + 4``; ``e^3e^{2t}`` stays, the table has ``e^{at}``."""
+    if not any(isinstance(n, Pow) and not n.exp.free_of(t) for _, n in body.walk()):
+        body = facing(expand(body), t)
+    if isinstance(body, Add) and isinstance(body.terms[0], Neg):
+        first = next((x for x in body.terms if not isinstance(x, Neg)), None)
+        if first is not None:
+            return total(first, *(x for x in body.terms if x is not first))
+    return body
 
 
 def _how(w: Work, f: Expr) -> tuple[str, dict[str, Param]]:
