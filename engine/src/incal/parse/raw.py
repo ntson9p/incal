@@ -85,6 +85,18 @@ class RTuple:
 
 
 @dataclass(frozen=True, slots=True)
+class RInterval:
+    """``[a, b]``, ``[a, b)`` or ``(a, b]`` as an item of a list: the values of the
+    variable (ADR-0022 §2)."""
+
+    lo: Raw
+    hi: Raw
+    left_open: bool
+    right_open: bool
+    span: Span
+
+
+@dataclass(frozen=True, slots=True)
 class RNeg:
     """Unary minus."""
 
@@ -388,6 +400,7 @@ type Raw = (
     | RText
     | RSystem
     | RTransform
+    | RInterval
     | RConvolution
     | RSwitch
     | RPieces
@@ -424,6 +437,8 @@ def children(raw: Raw) -> tuple[Raw, ...]:
         return (raw.inner,) if isinstance(raw, RGroup) else (raw.arg,)
     if isinstance(raw, RIndexed):
         return (raw.index,)
+    if isinstance(raw, RInterval):
+        return (raw.lo, raw.hi)
     if isinstance(raw, RTuple):
         return raw.items
     if isinstance(raw, RSystem):

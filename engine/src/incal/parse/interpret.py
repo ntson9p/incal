@@ -26,6 +26,7 @@ from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Final
 
+from incal.ir.fourier import SERIES_TASKS
 from incal.ir.nodes import (
     ARITIES,
     TRANSFORMS,
@@ -47,6 +48,7 @@ from incal.ir.nodes import (
     Gt,
     Int,
     Integral,
+    Interval,
     Le,
     Limit,
     Lt,
@@ -97,6 +99,7 @@ from incal.parse.raw import (
     RGroup,
     RIndexed,
     RIntegral,
+    RInterval,
     RJoined,
     RLetter,
     RLimit,
@@ -728,6 +731,7 @@ class _Interpreter:
         if task in TRANSFORMS and not self.transforms:
             self.inside.append(default_variable(task, _letters(_defined(raw))))
         self.source = source
+        self.task = task
         self.overrides = overrides
         self.assumptions: list[Assumption] = []
         self.survey = _survey(raw)
@@ -927,7 +931,20 @@ class _Interpreter:
             return Claim(r.phrase, (self._item(r.body),), Meta(span=r.span))
         if isinstance(r, RTuple):
             return self._point(r)
+        if isinstance(r, RInterval):
+            return self._interval(r)
         return self.ir(r)
+
+    def _interval(self, r: RInterval) -> Interval:
+        """``[-\\pi, \\pi]`` after the function of a Fourier series"""
+        if self.task not in SERIES_TASKS:
+            raise ParseError(
+                "Write the interval with its variable, as in `-1 \\le x \\le 2` or "
+                "`x \\in [-1, 2]`.",
+                r.span,
+                "parse-unsupported",
+            )
+        return Interval(self.ir(r.lo), self.ir(r.hi), r.left_open, r.right_open, Meta(span=r.span))
 
     def _relation(self, r: RRel) -> Expr:
         """``a rel b``; a chain ``a < x \\le b`` is ``a < x and x \\le b``;

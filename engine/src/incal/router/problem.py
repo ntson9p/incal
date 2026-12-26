@@ -7,6 +7,7 @@ from fractions import Fraction
 
 from incal.ir.nodes import And, Apply, Eq, Expr, Ge, Gt, Le, Lt, Ne, Sym
 from incal.solvers.derivative.variants import Implicit, Line
+from incal.verify.fourier_series import Question as FourierQuestion
 from incal.verify.odes import Given, Ode
 from incal.verify.recurrences import Recurrence
 
@@ -121,7 +122,8 @@ class Problem:
     ``inequality``, ``system``, ``iteration``, ``analysis``,
     ``optimization``, ``application``, ``identity``, ``sum``,
     ``convergence``, ``taylor``, ``expansion``, ``recurrence``,
-    ``generating``, ``ode``, ``ode_table`` or ``transform``."""
+    ``generating``, ``ode``, ``ode_table``, ``transform`` or
+    ``fourier_series``."""
     shown: Expr | None = None
     """The problem as the reader wrote it, when that differs from ``goal``."""
     answer_lhs: Expr | None = None
@@ -148,6 +150,8 @@ class Problem:
     """The recurrences and their first values (ADR-0019, P5.7)."""
     ode: Ode | None = None
     """The differential equations with the values given for them (ADR-0020)."""
+    fourier: FourierQuestion | None = None
+    """The function, its interval and the form of a Fourier series (ADR-0022)."""
     ode_steps: OdeSteps | None = None
     """The steps of ``euler``, ``improved_euler`` or ``runge_kutta`` (kind ``ode_table``)."""
     given: tuple[Expr, ...] = ()

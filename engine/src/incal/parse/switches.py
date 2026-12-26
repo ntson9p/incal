@@ -24,6 +24,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from typing import Final
 
+from incal.ir.fourier import SERIES_TASKS
 from incal.parse import vocab
 from incal.parse.areas import functions_inside
 from incal.parse.differentials import numbered_order, walk
@@ -64,6 +65,10 @@ TIME_LETTERS: Final = ("t", "x", "tau", "z")
 SHOWN: Final[dict[str, str]] = {"theta": "θ", "delta": "δ"}
 
 
+_WITH_SWITCHES: Final = ("laplace", *SERIES_TASKS)
+"""Tasks in which ``u(t-2)`` is a step function"""
+
+
 @dataclass(frozen=True, slots=True)
 class Reading:
     """A letter read as a step function or an impulse, where it first stands."""
@@ -78,7 +83,7 @@ class Reading:
 def with_switches(root: Raw, overrides: Mapping[str, str], task: str) -> tuple[Raw, list[Reading]]:
     """``root`` with a node for each unit step and impulse, and what was read."""
     finder = _Finder(root, overrides, task)
-    return finder.read(root, task == "laplace" or finder.differential), finder.found
+    return finder.read(root, task in _WITH_SWITCHES or finder.differential), finder.found
 
 
 class _Finder:
@@ -87,7 +92,7 @@ class _Finder:
         self.found: list[Reading] = []
         self.unknown = unknown_letters(root)
         others = [n for n in self.unknown if n != IMPULSE_LETTER]
-        if others or task == "laplace" or any(isinstance(r, RTransform) for r in walk(root)):
+        if others or task in _WITH_SWITCHES or any(isinstance(r, RTransform) for r in walk(root)):
             self.unknown = others  # \delta'(t) beside another function is an impulse
         self.differential = bool(self.unknown)
         self.bare = _bare_letters(root)

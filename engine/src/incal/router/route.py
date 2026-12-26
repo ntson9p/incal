@@ -53,6 +53,9 @@ Phase 5 adds sums and series (ADR-0019, :mod:`incal.router.series`):
   ``generating_function`` (:mod:`incal.router.recurrences`).
 * ``auto`` and ``solve``: differential equations such as ``y' = 2xy,\\ y(0) = 1``
   (ADR-0020, :mod:`incal.router.odes`).
+* ``fourier_series``, ``fourier_sine_series``, ``fourier_cosine_series`` and
+  ``complex_fourier_series``: a function with an interval (ADR-0022,
+  :mod:`incal.router.fourier`). ``auto`` reads a function with its period as the first.
 """
 
 from __future__ import annotations
@@ -88,7 +91,16 @@ from incal.ir.nodes import (
 )
 from incal.ir.normal import rational_value
 from incal.ir.subst import substitute
-from incal.router import analysis, conditions, ode_tables, odes, recurrences, series, transforms
+from incal.router import (
+    analysis,
+    conditions,
+    fourier,
+    ode_tables,
+    odes,
+    recurrences,
+    series,
+    transforms,
+)
 from incal.router.problem import (
     Iteration,
     Problem,
@@ -123,6 +135,7 @@ TASKS = (
     *recurrences.TASKS,
     *ode_tables.TASKS,
     *transforms.TASKS,
+    *fourier.TASKS,
 )
 """Task names the API accepts."""
 
@@ -145,6 +158,8 @@ def route(expr: Expr, task: str = "auto") -> Problem:
         return odes.ode_problem(expr, task)
     if task in transforms.TASKS:
         return transforms.transform_problem(expr, task)
+    if task in fourier.TASKS or (task == "auto" and fourier.is_periodic_function(expr)):
+        return fourier.series_problem(expr, task)
     transforms.check_switches(expr)
     if task in ode_tables.TASKS:
         return ode_tables.ode_table_problem(expr, task)

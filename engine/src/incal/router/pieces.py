@@ -6,7 +6,7 @@ from __future__ import annotations
 from collections.abc import Collection
 from typing import Final
 
-from incal.ir.nodes import And, Apply, Eq, Expr, Ge, Gt, Le, Lt, Piecewise, Sym
+from incal.ir.nodes import Add, And, Apply, Eq, Expr, Ge, Gt, Le, Lt, Piecewise, Sym
 from incal.ir.normal import rational_value
 from incal.ir.subst import free_letters
 
@@ -70,4 +70,18 @@ def is_everywhere(item: Expr, t: Expr) -> bool:
     return False
 
 
-__all__ = ["is_everywhere", "joined_pieces"]
+def period_of(item: Eq, t: Sym) -> Expr | None:
+    """``2`` for ``f(t + 2) = f(t)``."""
+    a, b = item.lhs, item.rhs
+    if not (isinstance(a, Apply) and isinstance(b, Apply) and a.fn == b.fn):
+        return None
+    for one, other in ((a, b), (b, a)):
+        whole, plain = one.args[0], other.args[0]
+        if isinstance(plain, Sym) and isinstance(whole, Add) and len(whole.terms) == 2:
+            rest = [u for u in whole.terms if u != plain]
+            if len(rest) == 1 and plain not in free_letters(rest[0]):
+                return rest[0]
+    return None
+
+
+__all__ = ["is_everywhere", "joined_pieces", "period_of"]

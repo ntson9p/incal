@@ -38,13 +38,13 @@ from incal_service.models import (
 )
 
 
-def _parse(latex: str, overrides: Mapping[str, str]) -> ParseResult:
+def _parse(latex: str, overrides: Mapping[str, str], task: str) -> ParseResult:
     if overrides:
         # TODO(engine): call parse_latex(latex, overrides=...) directly once the
         # parser has the argument (the API rejects overrides until then).
         kwargs: dict[str, Any] = {"overrides": dict(overrides)}
-        return parse_latex(latex, **kwargs)
-    return parse_latex(latex)
+        return parse_latex(latex, task=task, **kwargs)
+    return parse_latex(latex, task=task)
 
 
 def _span(value: object) -> tuple[int, int] | None:
@@ -77,7 +77,7 @@ def interpret(
     bundle = load_bundle(locale)
     version = engine_version()
     try:
-        parsed = _parse(latex, overrides or {})
+        parsed = _parse(latex, overrides or {}, task)
     except ParseError as err:
         return ParseResponse(
             status="invalid_input",

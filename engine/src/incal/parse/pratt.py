@@ -33,7 +33,7 @@ reports two facts the caller turns into assumptions: ``ambiguous_bars``
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Final
 
 from incal.parse import vocab
@@ -55,6 +55,7 @@ from incal.parse.raw import (
     RGroup,
     RIndexed,
     RIntegral,
+    RInterval,
     RJoined,
     RLetter,
     RLimit,
@@ -311,8 +312,8 @@ class Parser:
                 "parse-empty",
             )
         tree = self._expr(0)
-        if self._at_link():
-            items = [tree]
+        items = _range_apart(tree)
+        if self._at_link() or len(items) > 1:
             while self._at_link():
                 item = self._next_item()
                 if item is not None:
@@ -327,18 +328,75 @@ class Parser:
     def _at_link(self) -> bool:
         """A comma, or a word that links a condition: ``\\text{ for } 0 \\le t < 2``"""
         t = self._peek()
-        return t.is_char(",") or (t.kind is Kind.TEXT and _words(t) in vocab.LINK_WORDS)
+        return t.is_char(",") or (t.kind is Kind.TEXT and _links(t))
 
     def _next_item(self) -> Raw | None:
         """The item after a comma or a word; None for ``\\text{ for all } t``."""
         if self._peek().is_char(","):
             self._note_comma(self._pos)
             self._advance()
-        words = ""
-        if self._peek().kind is Kind.TEXT and _words(self._peek()) in vocab.LINK_WORDS:
+        words, start = "", self._peek()
+        if start.kind is Kind.TEXT and _links(start):
             words = _words(self._advance())
+        if self._at_interval():
+            return self._interval()
         item = self._expr(0)
+        if words in vocab.PERIOD_WORDS:
+            where = _span(start, item)
+            return RRel(RLetter(vocab.PERIOD, start.span), item, start.span, where)
         return None if words in ("for all", "for every") and isinstance(item, RLetter) else item
+
+    def _at_interval(self) -> bool:
+        """``[a, b]``, ``[a, b)`` or ``(a, b]`` is next; ``(a, b)`` is a point"""
+        first = self._peek()
+        if not first.is_char("(["):
+            return False
+        depth = commas = 0
+        for t in self._toks[self._pos :]:
+            depth += t.is_char("([{") - t.is_char(")]}")
+            commas += depth == 1 and t.is_char(",")
+            if depth == 0:
+                return commas == 1 and (first.is_char("[") or t.is_char("]"))
+        return False
+
+    def _interval(self) -> RInterval:
+        """The interval at the next bracket: ``[a, b)``"""
+        first = self._advance()
+        self._push(first.text)
+        lo = self._expr(0)
+        if not self._peek().is_char(","):
+            raise self._bad_interval(first, self._peek())
+        self._advance()
+        hi = self._expr(0)
+        last = self._advance()
+        if not last.is_char(")]"):
+            raise self._bad_interval(first, last)
+        self._pop()
+        return RInterval(lo, hi, first.is_char("("), last.is_char(")"), _span(first, last))
+
+    @staticmethod
+    def _bad_interval(first: Token, last: Token) -> ParseError:
+        return ParseError(
+            "Write an interval such as `[0, \\pi]` or `(-1, 1)`.",
+            _span(first, last),
+            "parse-interval",
+        )
+
+    def _member(self, left: Raw, op: Token) -> RRel:
+        """``x \\in [a, b)`` as ``a \\le x < b``."""
+        if isinstance(left, RRel) or not self._peek().is_char("(["):
+            raise self._bad_interval(op, self._peek())
+        i = self._interval()
+        below, above = ("<" if i.left_open else "<="), ("<" if i.right_open else "<=")
+        ends = [_is_infinite(i.lo), _is_infinite(i.hi)]
+        whole = _span(left, i)
+        if all(ends):
+            raise self._bad_interval(op, op)
+        if ends[1]:
+            return RRel(left, i.lo, op.span, whole, ">" if i.left_open else ">=")
+        if ends[0]:
+            return RRel(left, i.hi, op.span, whole, above)
+        return RRel(RRel(i.lo, left, op.span, whole, below), i.hi, op.span, whole, above)
 
     def _note_comma(self, i: int) -> None:
         """Record ``1,5`` (digits right before and after a top-level comma;
@@ -1468,7 +1526,7 @@ class Parser:
         if self._delims and self._delims[-1] == PIECE and _ends_piece(t):
             return 0
         if k is Kind.TEXT:
-            if not self._delims and _words(t) in vocab.LINK_WORDS:
+            if not self._delims and _links(t):
                 return 0
             raise self._misplaced_phrase(t)
         if k is Kind.LETTER:
@@ -1507,7 +1565,7 @@ class Parser:
                 return 0 if fn_arg else BP_STAR
             if t.text in vocab.MULTIPLY:
                 return BP_MUL
-            if t.text in vocab.RELATIONS:
+            if t.text in vocab.RELATIONS or t.text == "in":
                 return BP_REL
             if t.text == "rvert":
                 closes = self._delims and self._delims[-1] in ("lvert", "ldot")
@@ -1581,6 +1639,8 @@ class Parser:
         """``left`` followed by a relation sign and its right side; a second
         inequality in the same direction makes a chain (``-1 < x \\le 2``)."""
         op = self._advance()
+        if op.is_cmd("in"):
+            return self._member(left, op)
         rel = vocab.RELATIONS[op.text]
         span = op.span
         after = self._peek()
@@ -1844,6 +1904,32 @@ class Parser:
 def _words(t: Token) -> str:
     """The words of ``\\text{…}``, without spaces and punctuation around them."""
     return " ".join(t.text.split()).lower().strip(" ,.:;")
+
+
+def _links(t: Token) -> bool:
+    """Words that begin the next item of a list."""
+    words = _words(t)
+    return words in vocab.LINK_WORDS or words in vocab.PERIOD_WORDS
+
+
+def _range_apart(tree: Raw) -> list[Raw]:
+    """``f(x) = x \\quad (-\\pi < x < \\pi)``: the function and its range"""
+    side = tree.rhs if isinstance(tree, RRel) and tree.rel == "=" else tree
+    if not isinstance(side, RProduct) or side.ops[-1] != "juxt":
+        return [tree]
+    *front, last = side.factors
+    if not (isinstance(last, RGroup) and isinstance(last.inner, RRel)) or last.inner.rel == "=":
+        return [tree]
+    body = _freeze_product(front, list(side.ops[:-1]))
+    if isinstance(tree, RRel):
+        body = replace(tree, rhs=body, span=(tree.span[0], body.span[1]))
+    return [body, last.inner]
+
+
+def _is_infinite(raw: Raw) -> bool:
+    """``\\infty``, ``-\\infty``"""
+    inner = raw.arg if isinstance(raw, RNeg) else raw
+    return isinstance(inner, RAtom) and inner.name == "infty"
 
 
 def _is_argument(f: Raw, group: Raw) -> bool:

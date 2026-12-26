@@ -109,7 +109,9 @@ def _is_piece(row: Sequence[Token]) -> bool:
         depth += t.is_char("([{") - t.is_char(")]}")
         if depth == 0 and (t.is_char("&,") or t.kind is Kind.TEXT):
             after = [u for u in row[k:] if not u.is_char("&,")]
-            if k == 0 or not after or _is_relation(after[0]) or after[0].is_char("+-"):
+            if k == 0 or not after or _is_relation(after[0]):
+                return False
+            if after[0].is_char("+-") and not _is_range(after):  # x & + y = 5
                 return False
             if any(u.is_char("&") for u in row[k + 1 :]) and t.is_char("&"):
                 return False
@@ -117,6 +119,17 @@ def _is_piece(row: Sequence[Token]) -> bool:
         if _is_relation(t):
             return False
     return False
+
+
+def _is_range(cell: Sequence[Token]) -> bool:
+    """``-\\pi < t < 0``: relations, and none of them an equation"""
+    found = [t for t in cell if _is_relation(t)]
+    return bool(found) and not any(t.is_char("=") and not _is_joined(cell, t) for t in found)
+
+
+def _is_joined(cell: Sequence[Token], sign: Token) -> bool:
+    """The ``=`` of ``<=``"""
+    return any(t.is_char("<>") and t.end == sign.start for t in cell)
 
 
 def environment_name(tokens: Sequence[Token], i: int) -> tuple[str | None, int]:
@@ -244,7 +257,8 @@ def _line(row: list[Token], source: str) -> list[Token] | None:
         if t.is_char("&") and not _aligns(row, k):
             raise ParseError(
                 "Each line of a system is one equation; a `&` may only stand next to "
-                "its relation sign (`x + y &= 5`). Piecewise functions are not supported yet.",
+                "its relation sign (`x + y &= 5`). In a function in pieces every line is a "
+                "value with its range (`x^2 & 0 < x < 1`).",
                 t.span,
                 "parse-system-cell",
             )

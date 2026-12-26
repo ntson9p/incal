@@ -46,7 +46,6 @@ from incal.ir.nodes import (
     EMPTY_SET,
     INTEGERS,
     REALS,
-    TRANSFORMS,
     Add,
     And,
     Apply,
@@ -79,6 +78,8 @@ from incal.ir.normal import canonical_key
 from incal.ir.subst import substitute
 from incal.pipeline_analysis import KINDS as ANALYSIS_KINDS
 from incal.pipeline_analysis import solve_analysis_problem, unsolved
+from incal.pipeline_fourier import KINDS as FOURIER_KINDS
+from incal.pipeline_fourier import solve_fourier_problem
 from incal.pipeline_generating import solve_generating_problem
 from incal.pipeline_ode import KINDS as ODE_KINDS
 from incal.pipeline_ode import solve_ode_problem
@@ -185,7 +186,7 @@ def solve(
     bundle = load_bundle(locale)
     clock = _Clock()
     try:
-        parsed = parse_latex(latex, task=task if task in TRANSFORMS else "")
+        parsed = parse_latex(latex, task=task)
     except ParseError as err:
         clock.lap("parse")
         # The parser's message names the exact problem ("unknown command
@@ -274,6 +275,8 @@ def _solve_problem(
         return solve_ode_table_problem(source, problem, bundle)
     if problem.kind in TRANSFORM_KINDS:
         return solve_transform_problem(source, problem, bundle)
+    if problem.kind in FOURIER_KINDS:
+        return solve_fourier_problem(source, problem, bundle)
     if problem.kind in SERIES_KINDS:
         return solve_series_problem(source, problem, bundle)
     outcome = _calculus_outcome(problem, bundle.locale, clock, use_oracle, complete=complete)

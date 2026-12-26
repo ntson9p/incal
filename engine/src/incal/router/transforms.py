@@ -23,7 +23,6 @@ from typing import Final
 from incal.ir.nodes import (
     SWITCHES,
     TRANSFORMS,
-    Add,
     Apply,
     At,
     Claim,
@@ -44,7 +43,7 @@ from incal.ir.subst import free_letters, substitute
 from incal.ir.transforms import default_target, default_variable, usual_letter_taken
 from incal.router import conditions
 from incal.router.odes import place_of
-from incal.router.pieces import is_everywhere, joined_pieces
+from incal.router.pieces import is_everywhere, joined_pieces, period_of
 from incal.router.problem import Problem, RouteError, is_inequality
 from incal.verify.odes import Given
 
@@ -181,7 +180,7 @@ def _facts(
         if _is_region(item, goal):
             continue
         if isinstance(item, Eq) and isinstance(item.lhs, Apply) and item.lhs.fn in called:
-            found = _period(item, goal.var)
+            found = period_of(item, goal.var)
             if found is not None and period is None:
                 period = found
                 continue
@@ -234,20 +233,6 @@ def _is_region(item: Expr, goal: Transform) -> bool:
     if goal.kind == "laplace":
         return is_everywhere(item, goal.var)
     return isinstance(item, (Gt, Ge)) and item.lhs == goal.var and not free_letters(item.rhs)
-
-
-def _period(item: Eq, t: Sym) -> Expr | None:
-    """``2`` for ``f(t + 2) = f(t)``."""
-    a, b = item.lhs, item.rhs
-    if not (isinstance(a, Apply) and isinstance(b, Apply) and a.fn == b.fn):
-        return None
-    for one, other in ((a, b), (b, a)):
-        whole, plain = one.args[0], other.args[0]
-        if isinstance(plain, Sym) and isinstance(whole, Add) and len(whole.terms) == 2:
-            rest = [u for u in whole.terms if u != plain]
-            if len(rest) == 1 and plain not in free_letters(rest[0]):
-                return rest[0]
-    return None
 
 
 def _with_definitions(

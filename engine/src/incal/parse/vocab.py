@@ -291,6 +291,12 @@ LINK_WORDS: frozenset[str] = frozenset(
 )
 """``f(t) = t \\text{ for } 0 \\le t < 2``, ``\\text{ where } a > 0``: read as a comma."""
 
+PERIOD_WORDS: frozenset[str] = frozenset(
+    {"period", "with period", "and period", "of period", "has period", "and has period"}
+)
+"""``\\text{period } 2\\pi``: read as ``T = 2\\pi``."""
+PERIOD: str = "T"
+
 # -- friendly errors --------------------------------------------------------
 UNSUPPORTED: dict[str, str] = {
     "oint": "Line integrals come in a later version (Phase 6).",

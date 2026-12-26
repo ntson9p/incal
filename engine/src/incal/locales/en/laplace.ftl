@@ -1,5 +1,5 @@
 # Laplace transforms (ADR-0021)
-route-pieces-later = Functions in pieces, the unit step function and the unit impulse are supported in Laplace transforms and differential equations; other problems with them come in a later version.
+route-pieces-later = Functions in pieces, the unit step function and the unit impulse are supported in Laplace transforms, Fourier series (task fourier_series) and differential equations; other problems with them come in a later version.
 route-transform-task = Choose the task laplace, inverse_laplace or auto for a transform.
 route-transform-twice = The input is a transform already: choose the task auto, or write only the function to transform.
 route-transform-form = Write one transform, for example \mathcal{ "{" }L{ "}" }\{ "{" }t e^{ "{" }2t{ "}" }\{ "}" }, and after it only definitions such as f(t)=t^2, values such as y(0)=1 and conditions such as a>0.
