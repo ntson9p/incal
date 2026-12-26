@@ -232,6 +232,12 @@ def _check(goal: Transform) -> None:
         raise RouteError("route-transform-inside", "write one transform at a time")
     if goal.var in free_letters(goal.target):
         raise _form()
+    names = {x.name for x in free_letters(goal.expr)}
+    if goal.kind == "inverse_laplace" and "t" in names and goal.var.name not in names:
+        raise RouteError(
+            "route-transform-letter",
+            "write the transform with the letter s; the letter t belongs to the function",
+        )
 
 
 def _form() -> RouteError:

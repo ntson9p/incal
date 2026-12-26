@@ -9,7 +9,7 @@ from math import gcd, lcm
 
 from incal.algebra.terms import expand
 from incal.ir.build import num
-from incal.ir.nodes import SWITCHES, Add, Apply, Expr, Frac, Int, Mul, Neg, Pow, Root, Sym
+from incal.ir.nodes import SWITCHES, Add, Apply, Const, Expr, Frac, Int, Mul, Neg, Pow, Root, Sym
 from incal.ir.normal import rational_value
 from incal.solvers.laplace.common import (
     ONE,
@@ -23,6 +23,7 @@ from incal.solvers.laplace.common import (
     tidy,
     total,
 )
+from incal.solvers.laplace.lowest_terms import has_pi, one_fraction
 from incal.solvers.odes.common import shortest
 
 
@@ -71,7 +72,8 @@ def _is_wave(e: Expr, t: Sym) -> bool:
 
 def _around_sum(front: Sequence[Expr], inner: Add, below: Expr, t: Sym) -> Expr:
     """``\\frac{e^{-t}(4\\cos t + \\sin t)}{4}`` for ``e^{-t}(\\cos t + \\frac{\\sin t}{4})``"""
-    parts = [y for x in inner.terms for y in terms_of(short_sum(x, t))]
+    front, inner_terms = _without_inner_fractions(list(front), inner.terms)
+    parts = [y for x in inner_terms for y in terms_of(short_sum(x, t))]
     short = one_line(_like_terms(rooted(tidy(total(*parts))), t), t)
     sign = isinstance(short, Neg)
     short = short.arg if isinstance(short, Neg) else short
@@ -81,6 +83,17 @@ def _around_sum(front: Sequence[Expr], inner: Add, below: Expr, t: Sym) -> Expr:
     front_top, under = (out.num, out.den) if isinstance(out, Frac) else (out, ONE)
     out = quotient(product(front_top, top), under)
     return minus(out) if sign else out
+
+
+def _without_inner_fractions(
+    front: list[Expr], terms: tuple[Expr, ...]
+) -> tuple[list[Expr], tuple[Expr, ...]]:
+    """``3(a\\sin at + b\\cos at)`` for ``3b(\\frac{a}{b}\\sin at + \\cos at)``"""
+    for x in [*front]:
+        if isinstance(x, (Sym, Const)) and any(x in factors_of(_apart(y)[2]) for y in terms):
+            front.remove(x)
+            terms = tuple(tidy(product(x, y)) for y in terms)
+    return front, terms
 
 
 def _has_inner(e: Add) -> bool:
@@ -207,8 +220,21 @@ def _like_terms(v: Expr, t: Sym) -> Expr:
         if len(cs) == 1:
             out += [x for x in v.terms if split_constant(x, t)[1] == g]
         else:
-            out.append(product(one_line(tidy(total(*cs)), t), g))
+            short = one_fraction(total(*cs)) if any(map(has_pi, cs)) else None
+            if short is None:
+                out.append(product(one_line(tidy(total(*cs)), t), g))
+            else:
+                out.append(_in_fraction(short, g))
     return total(*out)
+
+
+def _in_fraction(c: Expr, g: Expr) -> Expr:
+    """``\\frac{2\\sin \\pi t}{\\pi^2+4}`` for ``\\frac{2}{\\pi^2+4}\\sin \\pi t``"""
+    if isinstance(c, Neg):
+        return minus(_in_fraction(c.arg, g))
+    if isinstance(c, Frac):
+        return quotient(g if c.num == ONE else product(c.num, g), c.den)
+    return product(c, g)
 
 
 def _with_fronts(v: Expr, inside: bool) -> Expr:

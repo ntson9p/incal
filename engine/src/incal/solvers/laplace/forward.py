@@ -420,7 +420,7 @@ def _delayed(w: Work, f: Expr, x: Split, depth: int) -> Found | None:
     front = exponential(minus(a), w.s)
     inner = transform(w, h, depth + 1)
     params: dict[str, Param] = {"a": a, "g": g, "h": h, "t": w.t}
-    params["later"] = tidy(total(w.t, a))
+    params |= {"later": tidy(total(w.t, a)), "jump": w.rule_jump()}
     key = "shift-t-ready" if tidy(substitute(h, {w.t: less(w.t, a)})) == tidy(g) else "shift-t"
     after = product(front, inner.start)
     steps = [step(key, goal, after, params)]

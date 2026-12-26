@@ -502,6 +502,7 @@ def _delayed(w: Work, f: Expr, a: Expr, g: Expr, depth: int) -> Found:
         "a": a,
         "t": w.t,
         "later": less(w.t, a),
+        "jump": w.rule_jump(),
         "inner": Eq(inner.start, inner.value),
     }
     return Found(goal, value, (step("shift-t-inverse", goal, value, params, inner.steps),))
@@ -510,7 +511,7 @@ def _delayed(w: Work, f: Expr, a: Expr, g: Expr, depth: int) -> Found:
 def delayed_value(w: Work, g: Expr, a: Expr) -> Expr:
     """``g(t-a)\\,u(t-a)``; an impulse needs no step function."""
     later = less(w.t, a)
-    jump = unit_step(later)
+    jump = unit_step(later, w.style)
     smooth: list[Expr] = []
     out: list[Expr] = []
     for x in terms_of(g):

@@ -40,33 +40,44 @@ from incal.solvers.laplace.common import (
     total,
 )
 from incal.solvers.laplace.forms import factors_of, first_positive
-from incal.solvers.odes.common import over_one_line
+from incal.solvers.laplace.lowest_terms import has_pi, one_fraction
+from incal.solvers.odes.common import over_one_line, shortest, size
 from incal.verify.constants import UnsupportedError
 from incal.verify.transform_terms import Reader, is_zero
 
 MAX_DEGREE: Final = 12
 HALF: Final = Fraction(1, 2)
+SMALL: Final = 30
 
 
 # -- coefficients ----------------------------------------------------------------------
+def worked(e: Expr) -> Expr:
+    """``e`` worked out. With ``\\pi`` it is one fraction, or it would get longer with every
+    step."""
+    short = one_fraction(e) if has_pi(e) else None
+    if short is None:
+        return neat(e)
+    return shortest(neat(e), short) if size(e) <= SMALL else short
+
+
 def plus(a: Expr, b: Expr) -> Expr:
     p, q = rational_value(a), rational_value(b)
-    return num(p + q) if p is not None and q is not None else neat(total(a, b))
+    return num(p + q) if p is not None and q is not None else worked(total(a, b))
 
 
 def times(a: Expr, b: Expr) -> Expr:
     p, q = rational_value(a), rational_value(b)
-    return num(p * q) if p is not None and q is not None else neat(product(a, b))
+    return num(p * q) if p is not None and q is not None else worked(product(a, b))
 
 
 def over(a: Expr, b: Expr) -> Expr:
     p, q = rational_value(a), rational_value(b)
-    return num(p / q) if p is not None and q is not None and q else neat(quotient(a, b))
+    return num(p / q) if p is not None and q is not None and q else worked(quotient(a, b))
 
 
 def negative(a: Expr) -> Expr:
     p = rational_value(a)
-    return num(-p) if p is not None else neat(minus(a))
+    return num(-p) if p is not None else worked(minus(a))
 
 
 def gone(a: Expr) -> bool:

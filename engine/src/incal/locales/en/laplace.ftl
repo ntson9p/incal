@@ -5,6 +5,7 @@ route-transform-twice = The input is a transform already: choose the task auto, 
 route-transform-form = Write one transform, for example \mathcal{ "{" }L{ "}" }\{ "{" }t e^{ "{" }2t{ "}" }\{ "}" }, and after it only definitions such as f(t)=t^2 and conditions such as a>0.
 route-transform-period = For a periodic function, write the transform of the function alone, its values on one period, and f(t+T)=f(t).
 route-transform-real = Transforms with complex numbers are not supported yet.
+route-transform-letter = An inverse transform starts from an expression in s, for example \mathcal{ "{" }L{ "}" }^{ "{" }-1{ "}" }\{ "{" }\frac{ "{" }1{ "}" }{ "{" }s^2+1{ "}" }\{ "}" }. Here only the letter t occurs. For the transform of a function of t, write \mathcal{ "{" }L{ "}" } without the exponent.
 route-transform-inside = Write one transform at a time.
 
 # -- the table
@@ -46,9 +47,9 @@ laplace-zero = The function is 0, and so is its transform.
     .title = Transform 0
 laplace-shift-s = The factor \(e^{ "{" }at{ "}" }\) moves the transform by \(a\): \(\mathcal{ "{" }L{ "}" }\{ "{" }e^{ "{" }at{ "}" }g(t)\{ "}" } = G(s-a)\). Without this factor we have { $inner }. Now \(a = { $a }\), so we write { $there } in place of { $s }.
     .title = Use the shift for the exponential factor
-laplace-shift-t = A function that begins at \(t = a\) has the transform \(\mathcal{ "{" }L{ "}" }\{ "{" }g(t)\,u(t-a)\{ "}" } = e^{ "{" }-as{ "}" }\,\mathcal{ "{" }L{ "}" }\{ "{" }g(t+a)\{ "}" }\). Here \(a = { $a }\) and \(g(t) = { $g }\). With { $later } in place of { $t } this is { $h }.
+laplace-shift-t = A function that begins at \(t = a\) has the transform \(\mathcal{ "{" }L{ "}" }\{ "{" }g(t)\,{ $jump }\{ "}" } = e^{ "{" }-as{ "}" }\,\mathcal{ "{" }L{ "}" }\{ "{" }g(t+a)\{ "}" }\). Here \(a = { $a }\) and \(g(t) = { $g }\). With { $later } in place of { $t } this is { $h }.
     .title = Use the shift for the step function
-laplace-shift-t-ready = The function is { $h }, moved to the right by { $a }: \(\mathcal{ "{" }L{ "}" }\{ "{" }h(t-a)\,u(t-a)\{ "}" } = e^{ "{" }-as{ "}" }\,\mathcal{ "{" }L{ "}" }\{ "{" }h(t)\{ "}" }\).
+laplace-shift-t-ready = The function is { $h }, moved to the right by { $a }: \(\mathcal{ "{" }L{ "}" }\{ "{" }h(t-a)\,{ $jump }\{ "}" } = e^{ "{" }-as{ "}" }\,\mathcal{ "{" }L{ "}" }\{ "{" }h(t)\{ "}" }\).
     .title = Use the shift for the step function
 laplace-step-is-one = For { $t } above 0 the step function { $step } is 1, so we can leave it out.
     .title = Leave out the step function
@@ -144,7 +145,7 @@ laplace-square = We complete the square in the denominator: { $square }. We writ
     .title = Complete the square
 laplace-shift-s-inverse = Every { $s } stands in the bracket \({ $s } - a\) with \(a = { $a }\). This shift gives the factor \(e^{ "{" }at{ "}" }\): \(\mathcal{ "{" }L{ "}" }^{ "{" }-1{ "}" }\{ "{" }G(s-a)\{ "}" } = e^{ "{" }at{ "}" }g(t)\).
     .title = Use the shift for the exponential factor
-laplace-shift-t-inverse = The factor \(e^{ "{" }-as{ "}" }\) with \(a = { $a }\) means that the function begins at \(t = a\): \(\mathcal{ "{" }L{ "}" }^{ "{" }-1{ "}" }\{ "{" }e^{ "{" }-as{ "}" }G(s)\{ "}" } = g(t-a)\,u(t-a)\). Without this factor we have { $inner }. Now we write { $later } in place of { $t }.
+laplace-shift-t-inverse = The factor \(e^{ "{" }-as{ "}" }\) with \(a = { $a }\) means that the function begins at \(t = a\): \(\mathcal{ "{" }L{ "}" }^{ "{" }-1{ "}" }\{ "{" }e^{ "{" }-as{ "}" }G(s)\{ "}" } = g(t-a)\,{ $jump }\). Without this factor we have { $inner }. Now we write { $later } in place of { $t }.
     .title = Use the shift for the step function
 laplace-power-with-s = We have \(\frac{ "{" }s{ "}" }{ "{" }(s^2+c)^m{ "}" } = -\frac{ "{" }1{ "}" }{ "{" }2(m-1){ "}" }\frac{ "{" }d{ "}" }{ "{" }ds{ "}" }\frac{ "{" }1{ "}" }{ "{" }(s^2+c)^{ "{" }m-1{ "}" }{ "}" }\), and a derivative of the transform means a factor \(-t\). Here \(m = { $m }\) and { $inner }.
     .title = Use the rule for multiplication by t

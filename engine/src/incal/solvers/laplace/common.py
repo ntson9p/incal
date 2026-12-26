@@ -38,6 +38,8 @@ from incal.ir.nodes import (
 from incal.ir.normal import rational_value
 from incal.ir.sequences import CALL
 from incal.ir.subst import free_letters, substitute
+from incal.ir.transforms import step as unit_step
+from incal.ir.transforms import style_of
 from incal.solvers.analysis.common import fact
 from incal.solvers.odes.common import (
     evaluated,
@@ -122,14 +124,21 @@ class Work:
     """All names in the problem."""
     needs: list[Expr] = field(default_factory=list)
     """Conditions on letters that the solution needs."""
+    style: tuple[str, ...] = ()
+    """How the problem writes the unit step function: ``H(t - 2)``, ``u_2(t)``."""
 
     def note_letters(self, *parts: Expr) -> None:
         for p in parts:
+            self.style = self.style or style_of(p)
             for _, n in p.walk():
                 if isinstance(n, Sym):
                     self.used.add(n.name)
                 elif isinstance(n, Apply) and not n.is_known:
                     self.used.add(n.fn)
+
+    def rule_jump(self) -> Expr:
+        """``u(t-a)`` in a rule, in the notation of the problem"""
+        return unit_step(less(Sym("t"), Sym("a")), self.style)
 
     def new_letter(self, choices: str) -> Sym:
         """A letter that is not in use."""
