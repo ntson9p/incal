@@ -108,6 +108,66 @@ laplace-integral = An integral from 0 to \(t\) becomes a division by \(s\): \(\m
 laplace-convolution = This integral is the convolution of { $f } and { $g }. The transform of a convolution is the product of the transforms.
     .title = Use the rule for convolutions
 
+# -- inverse transforms: the table
+laplace-inverse-table = This is a row of the table, from right to left: { $rule }.
+    .title = Read the function from the table
+laplace-inverse-table-with = This is a row of the table, from right to left: { $rule }. Here \({ $a } = { $value }\).
+    .title = Read the function from the table
+laplace-inverse-table-one = The constant 1 has the transform \(\frac{ "{" }1{ "}" }{ "{" }s{ "}" }\).
+    .title = Read the function from the table
+laplace-inverse-table-gamma = This is a row of the table with the gamma function: { $rule }.
+    .title = Read the function from the table
+laplace-inverse-table-gamma-with = This is a row of the table with the gamma function: { $rule }. Here \({ $a } = { $value }\).
+    .title = Read the function from the table
+laplace-inverse-one = The unit impulse at 0 has the transform 1.
+    .title = Read the unit impulse from the table
+laplace-inverse-power-of-s = The transform of the unit impulse is 1, and every derivative of it brings a factor \(s\).
+    .title = Read the derivative of the impulse from the table
+laplace-inverse-table-long = This is a row of the longer tables of transforms.
+    .title = Read the function from a longer table
+laplace-zero-inverse = Only the function 0 has the transform 0.
+    .title = Take the inverse transform of 0
+
+# -- inverse transforms: the rules
+laplace-linear-inverse = We take the inverse transform of each part, and constant factors stay in front.
+    .title = Split the sum and take out constants
+laplace-one-inverse = The result is { $value }.
+    .title = Find one of the inverse transforms
+laplace-split = We write the expression as a sum: { $f }.
+    .title = Split the fraction
+laplace-normal = We take the numbers out of the fraction, so that it looks like a row of the table: { $f }.
+    .title = Take out the numbers
+laplace-divide = The numerator has at least the degree of the denominator. So we divide first: { $f }. The part without a fraction gives impulses at \(t = 0\).
+    .title = Divide the polynomials
+laplace-fractions = We split the fraction into simple fractions of the form { $ansatz }. The letters are { $values }.
+    .title = Split into partial fractions
+laplace-square = We complete the square in the denominator: { $square }. We write the numerator with the same bracket.
+    .title = Complete the square
+laplace-shift-s-inverse = Every { $s } stands in the bracket \({ $s } - a\) with \(a = { $a }\). This shift gives the factor \(e^{ "{" }at{ "}" }\): \(\mathcal{ "{" }L{ "}" }^{ "{" }-1{ "}" }\{ "{" }G(s-a)\{ "}" } = e^{ "{" }at{ "}" }g(t)\).
+    .title = Use the shift for the exponential factor
+laplace-shift-t-inverse = The factor \(e^{ "{" }-as{ "}" }\) with \(a = { $a }\) means that the function begins at \(t = a\): \(\mathcal{ "{" }L{ "}" }^{ "{" }-1{ "}" }\{ "{" }e^{ "{" }-as{ "}" }G(s)\{ "}" } = g(t-a)\,u(t-a)\). Without this factor we have { $inner }. Now we write { $later } in place of { $t }.
+    .title = Use the shift for the step function
+laplace-power-with-s = We have \(\frac{ "{" }s{ "}" }{ "{" }(s^2+c)^m{ "}" } = -\frac{ "{" }1{ "}" }{ "{" }2(m-1){ "}" }\frac{ "{" }d{ "}" }{ "{" }ds{ "}" }\frac{ "{" }1{ "}" }{ "{" }(s^2+c)^{ "{" }m-1{ "}" }{ "}" }\), and a derivative of the transform means a factor \(-t\). Here \(m = { $m }\) and { $inner }.
+    .title = Use the rule for multiplication by t
+laplace-power-alone = With \(h(t) = { $h }\), which has the transform \(\frac{ "{" }s{ "}" }{ "{" }(s^2+c)^m{ "}" }\), we use \(\frac{ "{" }1{ "}" }{ "{" }(s^2+c)^m{ "}" } = \frac{ "{" }1{ "}" }{ "{" }c{ "}" }\left(\frac{ "{" }1{ "}" }{ "{" }(s^2+c)^{ "{" }m-1{ "}" }{ "}" } - s\cdot\frac{ "{" }s{ "}" }{ "{" }(s^2+c)^m{ "}" }\right)\). A factor \(s\) means a derivative, because \(h(0) = 0\). Here \(m = { $m }\), \(c = { $gamma }\) and { $inner }.
+    .title = Go down one power
+laplace-by-derivative = The derivative of the transform is simpler, and it belongs to \(-t f(t)\). So \(f(t) = \frac{ "{" }(-1)^n{ "}" }{ "{" }t^n{ "}" }\mathcal{ "{" }L{ "}" }^{ "{" }-1{ "}" }\{ "{" }F^{ "{" }(n){ "}" }(s)\{ "}" }\). Here \(n = { $n }\), and the derivative is { $g }.
+    .title = Use the derivative of the transform
+laplace-name-inverse = { $f } is the transform of { $value }.
+    .title = Name the function
+laplace-shift-s-named = The shift by \(a = { $a }\) gives the factor \(e^{ "{" }at{ "}" }\): \(\mathcal{ "{" }L{ "}" }^{ "{" }-1{ "}" }\{ "{" }F(s-a)\{ "}" } = e^{ "{" }at{ "}" }f(t)\).
+    .title = Use the shift for the exponential factor
+laplace-scale-inverse = A factor of \(s\) goes over to the function: \(\mathcal{ "{" }L{ "}" }^{ "{" }-1{ "}" }\{ "{" }F(ks)\{ "}" } = \frac{ "{" }1{ "}" }{ "{" }k{ "}" }f\left(\frac{ "{" }t{ "}" }{ "{" }k{ "}" }\right)\). Here \(k = { $k }\).
+    .title = Use the rule for a factor of s
+laplace-slope-inverse = A derivative of the transform means a factor \(-t\): \(\mathcal{ "{" }L{ "}" }^{ "{" }-1{ "}" }\{ "{" }F^{ "{" }(n){ "}" }(s)\{ "}" } = (-1)^n t^n f(t)\). Here \(n = { $n }\).
+    .title = Use the rule for multiplication by t
+laplace-slope-of-unknown = A factor \(s\) means a derivative: \(\mathcal{ "{" }L{ "}" }\{ "{" }f'(t)\{ "}" } = sF(s) - f(0)\), and in the same way for higher derivatives. This gives { $value }.
+    .title = Use the rule for derivatives
+laplace-integral-inverse = A division by \(s\) means an integral from 0 to \(t\): \(\mathcal{ "{" }L{ "}" }^{ "{" }-1{ "}" }\left\{ "{" }\frac{ "{" }G(s){ "}" }{ "{" }s{ "}" }\right\{ "}" } = \int_0^t g(v)\,dv\). Here { $inner }.
+    .title = Use the rule for integrals
+laplace-convolution-inverse = A product of transforms belongs to a convolution: \(\mathcal{ "{" }L{ "}" }^{ "{" }-1{ "}" }\{ "{" }F(s)G(s)\{ "}" } = \int_0^t f(v)\,g(t-v)\,dv\). Here { $left } and { $right }.
+    .title = Use the rule for convolutions
+
 # -- what the pipeline says
 laplace-unknown = We do not find a formula for this transform.
 laplace-no-letter = The problem uses too many letters: no letter is left for the solution.
@@ -120,4 +180,8 @@ laplace-none-growth = There is no transform: { $f } grows faster than every \(e^
 laplace-factorial = For a whole number { $n } we have \(\Gamma({ $n }+1) = { $n }!\).
 laplace-euler = Here \(\gamma = 0.5772\dots\) is Euler's constant.
 laplace-every-s = The transform exists for every { $s }.
-laplace-inverse-later = Inverse Laplace transforms come with the next version.
+laplace-unknown-inverse = We do not find a formula for this inverse transform.
+laplace-none-advance = There is no function with this transform: for large \(s\) the expression { $f } grows, but \(\int_0^\infty e^{ "{" }-st{ "}" }f(t)\,dt\) goes to 0.
+laplace-none-limit = There is no function with this transform: for large \(s\) the expression { $f } does not go to 0, but \(\int_0^\infty e^{ "{" }-st{ "}" }f(t)\,dt\) does.
+laplace-in-pieces = The same function in pieces: { $f }.
+laplace-after-zero = The result holds for \({ $t } \ge 0\).

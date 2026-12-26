@@ -47,6 +47,12 @@ FUNCTIONS = [
     (r"\frac{1-\cos t}{t}", "0"),
     (r"\frac{1-\cos t}{t^2}", "0"),
     (r"\frac{\sin^2 t}{t^2}", "0"),
+    # sums of 1/t^2 and 1/t: a constant is in the transform
+    (r"\frac{\sin t-t\cos t}{t^2}", "0"),
+    (r"\frac{e^{-t}-e^{-3t}-2te^{-2t}}{t^2}", "-1"),
+    (r"\frac{e^{-t}-1+t}{t^2}", "0"),
+    (r"\frac{t-\sin t}{t^3}", "0"),
+    (r"\frac{2-2\cos t-t\sin t}{t^3}", "0"),
     (r"\frac{e^{-t}-e^{-3t}}{t}", "-1"),
     (r"\frac{1-e^{-t}}{t^{3/2}}", "0"),
     (r"\frac{\sin t}{\sqrt t}", "0"),
@@ -73,7 +79,12 @@ def _integral(f: Expr, s: mpmath.mpf) -> mpmath.mpf:
     """The defining integral by quadrature between all places where these functions change."""
     cuts = sorted([mpmath.mpf(k) for k in (0, 1, 2, 3, 5)] + [mpmath.pi])
     cuts += [mpmath.mpf(k) for k in (7, 10, 14, 19, 25, 33, 43, 56)]
-    return mpmath.quad(lambda x: mp_value(f, {T: x}) * mpmath.exp(-s * x), cuts)
+
+    def g(x: mpmath.mpf) -> mpmath.mpf:
+        with mpmath.workdps(90):  # terms with 1/t^3 cancel near 0
+            return mp_value(f, {T: x}) * mpmath.exp(-s * x)
+
+    return mpmath.quad(g, cuts)
 
 
 @pytest.mark.parametrize(("source", "above"), FUNCTIONS)
@@ -167,6 +178,8 @@ WRONG = [
     (r"\mathcal{L}\{t^2\}", r"\frac{2}{s^3}+\frac{1}{s^9}", ("0",), ()),
     (r"\mathcal{L}\{u(t-1)-u(t-2)\}", r"\frac{e^{-s}-e^{-2s}}{s}", ("0",), ()),
     (r"\mathcal{L}\{\cosh at\}", r"\frac{s}{s^2-a^2}", ("a",), ()),
+    (r"\mathcal{L}\{\frac{\sin t-t\cos t}{t^2}\}", r"-s\arctan\frac{1}{s}", ("0",), ()),
+    (r"\mathcal{L}^{-1}\{s\ln\frac{s-1}{s+1}\}", r"\frac{e^t-te^t-e^{-t}-te^{-t}}{t^2}", (), ()),
     (r"\mathcal{L}\{t^n\}", r"\frac{\Gamma(n+1)}{s^{n+1}}", ("0",), ()),
     (r"\mathcal{L}\{t^n\}", r"\frac{\Gamma(n+1)}{s^{n+1}}", ("0",), ("n>-2",)),
     (r"\mathcal{L}\{u(t-a)\}", r"\frac{e^{-as}}{s}", ("0",), ()),

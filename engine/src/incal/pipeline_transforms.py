@@ -31,13 +31,26 @@ from incal.present.messages import Bundle, MathValue
 from incal.present.schema import SolutionDoc
 from incal.present.text import to_text
 from incal.router.problem import Problem
-from incal.solvers.laplace.common import Found, LaplaceError, Work, minus, tidy, total, worked_out
+from incal.solvers.laplace.common import (
+    Found,
+    LaplaceError,
+    Work,
+    minus,
+    step,
+    tidy,
+    total,
+    with_time,
+    worked_out,
+)
+from incal.solvers.laplace.forms import into_roots, time_last, whole_answer
 from incal.solvers.laplace.forward import has_unknown, transform, transform_with_period
+from incal.solvers.laplace.inverse import invert
+from incal.solvers.laplace.pieces import in_pieces
 from incal.solvers.laplace.places import zeros_below
 from incal.verify.check import derivation_conditions
 from incal.verify.constants import UndecidedError, UnsupportedError
 from incal.verify.positive import sign_where
-from incal.verify.transform_none import Pole, TooFast, why_none
+from incal.verify.transform_none import Pole, TooFast, has_no_function, why_none
 from incal.verify.transform_terms import image
 from incal.verify.transforms import Answer, Checker, Question, check_answer, growth, worst
 
@@ -59,24 +72,21 @@ def solve_transform_problem(source: str, problem: Problem, bundle: Bundle) -> So
 def _solved(source: str, problem: Problem, bundle: Bundle, goal: Transform) -> SolutionDoc:
     given = tuple(problem.given)
     q = Question(goal, given, problem.period)
+    t, s = q.letters
     if goal.kind != "laplace":
-        raise LaplaceError("laplace-inverse-later")
-    if not isinstance(goal.target, Sym):
-        raise LaplaceError("laplace-unknown")
-    work = Work(goal.var, goal.target, Context(variable=goal.var, locale=bundle.locale), given)
+        goal = replace(goal, expr=with_time(goal.expr, t))
+        q = replace(q, goal=goal)
+    work = Work(t, s, Context(variable=goal.var, locale=bundle.locale), given)
     work.note_letters(goal)
-    try:
-        if problem.period is None or problem.periodic is None:
-            found = transform(work, goal.expr)
-        else:
-            found = transform_with_period(work, problem.periodic, goal.expr, problem.period)
-    except LaplaceError as gone:
-        raise _reason(goal, gone) from None
-    answer, where = _region(work, q, found)
-    d = Derivation(found.start, found.value, found.steps, 0.0)
+    if goal.kind == "laplace":
+        found = _forward(work, problem, goal)
+        answer, where = _region(work, q, found)
+    else:
+        found, answer = _inverse(work, goal)
+        where = ()
     checker = Checker(
-        goal.var,
-        goal.target,
+        t,
+        s,
         (*given, *work.needs),
         work.names,
         {},
@@ -85,26 +95,67 @@ def _solved(source: str, problem: Problem, bundle: Bundle, goal: Transform) -> S
         problem.periodic,
         None if problem.period is None else goal.expr,
     )
-    d = checker.derivation(d)
+    d = checker.derivation(Derivation(found.start, found.value, found.steps, 0.0))
     own = _own_check(q, answer, checker)
     status = _status(d, own)
     if status is None:
-        return unsolved(source, problem, bundle, "laplace-unknown")
+        raise _reason(goal, LaplaceError(_no_answer(goal)))
     from incal.pipeline_series import _document  # noqa: PLC0415 - imports this module
 
     if problem.answer_lhs is not None:
         d = replace(d, result=Eq(problem.answer_lhs, d.result))
     doc = _document(source, problem, bundle, d, status, None)
     doc["conditions"] = [math_doc(c) for c in (*where, *minimal(work.needs))]
-    notes = _notes(goal, found, where)
+    notes = _notes(goal, found, where) if goal.kind == "laplace" else _pieces(work, q, found)
     if notes and doc["answer"] is not None:
         doc["answer"]["note"] = " ".join(bundle.format(key, said) for key, said in notes)
         doc["answer"]["note_key"] = notes[0][0]
     return doc
 
 
+def _no_answer(goal: Transform) -> str:
+    return "laplace-unknown" if goal.kind == "laplace" else "laplace-unknown-inverse"
+
+
+def _forward(work: Work, problem: Problem, goal: Transform) -> Found:
+    try:
+        if problem.period is None or problem.periodic is None:
+            return transform(work, goal.expr)
+        return transform_with_period(work, problem.periodic, goal.expr, problem.period)
+    except LaplaceError as gone:
+        raise _reason(goal, gone) from None
+
+
+def _inverse(work: Work, goal: Transform) -> tuple[Found, Answer]:
+    try:
+        found = invert(work, goal.expr)
+    except LaplaceError as gone:
+        raise _reason(goal, gone) from None
+    value = whole_answer(into_roots(found.value, work.is_positive_now), work.t)
+    value = time_last(value, work.t)
+    if value != found.value and found.steps[-1].rule_id == "laplace.simplify":
+        last = found.steps[-1]
+        found = Found(found.start, last.before, found.steps[:-1])
+    found = found.then(value, lambda a, b: step("simplify", a, b, {}))
+    return found, Answer(found.value, (), tuple(work.needs))
+
+
+def _pieces(work: Work, q: Question, found: Found) -> list[Note]:
+    """The same function in pieces, for an answer with step functions."""
+    pieces = in_pieces(work, found.value)
+    if pieces is None:
+        return []
+    if check_answer(q, Answer(pieces, (), tuple(work.needs))).status not in _SHOWN:
+        return []
+    return [("laplace-in-pieces", {"f": _math(pieces)})]
+
+
 def _reason(goal: Transform, gone: LaplaceError) -> LaplaceError:
-    """Why there is no transform, when this can be proved."""
+    """Why there is no transform, or no function, when this can be proved."""
+    if goal.kind != "laplace":
+        if gone.key == "laplace-unknown-inverse" and has_no_function(goal.expr, goal.var):
+            return LaplaceError("laplace-none-limit", {"f": goal.expr})
+        return gone
     why = why_none(goal.expr, goal.var) if gone.key == "laplace-unknown" else None
     if isinstance(why, Pole):
         return LaplaceError("laplace-none-pole", {"f": goal.expr, "t": goal.var, "a": why.at})

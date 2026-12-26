@@ -44,6 +44,7 @@ from incal.ir.nodes import (
     Root,
     Sym,
 )
+from incal.ir.normal import rational_value
 from incal.ir.subst import free_letters, substitute
 from incal.ir.transforms import step as unit_step
 from incal.ir.transforms import style_of
@@ -83,6 +84,7 @@ from incal.solvers.laplace.common import (
     worked_out,
     written,
 )
+from incal.solvers.laplace.forms import factors_of
 from incal.solvers.laplace.linear import (
     collected,
     is_transform_name,
@@ -542,24 +544,52 @@ def _parted(w: Work, f: Expr, terms: list[Term], depth: int) -> Found:
 
 @dataclass
 class _Logs:
-    """``\\sum c_i e_i \\ln p_i``: numbers ``c_i`` and one factor ``e_i`` for several
-    logarithms."""
+    """``\\sum e_i \\ln p_i``"""
 
-    groups: list[tuple[Expr, list[tuple[Fraction, Expr]]]] = field(default_factory=list)
+    found: list[tuple[Expr, list[Expr]]] = field(default_factory=list)
 
     def add(self, c: Fraction, front: Expr, inside: Expr) -> None:
-        for e, found in self.groups:
-            if e == front:
-                for i, (d, p) in enumerate(found):
-                    if p == inside:
-                        found[i] = (c + d, p)
-                        return
-                found.append((c, inside))
+        part = tidy(product(num(c), front))
+        for p, parts in self.found:
+            if p == inside:
+                parts.append(part)
                 return
-        self.groups.append((front, [(c, inside)]))
+        self.found.append((inside, [part]))
 
-    def expression(self) -> list[Expr]:
-        return [y for front, found in self.groups for y in _one_log(front, found)]
+    def expression(self, s: Sym) -> list[Expr]:
+        """One logarithm for all that have the same factor, but for a number:
+        ``(s+1)\\ln\\frac{s+1}{s}``."""
+        groups: list[tuple[Expr, list[tuple[Fraction, Expr]]]] = []
+        for inside, parts in self.found:
+            c, front = _number_apart(tidy(expand(total(*parts))), s)
+            for e, found in groups:
+                if e == front:
+                    found.append((c, inside))
+                    break
+            else:
+                groups.append((front, [(c, inside)]))
+        return [y for front, found in groups for y in _one_log(front, found)]
+
+
+def _number_apart(e: Expr, s: Sym) -> tuple[Fraction, Expr]:
+    """``-2`` and ``s + 1`` for ``-2s - 2``"""
+    if e == ZERO:
+        return Fraction(0), ONE
+    terms = terms_of(facing(e, s) if isinstance(e, Add) else e)
+    numbers: list[Fraction] = []
+    for x in terms:
+        y = x.arg if isinstance(x, Neg) else x
+        q = Fraction(1)
+        top, low = (y.num, y.den) if isinstance(y, Frac) else (y, ONE)
+        for z in factors_of(top):
+            q *= rational_value(z) or 1
+        for z in factors_of(low):
+            q /= rational_value(z) or 1
+        numbers.append(-q if isinstance(x, Neg) else q)
+    below = lcm(*(q.denominator for q in numbers))
+    unit = Fraction(gcd(*(int(q * below) for q in numbers)), below)
+    unit = -unit if numbers[0] < 0 else unit
+    return unit, tidy(total(*(tidy(product(num(1 / unit), x)) for x in terms)))
 
 
 def _one_log(front: Expr, found: list[tuple[Fraction, Expr]]) -> list[Expr]:
@@ -581,6 +611,7 @@ def _low_image(terms: Sequence[Term], s: Sym) -> Expr:
     """The transform of a sum of terms with ``t^{-1}``, ``t^{-2}`` or ``t^{-3/2}``."""
     logs = _Logs()
     rest: list[Expr] = []
+    level: list[Expr] = []
     for x in terms:
         q = fraction(x.p)
         assert q is not None
@@ -595,6 +626,8 @@ def _low_image(terms: Sequence[Term], s: Sym) -> Expr:
             continue
         if q not in (-1, -2) or (q == -2 and front != ONE):
             raise LaplaceError("laplace-unknown")
+        if q == -2:
+            level.append(product(num(c), x.speed if x.wave == "sin" else minus(line)))
         if not x.wave:
             sign = -1 if q == -1 else 1
             logs.add(sign * c, front if q == -1 else line, line)
@@ -611,7 +644,8 @@ def _low_image(terms: Sequence[Term], s: Sym) -> Expr:
         else:
             logs.add(-c / 2, x.speed, quad)
             rest.append(tidy(product(num(-c), line, angle)))
-    parts = [*rest, *logs.expression()]
+    constant = tidy(expand(total(*level)))
+    parts = [*rest, *logs.expression(s), *([] if constant == ZERO else [constant])]
     first = [p for p in parts if not isinstance(p, Neg)]
     return total(*first, *(p for p in parts if isinstance(p, Neg)))
 

@@ -15,8 +15,10 @@ from incal.ir.build import num
 from incal.ir.nodes import (
     Add,
     Apply,
+    At,
     Const,
     ConstKind,
+    Derivative,
     Eq,
     Expr,
     Frac,
@@ -25,6 +27,7 @@ from incal.ir.nodes import (
     Int,
     Meta,
     Mul,
+    Ne,
     Neg,
     Pow,
     Root,
@@ -158,6 +161,22 @@ class Work:
         self.needs += needs
         return True
 
+    def is_positive_now(self, c: Expr) -> bool:
+        """``c > 0`` follows from the conditions; nothing is added to them."""
+        return sign_where(c, (*self.conditions, *self.needs)) > 0
+
+    def is_known_nonzero(self, c: Expr) -> bool:
+        """``c \\ne 0`` follows from the conditions."""
+        known = (*self.conditions, *self.needs)
+        if sign_where(c, known) != 0:
+            return True
+        return any(isinstance(x, Ne) and x == Ne(c, ZERO) for x in known)
+
+    def need_nonzero(self, c: Expr) -> None:
+        if is_letter_free(c) or self.is_known_nonzero(c):
+            return
+        self.needs.append(Ne(c, ZERO))
+
     def forward(self, f: Expr) -> Transform:
         return Transform(LAPLACE, f, self.t, self.s)
 
@@ -246,6 +265,19 @@ def root(e: Expr) -> Expr:
     return Root(e, Int(2))
 
 
+def with_time(e: Expr, t: Sym) -> Expr:
+    """``f'(0)`` with the letter ``t`` inside, and not another one"""
+    put: dict[Expr, Expr] = {}
+    for _, n in e.walk():
+        if not (isinstance(n, At) and isinstance(n.expr, Derivative) and n.var != t):
+            continue
+        d, f = n.expr, n.expr.expr
+        if d.var == n.var and isinstance(f, Apply) and f.args == (n.var,):
+            inner = replace(d, expr=replace(f, args=(t,)), var=t)
+            put[n] = replace(n, expr=inner, var=t)
+    return substitute(e, put) if put else e
+
+
 def depends(e: Expr, x: Sym) -> bool:
     return not e.free_of(x)
 
@@ -280,7 +312,9 @@ def rooted(e: Expr) -> Expr:
     whole = tidy(quotient(product(*(x for x in out if x != ONE)), product(*below)))
     if inside != ONE:
         top_part, below_part = (whole.num, whole.den) if isinstance(whole, Frac) else (whole, ONE)
-        whole = quotient(product(root(inside), top_part), below_part)
+        number = rational_value(top_part) is not None and top_part != ONE
+        both = (top_part, root(inside)) if number else (root(inside), top_part)
+        whole = quotient(product(*both), below_part)
     return minus(whole) if sign else whole
 
 

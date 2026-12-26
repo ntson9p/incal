@@ -9,7 +9,10 @@ from ``t = a`` on: ``u(t - a)`` in front of it. Its transform is computed here w
 * ``\int_0^\infty t^p e^{-\mu t}\,dt = \Gamma(p+1)\,\mu^{-p-1}`` for ``p > -1``;
 * for ``p \le -1`` only a sum of terms has a transform, one that is small enough near
   ``t = 0``: ``\frac{\sin t}{t}``. There ``\mu^{-p-1}`` still holds, and for a whole
-  number ``p = -m`` the logarithm ``\frac{(-1)^m}{(m-1)!} \mu^{m-1} \ln\mu``.
+  number ``p = -m`` the value ``\frac{(-1)^m}{(m-1)!} \mu^{m-1} (\ln\mu - H_{m-1})``
+  with ``H_k = 1 + \frac12 + \dots + \frac1k`` (the finite part of ``\Gamma(p+1)\,
+  \mu^{-p-1}``; what is left out is the same multiple of the coefficient of ``t^{-1}``
+  in ``f(t)e^{-st}``, which is 0).
 
 A *spike* is ``g(t)\,\delta^{(n)}(t - a)`` with the transform ``(-1)^n
 \frac{d^n}{dt^n}\left[e^{-st} g(t)\right]_{t=a}``. The integral begins just before 0:
@@ -750,7 +753,10 @@ def _term(x: Term, s: Expr) -> Expr:
     if p is not None and p.denominator == 1:
         size = -int(p)
         front = Fraction((-1) ** size, factorial(size - 1))
-        return times(num(front), x.c, _times_log(m, w, size - 1)[_part(x)])
+        steps = sum((Fraction(1, k) for k in range(1, size)), Fraction(0))
+        part = _power(m, w, size - 1)[_part(x)]
+        value = plus(_times_log(m, w, size - 1)[_part(x)], times(num(-steps), part))
+        return times(num(front), x.c, value)
     q = plus(x.p, _ONE)
     front_g = Apply("Gamma", (q,))
     if w == _ZERO:
@@ -787,13 +793,20 @@ def _times_log(m: Expr, w: Expr, k: int) -> tuple[Expr, Expr]:
     size = plus(raised(m, Int(2)), raised(w, Int(2)))
     log = times(num(Fraction(1, 2)), Apply("ln", (size,)))
     angle = minus(Apply("arctan", (over(w, m),)))
+    a, b = _power(m, w, k)
+    return plus(times(a, log), minus(times(b, angle))), plus(times(a, angle), times(b, log))
+
+
+def _power(m: Expr, w: Expr, k: int) -> tuple[Expr, Expr]:
+    """``(m - iw)^k``"""
+    if w == _ZERO:
+        return raised(m, Int(k)), _ZERO
     re: list[Expr] = []
     im: list[Expr] = []
-    for j in range(k + 1):  # (m - iw)^k
+    for j in range(k + 1):
         c = comb(k, j) * (1, -1, -1, 1)[j % 4]
         (im if j % 2 else re).append(times(num(c), raised(m, Int(k - j)), raised(w, Int(j))))
-    a, b = plus(*re), plus(*im)
-    return plus(times(a, log), minus(times(b, angle))), plus(times(a, angle), times(b, log))
+    return plus(*re), plus(*im)
 
 
 def _bounds(terms: tuple[Term, ...]) -> tuple[Expr, ...]:

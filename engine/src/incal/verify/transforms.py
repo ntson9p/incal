@@ -54,7 +54,10 @@ from incal.ir.normal import rational_value
 from incal.ir.subst import free_letters, substitute
 from incal.verify.check import conditions_hold, equivalent, seed_for, verify_step
 from incal.verify.constants import UndecidedError, UnsupportedError
+from incal.verify.convergence import sequence_limit
 from incal.verify.evaluate import mp_value
+from incal.verify.growth import OscillationError
+from incal.verify.intervals import UnsupportedError as NoIntervalError
 from incal.verify.intervals import derivative
 from incal.verify.transform_terms import (
     Image,
@@ -230,6 +233,10 @@ def _function_growth(f: Apply, t: Sym) -> tuple[Expr, ...]:
         return (_ZERO,)
     if f.fn == "abs":
         return growth(f.args[0], t)
+    if f.fn in {"sinh", "cosh", "Ei", "Shi", "Chi"}:
+        degree, front = _leading(f.args[0], t)
+        if degree == 1:  # Ei(at) is about e^{at}/(at) for both signs of a
+            return (front,) if f.fn == "Ei" else (front, minus(front))
     if f.fn in _SLOW and growth(f.args[0], t) == (_ZERO,):
         return (_ZERO,)
     raise UnsupportedError(f"the growth of {f.fn}")
@@ -559,7 +566,31 @@ class Checker:
         return self._compare(left, right)
 
     def _compare(self, a: Expr, b: Expr) -> Verification:
-        return equivalent(a, b, conditions=self._where())
+        found = equivalent(a, b, conditions=self._where())
+        if found.status is VStatus.UNKNOWN:
+            for value, other in ((a, b), (b, a)):
+                if isinstance(other, Integral) and self._is_area(value, other):
+                    return Verification(VStatus.PASSED, "the derivative and the limit 0")
+        return found
+
+    def _is_area(self, value: Expr, area: Integral) -> bool:
+        """``V(s) = \\int_s^\\infty g(u)\\,du``: this follows from ``V' = -g``, ``V \\to 0``
+        over the whole numbers, and ``g \\to 0``."""
+        s, upper = self.s, area.upper
+        if area.lower != s or upper != Const(ConstKind.INF) or area.var == s:
+            return False
+        if s in free_letters(area.expr) or free_letters(value) != {s}:
+            return False
+        g = substitute(area.expr, {area.var: s})
+        try:
+            slope = derivative(value, s)
+            limits = [sequence_limit(e, s) for e in (value, g)]
+        except (UnsupportedError, UndecidedError, NoIntervalError, OscillationError):
+            return False
+        if any(x is None or x[0] != 0 or x[1].sign() != 0 for x in limits):
+            return False
+        same = equivalent(slope, minus(g), conditions=self._where())
+        return same.status in {VStatus.PASSED, VStatus.NUMERIC}
 
     def _where(self) -> tuple[Expr, ...]:
         """Where all the transforms exist that were computed."""

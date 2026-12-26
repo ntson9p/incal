@@ -36,6 +36,8 @@ from incal.ir.nodes import (
 from incal.ir.normal import rational_value
 from incal.ir.subst import substitute
 from incal.verify.constants import UndecidedError, UnsupportedError
+from incal.verify.convergence import sequence_limit
+from incal.verify.growth import OscillationError
 from incal.verify.signs import number_sign
 from incal.verify.transform_terms import Reader, is_zero
 
@@ -72,6 +74,19 @@ def why_none(f: Expr, t: Sym) -> Pole | TooFast | None:
 
 
 # -- poles -----------------------------------------------------------------------------
+def has_no_function(f: Expr, s: Sym) -> bool:
+    """Is it proved that no function has the transform ``f(s)``? For large ``s``,
+    ``\\int_0^\\infty e^{-st}f(t)\\,dt`` goes to 0; so ``f(s)`` must do it too, also when ``s`` is
+    a whole number."""
+    if any(x != s for x in f.free_symbols()):
+        return False
+    try:
+        found = sequence_limit(f, s)
+    except (UnsupportedError, UndecidedError, OscillationError):
+        return False
+    return found is None or found[0] != 0 or found[1].sign() != 0
+
+
 def _factors(e: Expr) -> Iterator[tuple[Expr, bool]]:
     """The factors, with ``True`` for those below."""
     if isinstance(e, Neg):
