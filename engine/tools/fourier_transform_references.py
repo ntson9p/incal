@@ -366,7 +366,18 @@ def written(kind: str, row: dict[str, Any], found: dict[str, Any]) -> Iterator[s
     yield f"[[{kind}]]"
     row = {**row, **found}
     yield f"problem = {_text(row['problem'])}"
-    for key in ("task", "sides", "rate", "circle", "radius"):
+    for key in (
+        "task",
+        "sides",
+        "rate",
+        "circle",
+        "radius",
+        "omega",
+        "wave",
+        "pole",
+        "ends",
+        "strip",
+    ):
         if key in row:
             yield f"{key} = '{row[key]}'"
     if "letters" in row:

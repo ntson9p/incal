@@ -33,6 +33,7 @@ from incal.ir.subst import free_letters
 from incal.ir.transforms import family
 from incal.pipeline_analysis import unsolved
 from incal.pipeline_fourier_transforms import solve_fourier_transform
+from incal.pipeline_mellin import solve_mellin
 from incal.pipeline_recurrence import Note
 from incal.pipeline_z_transforms import solve_z_transform
 from incal.present.document import math_doc
@@ -77,8 +78,8 @@ def solve_transform_problem(source: str, problem: Problem, bundle: Bundle) -> So
         return solve_fourier_transform(source, problem, bundle)
     if family(goal.kind) == "z_transform":
         return solve_z_transform(source, problem, bundle)
-    if family(goal.kind) != "laplace":
-        return unsolved(source, problem, bundle, "transform-later")
+    if family(goal.kind) == "mellin":
+        return solve_mellin(source, problem, bundle)
     try:
         return _solved(source, problem, bundle, goal)
     except LaplaceError as gone:

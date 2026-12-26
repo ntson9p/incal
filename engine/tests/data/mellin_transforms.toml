@@ -1,0 +1,950 @@
+# Mellin transforms and inverse transforms: exercises of the kind of a textbook (work package
+# P5.16). `values` are pairs s, F(s): integrals of the definition at two places of the strip,
+# and `strip` is the strip, both found without the engine (tools/mellin_references.py, which
+# says how). An inverse transform has no stored numbers: the problem gives F(s), and the
+# tests integrate the answer. `letters` are the numbers for the letters of a problem, and
+# `with` is a function with its transform for an unknown one.
+
+[[transform]]
+problem = '\mathcal{M}\{e^{-x}\}'
+strip = '0.0 +inf'
+values = ['0.7', '1.29805533264755779', '2.2', '1.10180249087971273']
+
+[[transform]]
+problem = '\mathcal{M}\{e^{-3x}\}'
+strip = '0.0 +inf'
+values = ['0.7', '0.601600692327993192', '2.2', '0.0982736280311214357']
+
+[[transform]]
+problem = '\mathcal{M}\{e^{-ax}\}'
+strip = '0.0 +inf'
+letters = { a = '5/3' }
+values = ['0.7', '0.907818609051522752', '2.2', '0.358126534933697748']
+
+[[transform]]
+problem = '\mathcal{M}\{5e^{-x/2}\}'
+strip = '0.0 +inf'
+values = ['0.7', '10.5434855454596925', '2.2', '25.3127741761032336']
+
+[[transform]]
+problem = '\mathcal{M}\{xe^{-x}\}'
+strip = '-1.0 +inf'
+values = ['-0.3', '1.29805533264755779', '1.2', '1.10180249087971273']
+
+[[transform]]
+problem = '\mathcal{M}\{x^3e^{-2x}\}'
+strip = '-3.0 +inf'
+values = ['-2.3', '0.799046785500808844', '-0.8', '0.23979369476910165']
+
+[[transform]]
+problem = '\mathcal{M}\{\sqrt{x}e^{-x}\}'
+strip = '-0.5 +inf'
+values = ['0.2', '1.29805533264755779', '1.7', '1.10180249087971273']
+
+[[transform]]
+problem = '\mathcal{M}\{\frac{e^{-x}}{x}\}'
+strip = '1.0 +inf'
+values = ['1.7', '1.29805533264755779', '3.2', '1.10180249087971273']
+
+[[transform]]
+problem = '\mathcal{M}\{x^ae^{-bx}\}'
+strip = '-1.5 +inf'
+letters = { a = '3/2', b = '7/5' }
+values = ['-0.8', '1.02566038265704833', '0.7', '0.52555971852721272']
+
+[[transform]]
+problem = '\mathcal{M}\{e^{-x^2}\}'
+strip = '0.0 +inf'
+values = ['0.7', '1.27307348860614401', '2.2', '0.475675384933436592']
+
+[[transform]]
+problem = '\mathcal{M}\{x^2e^{-3x^2}\}'
+strip = '-2.0 +inf'
+values = ['-1.3', '0.866684510817736933', '0.2', '0.142061795089707849']
+
+[[transform]]
+problem = '\mathcal{M}\{e^{-1/x}\}'
+strip = '-inf 0.0'
+values = ['-0.7', '1.29805533264755779', '-2.2', '1.10180249087971273']
+
+[[transform]]
+problem = '\mathcal{M}\{e^{-\sqrt{x}}\}'
+strip = '0.0 +inf'
+values = ['0.7', '1.77452763500615058', '2.2', '20.2722037023102642']
+
+[[transform]]
+problem = '\mathcal{M}\{2^{-x}\}'
+strip = '0.0 +inf'
+values = ['0.7', '1.67770416597689094', '2.2', '2.46767371748505729']
+
+[[transform]]
+problem = '\mathcal{M}\{e^{-x}+e^{-2x}\}'
+strip = '0.0 +inf'
+values = ['0.7', '2.09710211814836663', '2.2', '1.34159618564881438']
+
+[[transform]]
+problem = '\mathcal{M}\{e^{-x}-e^{-4x}\}'
+strip = '-1.0 +inf'
+values = ['-0.3', '2.23142879764503714', '1.2', '0.744208295686343696']
+
+[[transform]]
+problem = '\mathcal{M}\{e^{-x}-1\}'
+strip = '-1.0 0.0'
+values = ['-0.7', '-4.27366998241084375', '-0.38', '-3.80273203955366873']
+
+[[transform]]
+problem = '\mathcal{M}\{e^{-x}-1+x\}'
+strip = '-2.0 -1.0'
+values = ['-1.7', '2.51392351906520221', '-1.38', '2.75560292721280343']
+
+[[transform]]
+problem = '\mathcal{M}\{(1-e^{-x})^2\}'
+strip = '-2.0 0.0'
+values = ['-1.4', '1.69931680056204041', '-0.76', '1.52670077859601669']
+
+[[transform]]
+problem = '\mathcal{M}\{(1+x)^2e^{-x}\}'
+strip = '0.0 +inf'
+values = ['0.7', '4.66001864420473245', '2.2', '13.7064229865436264']
+
+[[transform]]
+problem = '\mathcal{M}\{e^{-x}\ln x\}'
+strip = '0.0 +inf'
+values = ['0.7', '-1.58365807983322809', '2.2', '0.599703864370872955']
+
+[[transform]]
+problem = '\mathcal{M}\{e^{-x}\ln^2 x\}'
+strip = '0.0 +inf'
+values = ['0.7', '5.6108527792333358', '2.2', '0.957673620518989995']
+
+[[transform]]
+problem = '\mathcal{M}\{e^{-x}\sinh\frac{x}{2}\}'
+strip = '-1.0 +inf'
+values = ['-0.3', '0.686010429054965368', '1.2', '0.772482036856952148']
+
+[[transform]]
+problem = '\mathcal{M}\{e^{-(\ln x)^2}\}'
+strip = '-inf +inf'
+values = ['0.6', '1.93937342271508471', '1.7', '3.65050291459941182']
+
+[[transform]]
+problem = '\mathcal{M}\{\frac{1}{1+x}\}'
+strip = '0.0 1.0'
+values = ['0.3', '3.88322207745093315', '0.62', '3.37886868647630767']
+
+[[transform]]
+problem = '\mathcal{M}\{\frac{1}{x+3}\}'
+strip = '0.0 1.0'
+values = ['0.3', '1.79972997413980826', '0.62', '2.22569288389030584']
+
+[[transform]]
+problem = '\mathcal{M}\{\frac{1}{2x+3}\}'
+strip = '0.0 1.0'
+values = ['0.3', '1.46183498428920505', '0.62', '1.44819365358285931']
+
+[[transform]]
+problem = '\mathcal{M}\{\frac{1}{a+x}\}'
+strip = '0.0 1.0'
+letters = { a = '7/3' }
+values = ['0.3', '2.14589505215769854', '0.62', '2.44872567938260821']
+
+[[transform]]
+problem = '\mathcal{M}\{\frac{x}{1+x}\}'
+strip = '-1.0 0.0'
+values = ['-0.7', '3.88322207745093315', '-0.38', '3.37886868647630767']
+
+[[transform]]
+problem = '\mathcal{M}\{\frac{1}{1+x^2}\}'
+strip = '0.0 2.0'
+values = ['0.6', '1.94161103872546658', '1.24', '1.68943434323815384']
+
+[[transform]]
+problem = '\mathcal{M}\{\frac{x}{1+x^2}\}'
+strip = '-1.0 1.0'
+values = ['-0.4', '1.94161103872546658', '0.24', '1.68943434323815384']
+
+[[transform]]
+problem = '\mathcal{M}\{\frac{1}{x^2+4}\}'
+strip = '0.0 2.0'
+values = ['0.6', '0.735733004278912942', '1.24', '0.997604780665639033']
+
+[[transform]]
+problem = '\mathcal{M}\{\frac{1}{1+x^3}\}'
+strip = '0.0 3.0'
+values = ['0.9', '1.29440735915031105', '1.86', '1.12628956215876922']
+
+[[transform]]
+problem = '\mathcal{M}\{\frac{1}{(1+x)^2}\}'
+strip = '0.0 2.0'
+values = ['0.6', '1.32130639967764964', '1.24', '1.10143221749314498']
+
+[[transform]]
+problem = '\mathcal{M}\{\frac{1}{(1+x)^3}\}'
+strip = '0.0 3.0'
+values = ['0.9', '0.55915240615467858', '1.86', '0.444182893561889906']
+
+[[transform]]
+problem = '\mathcal{M}\{\frac{1}{(1+x^2)^2}\}'
+strip = '0.0 4.0'
+values = ['1.2', '0.660653199838824821', '2.48', '0.550716108746572489']
+
+[[transform]]
+problem = '\mathcal{M}\{\frac{1}{\sqrt{1+x}}\}'
+strip = '0.0 0.5'
+values = ['0.15', '8.93548171514111084', '0.31', '7.90360485732808688']
+
+[[transform]]
+problem = '\mathcal{M}\{\frac{1}{\sqrt{1+x^2}}\}'
+strip = '0.0 1.0'
+values = ['0.3', '4.46774085757055542', '0.62', '3.95180242866404344']
+
+[[transform]]
+problem = '\mathcal{M}\{\frac{1}{(1+x)^a}\}'
+strip = '0.0 2.5'
+letters = { a = '5/2' }
+values = ['0.75', '0.847213084793979087', '1.55', '0.689685060339368484']
+
+[[transform]]
+problem = '\mathcal{M}\{\frac{1}{(x+1)(x+2)}\}'
+strip = '0.0 2.0'
+values = ['0.6', '0.799858499909595511', '1.24', '0.830629785117973664']
+
+[[transform]]
+problem = '\mathcal{M}\{\frac{1}{x(x+1)}\}'
+strip = '1.0 2.0'
+values = ['1.3', '3.88322207745093315', '1.62', '3.37886868647630767']
+
+[[transform]]
+problem = '\mathcal{M}\{\frac{1}{x^2+x+1}\}'
+strip = '0.0 2.0'
+values = ['0.6', '1.55140867441929076', '1.24', '1.3178744174782405']
+
+[[transform]]
+problem = '\mathcal{M}\{\frac{1}{x^2+2x+2}\}'
+strip = '0.0 2.0'
+values = ['0.6', '0.888627833627010379', '1.24', '0.934536815673696043']
+
+[[transform]]
+problem = '\mathcal{M}\{\frac{x}{x^2-x+1}\}'
+strip = '-1.0 1.0'
+values = ['-0.4', '2.83456469492614358', '0.24', '2.55294193850325498']
+
+[[transform]]
+problem = '\mathcal{M}\{\frac{1}{x^2+3x+2}\}'
+strip = '0.0 2.0'
+values = ['0.6', '0.799858499909595511', '1.24', '0.830629785117973664']
+
+[[transform]]
+problem = '\mathcal{M}\{\frac{1}{(x+1)(x^2+1)}\}'
+strip = '0.0 3.0'
+values = ['0.9', '0.857770922843187787', '1.86', '0.715931343904477545']
+
+[[transform]]
+problem = '\mathcal{M}\{\frac{1}{1-x}\}'
+pole = '1'
+strip = '0.0 1.0'
+values = ['0.3', '2.28250066850219837', '0.62', '-1.24384452378935614']
+
+[[transform]]
+problem = '\mathcal{M}\{\frac{1}{x-2}\}'
+pole = '2'
+strip = '0.0 1.0'
+values = ['0.3', '-1.40504397324125913', '0.62', '0.955816888996434047']
+
+[[transform]]
+problem = '\mathcal{M}\{\frac{1}{1-x^2}\}'
+pole = '1'
+strip = '0.0 2.0'
+values = ['0.6', '1.14125033425109919', '1.24', '-0.621922261894678069']
+
+[[transform]]
+problem = '\mathcal{M}\{\ln(1+x)\}'
+strip = '-1.0 0.0'
+values = ['-0.7', '5.54746011064419022', '-0.38', '8.89175970125344125']
+
+[[transform]]
+problem = '\mathcal{M}\{\ln(1+x^2)\}'
+strip = '-2.0 0.0'
+values = ['-1.4', '2.77373005532209511', '-0.76', '4.44587985062672062']
+
+[[transform]]
+problem = '\mathcal{M}\{\ln(1+\frac1x)\}'
+strip = '0.0 1.0'
+values = ['0.3', '12.9440735915031105', '0.62', '5.44978820399404464']
+
+[[transform]]
+problem = '\mathcal{M}\{\ln|1-x|\}'
+strip = '-1.0 0.0'
+values = ['-0.7', '-3.26071524071742625', '-0.38', '3.27327506260356878']
+
+[[transform]]
+problem = '\mathcal{M}\{\ln\left|\frac{1+x}{1-x}\right|\}'
+strip = '-1.0 1.0'
+values = ['-0.4', '5.70625167125549594', '0.24', '5.18268551578898391']
+
+[[transform]]
+problem = '\mathcal{M}\{\frac{\ln x}{x-1}\}'
+strip = '0.0 1.0'
+values = ['0.3', '15.0794137028023411', '0.62', '11.4167536004501288']
+
+[[transform]]
+problem = '\mathcal{M}\{\frac{\ln x}{1+x}\}'
+strip = '0.0 1.0'
+values = ['0.3', '-8.86345698772425048', '0.62', '4.20278731227689021']
+
+[[transform]]
+problem = '\mathcal{M}\{\arctan x\}'
+strip = '-1.0 0.0'
+values = ['-0.7', '4.94282315125869853', '-0.38', '4.99791032792998592']
+
+[[transform]]
+problem = '\mathcal{M}\{\arctan(3x)\}'
+strip = '-1.0 0.0'
+values = ['-0.7', '10.6649776698181053', '-0.38', '7.58742719046742485']
+
+[[transform]]
+problem = '\mathcal{M}\{\operatorname{arccot} x\}'
+strip = '0.0 1.0'
+values = ['0.3', '5.8764864384719674', '0.62', '4.50741395743412732']
+
+[[transform]]
+problem = '\mathcal{M}\{\sin x\}'
+omega = '1'
+strip = '-1.0 1.0'
+values = ['-0.4', '2.1883131042010928', '0.24', '1.3935371175250324']
+
+[[transform]]
+problem = '\mathcal{M}\{\cos x\}'
+omega = '1'
+strip = '0.0 1.0'
+values = ['0.3', '2.66550748558923438', '0.62', '0.81223193854636225']
+
+[[transform]]
+problem = '\mathcal{M}\{\sin(ax)\}'
+omega = '2'
+strip = '-1.0 1.0'
+letters = { a = '2' }
+values = ['-0.4', '2.88749645224133081', '0.24', '1.17997102186750928']
+
+[[transform]]
+problem = '\mathcal{M}\{\cos(3x)\}'
+omega = '3'
+strip = '0.0 1.0'
+values = ['0.3', '1.91709453906607048', '0.6201', '0.410821296257975663']
+
+[[transform]]
+problem = '\mathcal{M}\{x\sin x\}'
+omega = '1'
+strip = '-2.0 0.0'
+values = ['-1.4', '2.1883131042010928', '-0.7598', '1.39341484132461544']
+
+[[transform]]
+problem = '\mathcal{M}\{\frac{\sin x}{x}\}'
+omega = '1'
+strip = '0.0 2.001'
+values = ['0.6004', '2.18726114070719728', '1.241', '1.39292604647020638']
+
+[[transform]]
+problem = '\mathcal{M}\{\cos x-1\}'
+omega = '1'
+strip = '-2.0 0.0'
+values = ['-1.4', '-1.56308078871506628', '-0.76', '-1.83360147042767421']
+
+[[transform]]
+problem = '\mathcal{M}\{\frac{1-\cos x}{x^2}\}'
+omega = '1'
+strip = '0.0 2.0'
+values = ['0.6', '1.56308078871506628', '1.24', '1.83360147042767421']
+
+[[transform]]
+problem = '\mathcal{M}\{\sin^2 x\}'
+omega = '2'
+strip = '-2.0 0.0'
+values = ['-1.4', '2.06249746588666486', '-0.76', '1.55259344982567011']
+
+[[transform]]
+problem = '\mathcal{M}\{\sin(x^2)\}'
+omega = '1'
+wave = '2'
+strip = '-2.0 2.0'
+values = ['-0.8', '1.0941565521005464', '0.48', '0.696768558762516201']
+
+[[transform]]
+problem = '\mathcal{M}\{e^{-x}\sin x\}'
+strip = '-1.0 +inf'
+values = ['-0.3', '1.12075762882153421', '1.2', '0.49007455134929664']
+
+[[transform]]
+problem = '\mathcal{M}\{e^{-2x}\cos(3x)\}'
+strip = '0.0 +inf'
+values = ['0.7', '0.40863657130359819', '2.2', '-0.0365592305275685934']
+
+[[transform]]
+problem = '\mathcal{M}\{xe^{-x}\cos x\}'
+strip = '-1.0 +inf'
+values = ['-0.3', '0.868357368371842767', '1.2', '-0.0804087287405313686']
+
+[[transform]]
+problem = '\mathcal{M}\{\frac{1}{e^x-1}\}'
+strip = '1.0 +inf'
+values = ['1.7', '1.86660633292781559', '3.2', '2.82821837417417079']
+
+[[transform]]
+problem = '\mathcal{M}\{\frac{1}{e^x+1}\}'
+strip = '0.0 +inf'
+values = ['0.7', '0.833622774667205841', '2.2', '0.927438523401340234']
+
+[[transform]]
+problem = '\mathcal{M}\{\frac{x}{e^x-1}\}'
+strip = '0.0 +inf'
+values = ['0.7', '1.86660633292781559', '2.2', '2.82821837417417079']
+
+[[transform]]
+problem = '\mathcal{M}\{\frac{1}{e^{2x}-1}\}'
+strip = '1.0 +inf'
+values = ['1.7', '0.574515489674580255', '3.2', '0.307763387345221597']
+
+[[transform]]
+problem = '\mathcal{M}\{\ln(1-e^{-x})\}'
+strip = '0.0 +inf'
+values = ['0.7', '-2.66658047561116513', '2.2', '-1.28555380644280491']
+
+[[transform]]
+problem = '\mathcal{M}\{\ln(1+e^{-x})\}'
+strip = '0.0 +inf'
+values = ['0.7', '1.02510764796950726', '2.2', '1.00576890885623982']
+
+[[transform]]
+problem = '\mathcal{M}\{\frac{1}{\sinh x}\}'
+strip = '1.0 +inf'
+values = ['1.7', '2.58418168650647068', '3.2', '5.04090997365789839']
+
+[[transform]]
+problem = '\mathcal{M}\{\frac{1}{\cosh^2 x}\}'
+strip = '0.0 +inf'
+values = ['0.7', '1.37320845865948785', '2.2', '0.694276792053720436']
+
+[[transform]]
+problem = '\mathcal{M}\{\tanh x\}'
+strip = '-1.0 0.0'
+values = ['-0.7', '4.56668567292679408', '-0.38', '4.05842725005123939']
+
+[[transform]]
+problem = '\mathcal{M}\{\coth x-1\}'
+strip = '1.0 +inf'
+values = ['1.7', '1.14903097934916051', '3.2', '0.615526774690443193']
+
+[[transform]]
+problem = '\mathcal{M}\{\frac{1}{e^x-1}-\frac1x\}'
+strip = '0.0 1.0'
+values = ['0.3', '-2.70605142152673975', '0.62', '-3.00959848258243129']
+
+[[transform]]
+problem = '\mathcal{M}\{u(1-x)\}'
+strip = '0.0 +inf'
+values = ['0.7', '1.42857142857142857', '2.2', '0.454545454545454545']
+
+[[transform]]
+problem = '\mathcal{M}\{u(x-1)\}'
+strip = '-inf 0.0'
+values = ['-0.7', '1.42857142857142857', '-2.2', '0.454545454545454545']
+
+[[transform]]
+problem = '\mathcal{M}\{u(3-x)\}'
+strip = '0.0 +inf'
+values = ['0.7', '3.08238468567799014', '2.2', '5.09617202569984361']
+
+[[transform]]
+problem = '\mathcal{M}\{u(x-1)-u(x-2)\}'
+strip = '-inf +inf'
+values = ['0.6', '0.859527610850663471', '1.7', '1.32294681495584829']
+
+[[transform]]
+problem = '\mathcal{M}\{x^2u(1-x)\}'
+strip = '-2.0 +inf'
+values = ['-1.3', '1.42857142857142857', '0.2', '0.454545454545454545']
+
+[[transform]]
+problem = '\mathcal{M}\{x^au(b-x)\}'
+strip = '-1.5 +inf'
+letters = { a = '3/2', b = '5/2' }
+values = ['-0.8', '2.71306354618704955', '0.7', '3.41228532381088419']
+
+[[transform]]
+problem = '\mathcal{M}\{(1-x)u(1-x)\}'
+strip = '0.0 +inf'
+values = ['0.7', '0.840336134453781513', '2.2', '0.142045454545454545']
+
+[[transform]]
+problem = '\mathcal{M}\{(1-x)^2u(1-x)\}'
+strip = '0.0 +inf'
+values = ['0.7', '0.622471210706504824', '2.2', '0.0676406926406926407']
+
+[[transform]]
+problem = '\mathcal{M}\{(1-x)^{a-1}u(1-x)\}'
+strip = '0.0 +inf'
+letters = { a = '7/2' }
+values = ['0.7', '0.556151361936407762', '2.2', '0.0504866372870048012']
+
+[[transform]]
+problem = '\mathcal{M}\{\sqrt{1-x}\,u(1-x)\}'
+strip = '0.0 +inf'
+values = ['0.7', '1.04408149014194951', '2.2', '0.234123365978936931']
+
+[[transform]]
+problem = '\mathcal{M}\{\frac{u(1-x)}{\sqrt{1-x^2}}\}'
+strip = '0.0 +inf'
+values = ['0.7', '2.02831190463524778', '2.2', '0.94359058126797946']
+
+[[transform]]
+problem = '\mathcal{M}\{\ln(x)u(1-x)\}'
+strip = '0.0 +inf'
+values = ['0.7', '-2.04081632653061224', '2.2', '-0.206611570247933884']
+
+[[transform]]
+problem = '\mathcal{M}\{\cos(\ln x)u(1-x)\}'
+strip = '0.0 +inf'
+values = ['0.6999', '0.469775680468126666', '2.2', '0.376712328767123288']
+
+[[transform]]
+problem = '\mathcal{M}\{\sin(2\ln x)u(1-x)\}'
+strip = '0.0 +inf'
+values = ['0.6999', '-0.445448186701927929', '2.2', '-0.226244343891402715']
+
+[[transform]]
+problem = '\mathcal{M}\{\frac{1}{x}u(x-2)\}'
+strip = '-inf 1.0'
+values = ['0.3', '0.879388866674940203', '-1.2', '0.0989262003745595613']
+
+[[transform]]
+problem = '\mathcal{M}\{\delta(x-1)\}'
+strip = '-inf +inf'
+values = ['0.6', '1.0', '1.7', '1.0']
+
+[[transform]]
+problem = '\mathcal{M}\{\delta(x-3)\}'
+strip = '-inf +inf'
+values = ['0.6', '0.644394014977254251', '1.7', '2.1576692799745931']
+
+[[transform]]
+problem = '\mathcal{M}\{x^2\delta(x-2)\}'
+strip = '-inf +inf'
+values = ['0.6', '3.03143313302079616', '1.7', '6.49801917084988418']
+
+[[transform]]
+problem = '\mathcal{M}\{\delta(x-a)\}'
+strip = '-inf +inf'
+letters = { a = '5/4' }
+values = ['0.6', '0.914610103854652693', '1.7', '1.16906055977827666']
+
+[[transform]]
+problem = '\mathcal{M}\{\begin{cases}1 & 0<x<2\\0 & x>2\end{cases}\}'
+strip = '0.0 +inf'
+values = ['0.7', '2.32072113244638721', '2.2', '2.08854246363097274']
+
+[[transform]]
+problem = '\mathcal{M}\{\begin{cases}x & 0<x<1\\2-x & 1<x<2\\0 & x>2\end{cases}\}'
+strip = '-1.0 +inf'
+values = ['-0.3', '1.78807241565489978', '1.2', '0.982876295450053041']
+
+[[transform]]
+problem = '\mathcal{M}\{\begin{cases}x & 0<x<1\\\frac1x & x>1\end{cases}\}'
+strip = '-1.0 1.0'
+values = ['-0.4', '2.38095238095238095', '0.24', '2.12224108658743633']
+
+[[transform]]
+problem = '\mathcal{M}\{\operatorname{erfc}(x)\}'
+strip = '0.0 +inf'
+values = ['0.7', '0.89664533750372323', '2.2', '0.229141842185522712']
+
+[[transform]]
+problem = '\mathcal{M}\{\operatorname{Ei}(-x)\}'
+strip = '0.0 +inf'
+values = ['0.7', '-1.85436476092508255', '2.2', '-0.50081931403623306']
+
+[[transform]]
+problem = '\mathcal{M}\{f(3x)\}'
+strip = '0.0 +inf'
+with = { f = ['e^{-x}', '\Gamma(s)'] }
+values = ['0.7', '0.601600692327993192', '2.2', '0.0982736280311214357']
+
+[[transform]]
+problem = '\mathcal{M}\{x^2f(x)\}'
+strip = '-2.0 +inf'
+with = { f = ['e^{-x}', '\Gamma(s)'] }
+values = ['-1.3', '1.29805533264755779', '0.2', '1.10180249087971273']
+
+[[transform]]
+problem = '\mathcal{M}\{f(x^2)\}'
+strip = '0.0 +inf'
+with = { f = ['e^{-x}', '\Gamma(s)'] }
+values = ['0.7', '1.27307348860614401', '2.2', '0.475675384933436592']
+
+[[transform]]
+problem = '\mathcal{M}\{f(\frac1x)\}'
+strip = '-inf 0.0'
+with = { f = ['e^{-x}', '\Gamma(s)'] }
+values = ['-0.7', '1.29805533264755779', '-2.2', '1.10180249087971273']
+
+[[transform]]
+problem = '\mathcal{M}\{\ln(x)f(x)\}'
+strip = '0.0 +inf'
+with = { f = ['e^{-x}', '\Gamma(s)'] }
+values = ['0.7', '-1.58365807983322809', '2.2', '0.599703864370872955']
+
+[[transform]]
+problem = '''\mathcal{M}\{f'(x)\}'''
+strip = '0.0 +inf'
+with = { f = ['e^{-x}', '\Gamma(s)'] }
+values = ['0.7', '-1.29805533264755779', '2.2', '-1.10180249087971273']
+
+[[transform]]
+problem = '''\mathcal{M}\{xf'(x)\}'''
+strip = '-1.0 +inf'
+with = { f = ['e^{-x}', '\Gamma(s)'] }
+values = ['-0.3', '-1.29805533264755779', '1.2', '-1.10180249087971273']
+
+[[transform]]
+problem = '''\mathcal{M}\{x^2f''(x)\}'''
+strip = '-2.0 +inf'
+with = { f = ['e^{-x}', '\Gamma(s)'] }
+values = ['-1.3', '1.29805533264755779', '0.2', '1.10180249087971273']
+
+[[transform]]
+problem = '\mathcal{M}\{\int_0^xf(t)\,dt\}'
+strip = '-1.0 0.0'
+with = { f = ['e^{-x}', '\Gamma(s)'] }
+values = ['-0.7', '4.27366998241084375', '-0.38', '3.80273203955366873']
+
+[[transform]]
+problem = '\mathcal{M}\{\frac{f(2x)}{x}\}'
+strip = '1.0 +inf'
+with = { f = ['e^{-x}', '\Gamma(s)'] }
+values = ['1.7', '0.799046785500808844', '3.2', '0.23979369476910165']
+
+[[transform]]
+problem = '\int_0^{\infty}x^{s-1}e^{-5x}\,dx'
+task = 'mellin'
+strip = '0.0 +inf'
+values = ['0.7', '0.420740387545496528', '2.2', '0.0319425615511618157']
+
+[[transform]]
+problem = '\int_0^{\infty}\frac{x^{s-1}}{1+x}\,dx'
+task = 'mellin'
+strip = '0.0 1.0'
+values = ['0.3', '3.88322207745093315', '0.62', '3.37886868647630767']
+
+[[transform]]
+problem = 'e^{-4x}'
+task = 'mellin'
+strip = '0.0 +inf'
+values = ['0.7', '0.491870992985267232', '2.2', '0.0521881340140250744']
+
+[[transform]]
+problem = 'f(x)=e^{-4x}'
+task = 'mellin'
+strip = '0.0 +inf'
+values = ['0.7', '0.491870992985267232', '2.2', '0.0521881340140250744']
+
+[[transform]]
+problem = '\mathcal{M}\{f(x)\}, f(x)=xe^{-2x}'
+strip = '-1.0 +inf'
+values = ['-0.3', '0.799046785500808844', '1.2', '0.23979369476910165']
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\Gamma(s)\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\Gamma(s)\}, s>0'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\Gamma(s)\}, -1<s<0'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\Gamma(s)\}, -3<s<-2'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{3^{-s}\Gamma(s)\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{a^{-s}\Gamma(s)\}'
+letters = { a = '5/3' }
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\Gamma(s+1)\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\Gamma(s-2)\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{s\Gamma(s)\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{s^2\Gamma(s)\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\frac{\Gamma(s)}{s}\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\frac{1}{2}\Gamma(\frac{s}{2})\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\Gamma(2s)\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\Gamma(-s)\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\Gamma(s)+\frac{1}{s}\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{(1-2^{-s})\Gamma(s)\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{(1+3^{-s})\Gamma(s)\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\frac{\Gamma(s)}{\Gamma(3)}\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\Gamma(s)\Gamma(1-s)\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\Gamma(s)\Gamma(3-s)\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\Gamma(s)\Gamma(a-s)\}'
+letters = { a = '5/2' }
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\Gamma(s)\Gamma(\frac12-s)\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\frac{\Gamma(s)}{\Gamma(s+3)}\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\frac{\Gamma(s)}{\Gamma(s+\frac12)}\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\frac{\Gamma(s)\Gamma(a)}{\Gamma(s+a)}\}'
+letters = { a = '7/2' }
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\Gamma(s)\psi(s)\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\Gamma(s)\sin\frac{\pi s}{2}\}'
+omega = '1'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\Gamma(s)\cos\frac{\pi s}{2}\}'
+omega = '1'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{2^{-s}\Gamma(s)\sin\frac{\pi s}{2}\}'
+omega = '2'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\Gamma(s)\sin\frac{\pi s}{4}\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\Gamma(s)\cos\frac{\pi s}{3}\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\frac{\pi}{\sin(\pi s)}\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\frac{\pi}{\sin(\pi s)}\}, -1<s<0'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\frac{\pi}{\sin(\pi s)}\}, 1<s<2'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\frac{\pi 2^s}{\sin(\pi s)}\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\frac{\pi}{2\sin\frac{\pi s}{2}}\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\frac{\pi}{\cos\frac{\pi s}{2}}\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\frac{\pi}{s\sin(\pi s)}\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\frac{\pi}{2s\cos\frac{\pi s}{2}}\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\pi\cot(\pi s)\}'
+pole = '1'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\frac{\pi^2}{\sin^2(\pi s)}\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\Gamma(s)\zeta(s)\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\Gamma(s)\zeta(s)\}, 0<s<1'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{(1-2^{1-s})\Gamma(s)\zeta(s)\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{2^{-s}\Gamma(s)\zeta(s)\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\Gamma(s+1)\zeta(s+1)\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\Gamma(s)\zeta(s+1)\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\frac{1}{s}\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\frac{1}{s}\}, s<0'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\frac{1}{s+2}\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\frac{1}{s-a}\}'
+letters = { a = '3/2' }
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\frac{3}{2s+1}\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\frac{1}{s(s+1)}\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\frac{1}{s(s+1)}\}, -1<s<0'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\frac{1}{s(s+1)}\}, s<-1'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\frac{2}{s(s+1)(s+2)}\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\frac{1}{s^2}\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\frac{1}{s^2}\}, s<0'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\frac{1}{(s+1)^3}\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\frac{s}{s^2+4}\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\frac{1}{s^2+1}\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\frac{1}{s^2+2s+5}\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\frac{1}{s^2-1}\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\frac{2}{1-s^2}\}, -1<s<1'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\frac{2s}{s^2-1}\}, -1<s<1'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\frac{2^s}{s}\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\frac{2^s-1}{s}\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\frac{b^s}{s+a}\}'
+letters = { a = '3/2', b = '5/4' }
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\frac{s}{s+1}\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{1\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{3^{s-1}\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{5\cdot2^s\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{e^{s^2}\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{\sqrt{\pi}e^{s^2/4}\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{2^se^{s^2}\}'
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{F(s+1)\}'
+with = { f = ['e^{-x}', '\Gamma(s)'] }
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{F(2s)\}'
+with = { f = ['e^{-x}', '\Gamma(s)'] }
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{F(-s)\}'
+with = { f = ['e^{-x}', '\Gamma(s)'] }
+
+[[inverse]]
+problem = '''\mathcal{M}^{-1}\{F'(s)\}'''
+with = { f = ['e^{-x}', '\Gamma(s)'] }
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{3^sF(s)\}'
+with = { f = ['e^{-x}', '\Gamma(s)'] }
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{F(1-s)\}'
+with = { f = ['e^{-x}', '\Gamma(s)'] }
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{2^{-s}F(s+2)\}'
+with = { f = ['e^{-x}', '\Gamma(s)'] }
+
+[[inverse]]
+problem = '\mathcal{M}^{-1}\{sF(s)\}'
+with = { f = ['e^{-x}', '\Gamma(s)'] }
+
+[[none]]
+problem = '\mathcal{M}\{1\}'
+ends = '0.0 0.0'
+
+[[none]]
+problem = '\mathcal{M}\{x^2\}'
+ends = '-2.0 -2.0'
+
+[[none]]
+problem = '\mathcal{M}\{x^{-1/2}\}'
+ends = '0.5 0.5'
+
+[[none]]
+problem = '\mathcal{M}\{\ln x\}'
+ends = '0.0 0.0'
+
+[[none]]
+problem = '\mathcal{M}\{e^x\}'
+ends = '0.0 -inf'
+
+[[none]]
+problem = '\mathcal{M}\{x^2+x\}'
+ends = '-1.0 -2.0'
+
+[[none]]
+problem = '\mathcal{M}\{1+e^{-x}\}'
+ends = '0.0 0.0'
+
+[[none]]
+problem = '\mathcal{M}\{x\,u(x-1)+x^2\}'
+ends = '-2.0 -2.0'

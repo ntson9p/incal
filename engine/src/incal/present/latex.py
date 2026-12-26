@@ -609,6 +609,8 @@ class _Printer:
             return f"{paren(self.p(e.base, (*path, 0), 0))}^{{{exp}}}"
         if primed_dependent(e.base) is not None:  # (y')^{2}
             return f"{paren(self.p(e.base, (*path, 0), 0))}^{{{exp}}}"
+        if isinstance(e.base, Apply) and e.base.fn in WITH_BRACKETS:  # \\Gamma(s)^{2}
+            return f"{self.p(e.base, (*path, 0), 0)}^{{{exp}}}"
         if isinstance(e.base, Root) and not isinstance(e.exp, Int):
             return f"{paren(self.p(e.base, (*path, 0), 0))}^{{{exp}}}"  # (\\sqrt{2})^{n}
         base = self.p(e.base, (*path, 0), PREC_POW + 1)
@@ -827,6 +829,10 @@ def _symbol(name: str) -> str:
     return f"\\mathrm{{{name}}}"
 
 
+WITH_BRACKETS = ("Gamma", "digamma", "zeta")
+"""``\\Gamma(s)``: the name is a letter, and the brackets are always there."""
+
+
 def _is_fn_power(e: Pow) -> bool:
     """``Pow(Apply(f, x), n)`` to be printed as ``\\sin^{n} x`` (one-argument
     known functions only: ``\\log_b`` has no such form). Never for the
@@ -835,7 +841,8 @@ def _is_fn_power(e: Pow) -> bool:
     return (
         isinstance(base, Apply)
         and base.is_known
-        and base.fn not in ("abs", "digamma", "zeta")  # |x|^{2}; \\psi^{2}(x) is ψ²·x
+        # |x|^{2}; \\psi^{2}(x) is ψ²·x; \\Gamma(s)^{2}
+        and base.fn not in ("abs", *WITH_BRACKETS)
         and base.fn not in COMBINATORIAL  # (n!)^{2}
         and base.fn not in SWITCHES
         and len(base.args) == 1
