@@ -17,7 +17,7 @@ from incal.router.odes import ode_problem
 from incal.verify.intervals import UnsupportedError
 from incal.verify.ode_search import discriminant, shorter, zeros
 from incal.verify.ode_solutions import complete, is_listed
-from incal.verify.odes import Ode, branches, fits, not_zero, real_value, solves, worst
+from incal.verify.odes import Ode, affine_root, branches, fits, not_zero, real_value, solves, worst
 
 GOOD = (VStatus.PASSED, VStatus.NUMERIC)
 
@@ -633,3 +633,10 @@ def test_shorter_expressions_have_the_same_values(long: str, short: str | None) 
     for x in (-2, 0, 1, 3):
         env = {Sym("x"): mpmath.mpf(x)}
         assert real_value(found, env) == real_value(e, env)
+
+
+def test_a_line_in_a_constant() -> None:
+    c = Sym("c", Domain.REAL)
+    assert affine_root(parse_latex("3c-6").expr, c) is not None
+    assert affine_root(parse_latex("|c|-1").expr, c) is None  # c = -1 is a zero too
+    assert affine_root(parse_latex("c^2-1").expr, c) is None

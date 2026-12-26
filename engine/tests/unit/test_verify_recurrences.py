@@ -22,9 +22,10 @@ from incal.solvers.recurrences.solver import solve_recurrence
 from incal.verify.constants import UnsupportedError
 from incal.verify.denominators import defined
 from incal.verify.exponential_polynomials import vanishes
-from incal.verify.recurrence_steps import _Checker
+from incal.verify.recurrence_steps import _Checker, _solved
 from incal.verify.recurrences import (
     Recurrence,
+    _goes_on,
     ends_at,
     orbit_of,
     period_of,
@@ -215,6 +216,16 @@ def test_where_a_sequence_ends() -> None:
     assert ends_at(rec, {"a": expr(r"\frac{1}{n-100}")}) == ("a", 100)
     rec = recurrence(r"a_{n+1}=\frac{a_n}{1+a_n},a_0=1")
     assert ends_at(rec, {"a": expr(r"\frac{1}{n+1}")}) is None
+
+
+def test_bars_around_an_element_do_not_fix_it() -> None:
+    """``|a_{n+1}|`` has the values of a line at 0, 1 and 2, but ``-a_{n+1}`` is possible too."""
+    for latex in (r"|a_{n+1}|=2a_n", r"|a_{n+1}|-2a_n=0"):
+        rec = recurrence(latex)
+        assert _solved(rec, rec.equations[0]) is None
+        assert not _goes_on(rec, rec.equations[0], {}, ())
+    rec = recurrence("3a_{n+1}-2a_n=0")
+    assert _solved(rec, rec.equations[0]) is not None
 
 
 def test_a_period_is_the_shortest_one() -> None:

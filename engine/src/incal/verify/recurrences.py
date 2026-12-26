@@ -570,10 +570,12 @@ def _goes_on(rec: Recurrence, eq: Eq, formulas: Formulas, conditions: tuple[Expr
     first = 1 if rec.base > 1 else rec.first(eq)
     ways = (sub(*(_with(side, u) for side in sides)), one_fraction(sub(*sides))[0])
     for d in ways:
-        slope, change = (sub(_at(d, u, k + 1), _at(d, u, k)) for k in (0, 1))
+        slope, change, left = (sub(_at(d, u, k + 1), _at(d, u, k)) for k in (0, 1, -1))
         alone = substitute(slope, {v: Int(i + 2) for i, v in enumerate(letters.values())})
         if equivalent(slope, change).status is not VStatus.PASSED:
             continue
+        if equivalent(slope, left).status is not VStatus.PASSED:
+            continue  # |u| is a line for u > 0 only
         if equivalent(slope, alone).status is VStatus.PASSED:
             return never_zero(alone, rec.n, first)
         if rec.base > 1:

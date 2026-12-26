@@ -60,6 +60,7 @@ import mpmath
 
 from incal.ir.nodes import (
     COMBINATORIAL,
+    SIGNALS,
     SWITCHES,
     Add,
     And,
@@ -170,6 +171,9 @@ def exact_value(expr: Expr, env: Mapping[Sym, Fraction]) -> Fraction | None:
     if isinstance(expr, Apply) and expr.fn == "step":
         v = exact_value(expr.args[0], env)
         return None if v is None else Fraction(int(v >= 0))
+    if isinstance(expr, Apply) and expr.fn in SIGNALS:
+        v = exact_value(expr.args[0], env)
+        return None if v is None else _signal(expr.fn, v)
     if isinstance(expr, Piecewise):
         chosen = piece_at(expr, env)
         return None if chosen is None else exact_value(chosen, env)
@@ -555,7 +559,7 @@ def _mp(e: Expr, env: Mapping[Sym, Mpc], fns: Functions = _NO_FUNCTIONS) -> Mpc 
     if isinstance(e, Apply):
         return _apply(e, env, fns)
     if isinstance(e, Piecewise):
-        chosen = _mp_piece(e, env, fns)
+        chosen = mp_piece(e, env, fns)
         return None if chosen is None else _mp(chosen, env, fns)
     if isinstance(e, Derivative):
         return _derivative(e, env, fns)
@@ -785,6 +789,16 @@ def _bound(e: Expr, env: Mapping[Sym, Mpc], fns: Functions) -> Mpc | None:
     return mpmath.re(v)
 
 
+def _signal(fn: str, u: Any) -> Any:
+    """``sgn``, ``rect`` and ``tri``; at a jump the value in the middle"""
+    if fn == "sgn":
+        return type(u)((u > 0) - (u < 0))
+    size = abs(u)
+    if fn == "rect":
+        return type(u)((2 * size < 1) + (2 * size <= 1)) / 2
+    return max(type(u)(0), 1 - size) if fn == "tri" else None
+
+
 def _apply(e: Apply, env: Mapping[Sym, Mpc], fns: Functions) -> Mpc | None:
     args = [_mp(a, env, fns) for a in e.args]
     if any(a is None for a in args):
@@ -794,6 +808,11 @@ def _apply(e: Apply, env: Mapping[Sym, Mpc], fns: Functions) -> Mpc | None:
     if e.fn == "step":
         (u,) = args
         return None if mpmath.im(u) else mpmath.mpf(int(mpmath.re(u) >= 0))
+    if e.fn in SIGNALS:
+        (u,) = args
+        if e.fn == "sinc":
+            return mpmath.sincpi(u)
+        return None if mpmath.im(u) else _signal(e.fn, mpmath.re(u))
     if e.fn in COMBINATORIAL:
         return _mp_combinatorial(e.fn, args)
     if e.fn == "log":
@@ -857,7 +876,9 @@ def piece_at(e: Piecewise, env: Mapping[Sym, Fraction]) -> Expr | None:
     return _piece(e, lambda side: exact_value(side, env))
 
 
-def _mp_piece(e: Piecewise, env: Mapping[Sym, Mpc], fns: Functions) -> Expr | None:
+def mp_piece(e: Piecewise, env: Mapping[Sym, Mpc], fns: Functions = _NO_FUNCTIONS) -> Expr | None:
+    """The piece that holds at these numbers, or ``None``"""
+
     def real(side: Expr) -> Mpc | None:
         v = _mp(side, env, fns)
         return None if v is None or mpmath.im(v) else mpmath.re(v)

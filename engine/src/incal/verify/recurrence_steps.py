@@ -189,14 +189,14 @@ def _solved(rec: Recurrence, eq: Eq) -> tuple[Apply, Expr] | None:
         return top, _sum_of(_minus(r) for r in rest) if fronts == [Int(1)] else Frac(
             _sum_of(_minus(r) for r in rest), _sum_of(fronts)
         )
-    none, one_, two = (substitute(d, {u: Int(k)}) for k in (0, 1, 2))
+    none, one_, two, left = (substitute(d, {u: Int(k)}) for k in (0, 1, 2, -1))
     slope = sub(one_, none)
     letters: dict[Expr, Expr] = {
         e: Sym(f"v#{i}") for i, e in enumerate(x for x in found if x != top)
     }
-    again = sub(two, one_)
-    if equivalent(substitute(slope, letters), substitute(again, letters)).status not in _FINE:
-        return None
+    for again in (sub(two, one_), sub(none, left)):  # |u| is a line for u > 0 only
+        if equivalent(substitute(slope, letters), substitute(again, letters)).status not in _FINE:
+            return None
     return top, Frac(neg(none), slope)
 
 

@@ -697,8 +697,12 @@ def equivalent_up_to_constant(
     relevant = _relevant(conditions, syms)
     complex_values = False
     with mpmath.workdps(DPS):
-        agreed, failure = _derivative_check(da, db, sides, syms, random.Random(seed), relevant)
-        if failure is None and agreed == 0 and _nowhere_real(da, syms, seed, relevant):
+        # with i in it, the wide search comes first: it settles most cases in fewer places
+        nowhere = _nowhere_real(da, syms, seed, relevant)
+        agreed, failure = _derivative_check(
+            da, db, sides, syms, random.Random(seed), relevant, few=nowhere
+        )
+        if failure is None and agreed == 0 and nowhere:
             complex_values = True
             agreed, failure = _derivative_check(
                 da, db, sides, syms, random.Random(seed), relevant, complex_values=True
@@ -736,7 +740,10 @@ def _derivative_check(  # noqa: PLR0917 - one sampling loop
     conditions: tuple[Expr, ...] = (),
     *,
     complex_values: bool = False,
+    few: bool = False,
 ) -> tuple[int, str | None]:
+    """``few``: a wide search found no real value; look at :data:`FEW_DRAWS` usual places,
+    and at all of them only when one of these is real"""
     agreed = 0
     real_problem = not complex_values and any(s.domain is not Domain.COMPLEX for s in syms)
     edges = may_have_edges(da)
@@ -780,6 +787,8 @@ def _derivative_check(  # noqa: PLR0917 - one sampling loop
             return agreed, failure
     return agreed, None
 
+
+FEW_DRAWS = 24
 
 NOWHERE_REAL_POINTS = 12
 """An integrand with ``i`` in it counts as real nowhere when it has a

@@ -400,11 +400,12 @@ def _constant_at_point(branch: Branch, values: tuple[Expr, ...]) -> tuple[Mappin
 
 def affine_root(e: Expr, c: Sym) -> Expr | None:
     """The ``c`` with ``e = 0`` when ``e`` is ``a + bc``."""
-    at = [substitute(e, {c: Int(k)}) for k in (0, 1, 3)]
+    at = [substitute(e, {c: Int(k)}) for k in (0, 1, 3, -2)]
     slope = sub(at[1], at[0])
-    line = equivalent(at[2], add(at[0], mul(Int(3), slope)))
-    if line.status not in (VStatus.PASSED, VStatus.NUMERIC):
-        return None
+    for k, there in ((3, at[2]), (-2, at[3])):  # |c| is a line for c > 0 only
+        line = equivalent(there, add(at[0], mul(Int(k), slope)))
+        if line.status not in (VStatus.PASSED, VStatus.NUMERIC):
+            return None
     if equivalent(slope, Int(0)).status is not VStatus.FAILED:
         return None
     return neg(frac(at[0], slope))
