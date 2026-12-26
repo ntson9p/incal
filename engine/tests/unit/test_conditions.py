@@ -13,11 +13,13 @@ import pytest
 import sympy
 from by_numbers import NEAR, change, numbers, problem, quadrature, statuses, with_numbers
 
+from incal.algebra.terms import normalize
 from incal.core.steps import VStatus
-from incal.ir.nodes import Integral, Limit
+from incal.ir.nodes import Domain, Integral, Limit, Sym
 from incal.oracle import to_sympy
 from incal.parse import parse_latex
 from incal.pipeline import solve
+from incal.present.latex import to_latex
 from incal.router import route
 from incal.verify.check import equivalent_up_to_constant
 from incal.verify.given import one_by_one, signs, with_signs
@@ -311,3 +313,33 @@ def test_a_value_after_a_derivative_is_its_point(latex: str, task: str, written_
 )
 def test_other_values_after_a_derivative(latex: str, key: str) -> None:
     assert solve(latex)["error_key"] == key
+
+
+ROOTS = [
+    (r"\sqrt{ab}", r"\sqrt{ab}"),
+    (r"\sqrt{b}\sqrt{a}", r"\sqrt{ab}"),
+    (r"\frac{\sqrt{g}\sqrt{m}}{\sqrt{k}}", r"\sqrt{\frac{gm}{k}}"),
+    (r"\frac{1}{\sqrt{a}\sqrt{b}}", r"\frac{1}{\sqrt{ab}}"),
+    (r"\sqrt{2}\sqrt{a}", r"\sqrt{2a}"),
+    (r"\sqrt{b}\sqrt{\pi}\sqrt{a}\sqrt{3}", r"\sqrt{3\pi ab}"),
+    (r"\frac{\sqrt{\pi}}{\sqrt{a}}", r"\sqrt{\frac{\pi}{a}}"),
+    (r"\frac{\sqrt{ab}}{\sqrt{a}}", r"\sqrt{b}"),
+    (r"\sqrt{4ab}", r"2\sqrt{ab}"),
+    (r"\frac{\sqrt{2}}{2\sqrt{a}}", r"\frac{\sqrt{2}}{2\sqrt{a}}"),
+    (r"a\sqrt{b}", r"a\sqrt{b}"),
+    (r"\sqrt{2}\sqrt{\pi}", r"\sqrt{2}\sqrt{\pi}"),
+    (r"\sqrt{c}\sqrt{d}", r"\sqrt{c}\sqrt{d}"),  # their signs are not known
+]
+
+
+@pytest.mark.parametrize(("latex", "expected"), ROOTS)
+def test_roots_of_positive_letters_are_one_root(latex: str, expected: str) -> None:
+    known = {Sym(s): Sym(s, Domain.POSITIVE) for s in "abgkm"}
+    given = with_signs(parse_latex(latex).expr, known)
+    written = normalize(given)
+    assert to_latex(written) == expected
+    assert normalize(written) == written
+    place = {to_sympy(s): sympy.Rational(i + 2, 7) for i, s in enumerate(known.values())}
+    place |= {to_sympy(Sym(s)): sympy.Rational(5, 3) for s in "cd"}
+    gap = to_sympy(given).subs(place) - to_sympy(written).subs(place)
+    assert abs(gap.evalf(40)) < 1e-30

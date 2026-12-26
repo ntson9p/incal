@@ -390,6 +390,8 @@ keys are open sets. The schema gets one optional field, `answer.values`.
 - `\frac{d}{dx}x^2,\ x=3` is the derivative at 3, so 6. The task `differentiate` answered 2, and
   `auto` refused it.
 - A series about another place keeps its brackets: `y = 1 - (x-1) + \ldots`, not `y = 1 - x + 1 + \ldots`.
+- Roots of letters that are given as positive are written as one root: `\sqrt{\frac{gm}{k}}` and
+  `\sqrt{\frac{\pi}{a}}`, not `\frac{\sqrt{g}\sqrt{m}}{\sqrt{k}}`.
 - Conditions of integrals with letters are short: `a \ne 0` and `a > 0`, not `9a^2 > 0` and `4a > 0`.
 
 - Differential equations with a wrong or an incomplete answer (P5.14).

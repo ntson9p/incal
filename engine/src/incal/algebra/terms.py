@@ -1481,7 +1481,7 @@ def _display_sum(terms: Sequence[Term], o: Options) -> Expr:
 
 
 def _display_term(t: Term, o: Options) -> Expr:
-    factors = sorted(t.factors, key=_rank)
+    factors = sorted(_under_one_root(t.factors), key=_rank)
     numer: list[Expr] = []
     denom: list[Expr] = []
     for base, exp in factors:
@@ -1505,6 +1505,37 @@ def _display_term(t: Term, o: Options) -> Expr:
             bottom = _mul(*([Int(q)] if q != 1 else []), *denom)
             body = Frac(top, bottom)
     return Neg(body) if t.coef < 0 else body
+
+
+_HALF = Fraction(1, 2)
+
+
+def _under_one_root(factors: Sequence[tuple[Expr, Exponent]]) -> list[tuple[Expr, Exponent]]:
+    """``\\sqrt{\\frac{gm}{k}}`` for ``\\frac{\\sqrt{g}\\sqrt{m}}{\\sqrt{k}}``, for letters given as
+    positive. Next to them numbers go along: ``\\sqrt{2a}``, ``\\sqrt{\\frac{\\pi}{a}}``."""
+    roots = [f for f in factors if f[1] in (_HALF, -_HALF) and _is_letter_or_number(f[0])]
+    if len(roots) < 2 or not any(isinstance(b, Sym) for b, _ in roots):
+        return list(factors)
+    roots.sort(key=lambda f: (not isinstance(f[0], Int), _rank(f)))
+    above = [b for b, x in roots if x == _HALF]
+    below = [b for b, x in roots if x == -_HALF]
+    if above and all(isinstance(b, Int) for b in above):  # \\frac{\\sqrt{2}}{2\\sqrt{a}} stays
+        roots = [f for f in roots if f[1] == -_HALF]
+        above = []
+        if len(roots) < 2:
+            return list(factors)
+    rest = [f for f in factors if f not in roots]
+    if not above:
+        return [(Root(_mul(*below), Int(2)), Fraction(-1)), *rest]
+    top = _mul(*above)
+    return [(Root(Frac(top, _mul(*below)) if below else top, Int(2)), Fraction(1)), *rest]
+
+
+def _is_letter_or_number(e: Expr) -> bool:
+    """A letter given as positive, a positive integer or ``\\pi``"""
+    if isinstance(e, Sym):
+        return e.domain is Domain.POSITIVE
+    return (isinstance(e, Int) and e.value > 0) or e == Const(ConstKind.PI)
 
 
 def _display_power(base: Expr, exp: Exponent) -> Expr:
