@@ -13,7 +13,7 @@ from fractions import Fraction
 from typing import Final
 
 from incal.algebra.terms import expand
-from incal.core.steps import Param, Step
+from incal.core.steps import Level, Param, Step
 from incal.ir.build import num
 from incal.ir.nodes import (
     Add,
@@ -58,6 +58,7 @@ from incal.solvers.mellin.common import (
 )
 from incal.solvers.mellin.forms import Form, Name, read_form
 from incal.solvers.mellin.fractions import from_fractions, is_rational
+from incal.solvers.mellin.functions import gathered, slope
 from incal.solvers.mellin.matching import Match, fits, function_of, matches, scaled
 from incal.solvers.mellin.poles import REACH, number_ends, poles, residue
 from incal.solvers.mellin.settled import line, ordered, settled
@@ -292,7 +293,13 @@ def _sum(w: Work, f: Expr, strip: Strip | None, depth: int) -> Back:
         for x, _ in done
     ]
     steps = (step("inverse-linear", goal, split), step("inverse-each", split, value, {}, children))
-    return Found(goal, value, steps), own
+    found = Found(goal, value, steps)
+    short = gathered(tidy(expand(value)), w.x)
+    if len(terms_of(short)) >= len(terms_of(value)):
+        short = value
+    if short != value:
+        found = found.then(short, lambda a, b: step("simplify", a, b, {}, level=Level.MINOR))
+    return found, own
 
 
 def _expanded(w: Work, f: Expr, strip: Strip | None, depth: int) -> Back | None:
@@ -348,15 +355,17 @@ def _line_above(w: Work, f: Expr, strip: Strip | None, depth: int) -> Back | Non
     if any(isinstance(n, Apply) and n.fn in ("step", "impulse") for _, n in h.walk()):
         return None
     d = derivative(h, w.x)
-    if d is None:
+    after = slope(h, w.x) if d is None else d.result
+    if after is None:
         return None
-    value = tidy(expand(total(minus(product(w.x, d.result)), minus(product(r, h)))))
+    value = tidy(expand(total(minus(product(w.x, after)), minus(product(r, h)))))
+    value = gathered(value, w.x)
     goal = w.back(f)
     middle = total(minus(product(w.x, Derivative(h, w.x))), minus(product(r, h)))
     params: dict[str, Param] = {"r": r, "image": Eq(inner.start, h)}
     key = "inverse-times-s" if r == ZERO else "inverse-times-line"
     first = step(key, goal, tidy(middle), params, inner.steps)
-    last = step("derivative", tidy(middle), value, {}, d.steps)
+    last = step("derivative", tidy(middle), value, {}, () if d is None else d.steps)
     return Found(goal, value, (first, last)), own
 
 

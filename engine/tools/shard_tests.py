@@ -1,6 +1,6 @@
 """Split the test files into shards of about equal time (docs/12 §3).
 
-The whole suite takes about 135 minutes in one process with coverage, far
+The whole suite takes about 150 minutes in one process with coverage, far
 over the CI job's limit, so CI runs it as ten jobs side by side. Every
 test file belongs to exactly one shard: the files are found on disk, so a
 new file is always in some shard, also when it is not in :data:`SECONDS`.
@@ -23,6 +23,7 @@ SECONDS = {
     "test_first_order_odes": 730,
     "test_taylor_list": 664,
     "test_series_odes": 520,
+    "test_mellin_transforms": 500,
     "test_expansion_list": 463,
     "test_higher_order_odes_more": 456,
     "test_wrong_series_steps": 398,
@@ -37,10 +38,12 @@ SECONDS = {
     "test_fourier_series": 150,
     "test_integrals": 146,
     "test_z_transforms": 145,
+    "test_wrong_mellin_transforms": 145,
     "test_wrong_ode_system_steps": 140,
     "test_laplace_random": 127,
     "test_series_value_list": 126,
     "test_z_recurrences": 122,
+    "test_mellin_transform_messages": 120,
     "test_sums_by_recurrence": 112,
     "test_generating": 101,
     "test_ode_parametric": 91,
@@ -115,6 +118,7 @@ SECONDS = {
     "test_laplace_equation_forms": 10,
     "test_work": 10,
     "test_zeilberger": 10,
+    "test_mellin_transform_inputs": 10,
     "test_limit_lhopital": 8,
 }
 """Seconds of the slow files in CI (the mean of two runs of 2026-12-25 and 2026-12-26, from

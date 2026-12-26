@@ -424,9 +424,15 @@ class Values:
         letters = sorted(free_letters(f) - {self.x}, key=lambda s: s.name)
         return f, tuple((s, str(env[s])) for s in letters if s in env)
 
+    def _env(self, f: Expr, env: Env) -> Env:
+        """With the running areas when ``f`` has some"""
+        if any(isinstance(n, Integral) for _, n in f.walk()):
+            return {**env, AREAS: self._areas}
+        return env
+
     def strip(self, f: Expr, env: Env) -> Strip:
         """``(a, b)``: the integral exists for ``a < s < b``"""
-        env = {**env, AREAS: self._areas}
+        env = self._env(f, env)
         key = self.key(f, env)
         if key not in self._strips:
             low = high = None
@@ -444,7 +450,7 @@ class Values:
 
     def at(self, f: Expr, s: Number, env: Env) -> Number:
         """``\\int_0^\\infty x^{s-1}f(x)\\,dx``"""
-        env = {**env, AREAS: self._areas}
+        env = self._env(f, env)
         key = (self.key(f, env), mpmath.nstr(s, 25))
         if key not in self._known:
             total = mpmath.mpf(0)

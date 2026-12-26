@@ -167,6 +167,11 @@ class Work:
         letters = sorted(free_letters(c), key=lambda x: x.name)
         needs = [Gt(x, ZERO) for x in letters if sign_where(x, known) == 0]
         if sign_where(c, (*known, *needs)) <= 0:
+            if isinstance(c, Frac):  # \frac{1}{a+b}
+                before = list(self.needs)
+                if self.is_positive(c.num) and self.is_positive(c.den):
+                    return True
+                self.needs[:] = before
             return False
         self.needs += needs
         return True

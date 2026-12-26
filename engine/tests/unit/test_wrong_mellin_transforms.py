@@ -14,8 +14,8 @@ import pytest
 from test_wrong_laplace_steps import GOOD, numbers_changed
 
 from incal.core.steps import Verification
-from incal.ir.build import add, mul, num, power
-from incal.ir.nodes import E, Eq, Expr, Int, Neg
+from incal.ir.build import E, add, mul, num, power
+from incal.ir.nodes import Eq, Expr, Int, Neg
 from incal.ir.subst import free_letters
 from incal.parse import parse_latex
 from incal.pipeline import solve

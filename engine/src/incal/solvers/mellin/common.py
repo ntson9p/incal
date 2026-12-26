@@ -231,9 +231,25 @@ def monomial(e: Expr, x: Sym) -> tuple[Expr, Expr] | None:
             continue
         n = exponent(f, x)
         if n is None:
-            return None
+            shared = _shared(f, x)
+            if shared is None:
+                return None
+            c, n = shared
+            (below if under else front).append(c)
         p.append(minus(n) if under else n)
     return tidy(quotient(product(*front), product(*below))), neat(total(*p)) if p else ZERO
+
+
+def _shared(f: Expr, x: Sym) -> tuple[Expr, Expr] | None:
+    """``a + b`` and 1 for ``ax + bx``"""
+    if not isinstance(f, Add):
+        return None
+    parts = [monomial(t, x) for t in f.terms]
+    known = [p for p in parts if p is not None]
+    if len(known) != len(parts) or any(n != known[0][1] for _, n in known):
+        return None
+    c = neat(total(*(a for a, _ in known)))
+    return None if c == ZERO or known[0][1] == ZERO else (c, known[0][1])
 
 
 def exponent(f: Expr, x: Sym) -> Expr | None:

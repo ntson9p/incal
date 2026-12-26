@@ -48,6 +48,7 @@ from incal.parse.interpret import (
 from incal.parse.normalize import normalize
 from incal.parse.pratt import MAX_DEPTH, MAX_DIGITS, Parser
 from incal.parse.raw import Raw, RSystem, RTuple
+from incal.parse.realparts import with_real_parts
 from incal.parse.result import Assumption, ParseResult
 from incal.parse.shapes import with_shapes
 from incal.parse.system import system_rows
@@ -81,7 +82,8 @@ def parse_latex(
     chosen = check_overrides(overrides, source)
     try:
         decimal = chosen.get(COMMA_LIST.id) == "decimal"
-        tokens = with_shapes(normalize(scan(source, decimal_comma=decimal)), task)
+        scanned = with_real_parts(scan(source, decimal_comma=decimal), task)
+        tokens = with_shapes(normalize(scanned), task)
         raw, extra = _with_differentials(tokens, source, chosen, convolves=_convolves(task))
         if decimal:
             numbers = [t for t in tokens if t.kind is Kind.NUM]

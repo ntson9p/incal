@@ -21,7 +21,7 @@ from typing import Final
 import mpmath
 
 from incal.core.steps import Derivation, Step, Verification, VStatus
-from incal.ir.build import mul, num
+from incal.ir.build import add, mul, num
 from incal.ir.nodes import (
     Add,
     And,
@@ -44,6 +44,7 @@ from incal.ir.nodes import (
     Sym,
     Transform,
 )
+from incal.ir.normal import rational_value
 from incal.ir.subst import free_letters, substitute
 from incal.ir.transforms import is_inverse, step
 from incal.verify.check import seed_for, verify_step
@@ -320,7 +321,7 @@ def worked(f: Expr) -> Expr:
     if isinstance(f, Derivative):
         inside = worked(f.expr)
         for _ in range(f.order):
-            inside = derivative(inside, f.var)
+            inside = _slope_of_wave(inside, f.var) or derivative(inside, f.var)
         return inside
     if isinstance(f, At):
         return substitute(worked(f.expr), {f.var: f.point})
@@ -376,6 +377,59 @@ def _merged_pair(f: Integral, x: Sym, *, quotient: bool = True) -> tuple[Expr, E
         if one is None or two is None or abs(one - two) > CLOSE * max(1, abs(one)):
             return None
     return a, b
+
+
+def _slope_of_wave(f: Expr, x: Sym) -> Expr | None:
+    """The derivative of ``P(x)e^{-cx}`` as ``Q(x)e^{-cx}``, so that also a second one is short"""
+    if not isinstance(f, Mul):
+        return None
+    *front, wave = f.factors
+    if not (isinstance(wave, Pow) and wave.base == E and isinstance(wave.exp, Neg)):
+        return None
+    rate = wave.exp.arg
+    c = (
+        rational_value(rate.factors[0])
+        if isinstance(rate, Mul) and rate.factors[1:] == (x,)
+        else None
+    )
+    p = _coefficients(mul(*front), x)
+    if c is None or p is None:
+        return None
+    new = [
+        (k + 1) * p.get(k + 1, Fraction(0)) - c * p.get(k, Fraction(0)) for k in range(max(p) + 1)
+    ]
+    terms = [mul(num(a), Pow(x, Int(k))) if k else num(a) for k, a in enumerate(new) if a]
+    return Mul((add(*terms), wave)) if terms else None
+
+
+def _coefficients(e: Expr, x: Sym) -> dict[int, Fraction] | None:
+    """``{k: a_k}`` for a polynomial written out"""
+    if isinstance(e, Add):
+        out: dict[int, Fraction] = {}
+        for t in e.terms:
+            part = _coefficients(t, x)
+            if part is None:
+                return None
+            for k, a in part.items():
+                out[k] = out.get(k, Fraction(0)) + a
+        return out
+    if isinstance(e, Mul):
+        whole = {0: Fraction(1)}
+        for f in e.factors:
+            part = _coefficients(f, x)
+            if part is None:
+                return None
+            whole = {
+                n: sum((whole[i] * part[n - i] for i in whole if n - i in part), Fraction(0))
+                for n in range(max(whole) + max(part) + 1)
+            }
+        return whole
+    if e == x:
+        return {1: Fraction(1)}
+    if isinstance(e, Pow) and e.base == x and isinstance(e.exp, Int) and e.exp.value >= 0:
+        return {e.exp.value: Fraction(1)}
+    q = rational_value(e)
+    return None if q is None else {0: q}
 
 
 def _together(e: Expr, x: Sym, v: Sym, *, quotient: bool) -> bool:

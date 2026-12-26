@@ -495,7 +495,7 @@ def _spread(w: Work, f: Expr, depth: int) -> Image | None:
         new = expand(f)
         if new != f and isinstance(new, Add):
             return _again(w, f, new, "expand", depth)
-    u = _joined_exponent(f)
+    u = _joined_exponent(f, w.x)
     if u is not None and u != f:
         return _again(w, f, u, "exponents", depth)
     return None
@@ -506,7 +506,7 @@ def _is_sum(e: Expr) -> bool:
     return isinstance(e, Add) or (isinstance(e, Pow) and isinstance(e.base, Add))
 
 
-def _joined_exponent(f: Expr) -> Expr | None:
+def _joined_exponent(f: Expr, x: Sym) -> Expr | None:
     """``e^{-3x}`` for ``e^{-x}e^{-2x}``"""
     rates: list[Expr] = []
     above: list[Expr] = []
@@ -519,7 +519,12 @@ def _joined_exponent(f: Expr) -> Expr | None:
             rates.append(minus(u) if under else u)
     if len(rates) < 2:
         return None
-    return quotient(product(*above, Pow(E, neat(total(*rates)))), product(*below))
+    rate = neat(total(*rates))
+    found = monomial(rate, x)
+    if found is not None:  # e^{-(a+b)x}
+        c, p = found
+        rate = tidy(product(c, x if p == ONE else Pow(x, p)))
+    return quotient(product(*above, Pow(E, rate)), product(*below))
 
 
 def _products_of_waves(w: Work, f: Expr) -> Expr | None:
