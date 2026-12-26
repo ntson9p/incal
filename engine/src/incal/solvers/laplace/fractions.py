@@ -519,7 +519,7 @@ def simple_fractions(w: Work, f: Rational) -> list[Simple] | None:
     size = len(whole) - 1
     top = [over(c, f.lead) for c in f.top]
     rows = [[c[i] if i < len(c) else ZERO for c in columns] for i in range(size)]
-    values = _solved(rows, [top[i] if i < len(top) else ZERO for i in range(size)])
+    values = solve_rows(rows, [top[i] if i < len(top) else ZERO for i in range(size)])
     if values is None:
         return None
     _different(w, f.factors)
@@ -552,7 +552,7 @@ def _covered_up(w: Work, f: Rational) -> list[Simple]:
     return out
 
 
-def _solved(rows: list[Coefficients], rhs: Coefficients) -> Coefficients | None:
+def solve_rows(rows: list[Coefficients], rhs: Coefficients) -> Coefficients | None:
     """Gaussian elimination."""
     size = len(rows)
     m = [[*row, r] for row, r in zip(rows, rhs, strict=True)]
@@ -583,6 +583,9 @@ def _different(w: Work, factors: Sequence[Factor]) -> None:
                 if w.is_known_nonzero(gap):
                     continue
                 need = Ne(*_nice_sides(left, right))
+                if need.rhs == ZERO:
+                    w.need_nonzero(need.lhs)
+                    continue
                 if need not in (*w.needs, *w.conditions):
                     w.needs.append(need)
 
@@ -637,6 +640,7 @@ __all__ = [
     "quadratic",
     "read_fraction",
     "simple_fractions",
+    "solve_rows",
     "square_root",
     "squares_out",
     "times",

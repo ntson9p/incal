@@ -6,7 +6,6 @@ route-transform-form = Write one transform, for example \mathcal{ "{" }L{ "}" }\
 route-transform-period = For a periodic function, write the transform of the function alone, its values on one period, and f(t+T)=f(t).
 route-transform-real = Transforms with complex numbers are not supported yet.
 route-transform-inside = Write one transform at a time.
-ode-laplace-later = Differential equations with a step function, an impulse or a function in pieces come with the next version.
 
 # -- the table
 laplace-table = This is a row of the table: { $rule }.
@@ -185,3 +184,44 @@ laplace-none-advance = There is no function with this transform: for large \(s\)
 laplace-none-limit = There is no function with this transform: for large \(s\) the expression { $f } does not go to 0, but \(\int_0^\infty e^{ "{" }-st{ "}" }f(t)\,dt\) does.
 laplace-in-pieces = The same function in pieces: { $f }.
 laplace-after-zero = The result holds for \({ $t } \ge 0\).
+
+# -- differential equations
+laplace-ode-transform = We take the Laplace transform of both sides. We write { $names }.
+    .title = Take the Laplace transform of both sides
+laplace-ode-transform-both = We take the Laplace transform of both sides of each equation. We write { $names }.
+    .title = Take the Laplace transform of both equations
+laplace-ode-values = We put in the given values { $values }.
+    .title = Put in the given values
+laplace-ode-values-letters = No values at 0 are given. So we use constants: { $letters }.
+    .title = Use constants for the values at 0
+laplace-ode-values-some = We put in { $values }. The other values at 0 are not given, so we use constants for them: { $letters }.
+    .title = Put in the values at 0
+laplace-ode-solve = This is a linear equation for { $image }, and we solve it.
+    .title = Solve for the transform
+laplace-ode-collect = We bring all terms with { $image } to the left side and the others to the right side.
+    .title = Collect the terms
+laplace-ode-divide = We divide by { $front }.
+    .title = Divide
+laplace-ode-collect-both = We bring the terms with { $images } to the left side and the others to the right side.
+    .title = Collect the terms
+laplace-ode-one-image = We solve the two linear equations for { $image }.
+    .title = Solve for one of the transforms
+laplace-ode-eliminate = We multiply one equation by { $first } and the other one by { $second }, and subtract. Then { $other } is gone.
+    .title = Eliminate the other transform
+laplace-ode-put-image = We put { $known } into the other equation and solve it for { $image }.
+    .title = Put in what we know
+laplace-ode-inverse = The solution { $y } is the inverse transform of { $image }.
+    .title = Go back with the inverse transform
+laplace-ode-constants = The other given values fix the constants: { $constants }.
+    .title = Find the constants
+laplace-ode-linear = The Laplace transform solves linear equations only: the function and its derivatives may not be multiplied with each other or be inside another function.
+laplace-ode-constant = The Laplace transform solves linear equations with constant coefficients. Here a coefficient depends on { $t }.
+laplace-ode-no-formula = We do not find a formula for the solution with the Laplace transform.
+laplace-ode-move = The values are given at { $place }, not at 0. So we use { $time } and { $functions }. The derivatives stay the same.
+    .title = Move the starting place to 0
+laplace-ode-move-back = We put in { $time }.
+    .title = Go back to the first variable
+laplace-ode-value-equation = We put the solution into { $value }.
+    .title = Use a given value
+laplace-ode-values-count = There are too few or too many given values for this method.
+laplace-ode-values-not-one = The given values do not fix exactly one solution.

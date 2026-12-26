@@ -391,7 +391,7 @@ def _linear(w: Work, f: Expr, depth: int) -> Found:
         key = "each-table" if plain else "each"
         steps.append(step(key, split, total(*values), {}, children))
     out = Found(goal, total(*values), tuple(steps))
-    short = total(*(short_part(v) for v in values))
+    short = total(*(short_part(v, w.t) for v in values))
     return out.then(short, lambda a, b: step("simplify", a, b, {}))
 
 
@@ -681,7 +681,7 @@ def _higher_power(w: Work, f: Expr, x: Factor, depth: int) -> Found:
     goal, m = w.back(f), x.times
     base = tidy(total(Pow(w.s, Int(2)), x.gamma))
     lower = invert(w, quotient(ONE, power(base, Int(m - 1))), depth + 1)
-    rising = short_sum(product(quotient(w.t, Int(2 * (m - 1))), lower.value))
+    rising = short_sum(product(quotient(w.t, Int(2 * (m - 1))), lower.value), w.t)
     params: dict[str, Param] = {"m": m, "inner": Eq(lower.start, lower.value)}
     if f.num != ONE:
         return Found(goal, rising, (step("power-with-s", goal, rising, params, lower.steps),))
@@ -689,7 +689,7 @@ def _higher_power(w: Work, f: Expr, x: Factor, depth: int) -> Found:
     if d is None:
         raise LaplaceError("laplace-unknown-inverse")
     value = expand(quotient(total(lower.value, minus(neat(d.result))), x.gamma))
-    value = short_sum(value)
+    value = short_sum(value, w.t)
     params |= {"h": rising, "gamma": x.gamma}
     return Found(goal, value, (step("power-alone", goal, value, params, lower.steps),))
 
@@ -735,7 +735,7 @@ def _shifted(w: Work, f: Expr, depth: int) -> Found | None:
         )
         way = inner.inside(lambda y, e=e: product(e, y))  # type: ignore[misc]
         out = Found(goal, way.value, (first, *way.steps))
-        return out.then(short_sum(way.value), lambda p, q: step("simplify", p, q, {}))
+        return out.then(short_sum(way.value, w.t), lambda p, q: step("simplify", p, q, {}))
     return None
 
 

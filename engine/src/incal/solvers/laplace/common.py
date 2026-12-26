@@ -173,9 +173,20 @@ class Work:
         return any(isinstance(x, Ne) and x == Ne(c, ZERO) for x in known)
 
     def need_nonzero(self, c: Expr) -> None:
+        """``c \\ne 0``; for a product or a quotient this is said about its factors."""
         if is_letter_free(c) or self.is_known_nonzero(c):
             return
-        self.needs.append(Ne(c, ZERO))
+        if isinstance(c, Neg):
+            self.need_nonzero(c.arg)
+        elif isinstance(c, Frac):
+            self.need_nonzero(c.num)
+        elif isinstance(c, Mul):
+            for x in c.factors:
+                self.need_nonzero(x)
+        elif isinstance(c, Pow) and is_letter_free(c.exp):
+            self.need_nonzero(c.base)
+        else:
+            self.needs.append(Ne(c, ZERO))
 
     def forward(self, f: Expr) -> Transform:
         return Transform(LAPLACE, f, self.t, self.s)

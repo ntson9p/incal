@@ -22,6 +22,7 @@ from incal.ir.normal import rational_value
 from incal.ir.subst import free_letters, substitute
 from incal.pipeline_analysis import unsolved
 from incal.pipeline_ode_decimals import decimal_answers
+from incal.pipeline_ode_laplace import is_for_laplace, solve_by_laplace
 from incal.pipeline_ode_series import series_answers
 from incal.pipeline_ode_systems import confirmed_resting, confirmed_system
 from incal.pipeline_recurrence import symbolic_check
@@ -31,7 +32,6 @@ from incal.present.messages import Bundle, MathValue
 from incal.present.schema import SolutionDoc
 from incal.present.text import to_text
 from incal.router.problem import Problem
-from incal.router.transforms import has_switches
 from incal.solvers.odes.common import Names, OdeError, Question, Solution, either, equations
 from incal.solvers.odes.decimals import decimal_values, values_step
 from incal.solvers.odes.letters import with_letters
@@ -75,8 +75,8 @@ def solve_ode_problem(
     ``fallback`` closes integrals that the rules do not solve."""
     ode = problem.ode
     assert ode is not None
-    if problem.task == "laplace" or any(has_switches(eq) for eq in ode.equations):
-        return unsolved(source, problem, bundle, "ode-laplace-later")
+    if is_for_laplace(problem):
+        return solve_by_laplace(source, problem, bundle)
     ctx = Context(variable=ode.x, locale=bundle.locale, fallback=fallback)
     start = ode.given[0].at if ode.given else None
     q = Question(ode, Names.of(ode), ctx, start=start)

@@ -31,20 +31,18 @@ from incal.present.messages import Bundle, MathValue
 from incal.present.schema import SolutionDoc
 from incal.present.text import to_text
 from incal.router.problem import Problem
+from incal.solvers.laplace.answers import answer_of
 from incal.solvers.laplace.common import (
     Found,
     LaplaceError,
     Work,
     minus,
-    step,
     tidy,
     total,
     with_time,
     worked_out,
 )
-from incal.solvers.laplace.forms import into_roots, time_last, whole_answer
 from incal.solvers.laplace.forward import has_unknown, transform, transform_with_period
-from incal.solvers.laplace.inverse import invert
 from incal.solvers.laplace.pieces import in_pieces
 from incal.solvers.laplace.places import zeros_below
 from incal.verify.check import derivation_conditions
@@ -128,15 +126,9 @@ def _forward(work: Work, problem: Problem, goal: Transform) -> Found:
 
 def _inverse(work: Work, goal: Transform) -> tuple[Found, Answer]:
     try:
-        found = invert(work, goal.expr)
+        found = answer_of(work, goal.expr)
     except LaplaceError as gone:
         raise _reason(goal, gone) from None
-    value = whole_answer(into_roots(found.value, work.is_positive_now), work.t)
-    value = time_last(value, work.t)
-    if value != found.value and found.steps[-1].rule_id == "laplace.simplify":
-        last = found.steps[-1]
-        found = Found(found.start, last.before, found.steps[:-1])
-    found = found.then(value, lambda a, b: step("simplify", a, b, {}))
     return found, Answer(found.value, (), tuple(work.needs))
 
 
@@ -202,6 +194,8 @@ def minimal(needs: list[Expr]) -> list[Expr]:
     for c in [*found]:
         others = tuple(x for x in found if x != c)
         if isinstance(c, (Gt, Ge)) and sign_where(total(c.lhs, minus(c.rhs)), others) > 0:
+            found.remove(c)
+        if isinstance(c, Ne) and c.rhs == Int(0) and sign_where(c.lhs, others) != 0:
             found.remove(c)
     return found
 

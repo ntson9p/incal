@@ -69,7 +69,7 @@ def ode_problem(expr: Expr, task: str) -> Problem:
             "route-ode-real", "differential equations with complex numbers are not supported yet"
         )
     items, letter = _read(expr)
-    equations, values, conditions = _sorted_items(for_each_letter(items))
+    equations, values, conditions = _sorted_items(for_each_letter(_with_definitions(items)))
     names = tuple(dict.fromkeys(f.fn for eq in equations for f, _, _ in _differentiated(eq)))
     x = _variable(equations)
     if x.name in names:
@@ -78,7 +78,7 @@ def ode_problem(expr: Expr, task: str) -> Problem:
         max(k for eq in equations for f, k, _ in _differentiated(eq) if f.fn == name)
         for name in names
     )
-    _check_functions(equations, names, x)
+    _check_functions(equations, names, x, inputs=task == "laplace")
     if len(equations) != len(names):
         raise RouteError(
             "route-ode-count", "one equation is needed for each unknown function, not more"
@@ -234,8 +234,46 @@ def _variable(equations: tuple[Eq, ...]) -> Sym:
     return found[0][1]
 
 
-def _check_functions(equations: tuple[Eq, ...], names: tuple[str, ...], x: Sym) -> None:
-    """Every function in the equations is one of ``names``, taken at ``x``."""
+def _with_definitions(items: tuple[Expr, ...]) -> tuple[Expr, ...]:
+    """``y' + y = f(t)`` with ``f(t) = \\sin t`` after it becomes ``y' + y = \\sin t``."""
+    asked = {f.fn for item in items if isinstance(item, Eq) for f, _, _ in _differentiated(item)}
+    known: dict[str, tuple[Sym, Expr]] = {}
+    rest: list[Expr] = []
+    for i, item in enumerate(items):
+        if isinstance(item, Eq) and isinstance(item.lhs, Apply) and _is_unknown(item.lhs):
+            f, body = item.lhs, item.rhs
+            used = any(
+                isinstance(n, Apply) and n.fn == f.fn
+                for j, other in enumerate(items)
+                if j != i
+                for _, n in other.walk()
+            )
+            inner = {n.fn for _, n in body.walk() if isinstance(n, Apply) and _is_unknown(n)}
+            is_var = len(f.args) == 1 and isinstance(f.args[0], Sym)
+            if f.fn not in asked and f.fn not in known and used and is_var and not inner:
+                var = f.args[0]
+                assert isinstance(var, Sym)
+                known[f.fn] = (var, body)
+                continue
+        rest.append(item)
+    if not known:
+        return items
+
+    def replaced(e: Expr) -> Expr:
+        if isinstance(e, Apply) and e.fn in known and len(e.args) == 1:
+            var, body = known[e.fn]
+            return substitute(body, {var: replaced(e.args[0])})
+        children = e.children()
+        return e.rebuild(tuple(replaced(c) for c in children)) if children else e
+
+    return tuple(replaced(item) for item in rest)
+
+
+def _check_functions(
+    equations: tuple[Eq, ...], names: tuple[str, ...], x: Sym, *, inputs: bool = False
+) -> None:
+    """Every function in the equations is one of ``names``, taken at ``x``; with ``inputs``
+    there may be other functions without a formula, ``y'' + y = g(t)``."""
     for eq in equations:
         for _, n in eq.walk():
             if isinstance(n, At):
@@ -243,6 +281,8 @@ def _check_functions(equations: tuple[Eq, ...], names: tuple[str, ...], x: Sym) 
                     "route-ode-delay", "the value of a function at another point is not supported"
                 )
             if not isinstance(n, Apply) or not _is_unknown(n):
+                continue
+            if n.fn not in names and inputs and n.args == (x,):
                 continue
             if n.fn not in names:
                 raise RouteError(
