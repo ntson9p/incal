@@ -23,7 +23,7 @@ Every IR node gets ``Meta(span=…)`` pointing into the original string.
 from __future__ import annotations
 
 from collections.abc import Collection, Iterable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Final
 
 from incal.ir.fourier import SERIES_TASKS
@@ -68,7 +68,14 @@ from incal.ir.nodes import (
 )
 from incal.ir.sequences import CALL, SUBSCRIPT
 from incal.ir.subst import substitute
-from incal.ir.transforms import INDEX, default_target, default_variable
+from incal.ir.transforms import (
+    BRACKETS,
+    INDEX,
+    default_target,
+    default_variable,
+    family,
+    is_inverse,
+)
 from incal.parse import vocab
 from incal.parse.areas import end_of, functions_inside, is_place
 from incal.parse.differentials import (
@@ -118,6 +125,7 @@ from incal.parse.raw import (
     RTransform,
     RTuple,
     children,
+    map_children,
     strip,
 )
 from incal.parse.result import Assumption
@@ -197,6 +205,9 @@ CONST_E = AssumptionRule("const-e", "assume-const-e", "constant", ("variable",))
 """``e`` is Euler's number (unless bound, as in ``\\int … de``)."""
 CONST_I = AssumptionRule("const-i", "assume-const-i", "constant", ("variable",))
 """``i`` is the imaginary unit (unless bound)."""
+CONST_J = AssumptionRule("const-j", "assume-const-j", "constant", ("variable",))
+"""``j`` in a Fourier or Z transform is the imaginary unit, as in
+``\\frac{1}{2 + j\\omega}`` (ADR-0022)."""
 LOG_BASE_10 = AssumptionRule("log-base-10", "assume-log-base-10", "base-10", ("natural",))
 """``\\log x`` is the base-10 logarithm."""
 FN_ARG_PRODUCT = AssumptionRule("fn-arg-product", "assume-fn-arg-product", "argument", ("factor",))
@@ -279,6 +290,7 @@ RULES_V1: tuple[AssumptionRule, ...] = (
     UNIT_STEP,
     UNIT_IMPULSE,
     TRANSFORM_FUNCTION,
+    CONST_J,
 )
 """The rules of later phases."""
 
@@ -356,8 +368,10 @@ def interpret(
     ``u(t)`` is the unit step function (ADR-0021 §3)."""
     chosen = dict(overrides or {})
     raw, switches = with_switches(raw, chosen, task)
+    raw, signals = _with_signals(raw, task == "z_transform", [])
     _check_index_scope(raw)
     it = _Interpreter(raw, source, chosen, task)
+    it.discrete = signals
     for r in switches:
         rule = UNIT_STEP if r.kind == "step" else UNIT_IMPULSE
         name = (("fn", SHOWN.get(r.letter, r.letter)),)
@@ -610,6 +624,8 @@ def _written(raw: Raw) -> str:
 
 FUNCTION_NAMES: Final = ("x", "y", "z", "w", "X", "Y", "Z", "W")
 """Letters of functions in a transform beside ``f g h F G``."""
+_WITH_J: Final = ("fourier", "z_transform")
+"""Families of transforms in which ``j`` is the imaginary unit"""
 BARE_FUNCTIONS: Final = ("f", "g", "h", "F", "G", "H")
 """``\\mathcal{L}\\{f\\}``: letters that are functions when the variable is not written."""
 
@@ -623,9 +639,45 @@ def _variable_of(raw: RTransform) -> str:
 
 
 def _transform_variables(root: Raw) -> list[str]:
-    """The variables of the Laplace transforms in the input."""
-    found = (r for r in walk(root) if isinstance(r, RTransform) and r.kind == "laplace")
+    """The variables of the transforms in the input (not of the inverse ones)."""
+    found = (r for r in walk(root) if isinstance(r, RTransform) and not is_inverse(r.kind))
     return [_variable_of(r) for r in found]
+
+
+def _whole_variables(root: Raw, task: str) -> list[str]:
+    """``n`` in ``\\mathcal{Z}\\{x[n]\\}`` and after ``\\mathcal{Z}^{-1}``: whole numbers."""
+    out: list[str] = []
+    for r in walk(root):
+        if isinstance(r, RTransform) and family(r.kind) == "z_transform":
+            name = _variable_of(r)
+            if is_inverse(r.kind):
+                target = None if r.target is None else _letter_name(strip(r.target))
+                name = target or default_target(r.kind, [*_letters(r.body), name])
+            out.append(name)
+    if task in TRANSFORMS and family(task) == "z_transform" and not out:
+        letters = _letters(_defined(root))
+        name = default_variable(task, letters)
+        out.append(default_target(task, [*letters, name]) if is_inverse(task) else name)
+    if out:  # u[n-k], \delta[n-k]
+        out += [name for r in walk(root) if isinstance(r, RSwitch) for name in _letters(r.arg)]
+    return out
+
+
+def _with_signals(raw: Raw, active: bool, found: list[str]) -> tuple[Raw, list[str]]:
+    """``x[n-1]`` in a Z transform is a value of the signal ``x``, like ``x(n-1)``; the
+    letters of these signals."""
+    if isinstance(raw, RTransform):
+        active = raw.kind == "z_transform"
+    out = map_children(raw, lambda kid: _with_signals(kid, active, found)[0])
+    if active and isinstance(out, RProduct):
+        factors = list(out.factors)
+        for i, g in enumerate(factors[1:]):
+            name = _letter_name(factors[i])
+            if out.ops[i] == "juxt" and name and isinstance(g, RGroup) and g.bracket == "[":
+                factors[i + 1] = replace(g, bracket="(")
+                found.append(name)
+        out = replace(out, factors=tuple(factors))
+    return out, found
 
 
 def _defined(root: Raw) -> Raw:
@@ -727,11 +779,14 @@ def _tex(name: str) -> str:
 class _Interpreter:
     def __init__(self, raw: Raw, source: str, overrides: dict[str, str], task: str = "") -> None:
         self.inside: list[str] = []  # the variables of the transforms around a place
+        self.kinds: list[str] = []  # and their kinds
         self.transforms = _transform_variables(raw)
         if task in TRANSFORMS and not self.transforms:
             self.inside.append(default_variable(task, _letters(_defined(raw))))
         self.source = source
         self.task = task
+        kinds = [r.kind for r in walk(raw) if isinstance(r, RTransform)] or [task]
+        self.signals = any(k in TRANSFORMS and family(k) in _WITH_J for k in kinds)
         self.overrides = overrides
         self.assumptions: list[Assumption] = []
         self.survey = _survey(raw)
@@ -742,7 +797,9 @@ class _Interpreter:
             *self.sequences,
             *self.survey.indices,
             *(n for names in self.called.values() for n in names),
+            *_whole_variables(raw, task),
         }
+        self.discrete: list[str] = []  # x in \\mathcal{Z}\\{x[n]\\}
         self.functions: list[str] = []  # f in \\mathcal{L}\\{f\\}
         self.d_variable = False  # d read as a variable somewhere
         rows = rows_of(raw)
@@ -1130,10 +1187,20 @@ class _Interpreter:
         raise AssertionError(f"unexpected raw node {raw!r}")  # pragma: no cover - groups stripped
 
     # -- atoms -------------------------------------------------------------
+    def _is_imaginary(self, raw: RLetter) -> bool:
+        """``j`` in ``\\frac{1}{2 + j\\omega}``"""
+        if not self.signals or "j" in (*self.survey.bound, *self.inside):
+            return False
+        variable = self.override(CONST_J, "variable")
+        self.assume(CONST_J, (), raw.span, chosen="variable" if variable else None)
+        return not variable
+
     def _letter(self, raw: RLetter) -> Expr:
         name = raw.name
         if name in self.deps:
             return self._dependent(name, raw.span)
+        if name == "j" and self._is_imaginary(raw):
+            return Const(ConstKind.I, Meta(span=raw.span))
         if name in self.functions:  # \\mathcal{L}\\{f\\}
             hints = ("dependent",)
             return Apply(name, (self._sym(self.inside[-1], None),), Meta(hints, raw.span))
@@ -1359,6 +1426,8 @@ class _Interpreter:
             if self._as_product(name, args, where):
                 return None
             call = self._apply(name, args, where)
+            if self._is_discrete() and isinstance(call, Apply):
+                call = replace(call, meta=Meta(hints=(BRACKETS,), span=where))
         for wrap in reversed(wraps):
             around = (f.span[0], wrap.span[1])
             if isinstance(wrap, RPow):
@@ -1439,6 +1508,8 @@ class _Interpreter:
         variable = self.inside[-1]
         if name == variable or name in self.deps:
             return False
+        if name in self.discrete:
+            return True
         if _letter_name(strip(arg)) != variable and not (
             name in FUNCTION_NAMES and variable in _letters(arg)
         ):
@@ -1454,22 +1525,33 @@ class _Interpreter:
         (:mod:`incal.ir.transforms`)."""
         variable = _variable_of(raw)
         body, meta = strip(raw.body), Meta(span=raw.span)
+        kind = raw.kind
+        if (
+            self.task in TRANSFORMS
+            and family(self.task) == family(kind) == "fourier"
+            and is_inverse(self.task) == is_inverse(kind)
+        ):
+            kind = self.task  # the definition that the client asked for
         self.inside.append(variable)
+        self.kinds.append(raw.kind)
         names = _letters(body)
         if variable not in names and not any(n in self.deps for n in names):
             self.functions = [n for n in names if n in FUNCTION_NAMES or n in BARE_FUNCTIONS]
         expr = self.ir(body)
         self.functions = []
         self.inside.pop()
+        self.kinds.pop()
         if raw.target is not None:
             target = self.ir(raw.target)
         else:
-            target = self._sym(default_target(raw.kind, [*names, variable]), None)
-        return Transform(raw.kind, expr, self._sym(variable, None), target, meta)
+            target = self._sym(default_target(kind, [*names, variable]), None)
+        return Transform(kind, expr, self._sym(variable, None), target, meta)
 
     def _convolution(self, raw: RConvolution) -> Expr:
-        """``f(t) * g(t)`` as ``\\int_0^t f(\\tau)g(t-\\tau)\\,d\\tau``"""
+        """``f(t) * g(t)`` as ``\\int_0^t f(\\tau)g(t-\\tau)\\,d\\tau``, over the whole line
+        in a Fourier transform, as ``\\sum_{k=0}^n f(k)g(n-k)`` in a Z transform"""
         t = self._sym(self.inside[-1], None)
+        kind = self.kinds[-1] if self.kinds else self.task
         parts = []
         for side in (raw.left, raw.right):
             name = inner.name if isinstance(inner := strip(side), RLetter) else ""
@@ -1477,20 +1559,30 @@ class _Interpreter:
             parts.append(Apply(name, (t,)) if is_function else self.ir(side))
         f, g = parts
         used = {x.name for e in (f, g) for _, x in e.walk() if isinstance(x, Sym)}
-        v = Sym(next(n for n in ("tau", "v", "w", "p", "q") if n not in used))
+        choices = ("k", "m", "l", "p") if kind == "z_transform" else ("tau", "v", "w", "p", "q")
+        whole = Domain.INTEGER if kind == "z_transform" else Domain.REAL
+        v = Sym(next(n for n in choices if n not in used), whole)
         first, second = substitute(f, {t: v}), substitute(g, {t: Add((t, Neg(v)))})
-        inside = Mul((first, second), Meta(span=raw.span))
-        return Integral(inside, v, Int(0), t, Meta(span=raw.span))
+        inside, meta = Mul((first, second), Meta(span=raw.span)), Meta(span=raw.span)
+        if kind == "z_transform":
+            return Sum(inside, v, Int(0), t, meta)
+        if family(kind) == "fourier":
+            return Integral(inside, v, Neg(Const(ConstKind.INF)), Const(ConstKind.INF), meta)
+        return Integral(inside, v, Int(0), t, meta)
+
+    def _is_discrete(self) -> bool:
+        """The place is in a signal ``x[n]`` of a Z transform."""
+        return (self.kinds[-1] if self.kinds else self.task) == "z_transform"
 
     def _switch(self, raw: RSwitch) -> Expr:
         """The unit step function or the unit impulse (:mod:`incal.parse.switches`)."""
         arg = self.ir(raw.arg)
-        hints: tuple[str, ...] = ()
+        hints: tuple[str, ...] = (BRACKETS,) if self._is_discrete() else ()
         if raw.index is not None:
             place = self.ir(raw.index)
             if place != Int(0):
                 arg = Add((arg, Neg(place)))
-            hints = (INDEX,)
+            hints = (*hints, INDEX)
         if raw.kind == "impulse":
             args = (arg, Int(raw.order)) if raw.order else (arg,)
             return Apply("impulse", args, Meta(hints=hints, span=raw.span))

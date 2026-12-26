@@ -163,6 +163,8 @@ class Problem:
     """``f(t)``: the function with this period; the goal has its values on one period."""
     values: tuple[Given, ...] = ()
     """``y(0) = 1`` after a transform with a function without a formula."""
+    exists: tuple[Expr, ...] = ()
+    """``|z| > 2``: where a transform exists, said after an inverse transform."""
     edges: tuple[Ne, ...] = ()
     """``c \\ne 0`` for ``c \\le 0``: the places that ``given`` leaves out."""
 

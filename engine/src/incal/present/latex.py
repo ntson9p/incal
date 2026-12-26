@@ -21,6 +21,7 @@ from collections.abc import Mapping
 from incal.ir.claims import PARTS_LATEX, PHRASES
 from incal.ir.nodes import (
     COMBINATORIAL,
+    SIGNALS,
     SPECIAL_FUNCTIONS,
     SWITCHES,
     Add,
@@ -71,7 +72,16 @@ from incal.ir.nodes import (
     int_text,
 )
 from incal.ir.sequences import is_subscript
-from incal.ir.transforms import INDEX, STEPS, shown_letters, step_name
+from incal.ir.transforms import (
+    BRACKETS,
+    INDEX,
+    SCRIPTS,
+    STEPS,
+    family,
+    is_inverse,
+    shown_letters,
+    step_name,
+)
 
 PREC_REL = 1
 PREC_ADD = 10
@@ -317,6 +327,13 @@ def paren(s: str) -> str:
     if any(t in s for t in _TALL):
         return f"\\left({s}\\right)"
     return f"({s})"
+
+
+def square(s: str) -> str:
+    """``[n - 1]``, the brackets of a signal"""
+    if any(t in s for t in _TALL):
+        return f"\\left[{s}\\right]"
+    return f"[{s}]"
 
 
 class _Printer:
@@ -598,16 +615,16 @@ class _Printer:
         return f"{base}^{{{exp}}}"
 
     def _transform(self, e: Transform, path: Path) -> str:
-        """``\\mathcal{L}\\{f\\}``, with the letters that are not the usual ones
-        (:mod:`incal.ir.transforms`)."""
+        """``\\mathcal{L}\\{f\\}`` and the other transforms, with the letters that are not the
+        usual ones (:mod:`incal.ir.transforms`)."""
         variable, target = shown_letters(e)
         body = self.p(e.expr, (*path, 0), 0)
         tall = any(t in body for t in (*_TALL, "\\begin"))
         left, right = ("\\left\\{", "\\right\\}") if tall else ("\\{", "\\}")
-        name = "\\mathcal{L}"
+        name = f"\\mathcal{{{SCRIPTS[family(e.kind)]}}}"
         if variable:
             name += f"_{{{self.p(e.var, (*path, 1), 0)}}}"
-        if e.kind == "inverse_laplace":
+        if is_inverse(e.kind):
             name += "^{-1}"
         after = paren(self.p(e.target, (*path, 2), 0)) if target else ""
         return f"{name}{left}{body}{right}{after}"
@@ -655,13 +672,16 @@ class _Printer:
         if e.fn == "step" and INDEX in e.hints() and (place := _switched_at(e.args[0])):
             var, at = place
             return f"{STEPS[step_name(e)]}_{{{self.p(at, path, 0)}}}({_symbol(var.name)})"
+        around = square if BRACKETS in e.hints() else paren
         if e.fn == "step":
-            return f"{STEPS[step_name(e)]}{paren(args[0])}"
+            return f"{STEPS[step_name(e)]}{around(args[0])}"
         if e.fn == "impulse":
             primes = f"^{{({args[1]})}}" if len(e.args) > 1 else ""
             if primes and isinstance(e.args[1], Int):
                 primes = _primes(e.args[1].value)
-            return f"\\delta{primes}{paren(args[0])}"
+            return f"\\delta{primes}{around(args[0])}"
+        if e.fn in SIGNALS:
+            return f"\\operatorname{{{e.fn}}}{paren(args[0])}"
         if e.fn == "polylog":
             return f"\\operatorname{{Li}}_{{{args[0]}}}{paren(args[1])}"
         if e.fn == "expint":
@@ -679,7 +699,7 @@ class _Printer:
         if e.fn in SPECIAL_FUNCTIONS:
             return f"{_function_name(e.fn)}{paren(', '.join(args))}"
         if not e.is_known:
-            return f"{_symbol(e.fn)}{paren(', '.join(args))}"
+            return f"{_symbol(e.fn)}{around(', '.join(args))}"
         fn = _fn_name(e.fn)
         (arg,) = e.args
         if _bare_argument(arg) and not force_parens:

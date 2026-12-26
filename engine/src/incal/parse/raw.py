@@ -319,8 +319,8 @@ class RSystem:
 
 @dataclass(frozen=True, slots=True)
 class RTransform:
-    """``\\mathcal{L}\\{body\\}(target)`` (ADR-0021): ``kind`` is ``laplace`` or
-    ``inverse_laplace``; ``var`` is the letter in ``\\mathcal{L}_{t}``."""
+    """``\\mathcal{L}\\{body\\}(target)`` (ADR-0021): ``kind`` is that of
+    :class:`~incal.ir.nodes.Transform`; ``var`` is the letter in ``\\mathcal{L}_{t}``."""
 
     kind: str
     var: RLetter | RAtom | None
@@ -331,7 +331,9 @@ class RTransform:
 
 @dataclass(frozen=True, slots=True)
 class RConvolution:
-    """``f(t) * g(t)`` in a Laplace transform: ``\\int_0^t f(\\tau)g(t-\\tau)\\,d\\tau``."""
+    """``f(t) * g(t)`` in a transform: ``\\int_0^t f(\\tau)g(t-\\tau)\\,d\\tau`` for the
+    Laplace transform, over the whole line for the Fourier transform, ``\\sum_{k=0}^n``
+    for the Z transform."""
 
     left: Raw
     right: Raw

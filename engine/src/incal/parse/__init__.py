@@ -34,6 +34,8 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
+from incal.ir.nodes import TRANSFORMS
+from incal.ir.transforms import is_inverse
 from incal.parse.differentials import has_differentials, is_form, rows_of
 from incal.parse.errors import ParseError, Span
 from incal.parse.interpret import (
@@ -47,6 +49,7 @@ from incal.parse.normalize import normalize
 from incal.parse.pratt import MAX_DEPTH, MAX_DIGITS, Parser
 from incal.parse.raw import Raw, RSystem, RTuple
 from incal.parse.result import Assumption, ParseResult
+from incal.parse.shapes import with_shapes
 from incal.parse.system import system_rows
 from incal.parse.tokens import Kind, Token, scan
 
@@ -78,8 +81,8 @@ def parse_latex(
     chosen = check_overrides(overrides, source)
     try:
         decimal = chosen.get(COMMA_LIST.id) == "decimal"
-        tokens = normalize(scan(source, decimal_comma=decimal))
-        raw, extra = _with_differentials(tokens, source, chosen)
+        tokens = with_shapes(normalize(scan(source, decimal_comma=decimal)), task)
+        raw, extra = _with_differentials(tokens, source, chosen, convolves=_convolves(task))
         if decimal:
             numbers = [t for t in tokens if t.kind is Kind.NUM]
             extra.extend(
@@ -94,29 +97,39 @@ def parse_latex(
 
 
 def _with_differentials(
-    tokens: list[Token], source: str, overrides: Mapping[str, str]
+    tokens: list[Token], source: str, overrides: Mapping[str, str], *, convolves: bool = False
 ) -> tuple[Raw, list[Assumption]]:
     """The raw tree, with ``dx`` and ``dy`` read as differentials when the input
     is a differential equation such as ``M\\,dx + N\\,dy = 0`` (ADR-0020 §3), else
     as products."""
     if all(t.kind is not Kind.LETTER or t.text != "d" for t in tokens):
-        return _read(tokens, source, overrides)
+        return _read(tokens, source, overrides, convolves=convolves)
     try:
-        raw, extra = _read(tokens, source, overrides)
+        raw, extra = _read(tokens, source, overrides, convolves=convolves)
     except ParseError:
-        return _read(tokens, source, overrides, differentials=False)
+        return _read(tokens, source, overrides, differentials=False, convolves=convolves)
     if not has_differentials(raw):
         return raw, extra
     whole = (0, len(source))
     if is_form(raw) and overrides.get(DIFFERENTIAL_FORM.id) != "product":
         return raw, [*extra, DIFFERENTIAL_FORM.make((), whole)]
     stated = [DIFFERENTIAL_FORM.make((), whole, chosen="product")] if is_form(raw) else []
-    raw, extra = _read(tokens, source, overrides, differentials=False)
+    raw, extra = _read(tokens, source, overrides, differentials=False, convolves=convolves)
     return raw, [*extra, *stated]
 
 
+def _convolves(task: str) -> bool:
+    """``f(t) * g(t)`` is a convolution in the function that is transformed."""
+    return task in TRANSFORMS and not is_inverse(task) and task != "mellin"
+
+
 def _read(
-    tokens: list[Token], source: str, overrides: Mapping[str, str], *, differentials: bool = True
+    tokens: list[Token],
+    source: str,
+    overrides: Mapping[str, str],
+    *,
+    differentials: bool = True,
+    convolves: bool = False,
 ) -> tuple[Raw, list[Assumption]]:
     """The raw tree and the assumptions the parser made (``abs-bars``,
     ``comma-list``).
@@ -141,7 +154,13 @@ def _read(
         return RTuple(items, None, (span[0], after.span[1])), [*found, *extra_rest]
 
     def reader(flip_bar: int | None = None) -> Parser:
-        return Parser(tokens, source, flip_bar=flip_bar, differentials=differentials)
+        return Parser(
+            tokens,
+            source,
+            flip_bar=flip_bar,
+            differentials=differentials,
+            convolves=convolves,
+        )
 
     parser = reader()
     try:

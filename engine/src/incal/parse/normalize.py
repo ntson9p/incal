@@ -70,12 +70,12 @@ def normalize(tokens: Sequence[Token]) -> list[Token]:
 
 
 def _transforms(tokens: list[Token]) -> list[Token]:
-    """``L\\{…\\}`` → the command of ``\\mathcal{L}\\{…\\}``; the braces ``\\{ \\}``
+    """``L\\{…\\}`` → the command of ``\\mathcal{L}\\{…\\}``, and so on; the braces ``\\{ \\}``
     after it → ``{ }``, which group (elsewhere they would be a set)."""
     out = list(tokens)
     for k, t in enumerate(out):
-        letter = t.kind is Kind.LETTER and t.text == "L"
-        if not (letter or t.is_cmd("laplace")):
+        letter = t.kind is Kind.LETTER and t.text in vocab.SCRIPT_TRANSFORMS
+        if not (letter or (t.kind is Kind.CMD and t.text in vocab.TRANSFORM_COMMANDS)):
             continue
         j = _after_scripts(out, k + 1)
         if out[j].is_cmd("{"):
@@ -84,7 +84,8 @@ def _transforms(tokens: list[Token]) -> list[Token]:
             if end is not None:
                 out[end] = replace(out[end], kind=Kind.CHAR)
             if letter:
-                out[k] = Token(Kind.CMD, "laplace", t.start, t.end, t.space)
+                name = vocab.SCRIPT_TRANSFORMS[t.text]
+                out[k] = Token(Kind.CMD, name, t.start, t.end, t.space)
     return out
 
 
@@ -275,7 +276,8 @@ def _command(tokens: Sequence[Token], i: int, out: list[Token]) -> int:
 
 
 def _script_letter(tokens: Sequence[Token], i: int, out: list[Token]) -> int:
-    """``\\mathcal{L}`` → the command ``laplace``; ``\\mathcal{U}`` → the letter of
+    """``\\mathcal{L}`` → the command ``laplace``, ``\\mathcal{F}`` → ``fourier``, …;
+    ``\\mathcal{U}`` → the letter of
     the unit step function; other letters are rejected by the parser."""
     cmd = tokens[i]
     braced = tokens[i + 1].is_char("{")
@@ -285,8 +287,8 @@ def _script_letter(tokens: Sequence[Token], i: int, out: list[Token]) -> int:
         return i + 1
     after = i + 2 + 2 * braced
     end = tokens[after - 1].end
-    if letter.text == "L":
-        out.append(Token(Kind.CMD, "laplace", cmd.start, end))
+    if letter.text in vocab.SCRIPT_TRANSFORMS:
+        out.append(Token(Kind.CMD, vocab.SCRIPT_TRANSFORMS[letter.text], cmd.start, end))
     elif letter.text == "U":
         out.append(Token(Kind.LETTER, vocab.SCRIPT_U, cmd.start, end))
     elif letter.text in vocab.LATER_TRANSFORMS:

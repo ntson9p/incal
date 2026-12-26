@@ -406,7 +406,7 @@ KNOWN_FUNCTIONS: frozenset[str] = (
             "polygamma",
         }
     )
-    | frozenset({"step", "impulse"})
+    | frozenset({"step", "impulse", "sgn", "rect", "tri", "sinc"})
 )
 """Built-in function names. ``log`` takes ``(base, x)`` and ``polylog``
 ``(s, z)``; the functions in :data:`ARITIES` take the numbers of arguments
@@ -443,7 +443,10 @@ only (:data:`COMBINATORIAL`).
 
 ``step(u)`` is the unit step function, 0 for ``u < 0`` and 1 for ``u \\ge 0``,
 and ``impulse(u)`` the unit impulse ``δ(u)``, ``impulse(u, n)`` its ``n``-th
-derivative (ADR-0021; :data:`SWITCHES`). The impulse has no values.
+derivative (ADR-0021; :data:`SWITCHES`). The impulse has no values. ``sgn(u)`` is
+``-1``, ``0`` or ``1``, the sign of ``u``; ``rect(u)`` is 1 for ``|u| < \\frac12`` and 0 for
+``|u| > \\frac12``, ``tri(u)`` is ``1 - |u|`` for ``|u| < 1`` and 0 elsewhere, and
+``sinc(u)`` is ``\\frac{\\sin \\pi u}{\\pi u}``: signals in Fourier transforms (ADR-0022).
 
 Their values are mpmath's (:mod:`incal.verify.evaluate`)."""
 
@@ -470,9 +473,13 @@ COMBINATORIAL: frozenset[str] = frozenset({"factorial", "binomial"})
 """Functions of whole numbers with their own notation, ``n!`` and
 ``\\binom{n}{k}``: never read or written by their names."""
 
-SWITCHES: frozenset[str] = frozenset({"step", "impulse"})
+SIGNALS: frozenset[str] = frozenset({"sgn", "rect", "tri", "sinc"})
+"""Signals with a name, written ``\\operatorname{rect}(t)`` (ADR-0022)."""
+
+SWITCHES: frozenset[str] = frozenset({"step", "impulse"}) | SIGNALS
 """The unit step function and the unit impulse, written ``u(t - 2)`` and
-``\\delta(t - 2)`` (:mod:`incal.ir.switches`)."""
+``\\delta(t - 2)`` (:mod:`incal.ir.transforms`), and the signals: only transforms,
+Fourier series and differential equations work with them."""
 
 SPECIAL_FUNCTIONS: frozenset[str] = frozenset(
     {"erf", "erfc", "erfi", "Si", "Ci", "Shi", "Chi", "Ei", "li", "Gamma"}
@@ -649,19 +656,37 @@ class Bounds(Expr):
         return Bounds(expr, var, lower, upper, self.meta)
 
 
-TRANSFORMS: frozenset[str] = frozenset({"laplace", "inverse_laplace"})
+TRANSFORMS: frozenset[str] = frozenset(
+    f"{way}{name}"
+    for name in (
+        "laplace",
+        "fourier",
+        "fourier_unitary",
+        "fourier_frequency",
+        "z_transform",
+        "mellin",
+    )
+    for way in ("", "inverse_")
+)
 """The kinds of :class:`Transform`."""
 
 
 @dataclass(frozen=True, slots=True)
 class Transform(Expr):
-    """An integral transform (ADR-0021): ``\\mathcal{L}\\{expr\\}(target)``.
+    """A transform (ADR-0021, ADR-0022): ``\\mathcal{L}\\{expr\\}(target)``.
 
     ``laplace``: the number ``\\int_0^\\infty e^{-s t} f(t)\\,dt`` for ``expr`` ``=
     f(t)``, ``var`` ``= t`` and ``target`` ``= s``. ``inverse_laplace``: the value at
     ``target`` ``= t`` of the function on ``t \\ge 0`` whose transform is ``expr`` ``=
     F(s)``. ``var`` is bound inside ``expr``; ``target`` is any expression
-    (``\\mathcal{L}\\{\\sin t\\}(s + 1)``)."""
+    (``\\mathcal{L}\\{\\sin t\\}(s + 1)``).
+
+    ``fourier``: ``\\int_{-\\infty}^\\infty f(t) e^{-i\\omega t}\\,dt``, in the sense of
+    generalized functions (``\\mathcal{F}\\{1\\} = 2\\pi\\delta(\\omega)``);
+    ``fourier_unitary``: the same times ``\\frac{1}{\\sqrt{2\\pi}}``; ``fourier_frequency``:
+    ``\\int_{-\\infty}^\\infty f(t) e^{-2\\pi i\\xi t}\\,dt``. ``z_transform``:
+    ``\\sum_{n=0}^\\infty x[n] z^{-n}``. ``mellin``: ``\\int_0^\\infty x^{s-1} f(x)\\,dx``.
+    ``inverse_…``: the function with this transform."""
 
     kind: str
     expr: Expr

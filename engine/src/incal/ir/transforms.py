@@ -1,5 +1,6 @@
-r"""Names around transforms (ADR-0021): the letters of ``\mathcal{L}\{f(t)\}(s)`` that
-need not be written, and the notations of the unit step function.
+r"""Names around transforms (ADR-0021, ADR-0022): the letters of
+``\mathcal{L}\{f(t)\}(s)`` that need not be written, the definitions of the Fourier
+transform, and the notations of the unit step function.
 
 The parser and the printers share these rules, so that what is printed without a
 letter is read back with the same one.
@@ -18,21 +19,73 @@ TIMES: Final = ("t", "x", "tau", "u", "z")
 FREQUENCIES: Final = ("s", "p", "z", "omega", "w", "x")
 """The variable of a transform, in the same way."""
 
+SCRIPTS: Final[dict[str, str]] = {"laplace": "L", "fourier": "F", "z_transform": "Z", "mellin": "M"}
+"""The letter of each family: ``\\mathcal{F}``."""
+_INVERSE: Final = "inverse_"
+FOURIER: Final = ("fourier", "fourier_unitary", "fourier_frequency")
+"""The definitions of the Fourier transform (:class:`~incal.ir.nodes.Transform`)."""
+_LETTERS: Final[dict[str, tuple[tuple[str, ...], tuple[str, ...]]]] = {
+    "laplace": (TIMES, FREQUENCIES),
+    "fourier": (
+        ("t", "x", "tau", "u", "y"),
+        ("omega", "w", "xi", "k", "nu", "f", "s", "p", "q"),
+    ),
+    "fourier_frequency": (
+        ("t", "x", "tau", "u", "y"),
+        ("xi", "f", "nu", "s", "k", "omega", "w", "p", "q"),
+    ),
+    "z_transform": (("n", "k", "m", "j", "t"), ("z", "w", "s", "p")),
+    "mellin": (("x", "t", "u", "y", "r"), ("s", "z", "p", "w")),
+}
+"""The letters of the function and of its transform, the usual one first."""
+_PLACES: Final = ("k", "xi", "p", "q")
+"""Letters of a Fourier transform whose function depends on ``x``, not on ``t``."""
+
+
+def is_inverse(kind: str) -> bool:
+    return kind.startswith(_INVERSE)
+
+
+def forward_kind(kind: str) -> str:
+    """``fourier`` for ``inverse_fourier`` and for ``fourier``"""
+    return kind.removeprefix(_INVERSE)
+
+
+def opposite(kind: str) -> str:
+    """``inverse_laplace`` for ``laplace``, and the other way round"""
+    return forward_kind(kind) if is_inverse(kind) else _INVERSE + kind
+
+
+def family(kind: str) -> str:
+    """``fourier`` for all kinds of Fourier transforms; a key of :data:`SCRIPTS`"""
+    name = forward_kind(kind)
+    return "fourier" if name in FOURIER else name
+
+
+def _letters_of(kind: str) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """The letters inside and those of the result."""
+    name = forward_kind(kind)
+    inner, outer = _LETTERS[name] if name in _LETTERS else _LETTERS[family(kind)]
+    return (outer, inner) if is_inverse(kind) else (inner, outer)
+
 
 def default_variable(kind: str, letters: Iterable[str]) -> str:
     r"""The variable of the function inside ``\mathcal{L}\{…\}`` or ``\mathcal{L}^{-1}\{…\}``
     with these letters: ``t`` or ``s`` when nothing else fits."""
     known = set(letters)  # membership only
-    order = TIMES if kind == "laplace" else FREQUENCIES
+    order = _letters_of(kind)[0]
     return next((n for n in order if n in known), order[0])
 
 
 def default_target(kind: str, letters: Iterable[str]) -> str:
     r"""The variable of the result: ``s`` after ``\mathcal{L}``, ``t`` after
-    ``\mathcal{L}^{-1}``, or another letter when this one is taken."""
+    ``\mathcal{L}^{-1}``, or another letter when this one is taken; ``x`` for a function of
+    ``k`` after ``\mathcal{F}^{-1}``."""
     known = set(letters)  # membership only
-    order: tuple[str, ...] = FREQUENCIES if kind == "laplace" else TIMES
-    return next(n for n in (*order, "q") if n not in known)
+    order = _letters_of(kind)[1]
+    if is_inverse(kind) and family(kind) == "fourier" and default_variable(kind, known) in _PLACES:
+        order = ("x", *(n for n in order if n != "x"))
+    return next(n for n in (*order, "q", "v", "b") if n not in known)
 
 
 def transform(kind: str, expr: Expr, var: Sym, target: Expr) -> Transform:
@@ -48,14 +101,15 @@ def shown_letters(e: Transform) -> tuple[bool, bool]:
     }
     variable = default_variable(e.kind, inside)
     target = default_target(e.kind, inside | {variable})
-    usual = default_target(e.kind, ())
-    return e.var != Sym(variable), e.target != Sym(target) or target != usual
+    usual = default_target(e.kind, (variable,))
+    said = e.target.name if isinstance(e.target, Sym) else None
+    return e.var.name != variable, said != target or target != usual
 
 
 def usual_letter_taken(e: Transform) -> bool:
     r"""``s`` is a number in ``\mathcal{L}\{st\}``, so the transform is a function of ``p``."""
-    usual = Sym(default_target(e.kind, ()))
-    return e.target != usual and usual in free_letters(e.expr)
+    usual = Sym(default_target(e.kind, (e.var.name,)))
+    return usual not in (e.target, e.var) and usual in free_letters(e.expr)
 
 
 STEPS: Final[dict[str, str]] = {
@@ -69,6 +123,8 @@ STEPS: Final[dict[str, str]] = {
 _PREFIX: Final = "step-"
 INDEX: Final = "step-index"
 """Written with the place as an index, ``u_{2}(t)``."""
+BRACKETS: Final = "square-brackets"
+"""``x[n]``, ``u[n]`` and ``\\delta[n]``: signals that depend on a whole number."""
 
 
 def step(arg: Expr, style: tuple[str, ...] = ()) -> Apply:
@@ -96,13 +152,20 @@ def step_name(e: Apply) -> str:
 
 
 __all__ = [
+    "BRACKETS",
+    "FOURIER",
     "FREQUENCIES",
     "INDEX",
+    "SCRIPTS",
     "STEPS",
     "TIMES",
     "default_target",
     "default_variable",
+    "family",
+    "forward_kind",
     "impulse",
+    "is_inverse",
+    "opposite",
     "shown_letters",
     "step",
     "step_name",

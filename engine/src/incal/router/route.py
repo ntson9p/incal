@@ -95,6 +95,7 @@ from incal.router import (
     analysis,
     conditions,
     fourier,
+    fourier_integrals,
     ode_tables,
     odes,
     recurrences,
@@ -154,6 +155,10 @@ def route(expr: Expr, task: str = "auto") -> Problem:
         raise RouteError("route-unknown-task", f"unknown task {task!r}")
     if transforms.has_transforms(expr):
         return transforms.transform_problem(expr, task)
+    if task in ("auto", *transforms.TASKS):
+        whole = fourier_integrals.with_transform(expr)
+        if whole is not None:
+            return replace(transforms.transform_problem(whole, "auto"), task=task, shown=expr)
     if task in ("auto", "solve", "laplace") and odes.is_ode(expr, task):
         return odes.ode_problem(expr, task)
     if task in transforms.TASKS:

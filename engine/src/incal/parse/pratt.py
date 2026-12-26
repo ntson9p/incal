@@ -36,6 +36,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from typing import Final
 
+from incal.ir.transforms import is_inverse, opposite
 from incal.parse import vocab
 from incal.parse.differentials import differential_places, numbered_order
 from incal.parse.errors import ParseError, Span
@@ -110,6 +111,12 @@ _CLOSER = {"(": ")", "[": "]", "{": "}"}
 _INFIX_CHARS = "+=^_,'/!"
 _OPERATOR_CHARS = "+-=^_,/"
 _OP_NAMES = {"/": "slash"}
+_TRANSFORM_FORMS: Final[dict[str, tuple[str, str, str, str]]] = {
+    "laplace": ("Laplace", "L", "f(t)", "F(s)"),
+    "fourier": ("Fourier", "F", "f(t)", "F(\\omega)"),
+    "z_transform": ("Z", "Z", "x[n]", "X(z)"),
+    "mellin": ("Mellin", "M", "f(x)", "F(s)"),
+}
 
 _TWO_GROUPS = ("frac", "binom")
 """Commands that take two groups ``{…}{…}``."""
@@ -241,6 +248,7 @@ class Parser:
 
     ``flip_bar``: the token index of an ambiguous ``|`` to read as opening a
     nested bar instead of closing (the alternative reading of ``|a|b|c|``).
+    ``convolves``: ``*`` is a convolution, in the function of a transform.
     ``differentials``: read ``dx`` and ``dy`` in ``M\\,dx + N\\,dy = 0`` as
     differentials, not as products (ADR-0020 §3).
     """
@@ -252,6 +260,7 @@ class Parser:
         *,
         flip_bar: int | None = None,
         differentials: bool = True,
+        convolves: bool = False,
     ) -> None:
         self._toks = tokens
         self._src = source
@@ -264,7 +273,7 @@ class Parser:
         self._pending_level = 0
         self._found: _Differential | None = None  # read inside a numerator
         self._flip_bar = flip_bar
-        self._convolves = False
+        self._convolves = convolves
         """Inside ``\\mathcal{L}\\{…\\}``: ``*`` is a convolution."""
         self._runs = _differential_runs(tokens)
         self._braces = _brace_pairs(tokens)
@@ -536,7 +545,7 @@ class Parser:
                 return self._binom()
             if t.text in vocab.DOTS:
                 return self._dots()
-            if t.text == "laplace":
+            if t.text in vocab.TRANSFORM_COMMANDS:
                 return self._transform()
             if t.text == "begin" or (t.text == "{" and self._tok(self._pos + 1).is_cmd("begin")):
                 return self._pieces()
@@ -565,14 +574,14 @@ class Parser:
         """``\\mathcal{L}\\{f(t)\\}``, ``\\mathcal{L}^{-1}\\{F(s)\\}``, with the variable
         ``_{t}`` and the argument ``(s)`` if they are written."""
         head = self._advance()
-        kind, var = "laplace", None
+        kind, var = vocab.TRANSFORM_COMMANDS[head.text], None
         while self._peek().is_char("^_"):
             op = self._advance()
             script = strip(self._script_group(op))
             if op.text == "^":
                 if not (isinstance(script, RNeg) and script.arg == RNum("1", script.arg.span)):
                     raise self._bad_transform(head, _span(op, script))
-                kind = "inverse_laplace"
+                kind = opposite(kind) if not is_inverse(kind) else kind
             elif isinstance(script, RLetter) or (
                 isinstance(script, RAtom) and script.name in vocab.GREEK
             ):
@@ -581,7 +590,7 @@ class Parser:
                 raise self._bad_transform(head, _span(op, script))
         if not self._peek().is_char("([{"):
             raise self._bad_transform(head, head.span)
-        before, self._convolves = self._convolves, kind == "laplace"
+        before, self._convolves = self._convolves, not is_inverse(kind) and kind != "mellin"
         body = self._group(self._advance())
         self._convolves = before
         target = None
@@ -590,9 +599,12 @@ class Parser:
         return RTransform(kind, var, body, target, _span(head, target or body))
 
     def _bad_transform(self, head: Token, span: Span) -> ParseError:
+        kind = vocab.TRANSFORM_COMMANDS[head.text]
+        name, script, f, image = _TRANSFORM_FORMS[kind]
         return ParseError(
-            f"`{self._show(head)}` is the Laplace transform: write `\\mathcal{{L}}\\{{f(t)\\}}`, "
-            "or `\\mathcal{L}^{-1}\\{F(s)\\}` for the inverse transform.",
+            f"`{self._show(head)}` is the {name} transform: write "
+            f"`\\mathcal{{{script}}}\\{{{f}\\}}`, or `\\mathcal{{{script}}}^{{-1}}\\{{{image}\\}}` "
+            "for the inverse transform.",
             span,
             "parse-transform-form",
         )

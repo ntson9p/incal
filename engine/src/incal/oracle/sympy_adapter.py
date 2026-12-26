@@ -186,6 +186,17 @@ def to_sympy(e: Expr) -> SympyExpr:
             return sympy.hyper([a, b], [c], z)
         if e.fn == "step":
             return sympy.Heaviside(args[0], 1)
+        if e.fn == "sgn":
+            return sympy.sign(args[0])
+        if e.fn == "rect":
+            u = args[0]
+            return sympy.Heaviside(u + sympy.Rational(1, 2)) - sympy.Heaviside(
+                u - sympy.Rational(1, 2)
+            )
+        if e.fn == "tri":
+            return sympy.Max(0, 1 - sympy.Abs(args[0]))
+        if e.fn == "sinc":
+            return sympy.sinc(sympy.pi * args[0])
         if e.fn == "impulse":
             return sympy.DiracDelta(*args)
         if e.fn == "digamma":
@@ -211,10 +222,18 @@ def to_sympy(e: Expr) -> SympyExpr:
             return sympy.Integral(f, x)
         return sympy.Integral(f, (x, to_sympy(e.lower), to_sympy(e.upper)))
     if isinstance(e, Transform):
-        laplace = e.kind == "laplace"
-        kind = sympy.LaplaceTransform if laplace else sympy.InverseLaplaceTransform
+        # SymPy's own Fourier transform has e^{-2πixk}; it has none with e^{-iωt}
+        kind = {
+            "laplace": sympy.LaplaceTransform,
+            "inverse_laplace": sympy.InverseLaplaceTransform,
+            "fourier_frequency": sympy.FourierTransform,
+            "inverse_fourier_frequency": sympy.InverseFourierTransform,
+            "mellin": sympy.MellinTransform,
+        }.get(e.kind)
+        if kind is None:
+            raise OracleError(f"SymPy has no transform for the kind {e.kind}")
         args = [to_sympy(e.expr), _symbol(e.var), to_sympy(e.target)]
-        return kind(*args) if laplace else kind(*args, None)
+        return kind(*args, None) if e.kind == "inverse_laplace" else kind(*args)
     if isinstance(e, Piecewise):
         return sympy.Piecewise(*[(to_sympy(v), to_sympy(c)) for v, c in e.pieces])
     if isinstance(e, Claim) and e.kind == "otherwise":

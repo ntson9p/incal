@@ -183,8 +183,7 @@ def _node(e: Expr) -> str:
     if isinstance(e, Bounds):
         return f"bounds({_p(e.expr, 0)}, {e.var.name}, {_p(e.lower, 0)}, {_p(e.upper, 0)})"
     if isinstance(e, Transform):
-        name = "laplace" if e.kind == "laplace" else "inverse_laplace"
-        return f"{name}({_p(e.expr, 0)}, {e.var.name}, {_p(e.target, 0)})"
+        return f"{e.kind}({_p(e.expr, 0)}, {e.var.name}, {_p(e.target, 0)})"
     if isinstance(e, Piecewise):
         parts = [f"{_p(v, 0)} for {_p(c, 0)}" for v, c in e.pieces]
         return (

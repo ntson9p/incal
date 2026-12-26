@@ -7,6 +7,8 @@ assume-const-e = We read e as Euler's number (about 2.718), not as a variable.
     .variable = We read e as a variable, as you chose.
 assume-const-i = We read i as the imaginary unit (i² = −1), not as a variable.
     .variable = We read i as a variable, as you chose.
+assume-const-j = We read j as the imaginary unit (j² = −1), as engineers write it, not as a variable.
+    .variable = We read j as a variable, as you chose.
 assume-log-base-10 = We read log without a base as the base-10 logarithm.
     .natural = We read log without a base as the natural logarithm, as you chose.
 assume-fn-arg-product = We read the whole product after { $fn } as its argument, not only its first factor.

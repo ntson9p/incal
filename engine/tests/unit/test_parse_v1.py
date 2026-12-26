@@ -122,8 +122,9 @@ def test_phase_0_rules_are_unchanged_and_new_rules_are_separate() -> None:
         "unit-step",
         "unit-impulse",
         "transform-function",
+        "const-j",
     ]
-    assert len(RULES_BY_ID) == len(ALL_RULES) == 21
+    assert len(RULES_BY_ID) == len(ALL_RULES) == 22
 
 
 def test_every_rule_has_message_keys_for_each_reading() -> None:

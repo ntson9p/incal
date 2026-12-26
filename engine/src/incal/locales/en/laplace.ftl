@@ -1,10 +1,14 @@
 # Laplace transforms (ADR-0021)
-route-pieces-later = Functions in pieces, the unit step function and the unit impulse are supported in Laplace transforms, Fourier series (task fourier_series) and differential equations; other problems with them come in a later version.
-route-transform-task = Choose the task laplace, inverse_laplace or auto for a transform.
+route-pieces-later = Functions in pieces, the unit step function and the unit impulse are supported in transforms (Laplace, Fourier, Mellin and Z), Fourier series (task fourier_series) and differential equations; other problems with them come in a later version.
+route-transform-task = Choose the task of the transform (laplace, inverse_laplace, fourier, inverse_fourier, mellin, inverse_mellin, z_transform or inverse_z_transform) or auto.
 route-transform-twice = The input is a transform already: choose the task auto, or write only the function to transform.
 route-transform-form = Write one transform, for example \mathcal{ "{" }L{ "}" }\{ "{" }t e^{ "{" }2t{ "}" }\{ "}" }, and after it only definitions such as f(t)=t^2, values such as y(0)=1 and conditions such as a>0.
 route-transform-period = For a periodic function, write the transform of the function alone, its values on one period, and f(t+T)=f(t).
-route-transform-real = Transforms with complex numbers are not supported yet.
+route-transform-real = Laplace and Mellin transforms with complex numbers are not supported yet.
+route-transform-laplace-only = Values such as y(0)=1 and a period f(t+T)=f(t) are read for Laplace transforms only. For a periodic function there is the task fourier_series.
+route-transform-form-fourier = Write one transform, for example \mathcal{ "{" }F{ "}" }\{ "{" }e^{ "{" }-|t|{ "}" }\{ "}" }, and after it only definitions such as f(t)=e^{ "{" }-|t|{ "}" } and conditions such as a>0.
+route-transform-form-mellin = Write one transform, for example \mathcal{ "{" }M{ "}" }\{ "{" }e^{ "{" }-x{ "}" }\{ "}" }, and after it only definitions such as f(x)=e^{ "{" }-x{ "}" } and conditions such as a>0. An inverse transform can have its strip after a comma, such as 0<s<1.
+route-transform-form-z-transform = Write one transform, for example \mathcal{ "{" }Z{ "}" }\{ "{" }n 2^n\{ "}" }, and after it only definitions such as x_n=2^n and conditions such as a>0.
 route-transform-letter = An inverse transform starts from an expression in s, for example \mathcal{ "{" }L{ "}" }^{ "{" }-1{ "}" }\{ "{" }\frac{ "{" }1{ "}" }{ "{" }s^2+1{ "}" }\{ "}" }. Here only the letter t occurs. For the transform of a function of t, write \mathcal{ "{" }L{ "}" } without the exponent.
 route-transform-inside = Write one transform at a time.
 

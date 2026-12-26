@@ -59,6 +59,8 @@ FUNCTION_ALIASES: dict[str, str] = {
     "arth": "artanh",
     "cosec": "csc",
     "Li": "polylog",
+    "sign": "sgn",
+    "signum": "sgn",
     "Pi": "EllipticPi",
 }
 """Other spellings of known functions, accepted as ``\\name`` or
@@ -99,7 +101,21 @@ SCRIPT_LETTERS: tuple[str, ...] = ("mathcal", "mathscr", "mathfrak")
 (ADR-0021 §3)."""
 SCRIPT_U = "mathcalU"
 """The letter of ``\\mathcal{U}(t-2)``, the unit step function."""
-LATER_TRANSFORMS: dict[str, str] = {"F": "Fourier", "Z": "Z", "M": "Mellin", "H": "Hankel"}
+TRANSFORM_COMMANDS: dict[str, str] = {
+    "laplace": "laplace",
+    "fourier": "fourier",
+    "ztransform": "z_transform",
+    "mellin": "mellin",
+}
+"""Commands of transforms and the kind of :class:`~incal.ir.nodes.Transform`."""
+SCRIPT_TRANSFORMS: dict[str, str] = {
+    "L": "laplace",
+    "F": "fourier",
+    "Z": "ztransform",
+    "M": "mellin",
+}
+"""``\\mathcal{F}`` is the command ``fourier`` (ADR-0022)."""
+LATER_TRANSFORMS: dict[str, str] = {"H": "Hankel"}
 
 MULTIPLY: tuple[str, ...] = ("cdot", "times", "div")
 """Product-level operator commands; ``\\div`` is division, like ``/``."""
@@ -120,7 +136,7 @@ FACTOR_COMMANDS: tuple[str, ...] = (
     "dot",
     "ddot",
     "dddot",
-    "laplace",
+    *TRANSFORM_COMMANDS,
     "begin",
 )
 """Commands that start an operand (besides atoms and functions). ``ldot``
