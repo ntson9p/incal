@@ -511,6 +511,7 @@ def _mp(e: Expr, env: Mapping[Sym, Mpc], fns: Functions = _NO_FUNCTIONS) -> Mpc 
         return {
             ConstKind.E: mpmath.e,
             ConstKind.PI: mpmath.pi,
+            ConstKind.EULER: mpmath.euler,
             ConstKind.I: mpmath.mpc(0, 1),
             ConstKind.INF: mpmath.inf,
             ConstKind.NEG_INF: -mpmath.inf,

@@ -60,6 +60,7 @@ from incal.ir.nodes import (
 from incal.ir.normal import rational_value
 from incal.ir.subst import substitute
 from incal.ir.transforms import step
+from incal.verify import intervals
 from incal.verify.constants import UnsupportedError
 from incal.verify.intervals import derivative
 from incal.verify.positive import sign_where
@@ -263,8 +264,11 @@ class Reader:
             return self._integral(e)
         if isinstance(e, Derivative) and e.var == t:
             f = e.expr
-            for _ in range(e.order):
-                f = derivative(f, t)
+            try:
+                for _ in range(e.order):
+                    f = derivative(f, t)
+            except intervals.UnsupportedError as why:
+                raise UnsupportedError(str(why)) from None
             return self.read(f)
         raise UnsupportedError(type(e).__name__)
 

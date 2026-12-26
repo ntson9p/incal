@@ -137,7 +137,7 @@ def sign_class(e: Expr) -> str | None:
     if v is not None:
         return _POS if v > 0 else _NEG if v < 0 else _ZERO
     if isinstance(e, Const):
-        return _POS if e.kind in (ConstKind.PI, ConstKind.E) else None
+        return _POS if e.kind in (ConstKind.PI, ConstKind.E, ConstKind.EULER) else None
     if isinstance(e, Neg):
         inner = sign_class(e.arg)
         return None if inner is None else _NEGATED[inner]

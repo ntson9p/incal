@@ -156,6 +156,7 @@ class MaximaPrinter(Printer):
         ConstKind.E: "%e",
         ConstKind.PI: "%pi",
         ConstKind.I: "%i",
+        ConstKind.EULER: "%gamma",
         ConstKind.INF: "inf",
         ConstKind.NEG_INF: "minf",
     }

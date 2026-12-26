@@ -102,6 +102,7 @@ _CONSTANTS = {
     ConstKind.E: "e",
     ConstKind.PI: "\\pi",
     ConstKind.I: "i",
+    ConstKind.EULER: "\\gamma",
     ConstKind.INF: "\\infty",
     ConstKind.NEG_INF: "-\\infty",
     ConstKind.UNDEFINED: "\\text{undefined}",

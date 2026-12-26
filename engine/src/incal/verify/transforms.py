@@ -20,7 +20,7 @@ import random
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from fractions import Fraction
-from math import factorial
+from math import ceil, factorial
 from typing import Any, Final
 
 import mpmath
@@ -52,7 +52,7 @@ from incal.ir.nodes import (
 )
 from incal.ir.normal import rational_value
 from incal.ir.subst import free_letters, substitute
-from incal.verify.check import conditions_hold, equivalent, seed_for
+from incal.verify.check import conditions_hold, equivalent, seed_for, verify_step
 from incal.verify.constants import UndecidedError, UnsupportedError
 from incal.verify.evaluate import mp_value
 from incal.verify.intervals import derivative
@@ -79,6 +79,8 @@ MAX_DRAWS: Final = 60
 TESTS: Final = 2
 """The number of functions that stand for one without a formula."""
 
+MAX_LOW: Final = 8
+MAX_CORNERS: Final = 40
 _ZERO: Final[Expr] = Int(0)
 _ONE: Final[Expr] = Int(1)
 _E: Final = Const(ConstKind.E)
@@ -264,7 +266,9 @@ def _places(f: Expr, t: Sym, env: Mapping[Sym, Mpf]) -> Iterator[Mpf]:
     reader = Reader(t)
     for _, n in f.walk():
         found: list[Expr] = []
-        if isinstance(n, Apply) and n.fn in ("step", "abs") and not n.args[0].free_of(t):
+        if isinstance(n, Apply) and n.fn == "abs" and _is_wave(n.args[0]):
+            yield from _corners(reader, n.args[0], env)
+        elif isinstance(n, Apply) and n.fn in ("step", "abs") and not n.args[0].free_of(t):
             slope, rest = reader.line(n.args[0])
             found.append(over(minus(rest), slope))
         elif isinstance(n, Piecewise):
@@ -278,6 +282,21 @@ def _places(f: Expr, t: Sym, env: Mapping[Sym, Mpf]) -> Iterator[Mpf]:
                 raise UnsupportedError("a place without a value")
             if value > 0:
                 yield value
+
+
+def _is_wave(e: Expr) -> bool:
+    return isinstance(e, Apply) and e.fn in ("sin", "cos")
+
+
+def _corners(reader: Reader, wave: Expr, env: Mapping[Sym, Mpf]) -> Iterator[Mpf]:
+    """The zeros of ``\\sin(kt+b)`` for ``t > 0``, as far as they count."""
+    assert isinstance(wave, Apply)
+    k, b = (mp_value(x, dict(env)) for x in reader.line(wave.args[0]))
+    if k is None or b is None or k == 0:
+        raise UnsupportedError("a place without a value")
+    first = mpmath.mpf(0) if wave.fn == "sin" else mpmath.pi / 2
+    zeros = ((first + n * mpmath.pi - b) / k for n in range(-MAX_CORNERS, MAX_CORNERS))
+    yield from (x for x in zeros if x > 0)
 
 
 def by_integral(
@@ -449,7 +468,9 @@ class Checker:
     """The values of transforms that the solution found; each of them is checked."""
     period: Expr | None = None
     periodic: Expr | None = None
-    """The function with this period."""
+    """``f(t)``: the function with this period."""
+    once: Expr | None = None
+    """Its values on one period."""
     _values: dict[Expr, Image] = field(default_factory=dict)
     _status: list[Verification] = field(default_factory=list)
 
@@ -461,6 +482,8 @@ class Checker:
         return tuple(self.step(x) for x in steps)
 
     def step(self, x: Step) -> Step:
+        if not x.rule_id.startswith("laplace."):  # a derivative, an integral
+            return verify_step(x, conditions=self.conditions)
         return replace(
             x, children=self.steps(x.children), verification=self.holds(x.before, x.after)
         )
@@ -490,6 +513,8 @@ class Checker:
     def _unknown(self, e: Expr) -> list[str]:
         """The functions without a formula in ``e``."""
         found = {n.fn for _, n in e.walk() if isinstance(n, Apply) and not n.is_known}
+        if isinstance(self.periodic, Apply):
+            found.discard(self.periodic.fn)
         return sorted({self.names.get(name, name) for name in found})
 
     # equations
@@ -556,9 +581,11 @@ class Checker:
     def _image(self, e: Transform) -> Expr:
         found = self._values.get(e)
         if found is None:
-            period = self.period if self.period and e.expr == self.periodic else None
+            period, f = None, e.expr
+            if self.once is not None and f == self.periodic:
+                period, f = self.period, self.once
             try:
-                found = image(e.expr, e.var, e.target, self.conditions, period=period)
+                found = image(f, e.var, e.target, self.conditions, period=period)
             except UnsupportedError:
                 found = self._found(e)
             self._values[e] = found
@@ -635,7 +662,19 @@ class Checker:
     def _bodies(self, number: int, *parts: Expr) -> dict[str, Expr]:
         names = sorted({n for p in parts for n in self._unknown(p)})
         rng = random.Random(seed_for(parts[0], parts[-1]) + number)
-        return {name: self._body(self.given.get(name, ()), rng) for name in names}
+        low = max((self._divided(p) for p in parts), default=0)
+        first = (_ZERO,) * low  # \\frac{f(t)}{t} has a transform only for f(0) = 0
+        return {name: self._body(self.given.get(name, first), rng) for name in names}
+
+    def _divided(self, e: Expr) -> int:
+        """The power of ``t`` below a function without a formula."""
+        found = 0
+        for _, n in e.walk():
+            if isinstance(n, Frac) and self._unknown(n.num) and self.t in free_letters(n.den):
+                below = n.den.exp if isinstance(n.den, Pow) else _ONE
+                q = rational_value(below)
+                found = max(found, ceil(q) if q is not None and q <= MAX_LOW else 0)
+        return found
 
     def _body(self, first: tuple[Expr, ...], rng: random.Random) -> Expr:
         """A function with these first values ``f(0), f'(0), …``."""

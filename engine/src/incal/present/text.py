@@ -75,6 +75,7 @@ _CONSTANTS = {
     ConstKind.E: "e",
     ConstKind.PI: "pi",
     ConstKind.I: "i",
+    ConstKind.EULER: "gamma",
     ConstKind.INF: "oo",
     ConstKind.NEG_INF: "-oo",
     ConstKind.UNDEFINED: "undefined",

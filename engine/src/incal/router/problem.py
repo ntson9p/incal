@@ -155,6 +155,8 @@ class Problem:
     states after a comma (docs/04 §4.2), as ``c < 0`` also for ``c \\le 0``."""
     period: Expr | None = None
     """``2`` for ``f(t + 2) = f(t)`` after the transform of ``f(t)`` (ADR-0021 §2)."""
+    periodic: Expr | None = None
+    """``f(t)``: the function with this period; the goal has its values on one period."""
     edges: tuple[Ne, ...] = ()
     """``c \\ne 0`` for ``c \\le 0``: the places that ``given`` leaves out."""
 

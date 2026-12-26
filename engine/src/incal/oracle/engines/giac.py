@@ -75,6 +75,7 @@ class GiacPrinter(Printer):
         ConstKind.E: "exp(1)",
         ConstKind.PI: "pi",
         ConstKind.I: "i",
+        ConstKind.EULER: "euler_gamma",
         ConstKind.INF: "+infinity",
         ConstKind.NEG_INF: "-infinity",
     }

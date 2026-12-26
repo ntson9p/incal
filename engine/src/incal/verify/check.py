@@ -860,7 +860,7 @@ _NEIGHBOUR = mpmath.mpf(10) ** -12
 def _positive_constant(e: Expr) -> bool:
     """``e``, ``π`` or a positive rational: real to every real power."""
     if isinstance(e, Const):
-        return e.kind in (ConstKind.E, ConstKind.PI)
+        return e.kind in (ConstKind.E, ConstKind.PI, ConstKind.EULER)
     value = rational_value(e)
     return value is not None and value > 0
 

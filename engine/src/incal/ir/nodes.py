@@ -61,6 +61,8 @@ class ConstKind(Enum):
     E = "e"
     PI = "pi"
     I = "i"  # noqa: E741 - the imaginary unit
+    EULER = "gamma"
+    """Euler's constant 0.5772…, only in answers: ``\\gamma`` in a problem is a letter."""
     INF = "inf"
     NEG_INF = "-inf"
     UNDEFINED = "undefined"

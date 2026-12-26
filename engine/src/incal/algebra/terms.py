@@ -188,7 +188,7 @@ def is_positive(e: Expr) -> bool:
     if isinstance(e, Neg):
         return _is_negative(e.arg)
     if isinstance(e, Const):
-        return e.kind in (ConstKind.E, ConstKind.PI)
+        return e.kind in (ConstKind.E, ConstKind.PI, ConstKind.EULER)
     if isinstance(e, Apply) and e.fn == "exp":
         return True
     if isinstance(e, Pow):

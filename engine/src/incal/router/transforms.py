@@ -76,6 +76,7 @@ def transform_problem(expr: Expr, task: str) -> Problem:
     asked, *rest = items
     goal, lhs = _asked(asked, task)
     definitions, period, given = _facts(goal, rest)
+    periodic = None if period is None else goal.expr
     goal = _with_definitions(goal, definitions, period)
     _check(goal)
     problem = Problem(
@@ -86,6 +87,7 @@ def transform_problem(expr: Expr, task: str) -> Problem:
         shown=None if expr == goal else expr,
         answer_lhs=lhs,
         period=period,
+        periodic=periodic,
     )
     if given:
         found = conditions.with_conditions(problem, given, expr)

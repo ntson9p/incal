@@ -2,19 +2,193 @@ r"""Solution documents for Laplace transforms and inverse Laplace transforms (AD
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Final
 
+from incal.core.rules import Context
+from incal.core.steps import Derivation, Verification, VStatus
+from incal.ir.nodes import (
+    Add,
+    Apply,
+    Const,
+    ConstKind,
+    Eq,
+    Expr,
+    Ge,
+    Gt,
+    Int,
+    Ne,
+    Neg,
+    Sym,
+    Transform,
+)
+from incal.ir.subst import free_letters
 from incal.pipeline_analysis import unsolved
-from incal.present.messages import Bundle
+from incal.pipeline_recurrence import Note
+from incal.present.document import math_doc
+from incal.present.latex import to_latex
+from incal.present.messages import Bundle, MathValue
 from incal.present.schema import SolutionDoc
+from incal.present.text import to_text
 from incal.router.problem import Problem
+from incal.solvers.laplace.common import Found, LaplaceError, Work, minus, tidy, total, worked_out
+from incal.solvers.laplace.forward import has_unknown, transform, transform_with_period
+from incal.solvers.laplace.places import zeros_below
+from incal.verify.check import derivation_conditions
+from incal.verify.constants import UndecidedError, UnsupportedError
+from incal.verify.positive import sign_where
+from incal.verify.transform_none import Pole, TooFast, why_none
+from incal.verify.transform_terms import image
+from incal.verify.transforms import Answer, Checker, Question, check_answer, growth, worst
 
 KINDS: Final = ("transform",)
+_SHOWN: Final = (VStatus.PASSED, VStatus.NUMERIC)
 
 
 def solve_transform_problem(source: str, problem: Problem, bundle: Bundle) -> SolutionDoc:
     """The transform with its steps and where it exists."""
-    return unsolved(source, problem, bundle, "transform-later")
+    goal = problem.goal
+    assert isinstance(goal, Transform)
+    try:
+        return _solved(source, problem, bundle, goal)
+    except LaplaceError as gone:
+        why = {k: _math(v) if isinstance(v, Expr) else v for k, v in gone.params.items()}
+        return unsolved(source, problem, bundle, gone.key, why)
 
 
-__all__ = ["KINDS", "solve_transform_problem"]
+def _solved(source: str, problem: Problem, bundle: Bundle, goal: Transform) -> SolutionDoc:
+    given = tuple(problem.given)
+    q = Question(goal, given, problem.period)
+    if goal.kind != "laplace":
+        raise LaplaceError("laplace-inverse-later")
+    if not isinstance(goal.target, Sym):
+        raise LaplaceError("laplace-unknown")
+    work = Work(goal.var, goal.target, Context(variable=goal.var, locale=bundle.locale), given)
+    work.note_letters(goal)
+    try:
+        if problem.period is None or problem.periodic is None:
+            found = transform(work, goal.expr)
+        else:
+            found = transform_with_period(work, problem.periodic, goal.expr, problem.period)
+    except LaplaceError as gone:
+        raise _reason(goal, gone) from None
+    answer, where = _region(work, q, found)
+    d = Derivation(found.start, found.value, found.steps, 0.0)
+    checker = Checker(
+        goal.var,
+        goal.target,
+        (*given, *work.needs),
+        work.names,
+        {},
+        work.known,
+        problem.period,
+        problem.periodic,
+        None if problem.period is None else goal.expr,
+    )
+    d = checker.derivation(d)
+    own = _own_check(q, answer, checker)
+    status = _status(d, own)
+    if status is None:
+        return unsolved(source, problem, bundle, "laplace-unknown")
+    from incal.pipeline_series import _document  # noqa: PLC0415 - imports this module
+
+    if problem.answer_lhs is not None:
+        d = replace(d, result=Eq(problem.answer_lhs, d.result))
+    doc = _document(source, problem, bundle, d, status, None)
+    doc["conditions"] = [math_doc(c) for c in (*where, *minimal(work.needs))]
+    notes = _notes(goal, found, where)
+    if notes and doc["answer"] is not None:
+        doc["answer"]["note"] = " ".join(bundle.format(key, said) for key, said in notes)
+        doc["answer"]["note_key"] = notes[0][0]
+    return doc
+
+
+def _reason(goal: Transform, gone: LaplaceError) -> LaplaceError:
+    """Why there is no transform, when this can be proved."""
+    why = why_none(goal.expr, goal.var) if gone.key == "laplace-unknown" else None
+    if isinstance(why, Pole):
+        return LaplaceError("laplace-none-pole", {"f": goal.expr, "t": goal.var, "a": why.at})
+    if isinstance(why, TooFast):
+        return LaplaceError("laplace-none-growth", {"f": why.term})
+    return gone
+
+
+def _own_check(q: Question, answer: Answer, checker: Checker) -> Verification:
+    """The certificate of the answer; a function without a formula is checked with
+    test functions."""
+    if has_unknown(q.goal):
+        return checker.holds(q.goal, answer.value)
+    return check_answer(q, answer)
+
+
+def _status(d: Derivation, own: Verification) -> Verification | None:
+    found = [s.verification for s in d.steps if s.verification is not None]
+    whole = worst([own, *found])
+    return own if whole.status in _SHOWN else None
+
+
+def _region(w: Work, q: Question, found: Found) -> tuple[Answer, tuple[Expr, ...]]:
+    """Where the transform exists: ``s > 2``."""
+    f = q.goal.expr
+    if has_unknown(f):
+        return Answer(found.value, (), tuple(w.needs)), ()
+    try:
+        above = image(f, w.t, w.s, w.conditions, period=q.period).above
+    except (UnsupportedError, UndecidedError):
+        above = growth(f, w.t)
+    above = tuple(worked_out(a) for a in above)
+    answer = Answer(found.value, above, tuple(w.needs))
+    where: tuple[Expr, ...] = tuple(Gt(w.s, a) for a in _shown_bounds(above))
+    if not above:
+        where = tuple(Ne(w.s, z) for z in _holes(found.value, w.s))
+    return answer, where
+
+
+def minimal(needs: list[Expr]) -> list[Expr]:
+    """The conditions that do not follow from the others: ``a > 0`` alone, without
+    ``2a \\ge 0``."""
+    found = list(dict.fromkeys(needs))
+    for c in [*found]:
+        others = tuple(x for x in found if x != c)
+        if isinstance(c, (Gt, Ge)) and sign_where(total(c.lhs, minus(c.rhs)), others) > 0:
+            found.remove(c)
+    return found
+
+
+def _shown_bounds(above: tuple[Expr, ...]) -> tuple[Expr, ...]:
+    """``|a|`` for ``a`` and ``-a``"""
+    if len(above) == 2 and tidy(total(*above)) == Int(0):
+        letters = [b for b in above if not isinstance(b, Neg)]
+        return (Apply("abs", (letters[0],)),) if letters else above
+    return above
+
+
+def _holes(value: Expr, s: Sym) -> list[Expr]:
+    """Numbers where the formula, but not the transform, has no value: ``s \\neq 0`` for
+    ``\\frac{1 - e^{-s}}{s}``."""
+    return [tidy(z) for z in zeros_below(value, s)]
+
+
+def _notes(goal: Transform, found: Found, where: tuple[Expr, ...]) -> list[Note]:
+    notes: list[Note] = []
+    letters = [
+        n.args[0]
+        for _, n in found.value.walk()
+        if isinstance(n, Apply) and n.fn == "Gamma" and free_letters(n)
+    ]
+    if letters:
+        inner = letters[0]
+        if isinstance(inner, Add) and inner.terms[-1] == Int(1) and len(inner.terms) == 2:
+            notes.append(("laplace-factorial", {"n": _math(inner.terms[0])}))
+    if any(isinstance(n, Const) and n.kind is ConstKind.EULER for _, n in found.value.walk()):
+        notes.append(("laplace-euler", {}))
+    if not where and not has_unknown(goal.expr):
+        notes.append(("laplace-every-s", {"s": _math(goal.target)}))
+    return notes
+
+
+def _math(e: Expr) -> MathValue:
+    return MathValue(to_latex(e), to_text(e))
+
+
+__all__ = ["KINDS", "derivation_conditions", "solve_transform_problem"]

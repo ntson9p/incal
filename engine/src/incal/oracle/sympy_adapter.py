@@ -156,6 +156,7 @@ def to_sympy(e: Expr) -> SympyExpr:
             ConstKind.E: sympy.E,
             ConstKind.PI: sympy.pi,
             ConstKind.I: sympy.I,
+            ConstKind.EULER: sympy.EulerGamma,
             ConstKind.INF: sympy.oo,
             ConstKind.NEG_INF: -sympy.oo,
             ConstKind.UNDEFINED: sympy.nan,
